@@ -12,9 +12,13 @@ export type IntroKey =
   | 'firstRun'
   | 'tapToWear'
   | 'tryOn'
-  | 'fliesRescale';
+  | 'fliesRescale'
+  | 'backgroundsRefund';
 
-type IntrosResponse = { seenIntros?: Partial<Record<IntroKey, boolean>> };
+type IntrosResponse = {
+  seenIntros?: Partial<Record<IntroKey, boolean>>;
+  backgroundRefundFlies?: number;
+};
 
 const INTROS_KEY = '/api/user/intros';
 
@@ -37,6 +41,7 @@ export function useIntros(enabled: boolean) {
   const markIntroSeen = (intro: IntroKey) => {
     void mutate(
       (current) => ({
+        ...current,
         seenIntros: { ...(current?.seenIntros ?? {}), [intro]: true },
       }),
       { revalidate: false },
@@ -48,5 +53,9 @@ export function useIntros(enabled: boolean) {
     }).catch(() => {});
   };
 
-  return { seenIntros: data?.seenIntros, markIntroSeen };
+  return {
+    seenIntros: data?.seenIntros,
+    backgroundRefundFlies: data?.backgroundRefundFlies ?? 0,
+    markIntroSeen,
+  };
 }

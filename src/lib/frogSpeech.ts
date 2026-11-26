@@ -3,6 +3,11 @@ export type FrogSpeechEvent = 'welcome' | 'tap' | 'catch';
 export const FLIES_RESCALED_LINE =
   'Fewer, fatter flies!\nPrices shrank 10× too,\nso you buy the same.';
 
+export const backgroundsRefundLine = (flies: number) =>
+  `I swapped your old
+backgrounds for ${flies} flies.
+Let's cozy up the room!`;
+
 export type FrogFacts = {
   done: number;
   total: number;

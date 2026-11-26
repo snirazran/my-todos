@@ -25,7 +25,7 @@ export function plusFlyBonus(granted: number, multiplier: number) {
 export function isRareOutfit(
   item: { rarity?: string; slot?: string; kind?: string } | null | undefined,
 ) {
-  if (!item || item.kind === 'background' || item.slot === 'container') {
+  if (!item || item.kind === 'background' || item.kind === 'furniture' || item.slot === 'container') {
     return false;
   }
   const rank = rarityRank[item.rarity as Rarity];

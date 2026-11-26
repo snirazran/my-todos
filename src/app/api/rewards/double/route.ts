@@ -11,6 +11,7 @@ import {
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { isPremiumActive } from '@/lib/skins/dailyDeal';
 import { consumeAdView, refundAdView } from '@/lib/rewards/adBudget';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export async function POST(req: NextRequest) {
   let userId: string;
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
       const key = `wardrobe.inventory.${itemId}`;
       inc[key] = (inc[key] ?? 0) + 1;
     }
-    for (const bgId of claim.grantedBackgroundIds ?? []) {
+    for (const bgId of BACKGROUNDS_RETIRED ? [] : claim.grantedBackgroundIds ?? []) {
       const key = `wardrobe.backgrounds.inventory.${bgId}`;
       inc[key] = (inc[key] ?? 0) + 1;
     }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireUserId } from '@/lib/auth';
+import { requireAuth } from '@/lib/auth';
+import { roomConceptFor, roomPrizeOptions } from '@/lib/room/conceptServer';
 import connectMongo from '@/lib/mongoose';
 import UserModel, { type UserDoc } from '@/lib/models/User';
 import { getGiftConfig, getRewardPool, rollGiftPrize } from '@/lib/skins/gifts';
@@ -10,6 +11,8 @@ import { dropFromWishlist } from '@/lib/skins/wishlistServer';
 import { DOUBLE_CLAIM_WINDOW_MS, type AdDoubleClaim } from '@/lib/rewards/adDouble';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { consumeAdView, refundAdView } from '@/lib/rewards/adBudget';
+import { furnitureCounts } from '@/lib/room/furniture';
+import { furnitureGrant } from '@/lib/room/furnitureServer';
 import { isPremiumActive } from '@/lib/skins/dailyDeal';
 
 const json = (body: unknown, init = 200) =>
@@ -62,8 +65,11 @@ async function grantBundledFlies(user: LeanUser, flyClaimId: string, premium: bo
 
 export async function POST(req: NextRequest) {
   let userId: string;
+  let roomConcept = false;
   try {
-    userId = await requireUserId();
+    const auth = await requireAuth();
+    userId = auth.uid;
+    roomConcept = roomConceptFor(auth.email);
   } catch {
     return json({ error: 'Unauthorized' }, 401);
   }
@@ -109,7 +115,7 @@ export async function POST(req: NextRequest) {
     const giftConfig = await getGiftConfig(claim.giftBoxId);
     if (!giftConfig) return json({ error: 'Gift is not configured' }, 400);
     const [prizePool, rules] = await Promise.all([
-      getRewardPool(),
+      getRewardPool(new Date(), roomPrizeOptions(roomConcept)),
       ensureGiftRulesConfig(),
     ]);
 
@@ -117,8 +123,13 @@ export async function POST(req: NextRequest) {
     // same duplicate rules as the first one.
     const itemInv = user.wardrobe?.inventory ?? {};
     const bgInv = user.wardrobe?.backgrounds?.inventory ?? {};
+    const roomInv = furnitureCounts(user.room);
     const ownedOf = (p: { kind: string; id: string }) =>
-      (p.kind === 'background' ? bgInv[p.id] : itemInv[p.id]) ?? 0;
+      (p.kind === 'furniture'
+        ? roomInv[p.id]
+        : p.kind === 'background'
+          ? bgInv[p.id]
+          : itemInv[p.id]) ?? 0;
     const roll = rollGiftPrize({
       config: giftConfig,
       prizePool,
@@ -139,7 +150,11 @@ export async function POST(req: NextRequest) {
       'giftDoubleClaim.doubled': true,
       giftLuck: giftLuckUpdate(roll.luck),
     };
-    if (prize.kind === 'background') {
+    if (prize.kind === 'furniture') {
+      const grant = furnitureGrant(user.room, [prize.id]);
+      Object.assign(inc, grant.inc);
+      Object.assign(set, grant.set);
+    } else if (prize.kind === 'background') {
       inc[`wardrobe.backgrounds.inventory.${prize.id}`] = 1;
     } else {
       inc[`wardrobe.inventory.${prize.id}`] = 1;
@@ -163,7 +178,9 @@ export async function POST(req: NextRequest) {
       return json({ granted: false });
     }
 
-    await dropFromWishlist(userId, user.wardrobe, prize.id, prize.kind);
+    if (prize.kind !== 'furniture') {
+      await dropFromWishlist(userId, user.wardrobe, prize.id, prize.kind);
+    }
 
     const flies = flyClaimId
       ? await grantBundledFlies(user, flyClaimId, premium).catch((err) => {

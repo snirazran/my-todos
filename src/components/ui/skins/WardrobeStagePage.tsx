@@ -1,21 +1,43 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { WardrobePageContent, type WardrobeSection } from '@/components/ui/skins/WardrobePanel';
 import { useInventory } from '@/hooks/useInventory';
 import { useIsFrogHungry } from '@/hooks/useFrogHunger';
+import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { DEFAULT_BACKGROUND_IMAGES, useBackgrounds } from '@/hooks/useBackgrounds';
 import { useWardrobeTryOn, WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
 import { pickEmote } from '@/lib/frogEmotes';
 import { byId as staticById, type WardrobeSlot } from '@/lib/skins/catalog';
 import { BackgroundCrossfade } from '@/components/ui/BackgroundCrossfade';
+import { RoomScene } from '@/components/room/RoomScene';
+import { useRoomMetrics } from '@/hooks/useRoom';
+import { useAuth } from '@/components/auth/AuthContext';
+import { useFurniture } from '@/hooks/useFurniture';
+import { useNotification } from '@/components/providers/NotificationProvider';
+import type { FurnitureItem } from '@/lib/room/furniture';
+import {
+  DepartmentSwitch,
+  FurnitureClosetFilters,
+  FurnitureClosetGrid,
+  FurniturePurchaseSheet,
+  FurnitureShopShelves,
+  type Department,
+  type FurnitureFilter,
+} from '@/components/room/FurnitureDepartment';
 import {
   PurchaseBurst,
   usePurchaseCelebration,
 } from '@/components/ui/skins/PurchaseBurst';
+
+const STAGE_TO_SHEET_PHONE = 60;
+const STAGE_TO_SHEET_WIDE = 136;
+const WIDE_HEADER_HEIGHT = 64;
+const STICKY_HEADROOM_PHONE = 80;
+const STICKY_HEADROOM_WIDE = 60;
 
 export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const router = useRouter();
@@ -23,8 +45,16 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const frogRef = useRef<FrogHandle>(null);
   const frogBoxRef = useRef<HTMLDivElement>(null);
   const { data } = useInventory(true);
-  const isFrogHungry = useIsFrogHungry(true);
   const { data: bgData } = useBackgrounds(true);
+  const isFrogHungry = useIsFrogHungry(true);
+  const roomConcept = useRoomConcept();
+  const room = useRoomMetrics('closet');
+  const roomStage = roomConcept && section === 'wardrobe';
+  const stageHeight =
+    room.sheetTop - (room.wide ? STAGE_TO_SHEET_WIDE : STAGE_TO_SHEET_PHONE);
+  const stageStickyTop = room.wide
+    ? WIDE_HEADER_HEIGHT + STICKY_HEADROOM_WIDE - room.frogArtTop
+    : STICKY_HEADROOM_PHONE - room.frogArtTop;
   const requestedTab = searchParams.get('tab');
   const defaultTab = section === 'shop' ? 'shop' : requestedTab === 'trade' ? 'trade' : 'inventory';
   const focusItemId = searchParams.get('item') || null;
@@ -45,12 +75,12 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
 
     return {
       skin: getIndex('skin'),
-      mood: isFrogHungry ? 1 : 0,
+      mood: !roomConcept && isFrogHungry ? 1 : 0,
       hat: getIndex('hat'),
       body: getIndex('body'),
       hand_item: getIndex('hand_item'),
     };
-  }, [data?.catalog, data?.wardrobe?.equipped, isFrogHungry]);
+  }, [data?.catalog, data?.wardrobe?.equipped, roomConcept, isFrogHungry]);
 
   const tryOn = useWardrobeTryOn((s) => s.tryOn);
   const setTryOn = useWardrobeTryOn((s) => s.setTryOn);
@@ -74,6 +104,75 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
 
   const purchaseBurst = usePurchaseCelebration();
 
+  const { user } = useAuth();
+  const { showNotification } = useNotification();
+  const [department, setDepartment] = useState<Department>(() =>
+    searchParams.get('dept') === 'furniture' ? 'furniture' : 'clothes',
+  );
+  useEffect(() => {
+    setDepartment(searchParams.get('dept') === 'furniture' ? 'furniture' : 'clothes');
+  }, [searchParams]);
+  const furnitureMode = roomConcept && department === 'furniture';
+  const furniture = useFurniture(furnitureMode);
+  const [furnitureFilter, setFurnitureFilter] = useState<FurnitureFilter>('all');
+  const [furnitureTarget, setFurnitureTarget] = useState<FurnitureItem | null>(null);
+  const balance = data?.wardrobe?.flies;
+
+  const changeDepartment = (next: Department) => {
+    setDepartment(next);
+    setFurnitureTarget(null);
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === 'furniture') params.set('dept', 'furniture');
+    else params.delete('dept');
+    params.delete('item');
+    params.delete('kind');
+    const query = params.toString();
+    router.replace(`${section === 'shop' ? '/shop' : '/wardrobe'}${query ? `?${query}` : ''}`, { scroll: false });
+  };
+
+  const departmentSlots = {
+    switch: <DepartmentSwitch value={department} onChange={changeDepartment} />,
+    shop:
+      section === 'shop' && furnitureMode ? (
+        <FurnitureShopShelves
+          furniture={furniture}
+          balance={balance}
+          onOpen={setFurnitureTarget}
+          onNotice={(message) => showNotification(message)}
+        />
+      ) : undefined,
+    closet:
+      section === 'wardrobe' && furnitureMode
+        ? {
+            filters: (
+              <FurnitureClosetFilters
+                furniture={furniture}
+                active={furnitureFilter}
+                onChange={setFurnitureFilter}
+              />
+            ),
+            body: (
+              <FurnitureClosetGrid
+                furniture={furniture}
+                filter={furnitureFilter}
+                onVisitShop={() => router.push('/shop?dept=furniture')}
+              />
+            ),
+          }
+        : null,
+    trade:
+      section === 'wardrobe' && furnitureMode && furniture.data
+        ? {
+            furniture: furniture.catalog,
+            inventory: furniture.counts,
+            isPlaced: (id: string) => {
+              const piece = furniture.catalog.find((entry) => entry.id === id);
+              return !!piece && furniture.isPlaced(piece);
+            },
+          }
+        : null,
+  };
+
   const tryOnKey = !tryOn
     ? null
     : tryOn.kind === 'item'
@@ -89,7 +188,49 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
     return () => window.removeEventListener(WARDROBE_EQUIPPED_EVENT, onEquipped);
   }, []);
 
-  const stage = (
+  const stage = roomStage ? (
+    <div className="relative shrink-0">
+      <div
+        data-fly-hero
+        className="relative pointer-events-none"
+        style={{
+          height: `calc(env(safe-area-inset-top) + ${stageHeight}px)`,
+        }}
+      >
+        <div
+          ref={frogBoxRef}
+          className="absolute pointer-events-none"
+          style={{
+            top: `calc(env(safe-area-inset-top) + ${room.frogTop}px)`,
+            left: `calc(50% - ${room.frogWidth / 2}px)`,
+          }}
+        >
+          {purchaseBurst && (
+            <PurchaseBurst
+              key={purchaseBurst.key}
+              rarity={purchaseBurst.rarity}
+              className="top-[59%]"
+            />
+          )}
+          <div data-fly-hero-frog>
+            <div className={purchaseBurst ? 'purchase-hop' : undefined}>
+              <Frog
+                ref={frogRef}
+                indices={stageIndices}
+                paused={false}
+                stage
+                fidget
+                width={room.frogWidth}
+                height={room.frogHeight}
+                visualOffsetY={0}
+              />
+            </div>
+          </div>
+          <PremiumFrogAura />
+        </div>
+      </div>
+    </div>
+  ) : (
     <div className="relative shrink-0">
       <div
         data-fly-hero
@@ -127,7 +268,16 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
     </div>
   );
 
-  const stageBackground = (
+  const stageBackground = roomStage ? (
+    <RoomScene
+      metrics={room}
+      safeTop
+      className="absolute inset-x-0 top-0"
+      style={{
+        height: `calc(env(safe-area-inset-top) + ${room.sheetTop + 40}px)`,
+      }}
+    />
+  ) : (
     <div className="absolute inset-x-0 top-0 h-[calc(440px+env(safe-area-inset-top))] md:h-[600px]">
       <BackgroundCrossfade id={stageBackgroundId} images={stageImages} />
     </div>
@@ -144,7 +294,17 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
             focusItemKind={focusItemKind}
             stage={section === 'shop' ? undefined : stage}
             stageBackground={stageBackground}
+            stageStickyTop={roomStage ? stageStickyTop : undefined}
+            department={roomConcept ? departmentSlots : undefined}
             onClose={() => router.push('/')}
+          />
+          <FurniturePurchaseSheet
+            furniture={furniture}
+            item={furnitureTarget}
+            balance={balance ?? 0}
+            isGuest={!user}
+            onSelect={setFurnitureTarget}
+            onClose={() => setFurnitureTarget(null)}
           />
         </section>
       </div>

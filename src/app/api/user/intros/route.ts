@@ -14,14 +14,21 @@ const INTRO_KEYS = new Set([
   'tapToWear',
   'tryOn',
   'fliesRescale',
+  'backgroundsRefund',
 ]);
 
 export async function GET() {
   try {
     const userId = await requireUserId();
     await connectMongo();
-    const user = await UserModel.findById(userId, { seenIntros: 1 }).lean();
-    return NextResponse.json({ seenIntros: user?.seenIntros ?? {} });
+    const user = await UserModel.findById(userId, {
+      seenIntros: 1,
+      'wardrobe.backgroundsRetired.flies': 1,
+    }).lean();
+    return NextResponse.json({
+      seenIntros: user?.seenIntros ?? {},
+      backgroundRefundFlies: user?.wardrobe?.backgroundsRetired?.flies ?? 0,
+    });
   } catch {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

@@ -20,6 +20,7 @@ const ALREADY_LEDGERED = new Set([
   'shop_gift',
   'leap',
   'friend_cheer',
+  'background_refund',
 ]);
 
 /**

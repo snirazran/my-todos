@@ -65,7 +65,7 @@ function buildRarityPreview(args: {
       }))
       .sort((a, b) => a.owned - b.owned || a.rank - b.rank)
       .slice(0, PREVIEW_PER_RARITY)
-      .map(({ prize }) => ({ kind: prize.kind, id: prize.id }));
+      .map(({ prize }) => ({ kind: prize.kind as LeapPrizePreview['kind'], id: prize.id }));
   });
   return preview;
 }

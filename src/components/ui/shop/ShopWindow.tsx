@@ -42,6 +42,7 @@ import type { ShopGiftStatus } from '@/lib/economy/shopGift';
 import { warmFrogStamps, type FrogStampIndices } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
+import { useBackgroundsHidden } from '@/hooks/useRoomConcept';
 
 type ShopEntry =
   | { kind: 'item'; key: string; item: ItemDef; rarity: Rarity; price: number }
@@ -306,7 +307,7 @@ function MarketStall({
   );
 }
 
-type RefreshState = 'free' | 'ad' | 'plus' | 'spent';
+export type RefreshState = 'free' | 'ad' | 'plus' | 'spent';
 
 const REFRESH_LABEL: Record<RefreshState, string> = {
   free: "Refresh today's picks for free",
@@ -315,7 +316,7 @@ const REFRESH_LABEL: Record<RefreshState, string> = {
   spent: 'No refreshes left today',
 };
 
-function RefreshButton({
+export function RefreshButton({
   state,
   busy,
   onClick,
@@ -367,6 +368,8 @@ export function ShopWindow({
   wishlistedIds,
   shopGift,
   scene,
+  departmentSwitch,
+  furniture,
   onOpenItem,
   onOpenBackground,
   onReroll,
@@ -391,6 +394,8 @@ export function ShopWindow({
   wishlistedIds: ReadonlySet<string>;
   shopGift?: ShopGiftStatus;
   scene?: React.ReactNode;
+  departmentSwitch?: React.ReactNode;
+  furniture?: React.ReactNode;
   onOpenItem: (
     item: ItemDef,
     dealPrice: number | null,
@@ -404,6 +409,7 @@ export function ShopWindow({
   onGetFlies: () => void;
 }) {
   const byId = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog]);
+  const backgroundsHidden = useBackgroundsHidden();
   const isMd = useMediaQuery('(min-width: 768px)');
   const { cols, gridClass } = useShelfGrid();
   const pickCols = isMd ? 6 : 3;
@@ -527,7 +533,7 @@ export function ShopWindow({
         price: item.priceFlies ?? 0,
       });
     }
-    for (const bg of backgrounds) {
+    for (const bg of backgroundsHidden ? [] : backgrounds) {
       const rarity = bg.rarity as Rarity;
       if (rarity === 'legendary' || isTradeOnlyRarity(rarity) || !((bg.priceFlies ?? 0) > 0)) continue;
       entries.push({ kind: 'bg', key: `bg:${bg.id}`, bg, rarity, price: bg.priceFlies ?? 0 });
@@ -549,7 +555,7 @@ export function ShopWindow({
         (a, b) =>
           stableRank(entryTileKey(a[0]), shuffleSeed) - stableRank(entryTileKey(b[0]), shuffleSeed),
       );
-  }, [loading, everydayIds, catalog, backgrounds, inventory, bgInventory, shuffleSeed]);
+  }, [loading, everydayIds, catalog, backgrounds, backgroundsHidden, inventory, bgInventory, shuffleSeed]);
 
   const pickWarmList = useMemo<FrogStampIndices[]>(
     () => special.map(({ item }) => ({ [item.slot]: item.riveIndex })),
@@ -582,8 +588,9 @@ export function ShopWindow({
   const owns = (item: ItemDef) => (inventory[item.id] ?? 0) > 0;
   const canAfford = (price: number) => balance === undefined || balance >= price;
   const saleOwned = saleItem ? owns(saleItem) : false;
-  const sellerLine =
-    sale && saleItem && !saleOwned
+  const sellerLine = furniture
+    ? 'Cozy up your room!'
+    : sale && saleItem && !saleOwned
       ? isPremium
         ? `${sale.discountPercent}% off today!`
         : `${sale.discountPercent}% off with Plus!`
@@ -745,12 +752,14 @@ export function ShopWindow({
           aria-hidden
           className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block"
         />
+        {departmentSwitch && <div className="mb-5">{departmentSwitch}</div>}
         {!isGuest && shopGift?.available && (
           <div className="mb-5">
             <ShopGiftTile gift={shopGift} onClaim={onClaimGift} />
           </div>
         )}
 
+        {furniture ? furniture : (<>
         <section aria-label="Special Collection" data-hint="shop-deals">
           <ShelfHeader
             label={<span className="flex flex-col items-start leading-tight"><span>Special Collection</span>{countdown && <span className="mt-0.5 text-[12px] font-bold normal-case tracking-normal text-muted-foreground">New in {countdown}</span>}</span>}
@@ -792,6 +801,7 @@ export function ShopWindow({
             <div className={gridClass}>{everyday.map(everydayTile)}</div>
           )}
         </section>
+        </>)}
       </div>
     </div>
   );

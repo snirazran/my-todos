@@ -77,6 +77,9 @@ export function PurchaseSheet({
   previewWide = false,
   variants,
   onPickVariant,
+  wishlist = true,
+  repeatable = true,
+  error = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -95,6 +98,9 @@ export function PurchaseSheet({
   previewWide?: boolean;
   variants?: { item: ItemDef; owned: boolean }[];
   onPickVariant?: (id: string) => void;
+  wishlist?: boolean;
+  repeatable?: boolean;
+  error?: string | null;
 }) {
   const [phase, setPhase] = useState<'confirm' | 'success'>('confirm');
   const [busy, setBusy] = useState(false);
@@ -112,7 +118,7 @@ export function PurchaseSheet({
     isFull: wishlistFull,
     busy: wishlistBusy,
     error: wishlistError,
-  } = useWishlist(open && !isGuest);
+  } = useWishlist(open && !isGuest && wishlist);
   const modifiers = useTradeConfig(open && !isGuest);
   const plusSlots = modifiers.wishlistSlotsPlus;
   const isPinned = !!target && onWishlist(target.id, target.kind ?? 'item');
@@ -212,7 +218,7 @@ export function PurchaseSheet({
   const getFlies = () =>
     target && openFlyShop(shortBy, undefined, { name: target.name, price });
 
-  const wishlistButton = (label: string, pinnedLabel: string, trailing?: string) => (
+  const wishlistButton = (label: string, pinnedLabel: string, trailing?: string) => !wishlist ? null : (
     <WishlistButton
       isPinned={isPinned}
       upsell={wishlistUpsell}
@@ -482,6 +488,7 @@ export function PurchaseSheet({
             </div>
 
             <div className="flex shrink-0 flex-col gap-2.5">
+              {hint(error)}
               {phase === 'success' ? (
                 <>
                   <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
@@ -543,6 +550,10 @@ export function PurchaseSheet({
                     </>
                   )}
                 </>
+              ) : owned && !repeatable ? (
+                <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
+                  {equipLabel}
+                </PrimaryButton>
               ) : owned ? (
                 <>
                   <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
@@ -603,12 +614,13 @@ export function PurchaseSheet({
                     more
                   </PrimaryButton>
                   {wishlistButton('Track it instead', 'Tracking this', slotsTrailing)}
-                  {hint(
-                    wishlistHint ??
-                      (isPinned
-                        ? 'Pinned to your wishlist — we’ll count it down as you earn.'
-                        : 'Pin it and we’ll count it down as you earn.'),
-                  )}
+                  {wishlist &&
+                    hint(
+                      wishlistHint ??
+                        (isPinned
+                          ? 'Pinned to your wishlist — we’ll count it down as you earn.'
+                          : 'Pin it and we’ll count it down as you earn.'),
+                    )}
                 </>
               )}
             </div>

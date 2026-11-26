@@ -11,6 +11,7 @@ import {
 } from '@/hooks/useBackgrounds';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
 import { useUIStore } from '@/lib/uiStore';
+import { useRoomStore } from '@/lib/room/roomStore';
 import { BackgroundCrossfade } from '@/components/ui/BackgroundCrossfade';
 
 export function GlobalPageBackground() {
@@ -18,6 +19,7 @@ export function GlobalPageBackground() {
   const isLoadingScreenVisible = useUIStore(
     (state) => state.isLoadingScreenVisible,
   );
+  const homeRoom = useRoomStore((state) => state.homeRoom);
   const { user, loading } = useAuth();
   const { data } = useBackgrounds(!!user && !loading);
   const [cachedBackground, setCachedBackground] =
@@ -53,6 +55,7 @@ export function GlobalPageBackground() {
 
   // The wardrobe owns a full-width, sticky backdrop, including try-on previews.
   if (
+    homeRoom ||
     pathname === '/wardrobe' ||
     pathname === '/shop' ||
     isLoadingScreenVisible ||

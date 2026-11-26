@@ -28,6 +28,7 @@ import {
   type MilestoneStep,
   type MilestoneTrack,
 } from './milestones';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 const TRACK_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 const CONFIG_CACHE_MS = 30_000;
@@ -308,10 +309,12 @@ export async function claimMilestoneStep(args: {
       summary.fliesGranted += amount;
     } else if (reward.type === 'SHIELD') {
       shieldsRequested += Math.max(1, Math.floor(reward.amount ?? 1));
-    } else if (reward.type === 'BACKGROUND' && reward.backgroundId) {
-      const inv = wardrobe.backgrounds.inventory;
-      inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
-      summary.grantedBackgroundIds.push(reward.backgroundId);
+    } else if (reward.type === 'BACKGROUND') {
+      if (!BACKGROUNDS_RETIRED && reward.backgroundId) {
+        const inv = wardrobe.backgrounds.inventory;
+        inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
+        summary.grantedBackgroundIds.push(reward.backgroundId);
+      }
     } else if (reward.itemId) {
       const copies = reward.type === 'BOX' ? Math.max(1, reward.amount ?? 1) : 1;
       for (let i = 0; i < copies; i += 1) {

@@ -10,6 +10,7 @@ import type { DealReroll } from '@/lib/skins/dailyDeal';
 import type { SavedLook } from '@/lib/skins/looks';
 import type { FocusProfile } from '@/lib/quests/types';
 import type { FrogTraits } from '@/lib/frogTraits';
+import type { RoomLook } from '@/lib/room/catalog';
 import type { FrogodoroSettings, PomodoroPhase, SessionStats } from '@/lib/frogodoroStore';
 import type { FocusSubjectKind } from '@/lib/focusSubject';
 import type { OverflowJar } from '@/lib/economy/overflowJar';
@@ -103,6 +104,12 @@ export type UserWardrobe = {
   stolenFlies?: number; // Flies eaten by frog since last acknowledgement
 
   backgrounds?: UserBackgrounds;
+  backgroundsRetired?: {
+    at: Date | string;
+    inventory: Record<string, number>;
+    equipped: string | null;
+    flies: number;
+  };
 };
 
 export type StyleShufflePrefs = {
@@ -149,6 +156,11 @@ export type UserDoc = {
   usedBefore?: string;
   onboardingResponses?: Record<string, string[]>;
   frogTraits?: FrogTraits;
+  room?: {
+    owned?: string[];
+    look?: RoomLook;
+    history?: Record<string, string>;
+  };
   email?: string;
   passwordHash?: string;
   phoneNumber?: string;
@@ -230,7 +242,7 @@ export type UserDoc = {
   tradeRerollClaim?: {
     id: string;
     rewardId: string;
-    rewardKind: 'item' | 'background';
+    rewardKind: 'item' | 'background' | 'furniture';
     rarity: string;
     aimed?: boolean;
     used: boolean;

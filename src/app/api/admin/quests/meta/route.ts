@@ -4,6 +4,7 @@ import connectMongo from '@/lib/mongoose';
 import QuestCategoryModel from '@/lib/models/QuestCategory';
 import { getFullCatalog } from '@/lib/skins/getCatalog';
 import { loadBackgroundPrizes } from '@/lib/skins/gifts';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export async function GET() {
   try {
@@ -13,7 +14,7 @@ export async function GET() {
     const [categories, catalog, backgrounds] = await Promise.all([
       QuestCategoryModel.find().sort({ createdAt: 1 }),
       getFullCatalog(),
-      loadBackgroundPrizes(),
+      BACKGROUNDS_RETIRED ? Promise.resolve([]) : loadBackgroundPrizes(),
     ]);
 
     return NextResponse.json({

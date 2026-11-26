@@ -1,0 +1,395 @@
+{
+  "themes": [
+    {
+      "id": "rainy-day",
+      "name": "Rainy Day",
+      "free": true,
+      "items": {
+        "bed": {
+          "viewModelProperty": "bed",
+          "image": "themes/rainy-day/bed.webp",
+          "colours": {
+            "default": "colours/rainy-day/bed/default.webp",
+            "honey": "colours/rainy-day/bed/honey.webp",
+            "lilac": "colours/rainy-day/bed/lilac.webp",
+            "rose": "colours/rainy-day/bed/rose.webp",
+            "sky": "colours/rainy-day/bed/sky.webp"
+          }
+        },
+        "dresser": {
+          "viewModelProperty": "dresser",
+          "image": "themes/rainy-day/dresser.webp",
+          "colours": {
+            "coral": "colours/rainy-day/dresser/coral.webp",
+            "default": "colours/rainy-day/dresser/default.webp",
+            "honey": "colours/rainy-day/dresser/honey.webp",
+            "lilac": "colours/rainy-day/dresser/lilac.webp",
+            "rose": "colours/rainy-day/dresser/rose.webp"
+          }
+        },
+        "floor-item": {
+          "viewModelProperty": "floorItem",
+          "image": "themes/rainy-day/floor-item.webp",
+          "colours": {
+            "default": "colours/rainy-day/floor-item/default.webp",
+            "honey": "colours/rainy-day/floor-item/honey.webp",
+            "lilac": "colours/rainy-day/floor-item/lilac.webp",
+            "rose": "colours/rainy-day/floor-item/rose.webp",
+            "sky": "colours/rainy-day/floor-item/sky.webp"
+          }
+        },
+        "lamp": {
+          "viewModelProperty": "lamp",
+          "image": "themes/rainy-day/lamp.webp"
+        },
+        "wall-decor": {
+          "viewModelProperty": "wallDecor",
+          "image": "themes/rainy-day/wall-decor.webp",
+          "colours": {
+            "coral": "colours/rainy-day/wall-decor/coral.webp",
+            "default": "colours/rainy-day/wall-decor/default.webp",
+            "lilac": "colours/rainy-day/wall-decor/lilac.webp",
+            "rose": "colours/rainy-day/wall-decor/rose.webp",
+            "sky": "colours/rainy-day/wall-decor/sky.webp"
+          }
+        },
+        "door": {
+          "viewModelProperty": "door",
+          "image": "themes/rainy-day/door.webp"
+        },
+        "window": {
+          "viewModelProperty": "window",
+          "image": "themes/rainy-day/window.webp"
+        },
+        "wallpaper": {
+          "viewModelProperty": "wallpaper",
+          "image": "themes/rainy-day/wallpaper.webp"
+        },
+        "window-sky-day": {
+          "viewModelProperty": "windowSkyDay",
+          "image": "themes/rainy-day/window-sky-day.webp"
+        },
+        "window-sky-night": {
+          "viewModelProperty": "windowSkyNight",
+          "image": "themes/rainy-day/window-sky-night.webp"
+        }
+      }
+    },
+    {
+      "id": "seashell-cove",
+      "name": "Seashell Cove",
+      "free": false,
+      "items": {
+        "bed": {
+          "viewModelProperty": "bed",
+          "image": "themes/seashell-cove/bed.webp",
+          "colours": {
+            "default": "colours/seashell-cove/bed/default.webp",
+            "honey": "colours/seashell-cove/bed/honey.webp",
+            "lilac": "colours/seashell-cove/bed/lilac.webp",
+            "rose": "colours/seashell-cove/bed/rose.webp",
+            "sky": "colours/seashell-cove/bed/sky.webp"
+          }
+        },
+        "dresser": {
+          "viewModelProperty": "dresser",
+          "image": "themes/seashell-cove/dresser.webp",
+          "colours": {
+            "coral": "colours/seashell-cove/dresser/coral.webp",
+            "default": "colours/seashell-cove/dresser/default.webp",
+            "honey": "colours/seashell-cove/dresser/honey.webp",
+            "rose": "colours/seashell-cove/dresser/rose.webp",
+            "sky": "colours/seashell-cove/dresser/sky.webp"
+          }
+        },
+        "floor-item": {
+          "viewModelProperty": "floorItem",
+          "image": "themes/seashell-cove/floor-item.webp",
+          "colours": {
+            "default": "colours/seashell-cove/floor-item/default.webp",
+            "honey": "colours/seashell-cove/floor-item/honey.webp",
+            "lilac": "colours/seashell-cove/floor-item/lilac.webp",
+            "rose": "colours/seashell-cove/floor-item/rose.webp",
+            "sky": "colours/seashell-cove/floor-item/sky.webp"
+          }
+        },
+        "lamp": {
+          "viewModelProperty": "lamp",
+          "image": "themes/seashell-cove/lamp.webp"
+        },
+        "wall-decor": {
+          "viewModelProperty": "wallDecor",
+          "image": "themes/seashell-cove/wall-decor.webp",
+          "colours": {
+            "coral": "colours/seashell-cove/wall-decor/coral.webp",
+            "default": "colours/seashell-cove/wall-decor/default.webp",
+            "honey": "colours/seashell-cove/wall-decor/honey.webp",
+            "rose": "colours/seashell-cove/wall-decor/rose.webp",
+            "sky": "colours/seashell-cove/wall-decor/sky.webp"
+          }
+        },
+        "door": {
+          "viewModelProperty": "door",
+          "image": "themes/seashell-cove/door.webp"
+        },
+        "window": {
+          "viewModelProperty": "window",
+          "image": "themes/seashell-cove/window.webp"
+        },
+        "wallpaper": {
+          "viewModelProperty": "wallpaper",
+          "image": "themes/seashell-cove/wallpaper.webp"
+        },
+        "window-sky-day": {
+          "viewModelProperty": "windowSkyDay",
+          "image": "themes/seashell-cove/window-sky-day.webp"
+        },
+        "window-sky-night": {
+          "viewModelProperty": "windowSkyNight",
+          "image": "themes/seashell-cove/window-sky-night.webp"
+        }
+      }
+    },
+    {
+      "id": "wizard-school",
+      "name": "Wizard School",
+      "free": false,
+      "items": {
+        "bed": {
+          "viewModelProperty": "bed",
+          "image": "themes/wizard-school/bed.webp",
+          "colours": {
+            "coral": "colours/wizard-school/bed/coral.webp",
+            "default": "colours/wizard-school/bed/default.webp",
+            "honey": "colours/wizard-school/bed/honey.webp",
+            "lilac": "colours/wizard-school/bed/lilac.webp",
+            "sky": "colours/wizard-school/bed/sky.webp"
+          }
+        },
+        "dresser": {
+          "viewModelProperty": "dresser",
+          "image": "themes/wizard-school/dresser.webp"
+        },
+        "floor-item": {
+          "viewModelProperty": "floorItem",
+          "image": "themes/wizard-school/floor-item.webp",
+          "colours": {
+            "coral": "colours/wizard-school/floor-item/coral.webp",
+            "default": "colours/wizard-school/floor-item/default.webp",
+            "lilac": "colours/wizard-school/floor-item/lilac.webp",
+            "rose": "colours/wizard-school/floor-item/rose.webp",
+            "sky": "colours/wizard-school/floor-item/sky.webp"
+          }
+        },
+        "lamp": {
+          "viewModelProperty": "lamp",
+          "image": "themes/wizard-school/lamp.webp"
+        },
+        "wall-decor": {
+          "viewModelProperty": "wallDecor",
+          "image": "themes/wizard-school/wall-decor.webp",
+          "colours": {
+            "default": "colours/wizard-school/wall-decor/default.webp",
+            "honey": "colours/wizard-school/wall-decor/honey.webp",
+            "lilac": "colours/wizard-school/wall-decor/lilac.webp",
+            "rose": "colours/wizard-school/wall-decor/rose.webp",
+            "sky": "colours/wizard-school/wall-decor/sky.webp"
+          }
+        },
+        "door": {
+          "viewModelProperty": "door",
+          "image": "themes/wizard-school/door.webp"
+        },
+        "window": {
+          "viewModelProperty": "window",
+          "image": "themes/wizard-school/window.webp"
+        },
+        "wallpaper": {
+          "viewModelProperty": "wallpaper",
+          "image": "themes/wizard-school/wallpaper.webp"
+        },
+        "window-sky-day": {
+          "viewModelProperty": "windowSkyDay",
+          "image": "themes/wizard-school/window-sky-day.webp"
+        },
+        "window-sky-night": {
+          "viewModelProperty": "windowSkyNight",
+          "image": "themes/wizard-school/window-sky-night.webp"
+        }
+      }
+    },
+    {
+      "id": "stargazer",
+      "name": "Stargazer",
+      "free": false,
+      "items": {
+        "bed": {
+          "viewModelProperty": "bed",
+          "image": "themes/stargazer/bed.webp",
+          "colours": {
+            "coral": "colours/stargazer/bed/coral.webp",
+            "default": "colours/stargazer/bed/default.webp",
+            "honey": "colours/stargazer/bed/honey.webp",
+            "rose": "colours/stargazer/bed/rose.webp",
+            "sky": "colours/stargazer/bed/sky.webp"
+          }
+        },
+        "dresser": {
+          "viewModelProperty": "dresser",
+          "image": "themes/stargazer/dresser.webp",
+          "colours": {
+            "coral": "colours/stargazer/dresser/coral.webp",
+            "default": "colours/stargazer/dresser/default.webp",
+            "honey": "colours/stargazer/dresser/honey.webp",
+            "lilac": "colours/stargazer/dresser/lilac.webp",
+            "rose": "colours/stargazer/dresser/rose.webp"
+          }
+        },
+        "floor-item": {
+          "viewModelProperty": "floorItem",
+          "image": "themes/stargazer/floor-item.webp",
+          "colours": {
+            "coral": "colours/stargazer/floor-item/coral.webp",
+            "default": "colours/stargazer/floor-item/default.webp",
+            "lilac": "colours/stargazer/floor-item/lilac.webp",
+            "rose": "colours/stargazer/floor-item/rose.webp",
+            "sky": "colours/stargazer/floor-item/sky.webp"
+          }
+        },
+        "lamp": {
+          "viewModelProperty": "lamp",
+          "image": "themes/stargazer/lamp.webp"
+        },
+        "wall-decor": {
+          "viewModelProperty": "wallDecor",
+          "image": "themes/stargazer/wall-decor.webp"
+        },
+        "door": {
+          "viewModelProperty": "door",
+          "image": "themes/stargazer/door.webp"
+        },
+        "window": {
+          "viewModelProperty": "window",
+          "image": "themes/stargazer/window.webp"
+        },
+        "wallpaper": {
+          "viewModelProperty": "wallpaper",
+          "image": "themes/stargazer/wallpaper.webp"
+        },
+        "window-sky-day": {
+          "viewModelProperty": "windowSkyDay",
+          "image": "themes/stargazer/window-sky-day.webp"
+        },
+        "window-sky-night": {
+          "viewModelProperty": "windowSkyNight",
+          "image": "themes/stargazer/window-sky-night.webp"
+        }
+      }
+    },
+    {
+      "id": "neonpunk",
+      "name": "Neonpunk",
+      "free": false,
+      "items": {
+        "bed": {
+          "viewModelProperty": "bed",
+          "image": "themes/neonpunk/bed.webp",
+          "colours": {
+            "coral": "colours/neonpunk/bed/coral.webp",
+            "default": "colours/neonpunk/bed/default.webp",
+            "honey": "colours/neonpunk/bed/honey.webp",
+            "lilac": "colours/neonpunk/bed/lilac.webp",
+            "sky": "colours/neonpunk/bed/sky.webp"
+          }
+        },
+        "dresser": {
+          "viewModelProperty": "dresser",
+          "image": "themes/neonpunk/dresser.webp",
+          "colours": {
+            "default": "colours/neonpunk/dresser/default.webp",
+            "honey": "colours/neonpunk/dresser/honey.webp",
+            "lilac": "colours/neonpunk/dresser/lilac.webp",
+            "rose": "colours/neonpunk/dresser/rose.webp",
+            "sky": "colours/neonpunk/dresser/sky.webp"
+          }
+        },
+        "floor-item": {
+          "viewModelProperty": "floorItem",
+          "image": "themes/neonpunk/floor-item.webp",
+          "colours": {
+            "coral": "colours/neonpunk/floor-item/coral.webp",
+            "default": "colours/neonpunk/floor-item/default.webp",
+            "honey": "colours/neonpunk/floor-item/honey.webp",
+            "lilac": "colours/neonpunk/floor-item/lilac.webp",
+            "sky": "colours/neonpunk/floor-item/sky.webp"
+          }
+        },
+        "lamp": {
+          "viewModelProperty": "lamp",
+          "image": "themes/neonpunk/lamp.webp"
+        },
+        "wall-decor": {
+          "viewModelProperty": "wallDecor",
+          "image": "themes/neonpunk/wall-decor.webp"
+        },
+        "door": {
+          "viewModelProperty": "door",
+          "image": "themes/neonpunk/door.webp"
+        },
+        "window": {
+          "viewModelProperty": "window",
+          "image": "themes/neonpunk/window.webp"
+        },
+        "wallpaper": {
+          "viewModelProperty": "wallpaper",
+          "image": "themes/neonpunk/wallpaper.webp"
+        },
+        "window-sky-day": {
+          "viewModelProperty": "windowSkyDay",
+          "image": "themes/neonpunk/window-sky-day.webp"
+        },
+        "window-sky-night": {
+          "viewModelProperty": "windowSkyNight",
+          "image": "themes/neonpunk/window-sky-night.webp"
+        }
+      }
+    }
+  ],
+  "basics": {
+    "floor": {
+      "viewModelProperty": "floor",
+      "colours": {
+        "default": "basics/floor/default.webp",
+        "grey": "basics/floor/grey.webp",
+        "honey": "basics/floor/honey.webp",
+        "oak": "basics/floor/oak.webp",
+        "walnut": "basics/floor/walnut.webp"
+      }
+    },
+    "doormat": {
+      "viewModelProperty": "doormat",
+      "colours": {
+        "coral": "basics/doormat/coral.webp",
+        "default": "basics/doormat/default.webp",
+        "lilac": "basics/doormat/lilac.webp",
+        "rose": "basics/doormat/rose.webp",
+        "sky": "basics/doormat/sky.webp"
+      }
+    }
+  },
+  "palettes": {
+    "items": {
+      "coral": "#F08A6C",
+      "honey": "#F2C14E",
+      "sky": "#7DB6E3",
+      "lilac": "#B39DDB",
+      "rose": "#F2A7BD"
+    },
+    "floors": {
+      "oak": "#D9AE7E",
+      "honey": "#C98E56",
+      "walnut": "#8E6448",
+      "grey": "#B9B2A8"
+    }
+  }
+}

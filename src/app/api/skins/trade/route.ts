@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireUserId } from '@/lib/auth';
+import { requireAuth, requireUserId } from '@/lib/auth';
+import { roomConceptFor, roomPrizeOptions } from '@/lib/room/conceptServer';
 import dbConnect from '@/lib/mongoose';
 import User from '@/lib/models/User';
 import { getPrizePool, type GiftPrize } from '@/lib/skins/gifts';
@@ -14,8 +15,10 @@ import { dropFromWishlist } from '@/lib/skins/wishlistServer';
 import { DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
 import { bumpQuestMetric } from '@/lib/quests/metrics';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { furnitureCounts } from '@/lib/room/furniture';
+import { applyFurnitureDelta } from '@/lib/room/furnitureServer';
 
-type Pick = { id: string; kind: 'item' | 'background' };
+type Pick = { id: string; kind: 'item' | 'background' | 'furniture' };
 
 export async function GET() {
   try {
@@ -41,13 +44,14 @@ const toPicks = (raw: unknown): Pick[] =>
   Array.isArray(raw)
     ? raw.map((p: any) => ({
         id: String(p?.id ?? ''),
-        kind: p?.kind === 'background' ? 'background' : 'item',
+        kind: p?.kind === 'background' ? 'background' : p?.kind === 'furniture' ? 'furniture' : 'item',
       }))
     : [];
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = await requireUserId();
+    const { uid: userId, email } = await requireAuth();
+    const roomConcept = roomConceptFor(email);
 
     const body = await req.json();
     const picks: Pick[] = Array.isArray(body?.picks)
@@ -68,7 +72,7 @@ export async function POST(req: NextRequest) {
 
     await dbConnect();
     const [pool, modifiers] = await Promise.all([
-      getPrizePool(),
+      getPrizePool(roomPrizeOptions(roomConcept)),
       ensureTradeModifiersConfig(),
     ]);
     const byKey = new Map<string, GiftPrize>(
@@ -82,8 +86,17 @@ export async function POST(req: NextRequest) {
 
     const itemInv = user.wardrobe?.inventory || {};
     const bgInv = user.wardrobe?.backgrounds?.inventory || {};
+    const roomInv = furnitureCounts((user as any).room);
     const ownedCount = (kind: string, id: string) =>
-      (kind === 'background' ? bgInv[id] : itemInv[id]) || 0;
+      (kind === 'furniture' ? roomInv[id] : kind === 'background' ? bgInv[id] : itemInv[id]) || 0;
+    const furnitureTrade = picks[0]?.kind === 'furniture';
+    if (picks.some((p) => (p.kind === 'furniture') !== furnitureTrade)) {
+      return NextResponse.json(
+        { error: 'Trade furniture with furniture, and clothes with clothes.' },
+        { status: 400 },
+      );
+    }
+    const rewardPool = pool.filter((p) => (p.kind === 'furniture') === furnitureTrade);
 
     const inputs: GiftPrize[] = [];
     const deduct: Record<string, number> = {};
@@ -134,7 +147,7 @@ export async function POST(req: NextRequest) {
       readWishlistPins(user.wardrobe).map((pin) => wishlistPinKey(pin)),
     );
     const reward = pickTradeReward({
-      pool,
+      pool: rewardPool,
       rarity: toRarity,
       owns,
       wishlistKeys,
@@ -149,7 +162,7 @@ export async function POST(req: NextRequest) {
       Math.random() * 100 < modifiers.goldenTradeChancePercent;
     const bonusReward = golden
       ? pickTradeReward({
-          pool,
+          pool: rewardPool,
           rarity: toRarity,
           owns: (prize) => owns(prize) || (prize.kind === reward.kind && prize.id === reward.id),
           wishlistKeys,
@@ -168,10 +181,13 @@ export async function POST(req: NextRequest) {
     }
     user.wardrobe.backgrounds.inventory = user.wardrobe.backgrounds.inventory ?? {};
 
+    const roomDelta: Record<string, number> = {};
     for (const [key, count] of Object.entries(deduct)) {
       const [kind, ...rest] = key.split(':');
       const id = rest.join(':');
-      if (kind === 'background') {
+      if (kind === 'furniture') {
+        roomDelta[id] = (roomDelta[id] ?? 0) - count;
+      } else if (kind === 'background') {
         user.wardrobe.backgrounds.inventory[id] =
           (user.wardrobe.backgrounds.inventory[id] || 0) - count;
         if (user.wardrobe.backgrounds.inventory[id] <= 0) {
@@ -194,7 +210,9 @@ export async function POST(req: NextRequest) {
     }
 
     for (const prize of rewards) {
-      if (prize.kind === 'background') {
+      if (prize.kind === 'furniture') {
+        roomDelta[prize.id] = (roomDelta[prize.id] ?? 0) + 1;
+      } else if (prize.kind === 'background') {
         user.wardrobe.backgrounds.inventory[prize.id] =
           (user.wardrobe.backgrounds.inventory[prize.id] || 0) + 1;
       } else {
@@ -212,6 +230,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (Object.keys(roomDelta).length > 0) {
+      (user as any).room = applyFurnitureDelta((user as any).room, roomDelta);
+      user.markModified('room');
+    }
+
     const rerollClaimId = randomUUID();
     (user as any).tradeRerollClaim = {
       id: rerollClaimId,
@@ -227,6 +250,7 @@ export async function POST(req: NextRequest) {
     await user.save();
 
     for (const prize of rewards) {
+      if (prize.kind === 'furniture') continue;
       await dropFromWishlist(userId, user.wardrobe, prize.id, prize.kind);
     }
     await clearGiftLuckForPrizes(

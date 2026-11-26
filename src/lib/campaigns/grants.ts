@@ -3,6 +3,7 @@ import UserModel from '@/lib/models/User';
 import { logFlyGrant, type FlySource } from '@/lib/economy/ledger';
 import { grantPlusDays } from '@/lib/revenuecat';
 import type { CampaignRewardGrant } from './types';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export type GrantSummary = { kind: string; id?: string; amount: number };
 
@@ -34,6 +35,7 @@ function planGrants(grants: CampaignRewardGrant[]) {
     if (!id || !CATALOG_ID.test(id)) continue;
 
     if (grant.kind === 'background') {
+      if (BACKGROUNDS_RETIRED) continue;
       const key = `wardrobe.backgrounds.inventory.${id}`;
       inc[key] = (inc[key] ?? 0) + amount;
       summary.push({ kind: 'background', id, amount });

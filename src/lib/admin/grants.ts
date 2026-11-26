@@ -10,6 +10,7 @@ import AdminGrantModel, {
 } from '@/lib/models/AdminGrant';
 import { logFlyGrant, recordFlySpend } from '@/lib/economy/ledger';
 import { economyDayKey, storedEconomyTimezone } from '@/lib/economy/guards';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export const GRANT_LIMITS: Record<GrantKind, { min: number; max: number }> = {
   flies: { min: 1, max: 1_000_000 },
@@ -102,6 +103,9 @@ function validate(input: GrantInput) {
     throw new GrantError('Missing request id');
   }
   if (!input.userId) throw new GrantError('Pick a player first');
+  if (input.kind === 'background' && BACKGROUNDS_RETIRED) {
+    throw new GrantError('Backgrounds are retired');
+  }
 
   const reason = (input.reason ?? '').trim();
   if (reason.length < REASON_MIN) {

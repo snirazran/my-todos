@@ -21,7 +21,7 @@ const RARITY_ALIASES: Record<string, Rarity> = {
   legendary: 'legendary',
 };
 
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -66,7 +66,7 @@ function parseCsv(text: string): string[][] {
   );
 }
 
-function normalizeHeader(value: string) {
+export function normalizeHeader(value: string) {
   return value.replace(/^\uFEFF/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 

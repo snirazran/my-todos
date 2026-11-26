@@ -16,6 +16,7 @@ import type {
   BonusRewards,
   LeapGrantSummary,
 } from './types';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export type BonusSummary = LeapGrantSummary & {
   shieldState: ShieldState;
@@ -126,9 +127,11 @@ export async function applyBonusRewards(args: {
         if (!prize) continue;
         await clearGiftLuckInMemory(user, prize.rarity);
         if (prize.kind === 'background') {
-          const inv = user.wardrobe.backgrounds.inventory;
-          inv[prize.id] = (inv[prize.id] ?? 0) + 1;
-          summary.grantedBackgroundIds.push(prize.id);
+          if (!BACKGROUNDS_RETIRED) {
+            const inv = user.wardrobe.backgrounds.inventory;
+            inv[prize.id] = (inv[prize.id] ?? 0) + 1;
+            summary.grantedBackgroundIds.push(prize.id);
+          }
         } else {
           addItem(prize.id, 1);
         }
@@ -140,10 +143,12 @@ export async function applyBonusRewards(args: {
       const amount = Math.round((questReward.amount ?? 0) * flyMultiplier);
       user.wardrobe.flies += amount;
       summary.fliesGranted += amount;
-    } else if (questReward.type === 'BACKGROUND' && questReward.backgroundId) {
-      const inv = user.wardrobe.backgrounds.inventory;
-      inv[questReward.backgroundId] = (inv[questReward.backgroundId] ?? 0) + 1;
-      summary.grantedBackgroundIds.push(questReward.backgroundId);
+    } else if (questReward.type === 'BACKGROUND') {
+      if (!BACKGROUNDS_RETIRED && questReward.backgroundId) {
+        const inv = user.wardrobe.backgrounds.inventory;
+        inv[questReward.backgroundId] = (inv[questReward.backgroundId] ?? 0) + 1;
+        summary.grantedBackgroundIds.push(questReward.backgroundId);
+      }
     } else if (questReward.itemId) {
       addItem(
         questReward.itemId,
@@ -229,7 +234,8 @@ export async function grantLeapRewards(args: {
       continue;
     }
     const questReward = reward as QuestReward;
-    if (questReward.type === 'BACKGROUND' && questReward.backgroundId) {
+    if (questReward.type === 'BACKGROUND') {
+      if (BACKGROUNDS_RETIRED || !questReward.backgroundId) continue;
       const path = `wardrobe.backgrounds.inventory.${questReward.backgroundId}`;
       inc[path] = (inc[path] ?? 0) + 1;
       summary.grantedBackgroundIds.push(questReward.backgroundId);

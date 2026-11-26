@@ -10,6 +10,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useFrogBelly, useIsFrogHungry } from '@/hooks/useFrogHunger';
+import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { useLookReactions } from '@/hooks/useLookReactions';
 import { useRegisterOpenSheet, useSheetStore } from '@/lib/sheetStore';
 import {
@@ -71,6 +72,7 @@ export default function FriendsPage() {
   const { data: inventorySummary } = useInventory(!!user, true);
   const flyBalance = inventorySummary?.wardrobe?.flies;
   const isFrogHungry = useIsFrogHungry(!!user);
+  const roomConcept = useRoomConcept();
   const belly = useFrogBelly(!!user);
   const pond = usePond(!!user);
   const { tasks, toggleTask } = useTaskData({ includeBacklog: false });
@@ -290,7 +292,7 @@ export default function FriendsPage() {
         {user && <FlyGainPopup />}
 
         <PondHero
-          indices={{ ...indices, mood: isFrogHungry ? 1 : 0 }}
+          indices={{ ...indices, mood: !roomConcept && isFrogHungry ? 1 : 0 }}
           paused={isAnyPanelOpen}
           friends={rows}
           claimable={claimable}

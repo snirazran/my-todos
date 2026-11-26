@@ -1,4 +1,8 @@
+import { ROOM_CONCEPT_FOR_EVERYONE } from '@/lib/room/concept';
+
 export const DEFAULT_BACKGROUND_ID = 'bg_default';
+
+export const BACKGROUNDS_RETIRED = ROOM_CONCEPT_FOR_EVERYONE;
 
 export const DEFAULT_BACKGROUND_NAME = 'Swamp';
 

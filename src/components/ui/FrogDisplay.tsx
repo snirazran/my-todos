@@ -11,7 +11,11 @@ import { useLoginStreak } from '@/hooks/useLoginStreak';
 import { useIntros } from '@/hooks/useIntros';
 import useSWR from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
-import { FLIES_RESCALED_LINE, type FrogSpeechContext } from '@/lib/frogSpeech';
+import {
+  FLIES_RESCALED_LINE,
+  backgroundsRefundLine,
+  type FrogSpeechContext,
+} from '@/lib/frogSpeech';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import {
   takePushGreeting,
@@ -30,6 +34,7 @@ import {
 } from '@/components/leap/leapCopy';
 
 import { FrogBellyDeck } from './FrogBellyDeck';
+import type { RoomMetrics } from '@/lib/room/geometry';
 
 type Props = {
   frogRef: React.RefObject<FrogHandle | null>;
@@ -61,6 +66,7 @@ type Props = {
   fixedSpeech?: string | null;
   onBellyPress?: () => void;
   hideDeck?: boolean;
+  room?: RoomMetrics | null;
 };
 
 export function FrogDisplay({
@@ -91,6 +97,7 @@ export function FrogDisplay({
   fixedSpeech = null,
   onBellyPress,
   hideDeck = false,
+  room = null,
 }: Props) {
   const router = useRouter();
   const { unseenCount, unseenContainerCount } = useInventory(
@@ -185,22 +192,119 @@ export function FrogDisplay({
     frogRef.current?.fireEmote(greeting.emote);
   }, [pendingGreeting, speechEnabled, fixedSpeech, frogRef]);
 
-  const { seenIntros, markIntroSeen } = useIntros(speechEnabled);
+  const { seenIntros, backgroundRefundFlies, markIntroSeen } = useIntros(speechEnabled);
   const fliesRescalePending = seenIntros?.fliesRescale === false;
+  const backgroundsRefundPending =
+    seenIntros?.backgroundsRefund === false && backgroundRefundFlies > 0;
+  const introLineShownRef = React.useRef(false);
   const markIntroSeenRef = React.useRef(markIntroSeen);
   markIntroSeenRef.current = markIntroSeen;
 
   React.useEffect(() => {
     if (!fliesRescalePending || !speechEnabled || fixedSpeech) return;
+    introLineShownRef.current = true;
     setCue({ text: FLIES_RESCALED_LINE, at: Date.now() });
     markIntroSeenRef.current('fliesRescale');
   }, [fliesRescalePending, speechEnabled, fixedSpeech]);
 
-  const wardrobeBadge = unseenCount + unseenContainerCount;
+  React.useEffect(() => {
+    if (!backgroundsRefundPending || fliesRescalePending || !speechEnabled || fixedSpeech) return;
+    if (introLineShownRef.current) return;
+    introLineShownRef.current = true;
+    setCue({ text: backgroundsRefundLine(backgroundRefundFlies), at: Date.now() });
+    markIntroSeenRef.current('backgroundsRefund');
+  }, [backgroundsRefundPending, fliesRescalePending, backgroundRefundFlies, speechEnabled, fixedSpeech]);
+
+  const frogSize = room
+    ? { width: room.frogWidth, height: room.frogHeight, visualOffsetY: 0 }
+    : null;
+
+  const tapArea = (
+    <div
+      ref={tapAreaRef}
+      data-fly-hero-frog
+      className="pointer-events-auto [&_*]:pointer-events-none"
+      onPointerMove={trackHover}
+      onPointerLeave={() => {
+        hoverPointRef.current = { x: -1, y: -1 };
+        if (tapAreaRef.current) tapAreaRef.current.style.cursor = '';
+      }}
+      onClick={(e) => {
+        if (frogRef.current?.hitTest(e.clientX, e.clientY) === false) return;
+        setClickedAt(Date.now());
+      }}
+    >
+      <Frog
+        ref={frogRef}
+        mouthOpen={!!mouthOpen}
+        mouthOffset={mouthOffset}
+        indices={indices}
+        paused={paused}
+        ignoreIdlePause={timerLive}
+        stage
+        fidget
+        {...frogSize}
+      />
+    </div>
+  );
+
+  const bubbleClassName = room ? '!top-0' : '!top-[150px]';
+  const bubble = fixedSpeech ? (
+    <FrogSpeechBubble
+      rate={0}
+      done={0}
+      total={0}
+      fixedMessage={fixedSpeech}
+      className={bubbleClassName}
+    />
+  ) : (
+    showSpeechBubble &&
+    typeof rate === 'number' &&
+    typeof done === 'number' &&
+    typeof total === 'number' && (
+      <FrogSpeechBubble
+        rate={rate}
+        done={done}
+        total={total}
+        readyQuests={questClaimableCount}
+        isCatching={isCatching}
+        clickedAt={clickedAt}
+        facts={speechFacts}
+        cue={cue}
+        className={bubbleClassName}
+      />
+    )
+  );
+
+  if (room) {
+    return (
+      <div
+        data-fly-hero
+        className={cn(className, 'relative w-full')}
+        style={{ height: room.sheetTop }}
+      >
+        <div
+          ref={frogBoxRef}
+          className="pointer-events-none absolute z-50"
+          style={{
+            top: room.frogTop,
+            left: `calc(50% - ${room.frogWidth / 2}px)`,
+          }}
+        >
+          {tapArea}
+          {!isGuest && <PremiumFrogAura />}
+          <div
+            className="absolute inset-x-0 h-0"
+            style={{ top: room.bubbleTop }}
+          >
+            {bubble}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    // Added mb-12 to create the requested space from the tabs below
-
     <div
       data-fly-hero
       className={cn(
@@ -216,72 +320,12 @@ export function FrogDisplay({
           hideDeck ? '-mb-12 md:-mb-6' : '-mb-6 md:mb-6',
         )}
       >
-        <div
-          ref={tapAreaRef}
-          data-fly-hero-frog
-          className="pointer-events-auto [&_*]:pointer-events-none"
-          onPointerMove={trackHover}
-          onPointerLeave={() => {
-            hoverPointRef.current = { x: -1, y: -1 };
-            if (tapAreaRef.current) tapAreaRef.current.style.cursor = '';
-          }}
-          onClick={(e) => {
-            if (frogRef.current?.hitTest(e.clientX, e.clientY) === false)
-              return;
-            setClickedAt(Date.now());
-          }}
-        >
-          <Frog
-            ref={frogRef}
-            mouthOpen={!!mouthOpen}
-            mouthOffset={mouthOffset}
-            indices={indices}
-            paused={paused}
-            ignoreIdlePause={timerLive}
-            stage
-            fidget
-          />
-        </div>
+        {tapArea}
 
         {!isGuest && <PremiumFrogAura />}
 
-        {/* SPEECH BUBBLE - NOW INSIDE FROG'S CONTAINER */}
-
-        {fixedSpeech ? (
-          <FrogSpeechBubble
-            rate={0}
-            done={0}
-            total={0}
-            fixedMessage={fixedSpeech}
-            className="!top-[150px]"
-          />
-        ) : (
-          showSpeechBubble &&
-          typeof rate === 'number' &&
-          typeof done === 'number' &&
-          typeof total === 'number' && (
-            <FrogSpeechBubble
-              rate={rate}
-              done={done}
-              total={total}
-              readyQuests={questClaimableCount}
-              isCatching={isCatching}
-              clickedAt={clickedAt}
-              facts={speechFacts}
-              cue={cue}
-              className="!top-[150px]"
-            />
-          )
-        )}
+        {bubble}
       </div>
-
-      {/* 2. THE CONTROL DECK 
-
-                - Ceramic Glass Aesthetic
-
-                - Subtle gradient border
-
-            */}
 
       {!hideDeck && (
         <FrogBellyDeck

@@ -47,6 +47,7 @@ import type {
   StreakRescue,
   TaskStreakAtRisk,
 } from './types';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 const SHIELD_HISTORY_LIMIT = 14;
 const PROTECTED_HISTORY_LIMIT = 60;
@@ -522,10 +523,12 @@ function grantQuestRewards(
       user.wardrobe.flies += amount;
       summary.fliesGranted += amount;
       summary.flyBalanceAfter = user.wardrobe.flies;
-    } else if (reward.type === 'BACKGROUND' && reward.backgroundId) {
-      const inv = user.wardrobe.backgrounds.inventory;
-      inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
-      summary.grantedBackgroundIds.push(reward.backgroundId);
+    } else if (reward.type === 'BACKGROUND') {
+      if (!BACKGROUNDS_RETIRED && reward.backgroundId) {
+        const inv = user.wardrobe.backgrounds.inventory;
+        inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
+        summary.grantedBackgroundIds.push(reward.backgroundId);
+      }
     } else if (reward.itemId) {
       // Doubling never means a second box: a Plus gift is opened twice instead,
       // so the rung hands over exactly the boxes it promises.

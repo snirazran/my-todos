@@ -6,6 +6,7 @@ import QuestMoveToWebConfigModel, {
 } from '@/lib/models/QuestMoveToWebConfig';
 import { WEB_APP_URL } from '@/lib/appStores';
 import type { QuestReward } from './types';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export type MoveToWebState = {
   startedAt: string | null;
@@ -132,10 +133,12 @@ export async function claimMoveToWebReward(args: { userId: string }) {
     user.wardrobe.flies += base;
     summary.fliesGranted += base;
     summary.flyBalanceAfter = user.wardrobe.flies;
-  } else if (reward.type === 'BACKGROUND' && reward.backgroundId) {
-    const inv = user.wardrobe.backgrounds.inventory;
-    inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
-    summary.grantedBackgroundIds.push(reward.backgroundId);
+  } else if (reward.type === 'BACKGROUND') {
+    if (!BACKGROUNDS_RETIRED && reward.backgroundId) {
+      const inv = user.wardrobe.backgrounds.inventory;
+      inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
+      summary.grantedBackgroundIds.push(reward.backgroundId);
+    }
   } else if (reward.itemId) {
     const copies = Math.max(1, reward.amount ?? 1);
     for (let i = 0; i < copies; i += 1) {

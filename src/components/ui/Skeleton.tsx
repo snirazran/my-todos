@@ -6,6 +6,8 @@ import {
   HOME_CARD_SURFACE,
   TASK_CARD_SURFACE,
 } from './taskSurfaces';
+import { RoomPoster } from '@/components/room/RoomPoster';
+import type { RoomMetrics } from '@/lib/room/geometry';
 
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn('skeleton rounded-lg', className)} />;
@@ -55,19 +57,55 @@ function TaskRowSkeleton({
   );
 }
 
-export function HomePageSkeleton() {
+export function HomePageSkeleton({
+  room,
+  night = false,
+}: {
+  room?: RoomMetrics;
+  night?: boolean;
+}) {
   return (
     <SkeletonShell
       label="Loading your tasks"
       className="relative min-h-screen overflow-x-hidden pb-20 md:pb-8"
     >
+      {room ? (
+        <>
+          <RoomPoster
+            metrics={room}
+            night={night}
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10"
+            style={{ height: room.sheetTop + 40 }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 bg-[hsl(var(--board-list))] dark:hidden"
+            style={{ top: room.sheetTop + 40 }}
+          />
+        </>
+      ) : (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(440px+env(safe-area-inset-top))] -z-10 bg-[hsl(var(--board-list))] dark:hidden md:top-[640px]"
+        />
+      )}
       <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(440px+env(safe-area-inset-top))] -z-10 bg-[hsl(var(--board-list))] dark:hidden md:top-[640px]"
-      />
-      <div className="mx-auto max-w-4xl px-3 pt-[calc(3rem+env(safe-area-inset-top))] pb-4 md:px-6 md:pt-40">
-        <div className="h-[226px] md:h-[254px]" />
-        <div className="relative z-[25] -mt-2 w-full pt-4 md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]">
+        className={cn(
+          'mx-auto max-w-4xl px-3 pb-4 md:px-6',
+          !room && 'pt-[calc(3rem+env(safe-area-inset-top))] md:pt-40',
+        )}
+      >
+        {room ? (
+          <div style={{ height: room.sheetTop }} />
+        ) : (
+          <div className="h-[226px] md:h-[254px]" />
+        )}
+        <div
+          className={cn(
+            'relative z-[25] w-full pt-4 md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]',
+            !room && '-mt-2',
+          )}
+        >
           <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 top-0 -z-10 w-screen -translate-x-1/2 rounded-t-[28px] bg-[hsl(var(--board-list))] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:bg-background dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px]" />
           <div className="w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)] overflow-hidden">
             <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3">

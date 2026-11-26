@@ -1,0 +1,182 @@
+import connectMongo from '@/lib/mongoose';
+import FurnitureItemModel from '@/lib/models/FurnitureItem';
+import { DEFAULT_ROOM_LOOK, normalizeRoomLook, type RoomLook } from '@/lib/room/catalog';
+import { csvToFurniture } from '@/lib/room/furnitureCsv';
+import { DEFAULT_FURNITURE_CSV } from '@/lib/room/furnitureDefaults';
+import {
+  furnitureCounts,
+  furnitureImageUrl,
+  furnitureSpecialShelf,
+  isTradeableFurniture,
+  ownedFurnitureSet,
+  sanitizeLook,
+  type FurnitureInventory,
+  type FurnitureItem,
+} from '@/lib/room/furniture';
+import { shopDay, rerollsUsed, type DealReroll } from '@/lib/skins/dailyDeal';
+import { rerollNeedsAd, rerollsAllowed, type ShopSalesConfig } from '@/lib/skins/shopSales';
+import type { ItemDef } from '@/lib/skins/catalog';
+
+export type UserRoom = {
+  inventory?: FurnitureInventory;
+  owned?: string[];
+  look?: RoomLook;
+  history?: Record<string, string>;
+  reroll?: DealReroll | null;
+};
+
+const CACHE_TTL_MS = 5 * 60_000;
+let cache: { at: number; items: FurnitureItem[] } | null = null;
+
+export function invalidateFurnitureCache() {
+  cache = null;
+}
+
+function toItem(doc: Partial<FurnitureItem>): FurnitureItem {
+  return {
+    id: String(doc.id),
+    name: String(doc.name),
+    spot: doc.spot as FurnitureItem['spot'],
+    theme: String(doc.theme),
+    colour: doc.colour ?? null,
+    rarity: (doc.rarity as FurnitureItem['rarity']) ?? 'common',
+    priceFlies: doc.priceFlies ?? 0,
+    collection: (doc.collection as FurnitureItem['collection']) ?? 'everyday',
+    hidden: !!doc.hidden,
+    image: doc.image ?? null,
+  };
+}
+
+export async function getFurnitureCatalog(): Promise<FurnitureItem[]> {
+  if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.items;
+  await connectMongo();
+  let docs = await FurnitureItemModel.find({}).lean();
+  if (docs.length === 0) {
+    await FurnitureItemModel.insertMany(csvToFurniture(DEFAULT_FURNITURE_CSV), {
+      ordered: false,
+    }).catch(() => undefined);
+    docs = await FurnitureItemModel.find({}).lean();
+  }
+  const items = docs.map(toItem);
+  cache = { at: Date.now(), items };
+  return items;
+}
+
+export function defaultFurnitureCatalog() {
+  return csvToFurniture(DEFAULT_FURNITURE_CSV);
+}
+
+export function furnitureToPrize(item: FurnitureItem): ItemDef & {
+  kind: 'furniture';
+  imageUrl: string;
+} {
+  return {
+    id: item.id,
+    name: item.name,
+    slot: 'skin',
+    rarity: item.rarity,
+    riveIndex: 0,
+    icon: '',
+    priceFlies: item.priceFlies,
+    kind: 'furniture',
+    imageUrl: furnitureImageUrl(item) ?? '',
+  };
+}
+
+export async function loadFurniturePrizes() {
+  const catalog = await getFurnitureCatalog();
+  return catalog.filter(isTradeableFurniture).map(furnitureToPrize);
+}
+
+export function furnitureGrant(
+  room: UserRoom | null | undefined,
+  ids: string[],
+  now = new Date(),
+) {
+  const inc: Record<string, number> = {};
+  const set: Record<string, unknown> = {};
+  const legacy = room?.owned ?? [];
+  const inventory = room?.inventory ?? {};
+  ids.forEach((id) => {
+    const key = `room.inventory.${id}`;
+    const base = !(id in inventory) && legacy.indexOf(id) !== -1 ? 1 : 0;
+    inc[key] = (inc[key] ?? 0) + 1 + (inc[key] === undefined ? base : 0);
+    if (!room?.history?.[id]) set[`room.history.${id}`] = now.toISOString();
+  });
+  return { inc, set };
+}
+
+export function applyFurnitureDelta(
+  room: UserRoom | null | undefined,
+  deltas: Record<string, number>,
+  now = new Date(),
+): UserRoom {
+  const inventory: FurnitureInventory = { ...furnitureCounts(room) };
+  const history: Record<string, string> = { ...(room?.history ?? {}) };
+  Object.keys(deltas).forEach((id) => {
+    inventory[id] = (inventory[id] ?? 0) + deltas[id];
+    if (deltas[id] > 0 && !history[id]) history[id] = now.toISOString();
+  });
+  Object.keys(inventory).forEach((id) => {
+    if (inventory[id] <= 0) delete inventory[id];
+  });
+  const next: UserRoom = { ...(room ?? {}), inventory, history };
+  delete next.owned;
+  return next;
+}
+
+export function furnitureRoomDayKey(timezone: string, config?: ShopSalesConfig, now = new Date()) {
+  return shopDay(now, timezone || 'UTC', config);
+}
+
+export function buildRoomState({
+  catalog,
+  room,
+  userId,
+  timezone,
+  isPlus,
+  config,
+  rerollOverride,
+}: {
+  catalog: FurnitureItem[];
+  room: UserRoom | undefined;
+  userId: string;
+  timezone: string;
+  isPlus: boolean;
+  config?: ShopSalesConfig;
+  rerollOverride?: number;
+}) {
+  const counts = furnitureCounts(room);
+  const owned = ownedFurnitureSet(catalog, room);
+  const look = sanitizeLook(catalog, owned, normalizeRoomLook(room?.look ?? DEFAULT_ROOM_LOOK));
+  const { dayKey, endsAt } = furnitureRoomDayKey(timezone, config);
+  const allowed = config ? rerollsAllowed(config, isPlus) : 0;
+  const used = rerollsUsed(room?.reroll ?? undefined, dayKey, allowed);
+  const rerollCount = rerollOverride ?? used;
+  const dayStart = new Date(Date.parse(endsAt) - 86_400_000).toISOString();
+  const history = room?.history ?? {};
+  const ownedBeforeToday = new Set(
+    Array.from(owned).filter((id) => !history[id] || history[id] < dayStart),
+  );
+  const shelf = furnitureSpecialShelf({
+    catalog,
+    owned: ownedBeforeToday,
+    seed: rerollCount > 0 ? `${userId}|${dayKey}|${rerollCount}` : `${userId}|${dayKey}`,
+  });
+  return {
+    catalog,
+    owned: Array.from(owned),
+    counts,
+    look,
+    specialFamilies: shelf.free,
+    plusFamilies: shelf.plus,
+    shelf,
+    endsAt,
+    dayKey,
+    isPlus,
+    rerollsAllowed: allowed,
+    rerollsUsed: used,
+    rerollsLeft: Math.max(0, allowed - used),
+    rerollFree: config ? used < allowed && !rerollNeedsAd(config, isPlus, used) : false,
+  };
+}

@@ -78,6 +78,14 @@ import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { FlyCatchSwipeLauncher } from '@/components/ui/FlyCatchSwipeLauncher';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import {
+  useHomeRoomPresence,
+  useRoomMetrics,
+  useRoomNight,
+} from '@/hooks/useRoom';
+import { RoomScene } from '@/components/room/RoomScene';
+import { swayRoom } from '@/lib/room/roomStore';
+import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { leapViewKey } from '@/lib/leap/viewKey';
 import { BuddyNudgeCard } from '@/components/ui/BuddyNudgeCard';
 import { TryOnPill } from '@/components/ui/TryOnPill';
@@ -229,6 +237,17 @@ export default function HomeDashboard() {
   const [isTaskGlow, setIsTaskGlow] = useState(false);
 
   const frogBoxRef = useRef<HTMLDivElement | null>(null);
+  const roomConcept = useRoomConcept();
+  const room = useRoomMetrics('home');
+  useHomeRoomPresence(roomConcept);
+  const roomNight = useRoomNight();
+  const roomMouthOffset = useMemo(
+    () => ({
+      x: FROG_TONGUE_MOUTH_OFFSET.x * room.frogScale,
+      y: FROG_TONGUE_MOUTH_OFFSET.y * room.frogScale,
+    }),
+    [room.frogScale],
+  );
   const mainScrollRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     mainScrollRef.current = document.getElementById('main-scroll');
@@ -622,6 +641,8 @@ export default function HomeDashboard() {
       return;
     }
 
+    swayRoom();
+
     // If this task has an active timer (running or paused), flush any unsaved
     // elapsed time, then fully stop the timer so the pill disappears.
     if (frogTaskId === taskId && frogTimerActive) {
@@ -685,6 +706,7 @@ export default function HomeDashboard() {
   const { indices } = useWardrobeIndices(!!user);
 
   const isFrogHungry =
+    !roomConcept &&
     !!user &&
     hungerStatus.maxHunger > 0 &&
     hungerStatus.hunger / hungerStatus.maxHunger <= HUNGRY_MOOD_THRESHOLD;
@@ -787,19 +809,43 @@ export default function HomeDashboard() {
   );
 
   if (sessionLoading || (user && isLoading && tasks.length === 0)) {
-    return <HomePageSkeleton />;
+    return <HomePageSkeleton room={roomConcept ? room : undefined} night={roomNight} />;
   }
 
   return (
     <main className="relative min-h-screen pb-20 overflow-x-hidden md:pb-8">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(440px+env(safe-area-inset-top))] -z-10 bg-[hsl(var(--board-list))] dark:hidden md:top-[640px]"
-      />
+      {roomConcept ? (
+        <>
+          <RoomScene
+            data-fly-page-bg
+            metrics={room}
+            active={!isAnyPanelOpen}
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10"
+            style={{ height: room.sheetTop + 40 }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 bg-[hsl(var(--board-list))] dark:hidden"
+            style={{ top: room.sheetTop + 40 }}
+          />
+        </>
+      ) : (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(440px+env(safe-area-inset-top))] -z-10 bg-[hsl(var(--board-list))] dark:hidden md:top-[640px]"
+        />
+      )}
       <MobileMenuCluster position="absolute" />
       {user && <FlyGainPopup />}
-      <div className="px-3 pt-[calc(3rem+env(safe-area-inset-top))] pb-4 mx-auto max-w-4xl md:px-6 md:pt-40">
-        <Header router={router} />
+      <div
+        className={cn(
+          'px-3 pb-4 mx-auto max-w-4xl md:px-6',
+          !roomConcept && 'pt-[calc(3rem+env(safe-area-inset-top))] md:pt-40',
+        )}
+      >
+        {!roomConcept && (
+          <div className="flex flex-col gap-1 mb-1 md:mb-2 md:flex-row md:items-center md:justify-between" />
+        )}
 
         <div className="relative flex flex-col items-stretch gap-2">
           <FlyCatchSwipeLauncher
@@ -812,7 +858,8 @@ export default function HomeDashboard() {
               frogRef={frogRef}
               frogBoxRef={frogBoxRef}
               mouthOpen={!!grab}
-              mouthOffset={FROG_TONGUE_MOUTH_OFFSET}
+              mouthOffset={roomConcept ? roomMouthOffset : FROG_TONGUE_MOUTH_OFFSET}
+              room={roomConcept ? room : null}
               isCatching={
                 !!grab && !grab.silent && !grab.key.startsWith('home-focus')
               }
@@ -1514,14 +1561,6 @@ function SpeedHintContent({ active }: { active: boolean }) {
 }
 
 // Compact Header
-function Header({ router }: { router: any }) {
-  return (
-    <div className="flex flex-col gap-1 mb-1 md:mb-2 md:flex-row md:items-center md:justify-between">
-      {/* Date removed as per request */}
-    </div>
-  );
-}
-
 function OverviewSectionHeader({
   icon,
   title,

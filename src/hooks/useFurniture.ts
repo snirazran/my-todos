@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import useSWR, { mutate as mutateGlobal } from 'swr';
+import type { RoomLook } from '@/lib/room/catalog';
+import {
+  furnitureMatchesLook,
+  placeFurniture,
+  type FurnitureInventory,
+  type FurnitureItem,
+} from '@/lib/room/furniture';
+import { setRoomLook, useRoomStore } from '@/lib/room/roomStore';
+import { patchInventoryFlies } from '@/hooks/useInventory';
+import { useUIStore } from '@/lib/uiStore';
+import {
+  creditRewardedAd,
+  rewardedAdFailureMessage,
+  rewardedAdsAvailable,
+  showRewardedAd,
+} from '@/lib/ads';
+
+export type RoomStateResponse = {
+  catalog: FurnitureItem[];
+  owned: string[];
+  counts: FurnitureInventory;
+  look: RoomLook;
+  specialFamilies: string[];
+  plusFamilies: string[];
+  endsAt: string;
+  isPlus: boolean;
+  rerollsAllowed: number;
+  rerollsLeft: number;
+  rerollFree: boolean;
+  guest: boolean;
+};
+
+const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+export const roomKey = () => `/api/room?timezone=${encodeURIComponent(timezone())}`;
+
+const fetcher = async (url: string) => {
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error('Could not load your room');
+  return (await res.json()) as RoomStateResponse;
+};
+
+export function mutateRoomState() {
+  return mutateGlobal(roomKey());
+}
+
+let lastSyncedLook = '';
+
+export async function placeFurnitureById(id: string) {
+  const state = await fetcher(roomKey()).catch(() => null);
+  const item = state?.catalog.find((entry) => entry.id === id);
+  if (!state || state.guest || !item || state.owned.indexOf(id) === -1) return false;
+  const next = placeFurniture(useRoomStore.getState().look, item);
+  setRoomLook(next);
+  lastSyncedLook = JSON.stringify(next);
+  const res = await fetch('/api/room', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ look: next }),
+  }).catch(() => null);
+  void mutateGlobal(roomKey());
+  return !!res?.ok;
+}
+
+export function useRoomSync() {
+  const { data } = useSWR<RoomStateResponse>(roomKey(), fetcher, {
+    revalidateOnFocus: false,
+  });
+  useEffect(() => {
+    if (!data || data.guest) return;
+    const serialized = JSON.stringify(data.look);
+    if (serialized === lastSyncedLook) return;
+    lastSyncedLook = serialized;
+    setRoomLook(data.look);
+  }, [data]);
+}
+
+export function useRoomCounts(enabled = true) {
+  const { data } = useSWR<RoomStateResponse>(enabled ? roomKey() : null, fetcher, {
+    revalidateOnFocus: false,
+  });
+  return data;
+}
+
+export function useFurniture(active = true) {
+  const key = active ? roomKey() : null;
+  const { data, error, isLoading, mutate } = useSWR<RoomStateResponse>(key, fetcher, {
+    revalidateOnFocus: false,
+  });
+  const look = useRoomStore((s) => s.look);
+  const premiumOpen = useUIStore((s) => s.isPremiumModalOpen);
+  const wasPremiumOpen = useRef(premiumOpen);
+  const [rerolling, setRerolling] = useState(false);
+
+  useEffect(() => {
+    if (wasPremiumOpen.current && !premiumOpen && active) void mutate();
+    wasPremiumOpen.current = premiumOpen;
+  }, [premiumOpen, active, mutate]);
+
+  const owned = useMemo(() => new Set(data?.owned ?? []), [data?.owned]);
+  const specialFamilies = useMemo(
+    () => new Set(data?.specialFamilies ?? []),
+    [data?.specialFamilies],
+  );
+  const plusFamilies = useMemo(() => new Set(data?.plusFamilies ?? []), [data?.plusFamilies]);
+  const shelf = useMemo(
+    () => ({ free: data?.specialFamilies ?? [], plus: data?.plusFamilies ?? [] }),
+    [data?.specialFamilies, data?.plusFamilies],
+  );
+
+  const place = useCallback(
+    async (item: FurnitureItem) => {
+      if (!data || !owned.has(item.id)) return false;
+      const next = placeFurniture(useRoomStore.getState().look, item);
+      setRoomLook(next);
+      lastSyncedLook = JSON.stringify(next);
+      if (data.guest) return true;
+      void mutate((curr) => (curr ? { ...curr, look: next } : curr), { revalidate: false });
+      const res = await fetch('/api/room', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ look: next }),
+      }).catch(() => null);
+      if (!res?.ok) {
+        void mutate();
+        return false;
+      }
+      return true;
+    },
+    [data, owned, mutate],
+  );
+
+  const buy = useCallback(
+    async (item: FurnitureItem, options: { place?: boolean } = {}) => {
+      const res = await fetch('/api/room/buy', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          itemId: item.id,
+          place: options.place ?? false,
+          timezone: timezone(),
+        }),
+      }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            error?: string;
+            look?: RoomLook;
+            owned?: string[];
+            counts?: FurnitureInventory;
+            flies?: number;
+          }
+        | null;
+      if (!res?.ok || !body?.ok) {
+        return { ok: false as const, error: body?.error ?? 'Purchase failed' };
+      }
+      if (typeof body.flies === 'number') patchInventoryFlies(body.flies);
+      if (body.look) {
+        setRoomLook(body.look);
+        lastSyncedLook = JSON.stringify(body.look);
+      }
+      void mutate(
+        (curr) =>
+          curr
+            ? {
+                ...curr,
+                owned: body.owned ?? curr.owned,
+                counts: body.counts ?? curr.counts,
+                look: body.look ?? curr.look,
+              }
+            : curr,
+        { revalidate: false },
+      );
+      return { ok: true as const };
+    },
+    [mutate],
+  );
+
+  const reroll = useCallback(async (): Promise<string | null> => {
+    if (!data || data.guest || rerolling) return null;
+    const openPlus = () => useUIStore.getState().setPremiumModalOpen(true, 'shop_reroll');
+    if (data.rerollsLeft <= 0) {
+      if (!data.isPlus) openPlus();
+      return null;
+    }
+    const viaAd = !data.isPlus && !data.rerollFree;
+    if (viaAd && !rewardedAdsAvailable()) {
+      openPlus();
+      return null;
+    }
+    setRerolling(true);
+    try {
+      if (viaAd) {
+        const result = await showRewardedAd('shop_reroll');
+        if (result !== 'rewarded') return result === 'failed' ? rewardedAdFailureMessage() : null;
+      }
+      const res = await fetch('/api/room/reroll', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timezone: timezone(), viaAd }),
+      }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as
+        | (RoomStateResponse & { ok?: boolean; error?: string })
+        | null;
+      if (!res?.ok || !body?.ok) {
+        if (viaAd) creditRewardedAd('shop_reroll');
+        void mutate();
+        return body?.error ?? 'Could not refresh the picks';
+      }
+      void mutate(body, { revalidate: false });
+      return null;
+    } finally {
+      setRerolling(false);
+    }
+  }, [data, rerolling, mutate]);
+
+  const isPlaced = useCallback((item: FurnitureItem) => furnitureMatchesLook(item, look), [look]);
+
+  return {
+    data,
+    error,
+    isLoading,
+    catalog: data?.catalog ?? [],
+    owned,
+    counts: data?.counts ?? {},
+    specialFamilies,
+    plusFamilies,
+    shelf,
+    isPlus: !!data?.isPlus,
+    endsAt: data?.endsAt,
+    guest: !!data?.guest,
+    rerollsLeft: data?.rerollsLeft ?? 0,
+    rerollFree: !!data?.rerollFree,
+    rerolling,
+    reroll,
+    look,
+    place,
+    buy,
+    isPlaced,
+    refresh: () => mutateGlobal(roomKey()),
+  };
+}

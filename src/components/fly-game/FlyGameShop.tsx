@@ -17,6 +17,7 @@ import { hapticImpact, hapticTick } from '@/lib/haptics';
 import { isTradeOnlyRarity } from '@/lib/skins/catalog';
 import type { ItemDef } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
+import { useBackgroundsHidden } from '@/hooks/useRoomConcept';
 
 type ShopTab = 'shop' | 'inventory';
 type GameShopEntry =
@@ -37,6 +38,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const { data, mutate, isLoading } = useInventory(open);
+  const backgroundsHidden = useBackgroundsHidden();
   const { data: backgroundData, mutate: mutateBackgroundData, isLoading: backgroundsLoading } = useBackgrounds(open);
 
   const balance = data?.wardrobe.flies ?? backgroundData?.flies ?? 0;
@@ -44,7 +46,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
     const clothing: GameShopEntry[] = (data?.catalog ?? [])
       .filter((item) => item.slot !== 'container')
       .map((item) => ({ kind: 'item', id: item.id, name: item.name, rarity: item.rarity, price: item.priceFlies ?? 0, item }));
-    const backgrounds: GameShopEntry[] = (backgroundData?.catalog ?? []).map((background) => ({
+    const backgrounds: GameShopEntry[] = (backgroundsHidden ? [] : backgroundData?.catalog ?? []).map((background) => ({
       kind: 'background',
       id: background.id,
       name: background.name,
@@ -60,7 +62,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
         ? owned(entry)
         : !owned(entry) && !isTradeOnlyRarity(entry.rarity),
     );
-  }, [backgroundData?.catalog, backgroundData?.inventory, data?.catalog, data?.wardrobe?.inventory, tab]);
+  }, [backgroundData?.catalog, backgroundData?.inventory, backgroundsHidden, data?.catalog, data?.wardrobe?.inventory, tab]);
 
   const showNotice = (text: string, error = false) => {
     setNotice({ text, error });

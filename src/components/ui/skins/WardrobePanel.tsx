@@ -93,6 +93,8 @@ import {
   type ClosetSlot,
 } from './DressingRoom';
 import { ClosetAlbum } from './ClosetAlbum';
+import { useBackgroundsHidden } from '@/hooks/useRoomConcept';
+import type { FurnitureItem } from '@/lib/room/furniture';
 import {
   useWardrobeTryOn,
   WARDROBE_EQUIPPED_EVENT,
@@ -124,6 +126,20 @@ const SLOT_LABEL: Record<WardrobeSlot, string> = {
 
 /* ---------------- Main Panel ---------------- */
 export type WardrobeSection = 'wardrobe' | 'shop';
+
+const RETIRED_BG_CATALOG: BackgroundItem[] = [];
+const RETIRED_BG_INVENTORY: Record<string, number> = {};
+
+export type WardrobeDepartment = {
+  switch: React.ReactNode;
+  shop?: React.ReactNode;
+  closet?: { filters: React.ReactNode; body: React.ReactNode } | null;
+  trade?: {
+    furniture: FurnitureItem[];
+    inventory: Record<string, number>;
+    isPlaced: (id: string) => boolean;
+  } | null;
+};
 
 const normalizeTab = (tab: string, section: WardrobeSection) =>
   section === 'shop' ? 'shop' : tab === 'trade' ? 'trade' : 'inventory';
@@ -215,6 +231,8 @@ export function WardrobePageContent({
   focusItemKind = 'item',
   stage,
   stageBackground,
+  stageStickyTop,
+  department,
   onClose,
 }: {
   section?: WardrobeSection;
@@ -223,6 +241,8 @@ export function WardrobePageContent({
   focusItemKind?: 'item' | 'background';
   stage?: React.ReactNode;
   stageBackground?: React.ReactNode;
+  stageStickyTop?: number;
+  department?: WardrobeDepartment;
   onClose: () => void;
 }) {
   return (
@@ -235,6 +255,8 @@ export function WardrobePageContent({
         focusItemKind={focusItemKind}
         stage={stage}
         stageBackground={stageBackground}
+        stageStickyTop={stageStickyTop}
+        department={department}
         embedded={true}
         onClose={onClose}
         isDesktop={true}
@@ -253,6 +275,8 @@ function WardrobeManagerContent({
   focusItemKind = 'item',
   stage,
   stageBackground,
+  stageStickyTop,
+  department,
   embedded,
   isDesktop,
   isDragging,
@@ -267,6 +291,8 @@ function WardrobeManagerContent({
   focusItemKind?: 'item' | 'background';
   stage?: React.ReactNode;
   stageBackground?: React.ReactNode;
+  stageStickyTop?: number;
+  department?: WardrobeDepartment;
   embedded: boolean;
   isDesktop: boolean;
   isDragging: boolean;
@@ -323,12 +349,16 @@ function WardrobeManagerContent({
   const [openingGiftId, setOpeningGiftId] = useState<string | null>(null);
   const [albumSlot, setAlbumSlot] = useState<ClosetSlot | null>(null);
 
-  const bg = useBackgroundActions({
+  const backgroundsHidden = useBackgroundsHidden();
+  const bgActions = useBackgroundActions({
     isGuest: !user,
     onNotify: (n) => setNotif(n),
     shopBalance: data?.wardrobe?.flies ?? 0,
     onSpend: () => refreshInventory(),
   });
+  const bg = backgroundsHidden
+    ? { ...bgActions, catalog: RETIRED_BG_CATALOG, inventory: RETIRED_BG_INVENTORY }
+    : bgActions;
   const setWardrobeTab = useUIStore((s) => s.setWardrobeTab);
   const setLastWardrobeTab = useUIStore((s) => s.setLastWardrobeTab);
   const openFlyShop = useUIStore((s) => s.openFlyShop);
@@ -695,7 +725,7 @@ function WardrobeManagerContent({
   const goToShop = () => {
     clearTryOn();
     if (!isShop) {
-      router.push('/shop');
+      router.push(department?.closet || department?.trade ? '/shop?dept=furniture' : '/shop');
       return;
     }
     setActiveFilter('all');
@@ -1295,6 +1325,8 @@ function WardrobeManagerContent({
           wishlistedIds={wishlistedItemIds}
           shopGift={data?.shopGift}
           scene={stageBackground}
+          departmentSwitch={department?.switch}
+          furniture={department?.shop}
           onOpenItem={(item, dealPrice, variants) => openItemPurchase(item, dealPrice, variants)}
           onOpenBackground={openBgPurchase}
           onReroll={() => void rerollDeals()}
@@ -1325,7 +1357,7 @@ function WardrobeManagerContent({
           {embedded && !isGuest && data && (
             <div className="relative z-50 h-0 shrink-0">
               <AnimatePresence initial={false}>
-                {activeTab === 'inventory' && (
+                {activeTab === 'inventory' && !department?.closet && (
                   <motion.div
                     key="stage-rail"
                     {...stagePillMotion(1)}
@@ -1347,10 +1379,17 @@ function WardrobeManagerContent({
                     'z-40 -mx-4 px-4 md:-mx-6 md:px-6',
                     activeTab === 'trade'
                       ? 'relative'
-                      : 'sticky top-[-90px] md:top-[-176px]',
+                      : stageStickyTop === undefined
+                        ? 'sticky top-[-90px] md:top-[-176px]'
+                        : 'sticky',
                   )
                 : 'relative z-40 space-y-2 px-4 pt-0 md:space-y-2 md:px-6 md:pt-2',
             )}
+            style={
+              embedded && activeTab !== 'trade' && stageStickyTop !== undefined
+                ? { top: stageStickyTop }
+                : undefined
+            }
           >
             {embedded && (
               <>
@@ -1361,7 +1400,7 @@ function WardrobeManagerContent({
                 <div
                   aria-hidden
                   data-fly-page-bg
-                  style={backgroundFadeMaskStyle}
+                  style={stageStickyTop === undefined ? backgroundFadeMaskStyle : undefined}
                   className={cn(
                     'pointer-events-none absolute left-[calc(50%-50vw)] top-0 bottom-0 z-0 w-screen overflow-hidden md:![-webkit-mask-image:none] md:![mask-image:none]',
                     activeTab === 'trade' && 'hidden',
@@ -1477,7 +1516,11 @@ function WardrobeManagerContent({
               {embedded && !isShop && (
                 <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] border-b border-border/60 bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
               )}
+              {embedded && !isShop && activeTab === 'inventory' && department?.switch && (
+                <div className="relative mb-3">{department.switch}</div>
+              )}
               <div className="min-w-0">
+                {activeTab === 'inventory' && department?.closet ? department.closet.filters : (
                 <FilterBar
                   active={activeFilter}
                   onChange={handleFilterChange}
@@ -1491,7 +1534,9 @@ function WardrobeManagerContent({
                           { id: 'hat', label: 'Hats', icon: <Crown className="w-5 h-5" /> },
                           { id: 'body', label: 'Body', icon: <Shirt className="w-5 h-5" /> },
                           { id: 'held', label: 'Held', icon: <Hand className="w-5 h-5" /> },
-                          { id: 'background', label: 'Backgrounds', icon: <ImageIcon className="w-5 h-5" /> },
+                          ...(backgroundsHidden
+                            ? []
+                            : [{ id: 'background', label: 'Backgrounds', icon: <ImageIcon className="w-5 h-5" /> }]),
                         ]
                       : [
                           ...(activeTab === 'inventory' && !isGuest
@@ -1502,7 +1547,9 @@ function WardrobeManagerContent({
                           { id: 'hat', label: 'Hats', icon: <AppIcon name="closetHats" /> },
                           { id: 'body', label: 'Body', icon: <AppIcon name="wardrobe" /> },
                           { id: 'held', label: 'Held', icon: <AppIcon name="closetHeld" /> },
-                          { id: 'background', label: 'Backgrounds', icon: <AppIcon name="closetBackgrounds" /> },
+                          ...(backgroundsHidden
+                            ? []
+                            : [{ id: 'background', label: 'Backgrounds', icon: <AppIcon name="closetBackgrounds" /> }]),
                           ...(activeTab === 'inventory'
                             ? [{ id: 'container', label: 'Gifts', icon: <AppIcon name="closetGifts" /> }]
                             : []),
@@ -1512,6 +1559,7 @@ function WardrobeManagerContent({
                         ]
                   }
                 />
+                )}
               </div>
             </div>
             )}
@@ -1553,7 +1601,9 @@ function WardrobeManagerContent({
                 'data-[state=inactive]:hidden',
               )}
             >
-              {!canRenderItems || !data ? (
+              {department?.closet ? (
+                department.closet.body
+              ) : !canRenderItems || !data ? (
                 <WardrobeGridSkeleton />
               ) : (
                 <SlideSwap id={activeFilter} order={CLOSET_FILTER_ORDER}>
@@ -1651,6 +1701,10 @@ function WardrobeManagerContent({
                   isPremium={!!data.isPremium}
                   balance={data.wardrobe.flies ?? 0}
                   onGoToShop={goToShop}
+                  furniture={department?.trade?.furniture ?? null}
+                  furnitureInventory={department?.trade?.inventory}
+                  isFurniturePlaced={department?.trade?.isPlaced}
+                  headerSlot={embedded && department?.switch ? department.switch : undefined}
                 />
               ) : null}
             </TabsContent>

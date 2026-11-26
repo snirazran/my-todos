@@ -16,6 +16,7 @@ import {
   type LeapMarkConfig,
   type LeapMarkId,
 } from './types';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
@@ -78,7 +79,7 @@ export function sanitizeBonusRewards(value: unknown): BonusRewards {
         }
         break;
       case 'BACKGROUND':
-        if (typeof entry.backgroundId === 'string' && entry.backgroundId) {
+        if (!BACKGROUNDS_RETIRED && typeof entry.backgroundId === 'string' && entry.backgroundId) {
           out.push({ type: 'BACKGROUND', backgroundId: entry.backgroundId });
         }
         break;

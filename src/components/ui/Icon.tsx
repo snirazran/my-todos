@@ -7,6 +7,7 @@ import AppleCalendar from '../../../public/icons/AppleCalendar.svg';
 import AutoFill from '../../../public/icons/AutoFill.svg';
 import Clock from '../../../public/icons/clock.svg';
 import ClosetAlbum from '../../../public/icons/ClosetAlbum.svg';
+import ClosetRoom from '../../../public/icons/ClosetRoom.svg';
 import ClosetAll from '../../../public/icons/ClosetAll.svg';
 import ClosetBackgrounds from '../../../public/icons/ClosetBackgrounds.svg';
 import ClosetGifts from '../../../public/icons/ClosetGifts.svg';
@@ -43,6 +44,7 @@ const ICONS = {
   autoFill: AutoFill,
   clock: Clock,
   closetAlbum: ClosetAlbum,
+  closetRoom: ClosetRoom,
   closetAll: ClosetAll,
   closetBackgrounds: ClosetBackgrounds,
   closetGifts: ClosetGifts,

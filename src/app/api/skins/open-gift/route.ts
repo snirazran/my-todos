@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireUserId } from '@/lib/auth';
+import { requireAuth } from '@/lib/auth';
+import { roomConceptFor, roomPrizeOptions } from '@/lib/room/conceptServer';
 import connectMongo from '@/lib/mongoose';
 import UserModel, { type UserDoc } from '@/lib/models/User';
 import { getFullCatalog, buildById } from '@/lib/skins/getCatalog';
@@ -14,6 +15,8 @@ import { giftLuckUpdate, readUserGiftLuck } from '@/lib/skins/giftLuck';
 import { readWishlistPins, wishlistPinKey } from '@/lib/skins/wishlist';
 import { dropFromWishlist } from '@/lib/skins/wishlistServer';
 import { isRareOutfit } from '@/lib/plus/earned';
+import { furnitureCounts } from '@/lib/room/furniture';
+import { furnitureGrant } from '@/lib/room/furnitureServer';
 
 const json = (body: unknown, init = 200) =>
   NextResponse.json(body, { status: init });
@@ -31,7 +34,8 @@ const revealMeta = (roll: GiftRollResult, owned: number) => ({
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = await requireUserId();
+    const { uid: userId, email } = await requireAuth();
+    const roomConcept = roomConceptFor(email);
 
     let body: { giftBoxId?: string };
     try {
@@ -58,7 +62,7 @@ export async function POST(req: NextRequest) {
 
     await connectMongo();
     const [prizePool, rules, user] = await Promise.all([
-      getRewardPool(),
+      getRewardPool(new Date(), roomPrizeOptions(roomConcept)),
       ensureGiftRulesConfig(),
       UserModel.findById(userId).lean() as Promise<LeanUser | null>,
     ]);
@@ -80,6 +84,10 @@ export async function POST(req: NextRequest) {
     );
     Object.entries(user.wardrobe?.backgrounds?.inventory ?? {}).forEach(
       ([id, count]) => ownedCounts.set(countKey('background', id), count ?? 0),
+    );
+    const roomCounts = furnitureCounts(user.room);
+    Object.keys(roomCounts).forEach((id) =>
+      ownedCounts.set(countKey('furniture', id), roomCounts[id]),
     );
     const ownedOf = (prize: { kind: string; id: string }) =>
       ownedCounts.get(countKey(prize.kind, prize.id)) ?? 0;
@@ -140,8 +148,17 @@ export async function POST(req: NextRequest) {
       [`wardrobe.inventory.${giftBoxId}`]: -1,
     };
     const set: Record<string, unknown> = { giftLuck: giftLuckUpdate(luck) };
+    const furnitureIds = revealed
+      .filter((entry) => entry.roll.prize.kind === 'furniture')
+      .map((entry) => entry.roll.prize.id);
+    if (furnitureIds.length > 0) {
+      const grant = furnitureGrant(user.room, furnitureIds);
+      Object.assign(inc, grant.inc);
+      Object.assign(set, grant.set);
+    }
     for (const entry of revealed) {
       const p = entry.roll.prize;
+      if (p.kind === 'furniture') continue;
       if (p.kind === 'background') {
         const key = `wardrobe.backgrounds.inventory.${p.id}`;
         inc[key] = (inc[key] ?? 0) + 1;
@@ -166,12 +183,9 @@ export async function POST(req: NextRequest) {
 
     // A slot held by something they now own is a slot they can't use.
     for (const entry of revealed) {
-      await dropFromWishlist(
-        userId,
-        user.wardrobe,
-        entry.roll.prize.id,
-        entry.roll.prize.kind,
-      );
+      const { id, kind } = entry.roll.prize;
+      if (kind === 'furniture') continue;
+      await dropFromWishlist(userId, user.wardrobe, id, kind);
     }
 
     const bonus = premium ? revealed[1] ?? null : null;

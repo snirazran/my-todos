@@ -25,6 +25,7 @@ export const FLY_SOURCES = [
   'cross_gift',
   'campaign',
   'admin',
+  'background_refund',
   'purchase',
   'spend',
   'other',
@@ -174,7 +175,7 @@ export async function fliesGrantedInRange(
 
 const BREAKER_EXEMPT_MATCH = {
   $nor: [
-    { source: { $in: ['purchase', 'admin'] } },
+    { source: { $in: ['purchase', 'admin', 'background_refund'] } },
     { 'meta.welcome': true },
     { source: 'shop_gift', 'meta.first': true },
     { source: 'leap', 'meta.retro': true },

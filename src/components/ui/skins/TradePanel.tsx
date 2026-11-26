@@ -37,21 +37,25 @@ import { rarityRank, type ItemDef, type Rarity, type WardrobeSlot } from '@/lib/
 import { sparesOf } from '@/lib/skins/tradeModifiers';
 import { cn } from '@/lib/utils';
 import { BackgroundArt, ClosetEmptyPrompt, ClosetFlyIcon, ItemArt, TileArt } from './DressingRoom';
+import { FurnitureArt } from '@/components/room/FurnitureDepartment';
+import { mutateRoomState } from '@/hooks/useFurniture';
+import { isTradeableFurniture, type FurnitureItem } from '@/lib/room/furniture';
 
 type Entry = {
   key: string;
   id: string;
-  kind: 'item' | 'background';
+  kind: 'item' | 'background' | 'furniture';
   rarity: Rarity;
   owned: number;
   name: string;
   item?: ItemDef;
   bg?: BackgroundItem;
+  furniture?: FurnitureItem;
 };
 
 type Outcome = { fresh: Entry[]; wished: Entry[] };
 
-type TradePrize = ItemDef & { kind?: 'item' | 'background'; imageUrl?: string };
+type TradePrize = ItemDef & { kind?: 'item' | 'background' | 'furniture'; imageUrl?: string };
 
 const SLIDE_SHIFT = 36;
 const slideTo = (px: number) => `translateX(${px}px)`;
@@ -115,17 +119,24 @@ const LADDER_RING: Record<Rarity, string> = {
   legendary: 'ring-amber-400',
 };
 
-function EntryArt({ entry }: { entry: { item?: ItemDef; bg?: BackgroundItem } }) {
-  if (entry.item) return <ItemArt item={entry.item} />;
+function EntryArt({
+  entry,
+  faded = false,
+}: {
+  entry: { item?: ItemDef; bg?: BackgroundItem; furniture?: FurnitureItem };
+  faded?: boolean;
+}) {
+  if (entry.item) return <ItemArt item={entry.item} faded={faded} />;
   if (entry.bg) return <BackgroundArt bg={entry.bg} />;
+  if (entry.furniture) return <FurnitureArt item={entry.furniture} faded={faded} />;
   return null;
 }
 
-function shopLine(balance: number, label: string) {
+function shopLine(balance: number, label: string, noun = 'items') {
   const kind = label.toLowerCase();
-  if (balance <= 0) return `Finish tasks to earn flies for ${kind} items at the Shop!`;
+  if (balance <= 0) return `Finish tasks to earn flies for ${kind} ${noun} at the Shop!`;
   const flies = balance === 1 ? '1 fly' : `${balance.toLocaleString()} flies`;
-  return `Spend your ${flies} on ${kind} items at the Shop!`;
+  return `Spend your ${flies} on ${kind} ${noun} at the Shop!`;
 }
 
 function PrizeTile({
@@ -192,6 +203,10 @@ export function TradePanel({
   isPremium = false,
   balance = 0,
   onGoToShop,
+  furniture = null,
+  furnitureInventory = {},
+  isFurniturePlaced,
+  headerSlot,
 }: {
   inventory: Record<string, number>;
   catalog: ItemDef[];
@@ -204,7 +219,12 @@ export function TradePanel({
   isPremium?: boolean;
   balance?: number;
   onGoToShop?: () => void;
+  furniture?: FurnitureItem[] | null;
+  furnitureInventory?: Record<string, number>;
+  isFurniturePlaced?: (id: string) => boolean;
+  headerSlot?: React.ReactNode;
 }) {
+  const furnitureMode = !!furniture;
   const modifiers = useTradeConfig();
   const { items: wishlistItems } = useWishlist(true);
   const [chosenFrom, setChosenFrom] = useState<Rarity | null>(null);
@@ -244,6 +264,23 @@ export function TradePanel({
       list.push(entry);
       map.set(entry.rarity, list);
     };
+    if (furniture) {
+      for (const piece of furniture) {
+        const owned = furnitureInventory[piece.id] ?? 0;
+        if (owned <= 0 || !isTradeableFurniture(piece)) continue;
+        add({
+          key: `furniture:${piece.id}`,
+          id: piece.id,
+          kind: 'furniture',
+          rarity: piece.rarity,
+          owned,
+          name: piece.name,
+          furniture: piece,
+        });
+      }
+      map.forEach((list) => list.sort((a, b) => b.owned - a.owned || a.name.localeCompare(b.name)));
+      return map;
+    }
     for (const item of catalog) {
       const owned = inventory[item.id] ?? 0;
       if (owned <= 0 || item.slot === 'container') continue;
@@ -272,7 +309,7 @@ export function TradePanel({
     }
     map.forEach((list) => list.sort((a, b) => b.owned - a.owned || a.name.localeCompare(b.name)));
     return map;
-  }, [catalog, inventory, backgrounds, backgroundInventory]);
+  }, [catalog, inventory, backgrounds, backgroundInventory, furniture, furnitureInventory]);
 
   const readyByRarity = useMemo(() => {
     const map = new Map<Rarity, number>();
@@ -317,7 +354,23 @@ export function TradePanel({
       const x = Math.sin((artSeed + 1) * 12_9898 + salt * 78.233) * 43_758.5453;
       return list[Math.floor((x - Math.floor(x)) * list.length)];
     };
-    const map = new Map<Rarity, { item: ItemDef; faded: boolean }>();
+    const map = new Map<Rarity, { art: { item?: ItemDef; furniture?: FurnitureItem }; faded: boolean }>();
+    if (furniture) {
+      ladder.forEach((step, index) => {
+        const mine = (entriesByRarity.get(step.from) ?? [])
+          .map((entry) => entry.furniture)
+          .filter((piece): piece is FurnitureItem => !!piece);
+        const own = roll(mine, index);
+        const sample =
+          own ??
+          roll(
+            furniture.filter((piece) => piece.rarity === step.from && isTradeableFurniture(piece)),
+            index,
+          );
+        if (sample) map.set(step.from, { art: { furniture: sample }, faded: !own });
+      });
+      return map;
+    }
     ladder.forEach((step, index) => {
       const owned = (entriesByRarity.get(step.from) ?? [])
         .map((entry) => entry.item)
@@ -335,10 +388,10 @@ export function TradePanel({
           ),
           index,
         );
-      if (sample) map.set(step.from, { item: sample, faded: !own });
+      if (sample) map.set(step.from, { art: { item: sample }, faded: !own });
     });
     return map;
-  }, [ladder, entriesByRarity, catalog, artSeed]);
+  }, [ladder, entriesByRarity, catalog, artSeed, furniture]);
 
   const defaultFrom =
     ladder.find((step) => (readyByRarity.get(step.from) ?? 0) > 0)?.from ??
@@ -413,6 +466,22 @@ export function TradePanel({
   const outcome = useMemo<Outcome>(() => {
     if (!recipe) return { fresh: [], wished: [] };
     const fresh: Entry[] = [];
+    if (furniture) {
+      for (const piece of furniture) {
+        if (piece.rarity !== recipe.to || !isTradeableFurniture(piece)) continue;
+        if ((furnitureInventory[piece.id] ?? 0) > 0) continue;
+        fresh.push({
+          key: `furniture:${piece.id}`,
+          id: piece.id,
+          kind: 'furniture',
+          rarity: piece.rarity,
+          owned: 0,
+          name: piece.name,
+          furniture: piece,
+        });
+      }
+      return { fresh, wished: [] };
+    }
     for (const item of catalog) {
       if (item.rarity !== recipe.to || item.slot === 'container' || !isObtainableAt(item)) continue;
       if ((inventory[item.id] ?? 0) > 0) continue;
@@ -443,7 +512,7 @@ export function TradePanel({
       fresh,
       wished: fresh.filter((entry) => wishlistKeys.has(entry.key)),
     };
-  }, [recipe, catalog, inventory, backgrounds, backgroundInventory, wishlistKeys]);
+  }, [recipe, catalog, inventory, backgrounds, backgroundInventory, wishlistKeys, furniture, furnitureInventory]);
 
   const byKey = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries]);
   const pickedCount = (key: string) => picks.filter((pick) => pick === key).length;
@@ -530,9 +599,11 @@ export function TradePanel({
   };
 
   const isWorn = (entry: Entry) =>
-    entry.kind === 'background'
-      ? equippedBackgroundId === entry.id
-      : Object.values(equipped).includes(entry.id);
+    entry.kind === 'furniture'
+      ? !!isFurniturePlaced?.(entry.id)
+      : entry.kind === 'background'
+        ? equippedBackgroundId === entry.id
+        : Object.values(equipped).includes(entry.id);
 
   const handleTrade = async () => {
     if (!recipe || picks.length !== need || isTrading) return;
@@ -565,6 +636,7 @@ export function TradePanel({
       setRerollError(null);
       hapticCelebrate();
       onTradeSuccess?.();
+      if (furnitureMode) void mutateRoomState();
       confetti({
         particleCount: 100,
         spread: 70,
@@ -616,6 +688,7 @@ export function TradePanel({
       setRewardQueue([data.reward]);
       hapticCelebrate();
       onTradeSuccess?.();
+      if (furnitureMode) void mutateRoomState();
       confetti({
         particleCount: 80,
         spread: 70,
@@ -707,6 +780,7 @@ export function TradePanel({
               HERO_TINT[recipe.to],
             )}
           >
+            {headerSlot && <div className="relative mb-5 w-full max-w-md">{headerSlot}</div>}
             <PrizeTile
               rarity={recipe.to}
               outcome={outcome}
@@ -794,7 +868,7 @@ export function TradePanel({
                           active ? LADDER_RING[step.from] : 'ring-transparent',
                         )}
                       >
-                        {art && <ItemArt item={art.item} faded={art.faded} />}
+                        {art && <EntryArt entry={art.art} faded={art.faded} />}
                       </TileArt>
                       {ready > 0 && (
                         <span className="absolute -right-2 -top-2 grid h-5 min-w-[20px] place-items-center rounded-full bg-amber-500 px-1 text-[11px] font-black leading-none text-white shadow-sm ring-2 ring-background">
@@ -885,7 +959,7 @@ export function TradePanel({
                 ) : (
                   <ClosetEmptyPrompt
                     icon={<ClosetFlyIcon />}
-                    line={shopLine(balance, RARITY_CONFIG[step.from].label)}
+                    line={shopLine(balance, RARITY_CONFIG[step.from].label, furnitureMode ? 'furniture' : 'items')}
                     action={onGoToShop ? { label: 'Visit shop', onClick: onGoToShop } : undefined}
                   />
                 )}

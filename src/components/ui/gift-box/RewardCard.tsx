@@ -42,8 +42,11 @@ import { requestFrogStamp } from '@/lib/frogStampEngine';
 import { cn } from '@/lib/utils';
 import { RARITY_CONFIG } from './constants';
 import { GiftRive } from './GiftBox';
+import { mutateRoomState, placeFurnitureById, useRoomCounts } from '@/hooks/useFurniture';
+import { furnitureMatchesLook } from '@/lib/room/furniture';
+import { useRoomStore } from '@/lib/room/roomStore';
 
-type Prize = ItemDef & { kind?: 'item' | 'background'; imageUrl?: string };
+type Prize = ItemDef & { kind?: 'item' | 'background' | 'furniture'; imageUrl?: string };
 
 type RewardCardProps = {
   prize: Prize;
@@ -105,6 +108,10 @@ const GIFT_SPARKLES = [
 ];
 
 async function equipReward(prize: Prize) {
+  if (prize.kind === 'furniture') {
+    await placeFurnitureById(prize.id).catch(() => mutateRoomState());
+    return;
+  }
   beginEquipMutation();
   try {
     const res =
@@ -883,12 +890,21 @@ export const RewardCard = ({
   const itemFlight =
     !customPreview && !(flyCollectAmount && flyCollectAmount > 0) && prize.slot !== 'container';
   const isBackgroundPrize = prize.kind === 'background';
+  const isFurniturePrize = prize.kind === 'furniture';
+  const isImagePrize = isBackgroundPrize || isFurniturePrize;
   const equippable = offerEquip && itemFlight;
-  const { data: inventoryData } = useInventory(equippable && !isBackgroundPrize, true);
+  const { data: inventoryData } = useInventory(equippable && !isImagePrize, true);
   const { data: backgroundsData } = useBackgrounds(equippable && isBackgroundPrize);
-  const alreadyWearing = isBackgroundPrize
-    ? backgroundsData?.equipped === prize.id
-    : inventoryData?.wardrobe?.equipped?.[prize.slot] === prize.id;
+  const roomData = useRoomCounts(isFurniturePrize);
+  const roomLook = useRoomStore((s) => s.look);
+  const furniturePiece = isFurniturePrize
+    ? roomData?.catalog.find((entry) => entry.id === prize.id) ?? null
+    : null;
+  const alreadyWearing = isFurniturePrize
+    ? !!furniturePiece && furnitureMatchesLook(furniturePiece, roomLook)
+    : isBackgroundPrize
+      ? backgroundsData?.equipped === prize.id
+      : inventoryData?.wardrobe?.equipped?.[prize.slot] === prize.id;
   const showEquip = equippable && (!alreadyWearing || claimChoice === 'wear');
   const holdForBonus = held || (bonusAfterChoice && !!bonus && showEquip);
   const config = RARITY_CONFIG[prize.rarity];
@@ -908,7 +924,7 @@ export const RewardCard = ({
   }, [claiming]);
 
   useEffect(() => {
-    if (!showContent || !itemFlight || prize.kind === 'background') return;
+    if (!showContent || !itemFlight || prize.kind === 'background' || prize.kind === 'furniture') return;
     const canvas = document.createElement('canvas');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(120 * dpr);
@@ -946,11 +962,11 @@ export const RewardCard = ({
     }
     if (!itemFlight || !canFlyToInventory()) return;
     const visual = document.createElement('div');
-    if (prize.kind === 'background' && prize.imageUrl) {
+    if ((prize.kind === 'background' || prize.kind === 'furniture') && prize.imageUrl) {
       const image = document.createElement('img');
       image.src = prize.imageUrl;
       image.alt = '';
-      image.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+      image.style.cssText = `width:100%;height:100%;object-fit:${prize.kind === 'furniture' ? 'contain' : 'cover'};display:block`;
       visual.appendChild(image);
     } else if (stampRef.current) {
       const canvas = stampRef.current;
@@ -1047,14 +1063,20 @@ export const RewardCard = ({
 
   const isProcessing = claiming || localClaiming;
   const hasUpsell = !!showDoubleUpsell || !!upsell;
-  const wearLabel = isBackgroundPrize ? 'Use it' : 'Wear it';
-  const wearBusyLabel = isBackgroundPrize ? 'Using it...' : 'Putting it on...';
+  const wearLabel = isFurniturePrize ? 'Place it' : isBackgroundPrize ? 'Use it' : 'Wear it';
+  const wearBusyLabel = isFurniturePrize
+    ? 'Placing it...'
+    : isBackgroundPrize
+      ? 'Using it...'
+      : 'Putting it on...';
   const chipText = reroll
     ? `${prize.name} is yours`
     : claimChoice === 'wear'
-      ? isBackgroundPrize
-        ? `${prize.name} is your pond now`
-        : 'Now wearing it'
+      ? isFurniturePrize
+        ? `${prize.name} is in your room`
+        : isBackgroundPrize
+          ? `${prize.name} is your pond now`
+          : 'Now wearing it'
       : `${prize.name} is in your closet`;
   const choiceChip = (
     <p
@@ -1216,6 +1238,13 @@ export const RewardCard = ({
                         alt={prize.name}
                         className="h-full w-full rounded-[16px] object-cover"
                       />
+                    ) : prize.kind === 'furniture' ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={prize.imageUrl}
+                        alt={prize.name}
+                        className="h-[82%] w-[82%] object-contain drop-shadow-[0_8px_14px_rgba(15,23,42,0.28)]"
+                      />
                     ) : prize.slot === 'container' ? (
                       <div className="h-[120%] w-auto aspect-[282/381] mb-2">
                         <GiftRive className="w-full h-full" color={prize.riveIndex} paused={false} />
@@ -1259,9 +1288,11 @@ export const RewardCard = ({
             </h3>
             <p className="text-sm font-bold capitalize text-slate-500 dark:text-slate-400">
               {slotLabel ??
-                (prize.kind === 'background'
-                  ? 'Background'
-                  : prize.slot.replace('_', ' '))}
+                (prize.kind === 'furniture'
+                  ? 'Furniture'
+                  : prize.kind === 'background'
+                    ? 'Background'
+                    : prize.slot.replace('_', ' '))}
             </p>
             {isSpare && (
               <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">

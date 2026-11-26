@@ -2,10 +2,11 @@ import CatalogItemModel from '@/lib/models/CatalogItem';
 import GiftDropConfigModel from '@/lib/models/GiftDropConfig';
 import BackgroundModel from '@/lib/models/Background';
 import connectMongo from '@/lib/mongoose';
-import { DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
+import { BACKGROUNDS_RETIRED, DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
 import { CATALOG, type ItemDef, type Rarity } from './catalog';
 import { isObtainableAt } from './availability';
 import { getFullCatalog } from './getCatalog';
+import { loadFurniturePrizes } from '@/lib/room/furnitureServer';
 import {
   advanceGiftLuck,
   applyTierBump,
@@ -21,7 +22,9 @@ import {
 
 export type GiftDropMode = 'item' | 'rarity';
 
-export type PrizeKind = 'item' | 'background';
+export type PrizeKind = 'item' | 'background' | 'furniture';
+
+export type PrizePoolOptions = { furniture?: boolean; backgrounds?: boolean };
 
 /** A unified prize: a catalog item, or a background rendered from an image. */
 export type GiftPrize = ItemDef & {
@@ -123,15 +126,18 @@ export async function loadBackgroundPrizes(): Promise<GiftPrize[]> {
  * The full pool of things a gift can award: every non-container catalog item
  * plus every (non-hidden) background, each tagged with its `kind`.
  */
-export async function getPrizePool(): Promise<GiftPrize[]> {
-  const [catalog, backgrounds] = await Promise.all([
+export async function getPrizePool(options: PrizePoolOptions = {}): Promise<GiftPrize[]> {
+  const [catalog, backgrounds, furniture] = await Promise.all([
     getFullCatalog(),
-    loadBackgroundPrizes(),
+    BACKGROUNDS_RETIRED || options.backgrounds === false
+      ? Promise.resolve([] as GiftPrize[])
+      : loadBackgroundPrizes(),
+    options.furniture ? loadFurniturePrizes() : Promise.resolve([] as GiftPrize[]),
   ]);
   const items: GiftPrize[] = catalog
     .filter((item) => item.slot !== 'container')
     .map((item) => ({ ...item, kind: 'item' as const }));
-  return [...items, ...backgrounds];
+  return [...items, ...backgrounds, ...furniture];
 }
 
 /**
@@ -139,8 +145,11 @@ export async function getPrizePool(): Promise<GiftPrize[]> {
  * anything outside its availability window. Use `getPrizePool` instead when
  * resolving items a player already owns.
  */
-export async function getRewardPool(now: Date = new Date()): Promise<GiftPrize[]> {
-  return (await getPrizePool()).filter((prize) => isObtainableAt(prize, now));
+export async function getRewardPool(
+  now: Date = new Date(),
+  options: PrizePoolOptions = {},
+): Promise<GiftPrize[]> {
+  return (await getPrizePool(options)).filter((prize) => isObtainableAt(prize, now));
 }
 
 async function seedCatalogIfEmpty() {
@@ -216,7 +225,7 @@ export async function getGiftConfigs(includeHidden = false): Promise<GiftConfigV
       availableUntil: item.availableUntil,
     }),
   );
-  const backgrounds = await loadBackgroundPrizes();
+  const backgrounds = BACKGROUNDS_RETIRED ? [] : await loadBackgroundPrizes();
   const bgById = Object.fromEntries(backgrounds.map((bg) => [bg.id, bg]));
   const itemPrizes: Record<string, GiftPrize> = Object.fromEntries(
     catalog.map((item) => [item.id, { ...item, kind: 'item' as const }]),

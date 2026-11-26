@@ -3,6 +3,7 @@ import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import UserModel, { type UserDoc } from '@/lib/models/User';
 import BackgroundModel from '@/lib/models/Background';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 import { getFullCatalog } from '@/lib/skins/getCatalog';
 import { notifyUserChanged } from '@/lib/taskSync';
 import { bumpQuestMetric } from '@/lib/quests/metrics';
@@ -93,6 +94,7 @@ function equipWeight(user: LeanUser) {
 }
 
 async function visibleOwnedBackgrounds(user: LeanUser) {
+  if (BACKGROUNDS_RETIRED) return [];
   const bgInventory = user.wardrobe?.backgrounds?.inventory ?? {};
   const ownedBgIds = Object.entries(bgInventory)
     .filter(([, count]) => (count ?? 0) > 0)

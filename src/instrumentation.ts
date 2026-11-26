@@ -9,6 +9,8 @@ export async function register() {
   await import('./sentry.server.config');
   const { startEconomyScale } = await import('@/lib/economyScaleTicker');
   await startEconomyScale();
+  const { startBackgroundRetire } = await import('@/lib/backgroundRetireTicker');
+  await startBackgroundRetire();
   const { startFrogodoroTicker } = await import('@/lib/frogodoroTicker');
   startFrogodoroTicker();
   const { startLoginStreakTicker } = await import('@/lib/streakTicker');

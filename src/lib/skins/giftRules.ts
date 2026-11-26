@@ -289,7 +289,7 @@ export function applyTierBump({
 
 export type GiftPrizeLike = {
   id: string;
-  kind: 'item' | 'background';
+  kind: 'item' | 'background' | 'furniture';
   rarity: Rarity;
 };
 

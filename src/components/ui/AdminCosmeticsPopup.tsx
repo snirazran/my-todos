@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Crown, Hand, Paintbrush, Plus, Search, Shirt, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, Crown, Download, Hand, Paintbrush, Plus, Search, Shirt, Trash2, Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AdminPage,
@@ -217,6 +217,7 @@ export function AdminCosmeticsManager() {
               <div className="space-y-4 px-5 pb-5">
                 <EconomyUpdatePanel onApplied={() => void load()} />
                 <CsvImport onImported={() => void load()} />
+                <FurnitureCsvImport />
               </div>
             ) : null}
           </div>
@@ -560,6 +561,76 @@ function CsvImport({ onImported }: { onImported: () => void }) {
         {file ? (
           <PondButton variant="danger" onClick={() => void run()} loading={busy}>
             Replace catalog
+          </PondButton>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function FurnitureCsvImport() {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const run = async () => {
+    if (!file) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/api/admin/furniture/import', { method: 'POST', credentials: 'include', body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Import failed');
+      setResult({
+        type: 'success',
+        text: `Imported ${data.imported ?? 0} pieces (${data.everyday ?? 0} everyday, ${data.special ?? 0} special, ${data.free ?? 0} free), removed ${data.removed ?? 0}.`,
+      });
+      setFile(null);
+    } catch (err) {
+      setResult({ type: 'error', text: err instanceof Error ? err.message : 'Import failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl bg-muted/40 p-4">
+      <div>
+        <p className="text-[14px] font-black">Replace the furniture shop from a CSV</p>
+        <p className="text-[12px] font-medium text-muted-foreground">
+          Columns: id, name, spot (bed, wallpaper, window, wall-decor, door, dresser, lamp, floor-item, floor, doormat), theme
+          (rainy-day, seashell-cove, wizard-school, stargazer, neonpunk, or basics for floor and doormat), colour (blank for the
+          theme&apos;s own look), rarity, price (0 = everyone owns it), collection (everyday or special), and optional hidden and
+          image (a .webp path inside public/room). Art must exist in public/room/catalog.json. This replaces every furniture piece.
+        </p>
+      </div>
+      {result ? <Notice type={result.type}>{result.text}</Notice> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          onChange={(event) => {
+            setFile(event.target.files?.[0] ?? null);
+            event.target.value = '';
+            setResult(null);
+          }}
+        />
+        <PondButton variant="secondary" onClick={() => inputRef.current?.click()}>
+          <Upload className="h-4 w-4" />
+          {file ? file.name : 'Choose CSV'}
+        </PondButton>
+        <PondButton variant="secondary" onClick={() => window.open('/api/admin/furniture/import', '_blank')}>
+          <Download className="h-4 w-4" />
+          Download current
+        </PondButton>
+        {file ? (
+          <PondButton variant="danger" onClick={() => void run()} loading={busy}>
+            Replace furniture
           </PondButton>
         ) : null}
       </div>

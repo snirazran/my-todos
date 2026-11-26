@@ -164,6 +164,33 @@ export const preloadMerchantFile = (): Promise<RiveFile | null> => {
 
 export const getMerchantFile = () => merchantFile;
 
+export const ROOM_RIVE_ASSET_URL = '/room/frogress_room.riv?v=61126001';
+
+let roomFile: RiveFile | null = null;
+let roomFileLoad: Promise<RiveFile | null> | null = null;
+
+export const preloadRoomFile = (): Promise<RiveFile | null> => {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (roomFile) return Promise.resolve(roomFile);
+  roomFileLoad ??= preloadRiveAsset(ROOM_RIVE_ASSET_URL)
+    .then((url) => {
+      const file = new RiveFile({ src: url });
+      return file.init().then(() => {
+        file.getInstance();
+        roomFile = file;
+        return file;
+      });
+    })
+    .catch((err) => {
+      console.error(err);
+      roomFileLoad = null;
+      return null;
+    });
+  return roomFileLoad;
+};
+
+export const getRoomFile = () => roomFile;
+
 export const riveDevicePixelRatio = (cap = 2) => {
   if (typeof window === 'undefined') return 1;
   return Math.min(window.devicePixelRatio || 1, cap);

@@ -62,6 +62,7 @@ import type {
   QuestTemplateView,
   ResolvedQuestLogicBlock,
 } from './types';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 export function isPremiumUser(user: UserDoc) {
   return user.premiumUntil ? new Date(user.premiumUntil) > new Date() : false;
@@ -526,7 +527,7 @@ function isSupportedReward(reward: { type?: string }): reward is QuestReward {
     reward.type === 'FLIES' ||
     reward.type === 'ITEM' ||
     reward.type === 'BOX' ||
-    reward.type === 'BACKGROUND'
+    (reward.type === 'BACKGROUND' && !BACKGROUNDS_RETIRED)
   );
 }
 
@@ -1805,7 +1806,8 @@ export async function syncQuestState(args: {
     );
 
   const premium = isPremiumUser(user);
-  const rewardBackgrounds = includeCatalog ? await loadBackgroundPrizes() : [];
+  const rewardBackgrounds =
+    includeCatalog && !BACKGROUNDS_RETIRED ? await loadBackgroundPrizes() : [];
 
   const rerollsUsedToday =
     user.dailyQuestReroll?.date === todayKey
@@ -1947,10 +1949,12 @@ export async function claimQuestReward(args: {
         user.wardrobe!.flies += amount;
         summary.fliesGranted += amount;
         summary.flyBalanceAfter = user.wardrobe!.flies;
-      } else if (reward.type === 'BACKGROUND' && reward.backgroundId) {
-        const inv = user.wardrobe!.backgrounds!.inventory;
-        inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
-        summary.grantedBackgroundIds.push(reward.backgroundId);
+      } else if (reward.type === 'BACKGROUND') {
+        if (!BACKGROUNDS_RETIRED && reward.backgroundId) {
+          const inv = user.wardrobe!.backgrounds!.inventory;
+          inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
+          summary.grantedBackgroundIds.push(reward.backgroundId);
+        }
       } else if (reward.itemId) {
         user.wardrobe!.inventory[reward.itemId] =
           (user.wardrobe!.inventory[reward.itemId] ?? 0) + 1;
@@ -2038,10 +2042,12 @@ export async function claimObjectiveReward(args: {
       user.wardrobe.flies += amount;
       summary.fliesGranted += amount;
       summary.flyBalanceAfter = user.wardrobe.flies;
-    } else if (reward.type === 'BACKGROUND' && reward.backgroundId) {
-      const inv = user.wardrobe.backgrounds.inventory;
-      inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
-      summary.grantedBackgroundIds.push(reward.backgroundId);
+    } else if (reward.type === 'BACKGROUND') {
+      if (!BACKGROUNDS_RETIRED && reward.backgroundId) {
+        const inv = user.wardrobe.backgrounds.inventory;
+        inv[reward.backgroundId] = (inv[reward.backgroundId] ?? 0) + 1;
+        summary.grantedBackgroundIds.push(reward.backgroundId);
+      }
     } else if (reward.itemId) {
       user.wardrobe.inventory[reward.itemId] =
         (user.wardrobe.inventory[reward.itemId] ?? 0) + 1;

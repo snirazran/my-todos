@@ -6,13 +6,16 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { BACKGROUNDS_KEY, type BackgroundsApiData } from '@/hooks/useBackgrounds';
 import { useTradeConfig } from '@/hooks/useTradeConfig';
-import { DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
+import { BACKGROUNDS_RETIRED, DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
 import {
   countReadyTrades,
   tradeCandidates,
   type TradeReadiness,
 } from '@/lib/skins/tradeModifiers';
-import type { ItemDef } from '@/lib/skins/catalog';
+import type { ItemDef, Rarity } from '@/lib/skins/catalog';
+import { useRoomCounts } from '@/hooks/useFurniture';
+import { useRoomConcept } from '@/hooks/useRoomConcept';
+import { isTradeableFurniture } from '@/lib/room/furniture';
 
 type SummaryShape = {
   catalog?: ItemDef[];
@@ -32,14 +35,17 @@ export function useTradeReadiness(enabled: boolean = true): TradeReadiness {
     bootstrapFetcher,
     { revalidateOnFocus: false },
   );
+  const roomConcept = useRoomConcept();
+  const backgroundsHidden = BACKGROUNDS_RETIRED || roomConcept;
   const { data: backgrounds } = useSWR<BackgroundsApiData>(
-    enabled ? BACKGROUNDS_KEY : null,
+    enabled && !backgroundsHidden ? BACKGROUNDS_KEY : null,
     bootstrapFetcher,
     { revalidateOnFocus: false },
   );
   const modifiers = useTradeConfig(enabled);
+  const room = useRoomCounts(enabled && roomConcept);
 
-  return useMemo(
+  const clothes = useMemo(
     () =>
       countReadyTrades({
         candidates: tradeCandidates({
@@ -60,6 +66,34 @@ export function useTradeReadiness(enabled: boolean = true): TradeReadiness {
       modifiers,
     ],
   );
+
+  return useMemo(() => {
+    if (!room || room.guest) return clothes;
+    const furniture = countReadyTrades({
+      candidates: tradeCandidates({
+        inventory: {},
+        backgrounds: room.catalog.filter(isTradeableFurniture),
+        backgroundInventory: room.counts,
+        modifiers,
+      }),
+      modifiers,
+    });
+    if (furniture.trades === 0) return clothes;
+    const byRarity: Partial<Record<Rarity, number>> = { ...clothes.byRarity };
+    const sparesByRarity: Partial<Record<Rarity, number>> = { ...clothes.sparesByRarity };
+    (Object.keys(furniture.byRarity) as Rarity[]).forEach((rarity) => {
+      byRarity[rarity] = (byRarity[rarity] ?? 0) + (furniture.byRarity[rarity] ?? 0);
+    });
+    (Object.keys(furniture.sparesByRarity) as Rarity[]).forEach((rarity) => {
+      sparesByRarity[rarity] = (sparesByRarity[rarity] ?? 0) + (furniture.sparesByRarity[rarity] ?? 0);
+    });
+    return {
+      trades: clothes.trades + furniture.trades,
+      startRarity: clothes.startRarity ?? furniture.startRarity,
+      byRarity,
+      sparesByRarity,
+    };
+  }, [clothes, room, modifiers]);
 }
 
 /** Just the number, for the badges that only render a count. */

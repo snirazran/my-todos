@@ -29,6 +29,7 @@ import { queuePlusPaywall } from '@/lib/plus/queuedPaywall';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
 import { pickFunnySentence } from './funnySentences';
 import { useAutoPopupHold } from '@/lib/popupGate';
+import { mutateRoomState } from '@/hooks/useFurniture';
 
 /** What the server says about a reveal beyond the prize itself. */
 type PrizeMeta = {
@@ -151,6 +152,9 @@ export default function GiftBoxOpening({
       const [_, data] = await Promise.all([animationPromise, apiPromise]);
 
       if (data.prize) {
+        if (data.prize.kind === 'furniture' || data.bonusPrize?.kind === 'furniture') {
+          void mutateRoomState();
+        }
         setPrize(data.prize);
         setPrizeMeta(data.prizeMeta ?? null);
         setBonusPrize(data.bonusPrize ?? null);
@@ -246,6 +250,7 @@ export default function GiftBoxOpening({
         body: JSON.stringify({ claimId, flyClaimId: flies?.claimId }),
       }).then((res) => res.json());
       const [, data] = await Promise.all([animationPromise, apiPromise]);
+      if (data?.prize?.kind === 'furniture') void mutateRoomState();
       if (flies && data.flies?.fliesGranted) {
         flies.onDoubled(data.flies.fliesGranted, data.flies.flyBalanceAfter, source);
       }

@@ -6,6 +6,7 @@ import { BaseSheet } from '@/components/ui/BaseSheet';
 import { Icon } from '@/components/ui/Icon';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { backgroundPreview } from '@/hooks/useBackgroundActions';
+import { useBackgroundsHidden } from '@/hooks/useRoomConcept';
 import type { BackgroundItem } from '@/hooks/useBackgrounds';
 import {
   RARITY_ORDER,
@@ -52,6 +53,10 @@ const ALBUM_FILTERS: { id: ClosetSlot; label: string; icon: ReactNode }[] = [
     icon: <Icon name="closetBackgrounds" />,
   },
 ];
+
+const ALBUM_FILTERS_NO_BACKGROUNDS = ALBUM_FILTERS.filter(
+  (filter) => filter.id !== 'background',
+);
 
 function entryKey(entry: ClosetEntry) {
   return `${entry.kind}:${entryId(entry)}`;
@@ -191,6 +196,7 @@ export function ClosetAlbum({
   buyableIds?: ReadonlySet<string>;
 }) {
   const { gridClass } = useShelfGrid();
+  const albumFilters = useBackgroundsHidden() ? ALBUM_FILTERS_NO_BACKGROUNDS : ALBUM_FILTERS;
   const inShopToday = (entry: ClosetEntry) =>
     entry.kind !== 'item' || !buyableIds || buyableIds.has(entry.item.id);
   const [slot, setSlot] = useState<ClosetSlot>(initialSlot);
@@ -310,7 +316,7 @@ export function ClosetAlbum({
                   setSlot(next);
                   setSelectedKey(null);
                 }}
-                options={ALBUM_FILTERS}
+                options={albumFilters}
                 compact
                 centerActiveOnMount
               />

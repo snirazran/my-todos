@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGiftConfig, expandGiftDrops, getRewardPool } from '@/lib/skins/gifts';
 import { ensureGiftRulesConfig } from '@/lib/models/GiftRulesConfig';
+import { roomConceptOfCaller, roomPrizeOptions } from '@/lib/room/conceptServer';
 
 const json = (body: unknown, init = 200) =>
   NextResponse.json(body, { status: init });
@@ -12,8 +13,9 @@ export async function GET(req: NextRequest) {
   const config = await getGiftConfig(giftId);
   if (!config) return json({ error: 'Gift not found' }, 404);
 
+  const roomConcept = await roomConceptOfCaller();
   const [prizePool, rules] = await Promise.all([
-    getRewardPool(),
+    getRewardPool(new Date(), roomPrizeOptions(roomConcept)),
     ensureGiftRulesConfig(),
   ]);
   const drops = expandGiftDrops(config, prizePool).map((drop) => ({

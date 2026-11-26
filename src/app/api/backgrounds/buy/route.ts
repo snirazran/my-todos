@@ -6,7 +6,7 @@ import UserModel, { type UserDoc } from '@/lib/models/User';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { isTradeOnlyRarity } from '@/lib/skins/catalog';
 import { dropFromWishlist } from '@/lib/skins/wishlistServer';
-import { DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
+import { BACKGROUNDS_RETIRED, DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
 import { bumpQuestMetric } from '@/lib/quests/metrics';
 
 const json = (body: unknown, init = 200) =>
@@ -17,6 +17,9 @@ type LeanUser = UserDoc & { _id: string };
 export async function POST(req: NextRequest) {
   try {
     const userId = await requireUserId();
+    if (BACKGROUNDS_RETIRED) {
+      return json({ error: 'Backgrounds are no longer sold' }, 410);
+    }
 
     let body: { id?: string };
     try {

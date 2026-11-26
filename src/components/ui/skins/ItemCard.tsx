@@ -14,6 +14,7 @@ import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { useRoomConcept } from '@/hooks/useRoomConcept';
 
 /* ---------------- Visual Helpers ---------------- */
 // (Keep RARITY_CONFIG exactly as you had it - it was good)
@@ -955,6 +956,7 @@ function DropRateRow({
 function GiftMechanicsNote({
   mechanics,
 }: Readonly<{ mechanics: GiftMechanics }>) {
+  const roomConcept = useRoomConcept();
   const rows = [
     ['Every gift', 'Pays exactly one cosmetic — never an empty box'],
     [
@@ -973,10 +975,12 @@ function GiftMechanicsNote({
       'Wishlist',
       `${mechanics.wishlistRedirectPercent}% of reveals are drawn from your un-owned wishlist at the rolled rarity.`,
     ],
-    [
-      'Backgrounds',
-      `About ${Math.round(mechanics.backgroundSharePercent)}% of each rarity pays a background instead of a wearable.`,
-    ],
+    roomConcept
+      ? ['Furniture', 'Room furniture is mixed in with clothes at every rarity.']
+      : [
+          'Backgrounds',
+          `About ${Math.round(mechanics.backgroundSharePercent)}% of each rarity pays a background instead of a wearable.`,
+        ],
     ['Spares', 'Duplicates stack as ×N and count toward trade-ups.'],
     ...(mechanics.tierBumpEnabled
       ? [
