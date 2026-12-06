@@ -15,25 +15,19 @@ import { useRoomSync } from '@/hooks/useFurniture';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import {
   roomBaseTheme,
-  roomFloorUrl,
   roomImageSources,
   roomInstanceName,
   roomPosterUrl,
-  roomWallpaperUrl,
   type RoomLook,
 } from '@/lib/room/catalog';
 import {
-  ROOM_FLOOR_HEIGHT,
-  ROOM_FLOOR_TOP,
   ROOM_FROG_CENTER_X,
   ROOM_HEIGHT,
-  ROOM_NIGHT_TINT,
-  ROOM_WALLPAPER_TILE_HEIGHT,
-  ROOM_WALLPAPER_TILE_WIDTH,
   ROOM_WIDTH,
   type RoomMetrics,
 } from '@/lib/room/geometry';
 import { onRoomSway } from '@/lib/room/roomStore';
+import { RoomSides } from '@/components/room/RoomPoster';
 import { cn } from '@/lib/utils';
 
 const ARTBOARD = 'Room';
@@ -46,7 +40,6 @@ const SETTLE_MS = 320;
 const SWAY_MS = 4600;
 const OPENING_SWAY_DELAY_MS = 700;
 const POSTER_LINGER_MS = 320;
-const WALLPAPER_SIDE_TILES = 2;
 
 type DecodedImage = Awaited<ReturnType<typeof decodeImage>>;
 type ImageProperty = { value: DecodedImage | null };
@@ -56,6 +49,7 @@ type RoomSceneProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> & {
   safeTop?: boolean;
   active?: boolean;
   look?: RoomLook;
+  onReady?: () => void;
 };
 
 export function RoomScene({
@@ -63,6 +57,7 @@ export function RoomScene({
   safeTop = false,
   active = true,
   look: lookOverride,
+  onReady,
   className,
   ...rest
 }: RoomSceneProps) {
@@ -88,6 +83,8 @@ export function RoomScene({
   nightRef.current = night;
   const activeRef = useRef(active);
   activeRef.current = active;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   const [bound, setBound] = useState(false);
   const [ready, setReady] = useState(false);
@@ -307,6 +304,10 @@ export function RoomScene({
   }, [ready, burst]);
 
   useEffect(() => {
+    if (ready) onReadyRef.current?.();
+  }, [ready]);
+
+  useEffect(() => {
     if (!ready) {
       setPosterGone(false);
       return;
@@ -319,21 +320,7 @@ export function RoomScene({
   const planeTop = safeTop
     ? `calc(env(safe-area-inset-top) + ${metrics.top}px)`
     : `${metrics.top}px`;
-  const offsetTop = (roomY: number) =>
-    safeTop
-      ? `calc(env(safe-area-inset-top) + ${metrics.top + roomY * scale}px)`
-      : `${metrics.top + roomY * scale}px`;
   const poster = roomPosterUrl(look, night);
-  const tileWidth = ROOM_WALLPAPER_TILE_WIDTH * scale;
-  const floorStyle: React.CSSProperties = {
-    top: offsetTop(ROOM_FLOOR_TOP),
-    height: ROOM_FLOOR_HEIGHT * scale,
-    width: 0,
-    borderStyle: 'solid',
-    borderColor: 'transparent',
-    borderImageSource: `url(${roomFloorUrl(look)})`,
-    borderImageRepeat: 'stretch',
-  };
 
   return (
     <div
@@ -343,44 +330,7 @@ export function RoomScene({
       className={cn('overflow-hidden bg-[#fdecd4]', className)}
     >
       {metrics.sides && (
-        <div className="absolute inset-0 isolate">
-          <div
-            className="absolute"
-            style={{
-              top: planeTop,
-              left: `calc(50% - ${ROOM_FROG_CENTER_X * scale + WALLPAPER_SIDE_TILES * tileWidth}px)`,
-              width: tileWidth * (WALLPAPER_SIDE_TILES * 2 + 3),
-              height: ROOM_WALLPAPER_TILE_HEIGHT * scale,
-              backgroundImage: `url(${roomWallpaperUrl(look)})`,
-              backgroundSize: `${tileWidth}px ${ROOM_WALLPAPER_TILE_HEIGHT * scale}px`,
-              backgroundRepeat: 'repeat-x',
-            }}
-          />
-          <div
-            className="absolute"
-            style={{
-              ...floorStyle,
-              right: `calc(50% + ${ROOM_FROG_CENTER_X * scale}px)`,
-              borderWidth: '0 0 0 100vw',
-              borderImageSlice: '0 0 0 2',
-            }}
-          />
-          <div
-            className="absolute"
-            style={{
-              ...floorStyle,
-              left: `calc(50% + ${(ROOM_WIDTH - ROOM_FROG_CENTER_X) * scale}px)`,
-              borderWidth: '0 100vw 0 0',
-              borderImageSlice: '0 2 0 0',
-            }}
-          />
-          {night && (
-            <div
-              className="absolute inset-0 mix-blend-multiply"
-              style={{ backgroundColor: ROOM_NIGHT_TINT }}
-            />
-          )}
-        </div>
+        <RoomSides metrics={metrics} look={look} night={night} safeTop={safeTop} />
       )}
       <div
         ref={planeRef}

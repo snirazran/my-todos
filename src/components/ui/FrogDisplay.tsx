@@ -67,6 +67,8 @@ type Props = {
   onBellyPress?: () => void;
   hideDeck?: boolean;
   room?: RoomMetrics | null;
+  speechCue?: { text: string; at: number } | null;
+  onFrogDressed?: () => void;
 };
 
 export function FrogDisplay({
@@ -98,6 +100,8 @@ export function FrogDisplay({
   onBellyPress,
   hideDeck = false,
   room = null,
+  speechCue = null,
+  onFrogDressed,
 }: Props) {
   const router = useRouter();
   const { unseenCount, unseenContainerCount } = useInventory(
@@ -201,6 +205,11 @@ export function FrogDisplay({
   markIntroSeenRef.current = markIntroSeen;
 
   React.useEffect(() => {
+    if (!speechCue || !speechEnabled || fixedSpeech) return;
+    setCue(speechCue);
+  }, [speechCue, speechEnabled, fixedSpeech]);
+
+  React.useEffect(() => {
     if (!fliesRescalePending || !speechEnabled || fixedSpeech) return;
     introLineShownRef.current = true;
     setCue({ text: FLIES_RESCALED_LINE, at: Date.now() });
@@ -243,6 +252,7 @@ export function FrogDisplay({
         ignoreIdlePause={timerLive}
         stage
         fidget
+        onDressed={onFrogDressed}
         {...frogSize}
       />
     </div>

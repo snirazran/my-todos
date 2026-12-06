@@ -4,11 +4,12 @@ import {
   normalizeRoomLook,
   type RoomLook,
 } from '@/lib/room/catalog';
+import { ROOM_NIGHT_END_HOUR, ROOM_NIGHT_START_HOUR } from '@/lib/room/concept';
 
 const LOOK_KEY = 'frogress.roomLook';
 const SWAY_EVENT = 'frogress:room-sway';
-const NIGHT_START_HOUR = 20;
-const NIGHT_END_HOUR = 6;
+const NIGHT_START_HOUR = ROOM_NIGHT_START_HOUR;
+const NIGHT_END_HOUR = ROOM_NIGHT_END_HOUR;
 
 type RoomStore = {
   look: RoomLook;

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { RiveFile } from '@rive-app/react-canvas-lite';
 import { getRoomFile, preloadRoomFile } from '@/lib/riveLoader';
 import { roomMetrics, type RoomPlacement } from '@/lib/room/geometry';
+import { ROOM_NIGHT_ATTRIBUTE } from '@/lib/room/concept';
 import {
   hydrateRoomLook,
   isRoomNight,
@@ -57,6 +58,10 @@ export function useRoomNight() {
       document.removeEventListener('visibilitychange', update);
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.toggleAttribute(ROOM_NIGHT_ATTRIBUTE, night);
+  }, [night]);
 
   return night;
 }

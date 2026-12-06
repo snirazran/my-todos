@@ -38,6 +38,7 @@ import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { lineGoal } from '@/lib/leap/targets';
 import { runLoginStreakSweep } from '@/lib/streak/sweep';
 import { previousDayKey } from '@/lib/quests/streak';
+import { roomConceptFor } from '@/lib/room/conceptServer';
 
 const CRON_SECRET = process.env.CRON_SECRET;
 
@@ -334,7 +335,7 @@ export async function GET(req: NextRequest) {
     'notificationPrefs.fcmTokens': { $exists: true, $ne: [] },
   })
     .select(
-      '_id name notificationPrefs frogName wardrobe.flies wardrobe.hunger wardrobe.lastHungerUpdate wardrobe.friendFlyDaily',
+      '_id name email notificationPrefs frogName wardrobe.flies wardrobe.hunger wardrobe.lastHungerUpdate wardrobe.friendFlyDaily',
     )
     .lean()
     .exec();
@@ -436,6 +437,7 @@ export async function GET(req: NextRequest) {
           path: '/friends',
         });
       } else if (
+        !roomConceptFor((user as any).email) &&
         isFrogStarving(wardrobe) &&
         ignoredCount < REMINDER_MUTE_THRESHOLD
       ) {

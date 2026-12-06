@@ -3,6 +3,12 @@ import { cookies } from 'next/headers';
 import HomeDashboard from '@/components/home/HomeDashboard';
 import { PublicHomepage } from '@/components/marketing/PublicHomepage';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { LaunchScreen } from '@/components/launch/LaunchScreen';
+import {
+  ROOM_CONCEPT_COOKIE,
+  ROOM_CONCEPT_FOR_EVERYONE,
+  ROOM_NIGHT_SCRIPT,
+} from '@/lib/room/concept';
 import {
   HOMEPAGE_FAQ,
   SITE_DESCRIPTION,
@@ -35,7 +41,17 @@ export default async function HomePage({
   const hasSession = cookieStore.has('token');
   const isGuestPreview = Object.prototype.hasOwnProperty.call(params, 'guest');
 
-  if (hasSession || isGuestPreview) return <HomeDashboard />;
+  if (hasSession || isGuestPreview) {
+    const roomHint =
+      ROOM_CONCEPT_FOR_EVERYONE || cookieStore.get(ROOM_CONCEPT_COOKIE)?.value === '1';
+    return (
+      <>
+        {roomHint && <script dangerouslySetInnerHTML={{ __html: ROOM_NIGHT_SCRIPT }} />}
+        <LaunchScreen />
+        <HomeDashboard roomHint={roomHint} />
+      </>
+    );
+  }
 
   return (
     <>

@@ -6,8 +6,7 @@ import {
   HOME_CARD_SURFACE,
   TASK_CARD_SURFACE,
 } from './taskSurfaces';
-import { RoomPoster } from '@/components/room/RoomPoster';
-import type { RoomMetrics } from '@/lib/room/geometry';
+import { ROOM_SHEET_HEIGHT, RoomPoster, roomSheetVars } from '@/components/room/RoomPoster';
 
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn('skeleton rounded-lg', className)} />;
@@ -57,32 +56,17 @@ function TaskRowSkeleton({
   );
 }
 
-export function HomePageSkeleton({
-  room,
-  night = false,
-}: {
-  room?: RoomMetrics;
-  night?: boolean;
-}) {
+export function HomePageSkeleton({ room = false }: { room?: boolean }) {
   return (
     <SkeletonShell
       label="Loading your tasks"
       className="relative min-h-screen overflow-x-hidden pb-20 md:pb-8"
     >
       {room ? (
-        <>
-          <RoomPoster
-            metrics={room}
-            night={night}
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10"
-            style={{ height: room.sheetTop + 40 }}
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 bg-[hsl(var(--board-list))] dark:hidden"
-            style={{ top: room.sheetTop + 40 }}
-          />
-        </>
+        <div aria-hidden style={roomSheetVars('home')}>
+          <RoomPoster className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(var(--room-sheet-phone)+40px)] md:h-[calc(var(--room-sheet-wide)+40px)]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 top-[calc(var(--room-sheet-phone)+40px)] bg-[hsl(var(--board-list))] dark:hidden md:top-[calc(var(--room-sheet-wide)+40px)]" />
+        </div>
       ) : (
         <div
           aria-hidden
@@ -96,7 +80,7 @@ export function HomePageSkeleton({
         )}
       >
         {room ? (
-          <div style={{ height: room.sheetTop }} />
+          <div className={ROOM_SHEET_HEIGHT} style={roomSheetVars('home')} />
         ) : (
           <div className="h-[226px] md:h-[254px]" />
         )}

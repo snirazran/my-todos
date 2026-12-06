@@ -4061,3 +4061,87 @@ body.dragging {
   --shop-awning-a: #f6e9d6;
   --shop-awning-b: #d9958b;
 }
+
+.launch-screen {
+  --launch-size: clamp(88px, 13.25vmax, 132px);
+  transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.launch-screen[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.launch-stage {
+  width: var(--launch-size);
+  height: var(--launch-size);
+  transform: translate(-50%, -50%);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.launch-screen[data-leaving] .launch-stage {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.launch-tile {
+  transform-origin: 50% 82%;
+  animation: launch-hop 1.7s cubic-bezier(0.33, 0.8, 0.4, 1) 0.45s infinite;
+}
+
+.launch-shadow {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 78%;
+  height: 9%;
+  border-radius: 50%;
+  background: rgb(15 23 42 / 0.12);
+  animation: launch-shadow 1.7s cubic-bezier(0.33, 0.8, 0.4, 1) 0.45s infinite;
+}
+
+.dark .launch-shadow {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.launch-wordmark {
+  top: calc(100% + 2px);
+  width: calc(var(--launch-size) * 2.35);
+  transform: translateX(-50%);
+  opacity: 0;
+  animation: launch-wordmark 520ms cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
+}
+
+@keyframes launch-hop {
+  0%, 48%, 100% { transform: translateY(0) scale(1, 1); }
+  56% { transform: translateY(0) scale(1.07, 0.9); }
+  70% { transform: translateY(-22%) scale(0.96, 1.05); }
+  82% { transform: translateY(0) scale(1.05, 0.93); }
+  90% { transform: translateY(0) scale(0.99, 1.01); }
+}
+
+@keyframes launch-shadow {
+  0%, 48%, 100% { transform: scale(1); opacity: 1; }
+  56% { transform: scale(1.08); opacity: 1; }
+  70% { transform: scale(0.62); opacity: 0.45; }
+  82% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes launch-wordmark {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-tile,
+  .launch-shadow {
+    animation: none;
+  }
+  .launch-wordmark {
+    animation-duration: 1ms;
+  }
+  .launch-stage,
+  .launch-screen[data-leaving] .launch-stage {
+    transition: none;
+    transform: translate(-50%, -50%);
+  }
+}

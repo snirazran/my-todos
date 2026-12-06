@@ -105,6 +105,7 @@ import {
 } from '@/lib/streak/taskStreaks';
 import { loadProtectedDays } from '@/lib/streak/loginStreak';
 import { sessionForRow } from '@/lib/frogodoroSessions';
+import { settleAdventureForTask } from '@/lib/adventure/adventureServer';
 
 type Origin = 'weekly' | 'regular';
 type BoardItem = { id: string; text: string; order: number; type: TaskType };
@@ -2617,6 +2618,18 @@ export async function PUT(req: NextRequest) {
       economyTz,
     ));
   }
+  const adventure =
+    completed !== alreadyCompletedForDate
+      ? await settleAdventureForTask({
+          userId: uid,
+          timezone: economyTz,
+          taskId,
+          completed,
+        }).catch((error) => {
+          console.error('Adventure settle failed:', error);
+          return undefined;
+        })
+      : undefined;
   if (doc.bondId) {
     await handleBuddyCompletion({
       bondId: doc.bondId,
@@ -2732,6 +2745,7 @@ export async function PUT(req: NextRequest) {
     milestone,
     milestonesQueued: milestonesQueued || undefined,
     leap: leap ?? undefined,
+    adventure,
     lateForStreak: lateForStreak && doc.type === 'weekly' ? true : undefined,
   }, streakExtended ? { headers: { [STREAK_EXTENDED_HEADER]: '1' } } : undefined);
 }

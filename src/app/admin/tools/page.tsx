@@ -14,6 +14,7 @@ import {
   Send,
   Sparkles,
   Trash2,
+  TrainFront,
   Wind,
   Wrench,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import {
 import { useUIStore } from '@/lib/uiStore';
 import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
 import { cn } from '@/lib/utils';
+import { adventureKey } from '@/hooks/useAdventure';
 
 type Template = { id: string; label: string; preview: string };
 
@@ -243,6 +245,47 @@ export default function AdminToolsPage() {
               <Send className="h-4 w-4" />
               Send to my devices
             </PondButton>
+          </AdminCard>
+
+          <AdminCard
+            title="Adventure"
+            subtitle="Test the train trip without finishing 3 tasks. Open Home afterwards."
+            icon={<TrainFront />}
+            tone="sun"
+            bodyClassName="flex flex-wrap gap-2 pt-3"
+          >
+            {(
+              [
+                ['debug-start', 'Start a trip now', 'Trip started: open Home', 'primary'],
+                ['debug-end', 'Bring the frog home', 'Trip ended: open Home', 'secondary'],
+                ['debug-reset', 'Reset', 'Adventure reset', 'secondary'],
+              ] as const
+            ).map(([action, label, done, variant]) => (
+              <PondButton
+                key={action}
+                variant={variant === 'primary' ? undefined : 'secondary'}
+                loading={busy === action}
+                onClick={() =>
+                  void run(
+                    action,
+                    '/api/adventure',
+                    {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action,
+                        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                      }),
+                    },
+                    done,
+                    () => void mutate(adventureKey()),
+                  )
+                }
+              >
+                {action === 'debug-start' && <TrainFront className="h-4 w-4" />}
+                {label}
+              </PondButton>
+            ))}
           </AdminCard>
 
           <AdminCard title="Developer view" icon={<Bug />} tone="stone" bodyClassName="pt-3">

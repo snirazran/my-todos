@@ -191,6 +191,52 @@ export const preloadRoomFile = (): Promise<RiveFile | null> => {
 
 export const getRoomFile = () => roomFile;
 
+export const TRAIN_JOURNEY_RIVE_URL = '/journeys/train.riv?v=61206001';
+
+let trainJourneyFile: RiveFile | null = null;
+let trainJourneyFileLoad: Promise<RiveFile | null> | null = null;
+
+const TRAIN_SEAM_MASK_URL = '/journeys/train-seam-mask.png?v=61206002';
+
+let trainSeamMask: Promise<HTMLImageElement | null> | null = null;
+
+export const loadTrainSeamMask = (): Promise<HTMLImageElement | null> => {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  trainSeamMask ??= new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      trainSeamMask = null;
+      resolve(null);
+    };
+    image.src = TRAIN_SEAM_MASK_URL;
+  });
+  return trainSeamMask;
+};
+
+export const preloadTrainJourneyFile = (): Promise<RiveFile | null> => {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  void loadTrainSeamMask();
+  if (trainJourneyFile) return Promise.resolve(trainJourneyFile);
+  trainJourneyFileLoad ??= preloadRiveAsset(TRAIN_JOURNEY_RIVE_URL)
+    .then((url) => {
+      const file = new RiveFile({ src: url });
+      return file.init().then(() => {
+        file.getInstance();
+        trainJourneyFile = file;
+        return file;
+      });
+    })
+    .catch((err) => {
+      console.error(err);
+      trainJourneyFileLoad = null;
+      return null;
+    });
+  return trainJourneyFileLoad;
+};
+
+export const getTrainJourneyFile = () => trainJourneyFile;
+
 export const riveDevicePixelRatio = (cap = 2) => {
   if (typeof window === 'undefined') return 1;
   return Math.min(window.devicePixelRatio || 1, cap);

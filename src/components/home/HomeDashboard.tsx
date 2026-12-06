@@ -84,8 +84,10 @@ import {
   useRoomNight,
 } from '@/hooks/useRoom';
 import { RoomScene } from '@/components/room/RoomScene';
+import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
+import { finishLaunch } from '@/lib/launchGate';
 import { leapViewKey } from '@/lib/leap/viewKey';
 import { BuddyNudgeCard } from '@/components/ui/BuddyNudgeCard';
 import { TryOnPill } from '@/components/ui/TryOnPill';
@@ -118,7 +120,7 @@ const demoTasks: Task[] = [
 
 const HOME_FILTER_BASE = { showCompleted: false };
 
-export default function HomeDashboard() {
+export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean }) {
   const { user, loading } = useAuth();
   const sessionLoading = loading;
   const router = useRouter();
@@ -237,10 +239,10 @@ export default function HomeDashboard() {
   const [isTaskGlow, setIsTaskGlow] = useState(false);
 
   const frogBoxRef = useRef<HTMLDivElement | null>(null);
-  const roomConcept = useRoomConcept();
+  const roomConcept = useRoomConcept(roomHint);
   const room = useRoomMetrics('home');
   useHomeRoomPresence(roomConcept);
-  const roomNight = useRoomNight();
+  useRoomNight();
   const roomMouthOffset = useMemo(
     () => ({
       x: FROG_TONGUE_MOUTH_OFFSET.x * room.frogScale,
@@ -713,6 +715,27 @@ export default function HomeDashboard() {
   const frogIndices = user
     ? { ...indices, mood: isFrogHungry ? 1 : 0 }
     : indices;
+  const adventure = useHomeAdventure({
+    enabled: roomConcept && !!user,
+    room,
+    active: !isAnyPanelOpen,
+    indices: frogIndices,
+    frogRef,
+  });
+
+  const [frogDressed, setFrogDressed] = useState(false);
+  const [roomReady, setRoomReady] = useState(false);
+  const markFrogDressed = useCallback(() => setFrogDressed(true), []);
+  const markRoomReady = useCallback(() => setRoomReady(true), []);
+  const showingSkeleton = sessionLoading || (!!user && isLoading && tasks.length === 0);
+  const launchReady =
+    !showingSkeleton &&
+    frogDressed &&
+    (!roomConcept || (adventure.heroReady && (adventure.opensOnTrain || roomReady)));
+
+  useEffect(() => {
+    if (launchReady) finishLaunch();
+  }, [launchReady]);
 
   const renderGuestPrompt = () =>
     !user ? (
@@ -808,8 +831,8 @@ export default function HomeDashboard() {
     </>
   );
 
-  if (sessionLoading || (user && isLoading && tasks.length === 0)) {
-    return <HomePageSkeleton room={roomConcept ? room : undefined} night={roomNight} />;
+  if (showingSkeleton) {
+    return <HomePageSkeleton room={roomConcept} />;
   }
 
   return (
@@ -819,10 +842,12 @@ export default function HomeDashboard() {
           <RoomScene
             data-fly-page-bg
             metrics={room}
-            active={!isAnyPanelOpen}
+            active={!isAnyPanelOpen && !adventure.carriageVisible}
+            onReady={markRoomReady}
             className="pointer-events-none absolute inset-x-0 top-0 -z-10"
             style={{ height: room.sheetTop + 40 }}
           />
+          {adventure.scene}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 bg-[hsl(var(--board-list))] dark:hidden"
@@ -837,6 +862,7 @@ export default function HomeDashboard() {
       )}
       <MobileMenuCluster position="absolute" />
       {user && <FlyGainPopup />}
+      {adventure.popup}
       <div
         className={cn(
           'px-3 pb-4 mx-auto max-w-4xl md:px-6',
@@ -870,9 +896,11 @@ export default function HomeDashboard() {
               rate={rate}
               done={giftDone}
               total={giftTotal}
-              hunger={user ? hungerStatus.hunger : 1000}
-              maxHunger={user ? hungerStatus.maxHunger : 10000}
+              hunger={roomConcept ? undefined : user ? hungerStatus.hunger : 1000}
+              maxHunger={roomConcept ? undefined : user ? hungerStatus.maxHunger : 10000}
               animateHunger={!!user}
+              speechCue={adventure.speechCue}
+              onFrogDressed={markFrogDressed}
               isGuest={!user}
               questClaimableCount={questsData?.claimableCount ?? 0}
               questActiveCount={questsData?.activeCount ?? 0}
@@ -883,14 +911,20 @@ export default function HomeDashboard() {
           </FlyCatchSwipeLauncher>
 
           <StatusDock className="-mt-2 md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]" flat tinted>
-            <FrogBellyDeck
-              bare
-              rich
-              hunger={user ? hungerStatus.hunger : 1000}
-              maxHunger={user ? hungerStatus.maxHunger : 10000}
-              animateHunger={!!user}
-              className="rounded-[19px] md:h-auto md:w-full md:shrink-0 md:self-stretch group-has-[[data-dock-row]]/dock:rounded-b-none"
-            />
+            {roomConcept && user ? (
+              <div className="w-full rounded-[19px] md:h-auto md:shrink-0 md:self-stretch group-has-[[data-dock-row]]/dock:rounded-b-none">
+                {adventure.deck}
+              </div>
+            ) : (
+              <FrogBellyDeck
+                bare
+                rich
+                hunger={user ? hungerStatus.hunger : 1000}
+                maxHunger={user ? hungerStatus.maxHunger : 10000}
+                animateHunger={!!user}
+                className="rounded-[19px] md:h-auto md:w-full md:shrink-0 md:self-stretch group-has-[[data-dock-row]]/dock:rounded-b-none"
+              />
+            )}
             {user && !cinematic && !taskCinematic && <TryOnPill />}
           </StatusDock>
 

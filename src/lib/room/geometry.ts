@@ -98,3 +98,18 @@ export function roomMetrics(
     ),
   };
 }
+
+export function roomWideMetrics(placement: RoomPlacement): RoomMetrics {
+  return { ...roomMetrics(WIDE_MIN_WIDTH, placement), sides: true };
+}
+
+export function roomPhoneCss(placement: RoomPlacement) {
+  const { crop, sheetY } = FRAMING[placement].phone;
+  const length = (units: number) =>
+    `calc(max(${PHONE_MIN_WIDTH}px, 100vw) * ${units / ROOM_PHONE_SPAN})`;
+  return {
+    length,
+    top: length(-crop),
+    sheetTop: length(sheetY - crop),
+  };
+}

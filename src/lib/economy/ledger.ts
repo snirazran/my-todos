@@ -26,6 +26,7 @@ export const FLY_SOURCES = [
   'campaign',
   'admin',
   'background_refund',
+  'adventure',
   'purchase',
   'spend',
   'other',
