@@ -62,7 +62,7 @@ export function warmTrainJourney() {
 }
 
 type JourneySceneProps = {
-  metrics: RoomMetrics;
+  metrics: Pick<RoomMetrics, 'scale' | 'top'>;
   mode: JourneyMode;
   active?: boolean;
   onCarriageChange?: (visible: boolean) => void;

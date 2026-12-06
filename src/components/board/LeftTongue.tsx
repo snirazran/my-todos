@@ -33,12 +33,11 @@ import {
   TONGUE_EDGE,
   TONGUE_EDGE_WIDTH,
   TONGUE_GLOSS,
-  extendEase,
-  hitPush,
-  hitWave,
+  aimControl,
+  bowSideFor,
   impactSquash,
   lightSide,
-  retractEase,
+  tongueFrame,
   tongueShape,
   tongueTiming,
   type TongueTiming,
@@ -46,8 +45,6 @@ import {
 
 const ORIGIN_PAD = 72; // how far past the left edge the tongue is anchored
 const ORIGIN_RISE = 140; // how much higher than the fly the tongue enters
-const ARC_LIFT = 56; // upward bow of the tongue's curve
-const BULGE_TAIL_MS = 70;
 const FLY_PX = 40;
 const COOLDOWN_MS = 200;
 
@@ -89,10 +86,8 @@ interface Grab {
   onPersist: () => unknown;
 }
 
-const aimFor = (origin: Pt, target: Pt): Pt => ({
-  x: (origin.x + target.x) / 2,
-  y: target.y - ARC_LIFT,
-});
+const aimFor = (origin: Pt, target: Pt): Pt =>
+  aimControl(origin, target, bowSideFor(origin, target));
 
 export function LeftTongueProvider({ children }: { children: React.ReactNode }) {
   const flyRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -176,7 +171,6 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
     const reduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches;
-    const bulgeMs = timing.hold + BULGE_TAIL_MS;
 
     let target = grab.target;
     let aim = aimFor(p0, target);
@@ -214,39 +208,26 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
         }
       }
 
-      const sinceHit =
-        t > timing.hitAt ? (t - timing.hitAt) * timing.total : -1;
-      const retractU =
-        t > timing.holdEnd ? (t - timing.holdEnd) / (1 - timing.holdEnd) : 0;
-
-      let forward: number;
-      let push = 0;
-      if (t <= timing.hitAt) {
-        forward = extendEase(t / timing.hitAt);
-      } else if (t <= timing.holdEnd) {
-        forward = 1;
-        if (!reduced) push = hitPush(sinceHit / timing.hold);
-      } else {
-        forward = 1 - retractEase(retractU);
-      }
+      const pose = tongueFrame(
+        t,
+        timing,
+        Math.hypot(target.x - p0.x, target.y - p0.y),
+        { lively: !reduced },
+      );
+      const { sinceHit, retractU, bulge } = pose;
 
       if (!slurpDone && t > timing.holdEnd) {
         slurpDone = true;
         playSlurp(timing.retract / 1000);
       }
 
-      const wave = reduced
-        ? 0
-        : hitWave(sinceHit, Math.hypot(target.x - p0.x, target.y - p0.y));
-      const bulge =
-        !reduced && sinceHit >= 0 && sinceHit < bulgeMs
-          ? Math.sin((Math.PI * sinceHit) / bulgeMs)
-          : 0;
-
-      const shape = tongueShape(p0, aim, target, forward, {
+      const shape = tongueShape(p0, aim, target, pose.reach, {
         bulge,
-        push,
-        wave,
+        push: pose.push,
+        wave: pose.wave,
+        wag: pose.wag,
+        wagPhase: pose.wagPhase,
+        stretch: pose.stretch,
         side,
       });
 

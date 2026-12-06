@@ -102,7 +102,7 @@ export function FrogEnergyDeck({
 
   return (
     <div data-fly-hero-card data-hint="energy-bar" className={cn('relative w-full text-left', className)}>
-      <div className="relative flex w-full flex-col gap-2.5 px-4 pb-4 pt-3">
+      <div className={cn('relative flex w-full flex-col gap-2.5 px-4', phase === 'rested' ? 'py-3.5' : 'pb-4 pt-3')}>
         <span
           aria-hidden
           className="absolute bottom-full left-1/2 h-0 w-0 -translate-x-1/2 border-x-[9px] border-b-[8px] border-x-transparent border-b-[hsl(var(--card-raised))]"
@@ -137,56 +137,58 @@ export function FrogEnergyDeck({
           </div>
         </div>
 
-        <div role="meter" aria-label={label} aria-valuetext={ariaText} aria-valuemin={0} aria-valuemax={status.max} aria-valuenow={phase === 'charging' ? status.energy : status.max}>
-          {phase === 'charging' || phase === 'rested' ? (
-            <div className="flex h-4 w-full gap-1.5">
-              {Array.from({ length: status.max }).map((_, i) => {
-                const filled = i < status.energy;
-                const justFilled = !!flash && filled && i === status.energy - 1;
-                return (
-                  <div
-                    key={i}
-                    className="relative h-full flex-1 overflow-hidden rounded-full bg-foreground/[0.08] dark:bg-white/[0.1]"
-                  >
+        {phase !== 'rested' && (
+          <div role="meter" aria-label={label} aria-valuetext={ariaText} aria-valuemin={0} aria-valuemax={status.max} aria-valuenow={phase === 'charging' ? status.energy : status.max}>
+            {phase === 'charging' ? (
+              <div className="flex h-4 w-full gap-1.5">
+                {Array.from({ length: status.max }).map((_, i) => {
+                  const filled = i < status.energy;
+                  const justFilled = !!flash && filled && i === status.energy - 1;
+                  return (
                     <div
-                      className={cn(
-                        'absolute inset-0 origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                        phase === 'rested' ? 'bg-amber-400/55' : 'bg-amber-400',
-                        filled ? 'scale-x-100' : 'scale-x-0',
-                      )}
-                    />
-                    {filled && (
+                      key={i}
+                      className="relative h-full flex-1 overflow-hidden rounded-full bg-foreground/[0.08] dark:bg-white/[0.1]"
+                    >
                       <div
-                        aria-hidden
-                        className="absolute left-2 right-2 top-[3px] h-[4px] rounded-full bg-white/40"
+                        className={cn(
+                          'absolute inset-0 origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                          'bg-amber-400',
+                          filled ? 'scale-x-100' : 'scale-x-0',
+                        )}
                       />
-                    )}
-                    {justFilled && !reduceMotion && (
-                      <span
-                        key={flash!.id}
-                        aria-hidden
-                        className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/80 to-transparent"
-                        style={{ animation: 'bar-shine 900ms ease-out 250ms both' }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="relative h-4 w-full overflow-hidden rounded-full bg-foreground/[0.08] dark:bg-white/[0.1]">
-              <div
-                className="absolute inset-0 rounded-full bg-sky-400 transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ clipPath: `inset(0 ${100 - tripDone * 100}% 0 0 round 9999px)` }}
-              />
-              <div
-                aria-hidden
-                className="absolute left-2 top-[3px] h-[4px] rounded-full bg-white/40 transition-[right] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ right: `calc(${100 - tripDone * 100}% + 10px)` }}
-              />
-            </div>
-          )}
-        </div>
+                      {filled && (
+                        <div
+                          aria-hidden
+                          className="absolute left-2 right-2 top-[3px] h-[4px] rounded-full bg-white/40"
+                        />
+                      )}
+                      {justFilled && !reduceMotion && (
+                        <span
+                          key={flash!.id}
+                          aria-hidden
+                          className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/80 to-transparent"
+                          style={{ animation: 'bar-shine 900ms ease-out 250ms both' }}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="relative h-4 w-full overflow-hidden rounded-full bg-foreground/[0.08] dark:bg-white/[0.1]">
+                <div
+                  className="absolute inset-0 rounded-full bg-sky-400 transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ clipPath: `inset(0 ${100 - tripDone * 100}% 0 0 round 9999px)` }}
+                />
+                <div
+                  aria-hidden
+                  className="absolute left-2 top-[3px] h-[4px] rounded-full bg-white/40 transition-[right] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ right: `calc(${100 - tripDone * 100}% + 10px)` }}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

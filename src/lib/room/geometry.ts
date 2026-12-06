@@ -58,16 +58,7 @@ export type RoomMetrics = {
   bubbleTop: number;
 };
 
-export function roomMetrics(
-  viewportWidth: number,
-  placement: RoomPlacement,
-): RoomMetrics {
-  const wide = viewportWidth >= WIDE_MIN_WIDTH;
-  const scale = wide
-    ? WIDE_SCALE
-    : Math.max(PHONE_MIN_WIDTH, viewportWidth) / ROOM_PHONE_SPAN;
-  const { crop, sheetY } = wide ? FRAMING[placement].wide : FRAMING[placement].phone;
-  const top = (wide ? WIDE_HEADER_HEIGHT : 0) - crop * scale;
+export function roomFrogBox(scale: number, top: number) {
   const frogWidth = Math.round(
     (FROG_ARTBOARD_WIDTH * ROOM_FROG_ART_WIDTH * scale) / FROG_ART_WIDTH,
   );
@@ -78,6 +69,27 @@ export function roomMetrics(
     top +
     ROOM_FROG_ART_BOTTOM * scale -
     (FROG_ART_BOTTOM / FROG_ARTBOARD_HEIGHT) * frogHeight;
+  return {
+    frogWidth,
+    frogHeight,
+    frogTop: Math.round(frogTop),
+    frogArtTop: Math.round(
+      frogTop + (FROG_ART_TOP / FROG_ARTBOARD_HEIGHT) * frogHeight,
+    ),
+  };
+}
+
+export function roomMetrics(
+  viewportWidth: number,
+  placement: RoomPlacement,
+): RoomMetrics {
+  const wide = viewportWidth >= WIDE_MIN_WIDTH;
+  const scale = wide
+    ? WIDE_SCALE
+    : Math.max(PHONE_MIN_WIDTH, viewportWidth) / ROOM_PHONE_SPAN;
+  const { crop, sheetY } = wide ? FRAMING[placement].wide : FRAMING[placement].phone;
+  const top = (wide ? WIDE_HEADER_HEIGHT : 0) - crop * scale;
+  const { frogWidth, frogHeight, frogTop, frogArtTop } = roomFrogBox(scale, top);
 
   return {
     placement,
@@ -88,10 +100,8 @@ export function roomMetrics(
     sheetTop: Math.round(top + sheetY * scale),
     frogWidth,
     frogHeight,
-    frogTop: Math.round(frogTop),
-    frogArtTop: Math.round(
-      frogTop + (FROG_ART_TOP / FROG_ARTBOARD_HEIGHT) * frogHeight,
-    ),
+    frogTop,
+    frogArtTop,
     frogScale: frogWidth / FROG_BASE_WIDTH,
     bubbleTop: Math.round(
       (FROG_ART_TOP / FROG_ARTBOARD_HEIGHT) * frogHeight - BUBBLE_GAP,

@@ -24,12 +24,10 @@ import {
   TONGUE_WIDTH,
   aimControl,
   bowSideFor,
-  extendEase,
-  hitPush,
-  hitWave,
+  followExtendEase,
   impactSquash,
   lightSide,
-  retractEase,
+  tongueFrame,
   tongueShape,
   tongueTiming,
 } from '@/lib/tongueMotion';
@@ -39,15 +37,12 @@ export const OFFSET_MS = 120;
 const CHAIN_OFFSET_MS = 70;
 const PRE_LINGER_MS = 70;
 const FOLLOW_OFFSET_MS = 70;
-const FOLLOW_EXTEND_STRETCH = 1.5;
+const FOLLOW_EXTEND_STRETCH = 1.1;
 const ORIGIN_Y_ADJ = -2;
 export const TONGUE_STROKE = TONGUE_WIDTH;
 const COMBO_WINDOW_MS = 8000;
-const COMBO_SPEED = [1, 0.92, 0.86, 0.8];
 const COMBO_MAX = 7;
-const QUEUE_SPEED = 1.45;
 const FLINCH_AT = 0.4;
-const BULGE_TAIL_MS = 70;
 const MOUTH_OPEN_LEAD_MS = 50;
 const MIN_LAUNCH_LEAD_MS = 70;
 const MOUTH_CLOSE_LEAD_MS = 30;
@@ -65,7 +60,7 @@ const ROOT_SHADE_STOPS: [number, number][] = [
 let rootShadeSeq = 0;
 
 const FOLLOW_EASE = (t: number) =>
-  0.5 * extendEase(t) + 0.5 * t * t * (3 - 2 * t);
+  0.5 * followExtendEase(t) + 0.5 * t * t * (3 - 2 * t);
 
 const prePanMs = (distance: number) =>
   Math.min(520, Math.max(280, 220 + Math.abs(distance) * 0.35));
@@ -327,7 +322,7 @@ export function useFrogTongue({
     }
 
     const needCine = allowCameraFollow && (frogRatio < 0.75 || !flyVisible);
-    speedRef.current = queueRef.current.length > 0 ? QUEUE_SPEED : 1;
+    speedRef.current = 1;
     setCinematic(true);
 
     if (needCine) {
@@ -357,8 +352,7 @@ export function useFrogTongue({
     const follow = needCine && !reduced;
     const timing = tongueTiming(
       Math.hypot(targetDoc.x - originDoc.x, targetDoc.y - originDoc.y),
-      (durationMs / TONGUE_MS) *
-        COMBO_SPEED[Math.min(combo, COMBO_SPEED.length - 1)],
+      durationMs / TONGUE_MS,
       follow ? FOLLOW_EXTEND_STRETCH : 1,
     );
 
@@ -440,7 +434,6 @@ export function useFrogTongue({
         ) {
           queueRef.current.push(req);
           setQueuedMark(key, true);
-          speedRef.current = Math.max(speedRef.current, QUEUE_SPEED);
         }
         return;
       }
@@ -477,11 +470,13 @@ export function useFrogTongue({
     let target = grab.targetDoc;
     const bowSide = bowSideFor(p0Doc, target);
     const side = lightSide(p0Doc, target);
-    const springy = !grab.silent && !grab.reduced;
+    const phase = {
+      hitAt: grab.hitAt,
+      holdEnd: grab.holdEnd,
+      total: grab.duration,
+    };
     const extendMs = grab.hitAt * grab.duration;
-    const holdMs = (grab.holdEnd - grab.hitAt) * grab.duration;
     const retractMs = (1 - grab.holdEnd) * grab.duration;
-    const bulgeMs = holdMs + BULGE_TAIL_MS;
 
     runRef.current = {
       hidImpact: false,
@@ -697,21 +692,6 @@ export function useFrogTongue({
         }
       }
 
-      const sinceHit = t > grab.hitAt ? (t - grab.hitAt) * grab.duration : -1;
-      const retractU =
-        t > grab.holdEnd ? (t - grab.holdEnd) / (1 - grab.holdEnd) : 0;
-
-      let forward: number;
-      let push = 0;
-      if (t <= grab.hitAt) {
-        forward = extendEase(t / grab.hitAt);
-      } else if (t <= grab.holdEnd) {
-        forward = 1;
-        if (springy) push = hitPush(sinceHit / Math.max(1, holdMs));
-      } else {
-        forward = 1 - retractEase(retractU);
-      }
-
       if (!run.slurpDone && t > grab.holdEnd) {
         run.slurpDone = true;
         if (!grab.silent) playSlurp(retractMs / 1000 / speedRef.current);
@@ -719,12 +699,17 @@ export function useFrogTongue({
 
       if (!grab.reduced) p0Doc = getMouthDoc();
       const control = aimControl(p0Doc, target, bowSide);
-      const wave = springy
-        ? hitWave(
-            sinceHit,
-            Math.hypot(target.x - p0Doc.x, target.y - p0Doc.y),
-          )
-        : 0;
+      const pose = tongueFrame(
+        t,
+        phase,
+        Math.hypot(target.x - p0Doc.x, target.y - p0Doc.y),
+        {
+          lively: !grab.reduced,
+          caught: !grab.silent,
+          follow: grab.follow,
+        },
+      );
+      const { sinceHit, retractU, bulge } = pose;
 
       if (tRaw < 0) {
         frogRef.current?.openMouthIn?.(
@@ -763,15 +748,13 @@ export function useFrogTongue({
         world.setAttribute('transform', `translate(${-offX} ${-offY})`);
       }
 
-      const bulge =
-        springy && sinceHit >= 0 && sinceHit < bulgeMs
-          ? Math.sin((Math.PI * sinceHit) / bulgeMs)
-          : 0;
-
-      const shape = tongueShape(p0Doc, control, target, forward, {
+      const shape = tongueShape(p0Doc, control, target, pose.reach, {
         bulge,
-        push,
-        wave,
+        push: pose.push,
+        wave: pose.wave,
+        wag: pose.wag,
+        wagPhase: pose.wagPhase,
+        stretch: pose.stretch,
         side,
         ox: world ? 0 : offX,
         oy: world ? 0 : offY,

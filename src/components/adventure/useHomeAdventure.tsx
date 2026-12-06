@@ -19,7 +19,9 @@ import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
 
 const DEPART_HOLD = 'adventure-depart';
-const POPUP_DELAY_MS = 1800;
+const DEPART_DELAY_MS = 1200;
+const DEPART_TO_POPUP_MS = 2700;
+const DEPART_LINE_DELAY_MS = 700;
 const ARRIVE_DELAY_MS = 1400;
 
 const DEPART_LINES = ['All aboard! See you soon.', 'Choo choo! Saving you a window seat.'];
@@ -82,15 +84,18 @@ export function useHomeAdventure({
     if (!awaitingDeparture || popupOpen) return;
     popupShownRef.current = false;
     holdAutoPopups(DEPART_HOLD);
+    let popupTimer = 0;
     const cancel = whenScreenIsFree(
       () => {
         popupShownRef.current = true;
-        setPopupOpen(true);
+        setMode('depart');
+        popupTimer = window.setTimeout(() => setPopupOpen(true), DEPART_TO_POPUP_MS);
       },
-      { ownHold: DEPART_HOLD, initialDelayMs: POPUP_DELAY_MS },
+      { ownHold: DEPART_HOLD, initialDelayMs: DEPART_DELAY_MS },
     );
     return () => {
       cancel();
+      window.clearTimeout(popupTimer);
       if (!popupShownRef.current) releaseAutoPopups(DEPART_HOLD, 0);
     };
   }, [awaitingDeparture, popupOpen]);
@@ -111,13 +116,12 @@ export function useHomeAdventure({
     setPopupOpen(false);
     markStartSeen();
     releaseAutoPopups(DEPART_HOLD);
-    setMode('depart');
     markFlyEarn();
     void mutate(INVENTORY_SUMMARY_KEY);
     void mutate(INVENTORY_KEY);
     window.setTimeout(() => {
       setSpeechCue({ text: pick(DEPART_LINES), at: Date.now() });
-    }, 2600);
+    }, DEPART_LINE_DELAY_MS);
   }, [markStartSeen]);
 
   const arrived = useCallback(() => {
