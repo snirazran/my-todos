@@ -13,6 +13,8 @@ import {
   useShelfGrid,
 } from '@/components/ui/skins/DressingRoom';
 import { FilterBar } from '@/components/ui/skins/FilterBar';
+import { RoomPreview } from '@/components/room/RoomPreview';
+import { isRoomNight } from '@/lib/room/roomStore';
 import { PurchaseSheet } from '@/components/ui/skins/PurchaseSheet';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
@@ -20,7 +22,7 @@ import { useFurniture } from '@/hooks/useFurniture';
 import { RefreshButton, type RefreshState } from '@/components/ui/shop/ShopWindow';
 import { rewardedAdsAvailable } from '@/lib/ads';
 import { useUIStore } from '@/lib/uiStore';
-import type { ItemDef, Rarity } from '@/lib/skins/catalog';
+import type { ItemDef, Rarity, WardrobeSlot } from '@/lib/skins/catalog';
 import { rarityRank } from '@/lib/skins/catalog';
 import {
   FURNITURE_SPOTS,
@@ -34,6 +36,7 @@ import {
   isFurnitureBuyable,
   isPlusFurnitureFamily,
   lookPieceItem,
+  placeFurniture,
   type FurnitureFamily,
   type FurnitureItem,
   type FurnitureSpot,
@@ -561,11 +564,59 @@ function swatchItem(item: FurnitureItem): ItemDef {
   } as ItemDef;
 }
 
+type PreviewView = 'room' | 'item';
+
+function PreviewViewSwitch({
+  value,
+  onChange,
+}: {
+  value: PreviewView;
+  onChange: (next: PreviewView) => void;
+}) {
+  const options: { id: PreviewView; label: string }[] = [
+    { id: 'room', label: 'Room' },
+    { id: 'item', label: 'Item' },
+  ];
+  return (
+    <div
+      role="tablist"
+      aria-label="Preview"
+      className="absolute left-2.5 top-2.5 z-10 grid grid-cols-2 gap-0.5 rounded-[12px] bg-card/85 p-0.5 shadow-[0_2px_6px_rgba(15,23,42,0.14)] backdrop-blur-sm"
+    >
+      {options.map((option) => {
+        const active = option.id === value;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => {
+              if (active) return;
+              hapticSelect();
+              onChange(option.id);
+            }}
+            className={cn(
+              'h-8 min-w-[3.75rem] rounded-[10px] px-3 text-[13px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              active
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground',
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function FurniturePurchaseSheet({
   furniture,
   item,
   balance,
   isGuest,
+  frogIndices,
   onSelect,
   onClose,
 }: {
@@ -573,11 +624,18 @@ export function FurniturePurchaseSheet({
   item: FurnitureItem | null;
   balance: number;
   isGuest: boolean;
+  frogIndices?: Partial<Record<WardrobeSlot, number>>;
   onSelect: (item: FurnitureItem) => void;
   onClose: () => void;
 }) {
-  const { catalog, owned, shelf, isPlus, buy, place, isPlaced } = furniture;
+  const { catalog, owned, shelf, isPlus, buy, place, isPlaced, look } = furniture;
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<PreviewView>('room');
+  const [night, setNight] = useState(() => isRoomNight());
+  const previewLook = useMemo(
+    () => (item ? placeFurniture(look, item) : null),
+    [item, look],
+  );
 
   const family = useMemo(() => {
     if (!item) return [];
@@ -619,11 +677,22 @@ export function FurniturePurchaseSheet({
       preview={
         item ? (
           <span className="relative block h-full w-full">
-            <FurnitureArt item={item} />
+            {view === 'room' && previewLook ? (
+              <RoomPreview
+                look={previewLook}
+                spot={item.spot}
+                frogIndices={frogIndices}
+                night={night}
+                onNightChange={setNight}
+              />
+            ) : (
+              <FurnitureArt item={item} />
+            )}
+            <PreviewViewSwitch value={view} onChange={setView} />
           </span>
         ) : null
       }
-      previewWide={!!item && FURNITURE_WIDE_SPOTS.has(item.spot)}
+      previewWide
       balance={balance}
       ownedCount={item && owned.has(item.id) ? 1 : 0}
       isGuest={isGuest}

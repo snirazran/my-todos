@@ -14,7 +14,11 @@ import Fly from '@/components/ui/fly';
 import { useUIStore } from '@/lib/uiStore';
 import { recordTaskCompleted } from '@/lib/widget/prompt';
 import { syncLeapHop } from '@/components/leap/syncLeapHop';
-import { applyAdventureResponse, nudgeAdventureEnergy } from '@/hooks/useAdventure';
+import {
+  applyAdventureResponse,
+  countAdventureTask,
+  refreshAdventure,
+} from '@/hooks/useAdventure';
 import type { AdventureResponse } from '@/lib/adventure/adventure';
 import type { LeapHopResult } from '@/lib/leap/types';
 import { HUNGER_FULL_SNAP_MS, TASK_HUNGER_REWARD_MS } from '@/lib/hungerLogic';
@@ -372,7 +376,7 @@ export function useTaskData({
         { ...todayData, tasks: sortedTasks, hungerStatus: optimisticHunger },
         { revalidate: false },
       );
-      nudgeAdventureEnergy(nextCompleted ? 1 : -1);
+      if (nextCompleted) countAdventureTask(taskId);
 
       try {
         const res = await fetch('/api/tasks', {
@@ -583,7 +587,7 @@ export function useTaskData({
       } catch (e) {
         console.error('Toggle failed', e);
         mutateToday(prevToday, { revalidate: false });
-        nudgeAdventureEnergy(nextCompleted ? -1 : 1);
+        if (nextCompleted) refreshAdventure();
       }
     },
     [dateStr, todayData, backlogData, includeBacklog, mutateToday, tz, sortTasks],

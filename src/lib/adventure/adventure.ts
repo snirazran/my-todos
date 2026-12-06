@@ -15,6 +15,8 @@ export type AdventureRecord = {
   returnSeen?: boolean;
 };
 
+export type AdventureCharge = { day: string; taskIds: string[] };
+
 export type AdventurePhase = 'charging' | 'away' | 'returning' | 'rested';
 
 export type AdventureStatus = {
@@ -22,6 +24,7 @@ export type AdventureStatus = {
   phase: AdventurePhase;
   energy: number;
   max: number;
+  counted: string[];
   day: string;
   tripDay: string | null;
   journey: AdventureJourney;
@@ -37,10 +40,25 @@ export type AdventureResponse = AdventureStatus | { enabled: false };
 
 type FlyDailyLike = { date?: string; taskIds?: string[] } | null | undefined;
 
-export function energyFromFlyDaily(flyDaily: FlyDailyLike, today: string) {
-  if (!flyDaily || flyDaily.date !== today) return 0;
-  const ids = Array.isArray(flyDaily.taskIds) ? flyDaily.taskIds : [];
-  return Math.min(ADVENTURE_ENERGY_MAX, new Set(ids).size);
+type ChargeLike = Partial<AdventureCharge> | null | undefined;
+
+export function countedTaskIds(
+  charge: ChargeLike,
+  flyDaily: FlyDailyLike,
+  today: string,
+): string[] {
+  const ids = new Set<string>();
+  if (charge?.day === today && Array.isArray(charge.taskIds)) {
+    charge.taskIds.forEach((id) => ids.add(id));
+  }
+  if (flyDaily?.date === today && Array.isArray(flyDaily.taskIds)) {
+    flyDaily.taskIds.forEach((id) => ids.add(id));
+  }
+  return Array.from(ids);
+}
+
+export function energyFromCounted(counted: string[]) {
+  return Math.min(ADVENTURE_ENERGY_MAX, counted.length);
 }
 
 export function adventureStartedAt(record: AdventureRecord) {
@@ -69,14 +87,15 @@ export function phaseAt(status: AdventureStatus, now: number): AdventurePhase {
 
 export function buildAdventureStatus(args: {
   record: AdventureRecord | null | undefined;
+  charge: ChargeLike;
   flyDaily: FlyDailyLike;
   today: string;
   now: number;
 }): AdventureStatus {
-  const { record, flyDaily, today, now } = args;
-  const counted = energyFromFlyDaily(flyDaily, today);
+  const { record, charge, flyDaily, today, now } = args;
+  const counted = countedTaskIds(charge, flyDaily, today);
   const tookTripToday = !!record && record.day === today;
-  const energy = tookTripToday ? ADVENTURE_ENERGY_MAX : counted;
+  const energy = tookTripToday ? ADVENTURE_ENERGY_MAX : energyFromCounted(counted);
 
   let phase: AdventurePhase = 'charging';
   if (record) {
@@ -91,6 +110,7 @@ export function buildAdventureStatus(args: {
     phase,
     energy,
     max: ADVENTURE_ENERGY_MAX,
+    counted,
     day: today,
     tripDay: record?.day ?? null,
     journey: record?.journey ?? 'train',

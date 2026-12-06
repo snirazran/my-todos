@@ -23,16 +23,24 @@ export function applyAdventureResponse(next: AdventureResponse | undefined) {
   void mutate(adventureKey(), next, { revalidate: false });
 }
 
-export function nudgeAdventureEnergy(delta: 1 | -1) {
+export function countAdventureTask(taskId: string) {
   void mutate(
     adventureKey(),
     (curr: AdventureResponse | undefined) => {
-      if (!curr?.enabled || curr.phase !== 'charging') return curr;
-      const energy = Math.max(0, Math.min(ADVENTURE_ENERGY_MAX, curr.energy + delta));
-      return energy === curr.energy ? curr : { ...curr, energy };
+      if (!curr?.enabled || curr.counted.includes(taskId)) return curr;
+      const counted = [...curr.counted, taskId];
+      const energy =
+        curr.phase === 'charging'
+          ? Math.min(ADVENTURE_ENERGY_MAX, counted.length)
+          : curr.energy;
+      return { ...curr, counted, energy };
     },
     { revalidate: false },
   );
+}
+
+export function refreshAdventure() {
+  void mutate(adventureKey());
 }
 
 async function postAction(action: string) {

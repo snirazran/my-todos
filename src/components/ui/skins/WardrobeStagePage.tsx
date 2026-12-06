@@ -303,6 +303,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
             item={furnitureTarget}
             balance={balance ?? 0}
             isGuest={!user}
+            frogIndices={previewIndices}
             onSelect={setFurnitureTarget}
             onClose={() => setFurnitureTarget(null)}
           />

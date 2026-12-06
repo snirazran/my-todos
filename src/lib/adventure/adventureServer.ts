@@ -8,8 +8,10 @@ import {
   ADVENTURE_REWARD_FLIES,
   ADVENTURE_TRIP_MS,
   buildAdventureStatus,
-  energyFromFlyDaily,
+  countedTaskIds,
+  energyFromCounted,
   isAdventureActive,
+  type AdventureCharge,
   type AdventureRecord,
   type AdventureResponse,
 } from './adventure';
@@ -18,10 +20,11 @@ type AdventureUser = {
   _id: unknown;
   email?: string | null;
   adventure?: AdventureRecord | null;
+  adventureCharge?: AdventureCharge | null;
   wardrobe?: { flyDaily?: { date?: string; taskIds?: string[] } };
 };
 
-const FIELDS = 'email adventure wardrobe.flyDaily';
+const FIELDS = 'email adventure adventureCharge wardrobe.flyDaily';
 
 async function loadUser(userId: string) {
   await connectMongo();
@@ -31,6 +34,7 @@ async function loadUser(userId: string) {
 function respond(user: AdventureUser, today: string): AdventureResponse {
   return buildAdventureStatus({
     record: user.adventure,
+    charge: user.adventureCharge,
     flyDaily: user.wardrobe?.flyDaily,
     today,
     now: Date.now(),
@@ -95,24 +99,33 @@ export async function settleAdventureForTask(args: {
   const today = getZonedToday(timezone);
   const now = Date.now();
   const record = user.adventure ?? null;
+  const active = isAdventureActive(record, now);
+  const flyDaily = user.wardrobe?.flyDaily;
+  const fedToday =
+    flyDaily?.date === today && (flyDaily.taskIds ?? []).includes(taskId);
+  const stored = user.adventureCharge;
+  const storedIds = stored?.day === today ? stored.taskIds ?? [] : [];
+  const fresh =
+    completed && !storedIds.includes(taskId) && (fedToday || active);
+  const counted = countedTaskIds(stored, flyDaily, today);
+  const nextCounted =
+    fresh && !counted.includes(taskId) ? [...counted, taskId] : counted;
+  if (nextCounted.some((id) => !storedIds.includes(id))) {
+    await UserModel.updateOne(
+      { _id: userId },
+      { $set: { adventureCharge: { day: today, taskIds: nextCounted } } },
+    );
+  }
 
-  if (isAdventureActive(record, now)) {
-    const boosted = record!.boostTaskIds ?? [];
-    if (completed && !boosted.includes(taskId)) {
-      await UserModel.updateOne(
-        { _id: userId },
-        { $addToSet: { 'adventure.boostTaskIds': taskId } },
-      );
-    } else if (!completed && boosted.includes(taskId)) {
-      await UserModel.updateOne(
-        { _id: userId },
-        { $pull: { 'adventure.boostTaskIds': taskId } },
-      );
-    }
+  if (fresh && active) {
+    await UserModel.updateOne(
+      { _id: userId },
+      { $addToSet: { 'adventure.boostTaskIds': taskId } },
+    );
   } else if (
-    completed &&
+    fresh &&
     record?.day !== today &&
-    energyFromFlyDaily(user.wardrobe?.flyDaily, today) >= ADVENTURE_ENERGY_MAX
+    energyFromCounted(nextCounted) >= ADVENTURE_ENERGY_MAX
   ) {
     await startAdventure(userId, today, {
       requireNewDay: true,
@@ -121,8 +134,8 @@ export async function settleAdventureForTask(args: {
     });
   }
 
-  const fresh = await loadUser(userId);
-  return fresh ? respond(fresh, today) : undefined;
+  const after = await loadUser(userId);
+  return after ? respond(after, today) : undefined;
 }
 
 export type AdventureAction =
@@ -172,7 +185,10 @@ export async function applyAdventureAction(args: {
       },
     );
   } else if (isAdmin && action === 'debug-reset') {
-    await UserModel.updateOne({ _id: userId }, { $unset: { adventure: 1 } });
+    await UserModel.updateOne(
+      { _id: userId },
+      { $unset: { adventure: 1, adventureCharge: 1 } },
+    );
   }
 
   const fresh = await loadUser(userId);

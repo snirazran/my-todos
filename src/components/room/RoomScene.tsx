@@ -49,6 +49,8 @@ type RoomSceneProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> & {
   safeTop?: boolean;
   active?: boolean;
   look?: RoomLook;
+  centerX?: number;
+  night?: boolean;
   onReady?: () => void;
 };
 
@@ -57,6 +59,8 @@ export function RoomScene({
   safeTop = false,
   active = true,
   look: lookOverride,
+  centerX = ROOM_FROG_CENTER_X,
+  night: nightOverride,
   onReady,
   className,
   ...rest
@@ -64,7 +68,8 @@ export function RoomScene({
   useRoomSync();
   const storedLook = useRoomLook();
   const look = lookOverride ?? storedLook;
-  const night = useRoomNight();
+  const clockNight = useRoomNight();
+  const night = nightOverride ?? clockNight;
   const file = useSharedRoomFile();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -279,7 +284,7 @@ export function RoomScene({
     const observer = new ResizeObserver(relayout);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [bound, place, burst, metrics.scale, metrics.top, safeTop]);
+  }, [bound, place, burst, metrics.scale, metrics.top, safeTop, centerX]);
 
   useEffect(() => {
     if (!ready) return;
@@ -337,7 +342,7 @@ export function RoomScene({
         className="absolute"
         style={{
           top: planeTop,
-          left: `calc(50% - ${ROOM_FROG_CENTER_X * scale}px)`,
+          left: `calc(50% - ${centerX * scale}px)`,
           width: ROOM_WIDTH * scale,
           height: ROOM_HEIGHT * scale,
         }}
