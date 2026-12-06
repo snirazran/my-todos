@@ -22,6 +22,7 @@ import { MainScroll } from '@/components/providers/MainScroll';
 import { FlyCatchOverlay } from '@/components/fly-game/FlyCatchOverlay';
 import { CrossPlatformGiftBanner } from '@/components/ui/CrossPlatformGiftBanner';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { ROOM_NIGHT_SCRIPT } from '@/lib/room/concept';
 import {
   ANDROID_PACKAGE,
   APP_STORE_ID,
@@ -169,6 +170,7 @@ export default function RootLayout({
             __html: `(function(){var errs=[];window.__bootErrs=errs;addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&(t.src||t.href)){errs.push(String(t.src||t.href).slice(0,200))}else if(e.message){errs.push(String(e.message).slice(0,200))}},true);window.__bootPing=setTimeout(function(){try{navigator.sendBeacon('/api/client-log',JSON.stringify({type:'boot_stalled',readyState:document.readyState,errs:errs.slice(0,10),url:location.href,ua:navigator.userAgent,t:Date.now()}))}catch(e){}},10000)})();`,
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: ROOM_NIGHT_SCRIPT }} />
         {/* Preload the default page background so it paints without a flash.
             Responsive: only the matching breakpoint is fetched. */}
         <link

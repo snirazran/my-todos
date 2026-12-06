@@ -4,11 +4,7 @@ import HomeDashboard from '@/components/home/HomeDashboard';
 import { PublicHomepage } from '@/components/marketing/PublicHomepage';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { LaunchScreen } from '@/components/launch/LaunchScreen';
-import {
-  ROOM_CONCEPT_COOKIE,
-  ROOM_CONCEPT_FOR_EVERYONE,
-  ROOM_NIGHT_SCRIPT,
-} from '@/lib/room/concept';
+import { ROOM_CONCEPT_COOKIE, ROOM_CONCEPT_FOR_EVERYONE } from '@/lib/room/concept';
 import {
   HOMEPAGE_FAQ,
   SITE_DESCRIPTION,
@@ -46,7 +42,6 @@ export default async function HomePage({
       ROOM_CONCEPT_FOR_EVERYONE || cookieStore.get(ROOM_CONCEPT_COOKIE)?.value === '1';
     return (
       <>
-        {roomHint && <script dangerouslySetInnerHTML={{ __html: ROOM_NIGHT_SCRIPT }} />}
         <LaunchScreen />
         <HomeDashboard roomHint={roomHint} />
       </>
