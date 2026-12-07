@@ -910,6 +910,9 @@ export default function QuickAddSheet({
   };
   const hasTaskText = text.trim().length > 0;
   const keyboardActive = inputFocused && keyboardInset > 0;
+  useLayoutEffect(() => {
+    fitInput();
+  }, [keyboardActive, fitInput]);
   const availableSheetHeight = Math.max(
     320,
     sheetBaseHeight ?? viewportHeight ?? 900,
@@ -1674,7 +1677,7 @@ export default function QuickAddSheet({
                             autoCapitalize="sentences"
                             enterKeyHint="done"
                             maxLength={100}
-                            className="no-scrollbar relative block w-full min-h-[108px] max-h-[142px] resize-none overflow-y-auto rounded-xl bg-transparent px-1 pt-3 pb-1 text-[25px] font-bold leading-[33px] tracking-[-0.02em] text-foreground caret-primary placeholder:font-semibold placeholder:text-muted-foreground/70 focus:outline-none disabled:opacity-50 text-left"
+                            className={`no-scrollbar relative block w-full ${keyboardActive && !isDesktop ? 'min-h-[49px]' : 'min-h-[108px]'} max-h-[142px] resize-none overflow-y-auto rounded-xl bg-transparent px-1 pt-3 pb-1 text-[25px] font-bold leading-[33px] tracking-[-0.02em] text-foreground caret-primary placeholder:font-semibold placeholder:text-muted-foreground/70 focus:outline-none disabled:opacity-50 text-left`}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
