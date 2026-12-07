@@ -10,6 +10,7 @@
     "lint": "next lint",
     "postinstall": "node scripts/copy-rive-wasm.mjs && node scripts/generate-build-id.mjs && node scripts/generate-analytics-manifest.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",
+    "items:extract": "node scripts/extract-item-art.mjs",
     "android": "npx cap run android",
     "open:android": "npx cap open android",
     "ios": "npx cap run ios",

@@ -61,6 +61,7 @@ export function FocusReviewGate() {
   const openRef = useRef(open);
   openRef.current = open;
   const lapsedIdRef = useRef<string | null>(null);
+  const ringOpenRef = useRef(false);
 
   const timezone = useMemo(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -88,6 +89,7 @@ export function FocusReviewGate() {
     if (!lapsed || dismissedRef.current.has(lapsed.id)) return;
     const store = useFrogodoroStore.getState();
     openRef.current = true;
+    ringOpenRef.current = false;
     lapsedIdRef.current = lapsed.id;
     setReview({ ...lapsed, subjectTags: [] });
     setScene({
@@ -158,6 +160,7 @@ export function FocusReviewGate() {
     }
     const store = useFrogodoroStore.getState();
     lapsedIdRef.current = null;
+    ringOpenRef.current = true;
     setReview({ ...ended, subjectTags: [] });
     setScene({
       later: Date.now() - returnedAtRef.current < RETURN_WINDOW_MS / 2,
@@ -179,6 +182,7 @@ export function FocusReviewGate() {
     if (dismissedRef.current.has(pending.id)) return;
     if (openSheets > 0 || awaitingDone) return;
     lapsedIdRef.current = null;
+    ringOpenRef.current = false;
     setReview(pending);
     setScene({
       later: !endedHere && Date.now() - returnedAtRef.current < RETURN_WINDOW_MS,
@@ -208,8 +212,18 @@ export function FocusReviewGate() {
     return () => window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
   }, [refresh]);
 
+  useEffect(() => {
+    if (!open || !ringOpenRef.current || awaitingDone) return;
+    ringOpenRef.current = false;
+    if (review) dismissedRef.current.add(review.id);
+    setEndedHere(null);
+    setOpen(false);
+    void refresh();
+  }, [open, awaitingDone, review, refresh]);
+
   const handleOutcome = useCallback(
     (outcome: ReviewOutcome) => {
+      ringOpenRef.current = false;
       acknowledge();
       if (review) dismissedRef.current.add(review.id);
       lapsedIdRef.current = null;

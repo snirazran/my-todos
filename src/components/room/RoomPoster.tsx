@@ -26,6 +26,7 @@ import { preloadRoomFile, preloadTrainJourneyFile } from '@/lib/riveLoader';
 import { cn } from '@/lib/utils';
 
 const WALLPAPER_SIDE_TILES = 2;
+const FLOOR_SEAM_OVERLAP = 2;
 const NIGHT_ONLY = 'hidden [[data-room-night]_&]:block';
 const DAY_ONLY = '[[data-room-night]_&]:hidden';
 
@@ -74,7 +75,7 @@ export function RoomSides({
         className="absolute"
         style={{
           ...floorStyle,
-          right: `calc(50% + ${ROOM_FROG_CENTER_X * scale}px)`,
+          right: `calc(50% + ${ROOM_FROG_CENTER_X * scale - FLOOR_SEAM_OVERLAP}px)`,
           borderWidth: '0 0 0 100vw',
           borderImageSlice: '0 0 0 2',
         }}
@@ -83,7 +84,7 @@ export function RoomSides({
         className="absolute"
         style={{
           ...floorStyle,
-          left: `calc(50% + ${(ROOM_WIDTH - ROOM_FROG_CENTER_X) * scale}px)`,
+          left: `calc(50% + ${(ROOM_WIDTH - ROOM_FROG_CENTER_X) * scale - FLOOR_SEAM_OVERLAP}px)`,
           borderWidth: '0 100vw 0 0',
           borderImageSlice: '0 2 0 0',
         }}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ListChecks, Pen, Plus } from 'lucide-react';
 import Fly from '@/components/ui/fly';
@@ -407,6 +407,31 @@ export function IdeasPanel({
   }, [activeTab, moment, takenAtOpen]);
 
   const showResults = searching && !compose;
+  const composeResults = compose && searching && !!search;
+  const reduceMotion = useReducedMotion();
+  const [resultsHeight, setResultsHeight] = useState(0);
+  const resultsObserver = useRef<ResizeObserver | null>(null);
+  const measureResults = useCallback((el: HTMLDivElement | null) => {
+    resultsObserver.current?.disconnect();
+    resultsObserver.current = null;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setResultsHeight(el.offsetHeight));
+    observer.observe(el);
+    resultsObserver.current = observer;
+    setResultsHeight(el.offsetHeight);
+  }, []);
+  const desktopStyle: React.CSSProperties | undefined = isDesktop
+    ? {
+        height: !compose
+          ? 400
+          : composeResults
+            ? Math.min(resultsHeight + 28, 320)
+            : 20,
+        transition: reduceMotion
+          ? undefined
+          : 'height 260ms cubic-bezier(0.23,1,0.32,1), min-height 260ms cubic-bezier(0.23,1,0.32,1)',
+      }
+    : undefined;
   const listKey = showResults ? 'search' : activeTab;
   const listHeading = showResults
     ? 'Matches'
@@ -488,7 +513,10 @@ export function IdeasPanel({
   ];
 
   return (
-    <div className={cn('flex min-h-0 flex-col', className)}>
+    <div
+      className={cn('flex min-h-0 flex-col', isDesktop && 'overflow-hidden', className)}
+      style={desktopStyle}
+    >
       <div
         className={cn(
           'grid shrink-0 transition-[grid-template-rows,opacity,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
@@ -582,9 +610,21 @@ export function IdeasPanel({
         {compose && searching && search && (
           <div
             onTouchMove={onListDrag}
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-2 no-scrollbar animate-in fade-in-0 duration-150"
+            className={cn(
+              'relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-2 no-scrollbar animate-in fade-in-0 duration-150',
+              isDesktop && 'sm:px-5',
+            )}
           >
-            <div className="grid grid-cols-1 gap-2.5">{resultRows(search)}</div>
+            <div ref={isDesktop ? measureResults : undefined}>
+              {isDesktop && (
+                <h3 className="mb-2 px-1 text-[13px] font-extrabold text-muted-foreground">
+                  Matches
+                </h3>
+              )}
+              <div className={cn('grid grid-cols-1 gap-2.5', isDesktop && 'sm:grid-cols-2')}>
+                {resultRows(search)}
+              </div>
+            </div>
           </div>
         )}
       </div>

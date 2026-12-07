@@ -19,6 +19,7 @@ import type { BackgroundItem } from '@/hooks/useBackgrounds';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { VariantDots, VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
 
@@ -187,10 +188,33 @@ export function ItemArt({
   item: Pick<ItemDef, 'slot' | 'riveIndex'>;
   faded?: boolean;
 }) {
+  const art = ITEM_ART[`${item.slot}:${item.riveIndex}`];
+  const [artFailed, setArtFailed] = useState(false);
+  if (art && !artFailed) {
+    return (
+      <span
+        className={cn(
+          'absolute inset-0 transition-[filter,opacity] duration-300',
+          faded && 'opacity-50 grayscale dark:opacity-40',
+        )}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={art}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          onError={() => setArtFailed(true)}
+          className="pointer-events-none h-full w-full select-none object-contain"
+        />
+      </span>
+    );
+  }
   return (
     <span
       className={cn(
-        'absolute inset-0 flex items-end justify-center transition-[filter,opacity] duration-300',
+        'absolute inset-0 flex items-end justify-center drop-shadow-[1px_3px_0.5px_rgba(28,30,70,0.26)] transition-[filter,opacity] duration-300',
         faded && 'opacity-50 grayscale dark:opacity-40',
       )}
     >

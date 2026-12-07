@@ -300,6 +300,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const flyOfferHeight = useFlyOfferHeight();
   const flyOfferOverlapsFab = useMediaQuery('(max-width: 767px)');
   const webLayout = useMediaQuery('(min-width: 768px)');
+  const fabHidden = fabsConcealed && !webLayout;
   const fabLift = Math.max(
     notificationStackHeight,
     flyOfferOverlapsFab ? flyOfferHeight : 0,
@@ -455,25 +456,31 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       : rawData;
   const doneCount = data.filter((t) => t.completed).length;
 
-  // Clear a dangling Frogodoro timer whose task no longer exists in the user's
-  // current lists (e.g. a regular task from a previous day that has rolled
-  // off). The timer state is persisted in localStorage and republished to the
-  // server on every load, so without this it keeps getting restored on login
-  // for a task the user can no longer see. Stopping it locally also triggers
-  // GlobalTimer to delete the server-side copy.
+  // Clear a Frogodoro timer whose task this device's lists held and then lost
+  // (deleted, rolled off, moved away). Stopping it locally also triggers
+  // GlobalTimer to delete the server-side copy, so a task this device never
+  // listed is left alone: it can belong to another device's day or list.
+  const seenTimerTaskRef = useRef<string | null>(null);
   useEffect(() => {
     if (!user || isLoading) return;
-    if (!frogTimerActive || !frogTaskId) return;
+    if (!frogTimerActive || !frogTaskId) {
+      seenTimerTaskRef.current = null;
+      return;
+    }
     // An area / tag / open session is held by a hidden container task, which
     // the task lists never carry — it isn't a to-do. Only real tasks can dangle.
     if (isContainerTaskId(frogTaskId)) return;
     const taskStillExists =
       tasks.some((t) => t.id === frogTaskId) ||
       backlogTasks.some((t) => t.id === frogTaskId);
-    if (!taskStillExists) {
-      frogStopTimer();
-      setShowTimer(false);
+    if (taskStillExists) {
+      seenTimerTaskRef.current = frogTaskId;
+      return;
     }
+    if (seenTimerTaskRef.current !== frogTaskId) return;
+    seenTimerTaskRef.current = null;
+    frogStopTimer();
+    setShowTimer(false);
   }, [
     user,
     isLoading,
@@ -1407,9 +1414,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       />
 
       <div
-        aria-hidden={fabsConcealed || undefined}
-        className={`fixed right-4 z-[40] flex items-center gap-1 md:hidden rounded-full bg-card/95 p-1 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.3),0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-border/60 backdrop-blur-xl bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
-          fabsConcealed ? 'pointer-events-none translate-y-24 opacity-0' : 'translate-y-0 opacity-100'
+        aria-hidden={fabHidden || undefined}
+        className={`fixed right-4 z-[40] flex items-center gap-1 rounded-full bg-card/95 p-1 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.3),0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-border/60 backdrop-blur-xl bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
+          fabHidden ? 'pointer-events-none translate-y-24 opacity-0' : 'translate-y-0 opacity-100'
         }`}
         style={
           {
@@ -1424,8 +1431,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         <button
           type="button"
           aria-label="Add task"
-          tabIndex={fabsConcealed ? -1 : undefined}
-          data-hint="add-task"
+          tabIndex={fabHidden ? -1 : undefined}
+          title="Add task"
+          data-hint={webLayout ? undefined : 'add-task'}
           onClick={() => {
             if (!user) {
               router.push('/login');

@@ -587,6 +587,14 @@ export default function FrogodoroSheet({
     return () => window.clearTimeout(t);
   }, [open, wrapUpOpen]);
 
+  const remoteEndId = useFrogodoroUiStore((s) => s.remoteEndId);
+  const seenRemoteEndRef = useRef(remoteEndId);
+  useEffect(() => {
+    if (remoteEndId === seenRemoteEndRef.current) return;
+    seenRemoteEndRef.current = remoteEndId;
+    if (open) onOpenChangeRef.current(false);
+  }, [remoteEndId, open]);
+
   const [previewingId, setPreviewingId] = useState<TimerSound | null>(null);
   const {
     canEnable: canEnableNotifs,
@@ -1573,7 +1581,7 @@ export default function FrogodoroSheet({
                             sides, the frog lunges and misses, and truly catches
                             on the phase's own marks. */}
                         <div
-                          className="absolute inset-x-0 bottom-0 z-20"
+                          className="absolute inset-x-0 -bottom-1.5 z-20"
                         >
                           <SheetEnteredContext.Provider value={entered}>
                           <FocusScene

@@ -22,6 +22,8 @@ interface FrogodoroUiState {
   // from underneath it instead of sliding away on its own.
   wrapUpOpen: boolean;
   setWrapUpOpen: (open: boolean) => void;
+  remoteEndId: number;
+  markRemoteEnd: () => void;
 }
 
 // Deliberately NOT persisted — it's transient mount state.
@@ -43,4 +45,6 @@ export const useFrogodoroUiStore = create<FrogodoroUiState>((set) => ({
     set({ suppressedCompletionId: completionId }),
   wrapUpOpen: false,
   setWrapUpOpen: (open) => set({ wrapUpOpen: open }),
+  remoteEndId: 0,
+  markRemoteEnd: () => set((s) => ({ remoteEndId: s.remoteEndId + 1 })),
 }));

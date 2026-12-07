@@ -912,7 +912,7 @@ export default function QuickAddSheet({
   );
   const sheetMaxHeight = Math.round(availableSheetHeight * 0.88);
   const cramped = !isDesktop && viewportHeight !== null && viewportHeight < 340;
-  const composing = !isDesktop && hasTaskText;
+  const composing = hasTaskText;
   const tintColor = pickedIdea
     ? ideaCategory(pickedIdea.categoryId).color
     : composing
@@ -1568,7 +1568,7 @@ export default function QuickAddSheet({
                     </div>
                   )}
                   <div
-                    className={`mx-3 flex min-h-0 flex-col rounded-[24px] bg-popover px-3 pb-3 pt-1 shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_3px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_3px_0_0_rgba(0,0,0,0.35)] sm:mx-5 sm:px-5 ${
+                    className={`mx-3 flex min-h-0 flex-col rounded-[24px] bg-popover px-3 pb-3 pt-1 sm:pb-4 shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_3px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_3px_0_0_rgba(0,0,0,0.35)] sm:mx-5 sm:px-5 ${
                       cramped ? 'overflow-y-auto' : 'flex-none overflow-hidden'
                     }`}
                   >
@@ -1664,7 +1664,7 @@ export default function QuickAddSheet({
                             </span>
                           )}
                         </div>
-                        {composing && (
+                        {composing && !isDesktop && (
                           <button
                             type="button"
                             aria-label="Clear"
@@ -1838,7 +1838,7 @@ export default function QuickAddSheet({
                       <div className="relative mt-1.5">
                         <div
                           ref={tagWrapRef}
-                          data-rows={isDesktop ? 2 : 1}
+                          data-rows={1}
                           aria-hidden
                           className="pointer-events-none invisible absolute inset-x-0 top-0 flex flex-wrap items-center gap-2 py-1"
                         >
@@ -2081,7 +2081,13 @@ export default function QuickAddSheet({
                         inputRef.current?.blur();
                       }
                     }}
-                    className={isDesktop ? 'h-[400px] min-h-[200px] shrink' : 'flex-1'}
+                    className={
+                      isDesktop
+                        ? composing
+                          ? 'shrink'
+                          : 'min-h-[200px] shrink'
+                        : 'flex-1'
+                    }
                     sheetClassName="rounded-t-[28px] bg-[hsl(var(--board-list))] shadow-[0_-1px_0_0_rgba(31,98,28,0.1),0_-10px_24px_-18px_rgba(31,98,28,0.35)] dark:bg-background dark:shadow-[0_-1px_0_0_rgba(255,255,255,0.07)]"
                     onTabColor={setTabColor}
                   />

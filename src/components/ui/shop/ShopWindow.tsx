@@ -1,5 +1,6 @@
 'use client';
 
+import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Heart, RefreshCw, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -54,7 +55,7 @@ const SELLER_FIRST_INTERACT_MS = 6000;
 const SELLER_INTERACT_GAP_MS = 7000;
 const SELLER_INTERACT_JITTER_MS = 6000;
 
-const PICK_GRID = 'grid grid-cols-3 gap-2 md:grid-cols-6 md:gap-2.5';
+const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
 
 const SCALLOP = 28;
 const AWNING_BAND = 32;
@@ -95,6 +96,18 @@ function stableRank(id: string, seed = 0) {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
+}
+
+function PlusLock({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={className}>
+      <circle cx="12" cy="12" r="12" fill="#3a2700" />
+      <path d="M8.6 11V8.7a3.4 3.4 0 0 1 6.8 0V11" fill="none" stroke="#f5c84c" strokeWidth="2.3" strokeLinecap="round" />
+      <rect x="6.4" y="10.4" width="11.2" height="8.6" rx="2.3" fill="#f5c84c" />
+      <circle cx="12" cy="14.1" r="1.35" fill="#3a2700" />
+      <rect x="11.35" y="14.4" width="1.3" height="2.4" rx="0.65" fill="#3a2700" />
+    </svg>
+  );
 }
 
 function ShopTile({
@@ -142,18 +155,32 @@ function ShopTile({
       aria-label={`${name}, ${rarity}${colors}, ${status}`}
       style={index == null ? undefined : { animationDelay: `${Math.min(index, 11) * 35}ms` }}
       className={cn(
-        'group flex w-full min-w-0 flex-col items-stretch gap-1 text-left outline-none [-webkit-tap-highlight-color:transparent]',
+        'group flex w-full min-w-0 flex-col items-stretch text-left outline-none [-webkit-tap-highlight-color:transparent]',
         index != null && 'shop-tile-rise',
       )}
     >
       <TileArt
         rarity={entry.rarity}
         tone="closet"
-        className="transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
+        className="aspect-[6/7] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
       >
-        <span className={cn('absolute inset-0', owned && 'opacity-45')}>
-          {entry.kind === 'item' ? <ItemArt item={entry.item} /> : <BackgroundArt bg={entry.bg} />}
-        </span>
+        {entry.kind === 'item' ? (
+          <span
+            className={cn(
+              'absolute inset-x-0',
+              ITEM_ART[`${entry.item.slot}:${entry.item.riveIndex}`]
+                ? 'top-0 bottom-[22%]'
+                : '-top-[12%] bottom-[18%]',
+              owned && 'opacity-45',
+            )}
+          >
+            <ItemArt item={entry.item} />
+          </span>
+        ) : (
+          <span className={cn('absolute inset-0', owned && 'opacity-45')}>
+            <BackgroundArt bg={entry.bg} />
+          </span>
+        )}
 
         {onSale ? (
           <span className="absolute left-1 top-1 rounded-md bg-[#447d3f] px-1 text-[10px] font-black leading-[16px] text-white">
@@ -165,7 +192,7 @@ function ShopTile({
           </span>
         ) : null}
 
-        {plus && !owned ? (
+        {plus && !owned && !hidePrice ? (
           <Icon name="frogPlus" className="absolute right-0.5 top-0.5 h-7 w-7" />
         ) : wished && !owned ? (
           <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
@@ -173,34 +200,43 @@ function ShopTile({
           </span>
         ) : null}
 
-        {variants && variants.length > 1 && <VariantDots items={variants} />}
-      </TileArt>
+        {variants && variants.length > 1 && <VariantDots items={variants} className="bottom-[24%]" />}
 
-      <span className="flex h-6 items-center justify-center gap-1 text-[12.5px] font-black tabular-nums leading-none">
-        {owned ? (
-          <span className="flex items-center gap-1 text-muted-foreground/70">
-            <Check className="h-3.5 w-3.5" strokeWidth={4} />
-            Owned
-          </span>
-        ) : hidePrice ? (
-          <span className="text-[12px] text-[#7a5410] dark:text-[#fde68a]">Plus</span>
-        ) : (
-          <>
-            <FlyAmount
-              amount={entry.price}
-              size={15}
-              className={
-                !affordable
-                  ? 'text-muted-foreground'
-                  : onSale && !plusPrice
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-foreground'
-              }
-            />
-            {plusPrice && <Icon name="frogPlus" className="-my-1 h-[18px] w-[18px] shrink-0" />}
-          </>
-        )}
-      </span>
+        <span className="absolute inset-x-1 bottom-[6%] flex h-7 items-center justify-center">
+          {owned ? (
+            <span className="flex items-center gap-1 text-[13px] font-black text-muted-foreground/80">
+              <Check className="h-3.5 w-3.5" strokeWidth={4} />
+              Owned
+            </span>
+          ) : hidePrice ? (
+            <span className="flex h-6 items-center gap-1 rounded-full border-2 border-white bg-[#f5c84c] pl-1 pr-2.5 text-[10.5px] font-black uppercase tracking-[0.06em] text-[#3a2700] shadow-[0_0_0_1.5px_#a87a0e,0_2px_0_1.5px_#a87a0e] dark:border-[#fff6d6]">
+              <PlusLock className="h-[18px] w-[18px] shrink-0" />
+              Plus
+            </span>
+          ) : (
+            <span
+              className={cn(
+                'flex items-center gap-1 font-black leading-none',
+                entry.kind === 'bg' &&
+                  'rounded-full bg-white/90 px-2 py-1 shadow-[0_1px_3px_rgba(15,23,42,0.18)] dark:bg-black/60',
+              )}
+            >
+              <FlyAmount
+                amount={entry.price}
+                size={16}
+                className={
+                  !affordable
+                    ? 'text-muted-foreground'
+                    : onSale && !plusPrice
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-foreground'
+                }
+              />
+              {plusPrice && <Icon name="frogPlus" className="-my-1 h-[18px] w-[18px] shrink-0" />}
+            </span>
+          )}
+        </span>
+      </TileArt>
     </button>
   );
 }
@@ -209,10 +245,7 @@ function GridSkeleton({ gridClass, count }: { gridClass: string; count: number }
   return (
     <div className={gridClass}>
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="flex flex-col gap-1">
-          <span className="skeleton block aspect-square w-full rounded-2xl" />
-          <span className="h-6" />
-        </span>
+        <span key={i} className="skeleton block aspect-[6/7] w-full rounded-2xl" />
       ))}
     </div>
   );

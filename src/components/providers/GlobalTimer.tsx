@@ -489,6 +489,7 @@ export function GlobalTimer() {
           store.setAwaitingDone(false);
           store.stopTimer();
           lastSyncedPendingRef.current = useFrogodoroStore.getState().pendingSync;
+          useFrogodoroUiStore.getState().markRemoteEnd();
         }
         void clearStrayLiveTimer();
         return;
