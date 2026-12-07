@@ -17,7 +17,13 @@ function isInvalidTokenError(err: unknown) {
  */
 export async function sendWardrobePush(
   userId: string,
-  opts: { title: string; body: string; type: string; path: string },
+  opts: {
+    title: string;
+    body: string;
+    type: string;
+    path: string;
+    data?: Record<string, string>;
+  },
 ) {
   try {
     const user = await UserModel.findById(userId, {
@@ -39,7 +45,7 @@ export async function sendWardrobePush(
           await messaging.send({
             token,
             notification: { title: opts.title, body: opts.body },
-            data: { type: opts.type, path: opts.path },
+            data: { ...opts.data, type: opts.type, path: opts.path },
             android: {
               priority: 'high' as const,
               notification: {
@@ -74,7 +80,11 @@ export async function sendWardrobePush(
       await recordAnalyticsEvent({
         userId,
         name: 'notification_sent',
-        properties: { notification_type: opts.type },
+        properties: {
+          notification_type: opts.type,
+          ...(opts.data?.variant ? { variant: opts.data.variant } : {}),
+          ...(opts.data?.mood ? { moment: opts.data.mood } : {}),
+        },
       });
     }
     return delivered > 0;

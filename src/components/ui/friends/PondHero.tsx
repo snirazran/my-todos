@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Plus, UserPlus } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { FlyCatchSwipeLauncher } from '@/components/ui/FlyCatchSwipeLauncher';
 import { QuestTrack } from '@/components/ui/QuestTrack';
 import { QuestRewardTileBadge } from '@/lib/questClaims';
 import { FrogTile, POND_PILL, POND_ROW, POND_ROW_PRESS } from './PondSocial';
@@ -247,7 +246,6 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
               <SignOnPad key={pad.x + ':' + pad.y} pad={pad} sceneWidth={sceneWidth} onInvite={onInvite} />
             ))}
             <div className="pointer-events-none absolute" style={padStyle(MY_PAD, myWidth, myHeight)}>
-              <FlyCatchSwipeLauncher source="friends" shouldStart={(x, y) => frogRef.current?.hitTest(x, y) !== false}>
                 <div data-fly-hero className="relative" style={{ width: myWidth, height: myHeight }}>
                   <span aria-hidden className="absolute inset-x-[18%] bottom-[1%] h-[8%] rounded-[50%] bg-[#173a12]/30 blur-[4px]" />
                   <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
@@ -263,7 +261,6 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
                     <span className="pointer-events-none absolute bottom-[10%] right-[6%] grid h-8 w-8 place-items-center rounded-full bg-white/95 text-base shadow-[0_2px_6px_-1px_rgba(12,40,10,0.35)] ring-2 ring-amber-200">{pin}</span>
                   ) : null}
                 </div>
-              </FlyCatchSwipeLauncher>
             </div>
           </>
         )

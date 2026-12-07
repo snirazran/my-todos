@@ -1585,7 +1585,7 @@ export default function QuickAddSheet({
                       el.focus();
                       el.setSelectionRange(el.value.length, el.value.length);
                     }}
-                    className={`mx-3 flex min-h-0 cursor-text flex-col rounded-[24px] bg-popover px-4 pb-4 pt-2 transition-shadow duration-200 ease-out sm:mx-5 sm:px-5 sm:pb-5 ${
+                    className={`mx-3 flex min-h-0 cursor-text flex-col rounded-[28px] bg-popover px-5 pb-5 pt-2.5 transition-shadow duration-200 ease-out sm:mx-5 sm:px-5 sm:pb-5 ${
                       inputFocused
                         ? 'shadow-[0_0_0_2px_hsl(var(--primary)/0.5),0_4px_0_0_rgba(31,98,28,0.12),0_16px_30px_-20px_rgba(31,98,28,0.5)] dark:shadow-[0_0_0_2px_hsl(var(--primary)/0.6),0_4px_0_0_rgba(0,0,0,0.4)]'
                         : 'shadow-[0_0_0_1px_rgba(31,98,28,0.1),0_4px_0_0_rgba(31,98,28,0.12),0_16px_30px_-20px_rgba(31,98,28,0.5)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_4px_0_0_rgba(0,0,0,0.4)]'
@@ -1595,7 +1595,7 @@ export default function QuickAddSheet({
                       {!cramped && (
                         <span
                           aria-hidden
-                          className={`mt-3 grid h-11 w-11 place-items-center rounded-[14px] text-[23px] leading-none transition-colors duration-300 ease-out ${
+                          className={`mt-3 grid h-12 w-12 place-items-center rounded-[16px] text-[26px] leading-none transition-colors duration-300 ease-out ${
                             pickedIdea ? '' : 'bg-primary/10 dark:bg-primary/20'
                           }`}
                           style={
@@ -1613,7 +1613,7 @@ export default function QuickAddSheet({
                             </span>
                           ) : (
                             <Flag
-                              className="h-[21px] w-[21px] text-primary animate-in fade-in-0 zoom-in-90 duration-200"
+                              className="h-6 w-6 text-primary animate-in fade-in-0 zoom-in-90 duration-200"
                               strokeWidth={2.5}
                             />
                           )}
@@ -1629,7 +1629,7 @@ export default function QuickAddSheet({
                               animate={{ scaleY: 1, opacity: 1 }}
                               exit={{ scaleY: 0, opacity: 0 }}
                               transition={{ type: 'spring', stiffness: 520, damping: 30 }}
-                              className="absolute -left-4 top-[13px] sm:-left-5 flex h-7 w-[4px] origin-center flex-col overflow-hidden rounded-r-full sm:top-[15px]"
+                              className="absolute -left-5 top-[15px] flex h-7 w-[4px] origin-center flex-col overflow-hidden rounded-r-full sm:top-[15px]"
                             >
                               {tagColors.map((color, i) => (
                                 <span
@@ -1645,7 +1645,7 @@ export default function QuickAddSheet({
                           <div
                             ref={mirrorRef}
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 pt-3 pb-1 text-left text-[22px] font-semibold leading-[30px] tracking-tight text-transparent sm:text-2xl"
+                            className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 pt-3 pb-1 text-left text-[25px] font-bold leading-[33px] tracking-[-0.02em] text-transparent"
                           >
                             {nlMirror}
                           </div>
@@ -1674,7 +1674,7 @@ export default function QuickAddSheet({
                             autoCapitalize="sentences"
                             enterKeyHint="done"
                             maxLength={100}
-                            className="no-scrollbar relative block w-full min-h-[96px] max-h-[136px] resize-none overflow-y-auto rounded-xl bg-transparent px-1 pt-3 pb-1 text-[22px] font-semibold leading-[30px] tracking-tight text-foreground caret-primary placeholder:text-muted-foreground/45 focus:outline-none disabled:opacity-50 text-left sm:text-2xl"
+                            className="no-scrollbar relative block w-full min-h-[108px] max-h-[142px] resize-none overflow-y-auto rounded-xl bg-transparent px-1 pt-3 pb-1 text-[25px] font-bold leading-[33px] tracking-[-0.02em] text-foreground caret-primary placeholder:font-semibold placeholder:text-muted-foreground/70 focus:outline-none disabled:opacity-50 text-left"
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
@@ -1698,7 +1698,7 @@ export default function QuickAddSheet({
                             type="button"
                             aria-label="Clear"
                             {...keyboardSafeTap(clearComposer)}
-                            className="relative mt-3.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.07] text-muted-foreground transition-transform duration-150 ease-out animate-in fade-in-0 zoom-in-90 before:absolute before:-inset-1.5 active:scale-90 dark:bg-white/10"
+                            className="relative mt-3 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.07] text-muted-foreground transition-transform duration-150 ease-out animate-in fade-in-0 zoom-in-90 before:absolute before:-inset-1.5 active:scale-90 dark:bg-white/10"
                           >
                             <X className="h-4 w-4" strokeWidth={3} />
                           </button>
@@ -2080,6 +2080,7 @@ export default function QuickAddSheet({
                   <IdeasPanel
                     open={open}
                     compose={composing}
+                    railHidden={keyboardActive && !isDesktop}
                     isDesktop={isDesktop}
                     query={ideaQuery}
                     saved={savedTasks}

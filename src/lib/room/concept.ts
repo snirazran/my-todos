@@ -1,4 +1,4 @@
-export const ROOM_CONCEPT_FOR_EVERYONE = false;
+export const ROOM_CONCEPT_FOR_EVERYONE = true;
 
 export const ROOM_CONCEPT_COOKIE = 'frogress_room';
 

@@ -412,6 +412,26 @@ export function leapResultMessage(speaker: Speaker, outcome: 'up' | 'covered', l
     : speak('f_leap_covered', 'relief', LEAP_COVERED, ctx, speaker.cursors);
 }
 
+const ADVENTURE_BACK: Say[] = [
+  () => "I'm back, and I have something to share with you.",
+  () => "I'm home from the train. I brought you today's ticket and a story.",
+  () => "I'm back! Something happened on the train. I need your opinion.",
+  () => "I just got home. I have a story, and a question only you can answer.",
+  () => "I'm back from my trip. Come hear what happened on the ride.",
+  () => "I'm home. I saved today's train ticket for you.",
+  () => "I'm back! I've got something to tell you. It's a good one.",
+  () => 'I got off the train with a story and a ticket. Both are for you.',
+  () => "I'm home, slightly rumpled. Come see what I brought back.",
+  () => "I'm back. I can't decide something from the trip. Help me pick?",
+  () => "I'm home from the train with news. Small news. Still news.",
+  () => "I'm back! Pop in when you can. I have something to share.",
+];
+
+export function adventureBackMessage(speaker: Speaker): VoiceLine {
+  const ctx = makeCtx({ frog: speaker.frog, name: speaker.name });
+  return speak('f_adventure_back', 'happy', ADVENTURE_BACK, ctx, speaker.cursors);
+}
+
 export function farewellMessage(speaker: Speaker): VoiceLine {
   const ctx = makeCtx({ frog: speaker.frog, name: speaker.name });
   return speak('f_farewell', 'sleepy', FAREWELL, ctx, speaker.cursors);

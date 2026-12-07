@@ -10,6 +10,7 @@ import {
   type AdventureResponse,
   type AdventureStatus,
 } from '@/lib/adventure/adventure';
+import type { StoryChoiceId } from '@/lib/adventure/story';
 
 const TICK_MS = 15_000;
 
@@ -43,12 +44,12 @@ export function refreshAdventure() {
   void mutate(adventureKey());
 }
 
-async function postAction(action: string) {
+async function postAction(action: string, extra?: Record<string, unknown>) {
   const res = await fetch('/api/adventure', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ action, timezone: clientTimezone() }),
+    body: JSON.stringify({ action, timezone: clientTimezone(), ...extra }),
   });
   if (!res.ok) throw new Error('Adventure action failed');
   const next = (await res.json()) as AdventureResponse;
@@ -118,6 +119,18 @@ export function useAdventure(enabled: boolean): {
     markStartSeen,
     markReturnSeen,
   };
+}
+
+export function answerAdventureTalk(choice: StoryChoiceId) {
+  void mutate(
+    adventureKey(),
+    (curr: AdventureResponse | undefined) =>
+      curr?.enabled && curr.talk
+        ? { ...curr, talk: null, tickets: curr.tickets + 1, returnSeen: true, startSeen: true }
+        : curr,
+    { revalidate: false },
+  );
+  return postAction('talk-answer', { choice });
 }
 
 export function runAdventureDebug(action: 'debug-start' | 'debug-end' | 'debug-reset') {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { isAdminEmail } from '@/lib/adminAuth';
 import { resolveEconomyTimezone } from '@/lib/economy/guards';
+import { isStoryChoiceId } from '@/lib/adventure/story';
 import {
   adventureStatusFor,
   applyAdventureAction,
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
 const ACTIONS: AdventureAction[] = [
   'start-seen',
   'return-seen',
+  'talk-answer',
   'debug-start',
   'debug-end',
   'debug-reset',
@@ -50,7 +52,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return noStore({ error: 'Unauthorized' }, 401);
   }
-  let body: { action?: string; timezone?: string };
+  let body: { action?: string; timezone?: string; choice?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
         userId: decoded.uid,
         timezone,
         action,
+        choice: isStoryChoiceId(body.choice) ? body.choice : null,
         isAdmin: isAdminEmail(decoded.email),
       }),
     );

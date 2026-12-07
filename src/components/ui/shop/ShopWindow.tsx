@@ -268,7 +268,7 @@ function ShopScene() {
     <picture className="block h-full w-full">
       <source media="(min-width: 768px)" srcSet="/shop/shop-interior-wide.webp" />
       <img
-        src="/shop/shop-interior.webp"
+        src="/shop/shop-interior.webp?v=3"
         alt=""
         decoding="async"
         fetchPriority="high"

@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import type { FrogHandle, WardrobeSlot } from '@/components/ui/frog';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { markFlyEarn } from '@/lib/flyEarn';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
-import { useAdventure } from '@/hooks/useAdventure';
+import { answerAdventureTalk, refreshAdventure, useAdventure } from '@/hooks/useAdventure';
+import type { AdventureTalk as TalkData } from '@/lib/adventure/adventure';
+import type { StoryChoice } from '@/lib/adventure/story';
 import {
   holdAutoPopups,
   releaseAutoPopups,
@@ -15,6 +17,8 @@ import {
 } from '@/lib/popupGate';
 import type { RoomMetrics } from '@/lib/room/geometry';
 import { AdventureDepartPopup } from './AdventureDepartPopup';
+import { TalkBubble } from './TalkBubble';
+import { AdventureTalk } from './AdventureTalk';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
 
@@ -29,10 +33,23 @@ const DEPART_LINES = ['All aboard! See you soon.', 'Choo choo! Saving you a wind
 const RETURN_LINES = [
   "I'm back! The train had the comfiest seats.",
   'Home again. I waved at every cloud on the way.',
-  'Back from my trip! I missed you. A little. Okay, a lot.',
 ];
 
+const STORY_LINES = [
+  "I'm back! I've got a story for you.",
+  'Home again. Wait till you hear this.',
+  "I'm back, and I brought you something.",
+];
+
+type TalkSnapshot = { talk: TalkData; tickets: number; tripDay: string | null };
+
 const pick = (lines: string[]) => lines[Math.floor(Math.random() * lines.length)];
+
+function storyLine(day: string | null) {
+  let sum = 0;
+  for (let i = 0; i < (day?.length ?? 0); i += 1) sum += day!.charCodeAt(i);
+  return STORY_LINES[sum % STORY_LINES.length];
+}
 
 export function useHomeAdventure({
   enabled,
@@ -61,7 +78,10 @@ export function useHomeAdventure({
   const [journeyShown, setJourneyShown] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
   const [speechCue, setSpeechCue] = useState<{ text: string; at: number } | null>(null);
+  const [talkOpen, setTalkOpen] = useState<TalkSnapshot | null>(null);
   const popupShownRef = useRef(false);
+  const statusRef = useRef(status);
+  statusRef.current = status;
 
   const away = enabled && phase === 'away';
   const returning = enabled && phase === 'returning';
@@ -129,8 +149,33 @@ export function useHomeAdventure({
     setCarriage(false);
     markReturnSeen();
     frogRef.current?.fireEmote('hop');
-    setSpeechCue({ text: pick(RETURN_LINES), at: Date.now() });
+    if (!statusRef.current?.talk) setSpeechCue({ text: pick(RETURN_LINES), at: Date.now() });
   }, [markReturnSeen, frogRef]);
+
+  const talkWaiting =
+    enabled && !!status?.talk && status.returnSeen && phase !== 'away' && mode === null;
+
+  const openTalk = useCallback(() => {
+    const current = statusRef.current;
+    if (!current?.talk) return;
+    setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay });
+  }, []);
+
+  const answerTalk = useCallback((choice: StoryChoice) => {
+    void answerAdventureTalk(choice.id).catch(() => refreshAdventure());
+  }, []);
+
+  const closeTalk = useCallback(() => setTalkOpen(null), []);
+
+  const who = frogName ?? 'Your frog';
+  const talkBubble =
+    talkWaiting && !talkOpen ? (
+      <TalkBubble
+        text={storyLine(status?.tripDay ?? null)}
+        label={`${who} has something to share. Hear the story`}
+        onOpen={openTalk}
+      />
+    ) : null;
 
   const scene =
     enabled && mode !== null ? (
@@ -146,7 +191,14 @@ export function useHomeAdventure({
       />
     ) : null;
 
-  const deck = <FrogEnergyDeck status={status} phase={phase} now={now} />;
+  const deck = (
+    <FrogEnergyDeck
+      status={status}
+      phase={phase}
+      now={now}
+      onTalk={talkWaiting ? openTalk : undefined}
+    />
+  );
 
   const popup = (
     <AnimatePresence>
@@ -160,6 +212,18 @@ export function useHomeAdventure({
           onGo={go}
         />
       )}
+      {talkOpen && (
+        <AdventureTalk
+          key="adventure-talk"
+          frogName={frogName}
+          talk={talkOpen.talk}
+          tripDay={talkOpen.tripDay}
+          tickets={talkOpen.tickets}
+          indices={indices}
+          onAnswer={answerTalk}
+          onClose={closeTalk}
+        />
+      )}
     </AnimatePresence>
   );
 
@@ -170,6 +234,7 @@ export function useHomeAdventure({
     scene,
     deck,
     popup,
+    talkBubble,
     speechCue,
     carriageVisible: enabled && carriage,
     opensOnTrain,

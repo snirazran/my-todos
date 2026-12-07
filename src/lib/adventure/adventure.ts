@@ -1,7 +1,10 @@
+import type { StoryChoiceId, StoryPick } from './story';
+
 export const ADVENTURE_ENERGY_MAX = 3;
 export const ADVENTURE_TRIP_MS = 4 * 60 * 60 * 1000;
 export const ADVENTURE_TASK_BOOST_MS = 30 * 60 * 1000;
 export const ADVENTURE_REWARD_FLIES = 3;
+export const ADVENTURE_TASK_TEXT_MAX = 32;
 
 export type AdventureJourney = 'train';
 
@@ -13,6 +16,23 @@ export type AdventureRecord = {
   journey: AdventureJourney;
   startSeen?: boolean;
   returnSeen?: boolean;
+  fuelTaskIds?: string[];
+  talk?: { episode: string; choice: StoryChoiceId; at: string | Date };
+  backPushed?: boolean;
+};
+
+export type AdventureBook = {
+  tickets?: Partial<Record<AdventureJourney, number>>;
+  story?: { next?: number; last?: StoryPick | null };
+};
+
+export type AdventureTalk = {
+  episode: string;
+  carry: StoryPick | null;
+  task: string | null;
+  taskKind: 'boost' | 'fuel' | null;
+  boosts: number;
+  boostMinutes: number;
 };
 
 export type AdventureCharge = { day: string; taskIds: string[] };
@@ -34,6 +54,8 @@ export type AdventureStatus = {
   reward: number;
   startSeen: boolean;
   returnSeen: boolean;
+  talk: AdventureTalk | null;
+  tickets: number;
 };
 
 export type AdventureResponse = AdventureStatus | { enabled: false };
@@ -72,6 +94,18 @@ export function adventureEndsAt(record: AdventureRecord) {
   return Math.max(start, start + ADVENTURE_TRIP_MS - boosts * ADVENTURE_TASK_BOOST_MS);
 }
 
+export function adventureBoostMinutes(record: AdventureRecord) {
+  const boosts = record.boostTaskIds?.length ?? 0;
+  return Math.round(
+    Math.min(ADVENTURE_TRIP_MS, boosts * ADVENTURE_TASK_BOOST_MS) / 60_000,
+  );
+}
+
+export function adventureTickets(book: AdventureBook | null | undefined) {
+  const count = book?.tickets?.train;
+  return typeof count === 'number' && Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+}
+
 export function isAdventureActive(record: AdventureRecord | null | undefined, now: number) {
   return !!record && now < adventureEndsAt(record);
 }
@@ -91,6 +125,8 @@ export function buildAdventureStatus(args: {
   flyDaily: FlyDailyLike;
   today: string;
   now: number;
+  talk?: AdventureTalk | null;
+  tickets?: number;
 }): AdventureStatus {
   const { record, charge, flyDaily, today, now } = args;
   const counted = countedTaskIds(charge, flyDaily, today);
@@ -120,6 +156,8 @@ export function buildAdventureStatus(args: {
     reward: record?.reward ?? ADVENTURE_REWARD_FLIES,
     startSeen: record ? !!record.startSeen : true,
     returnSeen: record ? !!record.returnSeen : true,
+    talk: args.talk ?? null,
+    tickets: args.tickets ?? 0,
   };
 }
 

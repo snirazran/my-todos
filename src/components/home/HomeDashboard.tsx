@@ -74,7 +74,6 @@ import { randomUUID } from '@/lib/uuid';
 import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
-import { FlyCatchSwipeLauncher } from '@/components/ui/FlyCatchSwipeLauncher';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -873,11 +872,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         )}
 
         <div className="relative flex flex-col items-stretch gap-2">
-          <FlyCatchSwipeLauncher
-            source="home"
-            className="relative z-30"
-            shouldStart={(x, y) => frogRef.current?.hitTest(x, y) !== false}
-          >
+          <div className="relative z-30">
             <div className="flex flex-col gap-2 lg:gap-4">
             <FrogDisplay
               frogRef={frogRef}
@@ -899,6 +894,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               maxHunger={roomConcept ? undefined : user ? hungerStatus.maxHunger : 10000}
               animateHunger={!!user}
               speechCue={adventure.speechCue}
+              speechOverride={adventure.talkBubble}
               onFrogDressed={markFrogDressed}
               isGuest={!user}
               questClaimableCount={questsData?.claimableCount ?? 0}
@@ -907,7 +903,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               hideDeck
             />
             </div>
-          </FlyCatchSwipeLauncher>
+          </div>
 
           <StatusDock className="-mt-2 md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]" flat tinted>
             {roomConcept && user ? (

@@ -21,11 +21,13 @@ export function FrogEnergyDeck({
   phase,
   now,
   className,
+  onTalk,
 }: {
   status: AdventureStatus | null;
   phase: AdventurePhase | null;
   now: number;
   className?: string;
+  onTalk?: () => void;
 }) {
   const reduceMotion = useReducedMotion();
   const { data: profile } = useSWR<{ frogName?: string | null }>(
@@ -78,6 +80,9 @@ export function FrogEnergyDeck({
   } else if (phase === 'returning') {
     label = `${who} is heading home`;
     value = 'Arriving';
+  } else if (phase === 'rested' && onTalk) {
+    label = `${who} is back`;
+    value = 'Hear the story';
   } else if (phase === 'rested') {
     label = `${who} is back home`;
     value = 'Next trip tomorrow';
@@ -100,8 +105,31 @@ export function FrogEnergyDeck({
       ? `${status.energy} of ${status.max} energy. ${status.max - status.energy} more ${status.max - status.energy === 1 ? 'task' : 'tasks'} until an adventure`
       : `${label}. ${value}`;
 
+  const talkable = phase === 'rested' && !!onTalk;
+
   return (
-    <div data-fly-hero-card data-hint="energy-bar" className={cn('relative w-full text-left', className)}>
+    <div
+      data-fly-hero-card
+      data-hint="energy-bar"
+      {...(talkable
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            onClick: onTalk,
+            onKeyDown: (event: React.KeyboardEvent) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              onTalk?.();
+            },
+          }
+        : {})}
+      className={cn(
+        'relative w-full text-left',
+        talkable &&
+          'cursor-pointer rounded-[19px] transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        className,
+      )}
+    >
       <div className={cn('relative flex w-full flex-col gap-2.5 px-4', phase === 'rested' ? 'py-3.5' : 'pb-4 pt-3')}>
         <span
           aria-hidden
@@ -126,7 +154,7 @@ export function FrogEnergyDeck({
                   'absolute inset-0 flex items-center justify-end whitespace-nowrap text-[15px] font-black leading-none tabular-nums',
                   flash
                     ? 'text-primary'
-                    : phase === 'away' || phase === 'returning'
+                    : phase === 'away' || phase === 'returning' || talkable
                       ? 'text-sky-600 dark:text-sky-300'
                       : 'text-amber-600 dark:text-amber-300',
                 )}

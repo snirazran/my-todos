@@ -39,6 +39,7 @@ import { lineGoal } from '@/lib/leap/targets';
 import { runLoginStreakSweep } from '@/lib/streak/sweep';
 import { previousDayKey } from '@/lib/quests/streak';
 import { roomConceptFor } from '@/lib/room/conceptServer';
+import { runAdventureBackPushes } from '@/lib/adventure/backPush';
 
 const CRON_SECRET = process.env.CRON_SECRET;
 
@@ -329,6 +330,11 @@ export async function GET(req: NextRequest) {
     notifiedUserIds: new Set<string>(),
   }));
 
+  const backPushes = await runAdventureBackPushes().catch((err) => {
+    console.error('Adventure back pushes failed:', err);
+    return { scanned: 0, sent: 0, notifiedUserIds: new Set<string>() };
+  });
+
   // Find all users with notifications enabled and at least one FCM token
   const users = await UserModel.find({
     'notificationPrefs.enabled': true,
@@ -359,6 +365,11 @@ export async function GET(req: NextRequest) {
 
     if (dealAlerts.notifiedUserIds.has(userId)) {
       results.push({ userId, sent: false, reason: 'wishlist_deal_sent' });
+      continue;
+    }
+
+    if (backPushes.notifiedUserIds.has(String(userId))) {
+      results.push({ userId, sent: false, reason: 'adventure_back_sent' });
       continue;
     }
 
@@ -592,6 +603,7 @@ export async function GET(req: NextRequest) {
     processed: results.length,
     sent: sentCount,
     streakSweep,
+    adventureBack: { scanned: backPushes.scanned, sent: backPushes.sent },
     results,
   });
 }

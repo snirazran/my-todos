@@ -11,7 +11,11 @@ import type { SavedLook } from '@/lib/skins/looks';
 import type { FocusProfile } from '@/lib/quests/types';
 import type { FrogTraits } from '@/lib/frogTraits';
 import type { RoomLook } from '@/lib/room/catalog';
-import type { AdventureCharge, AdventureRecord } from '@/lib/adventure/adventure';
+import type {
+  AdventureBook,
+  AdventureCharge,
+  AdventureRecord,
+} from '@/lib/adventure/adventure';
 import type { FrogodoroSettings, PomodoroPhase, SessionStats } from '@/lib/frogodoroStore';
 import type { FocusSubjectKind } from '@/lib/focusSubject';
 import type { OverflowJar } from '@/lib/economy/overflowJar';
@@ -164,6 +168,7 @@ export type UserDoc = {
   };
   adventure?: AdventureRecord;
   adventureCharge?: AdventureCharge;
+  adventureBook?: AdventureBook;
   email?: string;
   passwordHash?: string;
   phoneNumber?: string;

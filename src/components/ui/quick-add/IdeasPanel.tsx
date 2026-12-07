@@ -57,6 +57,7 @@ type Props = {
   addedIdeaIds: string[];
   existingTexts?: string[];
   bottomPad?: number;
+  railHidden?: boolean;
   className?: string;
   sheetClassName?: string;
   tap: (run: () => void) => TapHandlers;
@@ -73,13 +74,13 @@ const FLY_SLOT =
   'rounded-full bg-[#edf6e6] shadow-[inset_0_0_0_1px_rgba(68,125,63,0.13),0_3px_0_0_#d3e7c4] dark:bg-[#b9d3a8] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22),0_3px_0_0_#58774b]';
 
 const TAB_BASE =
-  'inline-flex h-10 shrink-0 select-none items-center gap-1.5 rounded-full px-4 text-[14px] font-extrabold transition-[background-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.96]';
+  'inline-flex h-11 shrink-0 select-none items-center gap-1.5 rounded-full px-[18px] text-[14.5px] font-extrabold transition-[background-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.96]';
 const TAB_ON =
   'bg-[#447d3f] text-white shadow-[0_2px_0_0_#2c511a]';
 const TAB_OFF =
   'bg-[hsl(var(--card-raised))] text-foreground/65 shadow-[0_0_0_1px_rgba(15,23,42,0.05),0_2px_0_0_rgba(15,23,42,0.05)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.07),0_2px_0_0_rgba(0,0,0,0.3)] [@media(hover:hover)]:hover:text-foreground';
 
-const ROW_BASE = `${TASK_CARD_SURFACE} relative flex min-h-[60px] items-stretch transition-[box-shadow,background-color] duration-150 ease-out`;
+const ROW_BASE = `${TASK_CARD_SURFACE} relative flex min-h-[72px] items-stretch transition-[box-shadow,background-color] duration-150 ease-out`;
 const ROW_PICKED =
   '!shadow-[0_0_0_2px_hsl(var(--primary)/0.55),0_2px_0_0_hsl(var(--primary)/0.25)]';
 
@@ -151,12 +152,12 @@ function IdeaRow({
         aria-pressed={picked}
         disabled={added}
         {...tap(picked ? onUnpick : onPick)}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-l-[18px] py-2 pl-2.5 pr-1 text-left outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 enabled:active:scale-[0.985]"
+        className="flex min-w-0 flex-1 items-center gap-3.5 rounded-l-[18px] py-3 pl-3 pr-1 text-left outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 enabled:active:scale-[0.985]"
       >
         <span
           aria-hidden
           className={cn(
-            'grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-[20px] leading-none transition-opacity duration-200',
+            'grid h-12 w-12 shrink-0 place-items-center rounded-[15px] text-[25px] leading-none transition-opacity duration-200',
             added && 'opacity-60',
           )}
           style={{ backgroundColor: `${category.color}24` }}
@@ -166,7 +167,7 @@ function IdeaRow({
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span
             className={cn(
-              'line-clamp-2 text-[15px] font-semibold leading-snug transition-colors duration-200',
+              'line-clamp-2 text-[16px] font-bold leading-snug tracking-[-0.01em] transition-colors duration-200',
               added ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
@@ -191,7 +192,7 @@ function IdeaRow({
               : `Add ${idea.text} every ${idea.weekly ? 'week' : 'day'}`
         }
         {...tap(picked ? onUnpick : onAdd)}
-        className="group grid w-[52px] shrink-0 place-items-center rounded-r-[18px] outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="group grid w-[60px] shrink-0 place-items-center rounded-r-[18px] outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         <AnimatePresence initial={false} mode="popLayout">
           {added ? (
@@ -204,9 +205,9 @@ function IdeaRow({
               }
               animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
               transition={{ type: 'spring', duration: 0.5, bounce: 0.32 }}
-              className={cn('relative grid h-9 w-9 place-items-center', FLY_SLOT)}
+              className={cn('relative grid h-10 w-10 place-items-center', FLY_SLOT)}
             >
-              <Fly size={27} y={-3} paused interactive={false} />
+              <Fly size={29} y={-3} paused interactive={false} />
               <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-[#447d3f] text-white ring-2 ring-[hsl(var(--card-raised))]">
                 <Check className="h-2.5 w-2.5" strokeWidth={4} />
               </span>
@@ -218,9 +219,9 @@ function IdeaRow({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-              className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white"
+              className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white"
             >
-              <Check className="h-4 w-4" strokeWidth={3.5} />
+              <Check className="h-5 w-5" strokeWidth={3.5} />
             </motion.span>
           ) : (
             <motion.span
@@ -229,9 +230,9 @@ function IdeaRow({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-              className="grid h-9 w-9 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/40 text-muted-foreground transition-[transform,border-color,color] duration-150 ease-out group-active:scale-90 [@media(hover:hover)]:group-hover:border-primary/60 [@media(hover:hover)]:group-hover:text-primary"
+              className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-primary shadow-[0_2px_0_0_hsl(var(--primary)/0.16)] transition-[transform,background-color] duration-150 ease-out group-active:scale-90 dark:bg-primary/20 [@media(hover:hover)]:group-hover:bg-primary/[0.16]"
             >
-              <Plus className="h-4 w-4" strokeWidth={2.75} />
+              <Plus className="h-5 w-5" strokeWidth={3} />
             </motion.span>
           )}
         </AnimatePresence>
@@ -270,18 +271,18 @@ function SavedRow({
       {...tap(picked ? onUnpick : onPick)}
       className={cn(
         ROW_BASE,
-        'w-full items-center gap-3 py-2 pl-2.5 pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:scale-[0.985]',
+        'w-full items-center gap-3.5 py-3 pl-3 pr-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:scale-[0.985]',
         picked && ROW_PICKED,
       )}
     >
       <span
         aria-hidden
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-foreground/[0.06]"
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-[15px] bg-foreground/[0.06]"
       >
-        <AppIcon name="saved" className="h-[22px] w-[22px]" />
+        <AppIcon name="saved" className="h-6 w-6" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground">
+        <span className="line-clamp-2 text-[16px] font-bold leading-snug tracking-[-0.01em] text-foreground">
           {query ? highlight(task.text, query) : task.text}
         </span>
         <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-bold text-muted-foreground">
@@ -310,11 +311,11 @@ function SavedRow({
         </span>
       </span>
       {picked ? (
-        <span className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white">
+        <span className="mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white">
           <Check className="h-4 w-4" strokeWidth={3.5} />
         </span>
       ) : (
-        <span className={cn('relative mr-1 grid h-9 w-9 shrink-0 place-items-center', FLY_SLOT)}>
+        <span className={cn('relative mr-1 grid h-10 w-10 shrink-0 place-items-center', FLY_SLOT)}>
           <Fly size={27} y={-3} paused interactive={false} />
           <FlyValueBadge size="sm" value={taskFlyWorthNow({ checklist: task.checklist })} />
         </span>
@@ -335,6 +336,7 @@ export function IdeasPanel({
   addedIdeaIds,
   existingTexts,
   bottomPad = 0,
+  railHidden = false,
   className,
   sheetClassName,
   tap,
@@ -542,7 +544,7 @@ export function IdeasPanel({
           >
             <h3
               key={`${listKey}-heading`}
-              className="mb-2 px-1 text-[13px] font-extrabold text-muted-foreground animate-in fade-in-0 duration-150"
+              className="mb-2.5 px-1 text-[15px] font-black tracking-tight text-foreground/75 animate-in fade-in-0 duration-150"
             >
               {listHeading}
             </h3>
@@ -559,8 +561,9 @@ export function IdeasPanel({
           </div>
           <div
             className={cn(
-              'flex-none shadow-[0_-1px_0_0_rgba(31,98,28,0.1)] dark:shadow-[0_-1px_0_0_rgba(255,255,255,0.07)]',
+              'flex-none shadow-[0_-1px_0_0_rgba(31,98,28,0.1)] animate-in fade-in-0 duration-200 dark:shadow-[0_-1px_0_0_rgba(255,255,255,0.07)]',
               !isDesktop && 'pb-[calc(env(safe-area-inset-bottom)+4px)]',
+              railHidden && 'hidden',
             )}
           >
             <div

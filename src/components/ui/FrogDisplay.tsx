@@ -68,6 +68,7 @@ type Props = {
   hideDeck?: boolean;
   room?: RoomMetrics | null;
   speechCue?: { text: string; at: number } | null;
+  speechOverride?: React.ReactNode;
   onFrogDressed?: () => void;
 };
 
@@ -101,6 +102,7 @@ export function FrogDisplay({
   hideDeck = false,
   room = null,
   speechCue = null,
+  speechOverride = null,
   onFrogDressed,
 }: Props) {
   const router = useRouter();
@@ -259,7 +261,9 @@ export function FrogDisplay({
   );
 
   const bubbleClassName = room ? '!top-0' : '!top-[150px]';
-  const bubble = fixedSpeech ? (
+  const bubble = speechOverride ? (
+    speechOverride
+  ) : fixedSpeech ? (
     <FrogSpeechBubble
       rate={0}
       done={0}

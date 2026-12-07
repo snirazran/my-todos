@@ -4145,3 +4145,46 @@ body.dragging {
     transform: translate(-50%, -50%);
   }
 }
+
+.trip-ticket {
+  --ticket-top: #ffd573;
+  --ticket-bottom: #f8b73c;
+  --ticket-under: #e9a52b;
+  --ticket-ink: #5a3303;
+  --ticket-rule: rgba(90, 51, 3, 0.4);
+  --ticket-shadow: rgba(140, 84, 8, 0.34);
+  container-type: inline-size;
+}
+
+.dark .trip-ticket {
+  --ticket-top: #f0c260;
+  --ticket-bottom: #d99c2b;
+  --ticket-under: #a9741a;
+  --ticket-ink: #472803;
+  --ticket-rule: rgba(71, 40, 3, 0.42);
+  --ticket-shadow: rgba(0, 0, 0, 0.6);
+}
+
+.trip-ticket-stack {
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) drop-shadow(0 8px 12px var(--ticket-shadow));
+}
+
+.trip-ticket-sheet,
+.trip-ticket-under {
+  border-radius: 12px;
+  -webkit-mask:
+    radial-gradient(circle 11px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 11px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 11px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 11px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
+}
+
+.trip-ticket-sheet {
+  background: linear-gradient(180deg, var(--ticket-top), var(--ticket-bottom));
+  color: var(--ticket-ink);
+}
+
+.trip-ticket-under {
+  background: var(--ticket-under);
+}
