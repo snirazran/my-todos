@@ -11,7 +11,6 @@ import {
   checkInStreak,
   localDayKey,
   openStreakSheet,
-  STREAK_EXTENDED_EVENT,
   subscribeStreakSheet,
   takePrewarmedCheckIn,
   useLoginStreak,
@@ -86,14 +85,8 @@ function queueShieldOffer(offer: ShieldOffer) {
 
 const WIDGET_AFTER_RESCUE_MS = 450;
 
-const AFTER_CATCH_DELAY_MS = 1400;
-
-function revealStreakDay(result: CheckInResult, initialDelayMs = 0) {
-  queueStreakSheet(
-    () => openStreakSheet({ celebration: result }),
-    undefined,
-    initialDelayMs,
-  );
+function revealStreakDay(result: CheckInResult) {
+  queueStreakSheet(() => openStreakSheet({ celebration: result }));
   emitCampaignTrigger('streak_milestone', {
     streak: result.view?.count ?? 0,
   });
@@ -112,7 +105,9 @@ export function StreakCheckInProvider() {
   useEffect(() => {
     if (!eligible || !userId) return;
 
+    let running = false;
     const run = async () => {
+      if (running || document.visibilityState !== 'visible') return;
       const today = localDayKey();
       if (
         lastChecked?.dayKey === today &&
@@ -120,6 +115,7 @@ export function StreakCheckInProvider() {
         lastChecked.doneToday
       )
         return;
+      running = true;
       // Claimed before the check-in leaves for the server, not after it comes
       // back: everything else that fires on a launch timer would otherwise win
       // a race against a popup that hasn't been decided on yet.
@@ -172,32 +168,17 @@ export function StreakCheckInProvider() {
         // Nothing to reveal — a check-in that failed, a day already counted —
         // so the screen goes back to everyone else immediately. A queued sheet
         // keeps the hold alive itself until it has been seen and closed.
+        running = false;
         if (!queued) releaseAutoPopups(LOGIN_STREAK_HOLD, 0);
       }
     };
 
     void run();
 
-    let revealing = false;
-    const onExtended = async () => {
-      if (revealing) return;
-      revealing = true;
-      holdAutoPopups(LOGIN_STREAK_HOLD);
-      let queued = false;
-      try {
-        const result = await checkInStreak();
-        if (result?.view?.checkedInToday) {
-          lastChecked = { dayKey: localDayKey(), userId, doneToday: true };
-        }
-        if (result?.active && result.extended) {
-          queued = revealStreakDay(result, AFTER_CATCH_DELAY_MS);
-        }
-      } finally {
-        revealing = false;
-        if (!queued) releaseAutoPopups(LOGIN_STREAK_HOLD, 0);
-      }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run();
     };
-    window.addEventListener(STREAK_EXTENDED_EVENT, onExtended);
+    document.addEventListener('visibilitychange', onVisible);
 
     let handle: PluginListenerHandle | undefined;
     if (Capacitor.isNativePlatform()) {
@@ -209,7 +190,7 @@ export function StreakCheckInProvider() {
     }
 
     return () => {
-      window.removeEventListener(STREAK_EXTENDED_EVENT, onExtended);
+      document.removeEventListener('visibilitychange', onVisible);
       void handle?.remove();
     };
   }, [eligible, userId, showNotification]);

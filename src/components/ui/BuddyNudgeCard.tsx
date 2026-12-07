@@ -23,17 +23,23 @@ const DISMISS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function BuddyNudgeCardView({
   indices,
+  friendIndices,
+  friendName,
   bonusFlies,
   onOpen,
   onDismiss,
+  className = 'mx-1.5 mt-[81px] md:mx-4 md:mt-[97px]',
 }: {
   indices?: FrogIndices;
+  friendIndices?: FrogIndices;
+  friendName?: string;
   bonusFlies: number;
   onOpen: () => void;
-  onDismiss: () => void;
+  onDismiss?: () => void;
+  className?: string;
 }) {
   return (
-    <div className="mx-1.5 mt-[81px] md:mx-4 md:mt-[97px]">
+    <div className={className}>
       <div className="relative">
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-[103px] z-10 flex justify-center">
           <span className="relative flex items-end">
@@ -41,7 +47,7 @@ export function BuddyNudgeCardView({
               <Frog width={FROG_W} height={FROG_H} indices={indices} paused />
             </span>
             <span className="-ml-4 -scale-x-100">
-              <Frog width={FROG_W} height={FROG_H} paused />
+              <Frog width={FROG_W} height={FROG_H} indices={friendIndices} paused />
             </span>
             <span className="absolute left-1/2 top-[26px] -ml-[14px]">
               <Fly size={28} y={-1} paused interactive={false} />
@@ -54,7 +60,7 @@ export function BuddyNudgeCardView({
             Habits are better together
           </h3>
           <p className="mx-auto mt-1.5 max-w-[19rem] text-balance text-[13.5px] font-semibold leading-snug text-muted-foreground">
-            Share a goal with a friend. When you both finish it,{' '}
+            Share a goal with {friendName ?? 'a friend'}. When you both finish it,{' '}
             <span className="whitespace-nowrap">
               you each get{' '}
               <span className="ml-0.5 inline-flex h-6 -translate-y-px items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 pl-0.5 pr-2.5 align-middle text-[13px] font-black leading-none text-amber-700 ring-1 ring-inset ring-amber-300/50 dark:bg-amber-400/15 dark:text-amber-300 dark:ring-amber-400/25">
@@ -76,14 +82,16 @@ export function BuddyNudgeCardView({
           </button>
         </div>
 
-        <button
-          type="button"
-          aria-label="Dismiss buddy suggestion"
-          onClick={onDismiss}
-          className="absolute right-2 top-2 grid h-8 w-8 touch-manipulation place-items-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <X aria-hidden="true" className="h-4 w-4" strokeWidth={2.75} />
-        </button>
+        {onDismiss && (
+          <button
+            type="button"
+            aria-label="Dismiss buddy suggestion"
+            onClick={onDismiss}
+            className="absolute right-2 top-2 grid h-8 w-8 touch-manipulation place-items-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <X aria-hidden="true" className="h-4 w-4" strokeWidth={2.75} />
+          </button>
+        )}
       </div>
     </div>
   );

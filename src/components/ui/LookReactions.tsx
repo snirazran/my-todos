@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { X, ChevronRight } from 'lucide-react';
+import { X, ChevronRight, Heart } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import Frog from '@/components/ui/frog';
 import { BaseSheet } from '@/components/ui/BaseSheet';
@@ -28,9 +29,17 @@ function useRecentReactions(reactions: ReceivedReaction[]) {
  * The full reaction row, for surfaces with room to show every option at once
  * (the friend detail sheet, where the look is the whole point).
  */
-export function LookReactionRow({ toUserId }: { toUserId: string }) {
+export function LookReactionRow({
+  toUserId,
+  variant = 'row',
+}: {
+  toUserId: string;
+  variant?: 'row' | 'bar';
+}) {
   const { sentToday, react } = useLookReactions();
   const sent = sentToday[toUserId];
+
+  if (variant === 'bar') return <LookReactionBar toUserId={toUserId} />;
 
   return (
     <div className="flex flex-col items-center gap-1.5">
@@ -62,6 +71,85 @@ export function LookReactionRow({ toUserId }: { toUserId: string }) {
         {sent ? 'Tap another to change it' : 'Like their look?'}
       </p>
     </div>
+  );
+}
+
+function LookReactionBar({ toUserId }: { toUserId: string }) {
+  const { sentToday, react } = useLookReactions();
+  const sent = sentToday[toUserId];
+  const [open, setOpen] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  React.useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+
+  return (
+    <motion.div
+      ref={rootRef}
+      layout={!reduceMotion}
+      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+      role="group"
+      aria-label="React to their look"
+      style={{ borderRadius: 999 }}
+      className={cn("flex items-center bg-black/25 backdrop-blur-sm", open ? "h-12 gap-1 px-1" : "h-10 px-1")}
+    >
+      <AnimatePresence initial={false} mode="popLayout">
+        {open ? (
+          LOOK_REACTIONS.map((kind, index) => {
+            const active = sent === kind;
+            return (
+              <motion.button
+                key={kind}
+                layout={!reduceMotion}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.4 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.4 }}
+                transition={{ type: 'spring', stiffness: 600, damping: 32, delay: reduceMotion ? 0 : index * 0.025 }}
+                type="button"
+                onClick={() => {
+                  void react(toUserId, kind);
+                  setOpen(false);
+                }}
+                aria-label={`React ${kind}`}
+                aria-pressed={active}
+                className={cn(
+                  'relative flex h-10 w-10 touch-manipulation items-center justify-center rounded-full text-[22px] after:absolute after:-inset-0.5 active:scale-90',
+                  active ? 'bg-white/90 shadow-sm' : 'hover:bg-white/20',
+                )}
+              >
+                {REACTION_EMOJI[kind]}
+              </motion.button>
+            );
+          })
+        ) : (
+          <motion.button
+            key="closed"
+            layout={!reduceMotion}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={sent ? 'Change your reaction to their look' : 'React to their look'}
+            aria-expanded={false}
+            className="relative flex h-8 w-8 touch-manipulation items-center justify-center rounded-full text-lg after:absolute after:-inset-1.5 active:scale-90"
+          >
+            {sent ? (
+              REACTION_EMOJI[sent]
+            ) : (
+              <Heart className="h-5 w-5 fill-pink-400 text-pink-400" strokeWidth={2.5} />
+            )}
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
 

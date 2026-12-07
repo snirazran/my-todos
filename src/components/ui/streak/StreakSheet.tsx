@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { usePathname, useRouter } from 'next/navigation';
 import { Check, Flame, Snowflake, Trophy, X, ChevronRight } from 'lucide-react';
 import { PLEDGE_DAYS } from '@/lib/streak/types';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
@@ -1507,7 +1506,6 @@ function HomeStep({
   onGetLilyPad,
   onCommit,
   onDone,
-  onGoToTasks,
 }: {
   view: LoginStreakView;
   indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
@@ -1516,10 +1514,8 @@ function HomeStep({
   onGetLilyPad: () => void;
   onCommit: () => void;
   onDone: () => void;
-  onGoToTasks: () => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const atRisk = !view.checkedInToday && view.count > 0;
   const toBeat = view.longestStreak - view.count + 1;
   const goal = view.goal;
   const goalPct = goal
@@ -1553,11 +1549,7 @@ function HomeStep({
               )}
             </span>
           </h2>
-          {atRisk ? (
-            <p className="mt-1 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-black text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
-              Finish a task today to keep it
-            </p>
-          ) : view.count > 1 && view.count >= view.longestStreak ? (
+          {view.count > 1 && view.count >= view.longestStreak ? (
             <p className="mt-1 text-xs font-black text-orange-600 dark:text-orange-400">
               Personal best — keep going!
             </p>
@@ -1700,16 +1692,10 @@ function HomeStep({
       <div className="shrink-0 border-t border-border/60 bg-background px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 short-screen:pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-8 md:pb-6">
         <button
           type="button"
-          onClick={atRisk ? onGoToTasks : onDone}
-          className={cn(
-            'mx-auto flex w-full max-w-sm items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-black tracking-wide transition-all active:translate-y-1 active:shadow-none',
-            atRisk
-              ? 'bg-orange-500 text-white shadow-[0_5px_0_0_#c2410c]'
-              : 'bg-primary text-primary-foreground shadow-[0_5px_0_0_rgba(0,0,0,0.15)]',
-          )}
+          onClick={onDone}
+          className="mx-auto flex w-full max-w-sm items-center justify-center gap-1.5 rounded-2xl bg-primary py-3.5 text-sm font-black tracking-wide text-primary-foreground shadow-[0_5px_0_0_rgba(0,0,0,0.15)] transition-all active:translate-y-1 active:shadow-none"
         >
-          {atRisk && <Flame aria-hidden className="h-4 w-4 fill-current" />}
-          {atRisk ? 'Go to my tasks' : 'Done'}
+          Done
         </button>
       </div>
     </div>
@@ -1727,8 +1713,6 @@ export function StreakSheet({
   celebration: CheckInResult | null;
   commitIntent?: boolean;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const { view: liveView } = useLoginStreak(open);
   // Full catalog, not the owned-items summary: reward tiles resolve art by id,
   // so gift boxes rendered as blank tiles and the guaranteed-skin pool came up
@@ -1926,10 +1910,6 @@ export function StreakSheet({
                     onGetLilyPad={() => openShieldSheet()}
                     onCommit={() => setStep('commit')}
                     onDone={() => onOpenChange(false)}
-                    onGoToTasks={() => {
-                      onOpenChange(false);
-                      if (pathname !== '/') router.push('/');
-                    }}
                   />
                 )}
                 </SheetEnteredContext.Provider>

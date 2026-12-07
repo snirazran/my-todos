@@ -1,5 +1,6 @@
 import type { ItemDef, Rarity, WardrobeSlot } from '@/lib/skins/catalog';
 import { rarityRank } from '@/lib/skins/catalog';
+import type { RoomLook } from '@/lib/room/catalog';
 
 export type FrogIndices = {
   skin: number;
@@ -39,6 +40,7 @@ export type FriendSummary = {
   /** Small preview of the friend's own pond, already resolved by the API. */
   backgroundPreview?: string | null;
   pinnedKeepsakeId?: string | null;
+  roomLook?: RoomLook | null;
   /** Lifetime flies this friend has contributed to you (claimed). */
   sharedTotal?: number;
   /** Current alive login-streak count (0 when broken/none). */

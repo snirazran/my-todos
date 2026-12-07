@@ -93,9 +93,6 @@ import {
 } from '@/lib/occurrenceMoves';
 import { recordHungerFed, recordHungerStarted } from '@/lib/analytics/hunger';
 import { refundLegacyStolenFlies } from '@/lib/hungerRefund';
-import { extendStreakForCompletion } from '@/lib/streak/loginStreak';
-import { recordStreakExtended } from '@/lib/streak/analytics';
-import { STREAK_EXTENDED_HEADER } from '@/lib/streak/types';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { taskAnalyticsProperties } from '@/lib/analytics/engagement';
 import {
@@ -2688,24 +2685,6 @@ export async function PUT(req: NextRequest) {
       },
     );
   }
-  let streakExtended = false;
-  if (completed && !alreadyCompletedForDate && isTodayCompletion) {
-    const extension = await extendStreakForCompletion({
-      userId: uid,
-      timezone: tz,
-    }).catch((error) => {
-      console.error('Streak extension failed:', error);
-      return null;
-    });
-    if (extension) {
-      streakExtended = true;
-      await recordStreakExtended({
-        userId: uid,
-        dayKey: getZonedToday(tz),
-        extension,
-      });
-    }
-  }
   void syncGamification(uid, tz);
   await notifyTaskChanged(uid, {
     eventKind: completed ? 'task-completed' : 'task-uncompleted',
@@ -2747,7 +2726,7 @@ export async function PUT(req: NextRequest) {
     leap: leap ?? undefined,
     adventure,
     lateForStreak: lateForStreak && doc.type === 'weekly' ? true : undefined,
-  }, streakExtended ? { headers: { [STREAK_EXTENDED_HEADER]: '1' } } : undefined);
+  });
 }
 
 async function recordTaskDeleted(

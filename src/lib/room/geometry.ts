@@ -123,3 +123,26 @@ export function roomPhoneCss(placement: RoomPlacement) {
     sheetTop: length(sheetY - crop),
   };
 }
+
+const BANNER_CROP_TOP = 220;
+const BANNER_SHEET_Y = 1060;
+const BANNER_MAX_SCALE = 0.42;
+
+export function roomBannerMetrics(width: number, sheetOverlap: number) {
+  const scale = Math.min(Math.max(PHONE_MIN_WIDTH, width) / ROOM_PHONE_SPAN, BANNER_MAX_SCALE);
+  const top = -BANNER_CROP_TOP * scale;
+  const frog = roomFrogBox(scale, top);
+  const height = Math.round((BANNER_SHEET_Y - BANNER_CROP_TOP) * scale + sheetOverlap);
+  const metrics: RoomMetrics = {
+    placement: 'closet',
+    wide: false,
+    sides: false,
+    scale,
+    top,
+    sheetTop: height - sheetOverlap,
+    ...frog,
+    frogScale: frog.frogWidth / FROG_BASE_WIDTH,
+    bubbleTop: 0,
+  };
+  return { metrics, height, frogLeft: Math.round(width / 2 - frog.frogWidth / 2) };
+}

@@ -9,8 +9,6 @@ import type {
   RescueResult,
 } from '@/lib/streak/types';
 
-export const STREAK_EXTENDED_EVENT = 'frogress:streak-extended';
-
 type StreakResponse = {
   active: boolean;
   view: LoginStreakView | null;

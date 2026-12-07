@@ -11,6 +11,7 @@ import { friendshipKey } from '@/lib/friends/code';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import type { Rarity } from '@/lib/skins/catalog';
+import { normalizeRoomLook } from '@/lib/room/catalog';
 import {
   equippedToIndices,
   equippedToItems,
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest) {
     const [users, me, catalog] = await Promise.all([
       UserModel.find({ _id: { $in: friendIds } })
         .select(
-          'name frogName premiumUntil quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId',
+          'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId',
         )
         .lean(),
       UserModel.findById(userId)
@@ -122,6 +123,7 @@ export async function GET(req: NextRequest) {
       frogName?: string;
       premiumUntil?: Date | string | null;
       social?: { pinnedKeepsakeId?: string | null };
+      room?: { look?: unknown };
       statistics?: { daily?: { date?: string; dailyTasksCount?: number } };
       wardrobe?: {
         equipped?: Partial<Record<string, string | null>>;
@@ -166,6 +168,7 @@ export async function GET(req: NextRequest) {
         backgroundId,
         backgroundPreview: backgroundId ? backgroundPreviewById.get(backgroundId) ?? null : null,
         pinnedKeepsakeId: u.social?.pinnedKeepsakeId ?? null,
+        roomLook: u.room?.look ? normalizeRoomLook(u.room.look) : null,
         streak: streak.count,
         streakToday: streak.today,
         premium: u.premiumUntil ? new Date(u.premiumUntil) > new Date() : false,

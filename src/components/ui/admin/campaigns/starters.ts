@@ -158,7 +158,7 @@ export const CAMPAIGN_STARTERS: CampaignStarter[] = [
       copy: {
         ...base.copy,
         headline: '{frog} has an idea',
-        body: 'Finish one task today to keep the streak alive.',
+        body: 'Pick one task and finish it today.',
         ctaLabel: "Let's go",
       },
       cta: { action: 'navigate', path: '/' },

@@ -8,7 +8,6 @@ import {
   MoreVertical,
   X,
   UserMinus,
-  Users,
   Check,
   Loader2,
   Clock,
@@ -48,7 +47,15 @@ import type { Rarity } from '@/lib/skins/catalog';
 import { RarityCornerBadge } from '@/components/ui/skins/RarityCornerBadge';
 import { DragScrollRow } from '@/components/ui/DragScrollRow';
 import { keepsakeEmoji } from '@/lib/friends/social';
-import { POND_PRIMARY } from '@/components/ui/friends/PondSocial';
+import { BuddyNudgeCardView } from '@/components/ui/BuddyNudgeCard';
+import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
+import { useRoomConcept } from '@/hooks/useRoomConcept';
+import { RoomScene } from '@/components/room/RoomScene';
+import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
+import { roomBannerMetrics } from '@/lib/room/geometry';
+
+const ROOM_SHEET_OVERLAP = 28;
 
 type PeekTarget =
   | {
@@ -138,6 +145,27 @@ export function FriendDetailModal({
   const entered = !!entry && enteredFor === entry.userId;
   const liveReady = !!entry && dressedFor === entry.userId;
   const landed = !!entry && landedFor === entry.userId;
+  const roomConcept = useRoomConcept();
+  const { indices: myIndices } = useWardrobeIndices(!!entry);
+  const buddyBonusFlies = useBuddyBonusFlies(!!entry);
+  const [bannerWidth, setBannerWidth] = useState(0);
+  const bannerObserver = React.useRef<ResizeObserver | null>(null);
+  const bannerRef = React.useCallback((node: HTMLDivElement | null) => {
+    bannerObserver.current?.disconnect();
+    bannerObserver.current = null;
+    if (!node) return;
+    setBannerWidth(node.clientWidth);
+    const observer = new ResizeObserver(() => setBannerWidth(node.clientWidth));
+    observer.observe(node);
+    bannerObserver.current = observer;
+  }, []);
+  const room = useMemo(
+    () =>
+      roomConcept && bannerWidth > 0
+        ? roomBannerMetrics(bannerWidth, ROOM_SHEET_OVERLAP)
+        : null,
+    [roomConcept, bannerWidth],
+  );
 
   useEffect(() => {
     if (!entry) {
@@ -300,10 +328,37 @@ export function FriendDetailModal({
               className="pointer-events-auto relative flex h-[100dvh] w-full flex-col overflow-hidden bg-background md:h-auto md:max-h-[calc(100dvh-3rem)] md:w-[min(100vw-3rem,26rem)] md:rounded-[28px] md:shadow-2xl lg:max-h-[calc(100dvh-4rem)] lg:w-[min(100vw-4rem,40rem)]"
             >
               {/* Banner: friend's background with the frog sitting on it */}
-              <div className="relative h-[238px] shrink-0 md:h-[260px] lg:h-[300px]">
+              <div
+                ref={bannerRef}
+                className={cn(
+                  'relative shrink-0',
+                  !roomConcept && 'h-[238px] md:h-[260px] lg:h-[300px]',
+                )}
+                style={
+                  roomConcept
+                    ? {
+                        height: `calc(env(safe-area-inset-top) + ${room?.height ?? 330}px)`,
+                      }
+                    : undefined
+                }
+              >
                 <div className="absolute inset-0 z-0 overflow-hidden">
-                  <BackgroundPicture images={images} />
-                  <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/10" />
+                  {roomConcept ? (
+                    room && (
+                      <RoomScene
+                        metrics={room.metrics}
+                        look={entry.roomLook ?? DEFAULT_ROOM_LOOK}
+                        safeTop
+                        active={entered}
+                        className="absolute inset-0"
+                      />
+                    )
+                  ) : (
+                    <>
+                      <BackgroundPicture images={images} />
+                      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/10" />
+                    </>
+                  )}
                 </div>
 
                 {/* Top controls */}
@@ -317,7 +372,8 @@ export function FriendDetailModal({
                     <X className="h-5 w-5" />
                   </button>
 
-                  <div className="relative">
+                  <div className="relative flex items-center gap-2">
+                    <LookReactionRow toUserId={entry.userId} variant="bar" />
                     <button
                       type="button"
                       aria-label="Friend options"
@@ -366,6 +422,44 @@ export function FriendDetailModal({
                 />}
 
                 {/* Frog — sits above the white sheet below it */}
+                {roomConcept ? (
+                  room && (
+                    <div
+                      ref={friendFrogBoxRef}
+                      className="pointer-events-none absolute z-[5]"
+                      style={{
+                        left: room.frogLeft,
+                        top: `calc(env(safe-area-inset-top) + ${room.metrics.frogTop}px)`,
+                        width: room.metrics.frogWidth,
+                        height: room.metrics.frogHeight,
+                      }}
+                    >
+                      {reduceMotion ? (
+                        <FrogSnapshot
+                          width={room.metrics.frogWidth}
+                          height={room.metrics.frogHeight}
+                          visualOffsetY={0}
+                          indices={entry.indices}
+                        />
+                      ) : (
+                        entered && (
+                          <Frog
+                            ref={friendFrogRef}
+                            width={room.metrics.frogWidth}
+                            height={room.metrics.frogHeight}
+                            visualOffsetY={0}
+                            indices={entry.indices}
+                            mouthOpen={friendMouthOpen}
+                            onDressed={() => setDressedFor(entry.userId)}
+                            arrive="drop"
+                            onArrived={() => setLandedFor(entry.userId)}
+                          />
+                        )
+                      )}
+                      {landed && !reduceMotion && <PremiumFrogAura show={!!entry.premium} alwaysPlay />}
+                    </div>
+                  )
+                ) : (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center">
                   <div
                     ref={friendFrogBoxRef}
@@ -392,10 +486,11 @@ export function FriendDetailModal({
                     {landed && !reduceMotion && <PremiumFrogAura show={!!entry.premium} alwaysPlay />}
                   </div>
                 </div>
+                )}
               </div>
 
               {/* White content sheet overlapping the banner */}
-              <div className="relative z-10 -mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-background px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5 lg:gap-5 lg:px-8 lg:pb-8 lg:pt-12">
+              <div className={cn("relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-background px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5 lg:gap-5 lg:px-8 lg:pb-8", roomConcept ? "-mt-7 rounded-t-[28px] pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px] lg:pt-7" : "-mt-5 rounded-t-[24px] lg:pt-12")}>
                 <div className="text-center">
                   <h2 className="flex items-center justify-center gap-1.5 text-xl font-black tracking-tight text-foreground">
                     <span className={cn(entry.premium && 'plus-name-shimmer')}>
@@ -418,9 +513,15 @@ export function FriendDetailModal({
                     )}
                 </div>
 
-                <LookReactionRow toUserId={entry.userId} />
                 {keepsakeEmoji(entry.pinnedKeepsakeId) && <p className="flex items-center justify-center gap-2 text-[12px] font-bold text-muted-foreground"><span className="text-xl" aria-hidden>{keepsakeEmoji(entry.pinnedKeepsakeId)}</span>A little memory from showing up with friends</p>}
-                <button type="button" onClick={() => onBuddyUp(entry)} className={cn(POND_PRIMARY, 'w-full')}><Users className="h-4 w-4" aria-hidden />Start a habit with {entry.name || entry.frogName}</button>
+                <BuddyNudgeCardView
+                  indices={myIndices}
+                  friendIndices={entry.indices}
+                  friendName={entry.name || entry.frogName}
+                  bonusFlies={buddyBonusFlies}
+                  onOpen={() => onBuddyUp(entry)}
+                  className="mt-[84px]"
+                />
 
                 {/* Live focus presence — indicator only for now */}
                 {entry.focusing && (
@@ -456,7 +557,7 @@ export function FriendDetailModal({
 
                 {/* Friend's equipped look */}
                 {((entry.equippedItems?.length ?? 0) > 0 ||
-                  friendBackground) && (
+                  (friendBackground && !roomConcept)) && (
                   <div className="flex flex-col gap-2">
                     <p className="px-1 text-[13px] font-black text-muted-foreground">
                       Their look
@@ -485,7 +586,7 @@ export function FriendDetailModal({
                           }
                         />
                       ))}
-                      {friendBackground && (
+                      {friendBackground && !roomConcept && (
                         <LookChip
                           name={friendBackground.name}
                           rarity={friendBackground.rarity}

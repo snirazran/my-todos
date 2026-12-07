@@ -32,6 +32,7 @@ import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { streakFlyBase } from '@/lib/flyValue';
 import { getRewardPool } from '@/lib/skins/gifts';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { recordStreakExtended } from './analytics';
 import type {
   SkinRarity,
   CheckInResult,
@@ -940,7 +941,12 @@ export async function performCheckIn(args: {
     };
   }
 
-  const { ctx, evaluation } = await ensureDayEvaluated(userId, timezone, loaded);
+  const { ctx: evaluated, evaluation } = await ensureDayEvaluated(
+    userId,
+    timezone,
+    loaded,
+  );
+  const ctx = await extendStreakToday(userId, evaluated);
   const celebration = await claimCelebration(userId, ctx.state, todayKey);
   const state = { ...ctx.state, celebration: null };
 
@@ -969,26 +975,13 @@ export type StreakExtension = {
   isPremium: boolean;
 };
 
-export async function extendStreakForCompletion(args: {
-  userId: string;
-  timezone: string;
-}): Promise<StreakExtension | null> {
-  const { userId, timezone } = args;
-  await connectMongo();
-  const peek = await UserModel.findById(userId, {
-    'quests.loginStreak.lastDayKey': 1,
-  }).lean<any>();
-  if (peek?.quests?.loginStreak?.lastDayKey === getZonedToday(timezone)) {
-    return null;
-  }
-  const loaded = await loadStreakContext(userId, timezone);
-  if (!loaded.config.isActive) return null;
-  if (loaded.state.lastDayKey === loaded.todayKey) return null;
-
-  const { ctx } = await ensureDayEvaluated(userId, timezone, loaded);
+async function extendStreakToday(
+  userId: string,
+  ctx: StreakContext,
+): Promise<StreakContext> {
   const { config, shieldConfig, isPremium, todayKey } = ctx;
   const state = ctx.state;
-  if (state.lastDayKey === todayKey) return null;
+  if (state.lastDayKey === todayKey) return ctx;
 
   const yesterdayKey = previousDayKey(todayKey);
   const newCount = state.lastDayKey === yesterdayKey ? state.count + 1 : 1;
@@ -1034,7 +1027,9 @@ export async function extendStreakForCompletion(args: {
     { _id: userId, ...matchStreakKey('lastDayKey', state.lastDayKey) },
     { $set: { 'quests.loginStreak': next } },
   );
-  if (res.modifiedCount === 0) return null;
+  if (res.modifiedCount === 0) {
+    return { ...ctx, state: await reloadStreakState(userId) };
+  }
 
   if (user) {
     user.markModified('wardrobe');
@@ -1044,13 +1039,19 @@ export async function extendStreakForCompletion(args: {
     }
   }
 
-  return {
-    count: newCount,
-    previousCount: newCount - 1,
-    longestStreak: next.longestStreak,
-    goalEvent,
-    isPremium,
-  };
+  await recordStreakExtended({
+    userId,
+    dayKey: todayKey,
+    extension: {
+      count: newCount,
+      previousCount: newCount - 1,
+      longestStreak: next.longestStreak,
+      goalEvent,
+      isPremium,
+    },
+  }).catch((error) => console.error('Streak extended analytics failed:', error));
+
+  return { ...ctx, state: next, shieldState };
 }
 
 export async function dismissRescue(args: {

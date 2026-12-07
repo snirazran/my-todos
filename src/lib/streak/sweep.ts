@@ -144,26 +144,26 @@ const SAVER_LOGIN_OPENERS: ((n: number) => string)[] = [
   (n) => `Our ${n}-day streak ends at midnight.`,
   (n) => `Midnight is coming for our ${n}-day streak.`,
   (n) => `${n} days in a row, and tonight decides day ${n + 1}.`,
-  (n) => `Our streak is ${n} days old, and nothing's ticked yet today.`,
+  (n) => `Our streak is ${n} days old, and I haven't seen you today.`,
   (n) => `The clock is eyeing our ${n}-day streak.`,
   (n) => `${n} days strong. I'd love to see ${n + 1}.`,
 ];
 
 const SAVER_LOGIN_CLOSERS: string[] = [
-  'Finish anything on your list and it carries on.',
-  'One finished task saves it. Any task.',
-  "Any finished task keeps it going. I'm not picky.",
-  'One tick and I can stop staring at the clock.',
-  'Tick off one thing and it survives. Even a tiny thing.',
-  'Finish one task and we keep going.',
+  'Just open the app and it carries on.',
+  'One quick visit saves it. No tasks required.',
+  "Pop in to say hi and it keeps going. I'll be here.",
+  "A quick hello saves it. I'm not picky.",
+  'Open the app for a second and I can stop staring at the clock.',
+  'Drop by and we keep going.',
 ];
 
 const FIRST_STREAK_OPENERS: string[] = [
-  'Yesterday was day 1 of our streak. One task today makes it 2.',
-  'Day 1 is done. Day 2 just needs one finished task.',
-  'You started a streak yesterday. One task today keeps it going.',
-  'One task today and our streak hits 2 days.',
-  "Day 2 is right here. Finish one task and we're on 2 days.",
+  "Yesterday was day 1 of our streak. Pop in today and it's 2.",
+  'Day 1 is done. Day 2 just needs a quick visit.',
+  'You started a streak yesterday. Say hi today and it keeps going.',
+  'One visit today and our streak hits 2 days.',
+  "Day 2 is right here. Open the app and we're on 2 days.",
   'Yesterday you got us to day 1. Today could be day 2.',
 ];
 
@@ -182,20 +182,20 @@ const FREEZE_OPENERS: ((n: number) => string)[] = [
 ];
 
 const FREEZE_BODIES_LEFT: ((n: number, plural: string) => string)[] = [
-  (n, s) => `${n} Lily Pad${s} left. One task today keeps the streak rolling.`,
+  (n, s) => `${n} Lily Pad${s} left. Pop in today and the streak keeps rolling.`,
   (n, s) =>
-    `${n} Lily Pad${s} left for a rainy day. A task today keeps it that way.`,
+    `${n} Lily Pad${s} left for a rainy day. A quick visit today keeps it that way.`,
   (n, s) =>
-    `${n} Lily Pad${s} still in reserve. Finish a task today and keep ${n === 1 ? 'it' : 'them'}.`,
+    `${n} Lily Pad${s} still in reserve. Say hi today and keep ${n === 1 ? 'it' : 'them'}.`,
   (n, s) =>
-    `No harm done. ${n} Lily Pad${s} left. Today's first task keeps the streak going.`,
+    `No harm done. ${n} Lily Pad${s} left. A quick hello today keeps the streak going.`,
 ];
 
 const FREEZE_BODIES_NONE: string[] = [
-  'That was your last Lily Pad. One task today keeps the streak going.',
-  "No Lily Pads left, so today's task really counts. Any task will do.",
-  'Last Lily Pad used. Finish one task today and the streak carries on.',
-  'Nothing left in reserve now. One finished task today keeps it alive.',
+  'That was your last Lily Pad. Pop in today and the streak keeps going.',
+  "No Lily Pads left, so today's visit really counts. A quick hello will do.",
+  'Last Lily Pad used. Open the app today and the streak carries on.',
+  'Nothing left in reserve now. One quick visit today keeps it alive.',
 ];
 
 function listOf(items: string[], rest: number): string {
