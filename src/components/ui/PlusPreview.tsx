@@ -14,6 +14,7 @@ import { postPlusPreview, usePlusPreview } from '@/hooks/usePlusPreview';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { PLUS_PREVIEW_DAYS, previewDaysLeft } from '@/lib/plus/preview';
 import { getPlusContext } from '@/lib/plusPaywall';
 import {
@@ -184,6 +185,7 @@ function IntroContent({
   useEffect(() => {
     if (!entered) return;
     hapticCelebrate();
+    playCelebrate();
     if (reduceMotion) return;
     confetti({
       particleCount: 80,

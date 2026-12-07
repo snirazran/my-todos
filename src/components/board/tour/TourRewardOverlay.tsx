@@ -7,6 +7,7 @@ import { RewardCard } from '@/components/ui/gift-box/RewardCard';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { byId } from '@/lib/skins/catalog';
 import { PLANNER_TOUR_GIFT_ID } from '@/lib/tour/plannerTour';
 
@@ -19,6 +20,7 @@ export default function TourRewardOverlay({
 }) {
   useEffect(() => {
     hapticCelebrate();
+    playCelebrate();
   }, []);
 
   const gift = byId[PLANNER_TOUR_GIFT_ID];

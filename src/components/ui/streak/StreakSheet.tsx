@@ -12,6 +12,7 @@ import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate, hapticImpact, hapticSelect } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWideStage } from '@/hooks/useWideStage';
@@ -806,6 +807,7 @@ function RevealStep({
       disableForReducedMotion: true,
     });
     hapticCelebrate();
+    playCelebrate();
   }, [readyToPop, popped, newBest]);
 
   useEffect(() => {

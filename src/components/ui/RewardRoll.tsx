@@ -14,6 +14,7 @@ import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
+import { playCelebrate, playTick } from '@/lib/catchSounds';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import {
@@ -488,6 +489,7 @@ function RewardRollOverlay({
         if (now - lastTickAt > 42) {
           lastTickAt = now;
           hapticTick();
+          playTick();
           flapperRef.current?.animate(
             [{ transform: 'rotate(-18deg)' }, { transform: 'rotate(0deg)' }],
             { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
@@ -519,6 +521,7 @@ function RewardRollOverlay({
   useEffect(() => {
     if (phase !== 'landed') return;
     hapticCelebrate();
+    playCelebrate();
     const node = winnerRef.current;
     if (!node) return;
     node.animate(

@@ -49,12 +49,14 @@ const MOUTH_CLOSE_LEAD_MS = 30;
 const BITS_COLORS = ['#fb7185', '#86efac', '#fde68a', '#7dd3fc'];
 const GOLDEN_CHANCE = 0.05;
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ROOT_SHADE_RX = 7.5;
-const ROOT_SHADE_RY = 3.4;
+const ROOT_SHADE_LEN = 4.6;
+const ROOT_SHADE_ACROSS = TONGUE_WIDTH * 1.5;
 const ROOT_SHADE_STOPS: [number, number][] = [
   [0, 1],
-  [0.35, 1],
-  [0.7, 0.5],
+  [0.32, 1],
+  [0.5, 0.75],
+  [0.68, 0.45],
+  [0.84, 0.18],
   [1, 0],
 ];
 let rootShadeSeq = 0;
@@ -491,6 +493,7 @@ export function useFrogTongue({
     let glossNode: SVGPathElement | null = null;
     let rootGrad: SVGRadialGradientElement | null = null;
     let rootNode: SVGPathElement | null = null;
+    let rootLen = ROOT_SHADE_LEN * 1.9;
 
     if (pathNode) {
       pathNode.style.fill = pathNode.getAttribute('stroke') || '#f43f5e';
@@ -522,7 +525,8 @@ export function useFrogTongue({
       rootGrad.setAttribute('gradientUnits', 'userSpaceOnUse');
       rootGrad.setAttribute('cx', '0');
       rootGrad.setAttribute('cy', '0');
-      rootGrad.setAttribute('r', `${ROOT_SHADE_RX * frogScale}`);
+      rootLen = ROOT_SHADE_LEN * frogScale;
+      rootGrad.setAttribute('r', `${ROOT_SHADE_ACROSS}`);
       for (const [offset, opacity] of ROOT_SHADE_STOPS) {
         const stop = document.createElementNS(SVG_NS, 'stop');
         stop.setAttribute('offset', `${offset}`);
@@ -762,11 +766,14 @@ export function useFrogTongue({
 
       if (pathNode) pathNode.setAttribute('d', shape.body);
       if (rootGrad && rootNode) {
+        const rootAngle =
+          (Math.atan2(control.y - p0Doc.y, control.x - p0Doc.x) * 180) /
+          Math.PI;
         rootGrad.setAttribute(
           'gradientTransform',
           `translate(${p0Doc.x - (world ? 0 : offX)} ${
             p0Doc.y - (world ? 0 : offY)
-          }) scale(1 ${ROOT_SHADE_RY / ROOT_SHADE_RX})`,
+          }) rotate(${rootAngle}) scale(${rootLen / ROOT_SHADE_ACROSS} 1)`,
         );
         rootNode.setAttribute('d', shape.body);
       }

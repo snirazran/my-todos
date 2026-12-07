@@ -23,6 +23,7 @@ import { useInventory } from '@/hooks/useInventory';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { BREAK_PRESETS, FOCUS_PRESETS, useFrogodoroStore } from '@/lib/frogodoroStore';
 import { fliesCaughtFor, priorDayFocusSeconds } from '@/lib/focusFlies';
@@ -468,6 +469,7 @@ export function FocusWrapUp({
     setFinishedIds(next);
     if (nowDone) {
       hapticSuccess();
+      playSuccess();
       frogRef.current?.fireEmote(isSubject ? 'celebrate' : 'hop');
       setLine(
         isSubject

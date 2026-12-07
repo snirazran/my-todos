@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
+import { playBoxShake, playCelebrate } from '@/lib/catchSounds';
 import { AnimatePresence, motion } from 'framer-motion';
 import Fly from '@/components/ui/fly';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
@@ -56,10 +57,14 @@ export function GiftRevealOverlay({
   useEffect(() => {
     if (phase === 'opening') {
       hapticImpact();
+      playBoxShake();
       const rattle = window.setInterval(() => hapticTick(), 180);
       return () => window.clearInterval(rattle);
     }
-    if (phase === 'reveal') hapticCelebrate();
+    if (phase === 'reveal') {
+      hapticCelebrate();
+      playCelebrate();
+    }
   }, [phase]);
 
   const handleOpen = () => {

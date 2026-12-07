@@ -11,6 +11,7 @@ import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { useWideStage } from '@/hooks/useWideStage';
 import { roomFrogBox } from '@/lib/room/geometry';
 import { cn } from '@/lib/utils';
@@ -194,6 +195,7 @@ export function AdventureDepartPopup({
   useEffect(() => {
     if (!landed) return;
     hapticCelebrate();
+    playCelebrate();
     buttonRef.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     if (reduceMotion) return;
     void confetti({

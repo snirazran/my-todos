@@ -49,6 +49,7 @@ import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { shareLink, type ShareResult } from '@/lib/share';
 import { cn } from '@/lib/utils';
 
@@ -230,6 +231,7 @@ function BuddyFlowScreen({
     if (step === 'send') frogRef.current?.fireEmote('love');
     if (step !== 'sent') return;
     hapticSuccess();
+    playSuccess();
     frogRef.current?.fireEmote('loveBurst');
     if (reduceMotion) return;
     confetti({

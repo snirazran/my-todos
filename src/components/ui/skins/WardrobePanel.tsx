@@ -6,6 +6,7 @@ import {
   useInventory,
 } from '@/hooks/useInventory';
 import { hapticTick, hapticImpact, hapticSelect } from '@/lib/haptics';
+import { playEquip } from '@/lib/catchSounds';
 import { frogReact } from '@/lib/frogEmotes';
 import { useMemo, useState, useEffect } from 'react';
 import React from 'react';
@@ -629,6 +630,7 @@ function WardrobeManagerContent({
 
   const applyEquip = (slot: WardrobeSlot, itemId: string | null) => {
     if (!data?.wardrobe) return;
+    if (itemId) playEquip();
     mutate(
       (curr) =>
         curr?.wardrobe
@@ -1324,7 +1326,6 @@ function WardrobeManagerContent({
           rerolling={rerolling}
           wishlistedIds={wishlistedItemIds}
           shopGift={data?.shopGift}
-          scene={stageBackground}
           departmentSwitch={department?.switch}
           furniture={department?.shop}
           onOpenItem={(item, dealPrice, variants) => openItemPurchase(item, dealPrice, variants)}

@@ -1,3 +1,5 @@
+import { playBreakChime } from '@/lib/catchSounds';
+
 export type TimerSound =
   | 'frog'
   | 'classic'
@@ -72,40 +74,8 @@ export function unlockAudio() {
   }
 }
 
-// A short, cool two-note "blip" synthesised on the fly — used to mark an
-// auto-started break beginning, instead of the long full-length alarm.
-let beepCtx: AudioContext | null = null;
 export function playTransitionBeep() {
-  try {
-    type WindowWithWebkit = Window & { webkitAudioContext?: typeof AudioContext };
-    const Ctor =
-      window.AudioContext ?? (window as WindowWithWebkit).webkitAudioContext;
-    if (!Ctor) return;
-    if (!beepCtx) beepCtx = new Ctor();
-    const ctx = beepCtx;
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-
-    const now = ctx.currentTime;
-    // Two quick ascending notes (A5 → E6) with a soft attack/decay.
-    const notes: Array<[number, number]> = [
-      [880, 0],
-      [1318.5, 0.12],
-    ];
-    for (const [freq, offset] of notes) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + offset);
-      gain.gain.setValueAtTime(0, now + offset);
-      gain.gain.linearRampToValueAtTime(0.35, now + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.2);
-    }
-  } catch {
-    // ignore — best effort
-  }
+  playBreakChime();
 }
 
 // Only one preview/finish sound plays at a time.

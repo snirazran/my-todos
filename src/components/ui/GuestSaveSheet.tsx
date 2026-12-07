@@ -21,6 +21,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import {
   GUEST_UPGRADE_PATH,
   guestLinkErrorMessage,
@@ -143,6 +144,7 @@ function GuestSaveSheet({
       trackAnalyticsEvent('guest_save_prompt', { source, action: 'linked', provider });
       setSaved(true);
       hapticSuccess();
+      playSuccess();
       void mutate(() => true);
       holdRef.current = window.setTimeout(() => onClose('saved'), SAVED_HOLD_MS);
     } catch (err) {

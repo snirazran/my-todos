@@ -17,6 +17,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
 import { cn } from '@/lib/utils';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playEquip } from '@/lib/catchSounds';
 import { Icon } from '@/components/ui/Icon';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { CloseButton } from '@/components/ui/CloseButton';
@@ -577,6 +578,7 @@ export function SkinRotationDialog({
     } else {
       setBurstKey((key) => key + 1);
       hapticSuccess();
+      playEquip();
     }
   };
 

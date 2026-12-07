@@ -23,6 +23,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
+import { playBoxPop, playBoxShake, playCelebrate, playSuccess } from '@/lib/catchSounds';
 import { pickEmote, type FrogEmote } from '@/lib/frogEmotes';
 import type { OnboardingStepProps } from './types';
 import {
@@ -397,8 +398,10 @@ export default function AdoptFrogStep({
     if (returning || revealStartedRef.current) return;
     revealStartedRef.current = true;
     RATTLE_MS.forEach((ms) => later(ms, hapticTick));
+    later(RATTLE_MS[0], playBoxShake);
     later(POP_MS, () => {
       hapticHeavy();
+      playBoxPop();
       setBurst(true);
     });
     later(HOP_AT_MS, () => {
@@ -411,6 +414,7 @@ export default function AdoptFrogStep({
     later(CARD_AT_MS, () => setCardShown(true));
     later(LAND_MS, () => {
       hapticCelebrate();
+      playCelebrate();
       cueFrog('loveBurst');
       setPhase('naming');
       const { selections: current, onSelect: select, onGiftOpened: markOpened } = latest.current;
@@ -475,6 +479,7 @@ export default function AdoptFrogStep({
     setPhase('leaving');
     setSkinLine(null);
     hapticSuccess();
+    playSuccess();
     cueFrog('loveHeartbeat');
     later(HANDOFF_MS, () => latest.current.onNext());
   };

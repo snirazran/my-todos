@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { morphPop, slideFollowers } from '@/lib/taskEntrance';
 
 export type QuestTrackAction = {
@@ -103,6 +104,7 @@ export function QuestTrack({
   useEffect(() => {
     if (stage !== 'charged') return;
     hapticSuccess();
+    playSuccess();
     const track = trackRef.current;
     if (track && typeof track.animate === 'function') {
       track.animate(

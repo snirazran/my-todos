@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
+import { playBoxShake, playCelebrate } from '@/lib/catchSounds';
 import type { ItemDef } from '@/lib/skins/catalog';
 
 const OPEN_MS = 1400;
@@ -38,6 +39,7 @@ export function GiftMoment({
   useEffect(() => {
     if (phase === 'opening') {
       hapticImpact();
+      playBoxShake();
       const rattle = window.setInterval(() => hapticTick(), 180);
       const done = window.setTimeout(() => setPhase('reveal'), OPEN_MS);
       return () => {
@@ -45,7 +47,10 @@ export function GiftMoment({
         window.clearTimeout(done);
       };
     }
-    if (phase === 'reveal') hapticCelebrate();
+    if (phase === 'reveal') {
+      hapticCelebrate();
+      playCelebrate();
+    }
   }, [phase]);
 
   const wear = () => {

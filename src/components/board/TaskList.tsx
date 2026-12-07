@@ -38,6 +38,7 @@ import { syncQuestProgress } from '@/lib/questClaims';
 import { syncLeapHop } from '@/components/leap/syncLeapHop';
 import { useLeftTongue } from './LeftTongue';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playSuccess, playTick } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
 import { listSlide } from '@/lib/taskEntrance';
 import {
@@ -645,8 +646,13 @@ export default React.memo(function TaskList({
       it.id === itemId ? { ...it, done: !it.done } : it,
     );
     const wasComplete = t.checklist.every((it) => it.done);
-    if (next.every((it) => it.done) && !wasComplete) hapticSuccess();
-    else hapticTick();
+    if (next.every((it) => it.done) && !wasComplete) {
+      hapticSuccess();
+      playSuccess();
+    } else {
+      hapticTick();
+      playTick();
+    }
     onPatchTask?.(t.id, { checklist: next }, 'one', undefined, dateKey);
     fetch('/api/tasks', {
       method: 'PUT',

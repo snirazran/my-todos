@@ -1,0 +1,20 @@
+All files in this folder are public domain (Creative Commons CC0 1.0). No attribution is required.
+Each was trimmed, level-matched and converted to mono MP3.
+
+VSCO 2 Community Edition by Versilian Studios (CC0) - https://github.com/sgossner/VSCO-2-CE
+  marimba-c5.mp3   Percussion/Marimba/Marimba_hit_Outrigger_C4_loud_01.wav
+  marimba-g5.mp3   Percussion/Marimba/Marimba_hit_Outrigger_G4_loud_01.wav
+  marimba-f6.mp3   Percussion/Marimba/Marimba_hit_Outrigger_F5_loud_01.wav
+  marimba-c7.mp3   Percussion/Marimba/Marimba_hit_Outrigger_C6_loud_01.wav
+  glock-g6.mp3     Percussion/Glock/glock_medium_G5.wav
+  glock-c7.mp3     Percussion/Glock/glock_medium_C6.wav
+  belltree.mp3     Percussion/BellTree_Stroke3_v1_Sum.wav
+  logdrum.mp3      Percussion/LogDrumHi_MedM_v2_rr1_Sum.wav
+
+Freesound (CC0)
+  whoosh.mp3   "Swing Woosh" by Jofae                  https://freesound.org/people/Jofae/sounds/389590/
+  pop.mp3      "Plop!" by Breviceps                    https://freesound.org/people/Breviceps/sounds/447910/
+  tick.mp3     "Pop 01" by LilMati                     https://freesound.org/people/LilMati/sounds/506546/
+  slurp.mp3    "Cartoon Slurp" by Breviceps            https://freesound.org/people/Breviceps/sounds/573583/
+  drop.mp3     "water drop 1.aif" by beskhu            https://freesound.org/people/beskhu/sounds/273870/
+  cloth.mp3    "Jacket/Cloth Rustle 9" by brandondelehoy https://freesound.org/people/brandondelehoy/sounds/494797/

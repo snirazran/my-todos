@@ -12,6 +12,7 @@ import {
 } from '@/hooks/useInventory';
 import { BACKGROUNDS_KEY, mutateBackgrounds } from '@/hooks/useBackgrounds';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { LOOK_SLOTS, SAVED_LOOKS_FREE, type SavedLookView } from '@/lib/skins/looks';
 
 let applyQueue: Promise<unknown> = Promise.resolve();
@@ -81,6 +82,7 @@ export function useLooks(enabled: boolean = true) {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, error: payload?.error, atCap: !!payload?.atCap };
       hapticSuccess();
+      playSuccess();
       await mutate();
       return { ok: true, look: payload?.look };
     } catch {

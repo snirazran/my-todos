@@ -29,6 +29,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
+import { playSuccess, playTick } from '@/lib/catchSounds';
 import { useTaskTimerPhase } from '@/hooks/useTaskTimerPhase';
 import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import {
@@ -1871,8 +1872,13 @@ export default function TaskList({
       );
       const wasComplete = task.checklist.every((it) => it.done);
       const isComplete = next.every((it) => it.done);
-      if (isComplete && !wasComplete) hapticSuccess();
-      else hapticTick();
+      if (isComplete && !wasComplete) {
+        hapticSuccess();
+        playSuccess();
+      } else {
+        hapticTick();
+        playTick();
+      }
       onUpdateDetails(task.id, { checklist: next });
     },
     [onUpdateDetails],

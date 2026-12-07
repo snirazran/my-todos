@@ -23,7 +23,7 @@ import Frog, {
 } from '@/components/ui/frog';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { hapticCelebrate, hapticError, hapticImpact, hapticTick } from '@/lib/haptics';
-import { playGulp, playPop, playThwip, primeCatchSounds } from '@/lib/catchSounds';
+import { playCelebrate, playGulp, playMiss, playPop, playThwip, primeCatchSounds } from '@/lib/catchSounds';
 import {
   FLY_GAME_DURATION_MS,
   FLY_GAME_STORAGE_KEY,
@@ -251,6 +251,7 @@ export default function FlyCatchGame({
       setRewardState('banked');
       writeStoredGame({ pending: undefined });
       hapticCelebrate();
+      playCelebrate();
     } catch (error) {
       setRewardState('error');
       setStatusMessage(error instanceof Error ? error.message : 'Could not bank reward');
@@ -324,8 +325,12 @@ export default function FlyCatchGame({
     const nextBest = Math.max(best, stats.score);
     setBest(nextBest);
     writeStoredGame({ best: nextBest, nickname });
-    if (localPersonalBest) hapticCelebrate();
-    else hapticImpact();
+    if (localPersonalBest) {
+      hapticCelebrate();
+      playCelebrate();
+    } else {
+      hapticImpact();
+    }
 
   }, [best, challengeScore, nickname, setPhase]);
 
@@ -576,6 +581,7 @@ export default function FlyCatchGame({
       stats.trapHits += 1;
       comboRef.current = 0;
       hapticError();
+      playMiss();
     } else {
       stats.catches += 1;
       comboRef.current += 1;

@@ -22,6 +22,7 @@ import { RARITY_CONFIG } from './constants';
 import { RotatingRays } from './RotatingRays';
 import { GiftBox, GiftRive } from './GiftBox';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
+import { playBoxShake, playCelebrate } from '@/lib/catchSounds';
 import { BonusHeroButton, type BonusPart, FlyGlyph, RewardCard, SkipAdsLink } from './RewardCard';
 import { afterAdPlacement, skipAdsPlacement } from '@/lib/plusPaywall';
 import { queueFirstGiftPaywall } from '@/lib/plus/firstGiftPaywall';
@@ -98,10 +99,14 @@ export default function GiftBoxOpening({
   useEffect(() => {
     if (phase === 'shaking') {
       hapticImpact();
+      playBoxShake();
       const rattle = window.setInterval(() => hapticTick(), 180);
       return () => window.clearInterval(rattle);
     }
-    if (phase === 'revealed') hapticCelebrate();
+    if (phase === 'revealed') {
+      hapticCelebrate();
+      playCelebrate();
+    }
   }, [phase]);
 
   // Handle opening logic

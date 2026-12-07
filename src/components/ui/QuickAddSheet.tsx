@@ -24,6 +24,7 @@ import {
   Bell,
   CalendarDays,
   Check,
+  Flag,
   ListPlus,
   Lock,
   Plus,
@@ -172,6 +173,17 @@ import type {
 } from './quick-add/types';
 
 const IDEA_TAG_REQUEST_TTL_MS = 30000;
+
+function hasFinePointer() {
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+function isCardBlankTarget(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    !target.closest('button, a, input, textarea, [role="button"], [data-card-details]')
+  );
+}
 const ideaTagRequests: Record<
   string,
   { at: number; request: Promise<string | null> }
@@ -465,23 +477,15 @@ export default function QuickAddSheet({
   }, []);
 
   // Focus the task input when the sheet opens, so typing can start straight
-  // away. Mobile waits out the slide-in first: focusing mid-animation raises
-  // the keyboard against a sheet that is still travelling.
+  // away.
   useEffect(() => {
-    if (!open) return;
-    const id = window.setTimeout(
-      () => {
-        const el = inputRef.current;
-        if (!el) return;
-        el.focus();
-        // Selecting the lot is a desktop convention and easy to undo there. On
-        // a phone it would put one stray keystroke between the user and losing
-        // the text they came back to edit, so the caret goes to the end.
-        if (isDesktop) el.select();
-        else el.setSelectionRange(el.value.length, el.value.length);
-      },
-      isDesktop ? 60 : 420,
-    );
+    if (!open || !isDesktop || !hasFinePointer()) return;
+    const id = window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.select();
+    }, 60);
     return () => window.clearTimeout(id);
   }, [open, isDesktop]);
 
@@ -902,7 +906,7 @@ export default function QuickAddSheet({
       setPickedNotes(undefined);
       setPickedChecklist(undefined);
     }
-    inputRef.current?.focus();
+    if (isDesktop && hasFinePointer()) inputRef.current?.focus();
   };
   const hasTaskText = text.trim().length > 0;
   const keyboardActive = inputFocused && keyboardInset > 0;
@@ -920,8 +924,6 @@ export default function QuickAddSheet({
       : tabColor;
   const ideaTintRef = useRef('#22c55e');
   if (tintColor) ideaTintRef.current = tintColor;
-  const ideaEmojiRef = useRef('');
-  if (pickedIdea) ideaEmojiRef.current = pickedIdea.emoji;
   const detailsOpen = hasTaskText || questHintActive;
   const ideaQuery =
     (pickedIdea && text === pickedIdea.text) ||
@@ -1535,7 +1537,7 @@ export default function QuickAddSheet({
                       onPointerDown={(e) => {
                         if (!isDesktop) dragControls.start(e);
                       }}
-                      className="relative flex h-[52px] flex-none touch-none items-center justify-between px-3 sm:h-[60px] sm:px-5"
+                      className="relative mb-2 flex h-[68px] flex-none touch-none items-center justify-between px-3 pt-3 sm:mb-0 sm:h-[60px] sm:px-5 sm:pt-0"
                     >
                       <button
                         ref={closeRef}
@@ -1568,28 +1570,55 @@ export default function QuickAddSheet({
                     </div>
                   )}
                   <div
-                    className={`mx-3 flex min-h-0 flex-col rounded-[24px] bg-popover px-3 pb-3 pt-1 sm:pb-4 shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_3px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_3px_0_0_rgba(0,0,0,0.35)] sm:mx-5 sm:px-5 ${
-                      cramped ? 'overflow-y-auto' : 'flex-none overflow-hidden'
-                    }`}
+                    onPointerDown={(e) => {
+                      if (
+                        !isCardBlankTarget(e.target) ||
+                        document.activeElement !== inputRef.current
+                      ) {
+                        return;
+                      }
+                      e.preventDefault();
+                    }}
+                    onClick={(e) => {
+                      const el = inputRef.current;
+                      if (!el || !isCardBlankTarget(e.target)) return;
+                      el.focus();
+                      el.setSelectionRange(el.value.length, el.value.length);
+                    }}
+                    className={`mx-3 flex min-h-0 cursor-text flex-col rounded-[24px] bg-popover px-4 pb-4 pt-2 transition-shadow duration-200 ease-out sm:mx-5 sm:px-5 sm:pb-5 ${
+                      inputFocused
+                        ? 'shadow-[0_0_0_2px_hsl(var(--primary)/0.5),0_4px_0_0_rgba(31,98,28,0.12),0_16px_30px_-20px_rgba(31,98,28,0.5)] dark:shadow-[0_0_0_2px_hsl(var(--primary)/0.6),0_4px_0_0_rgba(0,0,0,0.4)]'
+                        : 'shadow-[0_0_0_1px_rgba(31,98,28,0.1),0_4px_0_0_rgba(31,98,28,0.12),0_16px_30px_-20px_rgba(31,98,28,0.5)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_4px_0_0_rgba(0,0,0,0.4)]'
+                    } ${cramped ? 'overflow-y-auto' : 'flex-none overflow-hidden'}`}
                   >
                     <div dir="ltr" className="w-full pt-1">
-                      <div
-                        aria-hidden
-                        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                          pickedIdea
-                            ? 'grid-rows-[1fr] opacity-100'
-                            : 'grid-rows-[0fr] opacity-0'
-                        }`}
-                      >
-                        <div className="min-h-0 overflow-hidden">
-                          <span
-                            className="mt-2.5 grid h-11 w-11 place-items-center rounded-[14px] text-[23px] leading-none"
-                            style={{ backgroundColor: `${ideaTintRef.current}29` }}
-                          >
-                            {ideaEmojiRef.current}
-                          </span>
-                        </div>
-                      </div>
+                      {!cramped && (
+                        <span
+                          aria-hidden
+                          className={`mt-3 grid h-11 w-11 place-items-center rounded-[14px] text-[23px] leading-none transition-colors duration-300 ease-out ${
+                            pickedIdea ? '' : 'bg-primary/10 dark:bg-primary/20'
+                          }`}
+                          style={
+                            pickedIdea
+                              ? { backgroundColor: `${ideaTintRef.current}29` }
+                              : undefined
+                          }
+                        >
+                          {pickedIdea ? (
+                            <span
+                              key={pickedIdea.id}
+                              className="animate-in fade-in-0 zoom-in-90 duration-200"
+                            >
+                              {pickedIdea.emoji}
+                            </span>
+                          ) : (
+                            <Flag
+                              className="h-[21px] w-[21px] text-primary animate-in fade-in-0 zoom-in-90 duration-200"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                        </span>
+                      )}
                       <div className="relative flex shrink-0 items-start gap-3">
                         <AnimatePresence initial={false}>
                           {tagColors.length > 0 && (
@@ -1600,7 +1629,7 @@ export default function QuickAddSheet({
                               animate={{ scaleY: 1, opacity: 1 }}
                               exit={{ scaleY: 0, opacity: 0 }}
                               transition={{ type: 'spring', stiffness: 520, damping: 30 }}
-                              className="absolute -left-3 top-[13px] sm:-left-5 flex h-7 w-[4px] origin-center flex-col overflow-hidden rounded-r-full sm:top-[15px]"
+                              className="absolute -left-4 top-[13px] sm:-left-5 flex h-7 w-[4px] origin-center flex-col overflow-hidden rounded-r-full sm:top-[15px]"
                             >
                               {tagColors.map((color, i) => (
                                 <span
@@ -1645,7 +1674,7 @@ export default function QuickAddSheet({
                             autoCapitalize="sentences"
                             enterKeyHint="done"
                             maxLength={100}
-                            className="no-scrollbar relative block w-full min-h-[60px] max-h-[136px] resize-none overflow-y-auto rounded-xl bg-transparent px-1 pt-3 pb-1 text-[22px] font-semibold leading-[30px] tracking-tight text-foreground caret-primary placeholder:text-muted-foreground/45 focus:outline-none disabled:opacity-50 text-left sm:text-2xl"
+                            className="no-scrollbar relative block w-full min-h-[96px] max-h-[136px] resize-none overflow-y-auto rounded-xl bg-transparent px-1 pt-3 pb-1 text-[22px] font-semibold leading-[30px] tracking-tight text-foreground caret-primary placeholder:text-muted-foreground/45 focus:outline-none disabled:opacity-50 text-left sm:text-2xl"
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
@@ -1683,7 +1712,7 @@ export default function QuickAddSheet({
                       )}
 
                       {(nlApplied || showQuestTagSuggestion) && (
-                        <div className="mt-2 mb-0.5 flex flex-wrap items-center gap-2 px-0.5">
+                        <div data-card-details className="mt-2 mb-0.5 flex flex-wrap items-center gap-2 px-0.5">
                           {nlApplied && (
                             <motion.span
                               key={nlLabel}
@@ -1745,6 +1774,7 @@ export default function QuickAddSheet({
                       )}
 
                       <div
+                        data-card-details
                         className={`grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                           detailsOpen
                             ? 'visible grid-rows-[1fr] opacity-100'

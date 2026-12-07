@@ -39,6 +39,7 @@ import {
 import { describeSignInMethod, lookupAccountByEmail } from '@/lib/accountLookup';
 import { clearOnboardingDraft, keepOnboardingDraftForReturn } from '@/lib/onboardingDraft';
 import { hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { findStarterSkin } from '@/lib/skins/starterSkins';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -162,6 +163,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
   const finishSaved = () => {
     setSaved(true);
     hapticSuccess();
+    playSuccess();
     window.setTimeout(onNext, SAVED_HOLD_MS);
   };
 

@@ -8,6 +8,7 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { useToastHold } from '@/components/providers/NotificationProvider';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { pickEmote, type FrogEmote } from '@/lib/frogEmotes';
 import { getFrogFile, preloadFrogFile } from '@/lib/riveLoader';
 import type { DoneBadge, DoneMoment, DoneMomentKind } from '@/lib/taskDoneMoments';
@@ -223,6 +224,7 @@ export function TaskDoneToast({
       if (firedMoments.size > 40) firedMoments.clear();
       firedMoments.add(moment.id);
       hapticCelebrate();
+      playCelebrate();
       if (reduceMotion) return;
       fireConfetti(
         moment,

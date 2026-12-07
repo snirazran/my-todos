@@ -12,6 +12,7 @@ import {
 import { Check, ChevronRight, ChevronsUp, Heart, Shirt, Sparkles, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { hapticCelebrate, hapticSelect, hapticTick } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import {
   creditRewardedAd,
   rewardedAdFailureMessage,
@@ -635,6 +636,7 @@ export function TradePanel({
       setRerollClaimId(data.rerollClaimId ?? null);
       setRerollError(null);
       hapticCelebrate();
+      playCelebrate();
       onTradeSuccess?.();
       if (furnitureMode) void mutateRoomState();
       confetti({
@@ -687,6 +689,7 @@ export function TradePanel({
       setRerollClaimId(null);
       setRewardQueue([data.reward]);
       hapticCelebrate();
+      playCelebrate();
       onTradeSuccess?.();
       if (furnitureMode) void mutateRoomState();
       confetti({

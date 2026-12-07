@@ -519,52 +519,6 @@ export function IdeasPanel({
     >
       <div
         className={cn(
-          'grid shrink-0 transition-[grid-template-rows,opacity,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
-          compose
-            ? 'invisible grid-rows-[0fr] opacity-0'
-            : 'visible grid-rows-[1fr] opacity-100',
-        )}
-      >
-      <div className="min-h-0 overflow-hidden">
-      <div
-        ref={rail.ref}
-        {...rail.handlers}
-        role="tablist"
-        aria-label="Habit ideas"
-        className="flex cursor-grab select-none items-center gap-2 overflow-x-auto overscroll-x-none px-3 pb-0.5 pt-3.5 no-scrollbar touch-pan-x active:cursor-grabbing sm:px-5"
-        style={{ overscrollBehaviorX: 'none' }}
-      >
-        {tabs.map((t) => {
-          const on = !searching && t.id === activeTab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onPointerDown={(e) => {
-                if (e.pointerType !== 'mouse') e.preventDefault();
-              }}
-              onClick={(e) => {
-                const el = e.currentTarget;
-                rail.guard(() => selectTab(t.id, el))();
-              }}
-              className={cn(
-                TAB_BASE,
-                on ? TAB_ON : TAB_OFF,
-              )}
-            >
-              {t.icon}
-              <span className="whitespace-nowrap">{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      </div>
-      </div>
-
-      <div
-        className={cn(
           'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] transition-[margin] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
           compose ? 'mt-1' : 'mt-3.5',
         )}
@@ -602,9 +556,44 @@ export function IdeasPanel({
                   ? saved.map(savedRow)
                   : tabIdeas.map((idea) => ideaRow(idea, activeTab === 'now'))}
             </div>
-            {isDesktop ? null : (
-              <div aria-hidden className="h-[env(safe-area-inset-bottom)]" />
+          </div>
+          <div
+            className={cn(
+              'flex-none shadow-[0_-1px_0_0_rgba(31,98,28,0.1)] dark:shadow-[0_-1px_0_0_rgba(255,255,255,0.07)]',
+              !isDesktop && 'pb-[calc(env(safe-area-inset-bottom)+4px)]',
             )}
+          >
+            <div
+              ref={rail.ref}
+              {...rail.handlers}
+              role="tablist"
+              aria-label="Habit ideas"
+              className="flex cursor-grab select-none items-center gap-2 overflow-x-auto overscroll-x-none px-3 pb-3 pt-2.5 no-scrollbar touch-pan-x active:cursor-grabbing sm:px-5 sm:pb-4 sm:pt-3"
+              style={{ overscrollBehaviorX: 'none' }}
+            >
+              {tabs.map((t) => {
+                const on = !searching && t.id === activeTab;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onPointerDown={(e) => {
+                      if (e.pointerType !== 'mouse') e.preventDefault();
+                    }}
+                    onClick={(e) => {
+                      const el = e.currentTarget;
+                      rail.guard(() => selectTab(t.id, el))();
+                    }}
+                    className={cn(TAB_BASE, on ? TAB_ON : TAB_OFF)}
+                  >
+                    {t.icon}
+                    <span className="whitespace-nowrap">{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
         {compose && searching && search && (

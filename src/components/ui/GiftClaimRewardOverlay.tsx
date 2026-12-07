@@ -7,6 +7,7 @@ import { RewardCard } from '@/components/ui/gift-box/RewardCard';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import type { ItemDef } from '@/lib/skins/catalog';
 
@@ -22,6 +23,7 @@ export function GiftClaimRewardOverlay({
   useRegisterOpenSheet(true);
   useEffect(() => {
     hapticCelebrate();
+    playCelebrate();
   }, []);
 
   if (typeof document === 'undefined') return null;

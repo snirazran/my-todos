@@ -12,6 +12,7 @@ import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/uiStore';
 import { hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { patchInventoryFlies } from '@/hooks/useInventory';
 import {
   buyShields,
@@ -139,6 +140,7 @@ export function ShieldSheet({
         colors: ['#6FBF5F', '#447d3f', '#F7A8C8'],
       });
       hapticSuccess();
+      playSuccess();
       setPhase('success');
     } finally {
       setBusy(null);

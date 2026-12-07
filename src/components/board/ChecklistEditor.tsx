@@ -18,6 +18,7 @@ import {
 import { GripVertical, Plus, X } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playSuccess, playTick } from '@/lib/catchSounds';
 import { randomUUID } from '@/lib/uuid';
 import {
   CHECKLIST_MAX_ITEMS,
@@ -358,8 +359,10 @@ export function ChecklistEditor({
     }, true);
     if (becameDone && latestRef.current.every((it) => it.done)) {
       hapticSuccess();
+      playSuccess();
     } else {
       hapticTick();
+      playTick();
     }
   };
 

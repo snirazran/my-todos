@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import { patchInventoryShopGiftClaimed } from '@/hooks/useInventory';
 import { hapticCelebrate, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { whenScreenIsFree } from '@/lib/popupGate';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { presentFlyReward } from '@/components/ui/questRewardReveal';
@@ -136,8 +137,12 @@ export function ShopGiftPopup({
       }
       claimedRef.current = true;
 
-      if (data.lucky) hapticCelebrate();
-      else hapticSuccess();
+      if (data.lucky) {
+        hapticCelebrate();
+        playCelebrate();
+      } else {
+        hapticSuccess();
+      }
       presentFlyReward({
         amount: data.amount,
         balanceAfter: data.balance,

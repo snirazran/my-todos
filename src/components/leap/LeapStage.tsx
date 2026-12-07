@@ -13,6 +13,7 @@ import { useWideStage } from '@/hooks/useWideStage';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
 import { leagueArt } from './leapCopy';
 import { PondBackdrop } from '@/components/ui/PondBackdrop';
@@ -286,6 +287,7 @@ export function LeapStageBody({
         setLanded(true);
         if (!celebrate || quiet) return;
         hapticCelebrate();
+        playCelebrate();
         if (!reduceMotion) {
           void confetti({
             particleCount: 90,

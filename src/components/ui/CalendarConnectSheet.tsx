@@ -15,6 +15,7 @@ import {
   type SyncDirection,
 } from '@/hooks/useCalendarSync';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 
 const SUCCESS_HOLD_MS = 2200;
@@ -117,6 +118,7 @@ export default function CalendarConnectSheet({
   const succeed = useCallback(
     (provider: CalendarProvider) => {
       hapticSuccess();
+      playSuccess();
       setConnected(provider);
       onConnected?.();
     },

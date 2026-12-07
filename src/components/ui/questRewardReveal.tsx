@@ -34,6 +34,7 @@ import {
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { X } from 'lucide-react';
 import { hapticCelebrate, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { maybeRequestAppRating, type RatingMoment } from '@/lib/rateApp';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
 import { emitCampaignTrigger, setCampaignBusy } from '@/lib/campaigns/orchestrator';
@@ -948,7 +949,10 @@ function QuestRewardRevealOverlay({
 
   const entryKey = entry?.key ?? null;
   useEffect(() => {
-    if (entryKey != null) hapticCelebrate();
+    if (entryKey != null) {
+      hapticCelebrate();
+      playCelebrate();
+    }
   }, [entryKey]);
 
   if (typeof document === 'undefined') return null;

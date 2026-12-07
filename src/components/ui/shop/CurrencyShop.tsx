@@ -13,6 +13,7 @@ import { useInventory, patchInventoryFlies } from '@/hooks/useInventory';
 import { creditRewardedAd, rewardedAdFailureMessage, rewardedAdsAvailable, showRewardedAd } from '@/lib/ads';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { getFlyPackPrices, purchaseFlyPack } from '@/lib/purchases';
 import { FLY_PACKS, type FlyPackId } from '@/lib/flyPacks';
@@ -139,6 +140,7 @@ export function CurrencyShop() {
           patchInventoryFlies(flies);
           void revalidateAll(() => true);
           hapticSuccess();
+          playSuccess();
           if (sameSession()) {
             if (target && flies >= target.price) setOpen(false);
             else setStatus({text: `${selected.amount.toLocaleString()} flies added`, tone: 'success'});
@@ -337,6 +339,7 @@ function FreeFliesCard({
         colors: ['#4ade80', '#22c55e', '#bbf7d0'],
       });
       hapticSuccess();
+      playSuccess();
     } finally {
       setBusy(false);
     }

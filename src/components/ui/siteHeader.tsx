@@ -2015,7 +2015,7 @@ function CatchSoundsToggleRow() {
       type="button"
       role="switch"
       aria-checked={enabled}
-      aria-label="Toggle catch sounds"
+      aria-label="Toggle sound effects"
       onClick={() => {
         setCatchSoundsEnabled(!enabled);
         if (!enabled) {
@@ -2029,7 +2029,7 @@ function CatchSoundsToggleRow() {
         <div className="flex h-9 w-12 items-center justify-center">
           <Volume2 className="w-7 h-7 text-emerald-500" />
         </div>
-        <span className="font-bold text-sm">Catch sounds</span>
+        <span className="font-bold text-sm">Sound effects</span>
       </span>
       <span
         className={cn(

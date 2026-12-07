@@ -1,6 +1,7 @@
 'use client';
 
 import { hapticTick } from '@/lib/haptics';
+import { playTaskAdd } from '@/lib/catchSounds';
 
 const FRESH_TTL_MS = 4000;
 const fresh = new Map<string, number>();
@@ -617,6 +618,7 @@ export function playTaskEntrance(
     sparkBurst(row, fly, landAt + 90);
   }
   window.setTimeout(() => hapticTick(), landAt + 60);
+  window.setTimeout(() => playTaskAdd(), landAt + 60);
 }
 
 const RELEASE_STAGGER_MS = 130;

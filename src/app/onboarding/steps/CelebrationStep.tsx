@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { hapticCelebrate, hapticTick } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { preloadRiveAsset, warmRiveRuntime } from '@/lib/riveLoader';
 import { cn } from '@/lib/utils';
 import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
@@ -65,6 +66,7 @@ function celebrate() {
   burst(0.32, 70);
   burst(0.68, 110);
   hapticCelebrate();
+  playCelebrate();
 }
 
 export default function CelebrationStep({ humanName, frogName, habitCount, ready }: Props) {

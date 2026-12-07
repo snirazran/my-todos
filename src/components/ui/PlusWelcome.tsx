@@ -15,6 +15,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate } from '@/lib/haptics';
+import { playCelebrate } from '@/lib/catchSounds';
 import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
 import {
   PLUS_STATUS_KEY,
@@ -143,6 +144,7 @@ function WelcomeContent({
   useEffect(() => {
     if (!entered) return;
     hapticCelebrate();
+    playCelebrate();
     if (reduceMotion) return;
     confetti({
       particleCount: 90,

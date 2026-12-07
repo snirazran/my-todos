@@ -1,7 +1,7 @@
 'use client';
 
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Heart, RefreshCw, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
@@ -57,14 +57,14 @@ const SELLER_INTERACT_JITTER_MS = 6000;
 
 const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
 
-const SCALLOP = 28;
-const AWNING_BAND = 32;
-const AWNING_HEIGHT = AWNING_BAND + SCALLOP / 2 + 2;
-
-const STALL = {
-  sm: { scallops: 7, merchant: 200, counter: 34, bury: 18, sink: 16, gap: 14 },
-  md: { scallops: 9, merchant: 236, counter: 38, bury: 20, sink: 20, gap: 18 },
+const KEEPER = {
+  sm: { merchant: 200, bury: 14 },
+  md: { merchant: 300, bury: 22 },
 } as const;
+
+const SEAT_SCALE = 0.95;
+const SEAT_ASPECT = 940 / 1939;
+const SEAT_SURFACE = 0.3;
 
 type PickRow = { deal: DailyDeal; item: ItemDef };
 
@@ -263,91 +263,54 @@ function GridSkeleton({ gridClass, count }: { gridClass: string; count: number }
   );
 }
 
-function Awning({ scallops }: { scallops: number }) {
-  const id = useId();
-  const width = scallops * SCALLOP;
-  const r = SCALLOP / 2;
-  let d = `M0 ${AWNING_BAND} V9 Q0 0 9 0 H${width - 9} Q${width} 0 ${width} 9 V${AWNING_BAND}`;
-  for (let i = scallops - 1; i >= 0; i--) d += ` A${r} ${r} 0 0 1 ${i * SCALLOP} ${AWNING_BAND}`;
-  d += ' Z';
+function ShopScene() {
   return (
-    <svg
-      aria-hidden
-      width={width + 4}
-      height={AWNING_HEIGHT + 4}
-      viewBox={`-2 -2 ${width + 4} ${AWNING_HEIGHT + 4}`}
-      className="block overflow-visible drop-shadow-[0_4px_6px_rgba(0,0,0,0.18)]"
-    >
-      <defs>
-        <pattern id={`${id}-stripes`} width={SCALLOP * 2} height="8" patternUnits="userSpaceOnUse">
-          <rect width={SCALLOP} height="8" fill="var(--shop-awning-a)" />
-          <rect x={SCALLOP} width={SCALLOP} height="8" fill="var(--shop-awning-b)" />
-        </pattern>
-        <linearGradient id={`${id}-shade`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#000" stopOpacity="0.1" />
-          <stop offset="0.45" stopColor="#000" stopOpacity="0" />
-          <stop offset="0.7" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.08" />
-        </linearGradient>
-      </defs>
-      <path d={d} fill={`url(#${id}-stripes)`} />
-      <path d={d} fill={`url(#${id}-shade)`} />
-      <path
-        d={`M0 9 Q0 0 9 0 H${width - 9} Q${width} 0 ${width} 9`}
-        fill="none"
-        stroke="var(--shop-wood-shine)"
-        strokeWidth="3"
-        transform="translate(0 3)"
+    <picture className="block h-full w-full">
+      <source media="(min-width: 768px)" srcSet="/shop/shop-interior-wide.webp" />
+      <img
+        src="/shop/shop-interior.webp"
+        alt=""
+        decoding="async"
+        fetchPriority="high"
+        className="h-full w-full object-cover object-[center_78%] dark:brightness-[0.82] md:object-[center_60%]"
       />
-      <path d={d} fill="none" stroke="var(--shop-ink)" strokeWidth="2.5" strokeLinejoin="round" />
-    </svg>
+    </picture>
   );
 }
 
-function MarketStall({
+function ShopKeeper({
   size,
   merchant,
   bubble,
 }: {
-  size: (typeof STALL)['sm' | 'md'];
+  size: (typeof KEEPER)['sm' | 'md'];
   merchant: React.ReactNode;
   bubble: (pos: { left: number; top: number }) => React.ReactNode;
 }) {
-  const width = size.scallops * SCALLOP;
   const artHeight = merchantArtHeight(size.merchant);
-  const artBottom = size.counter - size.bury;
-  const artTop = artBottom + artHeight;
-  const height = artTop + size.gap + AWNING_HEIGHT;
+  const seatWidth = Math.round(size.merchant * SEAT_SCALE);
+  const seatHeight = Math.round(seatWidth * SEAT_ASPECT);
+  const feet = seatHeight - size.bury - Math.round(seatHeight * SEAT_SURFACE);
   return (
-    <div className="shop-surface relative" style={{ width, height }}>
-      <span
+    <div className="relative" style={{ width: size.merchant, height: feet + artHeight }}>
+      <img
+        src="/shop/shop-seat.webp"
+        alt=""
         aria-hidden
-        className="absolute left-[7px] w-[9px] rounded-[3px] border-2 border-[color:var(--shop-ink)] bg-[color:var(--shop-wood-edge)]"
-        style={{ top: AWNING_HEIGHT - 12, bottom: size.counter - 4 }}
+        decoding="async"
+        draggable={false}
+        className="pointer-events-none absolute max-w-none select-none drop-shadow-[0_6px_8px_rgba(60,30,10,0.25)] dark:brightness-[0.85]"
+        style={{
+          width: seatWidth,
+          height: seatHeight,
+          bottom: -size.bury,
+          left: Math.round((size.merchant - seatWidth) / 2),
+        }}
       />
-      <span
-        aria-hidden
-        className="absolute right-[7px] w-[9px] rounded-[3px] border-2 border-[color:var(--shop-ink)] bg-[color:var(--shop-wood-edge)]"
-        style={{ top: AWNING_HEIGHT - 12, bottom: size.counter - 4 }}
-      />
-      <div
-        className="pointer-events-none absolute"
-        style={{ bottom: artBottom, left: (width - size.merchant) / 2 }}
-      >
+      <div className="pointer-events-none absolute left-0" style={{ bottom: feet }}>
         {merchant}
       </div>
-      <div className="absolute -left-0.5 top-0">
-        <Awning scallops={size.scallops} />
-      </div>
-      <div
-        aria-hidden
-        className="absolute inset-x-[3px]"
-        style={{ bottom: -size.sink, height: size.counter + size.sink }}
-      >
-        <div className="absolute inset-x-0 top-0 z-[1] h-[14px] rounded-t-[7px] border-2 border-[color:var(--shop-ink)] bg-[color:var(--shop-wood)] shadow-[inset_0_3px_0_0_var(--shop-wood-shine)]" />
-        <div className="absolute inset-x-[3px] bottom-0 top-[12px] border-x-2 border-[color:var(--shop-ink)] bg-[color:var(--shop-wood-face)] shadow-[inset_0_6px_6px_-4px_rgba(0,0,0,0.25)]" />
-      </div>
-      {bubble({ left: width + 6, top: height - artBottom - Math.round(artHeight * 0.52) })}
+      {bubble({ left: size.merchant + 2, top: Math.round(artHeight * 0.48) })}
     </div>
   );
 }
@@ -412,7 +375,6 @@ export function ShopWindow({
   rerolling,
   wishlistedIds,
   shopGift,
-  scene,
   departmentSwitch,
   furniture,
   onOpenItem,
@@ -438,7 +400,6 @@ export function ShopWindow({
   rerolling: boolean;
   wishlistedIds: ReadonlySet<string>;
   shopGift?: ShopGiftStatus;
-  scene?: React.ReactNode;
   departmentSwitch?: React.ReactNode;
   furniture?: React.ReactNode;
   onOpenItem: (
@@ -458,7 +419,7 @@ export function ShopWindow({
   const isMd = useMediaQuery('(min-width: 768px)');
   const { cols, gridClass } = useShelfGrid();
   const pickCols = isMd ? 6 : 3;
-  const stall = isMd ? STALL.md : STALL.sm;
+  const keeper = isMd ? KEEPER.md : KEEPER.sm;
 
   const sale = deals.find((deal) => deal.sale);
   const saleItem = sale ? byId.get(sale.itemId) : undefined;
@@ -743,7 +704,7 @@ export function ShopWindow({
         style={backgroundFadeMaskStyle}
         className="pointer-events-none absolute left-[calc(50%-50vw)] top-0 z-0 h-[calc(372px+env(safe-area-inset-top))] w-screen overflow-hidden md:h-[540px]"
       >
-        {scene}
+        <ShopScene />
       </div>
 
       <div className="relative z-[1] h-[calc(312px+env(safe-area-inset-top))] shrink-0 md:h-[438px]">
@@ -766,12 +727,12 @@ export function ShopWindow({
         </button>
 
         <div className="absolute bottom-0 left-0 md:left-1/2 md:-translate-x-1/2">
-          <MarketStall
-            size={stall}
+          <ShopKeeper
+            size={keeper}
             merchant={
               <MerchantFrog
                 ref={sellerRef}
-                width={stall.merchant}
+                width={keeper.merchant}
                 onReady={() => setSellerLive(true)}
               />
             }
