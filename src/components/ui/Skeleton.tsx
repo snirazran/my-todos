@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { POND_OVERLAY_BOTTOM, PondStage } from '@/components/ui/friends/PondStage';
 import {
   BOARD_CARD_SURFACE,
   BOARD_LIST_SURFACE,
@@ -511,66 +512,25 @@ function ShopPageSkeleton() {
   );
 }
 
-function FriendsHeaderSkeleton({ width = 'w-28' }: { width?: string }) {
-  return (
-    <div className="mb-2 flex min-h-9 items-center pl-3.5">
-      <Skeleton className={cn('h-5 rounded-md', width)} />
-    </div>
-  );
-}
-
-function FriendsRowSkeleton({ avatar = false }: { avatar?: boolean }) {
-  return (
-    <div className={cn('flex items-center gap-3 py-3 pl-3.5 pr-2.5', avatar && 'py-2 pl-2', HOME_CARD_SURFACE)}>
-      {avatar && <Skeleton className="h-[52px] w-[52px] shrink-0 rounded-[14px]" />}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <Skeleton className="h-4 w-1/2 rounded-md" />
-        <Skeleton className="h-3 w-2/3 rounded-md" />
-      </div>
-      <Skeleton className="h-11 w-11 shrink-0 rounded-full md:h-12 md:w-12" />
-    </div>
-  );
-}
-
 export function FriendsPageSkeleton() {
   return (
-    <SkeletonShell label="Loading your friends and shared habits" className="relative min-h-[100dvh] overflow-x-hidden pb-24 md:pb-12">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(440px+env(safe-area-inset-top))] -z-10 bg-[hsl(var(--board-list))] dark:hidden md:top-[640px]"
-      />
-      <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-[calc(3rem+env(safe-area-inset-top))] md:px-6 md:pt-32">
-        <div className="relative h-[232px] w-full max-w-[480px] md:h-[286px] md:max-w-[760px]">
-          <div className="absolute bottom-4 left-[16%] -ml-11 flex w-[88px] flex-col items-center gap-2 md:left-[22%] lg:left-[28%]"><Skeleton className="h-20 w-20 rounded-[35px]" /><Skeleton className="h-6 w-16 rounded-full" /></div>
-          <div className="absolute bottom-4 left-[84%] -ml-11 flex w-[88px] flex-col items-center gap-2 md:left-[78%] lg:left-[72%]"><Skeleton className="h-20 w-20 rounded-[35px]" /><Skeleton className="h-6 w-16 rounded-full" /></div>
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2"><Skeleton className="h-[170px] w-[170px] rounded-b-none rounded-t-[72px]" /></div>
-        </div>
-        <div className="relative z-[25] w-full pt-4 md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]">
-          <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 top-0 -z-10 w-screen -translate-x-1/2 rounded-t-[28px] bg-[hsl(var(--board-list))] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:bg-background dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px]" />
-          <div className="flex w-full items-center gap-3 rounded-[20px] bg-[hsl(var(--card-raised))] py-2.5 pl-3 pr-3 shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)]">
-            <div className="hidden w-[238px] shrink-0 items-center gap-2 border-r border-border/50 pr-3 md:flex"><Skeleton className="h-4 w-20 rounded-full" /><Skeleton className="h-3 flex-1 rounded-full" /></div>
-            <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-4 w-1/2 rounded-md" /><Skeleton className="h-2.5 w-full rounded-full" /></div>
+    <SkeletonShell label="Loading your pond" className="fixed inset-0 z-0 overflow-hidden">
+      <PondStage>
+        <div aria-hidden className={POND_OVERLAY_BOTTOM}>
+          <div className="flex h-12 items-center gap-2.5 rounded-full bg-white pl-2.5 pr-5 shadow-[0_4px_0_rgba(17,52,14,0.28),0_10px_24px_-8px_rgba(17,52,14,0.45)]">
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <Skeleton className="h-4 w-[92px] rounded-md" />
+          </div>
+          <div className={cn('flex w-full items-center gap-3 py-2.5 pl-2.5 pr-3', HOME_CARD_SURFACE)}>
+            <Skeleton className="h-[58px] w-[58px] shrink-0 rounded-2xl" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-1/2 rounded-md" />
+              <Skeleton className="h-3 w-2/3 rounded-md" />
+              <Skeleton className="h-2.5 w-full rounded-full" />
+            </div>
           </div>
         </div>
-        <div className="relative z-20 -mx-3 -mt-9 flex w-[calc(100%+1.5rem)] flex-col gap-7 bg-[hsl(var(--board-list))] dark:bg-background px-3 pt-[52px] md:mx-auto md:w-full md:max-w-3xl md:gap-9 md:bg-transparent md:px-8 md:pt-14">
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
-          <section>
-            <FriendsHeaderSkeleton />
-            <div className="flex flex-col gap-2">
-              <FriendsRowSkeleton />
-              <FriendsRowSkeleton />
-              <Skeleton className={cn('h-[60px] w-full', HOME_CARD_SURFACE)} />
-            </div>
-          </section>
-          <section>
-            <FriendsHeaderSkeleton width="w-24" />
-            <div className="flex flex-col gap-2 md:grid md:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, index) => <FriendsRowSkeleton key={index} avatar />)}
-            </div>
-          </section>
-        </div>
-      </div>
+      </PondStage>
     </SkeletonShell>
   );
 }

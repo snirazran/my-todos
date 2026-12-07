@@ -69,7 +69,6 @@ import {
   FlyStatus,
   HungerStatus,
 } from '@/hooks/useTaskData';
-import { HUNGRY_MOOD_THRESHOLD } from '@/lib/hungerLogic';
 import { isFocusWrapUp, useFrogodoroStore } from '@/lib/frogodoroStore';
 import { randomUUID } from '@/lib/uuid';
 import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
@@ -714,14 +713,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   const { indices } = useWardrobeIndices(!!user);
 
-  const isFrogHungry =
-    !roomConcept &&
-    !!user &&
-    hungerStatus.maxHunger > 0 &&
-    hungerStatus.hunger / hungerStatus.maxHunger <= HUNGRY_MOOD_THRESHOLD;
-  const frogIndices = user
-    ? { ...indices, mood: isFrogHungry ? 1 : 0 }
-    : indices;
+  const frogIndices = indices;
   const adventure = useHomeAdventure({
     enabled: roomConcept && !!user,
     room,

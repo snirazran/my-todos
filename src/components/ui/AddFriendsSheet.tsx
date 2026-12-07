@@ -52,17 +52,17 @@ export function AddFriendsSheet({
                 fully legible. */}
             <div className="relative shrink-0">
               <img
-                src="/friend-share.webp"
-                alt="Frogs passing the flies they catch to each other across a pond"
-                className="h-[18dvh] max-h-[180px] w-full object-cover object-center sm:h-[210px] sm:max-h-none"
+                src="/pond/better-together.webp"
+                alt="Two frogs on neighbouring lily pads waving as a fly passes between them"
+                className="h-[22dvh] max-h-[210px] w-full object-cover object-[center_68%] sm:h-[230px] sm:max-h-none"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-background to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-background to-transparent"
               />
             </div>
 
-            <div className="flex flex-col px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:px-6">
+            <div className="flex flex-col px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4 sm:px-6 sm:pt-5">
               <h2 className="text-center text-[25px] font-black leading-[1.1] tracking-tight text-foreground min-[400px]:text-[28px]">
                 Better together
               </h2>

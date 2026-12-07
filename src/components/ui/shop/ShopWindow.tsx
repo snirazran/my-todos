@@ -200,7 +200,19 @@ function ShopTile({
           </span>
         ) : null}
 
-        {variants && variants.length > 1 && <VariantDots items={variants} className="bottom-[24%]" />}
+        {variants && variants.length > 1 && (
+          <VariantDots
+            items={variants}
+            className={cn(
+              'bottom-auto top-1.5',
+              (plus && !owned && !hidePrice) || (wished && !owned)
+                ? onSale || (wished && plus && !owned)
+                  ? 'left-1.5 right-auto top-7'
+                  : 'left-1.5 right-auto'
+                : 'right-1.5',
+            )}
+          />
+        )}
 
         <span className="absolute inset-x-1 bottom-[6%] flex h-7 items-center justify-center">
           {owned ? (

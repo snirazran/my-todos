@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import useSWR from 'swr';
 import Fly from '@/components/ui/fly';
-import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { GiftOutfitPreview } from '@/components/ui/friends/GiftOutfitPreview';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { RarityBadge } from '@/components/ui/skins/RarityBadge';
@@ -29,7 +29,6 @@ import type { ItemDef } from '@/lib/skins/catalog';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { shareLink } from '@/lib/share';
 import { cn } from '@/lib/utils';
-import { giftPreviewIndices } from '@/lib/friends/social';
 
 type CatalogItem = {
   id: string;
@@ -654,15 +653,7 @@ function GiftTile({ gift, chosen, ready, onSelect }: {
         )}
       >
         {item && !isContainer(item) ? (
-          <span className="absolute inset-0 flex items-end justify-center">
-            <FrogSnapshot
-              className="pointer-events-none shrink-0"
-              indices={giftPreviewIndices(item)}
-              width="124%"
-              height="124%"
-              cachedOnly={!ready}
-            />
-          </span>
+          <ItemArt item={item} />
         ) : (
           <span className="absolute inset-0">
             <GiftOutfitPreview item={item} ready={ready} />

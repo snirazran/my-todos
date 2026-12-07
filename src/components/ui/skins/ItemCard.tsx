@@ -12,6 +12,7 @@ import { RarityCornerBadge } from './RarityCornerBadge';
 import { StackBadge } from './StackBadge';
 import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
@@ -332,6 +333,10 @@ function ItemCardComponent({
             >
               <GiftRive color={item.riveIndex} paused={pausePreview} animation={giftAnimation} />
             </div>
+          ) : hasItemArt(item) ? (
+            <span className={cn('relative block self-center', centerFrog ? 'h-[80%] w-[80%]' : 'h-[84%] w-[84%]')}>
+              <ItemArt item={item} />
+            </span>
           ) : pausePreview ? (
             <FrogSnapshot
               className={frogPreviewClassName}

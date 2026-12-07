@@ -553,7 +553,7 @@ export const METRICS: MetricDefinition[] = [
     system: 'frog',
     unit: 'count',
     format: 'integer',
-    definition: 'hunger_started events — a frog dropping into the sad, hungry mood (the same threshold the home screen uses).',
+    definition: 'hunger_started events — a frog belly dropping into the hungry range (the same threshold as the belly hint).',
     why: 'Hunger is the nudge to come back. Too much of it and it stops being a nudge and starts being a nag.',
     direction: 'flat',
   }),

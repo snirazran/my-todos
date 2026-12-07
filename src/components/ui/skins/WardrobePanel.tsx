@@ -31,7 +31,7 @@ import { useTradeReadiness } from '@/hooks/useReadyTrades';
 import Frog from '@/components/ui/frog';
 import { Icon as AppIcon } from '@/components/ui/Icon';
 import { useIntros } from '@/hooks/useIntros';
-import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { GiftOddsButton } from './ItemCard';
 import { PurchaseSheet, type PurchaseTarget } from './PurchaseSheet';
@@ -1843,12 +1843,7 @@ function WardrobeManagerContent({
             onDone={clearJustBought}
             thumb={
               justBought.kind === 'item' ? (
-                <FrogSnapshot
-                  className="pointer-events-none shrink-0"
-                  indices={{ [justBought.item.slot as WardrobeSlot]: justBought.item.riveIndex }}
-                  width="124%"
-                  height="124%"
-                />
+                <ItemArt item={justBought.item} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

@@ -106,7 +106,7 @@ function formatSpan(ms: number): string {
 
 /**
  * The belly's second line: what one more task does, or how long a full belly
- * lasts before the frog gets sad.
+ * lasts before the frog gets hungry.
  */
 export function bellyHint(hungerMs: number, maxHungerMs: number): string {
   const percent = (hungerMs / maxHungerMs) * 100;

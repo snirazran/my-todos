@@ -29,6 +29,7 @@ import {
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useUIStore } from '@/lib/uiStore';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import {
   contributionFrom,
@@ -467,13 +468,9 @@ export function FriendDetailModal({
                           name={item.name}
                           rarity={item.rarity}
                           preview={
-                            <FrogSnapshot
-                              cachedOnly={!entered}
-                              className="h-[125%] w-[125%] object-contain"
-                              indices={{ [item.slot]: item.riveIndex }}
-                              width={180}
-                              height={180}
-                            />
+                            <span className="relative block h-full w-full">
+                              <ItemArt item={item} />
+                            </span>
                           }
                           onClick={() =>
                             setPeekTarget({
@@ -710,12 +707,9 @@ function ItemPeekSheet({
             >
               <RarityCornerBadge rarity={target.rarity} />
               {target.kind === 'item' ? (
-                <FrogSnapshot
-                  className="h-[118%] w-[118%] -translate-y-[12%] object-contain"
-                  indices={{ [target.slot]: target.riveIndex }}
-                  width={260}
-                  height={260}
-                />
+                <span className="absolute inset-[6%]">
+                  <ItemArt item={target} />
+                </span>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

@@ -2,254 +2,360 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, ChevronRight, UserPlus } from 'lucide-react';
+import { Check, Plus, UserPlus } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { FlyCatchSwipeLauncher } from '@/components/ui/FlyCatchSwipeLauncher';
-import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
-import { StatusDock, statusDockRowClass } from '@/components/home/StatusDock';
 import { QuestTrack } from '@/components/ui/QuestTrack';
 import { QuestRewardTileBadge } from '@/lib/questClaims';
-import { FaceStack } from './PondSocial';
+import { FrogTile, POND_PILL, POND_ROW, POND_ROW_PRESS } from './PondSocial';
+import { GrowPondCard } from './GrowPondCard';
+import { PondStage, SCENE_RATIO } from './PondStage';
 import { keepsakeEmoji } from '@/lib/friends/social';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 
-const PLACES = [
-  'left-[16%] md:left-[22%] lg:left-[28%]',
-  'left-[84%] md:left-[78%] lg:left-[72%]',
-  'hidden lg:flex lg:left-[8%]',
-  'hidden lg:flex lg:left-[92%]',
-];
+const SIGN_SRC = '/pond/pond-sign.webp';
 const NO_CATALOG = {};
-const FROG_SEAT_OFFSET = 57;
-const NAME_PILL = 'flex max-w-[105px] items-center gap-1 rounded-full border border-border/50 bg-card px-2.5 py-1 text-[11px] font-black text-foreground shadow-sm';
 
-const SEAT_TRACK_MAX = 8;
-const SEAT_HINT_KEY = 'pond-seat-swipe-hint';
+type Pad = { x: number; y: number; w: number; cy: number };
+const MY_PAD: Pad = { x: 49.6, y: 71.2, w: 0.52, cy: 64 };
+const FRIEND_PADS: Pad[] = [
+  { x: 22.8, y: 53.8, w: 0.3, cy: 50.8 },
+  { x: 78, y: 53.8, w: 0.3, cy: 50.8 },
+  { x: 25, y: 43.2, w: 0.18, cy: 41 },
+  { x: 76, y: 43.2, w: 0.18, cy: 41 },
+];
+const FRIEND_SLOTS = FRIEND_PADS.length;
 
-function firstName(friend: FriendSummary) {
-  const name = friend.name || friend.frogName;
-  return name.trim().split(/\s+/)[0] || name;
-}
+const NAME_SHADOW = '[text-shadow:0_1px_0_rgba(18,44,14,0.55),0_0_8px_rgba(18,44,14,0.45)]';
 
-function seatRank(friend: FriendSummary) {
+const SEEN_KEY = 'pond-seat-seen';
+const ACTIVE_SEATS = 2;
+
+function activeRank(friend: FriendSummary) {
   if (friend.focusing) return 2;
   return (friend.tasksToday ?? 0) > 0 ? 1 : 0;
 }
 
-function seatOrder(friends: FriendSummary[]) {
-  return friends
-    .map((friend, index) => ({ friend, index }))
-    .sort(
-      (a, b) =>
-        seatRank(b.friend) - seatRank(a.friend) ||
-        (b.friend.tasksToday ?? 0) - (a.friend.tasksToday ?? 0) ||
-        a.index - b.index,
-    )
-    .map(({ friend }) => friend);
+function readSeen(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
-function SeatFrog({ friend, index, paused, className, style, onOpen }: {
-  friend: FriendSummary; index: number; paused: boolean; className?: string; style?: React.CSSProperties;
-  onOpen: (friend: FriendSummary) => void;
-}) {
-  const reduceMotion = useReducedMotion();
-  const tasksToday = friend.tasksToday ?? 0;
-  return (
-    <motion.button type="button" onClick={() => { hapticTick(); onOpen(friend); }}
-      aria-label={'Visit ' + (friend.name || friend.frogName) + "'s pond" + (friend.focusing ? ', focusing now' : tasksToday > 0 ? ', ' + tasksToday + ' done today' : '')}
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 240, damping: 24, delay: Math.min(index, 3) * 0.055 }}
-      whileTap={reduceMotion ? undefined : { scale: 0.94 }}
-      style={style}
-      className={cn('group absolute bottom-0 z-20 -ml-[58px] flex w-[116px] touch-manipulation flex-col items-center rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', className)}>
-      <span className="relative block h-[124px] w-[116px]">
-        <span aria-hidden className="absolute inset-x-3 bottom-2 h-5 rounded-[50%] border border-primary/20 bg-primary/20 shadow-sm" />
-        {index === 0 && !reduceMotion ? <Frog width={116} height={124} indices={friend.indices} visualOffsetY={0} paused={paused} /> : <FrogSnapshot width={116} height={124} indices={friend.indices} visualOffsetY={0} />}
-        {keepsakeEmoji(friend.pinnedKeepsakeId) && <span className="absolute bottom-0 right-2 grid h-7 w-7 place-items-center rounded-full border border-border/60 bg-card text-sm shadow-sm" aria-label="Friendship keepsake">{keepsakeEmoji(friend.pinnedKeepsakeId)}</span>}
-      </span>
-      <span className={NAME_PILL}>
-        {friend.focusing ? (
-          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#447d3f]" />
-        ) : tasksToday > 0 ? (
-          <Check aria-hidden className="h-3 w-3 shrink-0 text-[#447d3f]" strokeWidth={4} />
-        ) : null}
-        <span className="truncate">{friend.name || friend.frogName}</span>
-      </span>
-    </motion.button>
-  );
+function writeSeen(seen: Record<string, number>, keep: Set<string>) {
+  const next: Record<string, number> = {};
+  for (const [id, at] of Object.entries(seen)) if (keep.has(id)) next[id] = at;
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+  } catch {}
 }
 
-function SeatTrack({ friends, paused, onOpen }: {
-  friends: FriendSummary[]; paused: boolean; onOpen: (friend: FriendSummary) => void;
-}) {
-  const reduceMotion = useReducedMotion();
-  const [hint, setHint] = React.useState(false);
+export function pickSeats(friends: FriendSummary[], seen: Record<string, number>, slots: number) {
+  if (friends.length <= slots) {
+    return [...friends].sort((a, b) => activeRank(b) - activeRank(a) || (b.tasksToday ?? 0) - (a.tasksToday ?? 0));
+  }
+  const active = friends
+    .filter((friend) => activeRank(friend) > 0)
+    .sort((a, b) => activeRank(b) - activeRank(a) || (seen[a.userId] ?? 0) - (seen[b.userId] ?? 0) || (b.tasksToday ?? 0) - (a.tasksToday ?? 0))
+    .slice(0, ACTIVE_SEATS);
+  const taken = new Set(active.map((friend) => friend.userId));
+  const rest = friends
+    .filter((friend) => !taken.has(friend.userId))
+    .sort((a, b) => (seen[a.userId] ?? 0) - (seen[b.userId] ?? 0) || (a.name || a.frogName).localeCompare(b.name || b.frogName))
+    .slice(0, slots - active.length);
+  return [...active, ...rest];
+}
 
+function usePondSeats(friends: FriendSummary[], slots: number) {
+  const [seatIds, setSeatIds] = React.useState<string[]>([]);
+  const friendsRef = React.useRef(friends);
+  friendsRef.current = friends;
+  const seatsRef = React.useRef<string[]>([]);
+  const membership = friends.map((friend) => friend.userId).sort().join(',');
   React.useEffect(() => {
-    if (reduceMotion) return;
-    try {
-      if (localStorage.getItem(SEAT_HINT_KEY)) return;
-      localStorage.setItem(SEAT_HINT_KEY, '1');
-    } catch {
-      return;
-    }
-    setHint(true);
-  }, [reduceMotion]);
+    const list = friendsRef.current;
+    const ids = new Set(list.map((friend) => friend.userId));
+    const current = seatsRef.current;
+    if (current.length === Math.min(slots, list.length) && current.every((id) => ids.has(id))) return;
+    const seen = readSeen();
+    const seats = pickSeats(list, seen, slots).map((friend) => friend.userId);
+    const now = Date.now();
+    for (const id of seats) seen[id] = now;
+    writeSeen(seen, ids);
+    seatsRef.current = seats;
+    setSeatIds(seats);
+  }, [membership, slots]);
+  return React.useMemo(() => {
+    const byId = new Map(friends.map((friend) => [friend.userId, friend]));
+    return seatIds.map((id) => byId.get(id)).filter((friend): friend is FriendSummary => !!friend);
+  }, [friends, seatIds]);
+}
 
-  const last = friends.length - 1;
+function statusLine(friend: FriendSummary) {
+  if (friend.focusing) return 'Focusing';
+  const done = friend.tasksToday ?? 0;
+  if (done > 0) return done + ' done today';
+  return null;
+}
+
+function useBoxWidth<T extends HTMLElement>() {
+  const [element, setElement] = React.useState<T | null>(null);
+  const [width, setWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    if (!element) return;
+    const update = () => setWidth(element.getBoundingClientRect().width);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, width] as const;
+}
+
+function padStyle(pad: Pad, width: number, height: number): React.CSSProperties {
+  return { left: pad.x + '%', top: pad.y + '%', width, height, marginLeft: -width / 2, marginTop: -height, zIndex: Math.round(pad.y) };
+}
+
+function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
+  friend: FriendSummary; pad: Pad; sceneWidth: number; paused: boolean; onOpen: (friend: FriendSummary) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const width = Math.round(sceneWidth * pad.w);
+  const height = Math.round(width * 1.125);
+  const name = friend.name || friend.frogName;
+  const status = statusLine(friend);
   return (
     <motion.div
-      role="group"
-      aria-label="Friends in your pond"
-      animate={hint ? { x: [0, -34, 0] } : undefined}
-      transition={{ duration: 0.9, delay: 1.1, ease: 'easeInOut' }}
-      className="no-scrollbar absolute inset-x-0 bottom-1.5 z-20 flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain pb-3"
+      whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+      transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
+      style={{ ...padStyle(pad, width, height), transformOrigin: '50% 90%' }}
+      className="pointer-events-none absolute"
     >
-      {friends.map((friend, index) => (
-        <div
-          key={friend.userId}
-          className="relative h-[156px] shrink-0 snap-start"
-          style={{ width: index === last ? '32%' : '68%' }}
-        >
-          <SeatFrog
-            friend={friend}
-            index={index}
-            paused={paused}
-            onOpen={onOpen}
-            style={{ left: index === last ? '50%' : '23.53%' }}
-          />
-        </div>
-      ))}
+      <span aria-hidden className="absolute inset-x-[16%] bottom-[1%] h-[9%] rounded-[50%] bg-[#173a12]/30 blur-[3px]" />
+      <span className="absolute inset-0 [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
+        {reduceMotion ? (
+          <FrogSnapshot width={width} height={height} indices={friend.indices} visualOffsetY={0} />
+        ) : (
+          <Frog width={width} height={height} indices={friend.indices} visualOffsetY={0} paused={paused} fidget />
+        )}
+      </span>
+      <button
+        type="button"
+        onClick={() => { hapticTick(); onOpen(friend); }}
+        aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '')}
+        className="pointer-events-auto absolute inset-x-[16%] bottom-[4%] top-[46%] touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      />
     </motion.div>
   );
 }
 
-function PondStatusRow({ friends, claimable, claiming, gate, onClaim, onInvite }: {
-  friends: FriendSummary[]; claimable: number; claiming: boolean; gate?: { required: number; done: number; open: boolean };
-  onClaim: () => void; onInvite: () => void;
+const FROG_FOOT = 0.12;
+
+function FriendTag({ friend, pad, onOpen }: { friend: FriendSummary; pad: Pad; onOpen: (friend: FriendSummary) => void }) {
+  const name = friend.name || friend.frogName;
+  const status = statusLine(friend);
+  const pin = keepsakeEmoji(friend.pinnedKeepsakeId);
+  const small = pad.w < 0.3;
+  const frogHeight = (pad.w * 1.125 * 100) / SCENE_RATIO;
+  const style: React.CSSProperties = small
+    ? { left: pad.x + '%', top: pad.y - frogHeight * 0.68 + '%', transform: 'translate(-50%, -100%)' }
+    : { left: pad.x + '%', top: pad.y - frogHeight * FROG_FOOT + '%', transform: 'translate(-50%, 2px)' };
+  return (
+    <span aria-hidden style={style} className="pointer-events-none absolute z-[80] flex flex-col items-center gap-0.5 whitespace-nowrap">
+      <span
+        onClick={() => { hapticTick(); onOpen(friend); }}
+        className={cn(
+          'pointer-events-auto flex cursor-pointer touch-manipulation items-center gap-1 rounded-full bg-white/95 font-black transition-transform duration-150 ease-out active:scale-95 leading-none text-[#1d3a17] shadow-[0_2px_6px_-1px_rgba(12,40,10,0.35)]',
+          small ? 'h-[22px] max-w-[30vw] px-2 text-[11.5px] md:max-w-[140px]' : 'h-[26px] max-w-[36vw] px-2.5 text-[13px] md:max-w-[170px]',
+          pin && (small ? 'pl-0.5' : 'pl-1'),
+        )}
+      >
+        {pin && (
+          <span className={cn('grid shrink-0 place-items-center rounded-full bg-amber-100', small ? 'h-[18px] w-[18px] text-[10px]' : 'h-5 w-5 text-[11px]')}>
+            {pin}
+          </span>
+        )}
+        <span className="min-w-0 truncate">{name}</span>
+        {(friend.tasksToday ?? 0) > 0 && !friend.focusing && (
+          <Check className={cn('shrink-0 text-[#447d3f]', small ? 'h-3 w-3' : 'h-3.5 w-3.5')} strokeWidth={4} />
+        )}
+      </span>
+      {status && !small && <span className={cn('text-[11.5px] font-bold leading-tight text-white', NAME_SHADOW)}>{status}</span>}
+    </span>
+  );
+}
+
+function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number; onInvite: () => void }) {
+  const reduceMotion = useReducedMotion();
+  const width = Math.round(sceneWidth * pad.w * 0.62);
+  const height = Math.round(width * (356 / 280));
+  return (
+    <motion.button
+      type="button"
+      onClick={() => { hapticTick(); onInvite(); }}
+      aria-label="Invite a friend to this lily pad"
+      whileTap={reduceMotion ? undefined : { scale: 0.94, rotate: -3 }}
+      transition={{ type: 'spring', duration: 0.25, bounce: 0.2 }}
+      style={{ ...padStyle(pad, width, height), top: pad.cy + '%', marginTop: -height * 0.96, transformOrigin: '50% 100%' }}
+      className="absolute touch-manipulation rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+    >
+      <span aria-hidden className="absolute inset-x-[10%] bottom-[2%] h-[8%] rounded-[50%] bg-[#173a12]/30 blur-[3px]" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={SIGN_SRC} alt="" draggable={false} className="relative h-full w-full select-none object-contain" />
+    </motion.button>
+  );
+}
+
+export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, onOpenFriend, onInvite, children }: {
+  indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
+  paused?: boolean;
+  friends: FriendSummary[];
+  pinnedKeepsakeId?: string | null;
+  onOpenFriend: (friend: FriendSummary) => void;
+  onInvite: () => void;
+  children?: React.ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  const frogRef = React.useRef<FrogHandle | null>(null);
+  const [boxRef, sceneWidth] = useBoxWidth<HTMLDivElement>();
+  const seated = usePondSeats(friends, FRIEND_SLOTS);
+  const emptyPads = FRIEND_PADS.slice(seated.length);
+  const pin = keepsakeEmoji(pinnedKeepsakeId);
+  const myWidth = Math.round(sceneWidth * MY_PAD.w);
+  const myHeight = Math.round(myWidth * 1.125);
+
+  return (
+    <PondStage
+      boxRef={boxRef}
+      scene={
+        sceneWidth > 0 && (
+          <>
+            {seated.map((friend, index) => (
+              <FriendOnPad key={friend.userId} friend={friend} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} onOpen={onOpenFriend} />
+            ))}
+            {seated.map((friend, index) => (
+              <FriendTag key={'tag-' + friend.userId} friend={friend} pad={FRIEND_PADS[index]} onOpen={onOpenFriend} />
+            ))}
+            {emptyPads.map((pad) => (
+              <SignOnPad key={pad.x + ':' + pad.y} pad={pad} sceneWidth={sceneWidth} onInvite={onInvite} />
+            ))}
+            <div className="pointer-events-none absolute" style={padStyle(MY_PAD, myWidth, myHeight)}>
+              <FlyCatchSwipeLauncher source="friends" shouldStart={(x, y) => frogRef.current?.hitTest(x, y) !== false}>
+                <div data-fly-hero className="relative" style={{ width: myWidth, height: myHeight }}>
+                  <span aria-hidden className="absolute inset-x-[18%] bottom-[1%] h-[8%] rounded-[50%] bg-[#173a12]/30 blur-[4px]" />
+                  <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
+                    <Frog ref={frogRef} width={myWidth} height={myHeight} indices={indices} visualOffsetY={0} paused={paused || !!reduceMotion} stage fidget />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Say hello with your frog"
+                    onClick={() => frogRef.current?.poke()}
+                    className="pointer-events-auto absolute bottom-0 left-1/2 h-[72%] w-[64%] -translate-x-1/2 touch-manipulation rounded-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  />
+                  {pin ? (
+                    <span className="pointer-events-none absolute bottom-[10%] right-[6%] grid h-8 w-8 place-items-center rounded-full bg-white/95 text-base shadow-[0_2px_6px_-1px_rgba(12,40,10,0.35)] ring-2 ring-amber-200">{pin}</span>
+                  ) : null}
+                </div>
+              </FlyCatchSwipeLauncher>
+            </div>
+          </>
+        )
+      }
+    >
+      <h1 className="sr-only">Friends</h1>
+      {children}
+    </PondStage>
+  );
+}
+
+export function PondAddFriendButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => { hapticTick(); onPress(); }}
+      className="flex h-12 touch-manipulation items-center gap-2.5 rounded-full bg-white pl-2.5 pr-5 text-[17px] font-black text-[#2f6b2a] shadow-[0_4px_0_rgba(17,52,14,0.28),0_10px_24px_-8px_rgba(17,52,14,0.45)] transition-[transform,box-shadow] duration-150 ease-out active:translate-y-[3px] active:shadow-[0_1px_0_rgba(17,52,14,0.28),0_4px_12px_-6px_rgba(17,52,14,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#386830]"
+    >
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#447d3f] text-white">
+        <Plus className="h-5 w-5" strokeWidth={3.5} aria-hidden />
+      </span>
+      Add friend
+    </button>
+  );
+}
+
+export function PondBanner({ friends, claimable, claiming, gate, alertsWaiting, alertLabel, inviter, error, onClaim, onRetry, onReview, onInvite, paused }: {
+  friends: FriendSummary[];
+  claimable: number;
+  claiming: boolean;
+  gate?: { required: number; done: number; open: boolean };
+  alertsWaiting: number;
+  alertLabel: string;
+  inviter?: FriendSummary;
+  error: string | null;
+  onClaim: () => void;
+  onRetry: () => void;
+  onReview: () => void;
+  onInvite: () => void;
+  paused: boolean;
 }) {
   const router = useRouter();
-  const ready = claimable > 0 && gate?.open !== false;
-  const shape = 'min-w-0 rounded-[19px] border-t-0 md:flex-1 md:rounded-l-none';
+  if (error) {
+    return (
+      <div role="alert" className={cn('flex w-full items-center justify-between gap-3 py-2 pl-3.5 pr-2', POND_ROW)}>
+        <p className="text-[13px] font-semibold text-destructive">{error}</p>
+        <button type="button" onClick={onRetry} className="min-h-11 shrink-0 rounded-xl px-3 text-[13px] font-black text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Try again</button>
+      </div>
+    );
+  }
   if (claimable > 0) {
+    const ready = gate?.open !== false;
     const required = Math.max(1, gate?.required ?? 1);
     const remaining = Math.max(1, required - (gate?.done ?? 0));
     const gateLabel = 'Finish ' + remaining + ' more ' + (remaining === 1 ? 'task' : 'tasks') + ' to collect';
-    const goHome = () => router.push('/');
     return (
       <div
-        data-dock-row
         role={ready ? undefined : 'button'}
         tabIndex={ready ? undefined : 0}
-        aria-label={ready ? undefined : gateLabel + ' ' + claimable + ' flies from your friends'}
-        onClick={() => (ready ? !claiming && onClaim() : goHome())}
-        onKeyDown={(event) => { if (!ready && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); goHome(); } }}
-        className={cn(statusDockRowClass(ready ? 'ready' : 'idle'), shape)}
+        aria-label={ready ? undefined : gateLabel + ', ' + claimable + ' flies from your friends'}
+        onClick={ready ? undefined : () => router.push('/')}
+        onKeyDown={(event) => { if (!ready && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); router.push('/'); } }}
+        className={cn('flex w-full items-center gap-3 py-2.5 pl-2.5 pr-3', POND_ROW, !ready && POND_ROW_PRESS)}
       >
         <span className="min-h-11 min-w-11 shrink-0 rounded-xl">
           <QuestRewardTileBadge rewards={[{ type: 'FLIES', amount: claimable }]} catalog={NO_CATALOG} isPremium={false} small />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-bold leading-tight text-foreground">
-            {ready && (
-              <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#447d3f] text-white">
-                <Check className="h-2.5 w-2.5" strokeWidth={4} />
-              </span>
-            )}
-            <span className="min-w-0 truncate">{ready ? 'Flies from your friends' : gateLabel}</span>
-          </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="truncate text-[14px] font-bold leading-tight text-foreground">{ready ? 'Flies from your friends' : gateLabel}</span>
           <QuestTrack
             progress={ready ? required : gate?.done ?? 0}
             target={required}
             action={ready ? { label: claiming ? 'Claiming…' : 'Claim', disabled: claiming, onPress: onClaim } : null}
           />
-        </div>
+        </span>
       </div>
     );
   }
-  if (!friends.length) {
+  if (alertsWaiting > 0) {
     return (
-      <button type="button" data-dock-row onClick={onInvite} className={cn(statusDockRowClass('idle'), shape)}>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/[0.12] text-primary">
-          <UserPlus className="h-5 w-5" strokeWidth={2.5} aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-bold leading-tight text-foreground">Bring a friend to your pond</span>
-          <span className="mt-1 block truncate text-[12px] font-semibold text-muted-foreground">Their finished tasks send you flies</span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden />
+      <button type="button" onClick={onReview} className={cn('flex w-full items-center gap-3 py-2 pl-2 pr-2.5', POND_ROW, POND_ROW_PRESS)}>
+        {inviter ? (
+          <FrogTile indices={inviter.indices} background={inviter.backgroundPreview} size={44} className="rounded-xl" />
+        ) : (
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/[0.12] text-primary">
+            <UserPlus className="h-5 w-5" strokeWidth={2.5} aria-hidden />
+          </span>
+        )}
+        <span className="min-w-0 flex-1 truncate text-left text-[15px] font-bold leading-tight text-foreground">{alertLabel}</span>
+        <span className={cn(POND_PILL, 'bg-primary text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]')}>Review</span>
       </button>
     );
   }
-  const focusing = friends.filter((friend) => friend.focusing);
-  const active = friends.filter((friend) => (friend.tasksToday ?? 0) > 0);
-  const shown = focusing.length ? focusing : active.length ? active : friends;
-  const title = focusing.length === 1
-    ? firstName(focusing[0]) + ' is focusing'
-    : focusing.length > 1
-      ? focusing.length + ' friends are focusing'
-      : active.length === 1
-        ? firstName(active[0]) + ' showed up today'
-        : active.length > 1
-          ? active.length + ' friends showed up today'
-          : 'Quiet pond today';
-  return (
-    <div data-dock-row className={cn(statusDockRowClass('idle', false), shape)}>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center">
-        <FaceStack people={shown} size={shown.length > 1 ? 28 : 36} max={2} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-bold leading-tight text-foreground">{title}</span>
-        <span className="mt-1 block truncate text-[12px] font-semibold text-muted-foreground">Their finished tasks send you flies</span>
-      </span>
-    </div>
-  );
-}
-
-export function PondHero({ indices, paused = false, friends, claimable, claiming, gate, hunger, maxHunger, pinnedKeepsakeId, onClaim, onOpenFriend, onInvite }: {
-  indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
-  paused?: boolean; friends: FriendSummary[];
-  claimable: number; claiming: boolean; gate?: { required: number; done: number; open: boolean };
-  hunger: number | null; maxHunger: number; pinnedKeepsakeId?: string | null;
-  onClaim: () => void; onOpenFriend: (friend: FriendSummary) => void; onInvite: () => void;
-}) {
-  const reduceMotion = useReducedMotion();
-  const frogRef = React.useRef<FrogHandle | null>(null);
-  const frogBoxRef = React.useRef<HTMLDivElement | null>(null);
-  const pin = keepsakeEmoji(pinnedKeepsakeId);
-  const seated = React.useMemo(() => seatOrder(friends), [friends]);
-  const narrow = useMediaQuery('(max-width: 767px)');
-  const rotate = narrow && seated.length > 2;
-  return (
-    <div className="relative flex w-full flex-col items-center">
-      <h1 className="sr-only">Friends</h1>
-      <div className="relative isolate z-[26] h-[232px] w-full max-w-[480px] md:h-[286px] md:max-w-[760px]">
-        <div aria-hidden className="pointer-events-none absolute inset-x-[4%] bottom-3 h-12 rounded-[50%] bg-primary/[0.07]" />
-        {rotate ? (
-          <SeatTrack friends={seated.slice(0, SEAT_TRACK_MAX)} paused={paused} onOpen={onOpenFriend} />
-        ) : (
-          seated.slice(0, 4).map((friend, index) => (
-            <SeatFrog key={friend.userId} friend={friend} index={index} paused={paused} onOpen={onOpenFriend} className={cn('bottom-[18px]', PLACES[index])} />
-          ))
-        )}
-        {!friends.length && [16, 84].map((left) => <button key={left} type="button" onClick={onInvite} aria-label="Invite a friend to sit beside you" className="absolute bottom-9 z-10 -ml-11 flex h-24 w-[88px] touch-manipulation flex-col items-center justify-center gap-2 rounded-[30px] border-2 border-dashed border-primary/20 bg-card/40 text-primary/60 transition-colors hover:border-primary/50 hover:bg-card/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" style={{ left: left + '%' }}><UserPlus className="h-6 w-6" aria-hidden /><span className="text-[11px] font-bold">A spot for a friend</span></button>)}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center">
-          <FlyCatchSwipeLauncher source="friends" shouldStart={(x, y) => frogRef.current?.hitTest(x, y) !== false}>
-            <div ref={frogBoxRef} data-fly-hero className="relative h-[270px] w-[240px]">
-              <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none"><Frog ref={frogRef} width={240} height={270} indices={indices} visualOffsetY={FROG_SEAT_OFFSET} paused={paused || !!reduceMotion} stage fidget /></div>
-              <button type="button" aria-label="Say hello with your frog" onClick={() => frogRef.current?.poke()} className="pointer-events-auto absolute bottom-0 left-1/2 h-[190px] w-[150px] -translate-x-1/2 touch-manipulation rounded-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-              {pin ? <span className="pointer-events-none absolute bottom-[104px] right-[30px] grid h-9 w-9 place-items-center rounded-full border border-amber-400/40 bg-card text-xl shadow-sm">{pin}</span> : null}
-            </div>
-          </FlyCatchSwipeLauncher>
-        </div>
-      </div>
-      <StatusDock flat tinted>
-        <div className="hidden md:contents"><FrogBellyDeck bare hunger={hunger ?? undefined} maxHunger={maxHunger} animateHunger={!paused && !reduceMotion} className="rounded-[19px] md:w-[250px] md:shrink-0 group-has-[[data-dock-row]]/dock:rounded-b-none md:group-has-[[data-dock-row]]/dock:rounded-bl-[19px] md:group-has-[[data-dock-row]]/dock:rounded-r-none" /></div>
-        <PondStatusRow friends={seated} claimable={claimable} claiming={claiming} gate={gate} onClaim={onClaim} onInvite={onInvite} />
-      </StatusDock>
-    </div>
-  );
+  return <GrowPondCard onInvite={onInvite} enabled paused={paused} emphasize={!friends.length} />;
 }

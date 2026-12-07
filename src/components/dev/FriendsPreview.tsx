@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SWRConfig } from 'swr';
-import { PondHero } from '@/components/ui/friends/PondHero';
+import { PondScene, PondBanner, PondAddFriendButton } from '@/components/ui/friends/PondHero';
 import { FriendRow } from '@/components/ui/friends/FriendRow';
 import { TogetherSection, KeepsakeShelf, PondSectionHeader } from '@/components/ui/friends/PondSocial';
 import { FriendSuggestionsRow } from '@/components/ui/FriendSuggestionsRow';
@@ -77,21 +77,16 @@ export function FriendsPreview() {
   return <SWRConfig value={{ provider: previewCache, fallback, isPaused: () => true }}>
     <main className="relative min-h-screen overflow-x-hidden pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-gradient-to-b from-emerald-100/70 via-primary/5 to-transparent dark:from-emerald-950/60 dark:via-primary/5" />
-      <nav aria-label="Preview states" className="mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-3 py-3 text-[11px] text-muted-foreground"><span>Design preview</span><button type="button" onClick={() => setGoalOpen(true)} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Buddy invite</button>{['active', 'gated', 'quiet', 'empty', 'skeleton'].map((variant) => <button key={variant} type="button" onClick={() => setState(variant)} aria-pressed={state === variant} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{variant}</button>)}<button type="button" onClick={() => document.documentElement.classList.toggle('dark')} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Theme</button></nav>
+      <nav aria-label="Preview states" className="relative z-40 mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-3 py-3 text-[11px] text-muted-foreground"><span>Design preview</span><button type="button" onClick={() => setGoalOpen(true)} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Buddy invite</button>{['active', 'gated', 'quiet', 'empty', 'skeleton'].map((variant) => <button key={variant} type="button" onClick={() => setState(variant)} aria-pressed={state === variant} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{variant}</button>)}<button type="button" onClick={() => document.documentElement.classList.toggle('dark')} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Theme</button></nav>
       <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-3 md:px-6">
-        <PondHero indices={indices} friends={friends} paused={buddyPicker || !!buddy || roomOpen || !!keepsake || !!detail || inviteOpen || goalOpen} hunger={18_000_000} maxHunger={28_800_000} claimable={claimed || !friends.length || state === 'quiet' ? 0 : 8} claiming={false} gate={state === 'gated' ? { required: 3, done: 1, open: false } : { required: 2, done: 2, open: true }} pinnedKeepsakeId={pinned} onClaim={() => setClaimed(true)} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)} />
-        <div className="relative z-20 -mx-3 -mt-12 flex w-[calc(100%+1.5rem)] flex-col gap-7 px-3 pt-16 md:mx-auto md:-mt-6 md:w-full md:max-w-3xl md:gap-9 md:px-8 md:pt-14">
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 bg-[linear-gradient(to_bottom,transparent,hsl(var(--background))_40px)]" />
-          {!!friends.length && <TogetherSection data={data} completedById={{ read: done }} onComplete={async () => setDone((value) => !value)} onStartBuddy={() => setBuddyPicker(true)} onOpenRoom={(id) => { setSelectedRoom(id ?? null); setRoomOpen(true); }} hasFriends={!!friends.length} paused={false} />}
-          <section>
-            <PondSectionHeader title="Friends" count={friends.length ? String(friends.length) : null} />
-            {!!friends.length && <ul className="flex flex-col gap-2 md:grid md:grid-cols-2">{friends.map((friend, index) => <FriendRow key={friend.userId} entry={friend} buddyInvites={index === 2 ? 1 : 0} onOpen={() => setDetail(friend)} />)}</ul>}
-            <div className={friends.length ? 'mt-2' : ''}><GrowPondCard enabled emphasize={!friends.length} paused={roomOpen || inviteOpen} onInvite={() => setInviteOpen(true)} /></div>
-          </section>
-          <FriendSuggestionsRow enabled variant="section" title="People you may know" />
-          {!friends.length && <TogetherSection data={data} completedById={{}} onComplete={async () => {}} onStartBuddy={() => setInviteOpen(true)} onOpenRoom={() => setInviteOpen(true)} hasFriends={false} paused={false} />}
-          <KeepsakeShelf keepsakes={data.keepsakes} pinnedId={pinned} onSelect={setKeepsake} />
-        </div>
+      </div>
+      <div className="fixed inset-0 z-0">
+        <PondScene indices={indices} friends={friends} paused={buddyPicker || !!buddy || roomOpen || !!keepsake || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
+          <div className="absolute inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom)+14px)] z-30 mx-auto flex w-full max-w-[440px] flex-col items-center gap-3.5 px-4 md:bottom-7">
+            <PondAddFriendButton onPress={() => setInviteOpen(true)} />
+            <PondBanner friends={friends} claimable={claimed || !friends.length || state === 'quiet' ? 0 : 8} claiming={false} gate={state === 'gated' ? { required: 3, done: 1, open: false } : { required: 2, done: 2, open: true }} alertsWaiting={0} alertLabel="" error={null} onClaim={() => setClaimed(true)} onRetry={() => {}} onReview={() => {}} onInvite={() => setInviteOpen(true)} paused={false} />
+          </div>
+        </PondScene>
       </div>
       <FriendDetailModal entry={detail} allFriends={FRIENDS} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />

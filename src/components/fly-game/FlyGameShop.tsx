@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Check, Loader2, PackageOpen, ShoppingBag, X } from 'lucide-react';
-import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { RarityCornerBadge } from '@/components/ui/skins/RarityCornerBadge';
 import {
@@ -197,7 +197,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
                     <RarityCornerBadge rarity={entry.rarity} />
                     <div className="relative grid h-36 w-full place-items-center overflow-hidden rounded-xl bg-background/70">
                       {entry.kind === 'item' ? (
-                        <FrogSnapshot indices={{ [entry.item.slot]: entry.item.riveIndex }} width={156} height={174} visualOffsetY={0} className="-translate-y-2 scale-125" />
+                        <span className="absolute inset-2"><ItemArt item={entry.item} /></span>
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={entry.background.images.mobile} alt="" className="h-full w-full object-cover" />

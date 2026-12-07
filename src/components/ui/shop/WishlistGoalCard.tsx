@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FlyAmount } from '@/components/ui/FlyAmount';
-import Frog from '@/components/ui/frog';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { useWishlist } from '@/hooks/useWishlist';
 import { hapticTick } from '@/lib/haptics';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
@@ -69,14 +69,8 @@ export function WishlistGoalCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <span className="shrink-0">
-              <Frog
-                width={80}
-                height={80}
-                visualOffsetY={0}
-                paused
-                indices={{ [wishlist.slot ?? 'hat']: wishlist.riveIndex }}
-              />
+            <span className="relative block h-full w-full">
+              <ItemArt item={{ slot: wishlist.slot ?? 'hat', riveIndex: wishlist.riveIndex }} />
             </span>
           )}
         </span>

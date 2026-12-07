@@ -4,12 +4,11 @@ import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { Bell, UserMinus, UserPlus, Loader2, Search, Plus } from 'lucide-react';
+import { UserMinus, UserPlus, Loader2, Search, Plus, Users } from 'lucide-react';
 import useSWR from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { useFrogBelly, useIsFrogHungry } from '@/hooks/useFrogHunger';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { useLookReactions } from '@/hooks/useLookReactions';
 import { useRegisterOpenSheet, useSheetStore } from '@/lib/sheetStore';
@@ -19,7 +18,7 @@ import {
 import { AddFriendsSheet } from '@/components/ui/AddFriendsSheet';
 import { useIdleImageWarmup } from '@/lib/imageWarmup';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
-import { FriendRequestsInbox } from '@/components/ui/FriendRequestsInbox';
+import { FriendAlertsSection } from '@/components/ui/FriendRequestsInbox';
 import { FriendDetailModal } from '@/components/ui/FriendDetailModal';
 import { BuddyNudgeSheet } from '@/components/ui/BuddyNudgeSheet';
 import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
@@ -35,18 +34,16 @@ import {
   HEADER_CONTROL_ICON_BUTTON,
 } from '@/components/ui/MobileHeaderActions';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
-import { PondHero } from '@/components/ui/friends/PondHero';
+import { POND_OVERLAY_BOTTOM } from '@/components/ui/friends/PondStage';
+import { PondScene, PondBanner, PondAddFriendButton } from '@/components/ui/friends/PondHero';
+import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FriendRow } from '@/components/ui/friends/FriendRow';
-import { GrowPondCard } from '@/components/ui/friends/GrowPondCard';
 import { CheerEarnHint } from '@/components/ui/friends/CheerButton';
-import { FriendSuggestionsRow } from '@/components/ui/FriendSuggestionsRow';
 import {
   TogetherSection,
   KeepsakeShelf,
   PondSectionHeader,
-  FrogTile,
   POND_PAD,
-  POND_PILL,
   POND_ROW,
   POND_ROW_PRESS,
 } from '@/components/ui/friends/PondSocial';
@@ -57,7 +54,7 @@ import type { Keepsake } from '@/lib/friends/social';
 
 const fetcher = pondFetcher;
 
-const FRIENDS_SHEET_ART = ['/friend-share.webp'] as const;
+const FRIENDS_SHEET_ART = ['/pond/better-together.webp'] as const;
 
 export default function FriendsPage() {
   const router = useRouter();
@@ -71,9 +68,7 @@ export default function FriendsPage() {
   const { indices } = useWardrobeIndices(!!user);
   const { data: inventorySummary } = useInventory(!!user, true);
   const flyBalance = inventorySummary?.wardrobe?.flies;
-  const isFrogHungry = useIsFrogHungry(!!user);
   const roomConcept = useRoomConcept();
-  const belly = useFrogBelly(!!user);
   const pond = usePond(!!user);
   const { tasks, toggleTask } = useTaskData({ includeBacklog: false });
   const completedById = useMemo(() => Object.fromEntries(tasks.map((task) => [task.id, task.completed])), [tasks]);
@@ -106,7 +101,6 @@ export default function FriendsPage() {
   const [addOpen, setAddOpen] = useState(false);
   useIdleImageWarmup(FRIENDS_SHEET_ART);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<FriendSummary | null>(null);
   const [detailTarget, setDetailTarget] = useState<FriendSummary | null>(null);
@@ -116,16 +110,16 @@ export default function FriendsPage() {
   const [roomOpen, setRoomOpen] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [friendSearch, setFriendSearch] = useState('');
+  const [pondOpen, setPondOpen] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const anySheetOpen = useSheetStore((s) => s.count > 0);
   const isAnyPanelOpen =
     anySheetOpen ||
     addOpen ||
     inviteOpen ||
-    inboxOpen ||
     !!removeTarget ||
     !!detailTarget ||
-    !!buddyTarget || buddyInviteOpen || !!keepsakeTarget || roomOpen;
+    !!buddyTarget || buddyInviteOpen || !!keepsakeTarget || roomOpen || pondOpen;
 
   const claimable = friendsData?.claimable ?? 0;
   const gate = friendsData?.gate;
@@ -166,7 +160,7 @@ export default function FriendsPage() {
     }
   }, [claiming, claimable, gate?.open, tz, mutateFriends, flyBalance]);
 
-  const openInbox = React.useCallback(() => setInboxOpen(true), []);
+  const openInbox = React.useCallback(() => setPondOpen(true), []);
   const openFriend = React.useCallback(
     (friend: FriendSummary) => setDetailTarget(friend),
     [],
@@ -239,140 +233,119 @@ export default function FriendsPage() {
     />
   );
 
-  const suggestions = (
-    <FriendSuggestionsRow
-      enabled={!!user}
-      variant="section"
-      title="People you may know"
-    />
-  );
-
   return (
-    <main className="relative min-h-[100dvh] overflow-x-hidden pb-24 md:pb-12">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(440px+env(safe-area-inset-top))] -z-10 bg-[hsl(var(--board-list))] dark:hidden md:top-[640px]"
-      />
-
-      <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-[calc(3rem+env(safe-area-inset-top))] md:px-6 md:pt-32">
-        <MobileMenuCluster position="absolute" />
-        <MobileHeaderActions
-          position="absolute"
-          visibleOnDesktop
-          className="md:top-[calc(env(safe-area-inset-top)+0.75rem)]"
-        >
-          <button
-            type="button"
-            onClick={() => setInviteOpen(true)}
-            aria-label="Invite a friend"
-            className={cn(
-              HEADER_CONTROL_ICON_BUTTON,
-              'touch-manipulation text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-            )}
+    <main className="fixed inset-0 z-0 overflow-hidden">
+      <PondScene
+        indices={indices}
+        paused={isAnyPanelOpen}
+        friends={rows}
+        pinnedKeepsakeId={pond.data?.pinnedKeepsakeId ?? friendsData?.me?.pinnedKeepsakeId}
+        onOpenFriend={openFriend}
+        onInvite={() => setAddOpen(true)}
+      >
+        <div className="absolute inset-x-0 top-0 z-30 mx-auto max-w-4xl px-3 pt-[calc(3rem+env(safe-area-inset-top))] md:px-6">
+          <MobileMenuCluster position="absolute" />
+          <MobileHeaderActions
+            position="absolute"
+            visibleOnDesktop
+            className="md:top-[calc(64px+0.75rem)]"
           >
-            <UserPlus className="h-6 w-6" />
-          </button>
-          <button
-            type="button"
-            onClick={openInbox}
-            aria-label="Friend alerts"
-            className={cn(
-              HEADER_CONTROL_ICON_BUTTON,
-              'relative touch-manipulation text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-            )}
-          >
-            <Bell className="h-6 w-6" />
-            {alertsCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full border-2 border-card bg-rose-500 px-1 text-[10px] font-black text-white">
-                {alertsCount > 9 ? '9+' : alertsCount}
-              </span>
-            )}
-          </button>
-        </MobileHeaderActions>
-        {user && <FlyGainPopup />}
-
-        <PondHero
-          indices={{ ...indices, mood: !roomConcept && isFrogHungry ? 1 : 0 }}
-          paused={isAnyPanelOpen}
-          friends={rows}
-          claimable={claimable}
-          claiming={claiming}
-          gate={gate}
-          hunger={belly.hunger}
-          maxHunger={belly.maxHunger}
-          pinnedKeepsakeId={pond.data?.pinnedKeepsakeId ?? friendsData?.me?.pinnedKeepsakeId}
-          onClaim={handleClaim}
-          onOpenFriend={openFriend}
-          onInvite={() => setInviteOpen(true)}
-        />
-        <div data-fly-sheet className="relative z-20 -mx-3 -mt-9 flex w-[calc(100%+1.5rem)] flex-col gap-7 bg-[hsl(var(--board-list))] dark:bg-background px-3 pt-[52px] md:mx-auto md:bg-transparent md:w-full md:max-w-3xl md:gap-9 md:px-8 md:pt-14">
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
-          {(friendsError || pond.error || claimError || alertsWaiting > 0) && (
-            <div className="-mb-3 flex flex-col gap-2 md:-mb-5">
-              {(friendsError || pond.error || claimError) && (
-                <div role="alert" className={cn('flex items-center justify-between gap-3 py-2 pl-3.5 pr-2', POND_ROW)}>
-                  <p className="text-[13px] font-semibold text-destructive">{claimError || 'Some of your pond could not load.'}</p>
-                  <button type="button" onClick={() => { setClaimError(null); void mutateFriends(); void pond.mutate(); }} className="min-h-11 shrink-0 rounded-xl px-3 text-[13px] font-black text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Try again</button>
-                </div>
+            <button
+              type="button"
+              onClick={openInbox}
+              aria-label={alertsCount > 0 ? 'Your pond, ' + alertsCount + ' waiting' : 'Your pond'}
+              className={cn(
+                HEADER_CONTROL_ICON_BUTTON,
+                'relative touch-manipulation text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
               )}
-              {alertsWaiting > 0 && (
-                <button type="button" onClick={openInbox} className={cn('flex w-full items-center gap-3 py-2 pl-2 pr-2.5 md:pr-3', POND_ROW, POND_ROW_PRESS)}>
-                  {inviter && !pendingCount ? (
-                    <FrogTile indices={inviter.indices} background={inviter.backgroundPreview} size={44} className="rounded-xl" />
-                  ) : (
+            >
+              <Users className="h-6 w-6" />
+              {alertsCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full border-2 border-card bg-rose-500 px-1 text-[10px] font-black text-white">
+                  {alertsCount > 9 ? '9+' : alertsCount}
+                </span>
+              )}
+            </button>
+          </MobileHeaderActions>
+        </div>
+        {user && <FlyGainPopup />}
+        <div
+          data-fly-sheet
+          className={POND_OVERLAY_BOTTOM}
+        >
+          <PondAddFriendButton onPress={() => setAddOpen(true)} />
+          <PondBanner
+            friends={friends}
+            claimable={claimable}
+            claiming={claiming}
+            gate={gate}
+            alertsWaiting={alertsWaiting}
+            alertLabel={alertLabel}
+            inviter={inviter && !pendingCount ? inviter : undefined}
+            error={claimError || (friendsError || pond.error ? 'Some of your pond could not load.' : null)}
+            onClaim={handleClaim}
+            onRetry={() => { setClaimError(null); void mutateFriends(); void pond.mutate(); }}
+            onReview={openInbox}
+            onInvite={() => setInviteOpen(true)}
+            paused={isAnyPanelOpen}
+          />
+        </div>
+      </PondScene>
+
+      <BaseSheet open={pondOpen} onOpenChange={setPondOpen} className="bg-[hsl(var(--board-list))] dark:bg-background sm:max-w-xl" closeAriaLabel="Close your pond">
+        {({ bindScroll, entered }) => (
+          <div className="flex max-h-[86dvh] flex-col">
+            <div className="shrink-0 px-6 pb-3 pt-5 md:px-8">
+              <h2 className="text-[22px] font-black tracking-tight text-foreground">Your pond</h2>
+              <p className="mt-0.5 text-[13px] font-semibold text-muted-foreground">
+                {hasRealFriends ? friends.length + (friends.length === 1 ? ' friend' : ' friends') + ' · their finished tasks send you flies' : 'Friends who finish tasks send you flies'}
+              </p>
+            </div>
+            <div ref={bindScroll} className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto overscroll-contain px-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-2 md:px-6">
+              <FriendAlertsSection active={pondOpen} entered={entered} />
+              <section aria-labelledby="pond-friends">
+                <PondSectionHeader id="pond-friends" title="Friends" count={hasRealFriends ? String(friends.length) : null} />
+                {hasRealFriends ? (
+                  <>
+                    <div className="-mt-1.5 mb-2 pl-3.5 empty:hidden"><CheerEarnHint /></div>
+                    {friends.length > 6 && (
+                      <label className={cn('mb-2 flex min-h-12 items-center gap-2.5 px-3.5 focus-within:ring-2 focus-within:ring-primary/40', POND_ROW)}>
+                        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="sr-only">Find a friend</span>
+                        <input type="search" value={friendSearch} onChange={(event) => setFriendSearch(event.target.value)} placeholder="Find a friend…" autoComplete="off" name="friend-search" className="min-w-0 flex-1 bg-transparent py-2 text-[15px] font-medium text-foreground outline-none placeholder:text-muted-foreground/70" />
+                      </label>
+                    )}
+                    <ul data-hint="friends-list" className="flex flex-col gap-2">
+                      {filteredRows.map((entry) => (
+                        <FriendRow
+                          key={entry.userId}
+                          entry={entry}
+                          buddyInvites={buddyInviteByFriend.get(entry.userId) ?? 0}
+                          onOpen={() => setDetailTarget(entry)}
+                        />
+                      ))}
+                    </ul>
+                    {!filteredRows.length && <p role="status" className="py-6 text-center text-[13px] font-semibold text-muted-foreground">No friends match that name.</p>}
+                  </>
+                ) : (
+                  <button type="button" onClick={() => setAddOpen(true)} className={cn('flex w-full items-center gap-3 py-2 pl-2 pr-2.5', POND_ROW, POND_ROW_PRESS)}>
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/[0.12] text-primary">
                       <UserPlus className="h-5 w-5" strokeWidth={2.5} aria-hidden />
                     </span>
-                  )}
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-bold leading-tight text-foreground md:text-[16px]">{alertLabel}</span>
-                  <span className={cn(POND_PILL, 'bg-primary text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]')}>Review</span>
-                </button>
-              )}
-            </div>
-          )}
-          {hasRealFriends && together}
-          <section aria-labelledby="pond-friends">
-            <PondSectionHeader id="pond-friends" title="Friends" count={hasRealFriends ? String(friends.length) : null} />
-            {hasRealFriends ? (
-              <>
-                <div className="-mt-1.5 mb-2 pl-3.5 empty:hidden"><CheerEarnHint /></div>
-                {friends.length > 6 && (
-                  <label className={cn('mb-2 flex min-h-12 items-center gap-2.5 px-3.5 focus-within:ring-2 focus-within:ring-primary/40', POND_ROW)}>
-                    <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="sr-only">Find a friend</span>
-                    <input type="search" value={friendSearch} onChange={(event) => setFriendSearch(event.target.value)} placeholder="Find a friend…" autoComplete="off" name="friend-search" className="min-w-0 flex-1 bg-transparent py-2 text-[15px] font-medium text-foreground outline-none placeholder:text-muted-foreground/70" />
-                  </label>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-bold leading-tight text-foreground">Add your first friend</span>
+                      <span className="mt-0.5 block truncate text-[12.5px] font-semibold text-muted-foreground">Invite link, friend code or QR</span>
+                    </span>
+                    <span className={POND_PAD}><Plus className="h-5 w-5" strokeWidth={3} aria-hidden /></span>
+                  </button>
                 )}
-                <ul data-hint="friends-list" className="flex flex-col gap-2 md:grid md:grid-cols-2">
-                  {filteredRows.map((entry) => (
-                    <FriendRow
-                      key={entry.userId}
-                      entry={entry}
-                      buddyInvites={buddyInviteByFriend.get(entry.userId) ?? 0}
-                      onOpen={() => setDetailTarget(entry)}
-                    />
-                  ))}
-                </ul>
-                {!filteredRows.length && <p role="status" className="py-6 text-center text-[13px] font-semibold text-muted-foreground">No friends match that name.</p>}
-                <div className="mt-2">
-                  <GrowPondCard onInvite={() => setInviteOpen(true)} enabled={!!user} paused={isAnyPanelOpen} />
-                </div>
-              </>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <GrowPondCard onInvite={() => setInviteOpen(true)} enabled={!!user} paused={isAnyPanelOpen} emphasize />
-                <button type="button" onClick={() => setAddOpen(true)} className={cn('flex w-full items-center gap-3 py-2 pl-3.5 pr-2.5 md:pl-4 md:pr-3', POND_ROW, POND_ROW_PRESS)}>
-                  <span className="min-w-0 flex-1 text-[17px] font-semibold leading-snug text-muted-foreground/80 md:text-[17.5px]">Add by friend code</span>
-                  <span className={POND_PAD}><Plus className="h-5 w-5" strokeWidth={3} aria-hidden /></span>
-                </button>
-              </div>
-            )}
-          </section>
-          {suggestions}
-          {!hasRealFriends && together}
-          {pond.data && <KeepsakeShelf keepsakes={pond.data.keepsakes} pinnedId={pond.data.pinnedKeepsakeId} onSelect={(item) => { pond.clearActionError(); setKeepsakeTarget(item); }} />}
-        </div>
-      </div>
+              </section>
+              {together}
+              {pond.data && <KeepsakeShelf keepsakes={pond.data.keepsakes} pinnedId={pond.data.pinnedKeepsakeId} onSelect={(item) => { pond.clearActionError(); setKeepsakeTarget(item); }} />}
+            </div>
+          </div>
+        )}
+      </BaseSheet>
 
       <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friends} indices={indices} source="friends_pond" />
       <KeepsakeSheet item={keepsakeTarget} onClose={() => setKeepsakeTarget(null)} pinnedId={pond.data?.pinnedKeepsakeId} onPin={pond.pinKeepsake} busy={pond.busy} error={pond.actionError} />
@@ -387,10 +360,6 @@ export default function FriendsPage() {
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
         initialStep="overview"
-      />
-      <FriendRequestsInbox
-        open={inboxOpen}
-        onClose={() => setInboxOpen(false)}
       />
       <FriendDetailModal
         entry={detailTarget}

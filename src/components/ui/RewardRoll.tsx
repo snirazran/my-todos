@@ -12,7 +12,7 @@ import type { Rarity } from '@/lib/skins/catalog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
-import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -329,12 +329,9 @@ function TileArtView({ tile, live }: { tile: RollTile; live?: boolean }) {
   }
   if (tile.art === 'item' && tile.slot && tile.riveIndex !== undefined) {
     return (
-      <FrogSnapshot
-        className="h-[78px] w-[78px] object-contain"
-        indices={{ [tile.slot]: tile.riveIndex }}
-        width={78}
-        height={78}
-      />
+      <span className="relative block h-[78px] w-[78px]">
+        <ItemArt item={{ slot: tile.slot, riveIndex: tile.riveIndex }} />
+      </span>
     );
   }
   return <Sparkles className="h-10 w-10 text-white" />;

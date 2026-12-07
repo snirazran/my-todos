@@ -29,6 +29,7 @@ import type {
 import Fly from './fly';
 import Frog from './frog';
 import { FrogSnapshot } from './FrogSnapshot';
+import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
 import { Icon } from './Icon';
 import { GiftRive } from './gift-box/GiftBox';
 import { ItemCard } from './skins/ItemCard';
@@ -1806,6 +1807,10 @@ export const RewardTile = memo(function RewardTile({
           >
             <GiftRive className="w-full h-full" color={item.riveIndex} paused={false} animation={giftAnimation} />
           </div>
+        </div>
+      ) : item && hasItemArt(item) ? (
+        <div className={cn('absolute z-10', compact ? 'inset-[10%]' : 'inset-[8%]')}>
+          <ItemArt item={item} />
         </div>
       ) : previewIndices && hasHydrated ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center">

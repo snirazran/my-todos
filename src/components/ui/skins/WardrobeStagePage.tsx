@@ -6,7 +6,6 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { WardrobePageContent, type WardrobeSection } from '@/components/ui/skins/WardrobePanel';
 import { useInventory } from '@/hooks/useInventory';
-import { useIsFrogHungry } from '@/hooks/useFrogHunger';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { DEFAULT_BACKGROUND_IMAGES, useBackgrounds } from '@/hooks/useBackgrounds';
 import { useWardrobeTryOn, WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
@@ -46,7 +45,6 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const frogBoxRef = useRef<HTMLDivElement>(null);
   const { data } = useInventory(true);
   const { data: bgData } = useBackgrounds(true);
-  const isFrogHungry = useIsFrogHungry(true);
   const roomConcept = useRoomConcept();
   const room = useRoomMetrics('closet');
   const roomStage = roomConcept && section === 'wardrobe';
@@ -75,12 +73,11 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
 
     return {
       skin: getIndex('skin'),
-      mood: !roomConcept && isFrogHungry ? 1 : 0,
       hat: getIndex('hat'),
       body: getIndex('body'),
       hand_item: getIndex('hand_item'),
     };
-  }, [data?.catalog, data?.wardrobe?.equipped, roomConcept, isFrogHungry]);
+  }, [data?.catalog, data?.wardrobe?.equipped]);
 
   const tryOn = useWardrobeTryOn((s) => s.tryOn);
   const setTryOn = useWardrobeTryOn((s) => s.setTryOn);
