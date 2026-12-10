@@ -10,7 +10,7 @@ import {
   decodeImage,
   type ViewModelInstance,
 } from '@rive-app/react-canvas-lite';
-import { useRoomLook, useRoomNight, useSharedRoomFile } from '@/hooks/useRoom';
+import { useRoomLampOn, useRoomLook, useRoomNight, useSharedRoomFile } from '@/hooks/useRoom';
 import { useRoomSync } from '@/hooks/useFurniture';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import {
@@ -23,10 +23,12 @@ import {
 import {
   ROOM_FROG_CENTER_X,
   ROOM_HEIGHT,
+  ROOM_LAMP_BOX,
   ROOM_WIDTH,
   type RoomMetrics,
 } from '@/lib/room/geometry';
-import { onRoomSway } from '@/lib/room/roomStore';
+import { onRoomSway, setRoomLampOn } from '@/lib/room/roomStore';
+import { hapticSelect } from '@/lib/haptics';
 import { RoomSides } from '@/components/room/RoomPoster';
 import { cn } from '@/lib/utils';
 
@@ -34,6 +36,7 @@ const ARTBOARD = 'Room';
 const STATE_MACHINE = 'Room';
 const VIEW_MODEL = 'Room';
 const NIGHT_PROPERTY = 'night';
+const LAMP_PROPERTY = 'lampOn';
 const SWAY_TRIGGER = 'playIdle';
 const FROG_REFERENCE_PROPERTY = 'showFrogReference';
 const SETTLE_MS = 320;
@@ -70,6 +73,7 @@ export function RoomScene({
   const look = lookOverride ?? storedLook;
   const clockNight = useRoomNight();
   const night = nightOverride ?? clockNight;
+  const lampOn = useRoomLampOn();
   const file = useSharedRoomFile();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -86,6 +90,8 @@ export function RoomScene({
   lookRef.current = look;
   const nightRef = useRef(night);
   nightRef.current = night;
+  const lampRef = useRef(lampOn);
+  lampRef.current = lampOn;
   const activeRef = useRef(active);
   activeRef.current = active;
   const onReadyRef = useRef(onReady);
@@ -221,6 +227,8 @@ export function RoomScene({
         if (frogReference) frogReference.value = false;
         const nightValue = instance.number(NIGHT_PROPERTY);
         if (nightValue) nightValue.value = nightRef.current ? 1 : 0;
+        const lampValue = instance.number(LAMP_PROPERTY);
+        if (lampValue) lampValue.value = lampRef.current ? 1 : 0;
         rive.bindViewModelInstance(instance);
 
         riveRef.current = rive;
@@ -268,6 +276,14 @@ export function RoomScene({
     nightValue.value = night ? 1 : 0;
     burst(SETTLE_MS);
   }, [bound, night, burst]);
+
+  useEffect(() => {
+    if (!bound) return;
+    const lampValue = instanceRef.current?.number(LAMP_PROPERTY);
+    if (!lampValue) return;
+    lampValue.value = lampOn ? 1 : 0;
+    burst(SETTLE_MS);
+  }, [bound, lampOn, burst]);
 
   useEffect(() => {
     if (!bound) return;
@@ -366,5 +382,41 @@ export function RoomScene({
         )}
       />
     </div>
+  );
+}
+
+export function RoomLampButton({
+  metrics,
+  safeTop = false,
+  centerX = ROOM_FROG_CENTER_X,
+  className,
+}: {
+  metrics: RoomMetrics;
+  safeTop?: boolean;
+  centerX?: number;
+  className?: string;
+}) {
+  const night = useRoomNight();
+  const lampOn = useRoomLampOn();
+  if (!night) return null;
+  const { scale } = metrics;
+  const top = metrics.top + ROOM_LAMP_BOX.top * scale;
+  return (
+    <button
+      type="button"
+      aria-label={lampOn ? 'Turn the lamp off' : 'Turn the lamp on'}
+      aria-pressed={lampOn}
+      onClick={() => {
+        hapticSelect();
+        setRoomLampOn(!lampOn);
+      }}
+      className={cn('absolute rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70', className)}
+      style={{
+        top: safeTop ? `calc(env(safe-area-inset-top) + ${top}px)` : top,
+        left: `calc(50% + ${(ROOM_LAMP_BOX.left - centerX) * scale}px)`,
+        width: ROOM_LAMP_BOX.width * scale,
+        height: ROOM_LAMP_BOX.height * scale,
+      }}
+    />
   );
 }

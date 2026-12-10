@@ -81,7 +81,7 @@ import {
   useRoomMetrics,
   useRoomNight,
 } from '@/hooks/useRoom';
-import { RoomScene } from '@/components/room/RoomScene';
+import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
 import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
@@ -846,6 +846,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             style={{ height: room.sheetTop + 40 }}
           />
           {adventure.scene}
+          {!adventure.carriageVisible && <RoomLampButton metrics={room} className="z-40" />}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 bg-[hsl(var(--board-list))] dark:hidden"

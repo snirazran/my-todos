@@ -4188,3 +4188,11 @@ body.dragging {
 .trip-ticket-under {
   background: var(--ticket-under);
 }
+
+[data-room-frog] {
+  transition: filter 0.35s ease-out;
+}
+
+[data-room-dark] [data-room-frog] {
+  filter: brightness(0.62) saturate(0.8) hue-rotate(8deg);
+}

@@ -23,6 +23,7 @@ export type UserRoom = {
   look?: RoomLook;
   history?: Record<string, string>;
   reroll?: DealReroll | null;
+  lampOn?: boolean;
 };
 
 const CACHE_TTL_MS = 5 * 60_000;
@@ -168,6 +169,7 @@ export function buildRoomState({
     owned: Array.from(owned),
     counts,
     look,
+    lampOn: room?.lampOn !== false,
     specialFamilies: shelf.free,
     plusFamilies: shelf.plus,
     shelf,

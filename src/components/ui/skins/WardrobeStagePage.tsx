@@ -209,7 +209,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
               className="top-[59%]"
             />
           )}
-          <div data-fly-hero-frog>
+          <div data-fly-hero-frog data-room-frog>
             <div className={purchaseBurst ? 'purchase-hop' : undefined}>
               <Frog
                 ref={frogRef}

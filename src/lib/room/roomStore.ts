@@ -7,6 +7,7 @@ import {
 import { ROOM_NIGHT_END_HOUR, ROOM_NIGHT_START_HOUR } from '@/lib/room/concept';
 
 const LOOK_KEY = 'frogress.roomLook';
+const LAMP_KEY = 'frogress.roomLampOn';
 const SWAY_EVENT = 'frogress:room-sway';
 const NIGHT_START_HOUR = ROOM_NIGHT_START_HOUR;
 const NIGHT_END_HOUR = ROOM_NIGHT_END_HOUR;
@@ -15,12 +16,14 @@ type RoomStore = {
   look: RoomLook;
   hydrated: boolean;
   homeRoom: boolean;
+  lampOn: boolean;
 };
 
 export const useRoomStore = create<RoomStore>(() => ({
   look: DEFAULT_ROOM_LOOK,
   hydrated: false,
   homeRoom: false,
+  lampOn: true,
 }));
 
 export function hydrateRoomLook() {
@@ -32,7 +35,40 @@ export function hydrateRoomLook() {
   } catch {
     look = DEFAULT_ROOM_LOOK;
   }
-  useRoomStore.setState({ look, hydrated: true });
+  let lampOn = true;
+  try {
+    lampOn = window.localStorage.getItem(LAMP_KEY) !== '0';
+  } catch {
+    lampOn = true;
+  }
+  useRoomStore.setState({ look, lampOn, hydrated: true });
+}
+
+let lastSyncedLamp: boolean | null = null;
+
+function storeLamp(on: boolean) {
+  useRoomStore.setState({ lampOn: on });
+  try {
+    window.localStorage.setItem(LAMP_KEY, on ? '1' : '0');
+  } catch {
+    return;
+  }
+}
+
+export function syncRoomLamp(on: boolean) {
+  if (lastSyncedLamp === on) return;
+  lastSyncedLamp = on;
+  storeLamp(on);
+}
+
+export function setRoomLampOn(on: boolean) {
+  lastSyncedLamp = on;
+  storeLamp(on);
+  void fetch('/api/room', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lampOn: on }),
+  }).catch(() => undefined);
 }
 
 export function setRoomLook(look: RoomLook) {

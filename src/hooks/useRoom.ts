@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { RiveFile } from '@rive-app/react-canvas-lite';
 import { getRoomFile, preloadRoomFile } from '@/lib/riveLoader';
 import { roomMetrics, type RoomPlacement } from '@/lib/room/geometry';
-import { ROOM_NIGHT_ATTRIBUTE } from '@/lib/room/concept';
+import { ROOM_DARK_ATTRIBUTE, ROOM_NIGHT_ATTRIBUTE } from '@/lib/room/concept';
 import {
   hydrateRoomLook,
   isRoomNight,
@@ -42,8 +42,17 @@ export function useRoomLook() {
   return look;
 }
 
+export function useRoomLampOn() {
+  const lampOn = useRoomStore((s) => s.lampOn);
+  useEffect(() => {
+    hydrateRoomLook();
+  }, []);
+  return lampOn;
+}
+
 export function useRoomNight() {
   const [night, setNight] = useState(false);
+  const lampOn = useRoomStore((s) => s.lampOn);
 
   useIsomorphicLayoutEffect(() => {
     setNight(isRoomNight());
@@ -61,7 +70,8 @@ export function useRoomNight() {
 
   useEffect(() => {
     document.documentElement.toggleAttribute(ROOM_NIGHT_ATTRIBUTE, night);
-  }, [night]);
+    document.documentElement.toggleAttribute(ROOM_DARK_ATTRIBUTE, night && !lampOn);
+  }, [night, lampOn]);
 
   return night;
 }

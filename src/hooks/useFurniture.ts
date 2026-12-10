@@ -7,7 +7,7 @@ import {
   type FurnitureInventory,
   type FurnitureItem,
 } from '@/lib/room/furniture';
-import { setRoomLook, useRoomStore } from '@/lib/room/roomStore';
+import { setRoomLook, syncRoomLamp, useRoomStore } from '@/lib/room/roomStore';
 import { patchInventoryFlies } from '@/hooks/useInventory';
 import { useUIStore } from '@/lib/uiStore';
 import {
@@ -22,6 +22,7 @@ export type RoomStateResponse = {
   owned: string[];
   counts: FurnitureInventory;
   look: RoomLook;
+  lampOn?: boolean;
   specialFamilies: string[];
   plusFamilies: string[];
   endsAt: string;
@@ -75,6 +76,10 @@ export function useRoomSync() {
     if (serialized === lastSyncedLook) return;
     lastSyncedLook = serialized;
     setRoomLook(data.look);
+  }, [data]);
+  useEffect(() => {
+    if (!data || data.guest || typeof data.lampOn !== 'boolean') return;
+    syncRoomLamp(data.lampOn);
   }, [data]);
 }
 
