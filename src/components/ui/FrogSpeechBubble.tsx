@@ -222,12 +222,13 @@ export function FrogSpeechBubble({
                   })}
                 </p>
               </div>
-              <span className={side ? 'relative -mr-px block h-[30px] w-3' : 'contents'}>
+              <span className={side ? 'relative -mr-[7px] block h-[26px] w-[14px] shrink-0' : 'contents'}>
                 <svg
                   aria-hidden
-                  width="30"
-                  height="12"
+                  width={side ? 26 : 30}
+                  height={side ? 14 : 12}
                   viewBox="0 0 30 12"
+                  preserveAspectRatio={side ? 'none' : undefined}
                   className={
                     side
                       ? 'absolute left-1/2 top-1/2 block -translate-x-1/2 -translate-y-1/2 rotate-90 fill-card'

@@ -219,45 +219,6 @@ html.dark {
     0 0 0 5px hsl(var(--primary) / 0.22),
     0 0 22px 6px hsl(var(--primary) / 0.3);
 }
-/* Planner tour target: a soft state layer instead of an outline. The inset
-   shadow tints the whole surface and paints below the row's own content, so
-   the text stays crisp and the card never gains a second border. */
-.tour-target {
-  border-color: hsl(var(--primary) / 0.45) !important;
-  animation: tour-target-breathe 2.8s ease-in-out infinite;
-}
-@keyframes tour-target-breathe {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 0 999px hsl(var(--primary) / 0.06),
-      0 4px 14px -8px hsl(var(--primary) / 0.5);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 0 999px hsl(var(--primary) / 0.13),
-      0 8px 20px -8px hsl(var(--primary) / 0.65);
-  }
-}
-.dark .tour-target {
-  border-color: hsl(var(--primary) / 0.6) !important;
-  animation-name: tour-target-breathe-dark;
-}
-@keyframes tour-target-breathe-dark {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 0 999px hsl(var(--primary) / 0.1),
-      0 0 0 1px hsl(var(--primary) / 0.25),
-      0 6px 22px -10px hsl(var(--primary) / 0.75);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 0 999px hsl(var(--primary) / 0.2),
-      0 0 0 1px hsl(var(--primary) / 0.45),
-      0 10px 30px -10px hsl(var(--primary) / 0.95);
-  }
-}
 @keyframes fly-bob {
   0%,
   100% {
@@ -1374,6 +1335,13 @@ body.dragging {
   --leap-divider: rgba(22, 53, 26, 0.09);
   --leap-tick: #16351a;
   --leap-chip: rgba(22, 53, 26, 0.06);
+}
+
+.leap-stage .leap-on-pond {
+  --leap-ink: #ffffff;
+  --leap-ink-muted: rgba(255, 255, 255, 0.86);
+  --leap-chip: rgba(255, 255, 255, 0.16);
+  text-shadow: 0 1px 2px rgba(4, 30, 36, 0.35);
 }
 
 .dark .leap-stage {
@@ -3953,6 +3921,81 @@ body.dragging {
 
 .leap-pond-bob {
   animation: leap-pond-bob 4.8s ease-in-out infinite;
+}
+
+.leap-pad-ripple {
+  animation: leap-pad-ripple 3.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite both;
+}
+
+@keyframes leap-pad-ripple {
+  0% {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+.leap-pad-shadow {
+  animation: leap-pad-shadow 4.8s ease-in-out infinite;
+}
+
+@keyframes leap-pad-shadow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leap-pad-ripple,
+  .leap-pad-shadow {
+    animation: none;
+  }
+  .leap-pad-ripple {
+    opacity: 0;
+  }
+}
+
+.leap-lock-nudge {
+  transform-origin: 50% 20%;
+  animation: leap-lock-nudge 3.4s ease-in-out 0.8s infinite;
+}
+
+@keyframes leap-lock-nudge {
+  0%,
+  76%,
+  100% {
+    transform: rotate(0deg);
+  }
+  80% {
+    transform: rotate(-14deg);
+  }
+  85% {
+    transform: rotate(12deg);
+  }
+  90% {
+    transform: rotate(-7deg);
+  }
+  95% {
+    transform: rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leap-lock-nudge {
+    animation: none;
+  }
 }
 
 @keyframes leap-pond-bob {

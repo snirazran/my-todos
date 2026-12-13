@@ -406,21 +406,21 @@ export async function GET(req: NextRequest) {
     let nextStep = {
       title: 'Pick one task that matters most',
       body: 'Put it first tomorrow. A clear first win makes the rest of the list feel lighter.',
-      href: `/planner?date=${shiftDay(today, 1)}`,
+      href: '/',
       action: 'Plan tomorrow',
     };
     if (loadPattern.heavierDays >= 2 && loadGap >= 10) {
       nextStep = {
         title: `Aim for ${Math.max(1, typicalLoad)} key tasks`,
         body: 'That is the load where your history shows the best follow-through. Extra tasks can stay saved for later.',
-        href: '/planner',
+        href: '/',
         action: 'Lighten my plan',
       };
     } else if (hardestDay && bestDay && bestDay.rate - hardestDay.rate >= 15) {
       nextStep = {
         title: `Make ${hardestDay.name} a little easier`,
         body: `Move one flexible task to ${bestDay.name}, your most reliable day.`,
-        href: '/planner',
+        href: '/',
         action: 'Adjust my week',
       };
     } else if (focusPattern.focusedDays >= 2 && focusGap >= 10) {

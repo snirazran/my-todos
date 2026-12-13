@@ -6,15 +6,19 @@ import { useTheme } from 'next-themes';
 import { Play } from 'lucide-react';
 import TaskCard from '@/components/board/TaskCard';
 import type { Task } from '@/components/board/helpers';
-import { LeapLeagueCard } from '@/components/leap/LeapLeagueCard';
+import { LeapLeaguePage } from '@/components/leap/LeapLeagueCard';
 import { LeapDayContent, LeapDaySheet } from '@/components/leap/LeapDaySheet';
 import { LeapJoinContent, LeapJoinSheet } from '@/components/leap/LeapJoinSheet';
 import { LeapLandedContent, LeapLandedSheet } from '@/components/leap/LeapLandedSheet';
+import { LeapPlusGiftContent, LeapPlusGiftSheet } from '@/components/leap/LeapPlusGiftSheet';
+import type { LeapPlusPitchKind } from '@/components/leap/leapPlusPitch';
 import { LeapSandboxContext } from '@/components/leap/useLeapClaim';
+import { enqueueQuestRewardReveal, useQuestRevealActive } from '@/components/ui/questRewardReveal';
 import {
   LEAP_LAB_JOINS,
   LEAP_LAB_RESULTS,
   LEAP_LAB_SCENARIOS,
+  sampleLeapBoard,
 } from '@/lib/leap/labScenarios';
 import { leapViewKey } from '@/lib/leap/viewKey';
 import type { LeapView, LeapWeekResult } from '@/lib/leap/types';
@@ -23,7 +27,13 @@ import { cn } from '@/lib/utils';
 type MomentPick =
   | { kind: 'join'; index: number }
   | { kind: 'landed'; index: number }
-  | { kind: 'result'; index: number };
+  | { kind: 'result'; index: number }
+  | { kind: 'plus'; index: number };
+
+const PLUS_MOMENTS: Array<{ label: string; kind: LeapPlusPitchKind }> = [
+  { label: 'Right after the free gift opens', kind: 'opened' },
+  { label: 'Monday, after moving up', kind: 'promoted' },
+];
 
 const LANDED_MOMENTS = [
   { label: 'Free player', id: 'chest-ready' },
@@ -100,7 +110,7 @@ function ScenarioData({ view, children }: { view: LeapView; children: ReactNode 
     <SWRConfig
       value={{
         provider: () => new Map(),
-        fallback: { [leapViewKey()]: view },
+        fallback: { [leapViewKey()]: view, '/api/leap/board': { board: sampleLeapBoard(view) } },
         revalidateOnMount: false,
         revalidateIfStale: false,
         revalidateOnFocus: false,
@@ -117,6 +127,7 @@ export function AdminLeapLab() {
   const [result, setResult] = useState<LeapWeekResult | null>(null);
   const [joinIndex, setJoinIndex] = useState<number | null>(null);
   const [landedIndex, setLandedIndex] = useState<number | null>(null);
+  const [plusIndex, setPlusIndex] = useState<number | null>(null);
   const [pick, setPick] = useState<MomentPick>({ kind: 'join', index: 0 });
   const [pickKey, setPickKey] = useState(0);
 
@@ -152,6 +163,29 @@ export function AdminLeapLab() {
     (moment) => scenarios.find((entry) => entry.id === moment.id)?.view,
   );
   const openLanded = landedIndex === null ? null : landedViews[landedIndex];
+  const plusView = landedViews[0] ? { ...landedViews[0], isPremium: false } : undefined;
+  const [flow, setFlow] = useState<'landed' | 'reveal' | 'plus' | null>(null);
+  const revealActive = useQuestRevealActive();
+  const [revealSeen, setRevealSeen] = useState(false);
+  const flowFlies = plusView?.week.chest.rewards.find((reward) => reward.type === 'FLIES');
+  const flowOpenedView = plusView
+    ? { ...plusView, week: { ...plusView.week, chest: { ...plusView.week.chest, claimed: true } } }
+    : undefined;
+
+  useEffect(() => {
+    if (flow !== 'reveal') return;
+    if (revealActive) {
+      setRevealSeen(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setFlow('plus'), revealSeen ? 700 : 2600);
+    return () => window.clearTimeout(timer);
+  }, [flow, revealActive, revealSeen]);
+
+  const startFlow = () => {
+    setRevealSeen(false);
+    setFlow('landed');
+  };
   const choose = (next: MomentPick) => {
     setPick(next);
     setPickKey((key) => key + 1);
@@ -159,6 +193,7 @@ export function AdminLeapLab() {
   const playPick = () => {
     if (pick.kind === 'join') setJoinIndex(pick.index);
     else if (pick.kind === 'landed') setLandedIndex(pick.index);
+    else if (pick.kind === 'plus') setPlusIndex(pick.index);
     else setResult(LEAP_LAB_RESULTS[pick.index]?.result ?? null);
   };
   const moments: Array<{ label: string; value: MomentPick }> = [
@@ -173,6 +208,10 @@ export function AdminLeapLab() {
     ...LEAP_LAB_RESULTS.map((entry, index) => ({
       label: `Results: ${entry.label}`,
       value: { kind: 'result' as const, index },
+    })),
+    ...PLUS_MOMENTS.map((entry, index) => ({
+      label: `Plus gift: ${entry.label}`,
+      value: { kind: 'plus' as const, index },
     })),
   ];
   const samePick = (a: MomentPick, b: MomentPick) => JSON.stringify(a) === JSON.stringify(b);
@@ -195,6 +234,11 @@ export function AdminLeapLab() {
     if (landedView) {
       return (
         <LeapLandedContent key={key} view={landedView} active quiet wide={wide} onChoice={() => {}} />
+      );
+    }
+    if (pick.kind === 'plus' && plusView && PLUS_MOMENTS[pick.index]) {
+      return (
+        <LeapPlusGiftContent key={key} view={plusView} kind={PLUS_MOMENTS[pick.index].kind} active quiet wide={wide} />
       );
     }
     if (pick.kind === 'result' && LEAP_LAB_RESULTS[pick.index]) {
@@ -243,11 +287,11 @@ export function AdminLeapLab() {
         </div>
       </div>
 
-      <Section title="Quests page card" note="The Leap card under Today's quests.">
+      <Section title="Leap page" note="The Leap tab in every state.">
         {scenarios.map((entry) => (
           <Frame key={entry.id} label={entry.label}>
             <ScenarioData view={entry.view}>
-              <LeapLeagueCard />
+              <LeapLeaguePage />
             </ScenarioData>
           </Frame>
         ))}
@@ -276,8 +320,7 @@ export function AdminLeapLab() {
         <div>
           <h2 className="text-[18px] font-black text-foreground">Full-screen moments</h2>
           <p className="text-[13px] font-semibold text-muted-foreground">
-            Joining the league (once, first habit), hitting the weekly goal (the chest), and the Monday results (once a week). Play opens the real
-            full-screen version.
+            Joining the league (once, first habit), hitting the weekly goal (the chest), the Monday results (once a week), and the Plus gift (at most once every 7 days, never for Plus members). Play opens the real full-screen version.
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-6">
@@ -306,6 +349,18 @@ export function AdminLeapLab() {
               <Play className="h-3 w-3 fill-current" />
               Play full screen
             </button>
+            <button
+              type="button"
+              onClick={startFlow}
+              disabled={!plusView}
+              className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#7a5410] px-3.5 py-2 text-[12.5px] font-black text-[#ffe9a8] disabled:opacity-40"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              Play the free player flow
+            </button>
+            <p className="max-w-[300px] text-[11.5px] font-semibold leading-snug text-muted-foreground">
+              Goal hit → open the gift → reward reveal (flies only, so no real gift box is opened) → the Plus gift screen.
+            </p>
           </div>
         </div>
         <p className="pt-2 text-[12px] font-black uppercase tracking-[0.06em] text-muted-foreground">
@@ -327,6 +382,39 @@ export function AdminLeapLab() {
 
       {openLanded && (
         <LeapLandedSheet view={openLanded} open={!!openLanded} onChoice={() => setLandedIndex(null)} />
+      )}
+
+      {plusIndex !== null && plusView && PLUS_MOMENTS[plusIndex] && (
+        <LeapPlusGiftSheet
+          view={plusView}
+          kind={PLUS_MOMENTS[plusIndex].kind}
+          open
+          onClose={() => setPlusIndex(null)}
+        />
+      )}
+
+      {flow === 'landed' && plusView && (
+        <LeapLandedSheet
+          view={plusView}
+          open
+          onChoice={(choice) => {
+            if (choice !== 'open') {
+              setFlow(null);
+              return;
+            }
+            setFlow('reveal');
+            window.setTimeout(() => {
+              enqueueQuestRewardReveal(
+                { fliesGranted: Math.max(1, flowFlies?.amount ?? 25) },
+                { catalog: {}, isPremium: false },
+              );
+            }, 350);
+          }}
+        />
+      )}
+
+      {flow === 'plus' && flowOpenedView && (
+        <LeapPlusGiftSheet view={flowOpenedView} kind="opened" open onClose={() => setFlow(null)} />
       )}
 
       {result && (

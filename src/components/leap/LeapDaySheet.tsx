@@ -21,31 +21,29 @@ function copyFor(result: LeapWeekResult, view: LeapView | undefined) {
   const upNext = view?.leagues[result.leagueAfter + 1]?.label;
   if (result.firstWeek && result.outcome === 'stay' && result.leagueAfter === 0) {
     return {
-      title: 'Your first week is done',
-      body: upNext
-        ? `Hit your weekly goal to open your gift and reach the ${upNext} League.`
-        : 'Hit your weekly goal to open your gift.',
+      title: 'First week done!',
+      body: upNext ? `Hit your goal to reach ${upNext}.` : 'Hit your goal to win your gift.',
     };
   }
   switch (result.outcome) {
     case 'up':
       return {
-        title: `You advanced to the ${after} League!`,
-        body: upNext ? 'A better gift waits here every week.' : 'The best gift in the pond is yours to win.',
+        title: `Up to ${after}!`,
+        body: upNext ? 'Better gifts every week.' : 'The best gifts in the pond.',
       };
     case 'top':
-      return { title: 'You stayed on top!', body: `The ${after} League is still yours.` };
+      return { title: 'Still on top!', body: `${after} is still yours.` };
     case 'covered':
-      return { title: 'A Lily Pad saved you', body: `You stay in the ${after} League.` };
+      return { title: 'A Lily Pad saved you', body: `You keep ${after}.` };
     case 'down':
       return {
-        title: `You were demoted to the ${after} League`,
-        body: `Hit your weekly goal to climb back to ${before}.`,
+        title: `Down to ${after}`,
+        body: `Hit your goal to climb back to ${before}.`,
       };
     default:
       return {
-        title: `You stayed in the ${after} League`,
-        body: 'Hit your weekly goal this week to open your gift and move up.',
+        title: `Still in ${after}`,
+        body: 'Hit your goal to move up.',
       };
   }
 }

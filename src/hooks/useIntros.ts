@@ -6,7 +6,6 @@ export type IntroKey =
   | 'bellyFull'
   | 'frogodoro'
   | 'savedTask'
-  | 'plannerTour'
   | 'quickAddNl'
   | 'quickAddTagEdit'
   | 'firstRun'

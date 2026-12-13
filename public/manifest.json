@@ -35,12 +35,6 @@
       "description": "Everything you planned for today"
     },
     {
-      "name": "Planner",
-      "short_name": "Planner",
-      "url": "/planner",
-      "description": "Plan your week and month"
-    },
-    {
       "name": "Quests",
       "short_name": "Quests",
       "url": "/quests",

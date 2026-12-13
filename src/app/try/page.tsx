@@ -805,7 +805,7 @@ export default function TryPage() {
                         Frogress
                       </p>
                       <p className="mt-1.5 text-[13px] font-bold leading-tight text-muted-foreground">
-                        To-do list and planner
+                        To-do list and focus timer
                       </p>
                       <p className="mt-0.5 text-[13px] font-bold leading-tight text-primary">
                         Free on iPhone and Android

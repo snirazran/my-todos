@@ -7,7 +7,6 @@ const INTRO_KEYS = new Set([
   'bellyFull',
   'frogodoro',
   'savedTask',
-  'plannerTour',
   'quickAddNl',
   'quickAddTagEdit',
   'firstRun',

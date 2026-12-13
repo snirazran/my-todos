@@ -27,14 +27,6 @@ const NUDGES = {
     minVisits: 2,
     blocking: true,
   },
-  planner_calendar: {
-    maxImpressions: Number.POSITIVE_INFINITY,
-    cooldownHours: 24 * 7,
-    suppressAfterDismissals: Number.POSITIVE_INFINITY,
-    minVisits: 2,
-    blocking: true,
-    flatCooldown: true,
-  },
   guest_save: {
     maxImpressions: 3,
     cooldownHours: 48,

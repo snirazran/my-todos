@@ -8,7 +8,6 @@ import {
   type PanInfo,
 } from 'framer-motion';
 import { ChevronLeft, ChevronRight, CalendarCheck, X } from 'lucide-react';
-import { isPlannerTourLocked } from '@/lib/tour/plannerTour';
 import { useUIStore } from '@/lib/uiStore';
 import { ymd, parseYmd, todayYmd, cmpYmd } from './helpers';
 
@@ -61,12 +60,6 @@ export default function MonthCalendar({
   const reduceMotion = useReducedMotion();
   const [viewMonth, setViewMonth] = useState(() => selectedDate.slice(0, 7));
   const [direction, setDirection] = useState(0);
-  const [tourReserve, setTourReserve] = useState('0px');
-
-  useEffect(() => {
-    if (open) setTourReserve(isPlannerTourLocked() ? '288px' : '0px');
-  }, [open]);
-
   useEffect(() => {
     if (open) {
       setDirection(0);
@@ -204,11 +197,10 @@ export default function MonthCalendar({
               data-hint="month-calendar"
               role="dialog"
               aria-label="Pick a date"
-              style={{ ['--cal-reserve' as string]: tourReserve }}
               className={`mx-auto w-[min(96vw,520px)] ${
                 belowHeader
-                  ? 'max-h-[calc(100dvh-9.5rem-env(safe-area-inset-top)-var(--cal-reserve,0px))] md:max-h-[calc(100dvh-176px-var(--cal-reserve,0px))]'
-                  : 'max-h-[calc(100dvh-9rem-var(--cal-reserve,0px))]'
+                  ? 'max-h-[calc(100dvh-9.5rem-env(safe-area-inset-top))] md:max-h-[calc(100dvh-176px)]'
+                  : 'max-h-[calc(100dvh-9rem)]'
               } overflow-y-auto overscroll-contain rounded-[24px] border border-border/60 bg-card p-3.5 text-foreground shadow-[0_18px_44px_-14px_rgba(15,23,42,0.4)] pointer-events-auto md:p-4`}
               onClick={(e) => e.stopPropagation()}
             >

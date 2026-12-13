@@ -184,7 +184,6 @@ export function leapHint(view: LeapView): string {
   return `Every repeating task you finish counts. ${goal}${keep}`;
 }
 
-const moreHabits = (count: number) => `${count} more habit${count === 1 ? '' : 's'}`;
 
 export function joinFrogLine(view: LeapView): string {
   const { week } = view;
@@ -200,19 +199,17 @@ export function resultFrogLine(result: LeapWeekResult): string {
   switch (result.outcome) {
     case 'up':
       return result.firstWeek
-        ? "Week one and we already moved up. I'm telling every frog in the pond."
-        : `${habitsWord(result.hops)} last week! I hopped so hard my legs hurt.`;
+        ? 'Week one and we moved up!'
+        : 'My legs hurt. Worth it!';
     case 'top':
-      return 'Top of the pond again. I could get used to this.';
+      return 'I could get used to this.';
     case 'covered':
-      return 'Phew! A Lily Pad saved us. Same league, fresh week.';
+      return 'Phew! That was close.';
     case 'down':
-      return 'We slipped a lily. Happens to the best frogs. We hop back this week.';
+      return "We'll hop back!";
     default:
-      if (result.firstWeek) return 'Week one, done! This week we aim higher.';
-      if (short > 0 && result.hops > 0) {
-        return `${moreHabits(short)} would have moved us up. This week, maybe?`;
-      }
-      return "Same lily, fresh week. Let's leap this time.";
+      if (result.firstWeek) return 'This week we aim higher!';
+      if (short > 0 && result.hops > 0) return 'So close! This week?';
+      return 'Fresh week, fresh hops!';
   }
 }

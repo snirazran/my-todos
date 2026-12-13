@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const alt =
-  'Frogress — finish a task, feed a frog. A to-do list, weekly planner and focus timer with a pet frog.';
+  'Frogress — finish a task, feed a frog. A to-do list and focus timer with a pet frog.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 const HEADLINE = 'Finish a task. Feed a frog.';
 const SUBLINE =
-  'A to-do list, weekly planner and focus timer — with a pet frog that eats everything you finish.';
+  'A to-do list and focus timer — with a pet frog that eats everything you finish.';
 const WORDMARK = 'FROGRESS';
 const PILLS = ['Web', 'iOS & Android', 'Free to start'];
 

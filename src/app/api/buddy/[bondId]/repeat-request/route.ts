@@ -57,7 +57,7 @@ export async function POST(
       sendBuddyPush(partnerId, {
         title: `${name} wants to tweak your shared task`,
         body: 'Have a look. Nothing changes until you approve it.',
-        path: '/planner',
+        path: '/',
         type: 'buddy_repeat_request',
       }),
     );

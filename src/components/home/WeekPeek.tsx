@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { Check } from 'lucide-react';
 import {
@@ -13,7 +12,6 @@ import {
   type Task,
 } from '@/components/board/helpers';
 import Fly from '@/components/ui/fly';
-import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import {
   HOME_CARD_SURFACE,
@@ -32,25 +30,12 @@ import {
   useDayDrag,
   useDayDragValue,
 } from '@/components/home/DayDrag';
-import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { hapticSelect } from '@/lib/haptics';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { cn } from '@/lib/utils';
 
 const PAST_BLOCKS = 6;
 const FUTURE_BLOCKS = 12;
-
-export type PlannerEntrySource =
-  | 'tab'
-  | 'week_strip'
-  | 'strip_end'
-  | 'day_peek'
-  | 'tomorrow_card'
-  | 'day_cleared';
-
-export function trackPlannerEntry(source: PlannerEntrySource) {
-  trackAnalyticsEvent('planner_entry_tapped', { source });
-}
 
 function useBlock(today: string, block: number, enabled: boolean) {
   const { data } = useSWR<RangeResponse>(
@@ -229,7 +214,7 @@ const TILE_BASE =
   'relative flex h-[54px] shrink-0 snap-center flex-col items-center justify-center gap-[6px] rounded-[15px] outline-none transition-[transform,box-shadow,background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--board-list))] active:translate-y-[2px]';
 const TILE_RAISED =
   'bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_3px_0_0_rgba(15,23,42,0.08)] active:shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_1px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_3px_0_0_rgba(0,0,0,0.4)] dark:active:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_1px_0_0_rgba(0,0,0,0.4)]';
-const TILE_WIDTH = { width: 'calc((100% - 7 * 6px) / 7.5)' };
+const TILE_WIDTH = { width: 'max(48px, calc((100% - 7 * 6px) / 7.5))' };
 const SELECTED_INK = 'color 160ms ease-out 110ms';
 
 export function HomeWeekStrip({
@@ -245,7 +230,6 @@ export function HomeWeekStrip({
   todayOpenCount: number;
   className?: string;
 }) {
-  const router = useRouter();
   const today = todayYmd();
   useRangeRefresh(enabled);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -374,26 +358,6 @@ export function HomeWeekStrip({
 
   if (!enabled) return null;
 
-  const openPlannerAt = (date: string) => {
-    hapticSelect();
-    trackPlannerEntry('strip_end');
-    router.push(`/planner?date=${date}`);
-  };
-
-  const endTile = (date: string, side: 'start' | 'end') => (
-    <button
-      key={`end-${side}`}
-      type="button"
-      onClick={() => openPlannerAt(date)}
-      aria-label="Open the Planner for more days"
-      className={cn(TILE_BASE, TILE_RAISED, 'gap-1 text-primary')}
-      style={TILE_WIDTH}
-    >
-      <Icon name="date" className="h-6 w-6" />
-      <span className="text-[10px] font-black uppercase leading-none tracking-[0.06em]">More</span>
-    </button>
-  );
-
   return (
     <div className={cn('relative w-full', className)}>
       {seenPast.map((b) => (
@@ -440,7 +404,6 @@ export function HomeWeekStrip({
           aria-hidden
           className="pointer-events-none absolute left-0 top-2 z-[1] h-[54px] rounded-[15px] bg-primary shadow-[0_3px_0_0_#34631f] dark:shadow-[0_3px_0_0_#1f3d18]"
         />
-        {endTile(addDays(first, -1), 'start')}
         {dates.map((d) => {
           const block = blockOf(today, d);
           const isToday = d === today;
@@ -468,7 +431,9 @@ export function HomeWeekStrip({
                 isSelected
                   ? 'z-[2] text-primary-foreground active:translate-y-0'
                   : isPast
-                    ? 'text-muted-foreground/70 active:bg-foreground/[0.04] [@media(hover:hover)]:hover:bg-foreground/[0.03]'
+                    ? allDone
+                      ? 'bg-primary/[0.12] text-primary active:bg-primary/20 dark:bg-primary/20 [@media(hover:hover)]:hover:bg-primary/[0.16]'
+                      : 'text-muted-foreground/70 active:bg-foreground/[0.04] [@media(hover:hover)]:hover:bg-foreground/[0.03]'
                     : cn(TILE_RAISED, isToday ? 'text-primary' : 'text-foreground'),
                 dragging && isPast && 'opacity-40',
                 dragHover === d &&
@@ -484,7 +449,9 @@ export function HomeWeekStrip({
                     : isToday
                       ? 'text-primary'
                       : isPast
-                        ? 'text-muted-foreground/60'
+                        ? allDone
+                          ? 'text-primary/75'
+                          : 'text-muted-foreground/60'
                         : 'text-muted-foreground',
                 )}
               >
@@ -495,21 +462,9 @@ export function HomeWeekStrip({
               <span className="text-[18px] font-extrabold leading-none tabular-nums">
                 {parseYmd(d).getDate()}
               </span>
-              {allDone && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    'absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full shadow-[0_0_0_2px_hsl(var(--board-list))] dark:shadow-[0_0_0_2px_hsl(var(--background))]',
-                    isSelected ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground',
-                  )}
-                >
-                  <Check className="h-2.5 w-2.5" strokeWidth={4} />
-                </span>
-              )}
             </button>
           );
         })}
-        {endTile(addDays(last, 1), 'end')}
       </div>
     </div>
   );

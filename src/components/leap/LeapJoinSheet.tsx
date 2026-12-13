@@ -44,14 +44,14 @@ function useJoinStage(
     eyebrow: 'Weekly Leap',
     title: 'Welcome to Weekly Leap!',
     body: nextLeagueName(view)
-      ? 'Finish repeating goals to earn gifts and move up.'
-      : 'Finish repeating goals to earn weekly gifts.',
+      ? 'Finish habits to win gifts and move up.'
+      : 'Finish habits to win weekly gifts.',
     frogLine: '',
     greenBackground: true,
     celebrate: true,
     panel: null,
     prize: gift ? (
-      <div className="mt-6 flex w-full items-center gap-3 rounded-2xl bg-[#486a43] px-4 py-2 text-white dark:bg-black/20" aria-label="Your welcome prize is ready to open">
+      <div className="mt-6 flex w-full items-center gap-3 rounded-2xl bg-[rgba(6,44,56,0.34)] px-4 py-2 text-white ring-1 ring-white/20 backdrop-blur-[3px]" aria-label="Your welcome prize is ready to open">
         <span aria-hidden="true" className="grid h-20 w-20 shrink-0 place-items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/gift1.webp" alt="" className="h-full w-full object-contain" />

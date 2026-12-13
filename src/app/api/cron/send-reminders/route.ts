@@ -251,7 +251,7 @@ async function leapMessage(
       const line = leapResultMessage(speaker, result.outcome, league(result.leagueAfter));
       const message: PushMessage = {
         ...line,
-        data: { type: 'leap_day', path: '/quests#leap' },
+        data: { type: 'leap_day', path: '/leap' },
       };
       const claimed = await UserModel.updateOne(
         { _id: userId, 'quests.leap.resultPushed': { $ne: result.weekKey } },

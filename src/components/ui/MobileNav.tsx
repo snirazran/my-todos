@@ -14,7 +14,8 @@ import { hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { useSheetStore } from '@/lib/sheetStore';
 import { GiftBadge } from '@/components/ui/GiftBadge';
-import { trackPlannerEntry } from '@/components/home/WeekPeek';
+import { useLeapView } from '@/components/leap/useLeapView';
+import { leapChestState } from '@/components/leap/leapCopy';
 
 const NAV_STUCK_MS = 5000;
 export default function MobileNav() {
@@ -80,6 +81,10 @@ export default function MobileNav() {
 
   const friendClaimable = useFriendPondBadge();
 
+  const { data: leapView } = useLeapView(!!user);
+  const leapState = leapView?.enabled ? leapChestState(leapView) : null;
+  const leapGiftReady = leapState === 'ready' || leapState === 'plusReady';
+
   if (
     pathname === '/welcome' ||
     pathname === '/try' ||
@@ -100,15 +105,15 @@ export default function MobileNav() {
       iconName: 'home' as const,
     },
     {
-      href: '/planner',
-      label: 'Planner',
-      iconName: 'date' as const,
-      protected: true,
-    },
-    {
       href: '/quests',
       label: 'Quests',
       iconName: 'quests' as const,
+      protected: true,
+    },
+    {
+      href: '/leap',
+      label: 'Leap',
+      iconName: 'leap' as const,
       protected: true,
     },
     {
@@ -167,6 +172,11 @@ export default function MobileNav() {
                       {questClaimableCount > 99 ? '99+' : questClaimableCount}
                     </span>
                   ) : null}
+                  {item.href === '/leap' && leapGiftReady ? (
+                    <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-amber-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
+                      1
+                    </span>
+                  ) : null}
                   {item.label === 'Friends' && friendClaimable > 0 ? (
                     <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-amber-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
                       {friendClaimable > 9 ? '9+' : friendClaimable}
@@ -188,9 +198,6 @@ export default function MobileNav() {
                 prefetch={true}
                 onClick={() => {
                   hapticTick();
-                  if (item.href === '/planner' && target === item.href && pathname !== item.href) {
-                    trackPlannerEntry('tab');
-                  }
                   if (pathname !== target) watchNavigation(target);
                   if (target === item.href && pathname !== item.href) {
                     setPendingHref(item.href);

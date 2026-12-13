@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
@@ -16,18 +16,15 @@ import { hapticCelebrate } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
 import { leagueArt } from './leapCopy';
-import { PondBackdrop } from '@/components/ui/PondBackdrop';
-import { PondLife } from './PondLife';
+import { LeapPondArt, usePreloadLeapPond } from './LeapPondArt';
 
-const SLOT_SHIFT = 72;
-const SIDE_SCALE = 0.5;
+const OnPondContext = createContext(false);
 
-const RINGS = [
-  { w: 250, h: 62, opacity: 0.9 },
-  { w: 400, h: 100, opacity: 0.45 },
-];
+const SLOT_SHIFT = 70;
+const SIDE_SCALE = 0.6;
 
-const LOOP_RINGS = [0, 1.5, 3];
+const LOOP_RINGS = [0, 1.8];
+const DROPS = [200, 225, 250, 290, 315, 340];
 
 function Ripples({ burst, large }: { burst: number; large: boolean }) {
   const reduceMotion = useReducedMotion();
@@ -39,46 +36,54 @@ function Ripples({ burst, large }: { burst: number; large: boolean }) {
     marginTop: (-h * k) / 2,
   });
   return (
-    <div
+    <motion.div
       aria-hidden="true"
       className="pointer-events-none absolute left-1/2 z-0 h-0 w-0"
       style={{ bottom: large ? 30 : 20 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6, delay: 0.45, ease: 'easeOut' }}
     >
       <span
-        className="absolute left-0 top-0 rounded-[50%] bg-[radial-gradient(closest-side,var(--leap-glow),transparent)]"
-        style={ring(360, 150)}
+        className="absolute left-0 top-0 rounded-[50%] bg-[radial-gradient(closest-side,rgba(3,38,48,0.45),transparent)]"
+        style={ring(170, 34)}
       />
-      {RINGS.map((entry) => (
-        <span
-          key={entry.w}
-          className="absolute left-0 top-0 rounded-[50%] border-2 border-[color:var(--leap-ring)]"
-          style={{ ...ring(entry.w, entry.h), opacity: entry.opacity }}
-        />
-      ))}
       {LOOP_RINGS.map((delay) => (
         <span
           key={delay}
-          className="leap-ripple absolute left-0 top-0 rounded-[50%] border-2 border-[color:var(--leap-burst)]"
-          style={{ ...ring(520, 132), animationDelay: `${delay}s` }}
+          className="leap-pad-ripple absolute left-0 top-0 rounded-[50%] border-[1.5px] border-white/45"
+          style={{ ...ring(190, 44), animationDelay: `-${delay}s` }}
         />
       ))}
-      <span
-        className="absolute left-0 top-0 rounded-[50%] bg-[rgba(6,38,48,0.3)] blur-[7px]"
-        style={ring(150, 26)}
-      />
       {!reduceMotion &&
         burst > 0 &&
-        [0, 1, 2].map((index) => (
+        [0, 1].map((index) => (
           <motion.span
             key={`${burst}-${index}`}
-            className="absolute left-0 top-0 rounded-[50%] border-[3px] border-[color:var(--leap-burst)]"
-            style={ring(300, 78)}
-            initial={{ scale: 0.3, opacity: 0.95 }}
-            animate={{ scale: 1.7, opacity: 0 }}
-            transition={{ duration: 1.5, delay: index * 0.24, ease: [0.2, 0.7, 0.3, 1] }}
+            className="absolute left-0 top-0 rounded-[50%] border-2 border-white/70"
+            style={ring(190, 44)}
+            initial={{ scale: 0.6, opacity: 0.8 }}
+            animate={{ scale: 1.45, opacity: 0 }}
+            transition={{ duration: 1.2, delay: index * 0.22, ease: [0.23, 1, 0.32, 1] }}
           />
         ))}
-    </div>
+      {!reduceMotion &&
+        burst > 0 &&
+        DROPS.map((angle, index) => {
+          const rad = (angle * Math.PI) / 180;
+          const dx = Math.cos(rad) * 112 * k;
+          const dy = Math.sin(rad) * 22 * k;
+          return (
+            <motion.span
+              key={`${burst}-drop-${index}`}
+              className="absolute -ml-[3px] -mt-[3px] h-1.5 w-1.5 rounded-full bg-white/90"
+              initial={{ x: 0, y: 0, opacity: 0, scale: 0.6 }}
+              animate={{ x: dx, y: [0, dy - 34 * k, dy + 6], opacity: [0, 1, 0], scale: [0.6, 1, 0.5] }}
+              transition={{ duration: 0.75, ease: 'easeOut', times: [0, 0.4, 1] }}
+            />
+          );
+        })}
+    </motion.div>
   );
 }
 
@@ -89,6 +94,7 @@ export function LilyPodium({
   size = 'md',
   burst = 0,
   still = false,
+  crouch = false,
 }: {
   leagues: string[];
   focus: number;
@@ -96,6 +102,7 @@ export function LilyPodium({
   size?: 'md' | 'lg';
   burst?: number;
   still?: boolean;
+  crouch?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const large = size === 'lg';
@@ -107,24 +114,20 @@ export function LilyPodium({
         {current && (
           <div className="absolute bottom-0 left-1/2 flex w-[68%] -translate-x-1/2 flex-col items-center text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={leagueArt(focus)} alt="" draggable={false} className="h-[168px] w-full origin-bottom scale-[1.15] object-contain object-bottom drop-shadow-[0_8px_10px_rgba(25,50,20,0.25)] short-screen:h-[122px]" />
+            <img src={leagueArt(focus)} alt="" draggable={false} className="h-[168px] w-full origin-bottom scale-[1.15] object-contain object-bottom drop-shadow-[0_8px_10px_rgba(3,38,48,0.3)] short-screen:h-[122px]" />
             <span className="mt-2 text-[19px] font-black leading-tight text-white">{current}</span>
-            <span className="mt-1 rounded-full bg-[#486a43] px-2 py-0.5 text-[11px] font-bold leading-tight text-white dark:bg-black/25">Your league</span>
           </div>
         )}
         {next && (
           <div className="absolute bottom-0 right-0 flex w-[33%] min-w-0 flex-col items-center text-center">
             <span className="relative block w-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={leagueArt(focus + 1)} alt="" draggable={false} className="h-[108px] w-full origin-bottom scale-110 object-contain object-bottom brightness-[0.7] short-screen:h-[80px]" />
-              <span aria-hidden className="absolute bottom-0 right-1 grid h-6 w-6 place-items-center rounded-full bg-[#ffdc7b] text-[#604312] ring-2 ring-[#63875c] dark:ring-[#385a37]">
+              <img src={leagueArt(focus + 1)} alt="" draggable={false} className="h-[108px] w-full origin-bottom scale-110 object-contain object-bottom opacity-60 brightness-[1.3] contrast-[0.7] grayscale short-screen:h-[80px]" />
+              <span aria-hidden className="absolute bottom-0 right-1 grid h-6 w-6 place-items-center rounded-full bg-white text-[#24505c] shadow-[0_2px_6px_rgba(3,38,48,0.3)]">
                 <Lock className="h-3 w-3" strokeWidth={3} />
               </span>
             </span>
-            <span className="mt-2 rounded-xl bg-[#486a43] px-2 py-1 text-white dark:bg-black/25">
-              <span className="block text-[12px] font-black leading-tight">{next}<span className="sr-only">, locked</span></span>
-              <span className="mt-0.5 block text-[11px] font-bold leading-tight">Next league</span>
-            </span>
+            <span className="mt-2 text-[13px] font-black leading-tight text-white/85">{next}<span className="sr-only">, next league, locked</span></span>
           </div>
         )}
       </div>
@@ -162,28 +165,52 @@ export function LilyPodium({
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { type: 'spring', stiffness: 170, damping: 20, mass: 0.9 }
+                : {
+                    x: { type: 'spring', stiffness: 120, damping: 18, mass: 1 },
+                    scale: { type: 'spring', stiffness: 220, damping: 13, mass: 0.9 },
+                    opacity: { duration: 0.25, ease: 'easeOut' },
+                  }
             }
             style={{ transformOrigin: '50% 100%', zIndex: center ? 2 : 1 }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={leagueArt(index)}
-              alt=""
-              draggable={false}
-              className={cn(
-                'h-full w-full select-none object-contain object-bottom',
-                center && 'drop-shadow-[0_10px_14px_rgba(6,38,48,0.25)]',
-                center && 'leap-pond-bob',
-              )}
-            />
+            <motion.div
+              className="h-full w-full"
+              style={{ transformOrigin: '50% 88%' }}
+              initial={false}
+              animate={
+                reduceMotion
+                  ? { scaleX: 1, scaleY: 1, y: 0 }
+                  : center && burst > 0
+                    ? { scaleX: [1, 1.1, 0.96, 1.02, 1], scaleY: [1, 0.86, 1.06, 0.99, 1], y: [0, 4, -6, 0, 0] }
+                    : center && crouch
+                      ? { scaleX: 1.05, scaleY: 0.9, y: 5 }
+                      : { scaleX: 1, scaleY: 1, y: 0 }
+              }
+              transition={
+                center && burst > 0
+                  ? { duration: 0.7, times: [0, 0.16, 0.42, 0.7, 1], ease: 'easeOut' }
+                  : { type: 'spring', stiffness: 320, damping: 18 }
+              }
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={leagueArt(index)}
+                alt=""
+                draggable={false}
+                className={cn(
+                  'h-full w-full select-none object-contain object-bottom',
+                  center && 'leap-pond-bob',
+                )}
+              />
+            </motion.div>
             <motion.span
               className={cn(
                 'absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap text-center font-black leading-[1.15] text-[color:var(--leap-ink-muted)] [text-shadow:0_1px_0_rgba(25,83,43,0.55),0_2px_10px_rgba(0,0,0,0.35)]',
-                large ? 'text-[26px]' : 'text-[22px]',
+                large ? 'text-[23px]' : 'text-[20px]',
               )}
               initial={false}
               animate={{ opacity: center || !shown ? 0 : 1 }}
+              transition={{ duration: center || !shown ? 0.12 : 0.3, delay: center || !shown ? 0 : 0.35 }}
             >
               {label}
               {note ? <span className="block text-[color:var(--leap-note)]">{note}</span> : null}
@@ -217,11 +244,12 @@ export function LeapStageButton({
   onClick: () => void;
   onGreen?: boolean;
 }) {
+  const onPond = useContext(OnPondContext) || onGreen;
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn('flex h-14 w-full items-center justify-center gap-1.5 rounded-2xl text-[17px] font-black tracking-tight transition-[transform,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-[3px] active:shadow-none short-screen:h-[52px]', onGreen ? 'bg-white text-[#365633] shadow-[0_4px_0_0_#365633] focus-visible:ring-white' : 'bg-primary text-primary-foreground shadow-[0_4px_0_0_#34631f] focus-visible:ring-primary/50')}
+      className={cn('flex h-14 w-full items-center justify-center gap-1.5 rounded-2xl text-[17px] font-black tracking-tight transition-[transform,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-[3px] active:shadow-none short-screen:h-[52px]', onPond ? 'bg-white text-[#24505c] shadow-[0_4px_0_0_#1b4450] focus-visible:ring-white' : 'bg-primary text-primary-foreground shadow-[0_4px_0_0_#34631f] focus-visible:ring-primary/50')}
     >
       {children}
     </button>
@@ -267,6 +295,7 @@ export function LeapStageBody({
   wide?: boolean;
   onDismiss?: () => void;
 }) {
+  usePreloadLeapPond();
   const reduceMotion = useReducedMotion();
   const frogRef = useRef<FrogHandle>(null);
   const { indices } = useWardrobeIndices(active);
@@ -275,13 +304,20 @@ export function LeapStageBody({
   const frogWidth = Math.round((frogHeight * 128) / 144);
   const [focus, setFocus] = useState(from);
   const [landed, setLanded] = useState(false);
+  const [crouch, setCrouch] = useState(false);
   const moves = from !== to;
+  const fullPond = greenBackground || !wide;
 
   useEffect(() => {
     if (!active) return;
     setFocus(from);
     setLanded(false);
-    const moveTimer = window.setTimeout(() => setFocus(to), moves ? 700 : 0);
+    setCrouch(false);
+    const crouchTimer = moves ? window.setTimeout(() => setCrouch(true), 420) : 0;
+    const moveTimer = window.setTimeout(() => {
+      setCrouch(false);
+      setFocus(to);
+    }, moves ? 700 : 0);
     const landTimer = window.setTimeout(
       () => {
         setLanded(true);
@@ -289,20 +325,15 @@ export function LeapStageBody({
         hapticCelebrate();
         playCelebrate();
         if (!reduceMotion) {
-          void confetti({
-            particleCount: 90,
-            spread: 80,
-            startVelocity: 38,
-            origin: { y: 0.3 },
-            zIndex: 99999,
-            colors: ['#fbbf24', '#fde68a', '#93df6e', '#4f9a45', '#ffffff'],
-            disableForReducedMotion: true,
-          });
+          const burst = { particleCount: 55, spread: 55, startVelocity: 62, ticks: 260, zIndex: 99999, colors: ['#fbbf24', '#fde68a', '#93df6e', '#4f9a45', '#ffffff'], disableForReducedMotion: true };
+          void confetti({ ...burst, angle: 65, origin: { x: 0.05, y: 1.02 } });
+          void confetti({ ...burst, angle: 115, origin: { x: 0.95, y: 1.02 } });
         }
       },
       moves ? 1250 : 650,
     );
     return () => {
+      window.clearTimeout(crouchTimer);
       window.clearTimeout(moveTimer);
       window.clearTimeout(landTimer);
     };
@@ -323,22 +354,18 @@ export function LeapStageBody({
         'leap-scene relative shrink-0 overflow-hidden',
         wide
           ? cn('h-[460px] rounded-[40px]', !greenBackground && 'shadow-[0_18px_40px_-22px_rgba(8,40,50,0.7)]')
-          : greenBackground ? 'h-[calc(env(safe-area-inset-top)+clamp(17rem,38dvh,20rem))] short-screen:h-[calc(env(safe-area-inset-top)+14rem)]' : 'h-[calc(env(safe-area-inset-top)+clamp(12.5rem,33dvh,17rem))] short-screen:h-[calc(env(safe-area-inset-top)+11rem)]',
+          : greenBackground ? 'h-[calc(env(safe-area-inset-top)+clamp(15rem,31dvh,17rem))] short-screen:h-[calc(env(safe-area-inset-top)+13rem)]' : 'h-[calc(env(safe-area-inset-top)+clamp(11rem,26dvh,13.5rem))] short-screen:h-[calc(env(safe-area-inset-top)+10rem)]',
       )}
     >
-      {!greenBackground && <>
-        <PondBackdrop className="absolute inset-0 h-full w-full" />
-        <div className="absolute inset-0 dark:bg-black/25" />
-        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[rgba(12,74,84,0.42)] to-transparent" />
-        <PondLife scene />
-      </>}
-      <div className={cn('absolute inset-x-0', wide ? 'bottom-10' : greenBackground ? 'bottom-4' : 'bottom-9')}>
+      {!fullPond && <LeapPondArt shade="bottom" />}
+      <div className={cn('absolute inset-x-0', wide ? 'top-1/2 -translate-y-[68%]' : greenBackground ? 'bottom-4' : 'bottom-9')}>
         <LilyPodium
           leagues={leagues}
           focus={focus}
           nextNote={nextNote}
           size={wide ? 'lg' : 'md'}
           burst={landed ? 1 : 0}
+          crouch={crouch}
           still={greenBackground}
         />
       </div>
@@ -346,7 +373,7 @@ export function LeapStageBody({
   );
 
   const heading = (
-    <div className={cn('flex w-full flex-col', wide ? 'items-start text-left' : 'items-center text-center')}>
+    <div className={cn('flex w-full flex-col', wide ? 'items-start text-left' : 'items-center text-center', fullPond && 'leap-on-pond')}>
       <motion.h2
         {...reveal(0)}
         className={cn(
@@ -386,7 +413,7 @@ export function LeapStageBody({
       )}
     >
       <div
-        className="pointer-events-none absolute bottom-[calc(100%-10px)] left-[-18px] z-20"
+        className="pointer-events-none absolute bottom-[calc(100%-7px)] left-[-18px] z-20"
         style={{ width: frogWidth, height: frogHeight }}
       >
         <Frog
@@ -408,7 +435,7 @@ export function LeapStageBody({
           done={0}
           total={0}
           fixedMessage={frogLine}
-          messageClassName="!text-[14px]"
+          messageClassName="!text-[13px] !leading-snug"
           className={cn(
             '!z-0 [--bubble-max:min(calc(100cqw-9.5rem),14.5rem)]',
             wide
@@ -423,10 +450,15 @@ export function LeapStageBody({
     </motion.div>
   );
 
-  const actionBlock = <div className="flex w-full flex-col items-center gap-3">{actions}</div>;
+  const actionBlock = (
+    <OnPondContext.Provider value={fullPond}>
+      <div className={cn('flex w-full flex-col items-center gap-3', fullPond && 'leap-on-pond')}>{actions}</div>
+    </OnPondContext.Provider>
+  );
 
   return (
-    <div className={cn('leap-stage relative flex h-full min-h-0 flex-1 flex-col', greenBackground ? 'bg-[#63875c] dark:bg-[#385a37]' : 'bg-background')}>
+    <div className={cn('leap-stage relative flex h-full min-h-0 flex-1 flex-col', fullPond ? 'isolate bg-[#2f6f60]' : 'bg-background')}>
+      {fullPond && <LeapPondArt shade="deep" className="-z-10" />}
 
       {wide ? (
         <div className="no-scrollbar relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-12 py-10">
@@ -456,7 +488,7 @@ export function LeapStageBody({
         <>
           <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-2">
             {scene}
-            <div className={cn('relative z-10 flex-1 px-6 short-screen:pt-5', greenBackground ? 'pt-1' : '-mt-7 rounded-t-[28px] bg-background pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]')}>
+            <div className={cn('relative z-10 flex-1 px-6 short-screen:pt-5', greenBackground ? 'pt-1' : 'pt-5')}>
               <div className="mx-auto flex w-full max-w-sm flex-col items-center">
                 {greenBackground && <div aria-hidden className="mb-5 h-px w-16 rounded-full bg-white/40" />}
                 {heading}

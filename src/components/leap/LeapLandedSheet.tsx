@@ -20,30 +20,19 @@ function useLandedStage(
     from: view.league,
     to: view.league,
     eyebrow: 'Weekly Leap',
-    title: 'You landed your Leap!',
+    title: 'Goal hit!',
     body: next
-      ? `You move up to the ${leagueTitle(next)} after ${end}.`
-      : 'You hold the top of the pond for another week.',
-    frogLine: 'We did it! Open it, open it!',
+      ? `You move up to ${leagueTitle(next)} on ${end}.`
+      : 'You keep the top spot.',
+    frogLine: 'Open it, open it!',
     celebrate: true,
     panel: (
-      <LeapChestLanes
-        view={view}
-        tone="stage"
-        onPlus={view.isPremium ? undefined : () => onChoice('plus')}
-      />
+      <LeapChestLanes view={view} tone="stage" plusRewards={view.isPremium ? undefined : []} />
     ),
     actions: (
-      <>
-        <LeapStageButton onClick={() => !busy && onChoice('open')}>
-          {busy ? 'Opening…' : 'Open your gift'}
-        </LeapStageButton>
-        {!view.isPremium && view.week.chest.plusRewards.length > 0 && (
-          <p className="text-center text-[12.5px] font-bold text-[color:var(--leap-ink-muted)]">
-            The Plus gift waits for you until {end}.
-          </p>
-        )}
-      </>
+      <LeapStageButton onClick={() => !busy && onChoice('open')}>
+        {busy ? 'Opening…' : 'Open your gift'}
+      </LeapStageButton>
     ),
   };
 }

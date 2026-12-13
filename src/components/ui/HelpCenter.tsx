@@ -62,7 +62,7 @@ const HELP_CATEGORIES: HelpCategory[] = [
     items: [
       {
         q: 'How do I add a task?',
-        a: 'Tap the + (Quick Add) button, type your task, and add it. In the Planner you can also schedule tasks for specific days.',
+        a: 'Tap the + (Quick Add) button, type your task, and add it. Tap a day in the week strip to see or add tasks for that day.',
       },
       {
         q: 'How do I complete a task?',

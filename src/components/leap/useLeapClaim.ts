@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/questRewardReveal';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import type { LeapClaimResult, LeapView } from '@/lib/leap/types';
+import { leapPlusPitchFits, requestLeapPlusPitch } from './leapPlusPitch';
 import { useLeapView } from './useLeapView';
 
 export async function requestLeapClaim(): Promise<{
@@ -54,6 +55,7 @@ export function revealLeapClaim(
     },
   );
   mutateInventoryCaches();
+  if (leapPlusPitchFits(view)) requestLeapPlusPitch('opened');
 }
 
 export const LeapSandboxContext = createContext(false);

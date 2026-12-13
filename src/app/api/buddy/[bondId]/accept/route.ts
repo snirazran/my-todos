@@ -90,7 +90,7 @@ export async function POST(
       sendBuddyPush(bond.fromUserId, {
         title: `${name} accepted your invite`,
         body: "You're goal buddies now. First one to finish today sets the pace.",
-        path: '/planner',
+        path: '/',
         type: 'buddy_accepted',
       }),
     );

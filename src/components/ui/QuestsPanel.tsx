@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { QuestTrack } from './QuestTrack';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import type { ItemDef, Rarity } from '@/lib/skins/catalog';
@@ -60,7 +61,6 @@ import { useSeasonPalette, type SeasonPalette } from '@/lib/seasonPalette';
 import Frog, { type WardrobeSlot } from './frog';
 import Fly from './fly';
 import { FrogSnapshot } from './FrogSnapshot';
-import { LeapLeagueCard } from '@/components/leap/LeapLeagueCard';
 import { PlusUpgradeModal } from './PlusUpgradeModal';
 import { FrogPromptSheet, type FrogPromptBlock } from '@/components/quests/FrogPromptSheet';
 import { MilestonesCard } from '@/components/quests/MilestonesCard';
@@ -583,7 +583,15 @@ export function QuestsPanel({
                                 }
                               />
                             )}
-                            <LeapLeagueCard />
+                            {data.activeSeason && (
+                              <SeasonPassCard
+                                season={data.activeSeason}
+                                rewardCatalog={data.rewardCatalog as Record<string, ItemDef>}
+                                claiming={claimingSeason}
+                                onOpen={() => setOpenSeasonKind('active')}
+                                onClaimAll={() => void handleClaimSeason(data.activeSeason?.id)}
+                              />
+                            )}
                             {dailyCard}
                             {data.milestones?.rows.length ? (
                               <MilestonesCard
@@ -935,6 +943,87 @@ function SeasonGraceCard({
         )}
       </div>
     </div>
+  );
+}
+
+function SeasonPassCard({
+  season,
+  rewardCatalog,
+  claiming,
+  onOpen,
+  onClaimAll,
+}: {
+  season: QuestSeasonView;
+  rewardCatalog: Record<string, ItemDef>;
+  claiming: boolean;
+  onOpen: () => void;
+  onClaimAll: () => void;
+}) {
+  const ready = season.claimableCount;
+  const focus = seasonFocusTier(season);
+  const entry = season.rewardsByTier.find((row) => row.tier === focus);
+  const freeReward = entry?.freeRewards[0] ?? null;
+  const reward = freeReward ?? entry?.premiumRewards[0] ?? null;
+  const lane: 'free' | 'plus' = freeReward ? 'free' : 'plus';
+  const allReached = season.tier >= season.tierCount;
+  const title =
+    ready > 0
+      ? `${ready} ${ready === 1 ? 'reward' : 'rewards'} ready`
+      : allReached
+        ? `All ${season.tierCount} tiers reached`
+        : reward
+          ? `Next: ${seasonRewardName(reward, rewardCatalog)}`
+          : `Tier ${focus} is next`;
+
+  return (
+    <section>
+      <QuestSectionHeader
+        title="Season pass"
+        right={
+          <span className="shrink-0 pr-1 text-[12.5px] font-black tabular-nums text-muted-foreground">
+            Tier {season.tier} of {season.tierCount}
+          </span>
+        }
+      />
+      <div
+        className={cn(
+          QUEST_ROW_CARD,
+          'flex items-center gap-3 py-3 pl-3 pr-3 transition-colors duration-300',
+          ready > 0 && 'bg-[var(--season-tint,#fffbeb)] dark:bg-[var(--season-soft,rgba(245,158,11,0.1))]',
+        )}
+      >
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Open ${season.name}`}
+          className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 text-left focus-visible:outline-none"
+        >
+          {reward ? (
+            <span className="w-14 shrink-0">
+              <SeasonRewardTile reward={reward} rewardCatalog={rewardCatalog} lane={lane} compact paused />
+            </span>
+          ) : null}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-black leading-tight text-foreground">{title}</span>
+            <span className="mt-2 block">
+              <QuestTrack progress={season.tier} target={season.tierCount} />
+            </span>
+          </span>
+        </button>
+        {ready > 0 ? (
+          <button
+            type="button"
+            onClick={onClaimAll}
+            disabled={claiming}
+            className="h-11 shrink-0 touch-manipulation rounded-[14px] bg-[var(--season-accent,#f28c1e)] px-4 text-[14px] font-black text-[var(--season-on-accent,#fff)] shadow-[0_3px_0_var(--season-accent-lip,#b45309)] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--season-accent,#f28c1e)] focus-visible:ring-offset-2"
+          >
+            {claiming ? 'Claiming…' : 'Claim'}
+          </button>
+        ) : (
+          <QuestGoButton onPress={onOpen} label={`Open ${season.name}`} />
+        )}
+      </div>
+    </section>
   );
 }
 

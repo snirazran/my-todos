@@ -18,13 +18,17 @@ export function BuddyFrogFace({
   size = 24,
   className,
   cachedOnly = false,
+  zoom = FACE_ZOOM,
+  centerY = FACE_CENTER_Y,
 }: {
   indices?: FrogIndices;
   size?: number;
   className?: string;
   cachedOnly?: boolean;
+  zoom?: number;
+  centerY?: number;
 }) {
-  const w = size * FACE_ZOOM;
+  const w = size * zoom;
   const h = (w * 144) / 128;
   return (
     <span
@@ -36,7 +40,7 @@ export function BuddyFrogFace({
     >
       <span
         className="absolute"
-        style={{ left: (size - w) / 2, top: size / 2 - h * FACE_CENTER_Y }}
+        style={{ left: (size - w) / 2, top: size / 2 - h * centerY }}
       >
         <FrogSnapshot
           cachedOnly={cachedOnly}

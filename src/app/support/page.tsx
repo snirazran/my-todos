@@ -22,18 +22,18 @@ const sections: LegalSection[] = [
   {
     title: 'Getting started',
     body: [
-      'Frogress is a to-do list, planner, and focus timer wrapped around a pet frog. You complete real tasks to catch flies, and flies feed your frog, unlock outfits, and pay out daily quests.',
+      'Frogress is a to-do list and focus timer wrapped around a pet frog. You complete real tasks to catch flies, and flies feed your frog, unlock outfits, and pay out daily quests.',
       'You do not need an account to try it. Signing in with Apple, Google, or an email link saves your tasks, flies, and frog so they sync across devices and are never lost.',
       'Frogress is free to use. Frogress Plus is an optional subscription that adds extra perks; everything core works without it.',
     ],
   },
   {
-    title: 'Tasks, planner, and focus',
+    title: 'Tasks, days, and focus',
     body: [
       'Add a task from the Today screen. You can type naturally, for example "gym tomorrow 7am", and Frogress fills in the date and time for you. Tasks can hold notes, checklists, tags, and repeat rules.',
       'Tick a task to complete it and catch a fly. If you tick something by mistake, use the undo action in the toast that appears — the fly is returned and any quest progress is rolled back.',
       'The focus timer runs a session on a single task. On iPhone it appears on the Lock Screen and in the Dynamic Island, and the end-of-session alarm rings even in Silent mode.',
-      'The Planner holds week and month views for anything that is not due today, and can sync two ways with Google Calendar and Apple Calendar.',
+      'Tap a day in the week strip on the Today screen to see or add tasks for that day. Hold a task and drop it on another day to move it. Frogress can also sync two ways with Google Calendar and Apple Calendar.',
     ],
   },
   {
@@ -78,7 +78,7 @@ const sections: LegalSection[] = [
 
 const TITLE = 'Help & Support';
 const DESCRIPTION =
-  'How Frogress works: tasks, planner, focus timer, flies, quests, Frogress Plus, notifications, sync and account deletion — plus a real email address.';
+  'How Frogress works: tasks, focus timer, flies, quests, Frogress Plus, notifications, sync and account deletion — plus a real email address.';
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,

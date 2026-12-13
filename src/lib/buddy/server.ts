@@ -305,7 +305,7 @@ export async function handleBuddyCompletion(opts: {
         : buddyPartnerFinishedMessage(name, partnerTask?.text);
       await sendBuddyPush(partnerId, {
         ...copy,
-        path: '/planner',
+        path: '/',
         type: 'buddy_completed',
       });
     })();

@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils';
 
 export type GuestSaveSource = 'banner' | 'auto';
 
-const AUTO_PATHS = ['/wardrobe', '/shop', '/quests', '/friends'];
+const AUTO_PATHS = ['/wardrobe', '/shop', '/quests', '/leap', '/friends'];
 const SAVED_HOLD_MS = 1400;
 const MIN_GUEST_AGE_MS = 8 * 3600_000;
 

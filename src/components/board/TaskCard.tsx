@@ -24,7 +24,6 @@ import { isFreshTask, playTaskEntrance } from '@/lib/taskEntrance';
 import { taskFlyWorthNow } from '@/lib/flyValue';
 import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { useTaskTimerPhase } from '@/hooks/useTaskTimerPhase';
-import { TOUR_BLOCKED_TAP, isPlannerTourLocked } from '@/lib/tour/plannerTour';
 
 type OnGrabParams = {
   clientX: number;
@@ -180,12 +179,6 @@ export default function TaskCard({
     }
   }, [defaultTouchAction]);
 
-  const refuseTap = useCallback(() => {
-    if (!isPlannerTourLocked()) return false;
-    window.dispatchEvent(new Event(TOUR_BLOCKED_TAP));
-    return true;
-  }, []);
-
   // Stable handlers using Refs
   const handlePointerMove = useCallback(
     (e: PointerEvent) => {
@@ -227,8 +220,8 @@ export default function TaskCard({
     cleanupLP();
     if (!wasTap || suppressed) return;
     if (asSelect) onSelectToggleRef.current?.({ shift: false, meta: false });
-    else if (!refuseTap()) onTapRef.current?.();
-  }, [cleanupLP, refuseTap]);
+    else onTapRef.current?.();
+  }, [cleanupLP]);
 
   const handlePointerCancel = useCallback(() => cleanupLP(), [cleanupLP]);
 
@@ -554,7 +547,7 @@ export default function TaskCard({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            if (onToggleComplete && !isAnyDragging && !selectionMode && !refuseTap())
+            if (onToggleComplete && !isAnyDragging && !selectionMode)
               onToggleComplete();
           }}
           aria-label={isDone ? 'Mark not done' : 'Mark done'}

@@ -53,7 +53,6 @@ import {
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
-import { trackPlannerEntry } from '@/components/home/WeekPeek';
 import { SelectRowOverlay, useSelectModeActive } from '@/components/home/HomeBulk';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import {
@@ -1606,7 +1605,7 @@ function DayClearedState({
 }: {
   doneCount: number;
   hideActions: boolean;
-  onPlanTomorrow: () => void;
+  onPlanTomorrow?: () => void;
   onAddTask: () => void;
   onShowCompleted?: () => void;
   addDisabled: boolean;
@@ -1645,6 +1644,7 @@ function DayClearedState({
         </p>
         {!hideActions && (
           <div className="mt-5 flex w-full gap-2">
+            {onPlanTomorrow && (
             <button
               type="button"
               onClick={onPlanTomorrow}
@@ -1653,6 +1653,7 @@ function DayClearedState({
               <CalendarClock className="h-4 w-4" strokeWidth={2.75} />
               Plan tomorrow
             </button>
+            )}
             <button
               type="button"
               onClick={onAddTask}
@@ -1721,6 +1722,8 @@ export default function TaskList({
   onDeleteFromWeek,
   onDoLater,
   onReorder,
+  onManualSort,
+  onPlanTomorrow,
   onToggleRepeat,
   onEditTask,
   onScheduleTask,
@@ -1767,6 +1770,8 @@ export default function TaskList({
   onDeleteFromWeek: (taskId: string) => Promise<void> | void;
   onDoLater?: (taskId: string) => Promise<void> | void;
   onReorder?: (tasks: Task[]) => void;
+  onManualSort?: () => void;
+  onPlanTomorrow?: () => void;
   onToggleRepeat?: (taskId: string) => Promise<void> | void;
   onEditTask?: (
     taskId: string,
@@ -2953,6 +2958,7 @@ export default function TaskList({
     hapticImpact();
     if (slotSectionId) flipNext([], String(active.id));
     onReorder(finalOrder);
+    if (filters.sort !== 'manual') onManualSort?.();
   };
 
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>, task: Task) => {
@@ -3078,10 +3084,7 @@ export default function TaskList({
               <DayClearedState
                 doneCount={tasks.length}
                 hideActions={hideAddControls}
-                onPlanTomorrow={() => {
-                  trackPlannerEntry('day_cleared');
-                  router.push(`/planner?date=${addDays(todayYmd(), 1)}`);
-                }}
+                onPlanTomorrow={onPlanTomorrow}
                 onAddTask={() =>
                   onAddRequested('', null, { preselectToday: true })
                 }
@@ -3229,7 +3232,7 @@ export default function TaskList({
                           handleTaskToggle={handleTaskToggle}
                           onMenuOpen={openMenu}
                           getTagDetails={getTagDetails}
-                          isDragDisabled={isCompleted || filters.sort !== 'manual'}
+                          isDragDisabled={isCompleted}
                           isWeekly={taskKind(task) === 'weekly'}
                           isGlowActive={isCompleted ? false : isGlowActive}
                           disableLayout={isCompleted ? true : isAnyDragging}

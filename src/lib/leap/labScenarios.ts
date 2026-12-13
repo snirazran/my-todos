@@ -1,5 +1,6 @@
 import { LEAP_DEFAULTS } from './defaults';
 import { markTargets, marksMet } from './targets';
+import type { LeapBoardView } from './board';
 import type {
   LeapJoin,
   LeapView,
@@ -195,3 +196,29 @@ export const LEAP_LAB_RESULTS: Array<{ label: string; result: LeapWeekResult }> 
     weekKey: `lab-${label}`,
   },
 }));
+
+const SAMPLE_FROGS = ['Pickle', 'Mossy', 'Bubbles', 'Ribbit', 'Sprout', 'Puddle', 'Kiwi', 'Basil', 'Fern', 'Olive', 'Clover', 'Dewdrop'];
+const SAMPLE_HOPS = [16, 14, 12, 11, 9, 8, 6, 5, 4, 3, 2, 1];
+
+export function sampleLeapBoard(view: LeapView): LeapBoardView {
+  const others = SAMPLE_FROGS.map((frogName, index) => ({
+    frogName,
+    hops: SAMPLE_HOPS[index],
+    isMe: false,
+    indices: { skin: (index * 3) % 9, hat: 0, body: 0, hand_item: 0 },
+  }));
+  const me = { frogName: 'You', hops: view.week.hops, isMe: true, indices: { skin: 0, hat: 0, body: 0, hand_item: 0 } };
+  const ranked = [...others, me]
+    .sort((a, b) => b.hops - a.hops || Number(b.isMe) - Number(a.isMe))
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const myRank = ranked.find((entry) => entry.isMe)?.rank ?? ranked.length;
+  return {
+    weekKey: view.week.weekKey,
+    league: view.league,
+    total: null,
+    myRank,
+    myHops: view.week.hops,
+    top: ranked.slice(0, 10),
+    faces: others.slice(0, 5).map((entry) => entry.indices),
+  };
+}

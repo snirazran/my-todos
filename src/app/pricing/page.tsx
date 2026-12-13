@@ -11,7 +11,7 @@ import {
 
 const TITLE = 'Pricing — Free Plan & Frogress Plus';
 const DESCRIPTION =
-  'Frogress is free: tasks, planner, focus timer, quests and your frog. Frogress Plus is $9.99 a month or $69.99 a year for double rewards and Plus-only outfits.';
+  'Frogress is free: tasks, focus timer, quests and your frog. Frogress Plus is $9.99 a month or $69.99 a year for double rewards and Plus-only outfits.';
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,
@@ -20,7 +20,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const COMPARISON_ROWS: { label: string; free: boolean }[] = [
-  { label: 'Tasks, planner, and focus timer', free: true },
+  { label: 'Tasks, reminders, and focus timer', free: true },
   { label: 'Quests, streaks, and rewards', free: true },
   { label: 'Friends and buddy tasks', free: true },
   { label: 'Unlimited quests', free: false },

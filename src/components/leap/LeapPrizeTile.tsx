@@ -15,6 +15,7 @@ const SIZES = {
   sm: 'w-11',
   md: 'w-14',
   lg: 'w-16',
+  xl: 'w-[5.75rem] short-screen:w-[4.75rem]',
 } as const;
 
 export type LeapPrizeSize = keyof typeof SIZES;

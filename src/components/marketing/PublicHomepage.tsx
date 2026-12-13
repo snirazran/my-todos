@@ -6,7 +6,6 @@ import { MarketingThemeToggle } from '@/components/marketing/MarketingThemeToggl
 import { FlyJarCounter, FlyJarProvider, FlyJarTally } from '@/components/marketing/FlyJar';
 import { MarketingFrogHero } from '@/components/marketing/MarketingFrogHero';
 import { MarketingFocusPreview } from '@/components/marketing/MarketingFocusPreview';
-import { MarketingPlannerPreview } from '@/components/marketing/MarketingPlannerPreview';
 import { MarketingWardrobePreview } from '@/components/marketing/MarketingWardrobePreview';
 import { MarketingFaq } from '@/components/marketing/MarketingFaq';
 import { DEFAULT_BACKGROUND_IMAGES } from '@/lib/backgrounds/constants';
@@ -14,7 +13,7 @@ import { HOMEPAGE_FAQ } from '@/lib/seo';
 
 const navLinks = [
   { href: '#how-it-works', label: 'How it works' },
-  { href: '#planner', label: 'Features' },
+  { href: '#features', label: 'Features' },
   { href: '#faq', label: 'FAQ' },
   { href: '/pricing', label: 'Pricing' },
 ];
@@ -154,8 +153,8 @@ export function PublicHomepage() {
                 className="ph-rise mx-auto mt-7 max-w-[40ch] text-pretty text-[17px] font-medium leading-[1.7] text-[#1d4030] dark:text-[#d3e6d8] sm:text-lg lg:mx-0 lg:text-xl lg:leading-[1.65]"
                 style={{ animationDelay: '120ms' }}
               >
-                A to-do list and weekly planner with a pet frog who eats every
-                task you finish. The list keeps you organised. The frog keeps
+                A to-do list for your day and your week, with a pet frog who eats
+                every task you finish. The list keeps you organised. The frog keeps
                 you coming back.
               </p>
 
@@ -246,23 +245,6 @@ export function PublicHomepage() {
                 </li>
               ))}
             </ol>
-          </div>
-        </section>
-
-        <section id="planner" className="scroll-mt-20 bg-[#eef6ea] py-16 dark:bg-[#0a1b12] sm:py-24">
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 sm:px-8 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-12 lg:px-10">
-            <div className="text-center lg:text-left">
-              <h2 className="ph-h2">Plan the whole week. Move things until it fits.</h2>
-              <p className="ph-body mx-auto lg:mx-0">
-                Drag tasks between days until the week feels doable. Add times,
-                tags and repeats, and park the rest in Saved Tasks. Habits earn
-                bigger flies as your streak grows.
-              </p>
-              <p className="mt-6 text-sm font-black text-[#2c511a] dark:text-[#9fd98f]">
-                Try it: drag a card to another day, or tap a fly.
-              </p>
-            </div>
-            <MarketingPlannerPreview />
           </div>
         </section>
 

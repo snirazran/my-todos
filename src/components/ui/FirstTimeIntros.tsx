@@ -138,8 +138,7 @@ export function SavedTaskIntroSheet({
       icon: <AppIcon name="planner" label="Planner" className="w-6 h-6" />,
       text: (
         <>
-          It’s waiting in <b>Saved Tasks</b> on the Planner — drag it onto any
-          day
+          It’s waiting in <b>Saved Tasks</b> until you pick a day for it
         </>
       ),
     },
@@ -147,8 +146,7 @@ export function SavedTaskIntroSheet({
       icon: <Plus className="w-5 h-5" strokeWidth={2.75} />,
       text: (
         <>
-          Or grab it while <b>adding a task</b> — your saved ones are right
-          there
+          Find it when you <b>add a task</b> — your saved ones are right there
         </>
       ),
     },

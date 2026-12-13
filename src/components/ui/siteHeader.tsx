@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { Icon } from '@/components/ui/Icon';
-import { trackPlannerEntry } from '@/components/home/WeekPeek';
 import {
   useRouteHistory,
   WardrobeMobileChrome,
@@ -112,15 +111,15 @@ export default function SiteHeader() {
       iconName: 'home' as const,
     },
     {
-      href: '/planner',
-      label: 'Planner',
-      iconName: 'date' as const,
-      protected: true,
-    },
-    {
       href: '/quests',
       label: 'Quests',
       iconName: 'quests' as const,
+      protected: true,
+    },
+    {
+      href: '/leap',
+      label: 'Leap',
+      iconName: 'leap' as const,
       protected: true,
     },
     {
@@ -155,8 +154,7 @@ export default function SiteHeader() {
         data-app-site-header
         className={cn(
           'absolute inset-x-0 top-0 z-[90] hidden w-full h-16 bg-background/95 backdrop-blur-xl md:block',
-          pathname !== '/planner' &&
-            pathname !== '/insights' &&
+          pathname !== '/insights' &&
             !pathname?.startsWith('/admin') &&
             !(isStagePage && isWardrobeStuck) &&
             !(pathname === '/wardrobe' && wardrobeTab === 'trade') &&
@@ -204,7 +202,6 @@ export default function SiteHeader() {
                 onClick={() => {
                   if (href === item.href && pathname !== item.href) {
                     setPendingHref(item.href);
-                    if (item.href === '/planner') trackPlannerEntry('tab');
                   }
                 }}
                 aria-current={isActive ? 'page' : undefined}
@@ -1948,7 +1945,7 @@ function WeekStartRow() {
         <span className="flex flex-col">
           <span className="font-bold text-sm">Week starts on</span>
           <span className="text-[11px] font-semibold text-muted-foreground">
-            Changes your board, planner, streaks and Leap week
+            Changes your week strip, streaks and Leap week
           </span>
         </span>
       </div>

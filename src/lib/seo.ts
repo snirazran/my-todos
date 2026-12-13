@@ -5,7 +5,7 @@ export const SITE_URL = (
 export const SITE_NAME = 'Frogress';
 export const SITE_FULL_NAME = 'Frogress: Your To-Do List Pet';
 export const SITE_TITLE =
-  'Frogress: Your To-Do List Pet — Tasks, Planner, Focus Timer';
+  'Frogress: Your To-Do List Pet — Tasks, Habits, Focus Timer';
 export const SITE_DESCRIPTION =
   'Frogress is a to-do list app with a pet frog. Plan your week, run a focus timer, and feed your frog every time you finish a task. Free on web, iOS and Android.';
 export const SITE_TAGLINE =
@@ -37,7 +37,6 @@ export const SITE_KEYWORDS = [
   'gamified to do list app',
   'task manager app',
   'daily planner app',
-  'weekly planner app',
   'habit tracker app',
   'focus timer app',
   'pomodoro timer app',
@@ -52,7 +51,7 @@ export const SITE_KEYWORDS = [
 
 export const APP_FEATURE_LIST = [
   'To-do list with due dates, repeats, tags, notes and subtasks',
-  'Weekly and monthly planner with drag-and-drop scheduling',
+  'Week strip with day views and drag-and-drop between days',
   'Focus timer with Lock Screen and Dynamic Island support',
   'Two-way Google Calendar and Apple Calendar sync',
   'Daily quests, streaks and weekly Leaps',
@@ -275,7 +274,7 @@ export const HOMEPAGE_FAQ: readonly FaqItem[] = [
   {
     question: 'Is Frogress free?',
     answer:
-      'Yes. The to-do list, weekly planner, focus timer, daily quests, streaks and your frog are all free on the web, iPhone and Android. No card needed. Frogress Plus is an optional subscription that adds unlimited quests and tags, double rewards, and Plus-only outfits and backgrounds.',
+      'Yes. The to-do list, focus timer, daily quests, streaks and your frog are all free on the web, iPhone and Android. No card needed. Frogress Plus is an optional subscription that adds unlimited quests and tags, double rewards, and Plus-only outfits and backgrounds.',
   },
   {
     question: 'What makes Frogress different from a normal to-do list app?',
@@ -300,7 +299,7 @@ export const HOMEPAGE_FAQ: readonly FaqItem[] = [
   {
     question: 'Can Frogress sync with my calendar?',
     answer:
-      'Yes. Google Calendar and Apple Calendar sync both ways. Your events sit beside your tasks in the planner, and changes you make in Frogress show up in your calendar.',
+      'Yes. Google Calendar and Apple Calendar sync both ways. Your events show up as tasks on the right day, and changes you make in Frogress show up in your calendar.',
   },
   {
     question: 'How does the focus timer work?',

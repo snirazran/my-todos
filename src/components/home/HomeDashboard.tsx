@@ -96,7 +96,7 @@ import {
 } from '@/components/home/WeekPeek';
 import { DayDragProvider } from '@/components/home/DayDrag';
 import { HomeBulkProvider, SelectTasksButton } from '@/components/home/HomeBulk';
-import { todayYmd } from '@/components/board/helpers';
+import { addDays, todayYmd } from '@/components/board/helpers';
 import { TryOnPill } from '@/components/ui/TryOnPill';
 import { markFreshTasks } from '@/lib/taskEntrance';
 import { frogReact, pickEmote } from '@/lib/frogEmotes';
@@ -1081,6 +1081,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   }}
                   onReorder={(reordered) => {
                     reorderTasks(reordered);
+                  }}
+                  onPlanTomorrow={() => setPeekDate(addDays(todayYmd(), 1))}
+                  onManualSort={() => {
+                    setFilters({ ...filters, sort: 'manual' });
+                    showNotification('Sorted manually now');
                   }}
                   sections={user ? sections : []}
                   newSectionRequest={newSectionRequest}

@@ -81,7 +81,7 @@ export async function POST(
       sendBuddyPush(change.requestedBy, {
         title: `${name} approved your change`,
         body: 'The new schedule is live for both of you.',
-        path: '/planner',
+        path: '/',
         type: 'buddy_repeat_approved',
       }),
     );

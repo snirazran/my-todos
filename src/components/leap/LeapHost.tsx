@@ -12,6 +12,15 @@ import { leagueArt, leapChestState } from './leapCopy';
 import { LeapDaySheet, revealLeapPrizes } from './LeapDaySheet';
 import { LeapJoinSheet, openJoinGifts } from './LeapJoinSheet';
 import { LeapLandedSheet, type LandedChoice } from './LeapLandedSheet';
+import { LeapPlusGiftSheet } from './LeapPlusGiftSheet';
+import {
+  leapPlusPitchAllowed,
+  leapPlusPitchFits,
+  markLeapPlusPitch,
+  onLeapPlusPitch,
+  requestLeapPlusPitch,
+  type LeapPlusPitchKind,
+} from './leapPlusPitch';
 import { LEAP_LANDED_EVENT } from './syncLeapHop';
 import { requestLeapClaim, revealLeapClaim } from './useLeapClaim';
 import { patchLeap, useLeapView } from './useLeapView';
@@ -51,8 +60,13 @@ export function LeapHost() {
   const joinShownRef = useRef(false);
   const landedShownRef = useRef<string | null>(null);
   const setPremiumModalOpen = useUIStore((state) => state.setPremiumModalOpen);
+  const [pitchQueued, setPitchQueued] = useState<LeapPlusPitchKind | null>(null);
+  const [pitchKind, setPitchKind] = useState<LeapPlusPitchKind>('opened');
+  const [pitchOpen, setPitchOpen] = useState(false);
+  const viewRef = useRef(view);
+  viewRef.current = view;
 
-  const stageOpen = open || joinOpen || landedOpen;
+  const stageOpen = open || joinOpen || landedOpen || pitchOpen;
   const otherSheet = useSheetStore((state) => state.count > 1);
   const revealActive = useQuestRevealActive();
   const cinematic = useUIStore((state) => state.isCinematicActive);
@@ -115,6 +129,24 @@ export function LeapHost() {
     );
   }, [chestReady, chestWeek, pendingJoin, pending, joinOpen, open, retry, landedTick]);
 
+  useEffect(() => onLeapPlusPitch((kind) => setPitchQueued(kind)), []);
+
+  useEffect(() => {
+    if (!pitchQueued || revealActive || stageOpen) return;
+    return whenScreenIsFree(
+      () => {
+        const kind = pitchQueued;
+        setPitchQueued(null);
+        if (!leapPlusPitchFits(viewRef.current) || !leapPlusPitchAllowed()) return;
+        markLeapPlusPitch();
+        holdAutoPopups(LEAP_DAY_HOLD);
+        setPitchKind(kind);
+        setPitchOpen(true);
+      },
+      { dropAfterMs: 90_000, initialDelayMs: 700 },
+    );
+  }, [pitchQueued, revealActive, stageOpen]);
+
   const onLandedChoice = async (choice: LandedChoice) => {
     if (choice === 'plus') {
       setPlusPeek(true);
@@ -150,8 +182,9 @@ export function LeapHost() {
       shownRef.current = null;
       setOpen(false);
     }
+    if (pitchOpen) setPitchOpen(false);
     setRetry((count) => count + 1);
-  }, [crowded, joinOpen, open, landedOpen]);
+  }, [crowded, joinOpen, open, landedOpen, pitchOpen]);
 
   useEffect(() => {
     if (open || !result) return;
@@ -185,6 +218,17 @@ export function LeapHost() {
       {view.enabled && (
         <LeapLandedSheet view={view} open={landedOpen} onChoice={onLandedChoice} />
       )}
+      {view.enabled && leapPlusPitchFits(view) && (
+        <LeapPlusGiftSheet
+          view={view}
+          kind={pitchKind}
+          open={pitchOpen}
+          onClose={(unlock) => {
+            setPitchOpen(false);
+            if (unlock) window.setTimeout(() => setPremiumModalOpen(true, 'leap_leagues'), REVEAL_AFTER_CLOSE_MS);
+          }}
+        />
+      )}
       {result && (
         <LeapDaySheet
           result={result}
@@ -193,6 +237,7 @@ export function LeapHost() {
           onClose={(openPrize) => {
             setOpen(false);
             if (openPrize) window.setTimeout(() => revealLeapPrizes(result, view), REVEAL_AFTER_CLOSE_MS);
+            if (result.outcome === 'up') requestLeapPlusPitch('promoted');
             void patchLeap({ resultSeen: true }).then(() => mutate());
           }}
         />

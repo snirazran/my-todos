@@ -251,7 +251,7 @@ export function TaskSyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
     if (!Capacitor.isNativePlatform()) return;
-    if (pathname !== '/' && pathname !== '/planner') return;
+    if (pathname !== '/') return;
 
     // Idle-gated: each poll wakes the radio, and those wakeups (not the
     // payload) dominate its energy cost. While the user is AFK the data

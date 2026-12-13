@@ -36,12 +36,12 @@ const nextConfig = {
     return [
       {
         source:
-          '/:segment(planner|quests|wardrobe|friends|insights|login|register|welcome|onboarding|try|admin|auth|oauth|monitoring)',
+          '/:segment(quests|leap|wardrobe|friends|insights|login|register|welcome|onboarding|try|admin|auth|oauth|monitoring)',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, follow' }],
       },
       {
         source:
-          '/:segment(planner|quests|wardrobe|friends|insights|login|register|welcome|onboarding|try|admin|auth|oauth|monitoring)/:path*',
+          '/:segment(quests|leap|wardrobe|friends|insights|login|register|welcome|onboarding|try|admin|auth|oauth|monitoring)/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, follow' }],
       },
       {
@@ -72,6 +72,12 @@ const nextConfig = {
           },
         ],
       },
+    ];
+  },
+  async redirects() {
+    return [
+      { source: '/planner', destination: '/', permanent: false },
+      { source: '/planner/:path*', destination: '/', permanent: false },
     ];
   },
   async rewrites() {

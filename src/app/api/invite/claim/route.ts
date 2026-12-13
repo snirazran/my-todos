@@ -258,7 +258,7 @@ export async function POST(req: NextRequest) {
             sendBuddyPush(referral.inviterId, {
               title: `${name} joined you`,
               body: `You're sharing "${shortTaskText(params.text) ?? 'a task'}" now. Game on.`,
-              path: '/planner',
+              path: '/',
               type: 'buddy_accepted',
             }),
           );

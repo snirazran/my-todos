@@ -446,7 +446,7 @@ export default function TaskDetailSheet({
                     {showLeap && leapView && (
                       <button
                         type="button"
-                        onClick={runAndClose(() => router.push('/quests#leap'))}
+                        onClick={runAndClose(() => router.push('/leap'))}
                         className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#447d3f]/10 pl-1.5 pr-2.5 text-[#3d7a38] transition active:scale-95 dark:text-emerald-400"
                       >
                         <LeapStageMark />
