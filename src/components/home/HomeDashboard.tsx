@@ -10,7 +10,7 @@ import {
   CalendarCheck,
   CalendarClock,
   EllipsisVertical,
-  LayoutList,
+  Layers,
   Plus,
   Sparkles,
 } from 'lucide-react';
@@ -88,6 +88,15 @@ import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { finishLaunch } from '@/lib/launchGate';
 import { leapViewKey } from '@/lib/leap/viewKey';
 import { BuddyNudgeCard } from '@/components/ui/BuddyNudgeCard';
+import {
+  DayDragGhost,
+  DayPeek,
+  DaySlider,
+  HomeWeekStrip,
+} from '@/components/home/WeekPeek';
+import { DayDragProvider } from '@/components/home/DayDrag';
+import { HomeBulkProvider, SelectTasksButton } from '@/components/home/HomeBulk';
+import { todayYmd } from '@/components/board/helpers';
 import { TryOnPill } from '@/components/ui/TryOnPill';
 import { markFreshTasks } from '@/lib/taskEntrance';
 import { frogReact, pickEmote } from '@/lib/frogEmotes';
@@ -190,6 +199,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     if (typeof window === 'undefined') return;
     const open = () => {
       clearQuickAdd();
+      setQuickDate(null);
       setShowQuickAdd(true);
     };
     if (consumeQuickAdd()) open();
@@ -229,6 +239,8 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     [baseFilters, completedShown, setFilters],
   );
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [peekDate, setPeekDate] = useState<string | null>(null);
+  const [quickDate, setQuickDate] = useState<string | null>(null);
   const [newSectionRequest, setNewSectionRequest] = useState(0);
 
   // Ref for scrolling to task list
@@ -797,6 +809,12 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 <Icon name="clock" className="h-6 w-6" />
               </button>
             )}
+            {user && (
+              <SelectTasksButton
+                size={inList ? 'md' : 'lg'}
+                disabled={openTaskCount === 0}
+              />
+            )}
             <button
                 type="button"
                 onClick={() => {
@@ -814,7 +832,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   inList ? 'h-9 w-9 rounded-xl' : 'h-11 w-11 rounded-2xl',
                 )}
               >
-                <LayoutList size={inList ? 19 : 20} strokeWidth={2.5} />
+                <Layers size={inList ? 19 : 20} strokeWidth={2.5} />
               </button>
             <FilterTriggerButton
               compact
@@ -834,6 +852,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   }
 
   return (
+    <DayDragProvider
+      view={peekDate ?? todayYmd()}
+      onView={(d) => setPeekDate(d === todayYmd() ? null : d)}
+    >
+    <HomeBulkProvider tasks={user ? data : []}>
     <main className="relative min-h-screen pb-20 overflow-x-hidden md:pb-8">
       {roomConcept ? (
         <>
@@ -934,6 +957,13 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             />
             <div className="flex w-full flex-col gap-2 md:gap-5">
               <GuestAccountBanner />
+              <HomeWeekStrip
+                enabled={!!user}
+                selected={peekDate ?? todayYmd()}
+                onSelect={(d) => setPeekDate(d === todayYmd() ? null : d)}
+                todayOpenCount={openTaskCount}
+                className="mt-2 px-1 md:mt-0 md:px-4"
+              />
               <div
                 className="min-h-[360px] pb-16 md:pb-4"
                 ref={taskListRef}
@@ -942,6 +972,23 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 {/* A cleared day says it better on the card, and an empty day
                     has nothing to count or filter — either way the header
                     steps aside, unless filters are on and must stay reachable. */}
+                <DaySlider
+                  target={user ? peekDate : null}
+                  renderDay={(d) => (
+                    <DayPeek
+                      date={d}
+                      tags={tags || []}
+                      onBackToToday={() => setPeekDate(null)}
+                      onAdd={(day) => {
+                        setQuickText('');
+                        setQuickSectionId(null);
+                        setQuickDate(day);
+                        setShowQuickAdd(true);
+                      }}
+                    />
+                  )}
+                  todayContent={
+                    <>
                 <div className="md:hidden">{renderListHeader(false)}</div>
                 <QuickFilterSheet
                   open={filterSheetOpen}
@@ -1004,6 +1051,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     }
                     setQuickText(prefill || '');
                     setQuickSectionId(opts?.sectionId ?? null);
+                    setQuickDate(null);
                     setShowQuickAdd(true);
                   }}
                   weeklyIds={weeklyIds}
@@ -1124,6 +1172,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   quickAddOpen={showQuickAdd}
                   paused={isAnyPanelOpen}
                 />
+                </>
+                  }
+                />
                 <BuddyNudgeCard />
               </div>
             </div>
@@ -1202,6 +1253,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           if (!v) setQuickSectionId(null);
         }}
         initialText={quickText}
+        defaultDateKey={quickDate ?? undefined}
         defaultRepeat="this-week"
         focusCategoryIds={questOnboarding?.selectedCategoryIds}
         categoryTagMap={questOnboarding?.categoryTagMap}
@@ -1222,6 +1274,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           }
 
           markFreshTasks(payload.ids);
+          window.dispatchEvent(new Event('board-refresh'));
           frogReact(pickEmote(bulkTasks.length >= 3 ? 'cheer' : 'taskAdded'));
           await Promise.all([mutateToday(), mutateBacklog()]);
           void syncQuestProgress();
@@ -1293,6 +1346,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 data.ids ?? data.tasks?.map((t: { id?: string }) => t.id),
               );
               frogReact(pickEmote('taskAdded'));
+              window.dispatchEvent(new Event('board-refresh'));
             }
 
             if (user && data.ok && data.tasks) {
@@ -1428,6 +1482,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               return;
             }
             setQuickText('');
+            setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
           className="relative grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] transition-transform hover:brightness-105 active:scale-95"
@@ -1478,7 +1533,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         }}
         userTags={tags}
       />
+      <DayDragGhost />
     </main>
+    </HomeBulkProvider>
+    </DayDragProvider>
   );
 }
 

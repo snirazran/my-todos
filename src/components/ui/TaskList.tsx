@@ -40,7 +40,7 @@ import {
   useTransform,
   animate,
 } from 'framer-motion';
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import {
   captureListFlip,
   hasPendingFreshTasks,
@@ -52,6 +52,18 @@ import {
 } from '@/lib/taskEntrance';
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
+import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
+import { trackPlannerEntry } from '@/components/home/WeekPeek';
+import { SelectRowOverlay, useSelectModeActive } from '@/components/home/HomeBulk';
+import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
+import {
+  useDayDrag,
+  useDayDragValue,
+  landOverlay,
+  useDraggingFromDay,
+  useDropLanded,
+  useTodayDropGap,
+} from '@/components/home/DayDrag';
 import {
   DndContext,
   closestCenter,
@@ -68,6 +80,7 @@ import {
   Modifier,
   MeasuringStrategy,
   DragOverlay,
+  type DropAnimationFunction,
   defaultDropAnimationSideEffects,
   type CollisionDetection,
   type DropAnimation,
@@ -334,6 +347,7 @@ function SectionDragPreview({ name }: { name: string }) {
 }
 
 interface SortableTaskItemProps {
+  dropGapOff?: boolean;
   task: Task;
   isDone: boolean;
   isMenuOpen: boolean;
@@ -1287,9 +1301,11 @@ const SortableTaskItem = React.forwardRef<
     isExitingLater,
     onDoLater,
     onOpenDetail,
+    dropGapOff,
   } = props;
   const [swipeOpen, setSwipeOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement | null>(null);
+  const selectMode = useSelectModeActive();
   const {
     attributes,
     listeners,
@@ -1299,10 +1315,13 @@ const SortableTaskItem = React.forwardRef<
     isDragging,
   } = useSortable({
     id: task.id,
-    disabled: isDragDisabled || swipeOpen,
+    disabled: isDragDisabled || swipeOpen || selectMode,
     animateLayoutChanges,
     transition: SORT_TRANSITION,
   });
+  const rawGap = useTodayDropGap(task.id);
+  const dropGap = dropGapOff ? 0 : rawGap;
+  const draggingFromDay = useDraggingFromDay() && !dropGapOff;
 
   useLayoutEffect(() => {
     if (rowRef.current && isFreshTask(task.id)) {
@@ -1325,7 +1344,13 @@ const SortableTaskItem = React.forwardRef<
       }}
       style={{
         transform: previewTransform(transform, previewShift),
-        transition: previewShift !== undefined ? SORT_TRANSITION_CSS : transition,
+        transition: draggingFromDay
+          ? 'margin 200ms cubic-bezier(0.25, 1, 0.5, 1)'
+          : previewShift !== undefined
+            ? SORT_TRANSITION_CSS
+            : transition,
+        marginTop: dropGap > 0 ? dropGap : undefined,
+        marginBottom: dropGap < 0 ? -dropGap : undefined,
         visibility: hidePreviewHole ? 'hidden' : undefined,
         zIndex: swipeOpen ? 20 : isMenuOpen ? 50 : isExitingLater ? 0 : 1,
       }}
@@ -1364,6 +1389,7 @@ const SortableTaskItem = React.forwardRef<
         isDragging={isDragging}
         onSwipeOpenChange={setSwipeOpen}
       />
+      <SelectRowOverlay task={task} radius={HOME_CARD_RADIUS} />
     </div>
   );
 });
@@ -1564,34 +1590,6 @@ function CompletedTodayBar({
         }`}
         strokeWidth={3}
       />
-    </button>
-  );
-}
-
-function AddTaskComposerRow({
-  label = 'Add a goal',
-  disabled,
-  onClick,
-}: {
-  label?: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  const desktop = useMediaQuery('(min-width: 768px)');
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      data-hint={desktop ? 'add-task' : undefined}
-      className={`group relative flex h-16 w-full items-center gap-4 bg-foreground/[0.04] pl-4 pr-3.5 text-left transition-[transform,opacity,background-color] duration-150 active:scale-[0.985] disabled:pointer-events-none disabled:opacity-0 dark:bg-white/[0.05] md:pl-[18px] md:pr-4 [@media(hover:hover)]:hover:bg-foreground/[0.07] ${HOME_CARD_RADIUS}`}
-    >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground transition-colors dark:bg-white/[0.1] [@media(hover:hover)]:group-hover:text-foreground">
-        <Plus className="h-[18px] w-[18px]" strokeWidth={3.5} />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[17px] font-bold leading-snug text-muted-foreground transition-colors md:text-[17.5px] [@media(hover:hover)]:group-hover:text-foreground">
-        {label}
-      </span>
     </button>
   );
 }
@@ -2137,6 +2135,20 @@ export default function TaskList({
     }),
     [],
   );
+  const dayDrag = useDayDrag();
+  const crossDayDrop = useDayDragValue(
+    (s) => s.session?.source === 'today' && (!!s.hover || !!s.target),
+  );
+  const [crossDayLanding, setCrossDayLanding] = useState(false);
+  const dropLanded = useDropLanded(tasks.map((t) => t.id));
+  const landingDrop = useCallback<DropAnimationFunction>(
+    ({ dragOverlay }) => {
+      const slot = dayDrag?.landing();
+      if (!slot) return;
+      return landOverlay(dragOverlay.node, slot);
+    },
+    [dayDrag],
+  );
   const sensors = useSensors(
     useSensor(MouseSensor, mouseOptions),
     useSensor(TouchSensor, touchOptions),
@@ -2636,6 +2648,7 @@ export default function TaskList({
   ).length;
 
   const handleDragStart = (event: DragStartEvent) => {
+    setCrossDayLanding(false);
     maxDragDistRef.current = 0;
     dragStartedAtRef.current = performance.now();
     hapticGrab();
@@ -2655,6 +2668,30 @@ export default function TaskList({
     }
     setDraggingSectionId(grabbedSectionId);
     computeActiveAreaLimits(grabbedSectionId !== null);
+    if (dayDrag && grabbedSectionId === null) {
+      const grabbed = tasks.find((t) => t.id === String(event.active.id));
+      const rect =
+        event.active.rect.current.initial ??
+        listRootRef.current
+          ?.querySelector<HTMLElement>(
+            `[data-row][data-task-id="${CSS.escape(String(event.active.id))}"]`,
+          )
+          ?.getBoundingClientRect() ??
+        null;
+      const ev = event.activatorEvent as MouseEvent | TouchEvent | null;
+      const point = ev && 'touches' in ev ? ev.touches[0] : (ev as MouseEvent | null);
+      if (grabbed && !grabbed.completed && rect && point && typeof point.clientX === 'number') {
+        dayDrag.follow({
+          task: { ...grabbed, order: grabbed.order ?? 0 } as BoardTask,
+          from: todayYmd(),
+          fromIndex: -1,
+          tags: [],
+          x: point.clientX,
+          y: point.clientY,
+          rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        });
+      }
+    }
   };
 
   // Boundary for the drag corridor. Header drags are confined to the header
@@ -2736,6 +2773,7 @@ export default function TaskList({
   };
 
   const handleDragCancel = () => {
+    dayDrag?.cancel();
     if (maxDragDistRef.current >= 5) lastSortDragAt = performance.now();
     setDropSectionId(undefined);
     setSlotTarget(null);
@@ -2804,6 +2842,11 @@ export default function TaskList({
     setDragActiveId(null);
     setCollapsedForDrag(false);
     activeAreaLimitsRef.current = null;
+    if (dayDrag?.release()) {
+      setCrossDayLanding(!!dayDrag.landing());
+      clearDraggingSection();
+      return;
+    }
     const { active, over } = event;
 
     const activeSectionId = sectionIdFromSortable(active.id);
@@ -3035,7 +3078,10 @@ export default function TaskList({
               <DayClearedState
                 doneCount={tasks.length}
                 hideActions={hideAddControls}
-                onPlanTomorrow={() => router.push('/planner')}
+                onPlanTomorrow={() => {
+                  trackPlannerEntry('day_cleared');
+                  router.push(`/planner?date=${addDays(todayYmd(), 1)}`);
+                }}
                 onAddTask={() =>
                   onAddRequested('', null, { preselectToday: true })
                 }
@@ -3064,7 +3110,8 @@ export default function TaskList({
               onDragMove={handleDragMove}
               onDragEnd={handleDragEnd}
               onDragCancel={handleDragCancel}
-              modifiers={[restrictToActiveArea]}
+              modifiers={dayDrag ? undefined : [restrictToActiveArea]}
+              autoScroll={dayDrag ? { canScroll: () => !dayDrag.overStrip() } : undefined}
               measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
             >
               {/* Single list: finished tasks reorder to the bottom in place,
@@ -3170,6 +3217,7 @@ export default function TaskList({
                         <SortableTaskItem
                           key={task.id}
                           task={task}
+                          dropGapOff={dropLanded}
                           previewShift={slotPreview?.shifts.get(task.id)}
                           hidePreviewHole={
                             !!slotPreview && task.id === dragActiveId
@@ -3230,7 +3278,7 @@ export default function TaskList({
               </div>
               {typeof document !== 'undefined' &&
                 createPortal(
-                  <DragOverlay dropAnimation={DROP_ANIMATION} zIndex={70}>
+                  <DragOverlay dropAnimation={crossDayLanding ? landingDrop : crossDayDrop ? null : DROP_ANIMATION} zIndex={70}>
                     {dragActiveTask ? (
                       <TaskDragPreview
                         task={dragActiveTask}

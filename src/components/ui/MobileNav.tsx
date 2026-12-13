@@ -14,6 +14,7 @@ import { hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { useSheetStore } from '@/lib/sheetStore';
 import { GiftBadge } from '@/components/ui/GiftBadge';
+import { trackPlannerEntry } from '@/components/home/WeekPeek';
 
 const NAV_STUCK_MS = 5000;
 export default function MobileNav() {
@@ -187,6 +188,9 @@ export default function MobileNav() {
                 prefetch={true}
                 onClick={() => {
                   hapticTick();
+                  if (item.href === '/planner' && target === item.href && pathname !== item.href) {
+                    trackPlannerEntry('tab');
+                  }
                   if (pathname !== target) watchNavigation(target);
                   if (target === item.href && pathname !== item.href) {
                     setPendingHref(item.href);

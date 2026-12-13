@@ -87,7 +87,7 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
         )}
         <div
           className={cn(
-            'relative z-[25] w-full pt-4 md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]',
+            'relative z-[25] w-full pt-6 md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]',
             !room && '-mt-2',
           )}
         >
@@ -105,6 +105,11 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
 
         <div className="relative z-20 -mx-3 -mt-6 bg-[hsl(var(--board-list))] px-1.5 pt-10 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 md:pt-12 xl:px-10">
           <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
+          <div className="mb-2 mt-2 flex justify-center gap-1.5 overflow-hidden px-1 md:mb-5 md:mt-0 md:px-4">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <Skeleton key={i} className="h-[54px] w-[calc((100%-42px)/7.5)] shrink-0 rounded-[15px]" />
+            ))}
+          </div>
           <div className="mb-2 flex min-h-11 items-center justify-between pl-5 pr-2 md:min-h-9 md:pl-8 md:pr-5">
             <div className="flex items-center gap-2">
               <Skeleton className="h-5 w-20 rounded-full" />

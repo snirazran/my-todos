@@ -37,7 +37,7 @@ export function StatusDock({
       className={cn(
         'relative z-[25] w-full md:mx-auto md:w-[300px] md:has-[[data-dock-row]]:w-[calc(min(100%,48rem)-6rem)] xl:has-[[data-dock-row]]:w-[calc(min(100%,48rem)-7rem)]',
         className,
-        flat && 'pt-4',
+        flat && 'pt-6',
       )}
     >
       {flat && (

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { Icon } from '@/components/ui/Icon';
+import { trackPlannerEntry } from '@/components/home/WeekPeek';
 import {
   useRouteHistory,
   WardrobeMobileChrome,
@@ -201,7 +202,10 @@ export default function SiteHeader() {
                 href={href}
                 prefetch={true}
                 onClick={() => {
-                  if (href === item.href && pathname !== item.href) setPendingHref(item.href);
+                  if (href === item.href && pathname !== item.href) {
+                    setPendingHref(item.href);
+                    if (item.href === '/planner') trackPlannerEntry('tab');
+                  }
                 }}
                 aria-current={isActive ? 'page' : undefined}
                 title={item.label}

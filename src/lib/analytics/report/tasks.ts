@@ -24,6 +24,16 @@ const CALENDAR_STAGES: Record<string, string> = {
   calendar_sync_failed: 'Sync failed',
 };
 
+const PLANNER_ENTRY_LABELS: Record<string, string> = {
+  tab: 'Planner tab',
+  week_strip: 'Week strip on Today',
+  week_swipe: 'Swipe on the Today week strip',
+  strip_end: 'More tile at the end of the Today strip',
+  day_peek: 'Day preview on Today',
+  tomorrow_card: 'Tomorrow card on Today',
+  day_cleared: 'Plan tomorrow (day cleared)',
+};
+
 const TIMER_KEYS = [
   'phase',
   'auto_start_breaks',
@@ -34,7 +44,7 @@ const TIMER_KEYS = [
 ];
 
 export async function buildTasks(context: ReportContext): Promise<StatSection> {
-  const [createdMix, completedMix, timerStartMix, timerDoneMix, calendarRows] = await Promise.all([
+  const [createdMix, completedMix, timerStartMix, timerDoneMix, calendarRows, plannerEntryRows] = await Promise.all([
     propertyMix({ occurredAt: context.window, name: 'task_created' }, TASK_KEYS),
     propertyMix({ occurredAt: context.window, name: 'task_completed' }, TASK_KEYS),
     propertyMix({ occurredAt: context.window, name: 'timer_started' }, TIMER_KEYS),
@@ -42,6 +52,10 @@ export async function buildTasks(context: ReportContext): Promise<StatSection> {
     groupByProperties(
       { occurredAt: context.window, name: { $in: Object.keys(CALENDAR_STAGES) } },
       { stage: '$name', source: 'source', provider: 'provider', direction: 'direction' },
+    ),
+    groupByProperties(
+      { occurredAt: context.window, name: 'planner_entry_tapped' },
+      { source: 'source' },
     ),
   ]);
 
@@ -188,6 +202,24 @@ export async function buildTasks(context: ReportContext): Promise<StatSection> {
           .sort((a, b) => a.order - b.order || b.events - a.events)
           .map(({ order: _order, ...row }) => row),
         note: 'Sheet opens are tracked from October 2026; "unknown" means that stage does not carry the field.',
+      },
+      {
+        key: 'tasks.planner_entry',
+        title: 'How people reach the planner',
+        question: 'Does the week strip on Today bring people to the planner, or do they still use the tab?',
+        columns: [
+          { key: 'source', label: 'Opened from' },
+          { key: 'events', label: 'Taps', format: 'integer' },
+          { key: 'users', label: 'Users', format: 'integer' },
+        ],
+        rows: plannerEntryRows
+          .map((row) => ({
+            source: PLANNER_ENTRY_LABELS[String(row._id.source)] ?? String(row._id.source),
+            events: row.count,
+            users: row.users,
+          }))
+          .sort((a, b) => b.events - a.events),
+        note: 'Tracked from December 2026. Pushes and insights links open the planner without a tap, so they are not counted here.',
       },
     ],
   };

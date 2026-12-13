@@ -131,10 +131,6 @@ export function FrogEnergyDeck({
       )}
     >
       <div className={cn('relative flex w-full flex-col gap-2.5 px-4', phase === 'rested' ? 'py-3.5' : 'pb-4 pt-3')}>
-        <span
-          aria-hidden
-          className="absolute bottom-full left-1/2 h-0 w-0 -translate-x-1/2 border-x-[9px] border-b-[8px] border-x-transparent border-b-[hsl(var(--card-raised))]"
-        />
         <div className="flex h-5 items-center justify-between gap-3">
           <span className="min-w-0 truncate text-[14px] font-bold text-muted-foreground">
             {label}

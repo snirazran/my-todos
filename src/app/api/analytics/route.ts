@@ -14,6 +14,7 @@ const CLIENT_EVENTS = new Set([
   'page_viewed',
   'starter_plan_shown',
   'habit_idea_added',
+  'planner_entry_tapped',
   'ad_requested',
   'ad_impression',
   'ad_completed',
