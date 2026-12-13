@@ -70,11 +70,21 @@ export async function PUT(req: NextRequest) {
     if (error instanceof RoomConceptLockedError) return json({ error: error.message }, 403);
     return json({ error: 'Unauthorized' }, 401);
   }
-  let body: { look?: unknown };
+  let body: { look?: unknown; lampOn?: unknown };
   try {
     body = await req.json();
   } catch {
     return json({ error: 'Invalid JSON' }, 400);
+  }
+  if (typeof body.lampOn === 'boolean' && body.look === undefined) {
+    try {
+      await connectMongo();
+      await UserModel.updateOne({ _id: userId }, { $set: { 'room.lampOn': body.lampOn } });
+      return json({ ok: true, lampOn: body.lampOn });
+    } catch (error) {
+      console.error('Room lamp save failed:', error);
+      return json({ error: 'Could not save your lamp' }, 500);
+    }
   }
   try {
     await connectMongo();

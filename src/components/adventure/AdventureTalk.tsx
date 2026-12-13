@@ -35,6 +35,7 @@ const FROG_BASE_WIDTH = 240;
 const TYPE_DELAY_MS = 260;
 const TYPE_MS_PER_CHAR = 20;
 const HOLD_REASON = 'adventure-talk';
+const FROG_FALLBACK_MS = 1200;
 
 type FrogLook = Partial<Record<WardrobeSlot, number>>;
 
@@ -62,7 +63,7 @@ function useTyped(text: string) {
   return { count, done: count >= text.length, finish };
 }
 
-function TalkRoom({
+const TalkRoom = React.memo(function TalkRoom({
   indices,
   frogRef,
   footGap,
@@ -74,6 +75,12 @@ function TalkRoom({
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [roomReady, setRoomReady] = useState(false);
+  const markRoomReady = useCallback(() => setRoomReady(true), []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(markRoomReady, FROG_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [markRoomReady]);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -117,11 +124,12 @@ function TalkRoom({
         <>
           <RoomScene
             metrics={metrics}
-            onReady={() => setRoomReady(true)}
+            onReady={markRoomReady}
             className="absolute inset-0"
           />
           {roomReady && (
             <div
+              data-room-frog
               className="pointer-events-none absolute"
               style={{
                 top: metrics.frogTop,
@@ -146,7 +154,7 @@ function TalkRoom({
       )}
     </div>
   );
-}
+});
 
 function TypedText({ text, count, className }: { text: string; count: number; className?: string }) {
   return (
@@ -368,7 +376,7 @@ export function AdventureTalk({
     </div>
   );
 
-  const action = step.kind !== 'ask' && (
+  const action = (step.kind !== 'ask' || !typed.done) && (
     <button
       type="button"
       onClick={next}

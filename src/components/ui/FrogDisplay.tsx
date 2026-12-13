@@ -234,6 +234,7 @@ export function FrogDisplay({
     <div
       ref={tapAreaRef}
       data-fly-hero-frog
+      data-room-frog={room ? '' : undefined}
       className="pointer-events-auto [&_*]:pointer-events-none"
       onPointerMove={trackHover}
       onPointerLeave={() => {

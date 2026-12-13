@@ -5,6 +5,8 @@ export const ROOM_FROG_CENTER_X = 1203;
 export const ROOM_FROG_ART_BOTTOM = 979;
 export const ROOM_FROG_ART_WIDTH = 334;
 
+export const ROOM_LAMP_BOX = { left: 1060, top: 200, width: 280, height: 220 };
+
 export const ROOM_SHEET_Y = 1204;
 export const ROOM_PHONE_SPAN = 1050;
 

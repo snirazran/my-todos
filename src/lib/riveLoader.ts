@@ -164,7 +164,7 @@ export const preloadMerchantFile = (): Promise<RiveFile | null> => {
 
 export const getMerchantFile = () => merchantFile;
 
-export const ROOM_RIVE_ASSET_URL = '/room/frogress_room.riv?v=61126001';
+export const ROOM_RIVE_ASSET_URL = '/room/frogress_room.riv?v=61210001';
 
 let roomFile: RiveFile | null = null;
 let roomFileLoad: Promise<RiveFile | null> | null = null;
