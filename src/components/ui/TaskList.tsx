@@ -984,7 +984,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
           {/* Foreground Card (Swipeable) */}
           <motion.div
             drag={isDesktop || isDragging || swipeBlocked ? false : 'x'} // Disable swipe if sorting/dragging
-            dragListener={!isDragging && !isDragDisabled} // Also ensure disabled listener logic matches
+            dragListener={!isDragging && !isDone}
             dragDirectionLock={true} // Lock direction to prevent accidental diagonal swipes
             onDirectionLock={(axis) => {
               lockedAxisRef.current = axis;
