@@ -23,6 +23,7 @@ export type LeapBoardView = {
   total: number | null;
   myRank: number;
   myHops: number;
+  lastWeekHops: number | null;
   top: LeapBoardEntry[];
   faces: FrogIndices[];
 };
@@ -41,7 +42,7 @@ async function loadBoard(weekKey: string, league: number): Promise<CachedBoard> 
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit;
 
-  const match = { weekKey, league, 'hopKeys.0': { $exists: true } };
+  const match = { weekKey, league };
   const [total, top] = await Promise.all([
     LeapWeekModel.countDocuments(match),
     LeapWeekModel.aggregate<{ userId: string; hops: number }>([
@@ -87,16 +88,20 @@ export async function getLeapBoard(userId: string): Promise<LeapBoardView | null
   const myHops = mine.hopKeys?.length ?? 0;
   const board = await loadBoard(mine.weekKey, league);
 
-  const ahead =
-    myHops > 0
-      ? await LeapWeekModel.countDocuments({
-          weekKey: mine.weekKey,
-          league,
-          [`hopKeys.${myHops}`]: { $exists: true },
-        })
-      : board.total;
-  const total = Math.max(board.total, myHops > 0 ? ahead + 1 : board.total);
+  const [ahead, lastWeek] = await Promise.all([
+    LeapWeekModel.countDocuments({
+      weekKey: mine.weekKey,
+      league,
+      [`hopKeys.${myHops}`]: { $exists: true },
+    }),
+    LeapWeekModel.findOne({ userId, weekKey: { $lt: mine.weekKey } })
+      .sort({ weekKey: -1 })
+      .select({ hopKeys: 1, hops: 1 })
+      .lean<{ hopKeys?: string[]; hops?: number }>(),
+  ]);
+  const total = Math.max(board.total, ahead + 1);
   const myRank = ahead + 1;
+  const lastWeekHops = lastWeek ? (lastWeek.hops ?? lastWeek.hopKeys?.length ?? 0) : 0;
 
   const top = board.top.map((row, index) => {
     const person = board.people.get(row.userId);
@@ -115,6 +120,7 @@ export async function getLeapBoard(userId: string): Promise<LeapBoardView | null
     total: total >= LEAP_BOARD_COUNT_FROM ? total : null,
     myRank,
     myHops,
+    lastWeekHops: lastWeekHops > 0 ? lastWeekHops : null,
     top,
     faces: top.filter((entry) => !entry.isMe).slice(0, 3).map((entry) => entry.indices),
   };

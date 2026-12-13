@@ -7,6 +7,7 @@ import {
   ArrowBigUp,
   Check,
   ChevronRight,
+  History,
   Clock,
   Lock,
   Play,
@@ -101,8 +102,8 @@ function GiftReadyBanner({ view }: { view: LeapView }) {
             {error}
           </span>
         ) : (
-          <span className="mt-0.5 block text-[12.5px] font-bold leading-tight text-[#8a6413] dark:text-amber-200/75">
-            {plus ? 'Your Plus perk this week' : 'You crossed the line'}
+          <span className="mt-0.5 block truncate text-[12.5px] font-bold leading-tight text-[#8a6413] dark:text-amber-200/75">
+            {plus ? 'Your Plus perk' : 'Weekly goal hit'}
           </span>
         )}
       </span>
@@ -243,6 +244,7 @@ function crowdLine(board: LeapBoardView | null | undefined, league: string) {
 type BoardItem =
   | { kind: 'row'; key: string; rank: number; name: string; indices?: LeapBoardView['faces'][number]; hops: number; isMe: boolean }
   | { kind: 'gap'; key: string }
+  | { kind: 'ghost'; key: string; hops: number }
   | { kind: 'line'; key: string; tone: 'up' | 'down'; label: string };
 
 function boardItems(
@@ -264,11 +266,16 @@ function boardItems(
     if (rank > board.top.length + 1) items.push({ kind: 'gap', key: 'gap' });
     items.push({ kind: 'row', key: 'me', rank, name: 'You', indices: myIndices, hops: board.myHops, isMe: true });
   }
+  if (board.lastWeekHops) {
+    const ghostHops = board.lastWeekHops;
+    const at = items.findIndex((item) => item.kind === 'row' && item.hops < ghostHops);
+    items.splice(at < 0 ? items.length : at, 0, { kind: 'ghost', key: 'ghost', hops: ghostHops });
+  }
   lines
     .slice()
     .sort((a, b) => a.at - b.at)
     .forEach((line) => {
-      let index = items.findIndex((item) => item.kind === 'row' && item.hops < line.at);
+      let index = items.findIndex((item) => (item.kind === 'row' || item.kind === 'ghost') && item.hops < line.at);
       if (index < 0) index = items.length;
       else if (index > 0 && items[index - 1].kind === 'gap') index -= 1;
       items.splice(index, 0, { kind: 'line', key: `l-${line.tone}`, tone: line.tone, label: line.label });
@@ -341,6 +348,25 @@ function LeagueRow({
   );
 }
 
+function LastWeekRow({ indices, hops }: { indices?: LeapBoardView['faces'][number]; hops: number }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <span aria-hidden className="grid w-7 shrink-0 place-items-center text-muted-foreground/60">
+        <History className="h-4 w-4" strokeWidth={2.5} />
+      </span>
+      <span aria-hidden className="rounded-full border-2 border-dashed border-muted-foreground/35 p-[2px]">
+        <BuddyFrogFace indices={indices} size={38} zoom={1.9} centerY={0.54} className="bg-muted opacity-55 grayscale" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[15.5px] font-bold text-muted-foreground">
+        You last week
+      </span>
+      <span className="shrink-0 text-[14px] font-black tabular-nums text-muted-foreground/70">
+        {hops} {hops === 1 ? 'habit' : 'habits'}
+      </span>
+    </div>
+  );
+}
+
 function ZoneLine({ tone, label }: { tone: 'up' | 'down'; label: string }) {
   const up = tone === 'up';
   const Arrow = up ? ArrowBigUp : ArrowBigDown;
@@ -405,6 +431,10 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
                   isMe={item.isMe}
                   promoted={target > 0 && item.hops >= target}
                 />
+              </li>
+            ) : item.kind === 'ghost' ? (
+              <li key={item.key}>
+                <LastWeekRow indices={indices} hops={item.hops} />
               </li>
             ) : item.kind === 'gap' ? (
               <li key={item.key} aria-hidden className="py-1 text-center text-[15px] font-black leading-none text-muted-foreground/50">

@@ -218,6 +218,7 @@ export function sampleLeapBoard(view: LeapView): LeapBoardView {
     total: null,
     myRank,
     myHops: view.week.hops,
+    lastWeekHops: 7,
     top: ranked.slice(0, 10),
     faces: others.slice(0, 5).map((entry) => entry.indices),
   };
