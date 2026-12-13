@@ -39,7 +39,7 @@ export const DEFAULT_SEASON_PALETTE: SeasonPalette = {
 };
 
 export const SEASON_PALETTE_SAMPLE_SIZE = 64;
-export const SEASON_PALETTE_VERSION = 2;
+export const SEASON_PALETTE_VERSION = 3;
 
 const FALLBACK_SEED = argbFromRgb(88, 168, 63);
 const PALETTE_KEYS = Object.keys(DEFAULT_SEASON_PALETTE) as (keyof SeasonPalette)[];
@@ -50,7 +50,10 @@ function rgba(argb: number, alpha: number) {
 
 export function paletteFromSeed(seed: number): SeasonPalette {
   const hct = DislikeAnalyzer.fixIfDisliked(Hct.fromInt(seed));
-  const accent = TonalPalette.fromHueAndChroma(hct.hue, Math.max(hct.chroma, 48));
+  const accent = TonalPalette.fromHueAndChroma(
+    hct.hue,
+    Math.min(Math.max(hct.chroma, 28), 40),
+  );
   const band = TonalPalette.fromHueAndChroma(
     hct.hue,
     Math.min(Math.max(hct.chroma, 24), 40),

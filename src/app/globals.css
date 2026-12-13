@@ -4239,3 +4239,41 @@ body.dragging {
 [data-room-dark] [data-room-frog] {
   filter: brightness(0.62) saturate(0.8) hue-rotate(8deg);
 }
+
+.quest-bar-gloss {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  right: 3px;
+  height: 46%;
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.03));
+  pointer-events: none;
+}
+
+.quest-bar-gloss-sm {
+  top: 1px;
+  left: 2px;
+  right: 2px;
+  height: 45%;
+}
+
+.energy-ticket {
+  --energy-stub: 84px;
+  filter: drop-shadow(0 2px 0 rgba(15, 23, 42, 0.1)) drop-shadow(0 8px 14px rgba(15, 23, 42, 0.16));
+}
+
+.dark .energy-ticket {
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
+}
+
+.energy-ticket-sheet {
+  border-radius: 18px;
+  background: hsl(var(--card-raised));
+  -webkit-mask:
+    radial-gradient(circle 9px at calc(100% - var(--energy-stub) - 1px) 0, transparent 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 9px at calc(100% - var(--energy-stub) - 1px) 100%, transparent 97%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle 9px at calc(100% - var(--energy-stub) - 1px) 0, transparent 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 9px at calc(100% - var(--energy-stub) - 1px) 100%, transparent 97%, #000) bottom / 100% 51% no-repeat;
+}

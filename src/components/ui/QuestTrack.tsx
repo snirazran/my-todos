@@ -23,6 +23,9 @@ type MorphFrom = {
 const FILL_MS = 1400;
 const STEP_MS = 800;
 const CHARGE_MS = 650;
+const ENTER_MS = 900;
+const ENTER_DELAY_MS = 120;
+const ENTER_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 export function QuestTrack({
   progress,
@@ -57,6 +60,22 @@ export function QuestTrack({
   const prevFill = useRef<number | null>(null);
   const fillChangedAt = useRef(0);
   const prevProgress = useRef(progress);
+  const [enter, setEnter] = useState<'pre' | 'enter' | 'live'>('pre');
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setEnter('live');
+      return;
+    }
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => setEnter('enter'));
+    });
+    const timer = window.setTimeout(() => setEnter('live'), ENTER_DELAY_MS + ENTER_MS + 60);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [reduceMotion]);
 
   useEffect(() => {
     const prev = prevProgress.current;
@@ -208,12 +227,14 @@ export function QuestTrack({
   }, [stage]);
 
   const showBar = stage !== 'button';
-  const fillPct =
+  const targetPct =
     stage === 'primed'
       ? 8
       : stage === 'bar'
         ? Math.max((clamped / safeTarget) * 100, 8)
         : 100;
+  const fillPct = enter === 'pre' && stage === 'bar' ? 0 : targetPct;
+  const entering = enter !== 'live' && stage === 'bar';
   const charged = stage === 'charged';
   const notchPct =
     notch !== undefined && notch > 0 && notch < safeTarget
@@ -221,7 +242,9 @@ export function QuestTrack({
       : null;
   const large = size === 'lg';
   const countLabel = `${hasAction ? safeTarget : clamped} / ${safeTarget}`;
-  const fillTransition = `transform ${fillPct >= 100 ? FILL_MS : STEP_MS}ms cubic-bezier(0.45,0.05,0.2,1)`;
+  const fillTransition = entering
+    ? `transform ${ENTER_MS}ms ${ENTER_EASE} ${ENTER_DELAY_MS}ms`
+    : `transform ${fillPct >= 100 ? FILL_MS : STEP_MS}ms cubic-bezier(0.45,0.05,0.2,1)`;
 
   useLayoutEffect(() => {
     const next = showBar ? fillPct : 100;
@@ -242,7 +265,7 @@ export function QuestTrack({
           aria-valuemax={safeTarget}
           aria-valuenow={hasAction ? safeTarget : clamped}
           className={`relative flex flex-1 overflow-hidden rounded-full bg-foreground/[0.07] shadow-[inset_0_1px_2px_rgba(0,0,0,0.10)] ${
-            large ? 'h-[22px]' : 'h-2.5'
+            large ? 'h-6' : 'h-2.5'
           }`}
         >
           {large && (
@@ -262,19 +285,19 @@ export function QuestTrack({
           )}
           <span
             ref={fillRef}
-            className="absolute inset-0 overflow-hidden rounded-full transition-transform ease-[cubic-bezier(0.45,0.05,0.2,1)] will-change-transform"
+            className="absolute inset-0 transition-transform ease-[cubic-bezier(0.45,0.05,0.2,1)] will-change-transform"
             style={{
               transform: `translate3d(${fillPct - 100}%, 0, 0)`,
-              transitionDuration: `${fillPct >= 100 ? FILL_MS : STEP_MS}ms`,
+              transition: fillTransition,
             }}
           >
-            <span className="absolute inset-0 bg-gradient-to-b from-[var(--season-fill,#fcd34d)] to-[var(--season-fill-strong,#fbbf24)]" />
+            <span className="absolute inset-0 overflow-hidden rounded-full">
+            <span className="absolute inset-0 bg-gradient-to-b from-[var(--season-fill,#fcd34d)] to-[var(--season-fill-strong,#fbbf24)] shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]" />
             <span
               className={`absolute inset-0 bg-[var(--season-fill-strong,#f59e0b)] transition-opacity duration-200 ${
                 charged ? 'opacity-100' : 'opacity-0'
               }`}
             />
-            <span className="absolute inset-x-[3px] top-px h-[35%] rounded-full bg-white/50" />
             {large && (
               <span
                 aria-hidden="true"
@@ -291,6 +314,14 @@ export function QuestTrack({
               ref={shineRef}
               className="absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/80 to-transparent opacity-0"
             />
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 right-0"
+              style={{ width: `${fillPct}%` }}
+            >
+              <span className={large ? 'quest-bar-gloss' : 'quest-bar-gloss quest-bar-gloss-sm'} />
+            </span>
+            </span>
           </span>
           {notchPct !== null && (
             <span
@@ -321,10 +352,10 @@ export function QuestTrack({
               event.stopPropagation();
               if (action && !action.disabled) action.onPress();
             }}
-            className={`relative flex h-9 flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-[var(--season-accent,#f59e0b)] shadow-[0_3px_0_0_var(--season-accent-lip,#b45309)] transition-[transform,box-shadow,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--season-accent,#f59e0b)] focus-visible:ring-offset-2 ${
+            className={`relative flex h-9 flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-amber-500 shadow-[0_3px_0_0_#b45309] transition-[transform,box-shadow,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 ${
               action?.disabled
                 ? 'opacity-60'
-                : 'hover:-translate-y-px hover:shadow-[0_4px_0_0_var(--season-accent-lip,#b45309)] active:translate-y-[2px] active:shadow-none'
+                : 'hover:-translate-y-px hover:shadow-[0_4px_0_0_#b45309] active:translate-y-[2px] active:shadow-none'
             }`}
           >
             <span

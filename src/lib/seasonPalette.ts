@@ -11,7 +11,7 @@ import {
 export type { SeasonPalette };
 export { DEFAULT_SEASON_PALETTE };
 
-const CACHE_PREFIX = 'season-palette:v5:';
+const CACHE_PREFIX = 'season-palette:v6:';
 
 function readCache(src: string): SeasonPalette | null {
   try {

@@ -211,7 +211,7 @@ function PastBlockLoader({
 }
 
 const TILE_BASE =
-  'relative flex h-[54px] shrink-0 snap-center flex-col items-center justify-center gap-[6px] rounded-[15px] outline-none transition-[transform,box-shadow,background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--board-list))] active:translate-y-[2px]';
+  'relative flex h-[54px] shrink-0 snap-start flex-col items-center justify-center gap-[6px] rounded-[15px] outline-none transition-[transform,box-shadow,background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--board-list))] active:translate-y-[2px]';
 const TILE_RAISED =
   'bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_3px_0_0_rgba(15,23,42,0.08)] active:shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_1px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_3px_0_0_rgba(0,0,0,0.4)] dark:active:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_1px_0_0_rgba(0,0,0,0.4)]';
 const TILE_WIDTH = { width: 'max(48px, calc((100% - 7 * 6px) / 7.5))' };
@@ -264,16 +264,19 @@ export function HomeWeekStrip({
     [],
   );
 
-  const centerOn = (date: string, smooth: boolean) => {
+  const scrollToDay = (date: string, smooth: boolean, align: 'start' | 'center') => {
     const scroller = scrollerRef.current;
     const tile = scroller?.querySelector<HTMLElement>(`[data-date="${date}"]`);
     if (!scroller || !tile) return;
-    const left = tile.offsetLeft + tile.offsetWidth / 2 - scroller.clientWidth / 2;
+    const left =
+      align === 'start'
+        ? tile.offsetLeft
+        : tile.offsetLeft + tile.offsetWidth / 2 - scroller.clientWidth / 2;
     scroller.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
   };
 
   useLayoutEffect(() => {
-    if (enabled) centerOn(today, false);
+    if (enabled) scrollToDay(today, false, 'start');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, today]);
 
@@ -283,13 +286,13 @@ export function HomeWeekStrip({
     if (!scroller || !tile) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (selected === today) {
-      centerOn(today, !reduce);
+      scrollToDay(today, !reduce, 'start');
       return;
     }
     const start = tile.offsetLeft;
     const end = start + tile.offsetWidth;
     if (start < scroller.scrollLeft || end > scroller.scrollLeft + scroller.clientWidth) {
-      centerOn(selected, !reduce);
+      scrollToDay(selected, !reduce, 'center');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);

@@ -234,6 +234,7 @@ export function QuestRewardTileBadge({
               rewardCatalog={catalog}
               isPremium={isPremium}
               hideBadge
+              chunky
               className={
                 small
                   ? 'h-11 w-11 rounded-xl'

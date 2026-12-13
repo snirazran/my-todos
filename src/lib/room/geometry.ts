@@ -36,7 +36,7 @@ type RoomFraming = { crop: number; sheetY: number };
 
 const FRAMING: Record<RoomPlacement, { phone: RoomFraming; wide: RoomFraming }> = {
   home: {
-    phone: { crop: 0, sheetY: ROOM_SHEET_Y },
+    phone: { crop: 160, sheetY: 1183 },
     wide: { crop: 150, sheetY: ROOM_SHEET_Y },
   },
   closet: {

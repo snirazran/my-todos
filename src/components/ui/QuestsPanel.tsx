@@ -18,7 +18,6 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { QuestTrack } from './QuestTrack';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import type { ItemDef, Rarity } from '@/lib/skins/catalog';
@@ -38,6 +37,7 @@ import {
   QUEST_ROW_CARD,
   QuestGoButton,
   QuestSectionHeader,
+  rewardLabel,
   RewardTile,
   sortStreakPrizes,
   type DailySweepInfo,
@@ -58,6 +58,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadFrogFile, riveDevicePixelRatio } from '@/lib/riveLoader';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
 import { useSeasonPalette, type SeasonPalette } from '@/lib/seasonPalette';
+import { PlusLock } from '@/components/ui/PlusLock';
 import Frog, { type WardrobeSlot } from './frog';
 import Fly from './fly';
 import { FrogSnapshot } from './FrogSnapshot';
@@ -135,6 +136,21 @@ type QuestSeasonView = {
 function seasonCoverSrc(images?: SeasonImages | null) {
   return images?.mobile || images?.tablet || images?.web || images?.webLarge || null;
 }
+
+const APP_QUEST_PALETTE: SeasonPalette = {
+  band: 'hsl(var(--primary))',
+  bandLip: '#2c511a',
+  accent: 'hsl(var(--primary))',
+  accentLip: '#2c511a',
+  onAccent: 'hsl(var(--primary-foreground))',
+  soft: 'hsl(var(--primary) / 0.14)',
+  softText: 'hsl(var(--primary))',
+  softTextDark: 'hsl(var(--primary))',
+  tint: 'hsl(var(--primary) / 0.08)',
+  fill: 'hsl(var(--primary))',
+  fillStrong: 'hsl(var(--primary))',
+  onFill: 'hsl(var(--primary-foreground))',
+};
 
 function seasonPaletteVars(palette: SeasonPalette): React.CSSProperties {
   return {
@@ -249,6 +265,7 @@ export function QuestsPanel({
     setPlusOpen(true);
   };
   const [claimingSeason, setClaimingSeason] = useState(false);
+  const claimingSeasonRef = useRef(false);
   const [claimMessage, setClaimMessage] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const initialTopPinnedRef = useRef(false);
@@ -425,12 +442,20 @@ export function QuestsPanel({
     seasonId: string | undefined,
     tier?: number,
     lane?: 'free' | 'plus',
+    openKind?: 'active' | 'grace',
   ) => {
-    if (!seasonId || claimingSeason) return;
+    if (!seasonId || claimingSeasonRef.current) return;
+    claimingSeasonRef.current = true;
     setClaimingSeason(true);
     setClaimMessage(null);
     holdAutoPopups(QUEST_CLAIM_HOLD);
     try {
+      if (openKind && openSeasonKind !== openKind) {
+        setOpenSeasonKind(openKind);
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, SEASON_OPEN_BEAT_MS);
+        });
+      }
       const res = await fetch('/api/quests/season/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -465,8 +490,10 @@ export function QuestsPanel({
       await refreshQuestData();
     } catch (err: any) {
       setClaimMessage(err.message || 'Claim failed');
+      showNotification(err.message || 'Claim failed');
     } finally {
       releaseAutoPopups(QUEST_CLAIM_HOLD);
+      claimingSeasonRef.current = false;
       setClaimingSeason(false);
     }
   };
@@ -485,7 +512,9 @@ export function QuestsPanel({
                 ) : error || !data ? (
                   <EmptyState
                     title="Could not load quests"
-                    description="Try reopening the popup."
+                    description="Check your connection and try again."
+                    actionLabel="Try again"
+                    onAction={() => void mutateQuests()}
                   />
                 ) : (
                   <div className="flex flex-col h-full md:h-auto">
@@ -529,7 +558,7 @@ export function QuestsPanel({
                             onOpenSeason={data.activeSeason ? () => setOpenSeasonKind('active') : undefined}
                             claimingSeason={claimingSeason}
                             onClaimSeasonStep={(seasonId, tier) =>
-                              void handleClaimSeason(seasonId, tier)
+                              void handleClaimSeason(seasonId, tier, undefined, 'active')
                             }
                             onAnswerPrompt={(questId, block) =>
                               setPromptTarget({ questId, block })
@@ -573,23 +602,36 @@ export function QuestsPanel({
                                 )}
                               </div>
                             )}
+                            {data.activeSeason && (
+                              <SeasonPassCard
+                                season={data.activeSeason}
+                                palette={pagePalette}
+                                rewardCatalog={data.rewardCatalog as Record<string, ItemDef>}
+                                claiming={claimingSeason}
+                                onOpen={() => setOpenSeasonKind('active')}
+                                onClaimAll={() =>
+                                  void handleClaimSeason(
+                                    data.activeSeason?.id,
+                                    undefined,
+                                    undefined,
+                                    'active',
+                                  )
+                                }
+                              />
+                            )}
                             {data.graceSeason && (
                               <SeasonGraceCard
                                 season={data.graceSeason}
                                 claiming={claimingSeason}
                                 onOpen={() => setOpenSeasonKind('grace')}
                                 onClaimAll={() =>
-                                  void handleClaimSeason(data.graceSeason?.id)
+                                  void handleClaimSeason(
+                                    data.graceSeason?.id,
+                                    undefined,
+                                    undefined,
+                                    'grace',
+                                  )
                                 }
-                              />
-                            )}
-                            {data.activeSeason && (
-                              <SeasonPassCard
-                                season={data.activeSeason}
-                                rewardCatalog={data.rewardCatalog as Record<string, ItemDef>}
-                                claiming={claimingSeason}
-                                onOpen={() => setOpenSeasonKind('active')}
-                                onClaimAll={() => void handleClaimSeason(data.activeSeason?.id)}
                               />
                             )}
                             {dailyCard}
@@ -665,7 +707,7 @@ export function QuestsPanel({
     <>
       <div
         className="relative flex h-full w-full flex-col overflow-hidden bg-background md:h-auto md:overflow-visible"
-        style={data?.activeSeason ? seasonPaletteVars(pagePalette) : undefined}
+        style={seasonPaletteVars(APP_QUEST_PALETTE)}
       >
         {renderContent()}
       </div>
@@ -675,6 +717,7 @@ export function QuestsPanel({
 }
 
 const OPEN_SEASON_KEY = 'quests:openSeason';
+const SEASON_OPEN_BEAT_MS = 800;
 
 function formatSeasonCountdown(endsAt: string) {
   const diffMs = new Date(endsAt).getTime() - Date.now();
@@ -819,11 +862,15 @@ function QuestSeasonBanner({
   onView: () => void;
 }) {
   const timeLeft = useSeasonCountdown(season.endsAt);
-  const waiting = season.claimableCount;
 
   return (
     <section className="relative">
-      <div className="relative h-[calc(300px+env(safe-area-inset-top))] overflow-hidden md:h-[460px]">
+      <button
+        type="button"
+        onClick={onView}
+        aria-label={`Open ${season.name}`}
+        className="relative block h-[calc(318px+env(safe-area-inset-top))] w-full touch-manipulation overflow-hidden text-left focus-visible:outline-none md:h-[460px]"
+      >
         {hasSeasonCover(season.images) ? (
           <SeasonCoverImage
             images={season.images}
@@ -831,16 +878,16 @@ function QuestSeasonBanner({
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
-          <div className="absolute inset-0 h-full w-full bg-[linear-gradient(135deg,#f59e0b_0%,#10b981_55%,#0f766e_100%)]" />
+          <span className="absolute inset-0 block h-full w-full bg-[linear-gradient(135deg,#f59e0b_0%,#10b981_55%,#0f766e_100%)]" />
         )}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(5.5rem+env(safe-area-inset-top))] bg-[linear-gradient(to_bottom,rgba(15,23,42,0.28),transparent)]" />
-        <div className="absolute inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] flex flex-col items-center gap-1.5 px-6 md:top-24 md:gap-2">
+        <span className="pointer-events-none absolute inset-x-0 top-0 block h-[calc(5.5rem+env(safe-area-inset-top))] bg-[linear-gradient(to_bottom,rgba(15,23,42,0.28),transparent)]" />
+        <span className="absolute inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] flex flex-col items-center gap-1.5 px-6 md:top-24 md:gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/40 py-1 pl-1.5 pr-2.5 text-[12px] font-black tabular-nums leading-none text-white backdrop-blur-sm md:text-[13px]">
             <Clock className="h-3.5 w-3.5" strokeWidth={2.75} />
             {timeLeft}
           </span>
-          <h2
-            className="max-w-[20rem] text-balance text-center text-[24px] leading-none tracking-wide text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.95)] md:max-w-[38rem] md:text-5xl md:drop-shadow-[0_5px_0_rgba(15,23,42,0.95)]"
+          <span
+            className="block max-w-[20rem] text-balance text-center text-[24px] leading-none tracking-wide text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.95)] md:max-w-[38rem] md:text-5xl md:drop-shadow-[0_5px_0_rgba(15,23,42,0.95)]"
             style={{
               fontFamily: 'var(--font-display), "Luckiest Guy", cursive',
               WebkitTextStroke: '2px rgba(15, 23, 42, 0.95)',
@@ -848,28 +895,9 @@ function QuestSeasonBanner({
             }}
           >
             {season.name}
-          </h2>
-        </div>
-        <div className="absolute inset-x-0 bottom-[4rem] flex justify-center md:bottom-[5rem]">
-          <button
-            type="button"
-            onClick={onView}
-            aria-label={
-              waiting > 0
-                ? `View event, ${waiting} ${waiting === 1 ? 'reward' : 'rewards'} ready`
-                : 'View event'
-            }
-            className="relative h-11 touch-manipulation rounded-[14px] bg-[var(--season-accent,#f28c1e)] px-7 text-[16px] font-black text-[var(--season-on-accent,#fff)] shadow-[0_4px_0_var(--season-accent-lip,#b45309),0_12px_24px_-8px_rgba(15,23,42,0.55)] ring-[2.5px] ring-white transition-[transform,box-shadow] duration-100 [text-shadow:0_1px_0_rgba(0,0,0,0.18)] active:translate-y-[4px] active:shadow-[0_0_0_var(--season-accent-lip,#b45309),0_6px_14px_-8px_rgba(15,23,42,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--season-accent,#f28c1e)]"
-          >
-            View Event
-            {waiting > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-rose-500 px-1.5 text-[12px] font-black tabular-nums leading-none text-white ring-2 ring-white [text-shadow:none]">
-                {waiting}
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
     </section>
   );
 }
@@ -948,12 +976,14 @@ function SeasonGraceCard({
 
 function SeasonPassCard({
   season,
+  palette,
   rewardCatalog,
   claiming,
   onOpen,
   onClaimAll,
 }: {
   season: QuestSeasonView;
+  palette: SeasonPalette;
   rewardCatalog: Record<string, ItemDef>;
   claiming: boolean;
   onOpen: () => void;
@@ -965,6 +995,10 @@ function SeasonPassCard({
   const freeReward = entry?.freeRewards[0] ?? null;
   const reward = freeReward ?? entry?.premiumRewards[0] ?? null;
   const lane: 'free' | 'plus' = freeReward ? 'free' : 'plus';
+  const plusReward =
+    !season.isPremium && freeReward && ready === 0
+      ? entry?.premiumRewards[0] ?? null
+      : null;
   const allReached = season.tier >= season.tierCount;
   const title =
     ready > 0
@@ -972,26 +1006,16 @@ function SeasonPassCard({
       : allReached
         ? `All ${season.tierCount} tiers reached`
         : reward
-          ? `Next: ${seasonRewardName(reward, rewardCatalog)}`
+          ? `Next: ${reward.type === 'FLIES' ? rewardLabel(reward, rewardCatalog, lane === 'plus') : seasonRewardName(reward, rewardCatalog)}`
           : `Tier ${focus} is next`;
 
   return (
-    <section>
-      <QuestSectionHeader
-        title="Season pass"
-        right={
-          <span className="shrink-0 pr-1 text-[12.5px] font-black tabular-nums text-muted-foreground">
-            Tier {season.tier} of {season.tierCount}
-          </span>
-        }
-      />
-      <div
-        className={cn(
-          QUEST_ROW_CARD,
-          'flex items-center gap-3 py-3 pl-3 pr-3 transition-colors duration-300',
-          ready > 0 && 'bg-[var(--season-tint,#fffbeb)] dark:bg-[var(--season-soft,rgba(245,158,11,0.1))]',
-        )}
-      >
+    <section
+      aria-label={`${season.name} season pass, tier ${season.tier} of ${season.tierCount}`}
+      className="absolute inset-x-3 bottom-[calc(100%+24px)] z-10 md:inset-x-6 md:bottom-[calc(100%+32px)]"
+      style={seasonPaletteVars(palette)}
+    >
+      <div className="flex items-center gap-3 rounded-[18px] bg-[var(--season-band)] py-2 pl-2 pr-2.5 text-white shadow-[0_4px_0_var(--season-band-lip),0_14px_28px_-14px_rgba(15,23,42,0.6)] ring-1 ring-white/10">
         <button
           type="button"
           onClick={onOpen}
@@ -999,28 +1023,55 @@ function SeasonPassCard({
           className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 text-left focus-visible:outline-none"
         >
           {reward ? (
-            <span className="w-14 shrink-0">
+            <span className="w-12 shrink-0">
               <SeasonRewardTile reward={reward} rewardCatalog={rewardCatalog} lane={lane} compact paused />
             </span>
           ) : null}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-black leading-tight text-foreground">{title}</span>
-            <span className="mt-2 block">
-              <QuestTrack progress={season.tier} target={season.tierCount} />
+            <span className="block truncate text-[15px] font-black leading-tight text-white">{title}</span>
+            <span
+              role="progressbar"
+              aria-label={`Tier ${season.tier} of ${season.tierCount}`}
+              aria-valuemin={0}
+              aria-valuemax={season.tierCount}
+              aria-valuenow={season.tier}
+              className="mt-1.5 flex items-center gap-2"
+            >
+              <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15">
+                <span
+                  className="block h-full rounded-full bg-[var(--season-fill)] transition-[width] duration-500"
+                  style={{ width: `${Math.max(4, (season.tier / Math.max(1, season.tierCount)) * 100)}%` }}
+                />
+              </span>
+              <span className="shrink-0 text-[12px] font-black tabular-nums text-white/75">
+                {season.tier}/{season.tierCount}
+              </span>
             </span>
           </span>
+          {plusReward ? (
+            <span className="relative w-10 shrink-0">
+              <SeasonRewardTile reward={plusReward} rewardCatalog={rewardCatalog} lane="plus" compact paused />
+              <span className="absolute -bottom-1.5 -right-1.5 z-30 grid h-6 w-6 place-items-center rounded-full bg-[var(--season-band)]">
+                <PlusLock className="h-5 w-5" />
+              </span>
+            </span>
+          ) : null}
         </button>
         {ready > 0 ? (
           <button
             type="button"
             onClick={onClaimAll}
             disabled={claiming}
-            className="h-11 shrink-0 touch-manipulation rounded-[14px] bg-[var(--season-accent,#f28c1e)] px-4 text-[14px] font-black text-[var(--season-on-accent,#fff)] shadow-[0_3px_0_var(--season-accent-lip,#b45309)] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--season-accent,#f28c1e)] focus-visible:ring-offset-2"
+            className="h-11 shrink-0 touch-manipulation rounded-[14px] bg-white px-4 text-[14px] font-black text-[var(--season-band)] shadow-[0_3px_0_rgba(0,0,0,0.25)] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--season-band)]"
           >
             {claiming ? 'Claiming…' : 'Claim'}
           </button>
         ) : (
-          <QuestGoButton onPress={onOpen} label={`Open ${season.name}`} />
+          <QuestGoButton
+            onPress={onOpen}
+            label={`Open ${season.name}`}
+            className="text-white/60 hover:text-white"
+          />
         )}
       </div>
     </section>
@@ -1650,13 +1701,13 @@ function QuestSeasonEventOverlay({
         >
           <X className="h-5 w-5" />
         </button>
-        <div className="pointer-events-none absolute inset-x-14 top-[calc(0.5rem+env(safe-area-inset-top))] flex flex-col items-center gap-1 px-2 md:inset-x-[15rem] md:gap-1.5 md:top-14 md:px-4 [@media(max-height:820px)]:md:top-8 [@media(max-height:720px)]:md:top-5">
-          <span className="rounded-[7px] bg-black/35 px-2 py-0.5 text-[9.5px] font-black tracking-[0.14em] text-white/90 backdrop-blur-sm md:rounded-[8px] md:px-2.5 md:py-1 md:text-[10.5px]">
+        <div className="pointer-events-none absolute inset-x-14 top-[calc(0.5rem+env(safe-area-inset-top))] flex flex-col items-center gap-1 px-2 md:inset-x-16 md:gap-1.5 md:top-9 md:px-4 [@media(max-height:820px)]:md:!top-5 [@media(max-height:720px)]:md:!top-4">
+          <span className="rounded-[7px] bg-black/35 px-2 py-0.5 text-[9.5px] font-black tracking-[0.14em] text-white/90 backdrop-blur-sm md:rounded-[8px] md:px-2.5 md:py-1 md:text-[10.5px] [@media(max-height:720px)]:md:hidden">
             {seasonMonth} SEASON
           </span>
           <h2
             id="season-pass-title"
-            className="max-w-[20rem] text-balance text-center text-[24px] leading-none tracking-wide text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.95)] md:text-4xl md:drop-shadow-[0_5px_0_rgba(15,23,42,0.95)] sm:md:text-5xl [@media(max-height:720px)]:md:text-3xl"
+            className="max-w-[20rem] text-balance text-center text-[24px] leading-none tracking-wide text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.95)] md:max-w-none md:whitespace-nowrap md:text-5xl md:drop-shadow-[0_5px_0_rgba(15,23,42,0.95)] [@media(max-height:820px)]:md:!text-4xl [@media(max-height:720px)]:md:!text-3xl"
             style={{
               fontFamily: 'var(--font-display), "Luckiest Guy", cursive',
               WebkitTextStroke: '2.5px rgba(15, 23, 42, 0.95)',
@@ -2365,9 +2416,13 @@ function LockedPlusPreview({
 function EmptyState({
   title,
   description,
+  actionLabel,
+  onAction,
 }: {
   title: string;
   description: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   return (
     <div className="flex items-center justify-center h-full p-6">
@@ -2377,6 +2432,15 @@ function EmptyState({
         </div>
         <h3 className="text-xl font-black text-foreground">{title}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+        {actionLabel && onAction ? (
+          <button
+            type="button"
+            onClick={onAction}
+            className="mt-5 inline-flex h-11 touch-manipulation items-center justify-center rounded-[14px] bg-primary px-5 text-[14px] font-black text-primary-foreground shadow-[0_3px_0_#2c511a] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            {actionLabel}
+          </button>
+        ) : null}
       </div>
     </div>
   );

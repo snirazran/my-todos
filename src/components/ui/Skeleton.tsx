@@ -87,25 +87,39 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
         )}
         <div
           className={cn(
-            'relative z-[25] w-full pt-6 md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]',
-            !room && '-mt-2',
+            'relative z-[25] w-full md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]',
+            room ? 'flex flex-col' : '-mt-2 pt-6',
           )}
         >
           <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 top-0 -z-10 w-screen -translate-x-1/2 rounded-t-[28px] bg-[hsl(var(--board-list))] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:bg-background dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px]" />
-          <div className="w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)] overflow-hidden">
-            <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3">
-              <div className="flex h-5 items-center justify-between">
-                <Skeleton className="h-3.5 w-24 rounded-full" />
-                <Skeleton className="h-3.5 w-12 rounded-full" />
+          {room ? (
+            <div className="energy-ticket relative -mt-[14px] w-full">
+              <div className="energy-ticket-sheet flex h-16 items-stretch">
+                <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 pl-4 pr-3.5">
+                  <Skeleton className="h-3.5 w-28 rounded-full" />
+                  <Skeleton className="h-3.5 w-full rounded-full" />
+                </div>
+                <div className="grid w-[var(--energy-stub)] shrink-0 place-items-center">
+                  <Skeleton className="h-6 w-10 rounded-full" />
+                </div>
               </div>
-              <Skeleton className="h-4 w-full rounded-full" />
             </div>
-          </div>
+          ) : (
+            <div className="w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)] overflow-hidden">
+              <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3">
+                <div className="flex h-5 items-center justify-between">
+                  <Skeleton className="h-3.5 w-24 rounded-full" />
+                  <Skeleton className="h-3.5 w-12 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-full rounded-full" />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="relative z-20 -mx-3 -mt-6 bg-[hsl(var(--board-list))] px-1.5 pt-10 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 md:pt-12 xl:px-10">
           <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
-          <div className="mb-2 mt-2 flex justify-center gap-1.5 overflow-hidden px-1 md:mb-5 md:mt-0 md:px-4">
+          <div className="mb-2 mt-2 flex gap-1.5 overflow-hidden px-1 md:mb-5 md:mt-0 md:px-4">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <Skeleton key={i} className="h-[54px] w-[calc((100%-42px)/7.5)] shrink-0 rounded-[15px]" />
             ))}
@@ -171,91 +185,85 @@ function QuestSectionHeaderSkeleton({
   );
 }
 
-function QuestPathRowSkeleton({
-  width,
-  prize = false,
-}: {
-  width: string;
-  prize?: boolean;
-}) {
-  return (
-    <div className="flex items-stretch">
-      <div className={cn('flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-3', HOME_CARD_SURFACE)}>
-        <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Skeleton className={cn('h-4 rounded-full', width)} />
-          {prize ? (
-            <Skeleton className="h-3 w-3/5 rounded-full" />
-          ) : (
-            <Skeleton className="h-[22px] w-full rounded-full" />
-          )}
-        </div>
-        {!prize && <Skeleton className="h-11 w-12 shrink-0 rounded-[14px]" />}
-      </div>
-    </div>
-  );
-}
-
 export function QuestsPageSkeleton() {
   return (
     <SkeletonShell
       label="Loading quests"
       className="h-full overflow-hidden bg-[hsl(var(--board-list))] dark:bg-background md:h-auto md:overflow-x-clip md:overflow-y-visible"
     >
-      <div className="relative h-[calc(300px+env(safe-area-inset-top))] w-full overflow-hidden md:h-[460px]">
+      <div className="relative h-[calc(318px+env(safe-area-inset-top))] w-full overflow-hidden md:h-[460px]">
         <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
         <div aria-hidden="true" className="absolute inset-0 bg-muted-foreground/10" />
         <div className="absolute inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] flex flex-col items-center gap-1.5 px-6 md:top-24 md:gap-2">
           <div className="h-[22px] w-20 rounded-full bg-background/50" />
           <div className="h-7 w-56 rounded-2xl bg-background/50 md:h-12 md:w-80" />
         </div>
-        <div className="absolute inset-x-0 bottom-12 flex justify-center md:bottom-14">
-          <div className="h-11 w-36 rounded-full bg-background/50" />
-        </div>
       </div>
 
       <div className="relative z-10 mx-auto -mt-6 flex w-full max-w-3xl flex-col gap-7 bg-[hsl(var(--board-list))] px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 dark:bg-background md:-mt-8 md:gap-9 md:bg-transparent md:px-6 md:pb-12 md:pt-8 md:dark:bg-transparent">
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
+        <div className="absolute inset-x-3 bottom-[calc(100%+24px)] h-16 rounded-[18px] bg-background/50 md:inset-x-6 md:bottom-[calc(100%+32px)]" />
         <div>
           <QuestSectionHeaderSkeleton
             titleWidth="w-32"
             right={<Skeleton className="mr-1 h-3.5 w-14 rounded-full" />}
           />
-          <div className={QUEST_CARD_SKELETON}>
-            <div className="flex items-center gap-3 px-3.5 py-3">
-              <Skeleton className="h-14 w-14 shrink-0 rounded-2xl" />
+          <div className={cn(QUEST_CARD_SKELETON, 'divide-y divide-border/60')}>
+            <div className="flex items-center gap-3 py-3 pl-3 pr-3">
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <Skeleton className="h-4 w-2/5 rounded-full" />
-                <Skeleton className="h-2.5 w-full rounded-full" />
-                <Skeleton className="h-3 w-1/2 rounded-full" />
+                <Skeleton className="h-6 w-full rounded-full" />
               </div>
             </div>
-            <div className="flex items-center gap-2.5 border-t border-border/50 px-3.5 py-2.5">
-              <Skeleton className="h-6 w-14 rounded-full" />
-              <Skeleton className="h-3 w-1/2 rounded-full" />
+            <div className="flex items-center gap-3 py-3 pl-3 pr-3">
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-1/2 rounded-full" />
+                <Skeleton className="h-6 w-full rounded-full" />
+              </div>
+            </div>
+            <div className="flex items-center gap-3 py-3 pl-3 pr-3">
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-1/3 rounded-full" />
+                <Skeleton className="h-6 w-full rounded-full" />
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 flex items-center gap-3 rounded-[18px] border-2 border-dashed border-foreground/[0.12] py-3 pl-4 pr-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-3/5 rounded-full" />
+              <Skeleton className="h-3 w-2/5 rounded-full" />
             </div>
           </div>
         </div>
 
         <div>
           <QuestSectionHeaderSkeleton
-            titleWidth="w-36"
-            right={
-              <>
-                <Skeleton className="h-3.5 w-12 rounded-full" />
-                <Skeleton className="mr-1 h-3.5 w-14 rounded-full" />
-              </>
-            }
+            titleWidth="w-28"
+            right={null}
           />
-          <div className="flex flex-col gap-2">
-            <QuestPathRowSkeleton width="w-2/5" />
-            <QuestPathRowSkeleton width="w-1/2" />
-            <QuestPathRowSkeleton width="w-1/3" />
-            <div className="flex items-center gap-3 rounded-[18px] border-2 border-dashed border-foreground/[0.12] px-3 py-2.5">
-              <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <Skeleton className="h-3.5 w-2/5 rounded-full" />
-                <Skeleton className="h-3 w-1/2 rounded-full" />
+          <div className={cn(QUEST_CARD_SKELETON, 'divide-y divide-border/60')}>
+            <div className="flex items-center gap-3 py-3 pl-3 pr-3">
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-2/5 rounded-full" />
+                <Skeleton className="h-6 w-full rounded-full" />
+              </div>
+            </div>
+            <div className="flex items-center gap-3 py-3 pl-3 pr-3">
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-1/2 rounded-full" />
+                <Skeleton className="h-6 w-full rounded-full" />
+              </div>
+            </div>
+            <div className="flex items-center gap-3 py-3 pl-3 pr-3">
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl min-[400px]:h-12 min-[400px]:w-12" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-1/3 rounded-full" />
+                <Skeleton className="h-6 w-full rounded-full" />
               </div>
             </div>
           </div>

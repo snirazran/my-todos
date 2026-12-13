@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { QuestReward } from '@/lib/quests/types';
@@ -9,13 +10,15 @@ import { useUIStore } from '@/lib/uiStore';
 import { QuestRewardTileBadge } from '@/lib/questClaims';
 import { QuestTrack } from '@/components/ui/QuestTrack';
 import {
-  QUEST_ROW_CARD,
+  QUEST_CARD_CLASS,
   QuestGoButton,
   QuestSectionHeader,
   RewardDetailsPopup,
   sortStreakPrizes,
   type QuestRewardCatalogItem,
 } from '@/components/ui/QuestCards';
+
+const MILESTONE_PREVIEW = 3;
 
 const MILESTONE_GUIDES: Record<MilestoneMetric, string> = {
   tasks_done: 'complete-task',
@@ -44,10 +47,11 @@ function MilestoneRow({
     ? sortStreakPrizes(row.rewards, rewardCatalog)
     : [];
   const guide = MILESTONE_GUIDES[row.metric];
+  const goAction = !row.complete && !row.claimable && guide ? () => startHintGuide(guide) : null;
+  const Body = goAction ? 'button' : 'div';
   return (
     <div
       className={cn(
-        QUEST_ROW_CARD,
         'flex items-center gap-3 pl-3 pr-3',
         row.complete ? 'py-2.5' : 'py-3',
         row.claimable &&
@@ -72,7 +76,13 @@ function MilestoneRow({
           />
         </button>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <Body
+        {...(goAction ? { type: 'button' as const, onClick: goAction } : {})}
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-2 text-left',
+          goAction && 'touch-manipulation focus-visible:outline-none',
+        )}
+      >
         <span
           className={cn(
             'line-clamp-2 text-[15px] font-bold leading-tight',
@@ -101,10 +111,8 @@ function MilestoneRow({
             }
           />
         )}
-      </div>
-      {!row.complete && !row.claimable && guide ? (
-        <QuestGoButton onPress={() => startHintGuide(guide)} />
-      ) : null}
+      </Body>
+      {goAction ? <QuestGoButton onPress={goAction} /> : null}
     </div>
   );
 }
@@ -126,9 +134,24 @@ export function MilestonesCard({
     title: string;
     rewards: QuestReward[];
   } | null>(null);
+  const [showAll, setShowAll] = useState(false);
   if (rows.length === 0) return null;
 
   const ready = rows.filter((row) => row.claimable).length;
+  const closeness = (row: MilestoneRowView) =>
+    row.complete ? -1 : row.target > 0 ? row.progress / row.target : 0;
+  const ordered = rows
+    .map((row, index) => ({ row, index }))
+    .sort(
+      (a, b) =>
+        Number(b.row.claimable) - Number(a.row.claimable) ||
+        closeness(b.row) - closeness(a.row) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.row);
+  const visibleCount = Math.max(MILESTONE_PREVIEW, ready);
+  const shown = showAll ? ordered : ordered.slice(0, visibleCount);
+  const hidden = ordered.length - shown.length;
 
   return (
     <div>
@@ -136,8 +159,8 @@ export function MilestonesCard({
         title="Milestones"
         count={ready > 0 ? `${ready} ready` : undefined}
       />
-      <div className="flex flex-col gap-2">
-        {rows.map((row) => (
+      <div className={cn(QUEST_CARD_CLASS, 'divide-y divide-border/60')}>
+        {shown.map((row) => (
           <MilestoneRow
             key={row.trackId}
             row={row}
@@ -150,6 +173,20 @@ export function MilestonesCard({
             }
           />
         ))}
+        {hidden > 0 || showAll ? (
+          <button
+            type="button"
+            onClick={() => setShowAll((open) => !open)}
+            aria-expanded={showAll}
+            className="flex h-12 w-full touch-manipulation items-center justify-center gap-1 text-[14px] font-black text-primary transition-colors hover:bg-primary/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+          >
+            {showAll ? 'Show less' : `See all ${ordered.length}`}
+            <ChevronDown
+              className={cn('h-4 w-4 transition-transform duration-200', showAll && 'rotate-180')}
+              strokeWidth={3}
+            />
+          </button>
+        ) : null}
       </div>
       <RewardDetailsPopup
         open={!!rewardPopup}

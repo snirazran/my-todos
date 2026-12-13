@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowRight,
+  ChevronRight,
   Check,
   Copy,
   Gift,
@@ -538,18 +538,18 @@ function DailyBonusStrip({
           type="button"
           onClick={onClaim}
           disabled={claiming}
-          className="inline-flex h-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--season-accent,#58a83f)] px-4 text-[14px] font-black text-[var(--season-on-accent,#fff)] shadow-[0_3px_0_0_var(--season-accent-lip,#2f6b1f)] transition-transform active:translate-y-[3px] active:shadow-none disabled:opacity-60"
+          className="inline-flex h-10 shrink-0 items-center justify-center rounded-[13px] bg-amber-500 px-4 text-[14px] font-black text-white shadow-[0_3px_0_0_#b45309] transition-transform active:translate-y-[3px] active:shadow-none disabled:opacity-60"
         >
           {claiming ? 'Opening…' : 'Open'}
         </button>
       ) : !resting && total > 0 ? (
-        <span className="flex shrink-0 items-center gap-1 pr-0.5" aria-label={`${done} of ${total} quests done`}>
+        <span className="flex shrink-0 items-center gap-1 pr-1" aria-label={`${done} of ${total} quests done`}>
           {Array.from({ length: total }, (_, i) => (
             <span
               key={i}
               className={cn(
-                'h-2 w-2 rounded-full transition-colors duration-500',
-                i < done ? 'bg-[#58a54f]' : 'bg-foreground/15',
+                'h-2 w-5 rounded-full transition-colors duration-500',
+                i < done ? 'bg-primary' : 'bg-foreground/15',
               )}
             />
           ))}
@@ -633,11 +633,13 @@ export function DailyChecklistCard({
       />
 
       <div className="flex flex-col gap-2">
+        <div className={cn(QUEST_CARD_CLASS, 'divide-y divide-border/60')}>
         {rows.map((row) => (
           <QuestObjectiveRow
             key={`${row.quest.id}:${row.block.id}`}
             block={row.block}
             card
+            grouped
             label={dailyRowLabel(row.block)}
             onGo={
               row.block.type === 'season_step'
@@ -680,6 +682,7 @@ export function DailyChecklistCard({
             }
           />
         ))}
+        </div>
 
         {sweep ? (
           <DailyBonusStrip
@@ -731,11 +734,11 @@ export function QuestGoButton({
         onPress();
       }}
       className={cn(
-        'grid h-11 w-12 shrink-0 touch-manipulation place-items-center rounded-[14px] bg-muted text-foreground/55 shadow-[0_3px_0_0_rgba(15,23,42,0.13)] transition-[transform,box-shadow,color] duration-150 hover:-translate-y-px hover:text-foreground/80 hover:shadow-[0_4px_0_0_rgba(15,23,42,0.13)] active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:shadow-[0_3px_0_0_rgba(0,0,0,0.5)]',
+        '-mr-1 grid h-11 w-9 shrink-0 touch-manipulation place-items-center rounded-xl text-foreground/30 transition-[transform,color] duration-150 hover:text-foreground/60 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
         className,
       )}
     >
-      <ArrowRight className="h-5 w-5" strokeWidth={3} />
+      <ChevronRight className="h-6 w-6" strokeWidth={3} />
     </button>
   );
 }
@@ -1260,7 +1263,7 @@ export function MoveToWebCard({
               type="button"
               onClick={onClaim}
               disabled={claiming}
-              className="inline-flex h-11 items-center justify-center rounded-[14px] bg-[var(--season-accent,#f59e0b)] px-4 text-[14px] font-black text-white shadow-[0_3px_0_0_var(--season-accent-lip,#b45309)] transition-all hover:translate-y-[-1px] hover:shadow-[0_4px_0_0_var(--season-accent-lip,#b45309)] active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-11 items-center justify-center rounded-[14px] bg-amber-500 px-4 text-[14px] font-black text-white shadow-[0_3px_0_0_#b45309] transition-[transform,box-shadow] hover:translate-y-[-1px] hover:shadow-[0_4px_0_0_#b45309] active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {claiming ? 'Claiming...' : 'Claim'}
             </button>
@@ -1325,6 +1328,7 @@ export function QuestObjectiveRow({
   onClaim,
   onAnswer,
   card = false,
+  grouped = false,
   divider = true,
   dimmed = false,
   className,
@@ -1342,6 +1346,7 @@ export function QuestObjectiveRow({
   onClaim?: () => void;
   onAnswer?: () => void;
   card?: boolean;
+  grouped?: boolean;
   divider?: boolean;
   dimmed?: boolean;
   className?: string;
@@ -1357,6 +1362,16 @@ export function QuestObjectiveRow({
   const rewards = hasRewards ? sortStreakPrizes(shownRewardList, rewardCatalog) : [];
   const communityPrompt =
     block.promptKind === 'poll' || block.promptKind === 'this_or_that';
+  const goAction =
+    !isPrompt && onGo !== null && !done && !claimable && !dimmed && (onGo || !isSeason)
+      ? onGo ?? (() => startHintGuide(guideIdForBlock(block), guideContextForBlock(block)))
+      : null;
+  const rowAction = isPrompt ? (!done && !dimmed ? onAnswer ?? null : null) : goAction;
+  const Body = rowAction ? 'button' : 'div';
+  const optionEmojis =
+    isPrompt && !done && block.promptOptions?.length && block.promptOptions.every((option) => option.emoji)
+      ? block.promptOptions.map((option) => option.emoji as string)
+      : null;
 
   return (
     <div
@@ -1365,7 +1380,7 @@ export function QuestObjectiveRow({
         'flex items-center gap-3 transition-[opacity,background-color] duration-300',
         card
           ? cn(
-              QUEST_ROW_CARD,
+              !grouped && QUEST_ROW_CARD,
               'pl-3 pr-3',
               done ? 'py-2' : 'py-3',
               claimable && 'bg-[var(--season-tint,#fffbeb)] dark:bg-[var(--season-soft,rgba(245,158,11,0.1))]',
@@ -1391,7 +1406,14 @@ export function QuestObjectiveRow({
           small={!card}
         />
       </button>
-      <div className={cn('flex min-w-0 flex-1 flex-col', card ? 'gap-2' : 'gap-1.5')}>
+      <Body
+        {...(rowAction ? { type: 'button' as const, onClick: rowAction } : {})}
+        className={cn(
+          'flex min-w-0 flex-1 flex-col text-left',
+          card ? 'gap-2' : 'gap-1.5',
+          rowAction && 'touch-manipulation focus-visible:outline-none',
+        )}
+      >
         <span
           className={cn(
             'flex min-w-0 items-center gap-1.5 font-bold leading-tight',
@@ -1412,6 +1434,18 @@ export function QuestObjectiveRow({
             </span>
           </span>
         </span>
+        {optionEmojis ? (
+          <span aria-hidden="true" className="flex items-center gap-1.5 text-[17px] leading-none">
+            {optionEmojis.map((emoji, index) => (
+              <span
+                key={index}
+                className="grid h-7 w-7 place-items-center rounded-full bg-foreground/[0.05]"
+              >
+                {emoji}
+              </span>
+            ))}
+          </span>
+        ) : null}
         {!done && !isPrompt && (
           <QuestTrack
             progress={block.progress}
@@ -1428,7 +1462,7 @@ export function QuestObjectiveRow({
             }
           />
         )}
-      </div>
+      </Body>
       {isPrompt && !dimmed ? (
         <div className="flex shrink-0 items-center gap-1.5">
           {!done ? (
@@ -1450,13 +1484,8 @@ export function QuestObjectiveRow({
             </button>
           ) : null}
         </div>
-      ) : onGo !== null && !done && !claimable && !dimmed && (onGo || !isSeason) ? (
-        <QuestGoButton
-          onPress={
-            onGo ??
-            (() => startHintGuide(guideIdForBlock(block), guideContextForBlock(block)))
-          }
-        />
+      ) : goAction ? (
+        <QuestGoButton onPress={goAction} />
       ) : null}
     </div>
   );
@@ -1690,11 +1719,13 @@ export const RewardTile = memo(function RewardTile({
   flyOversample,
   still = false,
   lightTone = false,
+  chunky = false,
 }: {
   reward: QuestReward;
   rewardCatalog: Record<string, QuestRewardCatalogItem>;
   isPremium: boolean;
   compact?: boolean;
+  chunky?: boolean;
   className?: string;
   onClick?: () => void;
   hydrateDelayMs?: number;
@@ -1741,10 +1772,10 @@ export const RewardTile = memo(function RewardTile({
     <div
       ref={ref}
       className={cn(
-        'group relative flex items-center justify-center overflow-visible border-2 shadow-sm',
-        tone.border,
-        tone.bg,
-        tone.shadow,
+        'group relative flex items-center justify-center overflow-visible border-2',
+        chunky
+          ? 'border-[#bcd9a9] bg-gradient-to-b from-[#f3faee] to-[#dcedcf] shadow-[0_3px_0_#a9cb93] dark:border-white/15 dark:from-white/[0.09] dark:to-white/[0.04] dark:shadow-[0_3px_0_rgba(0,0,0,0.4)]'
+          : cn('shadow-sm', tone.border, tone.bg, tone.shadow),
         compact ? 'h-16 w-16 rounded-[20px]' : 'h-12 w-12 rounded-xl',
         onClick &&
           'cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',

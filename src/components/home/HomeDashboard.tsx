@@ -929,12 +929,13 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             </div>
           </div>
 
-          <StatusDock className="-mt-2 md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]" flat tinted>
-            {roomConcept && user ? (
-              <div className="w-full rounded-[19px] md:h-auto md:shrink-0 md:self-stretch group-has-[[data-dock-row]]/dock:rounded-b-none">
-                {adventure.deck}
-              </div>
-            ) : (
+          <StatusDock
+            className="-mt-2 md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]"
+            flat
+            tinted
+            header={roomConcept && user ? adventure.deck : undefined}
+          >
+            {roomConcept && user ? null : (
               <FrogBellyDeck
                 bare
                 rich
