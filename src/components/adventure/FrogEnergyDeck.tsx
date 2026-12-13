@@ -140,8 +140,8 @@ export function FrogEnergyDeck({
       )}
     >
       <div className="energy-ticket-sheet flex h-16 items-stretch">
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 pl-4 pr-3.5">
-          <div className="relative h-[18px] overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 pl-4 pr-3.5">
+          <div className="relative h-5 overflow-hidden">
             <AnimatePresence initial={false} mode="popLayout">
               <motion.span
                 key={flash ? `flash-${flash.id}` : `label-${phase}`}
@@ -150,7 +150,7 @@ export function FrogEnergyDeck({
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
                 transition={ROLL}
                 className={cn(
-                  'absolute inset-0 flex items-center gap-1.5 text-[14px] font-bold leading-none',
+                  'absolute inset-0 flex items-center gap-1.5 text-[14px] font-bold leading-5',
                   flash ? 'text-primary' : 'text-muted-foreground',
                 )}
               >
@@ -174,7 +174,7 @@ export function FrogEnergyDeck({
           {detail ? (
             <span
               className={cn(
-                'truncate text-[15px] font-black leading-none',
+                'truncate text-[15px] font-black leading-5',
                 talkable ? 'text-sky-600 dark:text-sky-300' : 'text-foreground',
               )}
             >
