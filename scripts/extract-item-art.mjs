@@ -2,8 +2,9 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const RIV = join(ROOT, 'public/frog_idle.riv');
 const SOURCES = join(ROOT, 'src/lib/skins/itemArtSources.json');
 const OUT_DIR = join(ROOT, 'public/items');
@@ -13,14 +14,22 @@ const OPTICAL_SIZE = 0.52;
 const MAX_EXTENT = 0.8;
 const FLOOR = 0.74;
 
-const SKIN_TEXTURE = /-(Body|L-Hand|R-Hand|R-HAND)$/;
+const SKIN_TEXTURE = /-(Body|L-Hand|R-Hand|R-HAND)$|\s(L-Hand|R-Hand)( v\d+)?$/;
 const NOT_ITEMS = new Set([
   'heart',
   'question-mark',
   'Sea-Symbol - Hat',
   'Green Adventure Backpack',
   'Pink Adventure Backpack',
+  'Candy Cane Stripes Body v3',
+  'Gingerbread Body v3',
+  'Snowy Frost Body v3',
+  'Confetti Pop Body',
+  'Midnight Sky Body',
+  'Gold Glitter Body v2',
 ]);
+
+const assetName = (name) => name && name.replace(/ WEBP$/, '');
 
 const isPrintable = (b) => b >= 0x20 && b <= 0x7e;
 
@@ -54,7 +63,7 @@ function embeddedImages(buf) {
       continue;
     }
     const size = buf.readUInt32LE(i + 4) + 8;
-    images.push({ name: nameBefore(buf, i), bytes: buf.subarray(i, i + size) });
+    images.push({ name: assetName(nameBefore(buf, i)), bytes: buf.subarray(i, i + size) });
     i += size;
   }
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -62,7 +71,7 @@ function embeddedImages(buf) {
   while ((i = buf.indexOf(PNG, i)) >= 0) {
     const iend = buf.indexOf('IEND', i, 'latin1');
     if (iend < 0) break;
-    images.push({ name: nameBefore(buf, i), bytes: buf.subarray(i, iend + 8) });
+    images.push({ name: assetName(nameBefore(buf, i)), bytes: buf.subarray(i, iend + 8) });
     i = iend + 8;
   }
   return images;
