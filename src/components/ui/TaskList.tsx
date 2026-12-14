@@ -53,9 +53,10 @@ import {
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
-import { SelectRowOverlay, useSelectModeActive } from '@/components/home/HomeBulk';
+import { SelectRowOverlay, useHomeSelection, useSelectModeActive } from '@/components/home/HomeBulk';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import {
+  startPeekGrab,
   useDayDrag,
   useDayDragValue,
   landOverlay,
@@ -263,6 +264,11 @@ const SWIPE_COMMIT_X = SWIPE_ACTION_WIDTH + 40;
 const SWIPE_SPRING = { type: 'spring' as const, stiffness: 900, damping: 80, mass: 1 };
 const SWIPE_MAX_RELEASE_VELOCITY = 1500;
 const TASK_CARD_GAP = 'pb-3';
+
+type TodayGroupGrab = (task: Task, x: number, y: number, el: HTMLElement) => void;
+const TodayGroupGrabContext = React.createContext<TodayGroupGrab | null>(null);
+const LIFT_COLLAPSE =
+  'grid-template-rows 240ms cubic-bezier(0.25, 1, 0.5, 1), padding 240ms cubic-bezier(0.25, 1, 0.5, 1), opacity 160ms ease-out';
 
 const SORT_TRANSITION = {
   duration: 240,
@@ -1321,6 +1327,15 @@ const SortableTaskItem = React.forwardRef<
   const rawGap = useTodayDropGap(task.id);
   const dropGap = dropGapOff ? 0 : rawGap;
   const draggingFromDay = useDraggingFromDay() && !dropGapOff;
+  const groupGrab = React.useContext(TodayGroupGrabContext);
+  const grabbedRef = useRef(false);
+  const lifted = useDayDragValue(
+    (s) =>
+      !!s.session?.group &&
+      s.session.from === todayYmd() &&
+      (s.session.task.id === task.id || s.session.group.some((g) => g.id === task.id)),
+  );
+  const liftActive = useDayDragValue((s) => !!s.session?.group);
 
   useLayoutEffect(() => {
     if (rowRef.current && isFreshTask(task.id)) {
@@ -1343,7 +1358,9 @@ const SortableTaskItem = React.forwardRef<
       }}
       style={{
         transform: previewTransform(transform, previewShift),
-        transition: draggingFromDay
+        transition: liftActive
+          ? LIFT_COLLAPSE
+          : draggingFromDay
           ? 'margin 200ms cubic-bezier(0.25, 1, 0.5, 1)'
           : previewShift !== undefined
             ? SORT_TRANSITION_CSS
@@ -1351,6 +1368,10 @@ const SortableTaskItem = React.forwardRef<
         marginTop: dropGap > 0 ? dropGap : undefined,
         marginBottom: dropGap < 0 ? -dropGap : undefined,
         visibility: hidePreviewHole ? 'hidden' : undefined,
+        display: 'grid',
+        gridTemplateRows: lifted ? '0fr' : '1fr',
+        paddingBottom: lifted ? 0 : undefined,
+        opacity: lifted ? 0 : undefined,
         zIndex: swipeOpen ? 20 : isMenuOpen ? 50 : isExitingLater ? 0 : 1,
       }}
       {...attributes}
@@ -1383,12 +1404,37 @@ const SortableTaskItem = React.forwardRef<
           : undefined
       }
     >
-      <TaskRowBody
-        {...props}
-        isDragging={isDragging}
-        onSwipeOpenChange={setSwipeOpen}
+      <div className="relative min-h-0" style={{ overflow: lifted ? 'hidden' : undefined }}>
+        <TaskRowBody
+          {...props}
+          isDragging={isDragging}
+          onSwipeOpenChange={setSwipeOpen}
+        />
+      </div>
+      <SelectRowOverlay
+        task={task}
+        radius={HOME_CARD_RADIUS}
+        onGrabStart={
+          groupGrab && !isDone
+            ? (e) => {
+                grabbedRef.current = false;
+                startPeekGrab(
+                  e,
+                  (x, y, el) => {
+                    grabbedRef.current = true;
+                    groupGrab(task, x, y, el);
+                  },
+                  { mouseNeedsMove: true, touchMs: 260 },
+                );
+              }
+            : undefined
+        }
+        suppressClick={() => {
+          const grabbed = grabbedRef.current;
+          grabbedRef.current = false;
+          return grabbed;
+        }}
       />
-      <SelectRowOverlay task={task} radius={HOME_CARD_RADIUS} />
     </div>
   );
 });
@@ -2141,6 +2187,29 @@ export default function TaskList({
     [],
   );
   const dayDrag = useDayDrag();
+  const selection = useHomeSelection();
+  const todayGroupGrab = useMemo<TodayGroupGrab | null>(() => {
+    if (!dayDrag || !selection?.active) return null;
+    return (task, x, y, el) => {
+      const r = el.getBoundingClientRect();
+      const group = tasks.filter(
+        (t) => t.id !== task.id && !t.completed && selection.isSelected(t.id),
+      );
+      dayDrag.grab({
+        task: { ...task, order: task.order ?? 0 } as BoardTask,
+        from: todayYmd(),
+        fromIndex: -1,
+        tags: (task.tags ?? [])
+          .map((id) => getTagDetails(id))
+          .filter((t): t is { id: string; name: string; color: string } => !!t),
+        x,
+        y,
+        rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+        group: group.map((t) => ({ ...t, order: t.order ?? 0 }) as BoardTask),
+        onDrop: selection.exit,
+      });
+    };
+  }, [dayDrag, selection, tasks, getTagDetails]);
   const crossDayDrop = useDayDragValue(
     (s) => s.session?.source === 'today' && (!!s.hover || !!s.target),
   );
@@ -3101,6 +3170,7 @@ export default function TaskList({
             )
           ) : (
             /* List Content */
+            <TodayGroupGrabContext.Provider value={todayGroupGrab}>
             <DndContext
               sensors={sensors}
               collisionDetection={
@@ -3298,6 +3368,7 @@ export default function TaskList({
                   document.body,
                 )}
             </DndContext>
+            </TodayGroupGrabContext.Provider>
           )}
         </div>
         </div>

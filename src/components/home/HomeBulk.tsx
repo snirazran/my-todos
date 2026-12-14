@@ -37,6 +37,7 @@ type BulkTask = {
 type HomeSelection = {
   active: boolean;
   count: number;
+  ids: string[];
   isSelected: (id: string) => boolean;
   toggle: (task: BulkTask) => void;
   enter: () => void;
@@ -53,9 +54,11 @@ const plural = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 
 export function HomeBulkProvider({
   tasks,
+  day,
   children,
 }: {
   tasks: BulkTask[];
+  day?: string;
   children: React.ReactNode;
 }) {
   const { showNotification } = useNotification();
@@ -119,10 +122,15 @@ export function HomeBulkProvider({
   }, [active, exit, tagsOpen, repeatOpen, deleteOpen, dateMode]);
 
   const today = todayYmd();
+  const viewDay = day ?? today;
   const items = useMemo(
-    () => selected.map((t) => ({ taskId: t.id, fromDate: today })),
-    [selected, today],
+    () => selected.map((t) => ({ taskId: t.id, fromDate: viewDay })),
+    [selected, viewDay],
   );
+
+  useEffect(() => {
+    exit();
+  }, [viewDay, exit]);
   const count = selected.length;
   const hasRepeating = selected.some((t) => t.type === 'weekly');
 
@@ -219,8 +227,8 @@ export function HomeBulkProvider({
   );
 
   const value = useMemo<HomeSelection>(
-    () => ({ active, count, isSelected, toggle, enter, exit }),
-    [active, count, isSelected, toggle, enter, exit],
+    () => ({ active, count, ids: picked, isSelected, toggle, enter, exit }),
+    [active, count, picked, isSelected, toggle, enter, exit],
   );
 
   return (
@@ -241,7 +249,7 @@ export function HomeBulkProvider({
 
       <MonthCalendar
         open={!!dateMode}
-        selectedDate={today}
+        selectedDate={viewDay}
         minDate={today}
         heading={
           dateMode === 'duplicate'
@@ -260,7 +268,7 @@ export function HomeBulkProvider({
             );
             return;
           }
-          if (d === today) return;
+          if (d === viewDay) return;
           void runBulk({ op: 'move', date: d }, snapshot).then((json) => {
             const blocked = Number(json?.blockedRepeats ?? 0);
             const day = relativeDayLabel(d);
@@ -301,11 +309,11 @@ export function HomeBulkProvider({
         open={repeatOpen}
         onClose={() => setRepeatOpen(false)}
         currentMode={sharedRepeat.mode}
-        repeatDayLabel={parseYmd(today).toLocaleString('en-US', { weekday: 'long' })}
-        monthlyLabel={monthlyRepeatLabel(today)}
+        repeatDayLabel={parseYmd(viewDay).toLocaleString('en-US', { weekday: 'long' })}
+        monthlyLabel={monthlyRepeatLabel(viewDay)}
         currentEndDate={sharedRepeat.endDate}
         currentRule={sharedRepeat.rule}
-        anchorYmd={today}
+        anchorYmd={viewDay}
         description={`Editing ${plural(count)}. This replaces whatever they repeat on now.`}
         doneLabel={`Apply to ${plural(count)}`}
         onChange={(mode: RepeatMode, endDate: string | null, rule: RepeatRule | null) => {
@@ -324,7 +332,7 @@ export function HomeBulkProvider({
         title={`Delete ${plural(count)}?`}
         description={
           hasRepeating
-            ? 'One-off tasks are removed for good. Repeating ones just skip today. The series keeps going.'
+            ? `One-off tasks are removed for good. Repeating ones just skip ${viewDay === today ? 'today' : 'that day'}. The series keeps going.`
             : 'This removes them for good and can’t be undone.'
         }
         confirmLabel="Delete"
@@ -384,9 +392,13 @@ export function SelectTasksButton({
 export function SelectRowOverlay({
   task,
   radius,
+  onGrabStart,
+  suppressClick,
 }: {
   task: BulkTask;
   radius: string;
+  onGrabStart?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  suppressClick?: () => boolean;
 }) {
   const sel = useHomeSelection();
   if (!sel?.active || task.completed) return null;
@@ -399,9 +411,14 @@ export function SelectRowOverlay({
       aria-label={on ? 'Unselect task' : 'Select task'}
       onClick={(e) => {
         e.stopPropagation();
+        if (suppressClick?.()) return;
         sel.toggle(task);
       }}
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        onGrabStart?.(e);
+      }}
+      onContextMenu={onGrabStart ? (e) => e.preventDefault() : undefined}
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       className={cn(

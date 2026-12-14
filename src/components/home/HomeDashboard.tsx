@@ -94,6 +94,7 @@ import {
   DayPeek,
   DaySlider,
   HomeWeekStrip,
+  useDayTasks,
 } from '@/components/home/WeekPeek';
 import { DayDragProvider } from '@/components/home/DayDrag';
 import { HomeBulkProvider, SelectTasksButton } from '@/components/home/HomeBulk';
@@ -723,6 +724,29 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     });
   };
 
+  const registerPeekFly = useCallback((key: string, el: HTMLElement | null) => {
+    if (el) flyRefs.current[key] = el;
+    else delete flyRefs.current[key];
+  }, []);
+
+  const catchPeekFly = async (key: string, onPersist: () => Promise<void>) => {
+    swayRoom();
+    await triggerTongue({
+      key,
+      completed: true,
+      allowGolden: true,
+      queueIfBusy: true,
+      onPersist: async () => {
+        await onPersist();
+        await mutateQuests();
+        void swrMutate(getQuestsUrl(timezone));
+        void swrMutate(leapViewKey(timezone));
+      },
+    });
+  };
+
+  const peekTasks = useDayTasks(user ? peekDate : null);
+
   const { indices } = useWardrobeIndices(!!user);
 
   const frogIndices = indices;
@@ -862,7 +886,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       view={peekDate ?? todayYmd()}
       onView={(d) => setPeekDate(d === todayYmd() ? null : d)}
     >
-    <HomeBulkProvider tasks={user ? data : []}>
+    <HomeBulkProvider tasks={user ? (peekDate ? peekTasks : data) : []} day={peekDate ?? undefined}>
     <main className="relative min-h-screen pb-20 overflow-x-hidden md:pb-8">
       {roomConcept ? (
         <>
@@ -986,6 +1010,16 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 ref={taskListRef}
               >
                 {renderGuestPrompt()}
+                <QuickFilterSheet
+                  open={filterSheetOpen}
+                  onOpenChange={setFilterSheetOpen}
+                  filters={filters}
+                  base={baseFilters}
+                  tags={tags || []}
+                  tasks={peekDate ? peekTasks : data}
+                  onChange={setFilters}
+                  onClearAll={clearLensFilters}
+                />
                 {/* A cleared day says it better on the card, and an empty day
                     has nothing to count or filter — either way the header
                     steps aside, unless filters are on and must stay reachable. */}
@@ -1002,21 +1036,30 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                         setQuickDate(day);
                         setShowQuickAdd(true);
                       }}
+                      filters={filters}
+                      onClearFilters={clearLensFilters}
+                      registerFly={registerPeekFly}
+                      catchFly={(key, persist) => void catchPeekFly(key, persist)}
+                      actions={
+                        <>
+                        <SelectTasksButton
+                          size="md"
+                          disabled={!peekTasks.some((t) => !t.completed)}
+                        />
+                        <FilterTriggerButton
+                          compact
+                          size="md"
+                          onClick={() => setFilterSheetOpen(true)}
+                          activeCount={lensFilterCount}
+                          open={filterSheetOpen}
+                        />
+                        </>
+                      }
                     />
                   )}
                   todayContent={
                     <>
                 <div className="md:hidden">{renderListHeader(false)}</div>
-                <QuickFilterSheet
-                  open={filterSheetOpen}
-                  onOpenChange={setFilterSheetOpen}
-                  filters={filters}
-                  base={baseFilters}
-                  tags={tags || []}
-                  tasks={data}
-                  onChange={setFilters}
-                  onClearAll={clearLensFilters}
-                />
                 {/* The visible Fly Catch card was replaced by the frog swipe gesture. */}
                 <TaskList
                   tasks={data}

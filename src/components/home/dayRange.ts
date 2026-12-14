@@ -3,7 +3,7 @@ import { addDays, parseYmd, type Task } from '@/components/board/helpers';
 export const HALF_WEEK = 3;
 export const RANGE_PREFIX = '/api/tasks?view=dateRange&';
 
-export type RangeResponse = { byDate?: Record<string, Task[]> };
+export type RangeResponse = { byDate?: Record<string, Task[]>; payableDays?: number };
 
 export const fetchRange = (url: string) =>
   fetch(url).then((res) => {

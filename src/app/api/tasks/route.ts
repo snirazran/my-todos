@@ -3524,10 +3524,16 @@ async function handleDateRangeGet(req: NextRequest, uid: string, tz: string) {
     ? new Date(user.createdAt).toISOString().split('T')[0]
     : null;
 
+  const economyConfig = await loadFlyEconomyConfig();
+  const payableDays = Math.floor(
+    Math.max(0, economyConfig.taskIncome.backdateGraceHours) / 24,
+  );
+
   return NextResponse.json({
     byDate,
     backlog,
     accountCreatedAt,
+    payableDays,
   });
 }
 

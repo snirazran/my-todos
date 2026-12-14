@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { useSWRConfig } from 'swr';
@@ -41,6 +42,8 @@ export type DayDragSession = {
   width: number;
   height: number;
   tags: TaskMetaTag[];
+  group?: Task[];
+  onDrop?: () => void;
 };
 
 type Target = { date: string; index: number; anchor?: string };
@@ -59,6 +62,8 @@ type GrabArgs = {
   x: number;
   y: number;
   rect: { left: number; top: number; width: number; height: number };
+  group?: Task[];
+  onDrop?: () => void;
 };
 
 type Store = {
@@ -320,6 +325,96 @@ export function DayDragProvider({
     [showNotification],
   );
 
+  const commitGroup = useCallback(
+    (session: DayDragSession, to: string, index: number | null, anchor?: string) => {
+      const { task, from } = session;
+      const today = todayYmd();
+      if (cmpYmd(to, today) < 0 || to === from) return;
+      const target = listFor(to);
+      const all = [task, ...(session.group ?? [])].filter((t) => !t.completed);
+      const movable = all.filter(
+        (t) =>
+          t.type !== 'weekly' ||
+          !target.some(
+            (x) =>
+              x.type === 'weekly' &&
+              (x.id === t.id || (!!t.repeatGroupId && x.repeatGroupId === t.repeatGroupId)),
+          ),
+      );
+      const day = relativeDayLabel(to);
+      const Day = `${day.charAt(0).toUpperCase()}${day.slice(1)}`;
+      const plural = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+      if (!movable.length) {
+        showNotification(`${Day} already has ${all.length === 1 ? 'it' : 'them'}`);
+        session.onDrop?.();
+        return;
+      }
+      const ids = movable.map((t) => t.id);
+      const intoToday = to === today;
+      const atIndex = intoToday ? todayPlacement(target, task, anchor).pos : index;
+      patchDay(from, (l) => l.filter((t) => ids.indexOf(t.id) === -1));
+      patchDay(to, (l) => {
+        const rest = l.filter((t) => ids.indexOf(t.id) === -1);
+        if (intoToday) {
+          const sorted = rest.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          const pos = Math.min(atIndex ?? 0, sorted.length);
+          const prev = sorted[pos - 1]?.order;
+          const next = sorted[pos]?.order;
+          const lo = prev ?? (next ?? 0) - movable.length - 1;
+          const hi = next ?? lo + movable.length + 1;
+          const step = (hi - lo) / (movable.length + 1);
+          const placed = movable.map((t, k) => ({ ...t, order: lo + step * (k + 1) }));
+          return [...sorted.slice(0, pos), ...placed, ...sorted.slice(pos)];
+        }
+        const opens = rest.filter((t) => !t.completed);
+        const at = index === null ? undefined : opens[index];
+        let pos = at ? rest.indexOf(at) : rest.findIndex((t) => t.completed);
+        if (pos === -1) pos = rest.length;
+        const out = rest.slice();
+        out.splice(pos, 0, ...movable);
+        return out;
+      });
+      session.onDrop?.();
+      void (async () => {
+        let blocked = 0;
+        let ok = false;
+        try {
+          const res = await fetch('/api/tasks', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              bulk: {
+                op: 'move',
+                items: movable.map((t) => ({ taskId: t.id, fromDate: from })),
+                date: to,
+                ...(atIndex !== null ? { atIndex } : {}),
+              },
+              timezone: tz,
+            }),
+          });
+          const json = (await res.json().catch(() => ({}))) as { blockedRepeats?: number };
+          ok = res.ok;
+          blocked = Number(json.blockedRepeats ?? 0);
+        } catch {
+          ok = false;
+        }
+        window.dispatchEvent(new Event('board-refresh'));
+        if (!ok) {
+          showNotification('Couldn’t move those tasks. Try again.');
+          return;
+        }
+        const kept = blocked + (all.length - movable.length);
+        const moved = movable.length - blocked;
+        showNotification(
+          kept > 0
+            ? `Moved ${plural(moved)} to ${day}. ${Day} already had ${kept === 1 ? '1 repeating task' : `${kept} repeating tasks`}.`
+            : `Moved ${plural(moved)} to ${day}`,
+        );
+      })();
+    },
+    [listFor, patchDay, showNotification, tz],
+  );
+
   const commit = useCallback(
     (
       session: DayDragSession,
@@ -328,6 +423,10 @@ export function DayDragProvider({
       viaTile: boolean,
       anchor?: string,
     ) => {
+      if (session.group) {
+        commitGroup(session, to, index, anchor);
+        return;
+      }
       const { task, from } = session;
       const today = todayYmd();
       if (cmpYmd(to, today) < 0 || task.completed) return;
@@ -414,7 +513,7 @@ export function DayDragProvider({
         },
       });
     },
-    [alreadyHas, groupDaysOf, listFor, patchDay, sendFutureMove, sendMove, showNotification],
+    [alreadyHas, commitGroup, groupDaysOf, listFor, patchDay, sendFutureMove, sendMove, showNotification],
   );
 
   const stopLoop = useCallback(() => {
@@ -498,7 +597,7 @@ export function DayDragProvider({
     let target: Target | null = null;
     if (!hover && !inStrip) {
       if (view === today) {
-        if (s.source === 'peek') {
+        if (s.source === 'peek' && !(s.group && s.from === today)) {
           const root = document.querySelector<HTMLElement>('[data-hint="task-list"]');
           const rows = root
             ? root.querySelectorAll<HTMLElement>('[data-row][data-task-id][data-is-active="true"]')
@@ -536,7 +635,7 @@ export function DayDragProvider({
           target = { date: today, index, anchor };
           if (st.target && st.target.date === today && st.target.anchor !== anchor) hapticTick();
         }
-      } else if (cmpYmd(view, today) >= 0) {
+      } else if (cmpYmd(view, today) >= 0 && !(s.group && view === s.from)) {
         const ul = document.querySelector<HTMLElement>(`[data-day-list="${view}"]`);
         if (!ul) {
           target = { date: view, index: 0 };
@@ -636,6 +735,8 @@ export function DayDragProvider({
           width: args.rect.width,
           height: args.rect.height,
           tags: args.tags,
+          group: args.group,
+          onDrop: args.onDrop,
         },
         hover: null,
         target: null,
@@ -850,4 +951,44 @@ export function landOverlay(
 export function useDropLanded(taskIds: string[]) {
   const id = useDayDragValue((s) => (s.session?.source === 'peek' ? s.session.task.id : null));
   return !!id && taskIds.indexOf(id) !== -1;
+}
+
+export type GrabHandler = (x: number, y: number, el: HTMLElement) => void;
+
+export function startPeekGrab(
+  e: ReactPointerEvent<HTMLElement>,
+  onGrab: GrabHandler,
+  opts: { mouseNeedsMove?: boolean; touchMs?: number } = {},
+) {
+  if (e.button !== 0 || !e.isPrimary) return;
+  const el = e.currentTarget;
+  const sx = e.clientX;
+  const sy = e.clientY;
+  const mouse = e.pointerType === 'mouse';
+  let done = false;
+  let timer = 0;
+  const stop = () => {
+    done = true;
+    window.clearTimeout(timer);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+  };
+  const fire = (x: number, y: number) => {
+    if (done) return;
+    stop();
+    window.getSelection()?.removeAllRanges();
+    onGrab(x, y, el);
+  };
+  const move = (ev: PointerEvent) => {
+    const dx = Math.abs(ev.clientX - sx);
+    const dy = Math.abs(ev.clientY - sy);
+    if (mouse && (dx > 5 || dy > 5)) fire(ev.clientX, ev.clientY);
+    else if (!mouse && (dx > 8 || dy > 8)) stop();
+  };
+  if (!(mouse && opts.mouseNeedsMove))
+    timer = window.setTimeout(() => fire(sx, sy), mouse ? 150 : opts.touchMs ?? 140);
+  window.addEventListener('pointermove', move, { passive: true });
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
 }
