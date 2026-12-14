@@ -1,7 +1,7 @@
 import rawCatalog from '../../../public/room/catalog.json';
 
 export const ROOM_ASSET_BASE = '/room';
-export const ROOM_ASSET_VERSION = '61126001';
+export const ROOM_ASSET_VERSION = '61214001';
 
 export const ROOM_SPOTS = [
   'wallpaper',

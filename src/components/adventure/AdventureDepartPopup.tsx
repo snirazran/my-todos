@@ -13,7 +13,7 @@ import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
 import { useWideStage } from '@/hooks/useWideStage';
-import { roomFrogBox } from '@/lib/room/geometry';
+import { TRAIN_FROG_ART_BOTTOM, roomFrogBox } from '@/lib/room/geometry';
 import { cn } from '@/lib/utils';
 import { ADVENTURE_TASK_BOOST_MS, formatTripLeft } from '@/lib/adventure/adventure';
 import { JourneyScene } from './JourneyScene';
@@ -51,7 +51,7 @@ function TrainSeat({
 
   const scale = height / (CROP_BOTTOM - CROP_TOP);
   const top = -CROP_TOP * scale;
-  const frog = roomFrogBox(scale, top);
+  const frog = roomFrogBox(scale, top, TRAIN_FROG_ART_BOTTOM);
 
   return (
     <div ref={frameRef} className="absolute inset-0 overflow-hidden bg-[#fbe3c8]">

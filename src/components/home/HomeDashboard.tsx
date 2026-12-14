@@ -84,6 +84,7 @@ import {
 import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
 import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
+import { TRAIN_FROG_ART_BOTTOM, withFrogArtBottom } from '@/lib/room/geometry';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { finishLaunch } from '@/lib/launchGate';
 import { leapViewKey } from '@/lib/leap/viewKey';
@@ -732,6 +733,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     indices: frogIndices,
     frogRef,
   });
+  const roomDocked = roomConcept && !!user;
+  const frogRoom = useMemo(
+    () => (adventure.carriageVisible ? withFrogArtBottom(room, TRAIN_FROG_ART_BOTTOM) : room),
+    [adventure.carriageVisible, room],
+  );
 
   const [frogDressed, setFrogDressed] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
@@ -903,7 +909,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               frogBoxRef={frogBoxRef}
               mouthOpen={!!grab}
               mouthOffset={roomConcept ? roomMouthOffset : FROG_TONGUE_MOUTH_OFFSET}
-              room={roomConcept ? room : null}
+              room={roomConcept ? frogRoom : null}
               isCatching={
                 !!grab && !grab.silent && !grab.key.startsWith('home-focus')
               }
@@ -950,12 +956,21 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
           <div
             data-fly-sheet
-            className="relative z-20 -mx-3 -mt-8 flex min-h-[12rem] flex-col gap-2 bg-[hsl(var(--board-list))] px-1.5 pt-10 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 md:pb-8 md:pt-12 xl:px-10"
+            className={cn(
+              'relative z-20 -mx-3 flex min-h-[12rem] flex-col gap-2 bg-[hsl(var(--board-list))] px-1.5 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 md:pb-8 xl:px-10',
+              roomDocked
+                ? 'rounded-t-[28px] pt-1 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-none md:pt-6 md:shadow-none'
+                : '-mt-8 pt-10 md:pt-12',
+            )}
             style={{ pointerEvents: taskCinematic ? 'none' : 'auto' }}
           >
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block"
+              className={cn(
+                'pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block',
+                roomDocked &&
+                  'rounded-t-[32px] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]',
+              )}
             />
             <div className="flex w-full flex-col gap-2 md:gap-5">
               <GuestAccountBanner />

@@ -27,7 +27,7 @@ import {
   ROOM_WIDTH,
   type RoomMetrics,
 } from '@/lib/room/geometry';
-import { onRoomSway, setRoomLampOn } from '@/lib/room/roomStore';
+import { onRoomSway, setRoomLampOn, swayRoom } from '@/lib/room/roomStore';
 import { hapticSelect } from '@/lib/haptics';
 import { RoomSides } from '@/components/room/RoomPoster';
 import { cn } from '@/lib/utils';
@@ -398,17 +398,17 @@ export function RoomLampButton({
 }) {
   const night = useRoomNight();
   const lampOn = useRoomLampOn();
-  if (!night) return null;
   const { scale } = metrics;
   const top = metrics.top + ROOM_LAMP_BOX.top * scale;
   return (
     <button
       type="button"
-      aria-label={lampOn ? 'Turn the lamp off' : 'Turn the lamp on'}
-      aria-pressed={lampOn}
+      aria-label={night ? (lampOn ? 'Turn the lamp off' : 'Turn the lamp on') : 'Swing the lamp'}
+      aria-pressed={night ? lampOn : undefined}
       onClick={() => {
         hapticSelect();
         setRoomLampOn(!lampOn);
+        if (!night) swayRoom();
       }}
       className={cn('absolute rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70', className)}
       style={{

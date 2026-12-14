@@ -26,7 +26,7 @@ const SPOT_FOCUS: Record<FurnitureSpot, { x: number; y: number; span: number }> 
   door: { x: 1580, y: 590, span: 960 },
   dresser: { x: 920, y: 690, span: 960 },
   'floor-item': { x: 1410, y: 690, span: 920 },
-  bed: { x: 1200, y: 790, span: 1120 },
+  bed: { x: 1200, y: 710, span: 1120 },
   doormat: { x: 1540, y: 720, span: 960 },
   wallpaper: { x: 1200, y: 560, span: 1500 },
   floor: { x: 1200, y: 760, span: 1500 },

@@ -30,7 +30,9 @@ import {
   useDayDrag,
   useDayDragValue,
 } from '@/components/home/DayDrag';
-import { hapticSelect } from '@/lib/haptics';
+import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { useNotification } from '@/components/providers/NotificationProvider';
+import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { cn } from '@/lib/utils';
 
@@ -516,10 +518,12 @@ function PeekCardBody({
   task,
   tags,
   lift,
+  onToggle,
 }: {
   task: Task;
   tags: TaskMetaTag[];
   lift?: boolean;
+  onToggle?: () => void;
 }) {
   const done = !!task.completed;
   return (
@@ -551,7 +555,26 @@ function PeekCardBody({
           streak={done ? 0 : task.streak ?? 0}
         />
       </span>
-      {done ? (
+      {onToggle ? (
+        <button
+          type="button"
+          aria-pressed={done}
+          aria-label={done ? `Mark “${task.text}” not done` : `Mark “${task.text}” done`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
+          }}
+          className={cn(
+            'grid h-11 w-11 shrink-0 place-items-center rounded-full transition-[transform,background-color,color,border-color] duration-150 ease-out active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:h-12 md:w-12',
+            done
+              ? 'bg-primary/[0.1] text-primary dark:bg-primary/[0.14]'
+              : 'border-2 border-foreground/[0.14] text-foreground/25 dark:border-white/[0.16] dark:text-white/30 [@media(hover:hover)]:hover:border-primary/60 [@media(hover:hover)]:hover:text-primary',
+          )}
+        >
+          <Check className="h-5 w-5" strokeWidth={3.5} />
+        </button>
+      ) : done ? (
         <span
           aria-label="Done"
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/[0.1] text-primary dark:bg-primary/[0.14] md:h-12 md:w-12"
@@ -580,6 +603,7 @@ function PeekTaskCard({
   hole,
   moving,
   onGrab,
+  onToggle,
 }: {
   task: Task;
   tags: TaskMetaTag[];
@@ -587,6 +611,7 @@ function PeekTaskCard({
   hole: boolean;
   moving: boolean;
   onGrab?: GrabHandler;
+  onToggle?: () => void;
 }) {
   return (
     <li
@@ -606,7 +631,7 @@ function PeekTaskCard({
         transition: moving ? SHIFT_EASE : undefined,
       }}
     >
-      <PeekCardBody task={task} tags={tags} />
+      <PeekCardBody task={task} tags={tags} onToggle={onToggle} />
     </li>
   );
 }
@@ -649,6 +674,68 @@ export function DayPeek({
   const session = useDayDragValue((s) => s.session);
   const targetIndex = useDayDragValue((s) => (s.target?.date === date ? s.target.index : null));
   const isPast = cmpYmd(date, today) < 0;
+  const { mutate } = useSWRConfig();
+  const { showNotification } = useNotification();
+  const pendingRef = useRef(new Set<string>());
+
+  const togglePast = async (task: Task) => {
+    if (pendingRef.current.has(task.id)) return;
+    pendingRef.current.add(task.id);
+    const next = !task.completed;
+    if (next) hapticSuccess();
+    else hapticSelect();
+    const key = blockKey(today, blockOf(today, date));
+    const setDone = (value: boolean) =>
+      mutate(
+        key,
+        (cur?: RangeResponse) =>
+          cur?.byDate
+            ? {
+                ...cur,
+                byDate: {
+                  ...cur.byDate,
+                  [date]: (cur.byDate[date] ?? []).map((t) =>
+                    t.id === task.id ? { ...t, completed: value } : t,
+                  ),
+                },
+              }
+            : cur,
+        { revalidate: false },
+      );
+    void setDone(next);
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date,
+          taskId: task.id,
+          completed: next,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        flyStatus?: { balance?: number };
+      };
+      if (!res.ok || !json.ok) throw new Error('toggle failed');
+      const balance = json.flyStatus?.balance;
+      if (typeof balance === 'number') {
+        const patchFlies = (cur: any) =>
+          cur?.wardrobe && cur.wardrobe.flies !== balance
+            ? { ...cur, wardrobe: { ...cur.wardrobe, flies: balance } }
+            : cur;
+        void mutate(INVENTORY_KEY, patchFlies, { revalidate: false });
+        void mutate(INVENTORY_SUMMARY_KEY, patchFlies, { revalidate: false });
+      }
+      window.dispatchEvent(new Event('board-refresh'));
+    } catch {
+      void setDone(!next);
+      showNotification(next ? 'Couldn’t mark that done. Try again.' : 'Couldn’t undo that. Try again.');
+    } finally {
+      pendingRef.current.delete(task.id);
+    }
+  };
   const isTomorrow = date === addDays(today, 1);
   const list = useMemo(() => {
     const items = byDate?.[date] ?? [];
@@ -750,8 +837,9 @@ export function DayPeek({
                 shift={shiftFor(i, task)}
                 hole={isSourceDay && !landed && task.id === session?.task.id}
                 moving={!!session && !landed}
+                onToggle={isPast && !session ? () => void togglePast(task) : undefined}
                 onGrab={
-                  dayDrag && !session && !task.completed && !isPast
+                  dayDrag && !session && !task.completed
                     ? (x, y, el) => {
                         const r = el.getBoundingClientRect();
                         dayDrag.grab({

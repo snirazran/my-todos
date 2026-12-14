@@ -386,7 +386,7 @@ export function DayDragProvider({
       };
 
       const plan =
-        repeating && from !== to && !buddyRef.current[task.id]
+        repeating && from !== to && cmpYmd(from, today) >= 0 && !buddyRef.current[task.id]
           ? planRuleMove(task, from, to, today, groupDaysOf(task))
           : null;
       if (!plan) {
@@ -486,8 +486,9 @@ export function DayDragProvider({
       r.edgeDir = edge;
       r.edgeSince = now;
     } else if (edge && now - r.edgeSince > EDGE_MS) {
-      const next = addDays(view, edge);
-      if (cmpYmd(next, today) >= 0) {
+      const step = addDays(view, edge);
+      const next = edge > 0 && cmpYmd(step, today) < 0 ? today : step;
+      if (cmpYmd(next, today) >= 0 && next !== view) {
         onViewRef.current(next);
         hapticTick();
       }

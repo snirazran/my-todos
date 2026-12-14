@@ -52,12 +52,12 @@ export function StatusDock({
           )}
         />
       )}
-      {header && <div className="relative -mt-[14px]">{header}</div>}
+      {header && <div className="relative -mt-[44px] mb-2">{header}</div>}
       <div
         className={cn(
           'group/dock relative flex flex-col md:flex-row md:flex-wrap md:items-stretch',
           header &&
-            'mt-2 [&:not(:has([data-dock-row]))]:hidden [&_[data-dock-row]>div]:border-t-0',
+            'mb-1 mt-3 [&:not(:has([data-dock-row]))]:hidden [&_[data-dock-row]>div]:border-t-0',
           flat && tinted
             ? 'w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)]'
             : flat

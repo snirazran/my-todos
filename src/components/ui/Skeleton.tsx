@@ -93,16 +93,11 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
         >
           <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 top-0 -z-10 w-screen -translate-x-1/2 rounded-t-[28px] bg-[hsl(var(--board-list))] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:bg-background dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px]" />
           {room ? (
-            <div className="energy-ticket relative -mt-[14px] w-full">
-              <div className="energy-ticket-sheet flex h-16 items-stretch">
-                <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 pl-4 pr-3.5">
-                  <Skeleton className="h-3.5 w-28 rounded-full" />
-                  <Skeleton className="h-3.5 w-full rounded-full" />
-                </div>
-                <div className="grid w-[var(--energy-stub)] shrink-0 place-items-center">
-                  <Skeleton className="h-6 w-10 rounded-full" />
-                </div>
-              </div>
+            <div className="relative -mt-[44px] mb-2 flex h-9 w-full items-center gap-2.5 rounded-[18px] bg-[rgba(18,24,21,0.32)] px-3.5 backdrop-blur-[6px]">
+              <div className="h-4 w-4 shrink-0 rounded-full bg-white/[0.28]" />
+              <div className="h-2.5 w-12 rounded-[5px] bg-white/[0.28]" />
+              <div className="h-2.5 flex-1 rounded-[5px] bg-white/[0.28]" />
+              <div className="h-3.5 w-7 rounded-[5px] bg-white/[0.28]" />
             </div>
           ) : (
             <div className="w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)] overflow-hidden">
@@ -117,8 +112,22 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
           )}
         </div>
 
-        <div className="relative z-20 -mx-3 -mt-6 bg-[hsl(var(--board-list))] px-1.5 pt-10 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 md:pt-12 xl:px-10">
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
+        <div
+          className={cn(
+            'relative z-20 -mx-3 bg-[hsl(var(--board-list))] px-1.5 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 xl:px-10',
+            room
+              ? 'rounded-t-[28px] pt-1 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-none md:pt-6 md:shadow-none'
+              : '-mt-6 pt-10 md:pt-12',
+          )}
+        >
+          <div
+            aria-hidden
+            className={cn(
+              'pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block',
+              room &&
+                'rounded-t-[32px] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]',
+            )}
+          />
           <div className="mb-2 mt-2 flex gap-1.5 overflow-hidden px-1 md:mb-5 md:mt-0 md:px-4">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <Skeleton key={i} className="h-[54px] w-[calc((100%-42px)/7.5)] shrink-0 rounded-[15px]" />

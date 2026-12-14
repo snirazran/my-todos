@@ -14,6 +14,8 @@ import {
 } from '@/lib/adventure/adventure';
 
 const FLASH_MS = 2400;
+const ENERGY_BAR =
+  'relative flex h-9 w-full items-center gap-2.5 rounded-[18px] bg-[rgba(18,24,21,0.32)] px-3.5 backdrop-blur-[6px]';
 const ROLL = { type: 'spring', stiffness: 420, damping: 30 } as const;
 
 type Flash = { id: number; text: string };
@@ -71,8 +73,14 @@ export function FrogEnergyDeck({
 
   if (!status || !phase) {
     return (
-      <div data-fly-hero-card className={cn('energy-ticket relative w-full', className)}>
-        <div className="energy-ticket-sheet h-16" />
+      <div data-fly-hero-card className={cn(ENERGY_BAR, className)}>
+        <Zap aria-hidden className="h-4 w-4 shrink-0 fill-[#F5C542] text-[#F5C542]" strokeWidth={2.5} />
+        <span className="text-[13px] font-extrabold text-white">Energy</span>
+        <div className="flex h-2.5 flex-1 gap-[5px]">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex-1 rounded-[5px] bg-white/[0.28]" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -91,7 +99,7 @@ export function FrogEnergyDeck({
   } else if (phase === 'rested') {
     label = `${who} is back home`;
     detail = 'Next trip tomorrow';
-  } else label = frogName ? `${frogName}'s energy` : 'Energy';
+  } else label = 'Energy';
 
   const tripLeft = formatTripLeft((status.endsAt ?? now) - now);
   const tripTotal =
@@ -112,8 +120,8 @@ export function FrogEnergyDeck({
           ? `${label}. Arriving`
           : `${label}. ${detail}`;
 
-  const LabelIcon = trip ? TrainFront : phase === 'charging' ? Zap : null;
-  const stubKey =
+  const LabelIcon = trip ? TrainFront : Zap;
+  const endKey =
     phase === 'charging' ? `energy-${status.energy}` : phase === 'away' ? `left-${tripLeft}` : phase;
 
   return (
@@ -133,160 +141,127 @@ export function FrogEnergyDeck({
           }
         : {})}
       className={cn(
-        'energy-ticket relative w-full text-left',
+        ENERGY_BAR,
+        'text-left',
         talkable &&
-          'cursor-pointer rounded-[18px] transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'cursor-pointer transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
         className,
       )}
     >
-      <div className="energy-ticket-sheet flex h-16 items-stretch">
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 pl-4 pr-3.5">
-          <div className="relative h-5 overflow-hidden">
-            <AnimatePresence initial={false} mode="popLayout">
-              <motion.span
-                key={flash ? `flash-${flash.id}` : `label-${phase}`}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-                transition={ROLL}
-                className={cn(
-                  'absolute inset-0 flex items-center gap-1.5 text-[14px] font-bold leading-5',
-                  flash ? 'text-primary' : 'text-muted-foreground',
-                )}
-              >
-                {!flash && LabelIcon && (
-                  <LabelIcon
-                    aria-hidden
-                    className={cn(
-                      'h-[15px] w-[15px] shrink-0',
-                      trip
-                        ? 'text-sky-500 dark:text-sky-300'
-                        : 'fill-amber-400 text-amber-500 dark:fill-amber-300 dark:text-amber-300',
-                    )}
-                    strokeWidth={2.5}
-                  />
-                )}
-                <span className="min-w-0 truncate">{flash ? flash.text : label}</span>
-              </motion.span>
-            </AnimatePresence>
-          </div>
+      <LabelIcon
+        aria-hidden
+        className={cn(
+          'h-4 w-4 shrink-0',
+          trip ? 'text-sky-300' : 'fill-[#F5C542] text-[#F5C542]',
+        )}
+        strokeWidth={2.5}
+      />
 
-          {detail ? (
-            <span
-              className={cn(
-                'truncate text-[15px] font-black leading-5',
-                talkable ? 'text-sky-600 dark:text-sky-300' : 'text-foreground',
-              )}
-            >
-              {detail}
-            </span>
-          ) : (
-            <div
-              role="meter"
-              aria-label={label}
-              aria-valuetext={ariaText}
-              aria-valuemin={0}
-              aria-valuemax={status.max}
-              aria-valuenow={phase === 'charging' ? status.energy : status.max}
-            >
-              {phase === 'charging' ? (
-                <div className="flex h-3.5 w-full gap-1.5">
-                  {Array.from({ length: status.max }).map((_, i) => {
-                    const filled = i < status.energy;
-                    const justFilled = !!flash && filled && i === status.energy - 1;
-                    return (
-                      <div
-                        key={i}
-                        className="relative h-full flex-1 overflow-hidden rounded-full bg-foreground/[0.08] dark:bg-white/[0.1]"
-                      >
-                        <div
-                          className={cn(
-                            'absolute inset-0 origin-left rounded-full bg-amber-400 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                            filled ? 'scale-x-100' : 'scale-x-0',
-                          )}
-                        />
-                        {filled && <span aria-hidden className="quest-bar-gloss quest-bar-gloss-sm" />}
-                        {justFilled && !reduceMotion && (
-                          <span
-                            key={flash!.id}
-                            aria-hidden
-                            className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/80 to-transparent"
-                            style={{ animation: 'bar-shine 900ms ease-out 250ms both' }}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="relative h-3.5 w-full overflow-hidden rounded-full bg-foreground/[0.08] dark:bg-white/[0.1]">
+      <div
+        className={cn(
+          'relative grid h-5 min-w-0 items-center overflow-hidden',
+          phase === 'charging' && !flash ? 'shrink-0' : 'shrink',
+          detail && 'flex-1',
+        )}
+      >
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={flash ? `flash-${flash.id}` : `label-${phase}`}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            transition={ROLL}
+            className={cn(
+              'col-start-1 row-start-1 truncate text-[13px] font-extrabold leading-5',
+              flash ? 'text-[#F5C542]' : 'text-white',
+            )}
+          >
+            {flash ? flash.text : label}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+
+      {detail ? null : (
+        <div
+          role="meter"
+          aria-label={label}
+          aria-valuetext={ariaText}
+          aria-valuemin={0}
+          aria-valuemax={status.max}
+          aria-valuenow={phase === 'charging' ? status.energy : status.max}
+          className="flex h-2.5 min-w-[72px] flex-1 gap-[5px]"
+        >
+          {phase === 'charging' ? (
+            Array.from({ length: status.max }).map((_, i) => {
+              const filled = i < status.energy;
+              const justFilled = !!flash && filled && i === status.energy - 1;
+              return (
+                <div key={i} className="relative h-full flex-1 overflow-hidden rounded-[5px] bg-white/[0.28]">
                   <div
-                    className="absolute inset-0 rounded-full bg-sky-400 transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{ clipPath: `inset(0 ${100 - tripDone * 100}% 0 0 round 9999px)` }}
+                    className={cn(
+                      'absolute inset-0 origin-left rounded-[5px] bg-[#F5C542] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      filled ? 'scale-x-100' : 'scale-x-0',
+                    )}
                   />
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{ width: `${tripDone * 100}%` }}
-                  >
-                    <span className="quest-bar-gloss quest-bar-gloss-sm" />
-                  </span>
+                  {justFilled && !reduceMotion && (
+                    <span
+                      key={flash!.id}
+                      aria-hidden
+                      className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/80 to-transparent"
+                      style={{ animation: 'bar-shine 900ms ease-out 250ms both' }}
+                    />
+                  )}
                 </div>
-              )}
+              );
+            })
+          ) : (
+            <div className="relative h-full flex-1 overflow-hidden rounded-[5px] bg-white/[0.28]">
+              <div
+                className="absolute inset-0 rounded-[5px] bg-sky-300 transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ clipPath: `inset(0 ${100 - tripDone * 100}% 0 0 round 5px)` }}
+              />
             </div>
           )}
         </div>
+      )}
 
-        <span
-          aria-hidden
-          className="my-3 w-0 shrink-0 border-l-2 border-dashed border-foreground/[0.14] dark:border-white/[0.16]"
-        />
-
-        <div
-          aria-hidden
-          className="relative flex w-[var(--energy-stub)] shrink-0 items-center justify-center overflow-hidden"
-        >
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.div
-              key={stubKey}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -14 }}
-              transition={ROLL}
-              className="flex flex-col items-center justify-center gap-1 whitespace-nowrap leading-none"
-            >
-              {phase === 'charging' && (
-                <span className="text-[24px] font-black tabular-nums tracking-tight text-foreground">
-                  {status.energy}
-                  <span className="text-[15px] text-muted-foreground">/{status.max}</span>
-                </span>
-              )}
-              {phase === 'away' && (
-                <>
-                  <span className="text-[11px] font-bold text-muted-foreground">Back in</span>
-                  <span className="text-[16px] font-black tabular-nums tracking-tight text-sky-600 dark:text-sky-300">
-                    {tripLeft}
-                  </span>
-                </>
-              )}
-              {phase === 'returning' && (
-                <span className="text-[14px] font-black text-sky-600 dark:text-sky-300">
-                  Arriving
-                </span>
-              )}
-              {talkable && (
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-sky-500 text-white shadow-[0_3px_0_0_#0369a1]">
-                  <ChevronRight className="h-5 w-5" strokeWidth={3.5} />
-                </span>
-              )}
-              {phase === 'rested' && !talkable && (
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/[0.12] text-primary dark:bg-primary/[0.18]">
-                  <Check className="h-[18px] w-[18px]" strokeWidth={3.5} />
-                </span>
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+      <div aria-hidden className="relative flex shrink-0 items-center overflow-hidden">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={endKey}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+            transition={ROLL}
+            className="flex items-center gap-1 whitespace-nowrap leading-none"
+          >
+            {phase === 'charging' && (
+              <span className="text-[15px] font-extrabold tabular-nums text-[#F5C542]">
+                {status.energy}/{status.max}
+              </span>
+            )}
+            {phase === 'away' && (
+              <span className="text-[13px] font-extrabold tabular-nums text-sky-200">
+                Back in {tripLeft}
+              </span>
+            )}
+            {phase === 'returning' && (
+              <span className="text-[13px] font-extrabold text-sky-200">Arriving</span>
+            )}
+            {talkable && (
+              <span className="flex items-center text-[13px] font-extrabold text-sky-200">
+                {detail}
+                <ChevronRight className="h-4 w-4" strokeWidth={3} />
+              </span>
+            )}
+            {phase === 'rested' && !talkable && (
+              <span className="flex items-center gap-1 text-[13px] font-bold text-white/75">
+                <Check className="h-3.5 w-3.5 text-[#F5C542]" strokeWidth={3.5} />
+                {detail}
+              </span>
+            )}
+          </motion.span>
+        </AnimatePresence>
       </div>
     </div>
   );
