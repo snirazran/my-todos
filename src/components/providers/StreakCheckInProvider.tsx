@@ -13,7 +13,6 @@ import {
   openStreakSheet,
   subscribeStreakSheet,
   takePrewarmedCheckIn,
-  useLoginStreak,
   type StreakSheetRequest,
 } from '@/hooks/useLoginStreak';
 import { StreakSheet } from '@/components/ui/streak/StreakSheet';
@@ -21,10 +20,10 @@ import { StreakRescueSheet, type RescueOutcome } from '@/components/ui/streak/St
 import { useWidgetPinStore } from '@/lib/widget/pinStore';
 import { ShieldSheet } from '@/components/ui/streak/ShieldSheet';
 import {
-  openShieldSheet,
   subscribeShieldSheet,
   type ShieldSheetContext,
 } from '@/hooks/useShields';
+import { Icon } from '@/components/ui/Icon';
 import { markNegativeMoment, recordAppUsageDay } from '@/lib/rateApp';
 import {
   LOGIN_STREAK_HOLD,
@@ -36,9 +35,6 @@ import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import type { CheckInResult, LoginStreakRescue, RescueResult } from '@/lib/streak/types';
 import type { ShieldOffer } from '@/lib/shields/types';
 
-// One auto-offer per app session, on top of the server's day-scale cooldown.
-// The server can't see that the user already closed it 30 seconds ago.
-let shieldOfferedThisSession = false;
 let rescueShownId: string | null = null;
 
 // Keyed per user so a fresh account created in the same session (after another
@@ -69,19 +65,6 @@ const queueStreakSheet = (show: () => void, dropAfterMs?: number, initialDelayMs
     initialDelayMs,
     ownHold: LOGIN_STREAK_HOLD,
   });
-
-/**
- * The server decides whether the user should ever see the offer; this decides
- * whether *now* is a moment worth interrupting, and never twice in one session.
- * An offer that can't find a clean moment within a few seconds is dropped
- * rather than queued, so it can't surface in the middle of something unrelated.
- */
-function queueShieldOffer(offer: ShieldOffer) {
-  if (shieldOfferedThisSession) return false;
-  shieldOfferedThisSession = true;
-  queueStreakSheet(() => openShieldSheet(offer), 8000, 900);
-  return true;
-}
 
 const WIDGET_AFTER_RESCUE_MS = 450;
 
@@ -142,8 +125,12 @@ export function StreakCheckInProvider() {
           result.view
         ) {
           showNotification(
-            <span>
-              🪷 A Lily Pad caught your <b>{result.view.count}-day</b> streak!
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="lilyPad" className="h-5 w-5 shrink-0" />
+              <span>
+                A Lily Pad covered yesterday. Your{' '}
+                <b>{result.view.count}-day</b> streak is safe.
+              </span>
             </span>,
           );
         }
@@ -159,10 +146,12 @@ export function StreakCheckInProvider() {
           rescueShownId = offer.id;
           queueStreakSheet(() => openStreakSheet({ rescue: offer }));
           queued = true;
-        } else if (result.shieldOffer) {
-          queued = queueShieldOffer(result.shieldOffer);
         } else if (result.extended) {
           queued = revealStreakDay(result);
+        } else if (result.brokeFrom > 1) {
+          showNotification(
+            <span>Yesterday slipped by. Your next task starts a new card.</span>,
+          );
         }
       } finally {
         // Nothing to reveal — a check-in that failed, a day already counted —
@@ -212,30 +201,23 @@ function StreakSheetHost() {
   const widgetPinState = useWidgetPinStore((s) => s.pinState);
   const requestWidgetPrompt = useWidgetPinStore((s) => s.requestPrompt);
 
-  const { view: streakView } = useLoginStreak(rescueOpen);
-
   const onRescueDone = (outcome: RescueOutcome, result?: RescueResult) => {
-    const view = outcome === 'saved' ? result?.view ?? null : outcome === 'broke' ? streakView : null;
-    if (view) {
+    if (outcome === 'saved' && result?.view && result.goalEvent) {
       setCelebration({
         active: true,
         extended: true,
-        previousCount: Math.max(0, view.count - 1),
-        view,
+        previousCount: Math.max(0, result.view.count - 1),
+        view: result.view,
         shieldConsumedDays: [],
-        goalEvent: outcome === 'saved' ? result?.goalEvent ?? null : null,
+        goalEvent: result.goalEvent,
         rescue: null,
         shieldOffer: null,
-        brokeFrom: outcome === 'broke' ? rescue?.previousCount ?? 0 : 0,
+        brokeFrom: 0,
       });
       setCommitIntent(false);
       setOpen(true);
-    } else if (outcome === 'broke') {
-      setCelebration(null);
-      setCommitIntent(true);
-      setOpen(true);
     }
-    setWidgetAfter(true);
+    if (outcome !== 'closed') setWidgetAfter(true);
   };
 
   useEffect(() => {

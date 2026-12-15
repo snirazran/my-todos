@@ -4,25 +4,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Check, Flame, Snowflake, Trophy, X, ChevronRight } from 'lucide-react';
+import { Flame, Trophy, X, ChevronRight } from 'lucide-react';
 import { PLEDGE_DAYS } from '@/lib/streak/types';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate, hapticImpact, hapticSelect } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useWideStage } from '@/hooks/useWideStage';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import {
   useLoginStreak,
+  openStreakSheet,
   patchStreakView,
   addDaysToKey,
   localDayKey,
 } from '@/hooks/useLoginStreak';
-import { patchInventoryFlies, useInventory } from '@/hooks/useInventory';
+import { useInventory } from '@/hooks/useInventory';
 import { Icon } from '@/components/ui/Icon';
 import {
   RewardTile,
@@ -37,17 +36,29 @@ import { announcePledgeMade } from '@/lib/widget/prompt';
 import type { QuestReward } from '@/lib/quests/types';
 import { openShieldSheet } from '@/hooks/useShields';
 import { StreakCelebration } from './StreakCelebration';
-import { SolidFlame } from './StreakIcons';
 import { maybeRequestAppRating } from '@/lib/rateApp';
-import { pledgeFrogLine, streakRevealMessage } from '@/lib/streak/revealMessage';
-import { PondBackdrop } from '@/components/ui/PondBackdrop';
-import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
+import { streakRevealMessage } from '@/lib/streak/revealMessage';
 import {
-  ONBOARDING_DOCK_SURFACE_CLASS,
-  OnboardingSpeechBubble,
-} from '@/app/onboarding/steps/OnboardingFrogHeader';
+  CorkBoard,
+  PromiseCard,
+  PromiseStage,
+  STAGE_CLOSE,
+  STAGE_EASE,
+  STAGE_PRIMARY,
+  STAGE_QUIET,
+  StageCopy,
+  dayCount,
+  formatDayFromToday,
+  numberWord,
+  promiseSlots,
+  stageFrogSize,
+  viewRun,
+  weekSlots,
+  weekStartKey,
+} from './PromiseCard';
 import type {
   CheckInResult,
+  LoginStreakRescue,
   LoginStreakReward,
   LoginStreakView,
 } from '@/lib/streak/types';
@@ -485,306 +496,165 @@ function WeekStrip({
   );
 }
 
-const SPARKS = Array.from({ length: 12 }, (_, i) => {
-  const angle = (i / 12) * Math.PI * 2 + 0.3;
-  const distance = 92 + (i % 3) * 22;
-  return {
-    x: Math.cos(angle) * distance,
-    y: Math.sin(angle) * distance,
-    size: i % 2 ? 7 : 10,
-  };
-});
+type FrogIndices = Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
 
-function TickerNumber({
-  value,
-  className,
-}: {
-  value: number;
-  className?: string;
-}) {
-  const reduceMotion = useReducedMotion();
-  return (
-    <span
-      className={cn(
-        'relative -my-[0.2em] inline-grid overflow-hidden py-[0.2em]',
-        className,
-      )}
-    >
-      <AnimatePresence initial={false} mode="popLayout">
-        <motion.span
-          key={value}
-          initial={reduceMotion ? { opacity: 0 } : { y: '70%', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { y: '-70%', opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-          className="col-start-1 row-start-1 block tabular-nums"
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
+const PROMISE_SNOOZE_KEY = 'streak.promiseSnoozeUntil';
+const PROMISE_SNOOZE_DAYS = 3;
 
-function weekRunState(view: LoginStreakView) {
-  const today = localDayKey();
-  const weekStart = addDaysToKey(
-    today,
-    -new Date(`${today}T12:00:00`).getDay(),
-  );
-  const days = Array.from({ length: 7 }, (_, i) => addDaysToKey(weekStart, i));
-  let runStart: string | null = null;
-  if (view.count > 0 && view.lastDayKey) {
-    const frozen = new Set(view.shieldedDayKeys);
-    let cursor = view.lastDayKey;
-    let remaining = view.count;
-    for (let i = view.count + frozen.size; i > 0; i--) {
-      if (!frozen.has(cursor)) remaining -= 1;
-      if (remaining <= 0) break;
-      cursor = addDaysToKey(cursor, -1);
-    }
-    runStart = cursor;
+function promiseSnoozed() {
+  try {
+    const until = window.localStorage.getItem(PROMISE_SNOOZE_KEY);
+    return !!until && localDayKey() < until;
+  } catch {
+    return false;
   }
-  return { today, days, runStart };
 }
 
-/**
- * The week as one chain: kept days sit in a warm band that draws itself in,
- * and today's link lands last.
- */
-function StreakChain({ view, play }: { view: LoginStreakView; play: boolean }) {
-  const reduceMotion = useReducedMotion();
-  const { today, days, runStart } = useMemo(() => weekRunState(view), [view]);
-  const litIndexes = days
-    .map((dayKey, i) =>
-      (runStart && dayKey >= runStart && dayKey <= view.lastDayKey) ||
-      view.shieldedDayKeys.includes(dayKey)
-        ? i
-        : -1,
-    )
-    .filter((i) => i >= 0);
-  const first = litIndexes.length ? Math.min(...litIndexes) : -1;
-  const last = litIndexes.length ? Math.max(...litIndexes) : -1;
-
-  return (
-    <div className="w-full">
-      <div className="grid grid-cols-7" aria-hidden>
-        {days.map((dayKey) => (
-          <span
-            key={dayKey}
-            className={cn(
-              'text-center text-[11px] font-black',
-              dayKey === today ? 'text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            {new Date(`${dayKey}T12:00:00`).toLocaleDateString('en-US', {
-              weekday: 'narrow',
-            })}
-          </span>
-        ))}
-      </div>
-      <ul
-        aria-label="This week"
-        className="relative mt-1.5 grid grid-cols-7"
-      >
-        {first >= 0 && (
-          <motion.span
-            aria-hidden
-            initial={reduceMotion ? false : { scaleX: 0 }}
-            animate={play ? { scaleX: 1 } : {}}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
-            className="absolute inset-y-0 origin-left rounded-full bg-amber-100 dark:bg-amber-400/15"
-            style={{
-              left: `calc(${(first / 7) * 100}% + 1px)`,
-              width: `calc(${((last - first + 1) / 7) * 100}% - 2px)`,
-            }}
-          />
-        )}
-        {days.map((dayKey, i) => {
-          const frozen = view.shieldedDayKeys.includes(dayKey);
-          const lit =
-            !!runStart && dayKey >= runStart && dayKey <= view.lastDayKey;
-          const isToday = dayKey === today;
-          const future = dayKey > today;
-          const pendingToday = isToday && !lit && !frozen;
-          const longLabel = new Date(`${dayKey}T12:00:00`).toLocaleDateString(
-            'en-US',
-            { weekday: 'long' },
-          );
-          const state = frozen
-            ? 'covered by a Lily Pad'
-            : lit
-              ? 'streak kept'
-              : pendingToday
-                ? 'not done yet'
-                : future
-                  ? 'upcoming'
-                  : 'missed';
-          const landsLast = isToday && (lit || frozen);
-          return (
-            <li
-              key={dayKey}
-              aria-label={`${longLabel}${isToday ? ', today' : ''}, ${state}`}
-              className="relative flex justify-center py-1"
-            >
-              <motion.span
-                aria-hidden
-                initial={reduceMotion ? false : { scale: landsLast ? 0.4 : 0.8, opacity: 0 }}
-                animate={play || !landsLast ? { scale: 1, opacity: 1 } : {}}
-                transition={{
-                  type: 'spring',
-                  stiffness: landsLast ? 520 : 420,
-                  damping: landsLast ? 14 : 26,
-                  delay: landsLast ? 0.55 : 0.03 * i,
-                }}
-                className={cn(
-                  'grid h-9 w-9 place-items-center rounded-full short-screen:h-8 short-screen:w-8',
-                  frozen
-                    ? 'bg-emerald-100 shadow-[0_2px_0_0_#6ee7b7] dark:bg-emerald-500/20 dark:shadow-[0_2px_0_0_rgba(16,185,129,0.45)]'
-                    : lit
-                      ? 'bg-gradient-to-b from-amber-300 to-orange-400 text-white shadow-[0_2px_0_0_#c2410c]'
-                      : pendingToday
-                        ? 'border-2 border-dashed border-orange-300 text-orange-400 dark:border-orange-400/60'
-                        : future
-                          ? 'bg-muted/70'
-                          : 'bg-muted text-muted-foreground/70',
-                  isToday &&
-                    (lit || frozen) &&
-                    'ring-2 ring-amber-300 ring-offset-2 ring-offset-card dark:ring-amber-400/70',
-                )}
-              >
-                {frozen ? (
-                  <Icon name="lilyPad" className="h-4 w-4" />
-                ) : lit || pendingToday ? (
-                  <Flame className={cn('h-4 w-4', lit && 'fill-current')} />
-                ) : future ? null : (
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                )}
-              </motion.span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
+function snoozePromiseAsk() {
+  try {
+    window.localStorage.setItem(
+      PROMISE_SNOOZE_KEY,
+      addDaysToKey(localDayKey(), PROMISE_SNOOZE_DAYS),
+    );
+  } catch {
+    /* ignored */
+  }
 }
 
-function PledgeProgress({
-  goal,
-  rewards,
-  rewardCatalog,
-  isPremium,
-  play,
-}: {
-  goal: NonNullable<LoginStreakView['goal']>;
-  rewards?: LoginStreakReward[];
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  isPremium: boolean;
-  play: boolean;
-}) {
-  const reduceMotion = useReducedMotion();
-  const ratio = goal.stepCount > 0 ? goal.stepsFilled / goal.stepCount : 0;
-  return (
-    <div className="mt-3.5 flex items-center gap-3 border-t border-border/60 pt-3.5 short-screen:mt-3 short-screen:pt-3">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-100 shadow-[0_2px_0_0_#fcd34d] dark:bg-amber-400/15 dark:shadow-[0_2px_0_0_rgba(251,191,36,0.35)]">
-        <Trophy aria-hidden className="h-5 w-5 text-amber-500" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-black leading-tight text-foreground">
-          {pledgeName(goal.days)} pledge
-        </p>
-        <div
-          role="progressbar"
-          aria-label={`${goal.days}-day pledge`}
-          aria-valuemin={0}
-          aria-valuemax={goal.days}
-          aria-valuenow={goal.progress}
-          aria-valuetext={`${goal.progress} of ${goal.days} days`}
-          className="relative mt-1.5 h-5 overflow-hidden rounded-full bg-muted"
-        >
-          <motion.div
-            initial={reduceMotion ? false : { scaleX: 0 }}
-            animate={{ scaleX: play ? ratio : 0 }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.7 }}
-            className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-amber-300 to-orange-400"
-          />
-          <span className="relative grid h-full place-items-center text-[11px] font-black tabular-nums text-foreground/80">
-            {goal.progress} / {goal.days}
-          </span>
-        </div>
-      </div>
-      {rewards && rewards.length > 0 && (
-        <PledgeRewardTiles
-          rewards={rewards}
-          rewardCatalog={rewardCatalog}
-          isPremium={isPremium}
-          hydrateDelayMs={900}
-          flatLimit={2}
-          still
-        />
-      )}
-    </div>
-  );
+function revealCopy(
+  celebration: CheckInResult,
+  view: LoginStreakView,
+): { title: string; sub?: string } {
+  const kept = celebration.goalEvent;
+  if (kept) {
+    return {
+      title: 'Promise kept!',
+      sub: `${numberWord(kept.days)} days, just like you said.`,
+    };
+  }
+  if (celebration.shieldConsumedDays.length > 0) {
+    return {
+      title: 'A Lily Pad covered yesterday.',
+      sub:
+        view.shields > 0
+          ? `Your streak is safe. ${numberWord(view.shields)} Lily ${view.shields === 1 ? 'Pad' : 'Pads'} left.`
+          : 'Your streak is safe. That was your last Lily Pad.',
+    };
+  }
+  if (view.count <= 1) {
+    return view.longestStreak > 1
+      ? {
+          title: 'Day one of a new card.',
+          sub: `Your best is ${view.longestStreak} days. One task a day adds a stamp.`,
+        }
+      : {
+          title: 'Day one is on the card.',
+          sub: 'Finish one task a day to add a stamp.',
+        };
+  }
+  const goal = view.goal;
+  if (goal && goal.progress < goal.days) {
+    const left = goal.days - goal.progress;
+    return {
+      title: `Day ${view.count}. ${left === 1 ? 'One stamp' : `${numberWord(left)} stamps`} to your gift.`,
+    };
+  }
+  const [title, sub] = streakRevealMessage({
+    count: view.count,
+    longestStreak: view.longestStreak,
+    nextTierDays: null,
+    dayOfWeek: new Date().getDay(),
+  }).split('\n');
+  return { title, sub };
 }
 
-function sunNumeralSize(count: number, short: boolean, roomy: boolean) {
-  const digits = String(Math.max(0, count)).length;
-  const base = digits <= 1 ? 232 : digits === 2 ? 206 : 148;
-  const scale = short ? 0.76 : roomy ? 1.06 : 1;
-  return Math.round(base * scale);
+function revealCard(celebration: CheckInResult, view: LoginStreakView) {
+  const kept = celebration.goalEvent;
+  const shieldUsed = celebration.shieldConsumedDays.length > 0;
+  if (kept) {
+    return {
+      title: `${kept.days}-day promise`,
+      foot: 'Kept today',
+      slotsLabel: `All ${kept.days} days stamped`,
+      slots: promiseSlots({
+        days: kept.days,
+        progress: kept.days,
+        freshDay: kept.days,
+      }),
+    };
+  }
+  const goal = view.goal;
+  if (goal && goal.progress < goal.days) {
+    return {
+      title: `${goal.days}-day promise`,
+      foot: `ends ${formatDayFromToday(goal.days - goal.progress)}`,
+      slotsLabel: `${goal.progress} of ${goal.days} days stamped`,
+      slots: promiseSlots({
+        days: goal.days,
+        progress: goal.progress,
+        freshDay: goal.progress,
+        badge: shieldUsed
+          ? { slot: Math.max(0, goal.progress - 1), kind: 'lily', fresh: true }
+          : undefined,
+      }),
+    };
+  }
+  const newBest = view.count > 1 && view.count >= view.longestStreak;
+  return {
+    title: 'This week',
+    foot: newBest
+      ? 'New best'
+      : view.longestStreak > 1
+        ? `Best ${view.longestStreak}`
+        : undefined,
+    slotsLabel: `This week, ${view.count} day streak`,
+    slots: weekSlots({
+      start: weekStartKey(localDayKey()),
+      ...viewRun(view),
+      freshToday: true,
+      freshCoverKey: shieldUsed
+        ? celebration.shieldConsumedDays[celebration.shieldConsumedDays.length - 1]
+        : null,
+    }),
+  };
 }
 
-function RevealStep({
+export function RevealStep({
   celebration,
   view,
   indices,
-  rewardCatalog,
-  isPremium,
+  split,
   onContinue,
 }: {
   celebration: CheckInResult;
   view: LoginStreakView;
-  indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  isPremium: boolean;
+  indices: FrogIndices;
+  split: boolean;
   onContinue: () => void;
 }) {
   const reduceMotion = useReducedMotion();
   const frogRef = useRef<FrogHandle>(null);
-  const [count, setCount] = useState(celebration.previousCount);
+  const [count, setCount] = useState(
+    Math.min(celebration.previousCount, Math.max(0, view.count - 1)),
+  );
   const [popped, setPopped] = useState(false);
   const [landed, setLanded] = useState(false);
   const [minDelayDone, setMinDelayDone] = useState(false);
   const [capDone, setCapDone] = useState(false);
   const shortScreen = useMediaQuery('(max-height: 760px)');
-  const roomy = useMediaQuery('(min-width: 768px)');
+  const frogSize = stageFrogSize(split, shortScreen);
 
-  const frogHeight = shortScreen ? 216 : roomy ? 292 : 264;
-  const frogWidth = Math.round((frogHeight * 128) / 144);
-  const frogSeat = 1 + Math.round(frogHeight * 0.045);
-  const numeralSize = sunNumeralSize(
-    Math.max(view.count, celebration.previousCount),
-    shortScreen,
-    roomy,
-  );
-  const digitBottom = Math.round(frogHeight * 0.32);
-  const stageHeight = digitBottom + Math.round(numeralSize * 0.78) + 8;
-  const bubbleY = Math.round(frogHeight * 0.15) + 10;
-
-  const revealMessage = streakRevealMessage({
-    count: view.count,
-    longestStreak: view.longestStreak,
-    nextTierDays: view.nextTierDays,
-    dayOfWeek: new Date().getDay(),
-    shieldUsed: celebration.shieldConsumedDays.length > 0,
-  });
-  const activeGoal =
-    view.goal && view.goal.progress < view.goal.days ? view.goal : null;
+  const kept = !!celebration.goalEvent;
   const newBest = view.count > 1 && view.count >= view.longestStreak;
+  const copy = revealCopy(celebration, view);
+  const card = useMemo(
+    () => revealCard(celebration, view),
+    [celebration, view],
+  );
 
   useEffect(() => {
-    const minTimer = window.setTimeout(() => setMinDelayDone(true), 900);
-    const capTimer = window.setTimeout(() => setCapDone(true), 2600);
+    const minTimer = window.setTimeout(() => setMinDelayDone(true), 700);
+    const capTimer = window.setTimeout(() => setCapDone(true), 2400);
     return () => {
       window.clearTimeout(minTimer);
       window.clearTimeout(capTimer);
@@ -795,303 +665,97 @@ function RevealStep({
   useEffect(() => {
     if (!readyToPop || popped) return;
     setPopped(true);
-    frogRef.current?.fireEmote(newBest ? 'tada' : 'celebrate');
-    confetti({
-      particleCount: 110,
-      spread: 90,
-      startVelocity: 40,
-      origin: { y: 0.28 },
-      zIndex: 99999,
-      colors: ['#fbbf24', '#fde68a', '#93df6e', '#4f9a45', '#ffffff'],
-      disableForReducedMotion: true,
-    });
+    frogRef.current?.fireEmote(kept || newBest ? 'tada' : 'celebrate');
+    if (kept || newBest) {
+      confetti({
+        particleCount: 90,
+        spread: 80,
+        startVelocity: 38,
+        origin: { y: 0.3 },
+        zIndex: 99999,
+        colors: ['#e9a52b', '#fde68a', '#93df6e', '#447d3f', '#fffaf0'],
+        disableForReducedMotion: true,
+      });
+    }
     hapticCelebrate();
     playCelebrate();
-  }, [readyToPop, popped, newBest]);
+  }, [readyToPop, popped, kept, newBest]);
 
   useEffect(() => {
     if (popped) setCount(view.count);
   }, [popped, view.count]);
 
   return (
-    <div className="streak-stage relative flex min-h-0 flex-1 flex-col bg-[color:var(--streak-base)]">
-      <PondBackdrop className="absolute inset-0 h-full w-full" />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ background: 'var(--streak-overlay)' }}
-      />
-
-      <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-6 pb-2 pt-[calc(env(safe-area-inset-top)+1.5rem)] short-screen:pt-[calc(env(safe-area-inset-top)+0.75rem)] md:px-10 md:pt-8">
-        <div className="mx-auto my-auto flex w-full max-w-sm shrink-0 flex-col items-center md:max-w-md">
+    <PromiseStage
+      split={split}
+      frogWidth={frogSize.width}
+      frogHeight={frogSize.height}
+      frog={
+        <Frog
+          ref={frogRef}
+          width={frogSize.width}
+          height={frogSize.height}
+          indices={indices}
+          emote="love"
+          arrive="drop"
+          onArrived={() => setLanded(true)}
+        />
+      }
+      board={
+        <CorkBoard>
           <p className="sr-only" aria-live="polite">
             {view.count} day streak
           </p>
-
-          <div
-            aria-hidden
-            className="relative w-full"
-            style={{ height: stageHeight }}
-          >
-            <div
-              className="pointer-events-none absolute left-1/2 -translate-x-1/2 translate-y-1/2"
-              style={{
-                bottom: digitBottom + Math.round(numeralSize * 0.36),
-                width: numeralSize * 2.6,
-                height: numeralSize * 2.6,
-              }}
-            >
-              <div
-                className={cn(
-                  'absolute inset-0 transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
-                  popped ? 'scale-100 opacity-100' : 'scale-75 opacity-40',
-                )}
-                style={{ background: 'var(--streak-sun)' }}
-              />
-              <div
-                className={cn(
-                  'absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none',
-                  popped ? 'opacity-[var(--streak-sun-ray-opacity)]' : 'opacity-0',
-                )}
-                style={{
-                  maskImage:
-                    'radial-gradient(circle at center, black 18%, transparent 62%)',
-                  WebkitMaskImage:
-                    'radial-gradient(circle at center, black 18%, transparent 62%)',
-                }}
-              >
-                <RotatingRays
-                  colorClass="text-[color:var(--streak-sun-ray)]"
-                  masked={false}
-                  size="100%"
-                />
-              </div>
-              {popped && !reduceMotion && (
-                <div className="absolute inset-0 grid place-items-center">
-                  <motion.span
-                    initial={{ opacity: 0.8, scale: 0.4 }}
-                    animate={{ opacity: 0, scale: 1.6 }}
-                    transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
-                    className="col-start-1 row-start-1 rounded-full bg-amber-50/80"
-                    style={{ width: numeralSize, height: numeralSize }}
-                  />
-                  {SPARKS.map((spark, i) => (
-                    <motion.span
-                      key={i}
-                      initial={{ x: 0, y: 0, opacity: 1, rotate: 0, scale: 0.6 }}
-                      animate={{
-                        x: spark.x * (numeralSize / 188),
-                        y: spark.y * (numeralSize / 188),
-                        opacity: 0,
-                        rotate: 120,
-                        scale: 1,
-                      }}
-                      transition={{ duration: 0.75, ease: [0.2, 0.8, 0.3, 1] }}
-                      className="col-start-1 row-start-1 rounded-[3px] bg-amber-200"
-                      style={{ width: spark.size, height: spark.size }}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <motion.div
-              initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.92 }}
-              animate={
-                popped && !reduceMotion
-                  ? { opacity: 1, y: 0, scale: [1, 1.08, 1] }
-                  : { opacity: 1, y: 0, scale: 1 }
-              }
-              transition={
-                popped
-                  ? { duration: 0.55, ease: [0.23, 1, 0.32, 1] }
-                  : { type: 'spring', duration: 0.6, bounce: 0.2, delay: 0.1 }
-              }
-              className="absolute inset-x-0 flex justify-center"
-              style={{
-                bottom: digitBottom - Math.round(numeralSize * 0.06),
-                fontSize: numeralSize,
-              }}
-            >
-              <TickerNumber
-                value={count}
-                className={cn(
-                  'font-display leading-[0.78] tracking-[0.01em] transition-[color,filter] duration-500',
-                  popped
-                    ? 'text-[color:var(--streak-numeral)] [filter:drop-shadow(0_3px_4px_rgba(35,58,28,0.8))_drop-shadow(0_0_12px_var(--streak-numeral-glow))]'
-                    : 'text-white/60 [filter:drop-shadow(0_6px_0_var(--streak-ink-shadow))]',
-                )}
-              />
-            </motion.div>
-          </div>
-
-          <div className="relative w-full">
-            {popped && landed && (
-              <div
-                className="pointer-events-none absolute z-0"
-                style={{
-                  left: `calc(50% - ${Math.round(frogWidth * 0.06)}px)`,
-                  bottom: `calc(100% + ${bubbleY}px)`,
-                }}
-              >
-                <FrogSpeechBubble
-                  rate={0}
-                  done={0}
-                  total={0}
-                  side
-                  fixedMessage={revealMessage}
-                  className="!left-0 !top-0 [--bubble-max:min(calc(100vw-13rem),15rem)] md:[--bubble-max:15rem]"
-                />
-              </div>
-            )}
-
-            <div
-              aria-hidden
-              className="pointer-events-none absolute z-20"
-              style={{
-                width: frogWidth,
-                height: frogHeight,
-                bottom: `calc(100% - ${frogSeat}px)`,
-                left: `calc(50% - ${Math.round(frogWidth * 0.86)}px)`,
-              }}
-            >
-              <Frog
-                ref={frogRef}
-                width={frogWidth}
-                height={frogHeight}
-                indices={indices}
-                emote="love"
-                arrive="drop"
-                onArrived={() => setLanded(true)}
-              />
-            </div>
-
-            <div
-              className={cn(
-                ONBOARDING_DOCK_SURFACE_CLASS,
-                'relative z-10 w-full rounded-[24px] px-4 pb-4 pt-3.5 short-screen:px-3.5 short-screen:pb-3 short-screen:pt-3',
-              )}
-            >
-              <div className="mb-2.5 flex items-center justify-between gap-3 short-screen:mb-2">
-                <span className="flex items-center gap-1.5 text-[15px] font-black text-foreground">
-                  <Flame
-                    aria-hidden
-                    className={cn(
-                      'h-[18px] w-[18px] transition-[color,fill] duration-500',
-                      popped
-                        ? 'fill-amber-400 text-orange-500'
-                        : 'fill-transparent text-muted-foreground',
-                    )}
-                  />
-                  {view.count}-day streak
-                </span>
-                {newBest ? (
-                  <motion.span
-                    initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-                    animate={popped ? { opacity: 1, scale: 1 } : {}}
-                    transition={{ delay: 0.8, type: 'spring', duration: 0.4, bounce: 0.3 }}
-                    className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-black text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"
-                  >
-                    New best!
-                  </motion.span>
-                ) : view.longestStreak > 1 ? (
-                  <span className="text-[12px] font-bold tabular-nums text-muted-foreground">
-                    Best {view.longestStreak}
-                  </span>
-                ) : null}
-              </div>
-              <StreakChain view={view} play={popped} />
-              {activeGoal && (
-                <PledgeProgress
-                  goal={activeGoal}
-                  rewards={
-                    view.goalTiers.find((tier) => tier.days === activeGoal.days)
-                      ?.rewards
-                  }
-                  rewardCatalog={rewardCatalog}
-                  isPremium={isPremium}
-                  play={popped}
-                />
-              )}
-            </div>
-          </div>
+          <PromiseCard
+            count={count}
+            lilyPads={view.shields}
+            title={card.title}
+            foot={card.foot}
+            slots={card.slots}
+            slotsLabel={card.slotsLabel}
+            play={popped}
+            thud={popped ? 1 : 0}
+          />
+        </CorkBoard>
+      }
+      copy={
+        <div className="min-h-[5.25rem] short-screen:min-h-[4.5rem]">
+          {popped && <StageCopy title={copy.title} sub={copy.sub} />}
         </div>
-      </div>
-
-      <div className="relative shrink-0 px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 short-screen:pb-[calc(0.75rem+env(safe-area-inset-bottom))] short-screen:pt-3 md:px-10 md:pb-7">
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-          animate={popped ? { opacity: 1, y: 0 } : {}}
-          transition={{ delay: 0.6, duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-          className="mx-auto w-full max-w-sm md:max-w-md"
+      }
+      actions={
+        <motion.button
+          type="button"
+          onClick={onContinue}
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+          animate={popped ? { opacity: 1, y: 0 } : undefined}
+          transition={{ delay: 0.25, duration: 0.32, ease: STAGE_EASE }}
+          className={STAGE_PRIMARY}
         >
-          <button
-            type="button"
-            onClick={onContinue}
-            className="flex h-14 w-full items-center justify-center rounded-2xl bg-white text-[17px] font-black tracking-tight text-[#447d3f] shadow-[0_5px_0_0_#2c511a,0_12px_24px_-8px_rgba(10,40,16,0.55)] ring-1 ring-[#2c511a]/15 transition-[transform,box-shadow] hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2c511a] active:translate-y-1 active:shadow-[0_1px_0_0_#2c511a] short-screen:h-[52px]"
-          >
-            Continue
-          </button>
-        </motion.div>
-      </div>
-    </div>
+          {kept ? 'Open your gift' : 'Continue'}
+        </motion.button>
+      }
+    />
   );
 }
 
-const PLEDGE_NAMES: Record<number, string> = {
-  2: 'A fresh start',
-  5: 'Find your rhythm',
-  7: 'One week strong',
-  14: 'Growing stronger',
-  30: 'Making it stick',
-  50: 'On a roll',
-};
-
-const PLEDGE_COLORS = {
-  '--pl-bg': '#63875c',
-  '--pl-on-bg': '#ffffff',
-  '--pl-on-bg-muted': 'rgba(255,255,255,0.88)',
-  '--pl-cta': '#ffc531',
-  '--pl-cta-ink': '#3b2800',
-  '--pl-cta-edge': '#c98b00',
-  '--pl-pick': '#63875c',
-  '--pl-pick-ink': '#ffffff',
-  '--pl-pick-edge': '#064a44',
-  '--pl-pick-soft': '#e9f6f4',
-} as React.CSSProperties;
-
-export function pledgeName(days: number) {
-  return PLEDGE_NAMES[days] ?? `${days} days`;
-}
-
-type PrizeRow = { key: string; tile: React.ReactNode; title: string; note?: string };
-
-const PRIZE_TILE_CLASS = 'h-[52px] w-[52px] rounded-[14px]';
+type PrizeRow = { key: string; title: string };
 
 function pledgePrizeRows(
   rewards: LoginStreakReward[],
   rewardCatalog: Record<string, QuestRewardCatalogItem>,
   isPremium: boolean,
-  paused: boolean,
 ): PrizeRow[] {
   const rows: PrizeRow[] = [];
   const skinFloor = skinRollFloor(rewards);
   if (skinFloor) {
     rows.push({
       key: 'skin',
-      tile: (
-        <SkinRollTile
-          minRarity={skinFloor}
-          rewardCatalog={rewardCatalog}
-          isPremium={isPremium}
-          className={PRIZE_TILE_CLASS}
-        />
-      ),
       title: `${SKIN_ROLL_RARITY_LABEL[skinFloor] ?? 'New'} outfit`,
-      note: 'A new look you don’t own yet',
     });
   }
   const flyRows: PrizeRow[] = [];
-  rewards.forEach((reward, index) => {
+  rewards.forEach((reward) => {
     if (isShieldReward(reward)) return;
     if ((reward as { type?: string }).type === 'SKIN_ROLL') return;
     const questReward = reward as QuestReward;
@@ -1100,27 +764,10 @@ function pledgePrizeRows(
       !isFlies && (questReward.amount ?? 1) > 1 ? `${questReward.amount}× ` : '';
     const row: PrizeRow = {
       key: `${questReward.type}-${questReward.itemId ?? ''}`,
-      tile: (
-        <RewardTile
-          reward={questReward}
-          rewardCatalog={rewardCatalog}
-          isPremium={isPremium}
-          compact
-          hideBadge
-          className={PRIZE_TILE_CLASS}
-          flySize={36}
-          hydrateDelayMs={index * 60}
-          paused={paused}
-        />
+      title: `${copies}${rewardLabel(questReward, rewardCatalog, isPremium)}`.replace(
+        /^1 flies$/,
+        '1 fly',
       ),
-      title: `${copies}${rewardLabel(questReward, rewardCatalog, isPremium)}`.replace(/^1 flies$/, '1 fly'),
-      note: isFlies
-        ? 'Spend them on outfits'
-        : questReward.type === 'BOX'
-          ? copies
-            ? 'Each hides a surprise outfit or background'
-            : 'Hides a surprise outfit or background'
-          : undefined,
     };
     if (isFlies) flyRows.push(row);
     else rows.push(row);
@@ -1133,18 +780,11 @@ function pledgePrizeRows(
   if (shields > 0) {
     rows.push({
       key: 'shield',
-      tile: <LilyPadTile count={shields} className={PRIZE_TILE_CLASS} />,
       title: shields > 1 ? `${shields} Lily Pads` : 'Lily Pad',
-      note: shields > 1 ? 'Each one saves a missed day' : 'Saves a missed day',
     });
   }
   rows.push(...flyRows);
-  const seen = new Map<string, number>();
-  return rows.map((row) => {
-    const count = seen.get(row.key) ?? 0;
-    seen.set(row.key, count + 1);
-    return count === 0 ? row : { ...row, key: `${row.key}-${count}` };
-  });
+  return rows;
 }
 
 function pledgePrizeSummary(
@@ -1152,49 +792,53 @@ function pledgePrizeSummary(
   rewardCatalog: Record<string, QuestRewardCatalogItem>,
   isPremium: boolean,
 ) {
-  return pledgePrizeRows(rewards, rewardCatalog, isPremium, true)
-    .map((row) => row.title)
-    .join(', ');
+  const titles = pledgePrizeRows(rewards, rewardCatalog, isPremium).map(
+    (row) => row.title,
+  );
+  if (titles.length <= 1) return titles[0] ?? '';
+  return `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`;
 }
 
-function formatPledgeEnd(days: number) {
-  const end = new Date(`${addDaysToKey(localDayKey(), days)}T12:00:00`);
-  return end.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function CommitStep({
+export function CommitStep({
   view,
   indices,
   rewardCatalog,
   isPremium,
-  wide,
+  split,
   onPicked,
   onSkip,
   preview = false,
+  previewMade = false,
 }: {
   view: LoginStreakView;
-  indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
+  indices: FrogIndices;
   rewardCatalog: Record<string, QuestRewardCatalogItem>;
   isPremium: boolean;
-  wide: boolean;
+  split: boolean;
   onPicked: (view: LoginStreakView) => void;
   onSkip: () => void;
   preview?: boolean;
+  previewMade?: boolean;
 }) {
-  const reduceMotion = useReducedMotion();
   const [busyDays, setBusyDays] = useState<number | null>(null);
   const [selectedDays, setSelectedDays] = useState<number | null>(null);
-  const choices = view.goalTiers.filter((tier) => (PLEDGE_DAYS as readonly number[]).includes(tier.days));
+  const [madeView, setMadeView] = useState<LoginStreakView | null>(null);
+  const [stamped, setStamped] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const frogRef = useRef<FrogHandle>(null);
+  const shortScreen = useMediaQuery('(max-height: 760px)');
+  const frogSize = stageFrogSize(split, shortScreen);
+
+  const choices = view.goalTiers.filter((tier) =>
+    (PLEDGE_DAYS as readonly number[]).includes(tier.days),
+  );
   const lowestTierDays = choices.length
     ? Math.min(...choices.map((tier) => tier.days))
     : null;
-  const stepUpTier = choices.find(
-    (tier) => tier.days === view.nextTierDays,
-  );
+  const longestTierDays = choices.length
+    ? Math.max(...choices.map((tier) => tier.days))
+    : null;
+  const stepUpTier = choices.find((tier) => tier.days === view.nextTierDays);
   const steppingUpTo =
     stepUpTier &&
     stepUpTier.days !== lowestTierDays &&
@@ -1202,38 +846,52 @@ function CommitStep({
       ? stepUpTier.days
       : null;
   useWarmSkinRolls(view.goalTiers, rewardCatalog);
-  const frogRef = useRef<FrogHandle>(null);
-  const [frogLanded, setFrogLanded] = useState(false);
-  const shortScreen = useMediaQuery('(max-height: 800px)');
-  const frogHeight = wide ? 315 : shortScreen ? 190 : 210;
-  const frogWidth = Math.round((frogHeight * 128) / 144);
+
+  const recommendedDays = steppingUpTo ?? lowestTierDays;
+  if (selectedDays === null && recommendedDays !== null) {
+    setSelectedDays(recommendedDays);
+  }
+  const selectedTier =
+    view.goalTiers.find((tier) => tier.days === selectedDays) ?? null;
+
   const choose = (days: number) => {
     setSelectedDays(days);
     setError(null);
     hapticSelect();
-    const longest = Math.max(...choices.map((tier) => tier.days));
     frogRef.current?.fireEmote(
-      days >= longest ? 'celebrate' : days === lowestTierDays ? 'hop' : 'love',
+      days === longestTierDays
+        ? 'celebrate'
+        : days === lowestTierDays
+          ? 'hop'
+          : 'love',
     );
   };
-  const [error, setError] = useState<string | null>(null);
-  const selectedTier =
-    view.goalTiers.find((tier) => tier.days === selectedDays) ?? null;
-  const bestStartDays =
-    steppingUpTo === null &&
-    choices.some(
-      (tier) => tier.days === lowestTierDays && tier.repeatIndex === 0 && tier.payoutPercent >= 100,
-    )
-      ? lowestTierDays
-      : null;
-  const recommendedDays = steppingUpTo ?? bestStartDays ?? lowestTierDays;
-  if (selectedDays === null && recommendedDays !== null) {
-    setSelectedDays(recommendedDays);
-  }
+
+  const markMade = (next: LoginStreakView) => {
+    setMadeView(next);
+    window.requestAnimationFrame(() => {
+      setStamped(true);
+      frogRef.current?.fireEmote('celebrate');
+    });
+  };
 
   const pickGoal = async (days: number) => {
-    if (preview) return;
     if (busyDays !== null) return;
+    if (preview) {
+      markMade({
+        ...view,
+        goal: {
+          days,
+          startCount: view.count,
+          startDayKey: localDayKey(),
+          progress: 0,
+          stepCount: days + 1,
+          stepsFilled: 1,
+          payoutPercent: 100,
+        },
+      });
+      return;
+    }
     setBusyDays(days);
     setError(null);
     try {
@@ -1252,250 +910,205 @@ function CommitStep({
           patchStreakView(payload.view);
           hapticImpact();
           announcePledgeMade();
-          onPicked(payload.view);
+          markMade(payload.view);
           return;
         }
       }
-      setError('Could not start this pledge. Try again.');
+      setError('That didn’t go through. Try again.');
     } catch {
-      setError('Could not start this pledge. Try again.');
+      setError('That didn’t go through. Try again.');
     } finally {
       setBusyDays(null);
     }
   };
 
-  const frog = (
-    <Frog
-      ref={frogRef}
-      width={frogWidth}
-      height={frogHeight}
-      indices={indices}
-      arrive="hop"
-      greet="question"
-      onArrived={() => setFrogLanded(true)}
+  useEffect(() => {
+    if (!previewMade || madeView || selectedDays === null) return;
+    void pickGoal(selectedDays);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewMade, selectedDays]);
+
+  const madeGoal = madeView?.goal ?? null;
+  const cardDays = madeGoal?.days ?? selectedDays ?? lowestTierDays ?? 2;
+  const cardFor = (days: number, hidden = false) => (
+    <PromiseCard
+      count={view.count}
+      lilyPads={view.shields}
+      title={`${days}-day promise`}
+      foot={`ends ${formatDayFromToday(days - (madeGoal?.progress ?? 0))}`}
+      slots={promiseSlots({
+        days,
+        progress: hidden ? 0 : (madeGoal?.progress ?? 0),
+        promise: hidden || !madeGoal ? 'open' : 'fresh',
+      })}
+      slotsLabel={`${days}-day promise card, gift on day ${days}`}
+      play={stamped}
+      thud={stamped ? 1 : 0}
     />
   );
 
-  const heading = (
-    <>
-        <h2
-          id="streak-goal-heading"
-          className={cn(
-          'max-w-[20rem] text-balance text-center font-black leading-tight tracking-tight text-[color:var(--pl-on-bg)]',
-          wide ? 'text-[32px]' : 'text-[clamp(1.5rem,7vw,1.75rem)]',
+  const frog = (
+    <Frog
+      ref={frogRef}
+      width={frogSize.width}
+      height={frogSize.height}
+      indices={indices}
+      arrive="hop"
+      greet="question"
+    />
+  );
+
+  const board = (
+    <CorkBoard>
+      <div className="grid">
+        {longestTierDays !== null && longestTierDays !== cardDays && (
+          <div aria-hidden className="invisible col-start-1 row-start-1">
+            {cardFor(longestTierDays, true)}
+          </div>
         )}
-        >
-          How many days will you pledge?
-        </h2>
-    </>
-  );
-
-  const tierPanel = (
-    <div className="relative z-10 w-full">
-      <fieldset
-        className="w-full"
-        aria-labelledby="streak-goal-heading"
-        aria-describedby={error ? 'streak-goal-error' : undefined}
-        disabled={busyDays !== null}
-      >
-        <legend className="sr-only">Pledge length</legend>
-        <div className="flex flex-col gap-2.5 short-screen:gap-2">
-          {choices.map((tier) => {
-            const selected = selectedDays === tier.days;
-            const badge =
-              tier.days === steppingUpTo
-                ? 'Next up'
-                : tier.days === bestStartDays
-                  ? 'Best start'
-                  : null;
-            return (
-              <label
-                key={tier.days}
-                className={cn(
-                  'relative flex min-h-[60px] cursor-pointer items-center gap-2 rounded-2xl border-2 px-4 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-[#63875c] has-[:disabled]:cursor-wait short-screen:min-h-[50px]',
-                  selected
-                    ? 'border-white bg-white text-[#365633]'
-                    : 'border-white/35 bg-[#496d44] text-white [@media(hover:hover)]:hover:bg-[#3f613b] dark:bg-white/10',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="streak-goal"
-                  value={tier.days}
-                  checked={selected}
-                  onChange={() => choose(tier.days)}
-                  className="sr-only"
-                />
-                <span className="w-[76px] shrink-0 whitespace-nowrap text-[17px] font-black tabular-nums">{tier.days} days</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[14px] font-black leading-tight">
-                      {pledgeName(tier.days)}
-                    </span>
-                  </span>
-                </span>
-                {badge && (
-                  <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-300 px-2 py-1 text-[10px] font-black leading-none text-amber-950">
-                    {badge}
-                  </span>
-                )}
-                {selected && !badge && <Check aria-hidden className="h-5 w-5 shrink-0 text-[#447d3f]" strokeWidth={3} />}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-      {selectedTier && (
-        <div
-          aria-live="polite"
-          className="mt-4 border-t border-white/30 px-1 pt-3 text-white"
-        >
-          <p className="mb-2 text-xs font-black">Your prize</p>
-          <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-            {pledgePrizeRows(selectedTier.rewards, rewardCatalog, isPremium, false).map((prize) => (
-              <div key={prize.key} className="flex min-w-[52px] max-w-[88px] flex-col items-center gap-1 text-center">
-                {prize.tile}
-                <span className="text-[11px] font-bold leading-tight">{prize.title}</span>
-              </div>
-            ))}
-          </div>
-          {selectedTier.payoutPercent < 100 && <p className="mt-2 text-xs font-semibold text-white/85">Kept before, so flies pay {selectedTier.payoutPercent}%</p>}
-        </div>
-      )}
-    </div>
-  );
-
-  const actions = (
-    <div className={cn('mx-auto flex w-full flex-col items-center', !wide && 'max-w-sm')}>
-      {error && (
-        <p
-          id="streak-goal-error"
-          role="alert"
-          className="mb-2 text-center text-xs font-bold text-destructive"
-        >
-          {error}
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={busyDays !== null || selectedDays === null}
-        onClick={() => {
-          if (selectedDays !== null) void pickGoal(selectedDays);
-        }}
-        aria-live="polite"
-        className="flex h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[color:var(--pl-cta)] px-4 text-base font-black text-[color:var(--pl-cta-ink)] shadow-[0_5px_0_0_var(--pl-cta-edge)] transition-[transform,box-shadow,filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#63875c] active:translate-y-1 active:shadow-none disabled:translate-y-0 disabled:bg-white/20 disabled:text-[color:var(--pl-on-bg-muted)] disabled:shadow-none disabled:hover:brightness-100"
-      >
-        {selectedDays !== null && <SolidFlame className="h-[22px] w-[22px] -translate-y-px text-[#ea580c]" />}
-        {busyDays !== null
-          ? 'Starting…'
-          : selectedDays !== null
-            ? 'Commit to this goal!'
-            : 'Pick a pledge'}
-      </button>
-    </div>
-  );
-
-  if (wide) {
-    return (
-      <div className="flex min-h-0 flex-1 bg-[color:var(--pl-bg)] dark:[background-image:linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3))]">
-        <div className="relative flex w-[42%] shrink-0 items-center justify-center overflow-hidden px-7">
-          <PondBackdrop className="absolute inset-0 h-full w-full" />
-          <div className="pointer-events-none relative flex w-full -translate-y-8 flex-col items-center">
-            <div className="relative z-10 -mb-3.5" style={{ width: frogWidth, height: frogHeight }}>
-              {frog}
-              {frogLanded && (
-                <OnboardingSpeechBubble
-                  key={selectedDays ?? 'ask'}
-                  message={pledgeFrogLine(selectedDays)}
-                  positionClassName="inset-0"
-                />
-              )}
-            </div>
-            <div
-              className={cn(
-                'flex h-14 w-full items-center justify-center',
-                ONBOARDING_DOCK_SURFACE_CLASS,
-              )}
-            >
-              <span className="flex translate-y-[5px] items-center gap-2 text-lg font-black text-foreground">
-                <Flame className="h-5 w-5 fill-amber-300 text-amber-500" />
-                {selectedDays !== null
-                  ? `${pledgeName(selectedDays)} pledge`
-                  : `${view.count}-day streak`}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="no-scrollbar flex min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-8 py-10 short-screen:py-6">
-          <div className="m-auto flex w-full flex-col items-center">
-            {heading}
-            <div className="mt-6 w-full short-screen:mt-4">{tierPanel}</div>
-            <div className="mt-5 w-full short-screen:mt-4">{actions}</div>
-          </div>
-        </div>
+        <div className="col-start-1 row-start-1">{cardFor(cardDays)}</div>
       </div>
+    </CorkBoard>
+  );
+
+  if (madeGoal) {
+    return (
+      <PromiseStage
+        split={split}
+        frogWidth={frogSize.width}
+        frogHeight={frogSize.height}
+        frog={frog}
+        board={board}
+        copy={
+          <StageCopy
+            title="Promise made."
+            sub={`${numberWord(madeGoal.days)} days, ends ${formatDayFromToday(madeGoal.days - madeGoal.progress)}.`}
+          />
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => madeView && onPicked(madeView)}
+            className={STAGE_PRIMARY}
+          >
+            Continue
+          </button>
+        }
+      />
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[color:var(--pl-bg)] dark:[background-image:linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3))]">
-      <div
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
-        style={{ contain: 'paint' }}
-      >
-        <div className="flex min-h-full flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+3.75rem)] sm:px-6 short-screen:pb-4 short-screen:pt-[calc(env(safe-area-inset-top)+3rem)] md:px-8 md:pt-14">
-          <div className="mx-auto mb-auto flex w-full max-w-sm flex-col items-center">
-            {heading}
-
-            <div className="relative mt-[104px] w-full short-screen:mt-[88px]">
-              <div
-                className="pointer-events-none absolute bottom-[calc(100%-8px)] left-[-22px] z-20"
-                style={{ width: frogWidth, height: frogHeight }}
-              >
-                {frog}
-              </div>
-              {frogLanded && (
-                <FrogSpeechBubble
-                  key={selectedDays ?? 'ask'}
-                  side
-                  rate={0}
-                  done={0}
-                  total={0}
-                  fixedMessage={pledgeFrogLine(selectedDays)}
-                  messageClassName="!text-[14px]"
-                  className={cn(
-                    '[--bubble-max:calc(100vw-11.5rem)] md:[--bubble-max:14rem]',
-                    shortScreen ? '!left-[128px] !top-[-42px]' : '!left-[144px] !top-[-42px]',
-                  )}
-                />
-              )}
-
-              {tierPanel}
+    <PromiseStage
+      split={split}
+      frogWidth={frogSize.width}
+      frogHeight={frogSize.height}
+      frog={frog}
+      board={board}
+      copy={
+        <StageCopy
+          titleId="streak-goal-heading"
+          title={steppingUpTo ? 'Ready for a bigger gift?' : 'Put a gift on your card?'}
+        >
+          <fieldset
+            className="mt-3.5 w-full short-screen:mt-2.5"
+            aria-labelledby="streak-goal-heading"
+            aria-describedby={error ? 'streak-goal-error' : undefined}
+            disabled={busyDays !== null}
+          >
+            <legend className="sr-only">Promise length</legend>
+            <div
+              className="grid gap-2"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(1, choices.length)}, minmax(0, 1fr))`,
+              }}
+            >
+              {choices.map((tier) => {
+                const selected = selectedDays === tier.days;
+                return (
+                  <label
+                    key={tier.days}
+                    className={cn(
+                      'flex h-[52px] cursor-pointer items-baseline justify-center gap-1 rounded-2xl pt-[13px] text-[19px] short-screen:h-12 short-screen:pt-[11px] font-black leading-none tabular-nums transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-95 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-[#1f3d1c] has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-[#fdf1d8] has-[:disabled]:cursor-wait',
+                      selected
+                        ? 'bg-[#447d3f] text-white shadow-[0_3px_0_0_#2c511a]'
+                        : 'bg-[#fffaf0] text-[#2c511a] shadow-[0_3px_0_0_#e6d6ae]',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="streak-goal"
+                      value={tier.days}
+                      checked={selected}
+                      onChange={() => choose(tier.days)}
+                      className="sr-only"
+                    />
+                    {tier.days}
+                    <span className="text-[11px] font-extrabold">days</span>
+                  </label>
+                );
+              })}
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 short-screen:pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-8 md:pb-6">
-        {actions}
-      </div>
-    </div>
+          </fieldset>
+          {selectedTier && (
+            <div
+              aria-live="polite"
+              className="mt-3.5 flex min-h-11 items-center justify-center gap-3 text-left short-screen:mt-2.5"
+            >
+              <PledgeRewardTiles
+                key={selectedTier.days}
+                rewards={selectedTier.rewards}
+                rewardCatalog={rewardCatalog}
+                isPremium={isPremium}
+                flatLimit={3}
+                still
+              />
+              <p className="min-w-0 text-[13px] font-bold leading-snug text-[#4d6a4a] dark:text-[#cfe2c8]">
+                {pledgePrizeSummary(selectedTier.rewards, rewardCatalog, isPremium)}
+                {selectedTier.payoutPercent < 100 &&
+                  `. Kept before, so flies pay ${selectedTier.payoutPercent}%`}
+              </p>
+            </div>
+          )}
+        </StageCopy>
+      }
+      actions={
+        <>
+          {error && (
+            <p
+              id="streak-goal-error"
+              role="alert"
+              className="rounded-xl bg-[#fffaf0] px-3 py-1.5 text-center text-[13px] font-bold text-[#a3341f]"
+            >
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={busyDays !== null || selectedDays === null}
+            onClick={() => {
+              if (selectedDays !== null) void pickGoal(selectedDays);
+            }}
+            className={STAGE_PRIMARY}
+          >
+            {busyDays !== null
+              ? 'Stamping…'
+              : selectedDays !== null
+                ? `I promise ${selectedDays} days`
+                : 'Pick a promise'}
+          </button>
+          <button
+            type="button"
+            onClick={onSkip}
+            disabled={busyDays !== null}
+            className={STAGE_QUIET}
+          >
+            Not now
+          </button>
+        </>
+      }
+    />
   );
-}
-
-export function PledgeDesignPreview() {
-  const view: LoginStreakView = {
-    count: 0, longestStreak: 0, lastDayKey: '', checkedInToday: false,
-    alive: true, shields: 0, shieldCap: 3, shieldedDayKeys: [], protectedDayKeys: [],
-    goal: null, nextTierDays: 2,
-    goalTiers: [
-      { days: 2, rewards: [{ type: 'FLIES', amountMode: 'fixed', amount: 3 }], repeatIndex: 0, payoutPercent: 100 },
-      { days: 5, rewards: [{ type: 'FLIES', amountMode: 'fixed', amount: 8 }, { type: 'BOX', itemId: 'gift_box_1', amount: 1 }], repeatIndex: 0, payoutPercent: 100 },
-      { days: 7, rewards: [{ type: 'FLIES', amountMode: 'fixed', amount: 12 }, { type: 'BOX', itemId: 'gift_box_1', amount: 1 }, { type: 'SHIELD', amount: 1 }], repeatIndex: 0, payoutPercent: 100 },
-      { days: 14, rewards: [{ type: 'FLIES', amountMode: 'fixed', amount: 20 }, { type: 'BOX', itemId: 'gift_box_rare', amount: 1 }, { type: 'SHIELD', amount: 1 }], repeatIndex: 0, payoutPercent: 100 },
-    ],
-  };
-  return <div style={PLEDGE_COLORS} className="fixed inset-0 z-[9999] flex flex-col bg-[color:var(--pl-bg)]"><CommitStep view={view} indices={{}} rewardCatalog={Object.fromEntries(CATALOG.map((item) => [item.id, item]))} isPremium={false} wide={false} onPicked={() => {}} onSkip={() => {}} preview /></div>;
 }
 
 function HomeStep({
@@ -1503,14 +1116,18 @@ function HomeStep({
   indices,
   rewardCatalog,
   isPremium,
+  rescue,
+  onPatch,
   onGetLilyPad,
   onCommit,
   onDone,
 }: {
   view: LoginStreakView;
-  indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
+  indices: FrogIndices;
   rewardCatalog: Record<string, QuestRewardCatalogItem>;
   isPremium: boolean;
+  rescue: LoginStreakRescue | null;
+  onPatch: () => void;
   onGetLilyPad: () => void;
   onCommit: () => void;
   onDone: () => void;
@@ -1568,7 +1185,30 @@ function HomeStep({
 
           <WeekStrip view={view} />
 
-          <div className="mt-5 grid w-full gap-2.5 md:grid-cols-2">
+          {rescue && (
+            <button
+              type="button"
+              onClick={onPatch}
+              className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-orange-300/70 bg-orange-50 px-3.5 py-3 text-left transition-transform duration-150 ease-out active:scale-[0.98] dark:border-orange-400/30 dark:bg-orange-500/10"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-dashed border-orange-400 bg-white dark:bg-transparent">
+                <Icon name="lilyPad" className="h-5 w-5 opacity-60" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-black text-foreground">
+                  Patch yesterday
+                </span>
+                <span className="block text-xs font-medium text-muted-foreground">
+                  {rescue.previousCount > 0
+                    ? `Keeps your ${dayCount(rescue.previousCount)} streak. Today only.`
+                    : 'Keeps your habit streaks. Today only.'}
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
+            </button>
+          )}
+
+          <div className={cn('grid w-full gap-2.5 md:grid-cols-2', rescue ? 'mt-2.5' : 'mt-5')}>
             <div className="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-card px-3.5 py-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-500/15">
                 <Icon name="lilyPad" className="h-6 w-6" />
@@ -1616,7 +1256,7 @@ function HomeStep({
                   <div className="flex items-center justify-between gap-2">
                     <p className="flex items-center gap-1.5 text-sm font-black text-foreground">
                       <Trophy aria-hidden className="w-4 h-4 text-amber-500" />
-                      {goal.days}-day pledge
+                      {goal.days}-day promise
                     </p>
                     <p className="text-xs font-black tabular-nums text-muted-foreground">
                       {goal.progress} / {goal.days}
@@ -1624,7 +1264,7 @@ function HomeStep({
                   </div>
                   <div
                     role="progressbar"
-                    aria-label={`${goal.days}-day pledge`}
+                    aria-label={`${goal.days}-day promise`}
                     aria-valuemin={0}
                     aria-valuemax={goal.days}
                     aria-valuenow={goal.progress}
@@ -1640,7 +1280,7 @@ function HomeStep({
                   </div>
                   <p className="mt-1.5 text-xs font-bold text-muted-foreground">
                     <span className="text-emerald-700 dark:text-emerald-400">
-                      Pledge made ✓
+                      Promise made
                     </span>
                     {' · '}
                     {daysLeft} {daysLeft === 1 ? 'day' : 'days'} to go
@@ -1650,7 +1290,7 @@ function HomeStep({
                   </p>
                   <div className="mt-2.5 flex items-center gap-2.5 border-t border-border/50 pt-2.5">
                     <span className="shrink-0 text-xs font-black text-muted-foreground">
-                      Finish prize
+                      Your gift
                     </span>
                     <PledgeRewardTiles
                       rewards={
@@ -1675,10 +1315,10 @@ function HomeStep({
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-black text-foreground">
-                      Make a commitment
+                      Make a promise
                     </span>
                     <span className="block text-xs font-medium text-muted-foreground">
-                      Pick a goal, earn a reward at the finish.
+                      Pick your days and put a gift at the end.
                     </span>
                   </span>
                   <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-muted-foreground" />
@@ -1713,12 +1353,11 @@ export function StreakSheet({
   celebration: CheckInResult | null;
   commitIntent?: boolean;
 }) {
-  const { view: liveView } = useLoginStreak(open);
+  const { view: liveView, rescue: liveRescue } = useLoginStreak(open);
   // Full catalog, not the owned-items summary: reward tiles resolve art by id,
   // so gift boxes rendered as blank tiles and the guaranteed-skin pool came up
   // empty for any rarity the user happened not to own yet.
   const { data: inventoryData } = useInventory(open);
-  const flyBalance = inventoryData?.wardrobe?.flies ?? 0;
   const isPremium = inventoryData?.isPremium ?? false;
   // Reward tiles resolve item art by id, and the inventory payload already
   // carries the catalog, so the pledge prizes need no second fetch.
@@ -1732,13 +1371,19 @@ export function StreakSheet({
     [inventoryData?.catalog],
   );
   const { indices } = useWardrobeIndices(open);
-  const wide = useWideStage();
+  const split = useMediaQuery('(min-width: 768px)');
 
   const view = liveView ?? celebration?.view ?? null;
   const hasRewardEvents = !!celebration?.goalEvent;
 
   const [step, setStep] = useState<Step>('home');
-  const wideCommit = wide && step === 'commit';
+  const onStage = step === 'reveal' || step === 'commit';
+  const pendingRescue =
+    liveRescue &&
+    liveRescue.adEligible &&
+    liveRescue.adsWatched < Math.max(1, liveRescue.adsRequired)
+      ? liveRescue
+      : null;
   const [buyOpen, setBuyOpen] = useState(false);
   const [enteredStep, setEnteredStep] = useState<Step | null>(null);
   const [openSeen, setOpenSeen] = useState(open);
@@ -1784,7 +1429,7 @@ export function StreakSheet({
   // the detail page only shows when the user opens their streak directly.
   const advanceFromReveal = () => {
     if (hasRewardEvents) setStep('rewards');
-    else if (view && !view.goal) setStep('commit');
+    else if (view && !view.goal && !promiseSnoozed()) setStep('commit');
     else close();
   };
 
@@ -1800,6 +1445,11 @@ export function StreakSheet({
   const finishCommit = () => {
     if (celebration || commitIntent) close();
     else setStep('home');
+  };
+
+  const skipCommit = () => {
+    if (celebration) snoozePromiseAsk();
+    finishCommit();
   };
 
   const handleBackdropClick = () => {
@@ -1855,10 +1505,9 @@ export function StreakSheet({
                   }
                 }}
                 onClick={(event) => event.stopPropagation()}
-                style={PLEDGE_COLORS}
                 className={cn(
                   'relative mx-auto flex h-full w-full transform-gpu flex-col overflow-hidden will-change-transform [backface-visibility:hidden] md:h-auto md:max-h-[min(40rem,calc(100dvh-3rem))] md:rounded-[32px] md:shadow-2xl',
-                  wideCommit ? 'md:w-[min(100%,60rem)]' : 'md:w-[min(100%,40rem)]',
+                  onStage ? 'md:w-[min(100%,54rem)]' : 'md:w-[min(100%,40rem)]',
                 )}
               >
                 <SheetEnteredContext.Provider value={enteredStep === step}>
@@ -1867,16 +1516,16 @@ export function StreakSheet({
                     type="button"
                     aria-label="Close streak"
                     onClick={() =>
-                      step === 'commit' ? finishCommit() : onOpenChange(false)
+                      step === 'commit' ? skipCommit() : onOpenChange(false)
                     }
                     className={cn(
-                      'absolute right-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-40 grid h-11 w-11 place-items-center rounded-full backdrop-blur transition-colors active:scale-95 md:top-4',
+                      'absolute right-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-40 md:top-4',
                       step === 'commit'
-                        ? 'bg-white/20 text-[color:var(--pl-on-bg)] ring-1 ring-white/30'
-                        : 'bg-muted/70 text-muted-foreground hover:bg-muted',
+                        ? STAGE_CLOSE
+                        : 'grid h-11 w-11 place-items-center rounded-full bg-muted/70 text-muted-foreground backdrop-blur transition-colors hover:bg-muted active:scale-95',
                     )}
                   >
-                    <X className="w-5 h-5" />
+                    <X className="h-5 w-5" strokeWidth={step === 'commit' ? 3 : 2} />
                   </button>
                 )}
 
@@ -1885,8 +1534,7 @@ export function StreakSheet({
                     celebration={celebration}
                     view={view}
                     indices={indices}
-                    rewardCatalog={rewardCatalog}
-                    isPremium={isPremium}
+                    split={split}
                     onContinue={advanceFromReveal}
                   />
                 )}
@@ -1896,9 +1544,9 @@ export function StreakSheet({
                     indices={indices}
                     rewardCatalog={rewardCatalog}
                     isPremium={isPremium}
-                    wide={wideCommit}
+                    split={split}
                     onPicked={finishCommit}
-                    onSkip={finishCommit}
+                    onSkip={skipCommit}
                   />
                 )}
                 {step === 'home' && (
@@ -1907,6 +1555,12 @@ export function StreakSheet({
                     indices={indices}
                     rewardCatalog={rewardCatalog}
                     isPremium={isPremium}
+                    rescue={pendingRescue}
+                    onPatch={() => {
+                      if (!pendingRescue) return;
+                      onOpenChange(false);
+                      openStreakSheet({ rescue: pendingRescue });
+                    }}
                     onGetLilyPad={() => openShieldSheet()}
                     onCommit={() => setStep('commit')}
                     onDone={() => onOpenChange(false)}

@@ -171,10 +171,10 @@ export function StreakCelebration({
                 </div>
 
                 <h2 className="mt-5 text-3xl font-black tracking-tight text-white drop-shadow-sm short-screen:mt-3 short-screen:text-2xl">
-                  {goal.days}-day commitment complete!
+                  {goal.days}-day promise kept!
                 </h2>
                 <p className="mt-2 max-w-xs text-sm font-bold text-white/90 short-screen:mt-1 short-screen:text-xs">
-                  You kept your commitment. Your frog is beyond proud.
+                  You did what you said. Your frog is beyond proud.
                 </p>
 
                 <div className="mt-6 space-y-3 short-screen:mt-3 short-screen:space-y-2">

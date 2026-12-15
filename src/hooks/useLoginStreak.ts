@@ -34,13 +34,33 @@ export function useLoginStreak(enabled: boolean = true) {
   );
   return {
     view: data?.view ?? null,
+    rescue: data?.rescue ?? null,
     active: data?.active ?? true,
     isLoading,
   };
 }
 
-export function patchStreakView(view: LoginStreakView) {
-  mutateGlobal(streakKey(), { active: true, view }, { revalidate: false });
+export function patchStreakView(
+  view: LoginStreakView,
+  rescue?: LoginStreakRescue | null,
+) {
+  mutateGlobal<StreakResponse>(
+    streakKey(),
+    (current) => ({
+      active: true,
+      view,
+      rescue: rescue === undefined ? (current?.rescue ?? null) : rescue,
+    }),
+    { revalidate: false },
+  );
+}
+
+function clearCachedRescue() {
+  mutateGlobal<StreakResponse>(
+    streakKey(),
+    (current) => (current ? { ...current, rescue: null } : current),
+    { revalidate: false },
+  );
 }
 
 export function revalidateStreak() {
@@ -57,7 +77,7 @@ export async function checkInStreak(): Promise<CheckInResult | null> {
     });
     if (!res.ok) return null;
     const result = (await res.json()) as CheckInResult;
-    if (result.view) patchStreakView(result.view);
+    if (result.view) patchStreakView(result.view, result.rescue);
     return result;
   } catch {
     return null;
@@ -89,7 +109,7 @@ export async function rescueStreak(
     });
     if (!res.ok) return null;
     const result = (await res.json()) as RescueResult;
-    if (result.completed && result.view) patchStreakView(result.view);
+    if (result.completed && result.view) patchStreakView(result.view, null);
     return result;
   } catch {
     return null;
@@ -98,6 +118,7 @@ export async function rescueStreak(
 
 /** Records that the user chose to let the streaks break, retiring the offer. */
 export async function dismissStreakRescue(rescueId: string): Promise<void> {
+  clearCachedRescue();
   try {
     await fetch('/api/streak/rescue', {
       method: 'POST',
