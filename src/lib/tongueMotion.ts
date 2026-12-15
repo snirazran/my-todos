@@ -17,7 +17,6 @@ const PAD_LEN = 18;
 const PAD_GROW = 48;
 const BASE_CAP = 0.35;
 const ROOT_LEN = 14;
-const REST_LENGTH = 200;
 const GLOSS_FROM = 0.46;
 
 const clamp = (v: number, lo: number, hi: number) =>
@@ -57,7 +56,8 @@ export const extendEase = (x: number) => 1 - Math.pow(1 - x, 2.6);
 export const followExtendEase = (x: number) => x * (1.5 - 0.5 * x);
 export const retractEase = (x: number) => x * (0.3 + x * (1.5 - 0.8 * x));
 
-export const archLift = (distance: number) => clamp(distance * 0.075, 3, 23);
+export const archRise = (distance: number) =>
+  clamp(56 + distance * 0.27, 64, 124);
 
 export function bowSideFor(p0: Pt, p2: Pt): 1 | -1 {
   const dx = p2.x - p0.x;
@@ -69,25 +69,20 @@ export function bowSideFor(p0: Pt, p2: Pt): 1 | -1 {
 export function aimControl(p0: Pt, p2: Pt, bowSide: 1 | -1): Pt {
   const dx = p2.x - p0.x;
   const dy = p2.y - p0.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const bow = clamp(dist * 0.17, 8, 52) * bowSide;
+  const rise = archRise(Math.hypot(dx, dy));
+  const swing = Math.max(0, rise * 0.6 - Math.abs(dx) * 0.5) * bowSide;
   return {
-    x: (p0.x + p2.x) / 2 + (-dy / dist) * bow,
-    y: (p0.y + p2.y) / 2 + (dx / dist) * bow,
+    x: (p0.x + p2.x) / 2 + swing,
+    y: Math.min(p0.y - rise, (p0.y + p2.y) / 2 - rise * 0.35),
   };
 }
 
-export const hitWave = (sinceHitMs: number, distance: number) =>
+export const impactBoing = (sinceHitMs: number) =>
   sinceHitMs < 0
     ? 0
-    : -clamp(distance * 0.055, 6, 18) *
-      Math.exp(-sinceHitMs / 150) *
-      Math.sin((2 * Math.PI * sinceHitMs) / 240);
-
-export const castSwell = (extendU: number, distance: number) =>
-  extendU <= 0 || extendU >= 1
-    ? 0
-    : clamp(distance * 0.08, 4, 24) * extendEase(extendU) * (1 - extendU);
+    : 0.08 *
+      Math.exp(-sinceHitMs / 110) *
+      Math.sin((2 * Math.PI * sinceHitMs) / 210);
 
 export const hitPush = (h: number) =>
   h <= 0 || h >= 1 ? 0 : 12 * Math.sin(Math.PI * h) * (1 - h);
@@ -96,8 +91,6 @@ export const impactSquash = (sinceHitMs: number) =>
   Math.exp(-sinceHitMs / 60) * Math.cos((2 * Math.PI * sinceHitMs) / 130);
 
 const BULGE_TAIL_MS = 70;
-const WAG_CYCLES = 1.15;
-const WAG_TURNS = 1.6;
 
 export interface TonguePhase {
   hitAt: number;
@@ -108,11 +101,10 @@ export interface TonguePhase {
 export interface TongueFrame {
   reach: number;
   push: number;
-  wave: number;
-  wag: number;
-  wagPhase: number;
+  arc: number;
   bulge: number;
   stretch: number;
+  plump: number;
   sinceHit: number;
   retractU: number;
 }
@@ -120,7 +112,6 @@ export interface TongueFrame {
 export function tongueFrame(
   t: number,
   phase: TonguePhase,
-  distance: number,
   options: { lively?: boolean; caught?: boolean; follow?: boolean } = {},
 ): TongueFrame {
   const lively = options.lively ?? true;
@@ -133,30 +124,23 @@ export function tongueFrame(
 
   let reach: number;
   let push = 0;
-  let wave = 0;
-  let wag = 0;
   let stretch = 0;
+  let plump = 0;
   if (t <= phase.hitAt) {
     const u = phase.hitAt > 0 ? t / phase.hitAt : 1;
     reach = ease(u);
-    if (lively) {
-      wave = castSwell(u, distance);
-      stretch = Math.pow(1 - u, 1.4);
-    }
+    if (lively) stretch = Math.pow(1 - u, 1.4);
   } else if (t <= phase.holdEnd) {
     reach = 1;
     if (caught) push = hitPush(sinceHit / Math.max(1, holdMs));
   } else {
     reach = 1 - retractEase(retractU);
     if (lively) {
-      wag =
-        clamp(distance * 0.022, 2.5, 6) *
-        Math.sin(Math.PI * Math.min(1, retractU * 1.15)) *
-        (1 - 0.5 * retractU);
-      stretch = 0.5 * Math.sin(Math.PI * retractU);
+      stretch = 0.5 * Math.sin(Math.PI * retractU) * (1 - retractU);
+      plump = retractU * retractU;
     }
   }
-  if (caught) wave += hitWave(sinceHit, distance);
+  const arc = caught ? 1 + impactBoing(sinceHit) : 1;
 
   const bulgeMs = holdMs + BULGE_TAIL_MS;
   const bulge =
@@ -167,11 +151,10 @@ export function tongueFrame(
   return {
     reach,
     push,
-    wave,
-    wag,
-    wagPhase: retractU * WAG_TURNS,
+    arc,
     bulge,
     stretch,
+    plump,
     sinceHit,
     retractU,
   };
@@ -187,11 +170,9 @@ export interface TongueShapeOptions {
   width?: number;
   bulge?: number;
   push?: number;
-  wave?: number;
-  wag?: number;
-  wagPhase?: number;
+  arc?: number;
   stretch?: number;
-  lift?: number;
+  plump?: number;
   side?: 1 | -1;
   ox?: number;
   oy?: number;
@@ -206,10 +187,6 @@ export interface TongueShape {
   length: number;
 }
 
-const lobe = (s: number) => 11.54 * s * s * (1 - s) * (1 - (2 / 3) * s);
-const sway = (s: number) => 16 * s * s * (1 - s) * (1 - s);
-const lobeSlope = (s: number) => 11.54 * s * (2 - 5 * s + (8 / 3) * s * s);
-
 export function tongueShape(
   p0: Pt,
   c: Pt,
@@ -220,35 +197,22 @@ export function tongueShape(
   const width = options.width ?? TONGUE_WIDTH;
   const bulge = options.bulge ?? 0;
   const push = options.push ?? 0;
-  const wave = options.wave ?? 0;
-  const wag = options.wag ?? 0;
-  const wagPhase = options.wagPhase ?? 0;
-  const stretch = options.stretch ?? 0;
+  const arc = options.arc ?? 1;
+  const stretch = clamp(options.stretch ?? 0, 0, 1);
+  const plump = clamp(options.plump ?? 0, 0, 1);
   const side = options.side ?? 1;
   const ox = options.ox ?? 0;
   const oy = options.oy ?? 0;
 
-  const chordX = p2.x - p0.x;
-  const chordY = p2.y - p0.y;
-  const chordLen = Math.hypot(chordX, chordY) || 1;
-  let normX = -chordY / chordLen;
-  let normY = chordX / chordLen;
-  if (normX * (c.x - p0.x) + normY * (c.y - p0.y) < 0) {
-    normX = -normX;
-    normY = -normY;
-  }
-  const lift = options.lift ?? archLift(chordLen);
+  const midX = (p0.x + p2.x) / 2;
+  const midY = (p0.y + p2.y) / 2;
+  const cx = midX + (c.x - midX) * arc;
+  const cy = midY + (c.y - midY) * arc;
 
   const curveX = (q: number) =>
-    (1 - q) * (1 - q) * p0.x +
-    2 * q * (1 - q) * c.x +
-    q * q * p2.x +
-    normX * lift * lobe(q);
+    (1 - q) * (1 - q) * p0.x + 2 * q * (1 - q) * cx + q * q * p2.x;
   const curveY = (q: number) =>
-    (1 - q) * (1 - q) * p0.y +
-    2 * q * (1 - q) * c.y +
-    q * q * p2.y +
-    normY * lift * lobe(q);
+    (1 - q) * (1 - q) * p0.y + 2 * q * (1 - q) * cy + q * q * p2.y;
 
   let u = clamp(reach, 0, 1);
   const lens = new Float32Array(ARC_STEPS + 1);
@@ -273,17 +237,11 @@ export function tongueShape(
     }
   }
 
-  let dirX =
-    2 * (1 - u) * (c.x - p0.x) +
-    2 * u * (p2.x - c.x) +
-    normX * lift * lobeSlope(u);
-  let dirY =
-    2 * (1 - u) * (c.y - p0.y) +
-    2 * u * (p2.y - c.y) +
-    normY * lift * lobeSlope(u);
+  let dirX = 2 * (1 - u) * (cx - p0.x) + 2 * u * (p2.x - cx);
+  let dirY = 2 * (1 - u) * (cy - p0.y) + 2 * u * (p2.y - cy);
   if (Math.hypot(dirX, dirY) < 0.01) {
-    dirX = c.x - p0.x;
-    dirY = c.y - p0.y;
+    dirX = cx - p0.x;
+    dirY = cy - p0.y;
   }
   const dirLen = Math.hypot(dirX, dirY) || 1;
   dirX /= dirLen;
@@ -298,17 +256,12 @@ export function tongueShape(
         ? (i / BODY_SAMPLES) * (1 - tipSpan)
         : 1 - tipSpan + ((i - BODY_SAMPLES) / TIP_SAMPLES) * tipSpan;
     ss[i] = s;
-    let k = 0;
-    if (i > 0 && i < SAMPLES && wave !== 0) k += wave * sway(s);
-    if (i > 0 && wag !== 0) {
-      k += wag * s * s * Math.sin(2 * Math.PI * (WAG_CYCLES * s - wagPhase));
-    }
     const slide =
       push !== 0 && i > BODY_SAMPLES
         ? push * smooth((i - BODY_SAMPLES) / TIP_SAMPLES)
         : 0;
-    xs[i] = curveX(s * u) + normX * k + dirX * slide - ox;
-    ys[i] = curveY(s * u) + normY * k + dirY * slide - oy;
+    xs[i] = curveX(s * u) + dirX * slide - ox;
+    ys[i] = curveY(s * u) + dirY * slide - oy;
   }
 
   let length = 0;
@@ -323,12 +276,13 @@ export function tongueShape(
     return { body: '', gloss: '', glossWidth: 0, tip, dir, length };
   }
 
-  const thick =
-    (width - TONGUE_EDGE_WIDTH) *
-    clamp(Math.sqrt(REST_LENGTH / Math.max(length, 1)), 0.88, 1);
+  const thick = width - TONGUE_EDGE_WIDTH;
   const padR =
-    thick * 0.8 * smooth(clamp(length / PAD_GROW, 0, 1)) * (1 + 0.45 * bulge);
-  const lean = 1 - 0.16 * clamp(stretch, 0, 1);
+    thick *
+    0.8 *
+    smooth(clamp(length / PAD_GROW, 0, 1)) *
+    (1 + 0.45 * bulge + 0.2 * stretch);
+  const girth = 1 - 0.16 * stretch + 0.18 * plump;
 
   const nx = new Float32Array(SAMPLES + 1);
   const ny = new Float32Array(SAMPLES + 1);
@@ -355,7 +309,7 @@ export function tongueShape(
 
     const s = ss[i];
     const root = 0.78 + 0.22 * smooth(Math.min(1, (s * length) / ROOT_LEN));
-    const base = (thick / 2) * (1 - 0.14 * s) * root * lean;
+    const base = (thick / 2) * (1 - 0.1 * s) * root * girth;
     const fromTip = (1 - s) * length;
     const pad = fromTip < PAD_LEN ? smooth(1 - fromTip / PAD_LEN) : 0;
     hw[i] =

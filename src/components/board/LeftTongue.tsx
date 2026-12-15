@@ -208,12 +208,7 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
         }
       }
 
-      const pose = tongueFrame(
-        t,
-        timing,
-        Math.hypot(target.x - p0.x, target.y - p0.y),
-        { lively: !reduced },
-      );
+      const pose = tongueFrame(t, timing, { lively: !reduced });
       const { sinceHit, retractU, bulge } = pose;
 
       if (!slurpDone && t > timing.holdEnd) {
@@ -224,10 +219,9 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
       const shape = tongueShape(p0, aim, target, pose.reach, {
         bulge,
         push: pose.push,
-        wave: pose.wave,
-        wag: pose.wag,
-        wagPhase: pose.wagPhase,
+        arc: pose.arc,
         stretch: pose.stretch,
+        plump: pose.plump,
         side,
       });
 
@@ -246,7 +240,7 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
           squashX = 1 - 0.24 * squash;
           squashY = 1 + 0.2 * squash;
           if (retractU > 0) {
-            rot = Math.sin(retractU * Math.PI * 2.5) * 16 * (1 - retractU);
+            rot = Math.sin(retractU * Math.PI * 2) * 9 * (1 - retractU);
           }
         }
         const heading = (Math.atan2(shape.dir.y, shape.dir.x) * 180) / Math.PI;

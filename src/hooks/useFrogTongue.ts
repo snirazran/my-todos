@@ -703,16 +703,11 @@ export function useFrogTongue({
 
       if (!grab.reduced) p0Doc = getMouthDoc();
       const control = aimControl(p0Doc, target, bowSide);
-      const pose = tongueFrame(
-        t,
-        phase,
-        Math.hypot(target.x - p0Doc.x, target.y - p0Doc.y),
-        {
-          lively: !grab.reduced,
-          caught: !grab.silent,
-          follow: grab.follow,
-        },
-      );
+      const pose = tongueFrame(t, phase, {
+        lively: !grab.reduced,
+        caught: !grab.silent,
+        follow: grab.follow,
+      });
       const { sinceHit, retractU, bulge } = pose;
 
       if (tRaw < 0) {
@@ -755,10 +750,9 @@ export function useFrogTongue({
       const shape = tongueShape(p0Doc, control, target, pose.reach, {
         bulge,
         push: pose.push,
-        wave: pose.wave,
-        wag: pose.wag,
-        wagPhase: pose.wagPhase,
+        arc: pose.arc,
         stretch: pose.stretch,
+        plump: pose.plump,
         side,
         ox: world ? 0 : offX,
         oy: world ? 0 : offY,
@@ -795,7 +789,7 @@ export function useFrogTongue({
           squashX = 1 - 0.24 * squash;
           squashY = 1 + 0.2 * squash;
           if (retractU > 0) {
-            rot = Math.sin(retractU * Math.PI * 2.5) * 16 * (1 - retractU);
+            rot = Math.sin(retractU * Math.PI * 2) * 9 * (1 - retractU);
             if (retractU > 0.78) {
               const into = (retractU - 0.78) / 0.22;
               size *= 1 - 0.42 * into * into;
