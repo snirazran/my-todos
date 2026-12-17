@@ -36,61 +36,37 @@ const MINUTE_STEP = 5;
 const offsetLabel = (opt: (typeof REMINDER_OFFSET_OPTIONS)[number]) =>
   opt.minutes === 0 ? opt.label : `${opt.label} early`;
 
-export function NotifyView({
-  time,
-  reminder,
-  onSave,
-  saveLabel,
-  saveDisabled = false,
-  canRemove = false,
-  onRemove,
-}: {
-  time: string;
-  reminder: string;
-  onSave: (time: string, reminder: string) => void;
-  saveLabel?: string;
-  saveDisabled?: boolean;
-  canRemove?: boolean;
-  onRemove?: () => void;
-}) {
-  const [draft, setDraft] = useState(() => {
-    const [h, m] = (time || nextHalfHourHm()).split(':').map(Number);
-    return {
-      hour: Number.isFinite(h) ? h : 9,
-      minute: Number.isFinite(m) ? m : 0,
-    };
-  });
-  const [offset, setOffset] = useState(reminder || 'at_time');
-  const [offsetOpen, setOffsetOpen] = useState(false);
+export type TimeDraft = { hour: number; minute: number };
 
+export function timeDraftFrom(time: string): TimeDraft {
+  const [h, m] = (time || nextHalfHourHm()).split(':').map(Number);
+  return {
+    hour: Number.isFinite(h) ? h : 9,
+    minute: Number.isFinite(m) ? m : 0,
+  };
+}
+
+export function TimeDial({
+  value,
+  onChange,
+}: {
+  value: TimeDraft;
+  onChange: React.Dispatch<React.SetStateAction<TimeDraft>>;
+}) {
   const minuteItems = useMemo(() => {
     const items: number[] = [];
     for (let m = 0; m < 60; m += MINUTE_STEP) items.push(m);
-    if (draft.minute % MINUTE_STEP !== 0) {
-      items.push(draft.minute);
+    if (value.minute % MINUTE_STEP !== 0) {
+      items.push(value.minute);
       items.sort((a, b) => a - b);
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const selectedOffset =
-    REMINDER_OFFSET_OPTIONS.find((opt) => opt.value === offset) ??
-    REMINDER_OFFSET_OPTIONS[0];
-  const alertTotal =
-    (((draft.hour * 60 + draft.minute - selectedOffset.minutes) % 1440) + 1440) %
-    1440;
-  const alertTime = `${pad(Math.floor(alertTotal / 60))}:${pad(alertTotal % 60)}`;
-  const activePart = partForHour(draft.hour);
+  const activePart = partForHour(value.hour);
 
   return (
     <>
-      <div className="relative mb-4 flex h-8 items-center justify-center">
-        <h3 className="text-[17px] font-black tracking-tight text-foreground">
-          Reminder
-        </h3>
-      </div>
-
       <div
         role="radiogroup"
         aria-label="Part of the day"
@@ -106,7 +82,7 @@ export function NotifyView({
               aria-checked={selected}
               onClick={() => {
                 hapticTick();
-                setDraft({ hour: part.hour, minute: part.minute });
+                onChange({ hour: part.hour, minute: part.minute });
               }}
               className={`flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl text-[12.5px] font-extrabold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] ${
                 selected
@@ -141,21 +117,63 @@ export function NotifyView({
           columns={[
             {
               items: HOURS_24,
-              value: draft.hour,
-              onChange: (hour) => setDraft((d) => ({ ...d, hour })),
+              value: value.hour,
+              onChange: (hour) => onChange((d) => ({ ...d, hour })),
               formatLabel: pad,
               label: 'Hour',
             },
             {
               items: minuteItems,
-              value: draft.minute,
-              onChange: (minute) => setDraft((d) => ({ ...d, minute })),
+              value: value.minute,
+              onChange: (minute) => onChange((d) => ({ ...d, minute })),
               formatLabel: pad,
               label: 'Minute',
             },
           ]}
         />
       </div>
+    </>
+  );
+}
+
+export function NotifyView({
+  time,
+  reminder,
+  onSave,
+  saveLabel,
+  saveDisabled = false,
+  canRemove = false,
+  onRemove,
+}: {
+  time: string;
+  reminder: string;
+  onSave: (time: string, reminder: string) => void;
+  saveLabel?: string;
+  saveDisabled?: boolean;
+  canRemove?: boolean;
+  onRemove?: () => void;
+}) {
+  const [draft, setDraft] = useState(() => timeDraftFrom(time));
+  const [offset, setOffset] = useState(reminder || 'at_time');
+  const [offsetOpen, setOffsetOpen] = useState(false);
+
+  const selectedOffset =
+    REMINDER_OFFSET_OPTIONS.find((opt) => opt.value === offset) ??
+    REMINDER_OFFSET_OPTIONS[0];
+  const alertTotal =
+    (((draft.hour * 60 + draft.minute - selectedOffset.minutes) % 1440) + 1440) %
+    1440;
+  const alertTime = `${pad(Math.floor(alertTotal / 60))}:${pad(alertTotal % 60)}`;
+
+  return (
+    <>
+      <div className="relative mb-4 flex h-8 items-center justify-center">
+        <h3 className="text-[17px] font-black tracking-tight text-foreground">
+          Reminder
+        </h3>
+      </div>
+
+      <TimeDial value={draft} onChange={setDraft} />
 
       <div className="mb-4 rounded-2xl bg-muted/50">
         <button

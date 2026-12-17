@@ -2,6 +2,9 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
+import { ChatWrite } from '@/lib/models/ChatWrite';
+import { editChatTask } from '@/lib/chatTaskEdit';
 import { requireUserId } from '@/lib/auth';
 import { Types } from 'mongoose';
 import { v4 as uuid } from 'uuid';
@@ -1024,6 +1027,24 @@ export async function POST(req: NextRequest) {
     }
 
     const creationBatchId = uuid();
+    // The unique _id claims a send before writing any tasks. If a client lost
+    // the response, replay its receipt instead of creating a second batch.
+    let operationKey: string | undefined;
+    if (body.chatRequestId !== undefined) {
+      if (typeof body.chatRequestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(body.chatRequestId) || body.accountId !== uid)
+        return NextResponse.json({ error: 'Invalid chat request' }, {status:400});
+      operationKey = uid + ':' + body.chatRequestId;
+      const digest = createHash('sha256').update(JSON.stringify(body.tasks)).digest('hex');
+      try {
+        await ChatWrite.create({_id:operationKey,userId:uid,batchId:creationBatchId,digest});
+      } catch (error) {
+        if ((error as {code?:number}).code !== 11000) throw error;
+        const previous = await ChatWrite.findById(operationKey);
+        if (!previous?.ids?.length || previous.digest !== digest)
+          return NextResponse.json({error:'Check the original send before retrying.'},{status:409});
+        return NextResponse.json({ok:true,ids:previous.ids,batchId:previous.batchId});
+      }
+    }
     const ids: string[] = [];
     const tasks: any[] = [];
     try {
@@ -1033,6 +1054,7 @@ export async function POST(req: NextRequest) {
         });
         if (!result.ok) {
           await TaskModel.deleteMany({ userId: uid, creationBatchId });
+          if (operationKey) await ChatWrite.deleteOne({_id:operationKey});
           return NextResponse.json(
             { error: result.error },
             { status: result.status },
@@ -1043,6 +1065,7 @@ export async function POST(req: NextRequest) {
       }
     } catch (error) {
       await TaskModel.deleteMany({ userId: uid, creationBatchId });
+      if (operationKey) await ChatWrite.deleteOne({_id:operationKey});
       console.error('Bulk task creation failed:', error);
       return NextResponse.json(
         { error: 'Could not add these tasks. Please try again.' },
@@ -1050,6 +1073,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (operationKey) await ChatWrite.updateOne({_id:operationKey},{$set:{ids}});
     void syncGamification(uid, tz);
     await notifyTaskChanged(uid);
     const analyticsUser = await UserModel.findById(uid).select('focusProfile').lean();
@@ -2091,6 +2115,14 @@ export async function PUT(req: NextRequest) {
   const body = await req.json();
   const tz = body.timezone || 'UTC';
   if (body?.bulk) return handleBulkPut(uid, body.bulk as BulkBody, tz);
+  if (body.chatEdit) {
+    const result = await editChatTask(uid,body.chatEdit);
+    if (result.ok) {
+      void syncGamification(uid,tz);
+      await notifyTaskChanged(uid);
+    }
+    return result;
+  }
   if (body && Object.prototype.hasOwnProperty.call(body, 'day'))
     return handleBoardPut(uid, body, tz);
   if (

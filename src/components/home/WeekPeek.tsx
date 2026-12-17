@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useSWR, { useSWRConfig } from 'swr';
 import { Check } from 'lucide-react';
@@ -97,42 +97,283 @@ function currentShiftPx(el: HTMLElement | null) {
 }
 
 type Leaving = { id: number; date: string | null; dir: number; fromPx: number; fromH: number };
+type Preview = { date: string | null; dir: 1 | -1 };
+type Neighbour = string | null | undefined;
+type Swipe = {
+  id: number;
+  sx: number;
+  sy: number;
+  locked: boolean;
+  shift: number;
+  lastX: number;
+  lastT: number;
+  v: number;
+  dir: 0 | 1 | -1;
+  to: Neighbour;
+  width: number;
+};
+
+const SWIPE_LOCK_PX = 10;
+const SWIPE_COMMIT_RATIO = 0.25;
+const SWIPE_FLICK_PX_MS = 0.35;
+const SWIPE_FLICK_MIN_PX = 24;
+const WHEEL_STEP = 50;
+const WHEEL_IDLE_MS = 220;
+const SNAP_BACK = { duration: 300, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+const SWIPE_BLOCKERS =
+  '[data-card-swipe], input, textarea, select, [contenteditable="true"], [data-no-day-swipe]';
+
+export function stripNeighbour(from: string | null, dir: 1 | -1): Neighbour {
+  const today = todayYmd();
+  const next = addDays(from ?? today, dir);
+  const offset = daysBetween(today, next);
+  if (offset < -(PAST_BLOCKS * 7 + HALF_WEEK) || offset > FUTURE_BLOCKS * 7 + HALF_WEEK) {
+    return undefined;
+  }
+  return next === today ? null : next;
+}
+
+function swipeBlockedAt(target: EventTarget | null, root: HTMLElement) {
+  let el = target instanceof Element ? target : null;
+  while (el && el !== root) {
+    if (el.matches(SWIPE_BLOCKERS)) return true;
+    if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth + 1) {
+      const overflow = getComputedStyle(el).overflowX;
+      if (overflow === 'auto' || overflow === 'scroll') return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
+function rubberBand(dx: number) {
+  return (dx * 0.25) / (1 + Math.abs(dx) / 400);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 export function DaySlider({
   target,
   todayContent,
   renderDay,
+  onNavigate,
 }: {
   target: string | null;
   todayContent: React.ReactNode;
   renderDay: (date: string) => React.ReactNode;
+  onNavigate?: (date: string | null) => void;
 }) {
   const [shown, setShown] = useState<string | null>(target);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  const leavingRef = useRef(leaving);
+  leavingRef.current = leaving;
+  const onNavigateRef = useRef(onNavigate);
+  onNavigateRef.current = onNavigate;
   const leaveRef = useRef<HTMLDivElement>(null);
   const dayRef = useRef<HTMLDivElement>(null);
   const todayRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
+  const swipe = useRef<Swipe | null>(null);
+  const suppressClick = useRef(false);
+  const dayDrag = useDayDrag();
 
-  useEffect(() => {
+  const slideTo = useCallback((to: string | null, fromPx: number) => {
     const from = shownRef.current;
-    if (target === from) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (to === from) return;
+    if (prefersReducedMotion()) {
       setLeaving(null);
-      setShown(target);
+      setShown(to);
       return;
     }
     const today = todayYmd();
-    const dir = cmpYmd(target ?? today, from ?? today) >= 0 ? 1 : -1;
-    const fromPx = currentShiftPx(from ? dayRef.current : todayRef.current);
+    const dir = cmpYmd(to ?? today, from ?? today) >= 0 ? 1 : -1;
     const fromH = boxRef.current?.getBoundingClientRect().height ?? 0;
     seq.current += 1;
     setLeaving({ id: seq.current, date: from, dir, fromPx, fromH });
-    setShown(target);
-  }, [target]);
+    setShown(to);
+  }, []);
+
+  useEffect(() => {
+    if (target === shownRef.current) return;
+    slideTo(target, currentShiftPx(shownRef.current ? dayRef.current : todayRef.current));
+  }, [target, slideTo]);
+
+  const currentEl = () => (shownRef.current ? dayRef.current : todayRef.current);
+  const previewEl = (to: Neighbour) =>
+    to === undefined ? null : to === null ? todayRef.current : previewRef.current;
+
+  const place = (s: Swipe) => {
+    const cur = currentEl();
+    if (cur) cur.style.transform = `translate3d(${s.shift}px,0,0)`;
+    const next = previewEl(s.to);
+    if (next && next !== cur) {
+      next.style.transform = `translate3d(calc(${s.dir * 100}% + ${s.shift}px),0,0)`;
+    }
+  };
+
+  useLayoutEffect(() => {
+    const s = swipe.current;
+    if (s?.locked) place(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview]);
+
+  const clearShift = (s: Swipe) => {
+    const cur = currentEl();
+    if (cur) cur.style.transform = '';
+    const next = previewEl(s.to);
+    if (next) next.style.transform = '';
+  };
+
+  const snapBack = (s: Swipe) => {
+    const cur = currentEl();
+    const next = previewEl(s.to);
+    const finish = () => {
+      if (swipe.current?.locked) return;
+      clearShift(s);
+      setPreview(null);
+    };
+    if (!cur || prefersReducedMotion()) {
+      finish();
+      return;
+    }
+    const anim = cur.animate(
+      [{ transform: `translate3d(${s.shift}px,0,0)` }, { transform: 'translate3d(0,0,0)' }],
+      SNAP_BACK,
+    );
+    cur.style.transform = '';
+    if (next && next !== cur) {
+      next.animate(
+        [
+          { transform: `translate3d(calc(${s.dir * 100}% + ${s.shift}px),0,0)` },
+          { transform: `translate3d(${s.dir * 100}%,0,0)` },
+        ],
+        SNAP_BACK,
+      );
+      next.style.transform = `translate3d(${s.dir * 100}%,0,0)`;
+    }
+    anim.onfinish = finish;
+  };
+
+  const commit = (s: Swipe) => {
+    const to = s.to as string | null;
+    hapticSelect();
+    if (prefersReducedMotion()) clearShift(s);
+    slideTo(to, s.shift);
+    setPreview(null);
+    onNavigateRef.current?.(to);
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    suppressClick.current = false;
+    if (!onNavigateRef.current || e.pointerType === 'mouse' || !e.isPrimary) return;
+    if (leavingRef.current || swipeBlockedAt(e.target, e.currentTarget)) return;
+    swipe.current = {
+      id: e.pointerId,
+      sx: e.clientX,
+      sy: e.clientY,
+      locked: false,
+      shift: 0,
+      lastX: e.clientX,
+      lastT: e.timeStamp,
+      v: 0,
+      dir: 0,
+      to: undefined,
+      width: e.currentTarget.getBoundingClientRect().width || 1,
+    };
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.sx;
+    const dy = e.clientY - s.sy;
+    const grabbed = !!dayDrag?.store.get().session;
+    if (!s.locked) {
+      if (Math.abs(dx) < SWIPE_LOCK_PX && Math.abs(dy) < SWIPE_LOCK_PX) return;
+      if (grabbed || Math.abs(dx) <= Math.abs(dy) * 1.2) {
+        swipe.current = null;
+        return;
+      }
+      s.locked = true;
+      currentEl()?.getAnimations().forEach((a) => a.cancel());
+      previewRef.current?.getAnimations().forEach((a) => a.cancel());
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+    } else if (grabbed) {
+      swipe.current = null;
+      snapBack(s);
+      return;
+    }
+    const dt = e.timeStamp - s.lastT;
+    if (dt > 0) s.v = 0.8 * ((e.clientX - s.lastX) / dt) + 0.2 * s.v;
+    s.lastX = e.clientX;
+    s.lastT = e.timeStamp;
+    const dir = dx < 0 ? 1 : -1;
+    if (dir !== s.dir) {
+      const old = previewEl(s.to);
+      if (old && old !== currentEl()) {
+        old.getAnimations().forEach((a) => a.cancel());
+        old.style.transform = '';
+      }
+      s.dir = dir;
+      s.to = stripNeighbour(shownRef.current, dir);
+      setPreview(s.to === undefined ? null : { date: s.to, dir });
+    }
+    s.shift = s.to === undefined ? rubberBand(dx) : dx;
+    place(s);
+  };
+
+  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    if (!s || s.id !== e.pointerId) return;
+    swipe.current = null;
+    if (!s.locked) return;
+    suppressClick.current = true;
+    const toward = s.shift !== 0 && Math.sign(s.shift) === -s.dir;
+    const far = Math.abs(s.shift) > s.width * SWIPE_COMMIT_RATIO;
+    const flick =
+      Math.abs(s.v) > SWIPE_FLICK_PX_MS &&
+      Math.sign(s.v) === -s.dir &&
+      Math.abs(s.shift) > SWIPE_FLICK_MIN_PX;
+    if (e.type === 'pointerup' && s.to !== undefined && toward && (far || flick)) commit(s);
+    else snapBack(s);
+  };
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const wheel = { acc: 0, last: 0, locked: false };
+    const onWheel = (e: WheelEvent) => {
+      if (!onNavigateRef.current || e.ctrlKey) return;
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (swipeBlockedAt(e.target, box)) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - wheel.last > WHEEL_IDLE_MS) {
+        wheel.acc = 0;
+        wheel.locked = false;
+      }
+      wheel.last = now;
+      if (wheel.locked) return;
+      wheel.acc += e.deltaX;
+      if (Math.abs(wheel.acc) < WHEEL_STEP) return;
+      wheel.locked = true;
+      const to = stripNeighbour(shownRef.current, wheel.acc > 0 ? 1 : -1);
+      if (to === undefined) return;
+      hapticSelect();
+      onNavigateRef.current(to);
+    };
+    box.addEventListener('wheel', onWheel, { passive: false });
+    return () => box.removeEventListener('wheel', onWheel);
+  }, []);
 
   useLayoutEffect(() => {
     if (!leaving) return;
@@ -144,6 +385,8 @@ export function DaySlider({
     }
     enterEl.getAnimations().forEach((a) => a.cancel());
     leaveEl.getAnimations().forEach((a) => a.cancel());
+    enterEl.style.transform = '';
+    leaveEl.style.transform = '';
     const box = boxRef.current;
     if (box) {
       box.getAnimations().forEach((a) => a.cancel());
@@ -180,9 +423,25 @@ export function DaySlider({
   }, [leaving]);
 
   const todayIsLeaving = !!leaving && leaving.date === null;
+  const todayIsPreview = !!shown && preview?.date === null;
+  const todayAside = todayIsLeaving || todayIsPreview;
 
   return (
-    <div ref={boxRef} className={cn('relative', leaving && 'overflow-clip')}>
+    <div
+      ref={boxRef}
+      className={cn('relative', (leaving || preview) && 'overflow-clip')}
+      style={onNavigate ? { touchAction: 'pan-y' } : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onClickCapture={(e) => {
+        if (!suppressClick.current) return;
+        suppressClick.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
       {leaving && leaving.date && (
         <div
           key={`leave-${leaving.id}`}
@@ -193,6 +452,17 @@ export function DaySlider({
           {renderDay(leaving.date)}
         </div>
       )}
+      {preview && preview.date !== null && (
+        <div
+          key={`preview-${preview.date}`}
+          ref={previewRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0"
+          style={{ transform: `translate3d(${preview.dir * 100}%,0,0)` }}
+        >
+          {renderDay(preview.date)}
+        </div>
+      )}
       {shown && (
         <div key={`day-${shown}`} ref={dayRef}>
           {renderDay(shown)}
@@ -200,10 +470,10 @@ export function DaySlider({
       )}
       <div
         ref={todayRef}
-        aria-hidden={todayIsLeaving || undefined}
+        aria-hidden={todayAside || undefined}
         className={cn(
-          todayIsLeaving && 'pointer-events-none absolute inset-x-0 top-0',
-          shown && !todayIsLeaving && 'hidden',
+          todayAside && 'pointer-events-none absolute inset-x-0 top-0',
+          shown && !todayAside && 'hidden',
         )}
       >
         {todayContent}

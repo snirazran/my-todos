@@ -1,0 +1,1421 @@
+import {
+  matchSuggestionBuckets,
+  ymdLocal,
+} from '@/components/ui/quick-add/utils';
+import { cleanBulkTaskLine } from '@/components/ui/quick-add/bulkTasks';
+import {
+  HABIT_IDEAS,
+  ideasForMoment,
+  momentForHour,
+  normalizeIdeaText,
+  type HabitIdea,
+  type IdeaCategoryId,
+} from '@/lib/habits/ideaLibrary';
+import {
+  daily,
+  parseWhen,
+  suggestedDays,
+  weekdays,
+  type Half,
+  type When,
+} from './when';
+
+export { daily, weekdays };
+
+export type Goal = {
+  id?: string;
+  tagId?: string;
+  reminder?: boolean;
+  sectionId?: string;
+  title: string;
+  date: string;
+  time: string;
+  days: number[];
+  tag: string;
+  emoji: string;
+  done: boolean;
+};
+
+export type Turn = {
+  batchId?: string;
+  at: number;
+  text: string;
+  reply?: string;
+  goals: Goal[];
+  proposal?: boolean;
+  clarification?: string;
+  needs?: 'half' | 'time' | 'title';
+  askingAbout?: 'workout' | 'step' | 'reminder';
+  updated?: boolean;
+  previous?: Goal;
+  choices?: string[];
+  topic?: IdeaCategoryId;
+  offered?: string[];
+};
+
+export type ChatFacts = {
+  tasks?: { text: string; completed: boolean }[];
+  now?: Date;
+  literal?: boolean;
+};
+
+const tags: Record<string, [string, string]> = {
+  fitness: ['Movement', '🏃'],
+  mindfulness: ['Calm', '🌿'],
+  relationships: ['People', '💬'],
+  cooking: ['Food', '🥗'],
+  home: ['Home', '🏡'],
+  learning: ['Learn', '📖'],
+  creativity: ['Create', '🎨'],
+  hobbies: ['Hobbies', '🎸'],
+  productivity: ['Focus', '🎯'],
+};
+
+const running =
+  /\b(?:running|run|jogging|jog)\b(?!\s+(?:errands|a meeting|tests|the dishwasher))|לרוץ|ריצה/i;
+const workout =
+  /\b(?:work\s*out(?:s)?|working out|exercis(?:e|ing)|fitness|get (?:in shape|fit))\b|להתאמן|כושר|אימונים/i;
+function classify(text: string): [string, string] {
+  if (running.test(text)) return ['Movement', '🏃'];
+  if (/milk|groceries|חלב|קניות/i.test(text)) return ['Shopping', '🛒'];
+  if (/water|מים/i.test(text)) return ['Self-care', '💧'];
+  if (/gym|כושר|אימון|הליכה/i.test(text)) return ['Movement', '🏋️'];
+  if (/read|לקרוא|קריאה/i.test(text)) return ['Learn', '📖'];
+  return tags[matchSuggestionBuckets(text)[0]] ?? ['', '🌱'];
+}
+
+export function ideas() {
+  return ideasForMoment(momentForHour(new Date().getHours())).map(
+    (i) => i.emoji + ' ' + i.text,
+  );
+}
+
+const verbs: Record<string, 1> = {};
+'add answer apply approve arrange ask assemble attend backup bake bathe book borrow bring brush build buy call cancel carry change charge check choose clean clear close collect compare complete confirm contact cook copy create cut decide declutter defrost delete deliver deposit design do donate download draft draw drink drive drop dust eat edit email empty exercise feed fetch file fill find finish fix floss fold follow forward get give go grab hang hire install invite iron jog journal learn leave listen load lock look mail make measure meditate meet message mop move mow nap order organize organise pack paint pay phone pick plan plant play post practice practise prep prepare print publish put read rebook record recycle refill register remove renew rent repair replace reply research reschedule reserve respond return review ride run save scan schedule search sell send set sew share shave ship shop shower sign sort start stop stretch study submit sweep swim take talk tell test text throw tidy track transfer translate trim try turn unpack update upload vacuum visit wake walk wash watch water wipe work wrap write'
+  .split(' ')
+  .forEach((verb) => {
+    verbs[verb] = 1;
+  });
+
+function verbLed(text: string) {
+  const first = text.trim().replace(/^to\s+/i, '').split(/\s+/)[0] || '';
+  return (
+    !!verbs[first.toLowerCase().replace(/[^a-z]/g, '')] ||
+    /^ל[א-ת]{3,}$/.test(first)
+  );
+}
+const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+const cap = (text: string) =>
+  /^[a-z]/.test(text) ? text[0].toUpperCase() + text.slice(1) : text;
+const pad = (n: number) => (n < 10 ? '0' : '') + n;
+const emoji = /(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2190-\u2BFF]|\uFE0F|\u200D)/g;
+function plain(text: string) {
+  const bare = text.replace(emoji, '').trim();
+  if (!bare && /👎/.test(text)) return 'no';
+  if (!bare && /👍|👌|✅|🙏|💚|❤/.test(text)) return 'yes';
+  return text
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(emoji, ' ')
+    .replace(/^[\s"“”.,!?…-]+|[\s"“”.,!?…-]+$/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+const yes =
+  /^(?:y|yes|yea|yeah|yep|yup|ya|sure|ok|okay|okey|k|kk|alright|fine|please|yes please|sure thing|of course|definitely|absolutely|do it|add it|add that|add this|add them|add all|go ahead|go for it|sounds good|sounds great|looks good|looks great|perfect|great|good|nice|cool|love it|i like it|let's do it|let's go|why not|that works|works for me|כן|בטח|יאללה|סבבה|אחלה|מעולה|בסדר|טוב|אוקיי|אוקי|ברור|תוסיף|תוסיפי|קדימה|מושלם)$/;
+const no =
+  /^(?:n|no|nope|nah|no thanks|no thank you|not now|not today|not really|maybe later|later|skip|skip it|pass|never ?mind|nvm|forget it|cancel|don't|no need|i'm good|im good|לא|לא תודה|דלג|עזוב|לא עכשיו|אולי אחר כך|לא משנה|לא צריך)$/;
+const filler =
+  /^(?:hmm+|um+|uh+|idk|i don'?t know|dunno|not sure|whatever|anything|any|you pick|you choose|you decide|up to you|whenever|doesn'?t matter|no idea|all of them|all|both|either|surprise me|לא יודע|לא יודעת|מה שבא|לא משנה לי|הכל|תבחר|תבחרי)$/;
+const greeting =
+  /^(?:hi+|hello+|hey+|heya|hiya|yo|sup|good (?:morning|afternoon|evening|night)|morning|gm|gn|היי+|הי|שלום|בוקר טוב|ערב טוב|לילה טוב|אהלן)(?: (?:frog|froggy|there|buddy|friend|you|צפרדע))?$/;
+const thanks =
+  /^(?:thanks|thank you|thank u|thx|ty|tysm|cheers|תודה)(?: (?:a lot|so much|a bunch|frog|froggy|buddy|again|רבה|לך))?$/;
+const laugh = /^(?:lol+|lmao|rofl|ha(?:ha)+h?|he(?:he)+|חח+)$/;
+const bye = /^(?:bye+|goodbye|see you|see ya|cya|ttyl|ביי|להתראות)$/;
+const finished =
+  /^(?:done|did it|finished|completed|all done|i did it|i'm done|im done|עשיתי|סיימתי)$/;
+const helpWords =
+  /^(?:help|help me|what can you do|what do you do|what can i (?:ask|say|do here|do)|how does this work|how do i use (?:this|you)|commands|עזרה|מה אתה יכול לעשות|מה את יכולה לעשות|איך זה עובד)$/;
+const howAreYou =
+  /^(?:how are you|how are u|how's it going|how are things|what's up|whats up|how do you feel|you ok|מה שלומך|מה נשמע|מה קורה|מה המצב)(?: (?:frog|froggy|today))?$/;
+const whoAreYou =
+  /^(?:who are you|what are you|what's your name|whats your name|are you (?:a |an )?(?:real|ai|bot|robot|frog)|מי אתה|מי את|איך קוראים לך)$/;
+const fond =
+  /^(?:i )?(?:love|like|adore) (?:you|u|this|it)|^(?:you'?re|you are|ur) (?:the best|cute|great|awesome|amazing|sweet|funny|adorable)|^good (?:frog|job|boy|girl)$|^(?:אוהב|אוהבת) אותך|^(?:אתה|את) (?:חמוד|מהמם|הכי)/;
+const rude =
+  /\b(?:stupid|dumb|useless|idiot|annoying|hate (?:you|this)|you suck|this sucks|shut up|worst)\b|טיפש|מעצבן/;
+const joke = /^(?:tell me |say |got )?(?:a |another )?(?:joke|something funny)|^make me laugh|^(?:ספר|תספר) (?:לי )?בדיחה/;
+const softUndo =
+  /^(?:oops|whoops|scratch that|forget (?:it|that)|delete (?:that|it|this)|remove (?:that|it|this)|cancel (?:that|it|this)|take (?:that|it) back|not that|wrong|wrong one|my bad|mistake|never ?mind|nvm|תמחק את זה|טעות|אופס|לא משנה)$/;
+const another =
+  /^(?:another(?: one| idea)?|something else|different(?: one| idea)?|other|next|not this(?: one)?|give me another|show me another|one more|try again|more ideas?|עוד אחד|עוד רעיון|משהו אחר|אחר)$/;
+const smaller =
+  /^(?:smaller|too (?:much|hard|long|big|many)|that's too (?:much|hard|long)|easier|less|shorter|tinier|make it (?:smaller|easier|shorter)|קטן יותר|יותר קל|זה יותר מדי|פחות)$/;
+const bigger =
+  /^(?:bigger|too (?:easy|small|little|short)|that's too (?:easy|small|short)|harder|longer|make it (?:bigger|harder|longer)|יותר)$/;
+const ideaRequest =
+  /^(?:(?:can you |could you |please )?(?:give me|got|any|i need|need|have you got|do you have|suggest|show me|tell me|one more|what's)\s+)?(?:an?\s+|some\s+|more\s+|another\s+|any\s+|a new\s+)*(?:ideas?|suggestions?)(?:\s+(?:please|for (?:me|today|now|tonight|this (?:morning|evening))|to do))?$|^suggest(?: something| a habit| a goal)?$|^(?:what (?:can|should|could) i do(?: now| today| next)?|what now|what next|something (?:easy|small|quick|fun|new)|give me something(?: to do)?|i don'?t know what to do|not sure what to do|inspire me|surprise me)$|^(?:רעיון|רעיונות|תן לי רעיון|תני לי רעיון|יש לך רעיון|עוד רעיון|מה לעשות|משהו קל)$/;
+const listQuestion =
+  /^(?:what(?:'s| is| do i have)?(?: on)?(?: my)? (?:list|plate|tasks?|to-?dos?|goals?|agenda|schedule)(?: (?:today|for today|now|look like))?|what do i have(?: to do)?(?: today| left| now| planned)?|what(?:'s| is) left(?: today)?|what(?:'s| is) (?:on )?(?:for )?today|how many (?:tasks|goals|things)?.*(?:left|today|do i have)|show (?:me )?(?:my )?(?:tasks|list|goals|to-?dos?)|(?:my|list|list my) (?:tasks|list|goals)|מה יש לי(?: היום| לעשות)?|מה נשאר(?: לי)?|כמה משימות.*)$/;
+const firstQuestion =
+  /^(?:what should i (?:do|start with|tackle) (?:first|now|next)|where (?:do|should) i start|what(?:'s| is) (?:first|next)|what first|במה להתחיל|מה קודם)$/;
+
+const moods: [string, RegExp][] = [
+  [
+    'tired',
+    /\b(?:tired|exhausted|sleepy|drained|worn out|burnt out|burned out|low (?:on )?energy|no energy|wiped)\b|עיי[פף]|אין לי כוח|מותש|גמור/i,
+  ],
+  [
+    'stressed',
+    /\b(?:stressed|overwhelmed|anxious|swamped|panick?ing|freaking out|too much|so much to do|a lot to do|nervous|worried)\b|לחוץ|לחוצה|מוצף|מוצפת|חרדה|המון דברים|יותר מדי|עמוס|עמוסה/i,
+  ],
+  [
+    'down',
+    /\b(?:sad|depressed|lonely|not feeling (?:great|good|well|it)|feel(?:ing)? (?:bad|down|awful|terrible|off|low|meh|blah)|rough day|bad day|unwell)\b|עצוב|עצובה|בדיכאון|לא מרגיש טוב|לא מרגישה טוב|יום קשה/i,
+  ],
+  [
+    'stuck',
+    /\b(?:lazy|unmotivated|no motivation|procrastinat\w*|can['’]?t focus|distracted|stuck|bored|can['’]?t get started|don['’]?t feel like)\b|משעמם|עצלן|עצלנית|אין לי חשק|דוחה/i,
+  ],
+];
+const moodFrame =
+  /^(?:(?:ugh|omg|honestly|man|wow|so|just|really|today)[,!]?\s+)*(?:i(?:['’]?m| am)|im|i feel|feeling|i(?:['’]ve| have)|i keep|i can['’]?t|not feeling|kinda|kind of|a bit|so|too|very|really|אני|אין לי|יש לי|קצת|ממש)(?=\s|$)/i;
+
+const habitMark =
+  /\b(?:more|less|better|regularly|often|healthier|healthy|earlier|consistently|every day|daily|each day|a habit|routine)\b|יותר|פחות|כל יום|באופן קבוע/i;
+const oneOffVerb =
+  /^(?:buy|call|send|email|pay|book|pick up|schedule|order|fix|return|cancel|renew|finish|submit|text|get|sell|visit|see|watch|go to|ask|tell|find|check|apply|sign up|register|download|install|print|reply|meet|bring|clean|wash)\b|^(?:לקנות|להתקשר|לשלוח|לשלם|להזמין|לתקן|להחזיר|לבטל|לסיים|לבקר|לראות|ללכת ל|לקבוע)/i;
+const bareWish =
+  /^(?:get|be|become|feel|stay|eat|sleep|live|read|exercise|move|drink|study|save|spend|worry|stress|scroll|work out|practice|meditate|walk|run|lose|quit)\b.*\b(?:more|less|better|healthier|fitter|happier|calmer|stronger|regularly|in shape|fit|organized|productive|weight)\b/i;
+const pronounStart = /^(?:i|we|he|she|they|it|you)(?:['’](?:m|re|s|ve|ll|d))?\s/i;
+const past =
+  /^(?:i|we)(?:['’]ve| have)? (?:already |just )?(?:did|done|finished|completed|bought|called|sent|paid|made|went|got|took|ran|wrote|ate|cleaned|washed|booked|ordered|emailed|texted|walked|cooked|fixed|submitted|returned)\b/i;
+
+type Topic = [RegExp, IdeaCategoryId, string];
+const topics: Topic[] = [
+  [/\bread(?:ing)?\b|\bbooks?\b|לקרוא|קריאה|ספרים/i, 'learn', 'Read 5 pages before bed'],
+  [/\bwater\b|hydrat|מים/i, 'food', 'Drink water after breakfast'],
+  [
+    /\bwak(?:e|ing)(?: up)?\b.*\bearl|morning person|get up earl|לקום מוקדם/i,
+    'sleep',
+    'Get 10 minutes of daylight after waking up',
+  ],
+  [
+    /\b(?:phone|scroll\w*|screen\w*|social media|instagram|tiktok|doomscroll\w*)\b|טלפון|מסך/i,
+    'unplug',
+    'Set a timer before you open social media',
+  ],
+  [
+    /\bsleep|\bbed ?time\b|go to bed|insomnia|לישון|שינה/i,
+    'sleep',
+    'Put your phone down 30 minutes before bed',
+  ],
+  [/\bmeditat|mindful|מדיטציה/i, 'calm', 'Meditate for two minutes'],
+  [
+    /\b(?:stress\w*|anxi\w*|calm\w*|relax\w*|worr\w*)\b|להירגע|לחץ/i,
+    'calm',
+    'Breathe slowly for one minute',
+  ],
+  [
+    /\b(?:lose weight|weight|healthier|healthy|in shape|fit(?:ter)?|health)\b|לרדת במשקל|בריא/i,
+    'move',
+    'Walk for 10 minutes after a meal',
+  ],
+  [
+    /\b(?:eat\w*|diet\w*|food|nutrition|vegetables?|veggies|sugar|junk food|cook\w*)\b|לאכול|תזונה|דיאטה/i,
+    'food',
+    'Add a vegetable to one meal',
+  ],
+  [
+    /\b(?:money|sav(?:e|ing)s?|budget\w*|spend\w*|debt|financ\w*)\b|כסף|לחסוך/i,
+    'money',
+    'Write down what you spent today',
+  ],
+  [
+    /\b(?:productiv\w*|focus\w*|procrastinat\w*|organi[sz]ed|get things done|disciplin\w*|concentrat\w*)\b|פרודוקטיבי|להתרכז|דחיינות/i,
+    'focus',
+    'Pick your top three for today',
+  ],
+  [
+    /\b(?:friends?|family|social|people|keep in touch|lonely|relationships?|connect\w*)\b|חברים|משפחה/i,
+    'people',
+    'Text a friend just to say hi',
+  ],
+  [
+    /\b(?:clean\w*|tid(?:y|ier)|declutter|mess\w*)\b|לנקות|לסדר|בלגן/i,
+    'home',
+    'Tidy up for five minutes',
+  ],
+  [
+    /\b(?:journal\w*|gratitude|grateful|diary)\b|יומן|הכרת תודה/i,
+    'calm',
+    'Write down one good thing from today',
+  ],
+  [/\b(?:stud(?:y|ying)|exams?|homework)\b|שיעורי בית|למבחן/i, 'learn', 'Study for 20 minutes'],
+  [
+    /\b(?:stretch\w*|yoga|flexib\w*|posture)\b|יוגה|מתיחות/i,
+    'move',
+    'Stretch for two minutes after waking up',
+  ],
+  [/\b(?:self.?care|skin ?care|floss\w*|teeth|hygiene)\b/i, 'selfcare', 'Floss your teeth'],
+];
+const languages =
+  /\b(spanish|french|english|german|italian|hebrew|arabic|japanese|chinese|korean|portuguese|russian)\b/i;
+const instruments = /\b(guitar|piano|violin|drums|ukulele|bass)\b/i;
+
+type Wrapped = {
+  text: string;
+  reminder: boolean;
+  asked: boolean;
+  kind: '' | 'must' | 'should' | 'want';
+  changed: boolean;
+};
+function unwrap(input: string): Wrapped {
+  let text = input.trim();
+  let reminder = false;
+  let asked = false;
+  let changed = false;
+  let kind: Wrapped['kind'] = '';
+  const strip = (pattern: RegExp) => {
+    const match = pattern.exec(text);
+    if (!match || match[0].length >= text.length) return false;
+    text = text.slice(match[0].length);
+    changed = true;
+    return true;
+  };
+  const tails = () => {
+    for (let i = 0; i < 3; i += 1) {
+      const next = text
+        .replace(
+          /[,\s]+(?:please|pls|plz|thanks|thank you|thx|for me|בבקשה|תודה)[.!]*$/i,
+          '',
+        )
+        .replace(
+          /\s+(?:to|on|in) (?:my|the|our) (?:list|tasks|to-?do(?: list)?|board|goals)[.!]*$/i,
+          '',
+        );
+      if (next === text) break;
+      text = next;
+      changed = true;
+    }
+  };
+  tails();
+  for (let i = 0; i < 5; i += 1) {
+    if (
+      strip(
+        /^(?:(?:hey |hi |ok |okay )?frog(?:gy)?[,:!]?\s+|please\s+|pls\s+|plz\s+|בבקשה\s+)/i,
+      )
+    )
+      continue;
+    if (
+      strip(
+        /^(?:i think|i guess|i suppose|i feel like|maybe|perhaps|probably)\s+(?=(?:i|we)(?:\s|['’]))/i,
+      )
+    )
+      continue;
+    if (strip(/^(?:can|could|would|will) (?:you|u) (?:please |pls )?(?:also )?/i)) {
+      asked = true;
+      continue;
+    }
+    if (strip(/^i (?:want|need|would like|['’]d like) you to\s+/i)) {
+      asked = true;
+      continue;
+    }
+    if (
+      strip(
+        /^(?:new )?(?:task|todo|to-do|to do|goal|reminder|note|משימה)\s*[:\-–]\s*/i,
+      ) ||
+      strip(/^new (?:task|goal|todo|to-do)\s+/i) ||
+      strip(
+        /^(?:add|create|make|set|put|note|log|save|schedule|תוסיף|תוסיפי|להוסיף)(?: me)?(?: an?| the| my)?(?: new)? (?:task|goal|todo|to-do|to do|habit|item|משימה|מטרה)(?: (?:to|for|called|named|that says|saying))?:?\s+/i,
+      ) ||
+      strip(/^(?:add|תוסיף|תוסיפי|להוסיף)[:,]?\s+(?!.*\sto (?:the|my|our)\s)/i)
+    )
+      continue;
+    if (
+      strip(
+        /^(?:remind me|reminder|set (?:a |an )?(?:reminder|alarm)|תזכיר לי|תזכירי לי|תזכורת)(?:\s+(?:to|that|about|for))?[:,]?\s+/i,
+      )
+    ) {
+      reminder = true;
+      continue;
+    }
+    break;
+  }
+  const going = /^i(?:['’]?m| am) (?:going to|gonna)\s+/i.exec(text);
+  if (going && verbLed(text.slice(going[0].length))) {
+    text = text.slice(going[0].length);
+    changed = true;
+    kind = 'must';
+  } else if (
+    strip(
+      /^(?:i (?:really |just |still |also )?(?:need|have|got|ought) to|i(?:['’]ve| have) got to|i gotta|i must|i(?:['’]ll| will)(?: have to| need to)?|need to|have to|gotta|gonna|got to|must|don['’]?t (?:let me )?forget(?: to)?|do not forget(?: to)?|remember to|make sure (?:to|i|that i)|let['’]?s|time to|i['’]?m supposed to|אני צריך|אני צריכה|צריך|צריכה|אני חייב|אני חייבת|חייב|חייבת|לא לשכוח|אל תשכח|אל תשכחי|לזכור)\s+/i,
+    )
+  )
+    kind = 'must';
+  else if (strip(/^(?:i (?:really |probably )?should(?: probably| really)?|should)\s+/i))
+    kind = 'should';
+  if (
+    (kind === 'must' || kind === 'should') &&
+    strip(/^(?:start|begin|get into|get back (?:in)?to)\s+(?=\w+ing\b)/i)
+  )
+    kind = 'want';
+  else if (
+    strip(
+      /^(?:i (?:really |just |also )?(?:want|wanna|wish|hope|plan|would like|would love)(?: to)?|i['’]d (?:like|love) to|i(?:['’]?m| am) trying to|i(?:['’]ve| have) been (?:meaning|trying|wanting) to|trying to|i keep (?:forgetting|meaning|trying) to|my (?:goal|plan|resolution|aim) is(?: to)?|help me(?: to)?|אני רוצה|בא לי|אני שוכח|אני שוכחת|תעזור לי|תעזרי לי|המטרה שלי(?: היא)?)\s+/i,
+    )
+  ) {
+    kind = 'want';
+    strip(
+      /^(?:start|try|begin|get into|get back (?:in)?to|get better at|work on|להתחיל)\s+/i,
+    );
+  }
+  tails();
+  return { text: text.trim(), reminder, asked, kind, changed };
+}
+
+function halfOf(value: string): Half | undefined {
+  const word = value
+    .replace(/^(?:in the |at |this |the )/, '')
+    .replace(/s$/, '');
+  if (/^(?:am|a\.m|morning|בוקר|בבוקר)$/.test(word)) return 'am';
+  if (
+    /^(?:pm|p\.m|afternoon|evening|night|noon|tonight|צהריים|בצהריים|אחר הצהריים|ערב|בערב|לילה|בלילה)$/.test(
+      word,
+    )
+  )
+    return 'pm';
+  return undefined;
+}
+
+function flip(when: When) {
+  if (!when.assumed || when.hour === undefined) return undefined;
+  return (
+    when.hour +
+    (when.minute ? ':' + pad(when.minute) : '') +
+    (when.assumed === 'am' ? ' PM' : ' AM') +
+    ' instead'
+  );
+}
+
+function rescale(title: string, factor: number) {
+  const words: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    ten: 10,
+  };
+  const match = /\b(\d{1,3}|one|two|three|four|five|ten)(\s+|-)([a-z]+)/i.exec(
+    title,
+  );
+  if (!match) return null;
+  const current = words[match[1].toLowerCase()] ?? Number(match[1]);
+  const next = Math.max(1, Math.round(current * factor));
+  if (next === current) return null;
+  return setCount(title, match, next);
+}
+function setCount(title: string, match: RegExpExecArray, next: number) {
+  const unit =
+    next === 1
+      ? match[3].replace(/^(minute|page|hour|time|rep|squat|push-up|breath)s$/i, '$1')
+      : /^(minute|page|hour|time|rep|squat|breath)$/i.test(match[3])
+        ? match[3] + 's'
+        : match[3];
+  return (
+    title.slice(0, match.index) +
+    next +
+    match[2] +
+    unit +
+    title.slice(match.index + match[0].length)
+  );
+}
+
+const cueTail =
+  /\s+(?:before bed|after (?:breakfast|lunch|dinner|work|school|waking up|a meal|coffee)|in the (?:morning|evening|afternoon)|at night|at lunch|first thing)$/i;
+function cueOf(value: string) {
+  const part =
+    /^(?:(?:in|on|at|during) (?:the )?)?(morning|evening|afternoon|night|lunch)(?:s|time)?$/.exec(
+      value,
+    );
+  if (part)
+    return part[1] === 'night'
+      ? 'at night'
+      : part[1] === 'lunch'
+        ? 'at lunch'
+        : 'in the ' + part[1];
+  if (
+    /^(?:before bed|before sleep|after (?:breakfast|lunch|dinner|work|school|waking up|coffee|a meal)|first thing)$/.test(
+      value,
+    )
+  )
+    return value.replace('before sleep', 'before bed');
+  if (/^(?:when i wake up|after i wake up)$/.test(value))
+    return 'after waking up';
+  return undefined;
+}
+
+function namedDays(when: When, goal: Goal) {
+  return when.days.length
+    ? when.days
+    : goal.days.length && when.weekday !== undefined
+      ? [when.weekday]
+      : [];
+}
+
+function listDays(days: number[]) {
+  const names = days.map((d) => weekdays[d]);
+  return names.length > 1
+    ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]
+    : names[0];
+}
+
+function splitTasks(text: string): { parts: string[]; sure: boolean } | null {
+  const lines = text
+    .split(/[\n;]+/)
+    .map(cleanBulkTaskLine)
+    .filter(Boolean);
+  if (lines.length > 1) return { parts: lines, sure: true };
+  const referring = /\b(?:it|them|her|him|that|those|these|there)\b/i;
+  const parts: string[] = [];
+  text.split(/\s*,\s*(?:and\s+)?/).forEach((segment) => {
+    const halves = segment.split(
+      /\s+(?:and(?: also| then)?|&)\s+|\s+וגם\s+|\s+ו(?=ל[א-ת]{3,}(?:\s|$))/,
+    );
+    const led = halves.map((half) => unwrap(half.replace(/^(?:also|then)\s+/i, '')).text);
+    if (
+      halves.length > 1 &&
+      led.every((half) => verbLed(half) && wordCount(half) > 1) &&
+      !led.slice(1).some((half) => referring.test(half))
+    )
+      halves.forEach((half) => parts.push(half.trim()));
+    else if (segment.trim()) parts.push(segment.trim());
+  });
+  if (parts.length < 2) return null;
+  const bare = (part: string) =>
+    unwrap(part.replace(/^(?:also|then|and)\s+/i, '')).text;
+  const kept = parts.filter((part) => {
+    const value = bare(part);
+    return !(!verbLed(value) && (moodOf(value) || pronounStart.test(value)));
+  });
+  const led = kept.filter((part) => verbLed(bare(part))).length;
+  if (led < 2 || kept.slice(1).some((part) => referring.test(part))) return null;
+  return {
+    parts: kept.map((part) => part.replace(/^(?:also|then|and)\s+/i, '')),
+    sure: led === kept.length && kept.length === parts.length,
+  };
+}
+
+function moodOf(text: string) {
+  for (let i = 0; i < moods.length; i += 1)
+    if (moods[i][1].test(text)) return moods[i][0];
+  return undefined;
+}
+
+export function wantsUndo(text: string): 'undo' | 'soft' | null {
+  const value = plain(text);
+  if (/^(?:undo|undo that|undo it|undo this|בטל|ביטול|תבטל|תבטלי)$/.test(value))
+    return 'undo';
+  return softUndo.test(value) ? 'soft' : null;
+}
+
+export function sourceIndex(history: Turn[], id?: string) {
+  if (!id) return -1;
+  for (let i = history.length - 1; i >= 0; i -= 1)
+    if (history[i].goals.length === 1 && history[i].goals[0].id === id) return i;
+  return -1;
+}
+
+export function respond(
+  history: Turn[],
+  input: string,
+  date?: string,
+  facts: ChatFacts = {},
+): Turn[] {
+  const now = facts.now ?? new Date();
+  const today = ymdLocal(now);
+  const text = input.trim();
+  const last = history[history.length - 1];
+  const turn: Turn = { at: Date.now(), text, goals: [] };
+  const lower = plain(text);
+  const recent = !!last && turn.at - last.at < 30 * 60 * 1000;
+  const pick = (pool: string[]) => pool[history.length % pool.length];
+  const say = (message: string, extra?: Partial<Turn>) => [
+    ...history,
+    { ...turn, ...extra, reply: message },
+  ];
+  const build = (
+    title: string,
+    raw: string,
+    when: When,
+    reminder = false,
+  ): Goal => {
+    const [tag, icon] = classify(raw);
+    return {
+      title,
+      date: when.date ?? date ?? today,
+      reminder,
+      time: when.time ?? '',
+      days: when.days,
+      tag,
+      emoji: icon,
+      done: false,
+    };
+  };
+  const read = (value: string, half?: Half) =>
+    parseWhen(value, { now, base: date, half });
+  const propose = (goals: Goal[], reply: string, extra?: Partial<Turn>) => [
+    ...history,
+    { ...turn, ...extra, proposal: true, goals, reply },
+  ];
+  const shown = (item: Turn) => [
+    ...(item.offered ?? []),
+    ...item.goals.map((goal) => goal.title),
+  ];
+  const replace = (goals: Goal[], reply: string, extra?: Partial<Turn>) => [
+    ...history.slice(0, -1),
+    { ...last, proposal: false, goals: [], choices: undefined, offered: shown(last) },
+    {
+      ...turn,
+      topic: last.topic,
+      choices: last.choices,
+      ...extra,
+      proposal: true,
+      goals,
+      reply,
+    },
+  ];
+  const seen = (title: string) => {
+    const key = normalizeIdeaText(title);
+    return (
+      history.some((item) =>
+        shown(item).some((title) => normalizeIdeaText(title) === key),
+      ) ||
+      (history.length > 0 && normalizeIdeaText(last.text) === key) ||
+      !!facts.tasks?.some((task) => normalizeIdeaText(task.text) === key)
+    );
+  };
+  const fromLibrary = (title: string) =>
+    HABIT_IDEAS.filter((item) => item.text === title)[0];
+  const ideaGoal = (title: string, days: number[], icon?: string): Goal => ({
+    ...build(title, title, { rest: title, days, found: false }),
+    emoji: icon ?? fromLibrary(title)?.emoji ?? classify(title)[1],
+  });
+  const nextIdea = (category?: IdeaCategoryId): HabitIdea | undefined => {
+    const moment = momentForHour(now.getHours());
+    const pool = category
+      ? HABIT_IDEAS.filter(
+          (item) => item.categoryId === category && !item.weekly,
+        ).sort(
+          (a, b) =>
+            Number(b.when === moment || b.when === 'any') -
+            Number(a.when === moment || a.when === 'any'),
+        )
+      : ideasForMoment(moment);
+    return pool.filter((item) => !seen(item.text))[0] ?? pool[0];
+  };
+  const offerIdea = (
+    reply: string,
+    category?: IdeaCategoryId,
+    first?: string,
+    days: number[] = [],
+    swap = false,
+  ) => {
+    const title = first && !seen(first) ? first : nextIdea(category)?.text;
+    if (!title) return say('I’m out of ideas for now. Tell me a goal instead.');
+    const extra = { topic: category, choices: ['Another idea'] };
+    return swap
+      ? replace([ideaGoal(title, days)], reply, extra)
+      : propose([ideaGoal(title, days)], reply, extra);
+  };
+
+  const wish = (activity: string): Turn[] => {
+    const when = read(activity);
+    const stripped = when.rest
+      .replace(/\s+(?:more often|more|regularly|consistently|better|יותר)$/i, '')
+      .trim();
+    const specific = /\d/.test(stripped);
+    const wantsRun = running.test(activity);
+    const strength =
+      /\b(?:weights|strength|lifting|gym)\b|משקולות|אימון כוח|חדר כושר/i.test(
+        activity,
+      );
+    const walk = /\b(?:move more|walking|walk)\b|לזוז|הליכ/i.test(activity);
+    const general = workout.test(activity) && !wantsRun && !strength && !walk;
+    const scheduled = when.days.length > 0 || !!when.times;
+    const oneOff = !!when.date && !when.days.length;
+    const routine = (fallback: number[]) =>
+      when.days.length
+        ? when.days
+        : oneOff
+          ? []
+          : when.times
+            ? suggestedDays(when.times)
+            : fallback;
+    const finish = (title: string, days: number[], reply: string, extra?: Partial<Turn>) =>
+      propose(
+        [
+          {
+            ...ideaGoal(title, days),
+            date: when.date ?? date ?? today,
+            time: when.time ?? '',
+          },
+        ],
+        reply,
+        extra,
+      );
+    if (general && !specific && !scheduled && last?.askingAbout !== 'workout')
+      return say(
+        'What kind of workout sounds good? A run, a walk, or strength training?',
+        { askingAbout: 'workout', choices: ['A run', 'A walk', 'Strength'] },
+      );
+    if (wantsRun || strength || walk || general) {
+      const title = specific
+        ? cap(stripped)
+        : wantsRun
+          ? 'Go running for 5 minutes'
+          : strength
+            ? 'Do 10 minutes of strength training'
+            : walk
+              ? 'Walk for 5 minutes after lunch'
+              : 'Work out for 10 minutes';
+      const days = routine([1, 3, 5]);
+      return finish(
+        title,
+        days,
+        wantsRun && !specific
+          ? days.length && !scheduled
+            ? 'How about a short run to start? Which days work for you?'
+            : 'How about a short run to start?'
+          : days.length
+            ? 'How does this routine look?'
+            : 'Want me to add this?',
+      );
+    }
+    if (specific && verbLed(stripped))
+      return finish(
+        cap(stripped),
+        routine(habitMark.test(activity) ? daily : []),
+        'How does this routine look?',
+      );
+    const language = languages.exec(activity);
+    const instrument = instruments.exec(activity);
+    const night = /\b(?:night|bed|evening)\b|לילה|ערב/i.test(activity);
+    for (let i = 0; i < topics.length; i += 1) {
+      if (!topics[i][0].test(activity)) continue;
+      const first =
+        topics[i][1] === 'unplug' && night
+          ? 'Put your phone down 30 minutes before bed'
+          : topics[i][2];
+      const title = first && !seen(first) ? first : nextIdea(topics[i][1])?.text;
+      if (!title) break;
+      return finish(
+        title,
+        routine(daily),
+        pick(['Start tiny. How about this?', 'How does this routine look?']),
+        { topic: topics[i][1], choices: ['Another idea'] },
+      );
+    }
+    if (language || instrument || /\blearn\w*\b|ללמוד/i.test(activity)) {
+      const title = language
+        ? 'Practice ' + cap(language[1].toLowerCase()) + ' for five minutes'
+        : instrument
+          ? 'Practice ' + instrument[1].toLowerCase() + ' for 10 minutes'
+          : 'Practice a skill for 15 minutes';
+      return finish(title, routine(daily), 'Start tiny. How about this?', {
+        topic: 'learn',
+        choices: ['Another idea'],
+      });
+    }
+    if (verbLed(stripped) && wordCount(stripped) <= 8)
+      return finish(
+        cap(stripped),
+        routine(daily),
+        scheduled
+          ? 'How does this routine look?'
+          : 'Daily to start? Tell me the days if not.',
+        { choices: ['Weekdays', 'Twice a week'] },
+      );
+    return say('Good goal. What’s one small step you could take today?', {
+      askingAbout: 'step',
+    });
+  };
+
+  const single = (raw: string, info: Wrapped, half?: Half): Turn[] => {
+    const when = read(info.text, half);
+    if (when.unsupported) {
+      return propose(
+        [build(cap(info.text), raw, when, false)],
+        'I can’t repeat “' +
+          when.unsupported +
+          '” from chat yet. Add it once for now? You can set the repeat on your board.',
+      );
+    }
+    let title = when.rest;
+    if (info.reminder || info.kind) title = title.replace(/^to\s+/i, '');
+    if (when.found && !info.kind)
+      title = title.replace(/^i(?:['’]?m| am)\s+/i, '');
+    if (info.changed || title !== when.rest) title = cap(title);
+    if (!/[a-z\u0590-\u05FF]/i.test(title)) {
+      return when.found
+        ? say('Got the time. What’s the goal?', {
+            clarification: text,
+            needs: 'title',
+          })
+        : say('What’s the goal? Give me a few words.');
+    }
+    const goal = build(title, raw, when, info.reminder);
+    if (info.reminder && !goal.time)
+      return say('What time should I remind you?', {
+        clarification: text,
+        needs: 'time',
+      });
+    if (info.reminder && when.assumed && !half)
+      return say('Morning or evening?', {
+        clarification: text,
+        needs: 'half',
+        choices: ['Morning', 'Evening'],
+      });
+    if (when.times && !when.days.length) {
+      const days = suggestedDays(when.times);
+      return propose(
+        [{ ...goal, days }],
+        'Do ' + listDays(days) + ' work?',
+      );
+    }
+    if (
+      !info.kind &&
+      !info.changed &&
+      !when.found &&
+      (pronounStart.test(info.text) ||
+        (wordCount(info.text) > 14 && !verbLed(info.text)))
+    )
+      return propose([goal], 'Want this on your list?');
+    turn.goals = [goal];
+    const label = flip(when);
+    if (label) turn.choices = [label];
+    return [...history, turn];
+  };
+
+  const fresh = (value: string): Turn[] => {
+    const words = plain(value);
+    if (!/[a-z0-9\u0590-\u05FF]/i.test(words)) {
+      if (/\?/.test(value)) return say(helpLine);
+      return say(pick(['Ribbit.', 'Right back at you.']));
+    }
+    if (greeting.test(words)) {
+      if (/night|gn|לילה/.test(words)) return say('Sleep well. The list will keep.');
+      if (/morning|gm|בוקר/.test(words)) return say('Morning! What’s first today?');
+      return say(
+        pick([
+          'Hey! What are we getting done?',
+          'Hi there. What’s on your mind?',
+          'Hey you. Got a goal for me?',
+        ]),
+      );
+    }
+    if (thanks.test(words))
+      return say(pick(['Anytime 💚', 'Always here for you 💚', 'That’s what frogs are for.']));
+    if (laugh.test(words)) return say(pick(['Ribbit.', 'I do my best.']));
+    if (bye.test(words)) return say('See you soon. I’ll keep the list warm.');
+    if (finished.test(words) || past.test(value))
+      return say(
+        pick([
+          'Nice work. Tick it off on your board.',
+          'Look at you go. Tick it off on your board.',
+        ]),
+      );
+    if (helpWords.test(words)) return say(helpLine);
+    if (howAreYou.test(words))
+      return say('Damp and thriving, thanks. What are we getting done?');
+    if (whoAreYou.test(words))
+      return say('Your frog. I keep the list so your head doesn’t have to.');
+    if (fond.test(words)) return say('Aw. I’d blush, but I’m green.');
+    if (rude.test(words) && wordCount(words) <= 6)
+      return say('Ouch. Fair. Tell me what you wanted and I’ll try again.');
+    if (joke.test(words))
+      return say('Why are frogs so happy? They eat whatever bugs them.');
+    if (softUndo.test(words)) return say('Nothing to undo. All good.');
+    if (yes.test(words))
+      return say(
+        last?.goals.length && !last.proposal
+          ? pick(['It’s on the list.', 'All set.', 'Anytime.'])
+          : 'Ready when you are. What’s the goal?',
+      );
+    if (no.test(words))
+      return say(
+        last?.goals.length && !last.proposal && recent
+          ? 'Not right? Say “undo”, or tell me what to change.'
+          : pick(['No problem.', 'All good.']),
+      );
+    if (filler.test(words))
+      return offerIdea('No pressure. Maybe this?', 'easy');
+    if (listQuestion.test(words)) {
+      if (!facts.tasks) return say('Your board has the full list. I can add to it.');
+      const open = facts.tasks.filter((task) => !task.completed);
+      if (!open.length)
+        return say(
+          facts.tasks.length
+            ? 'All done. Every single one. I’m impressed.'
+            : 'Nothing on the list yet. Tell me a goal, or ask me for an idea.',
+        );
+      const names = open.slice(0, 4).map((task) => '“' + task.text + '”');
+      return say(
+        open.length +
+          ' left: ' +
+          names.join(', ') +
+          (open.length > 4 ? ' and ' + (open.length - 4) + ' more.' : '.'),
+      );
+    }
+    if (firstQuestion.test(words)) {
+      const open = facts.tasks?.filter((task) => !task.completed) ?? [];
+      return open.length
+        ? say('Start with “' + open[0].text + '”. The rest can wait its turn.')
+        : offerIdea('Your list is clear. How about this one?');
+    }
+    if (ideaRequest.test(words))
+      return offerIdea(
+        pick(['How about this one?', 'Try this on for size.']),
+        last?.proposal ? last.topic : undefined,
+        undefined,
+        last?.proposal && last.goals[0]?.days.length ? last.goals[0].days : [],
+        !!last?.proposal && last.goals.length === 1,
+      );
+
+    const info = unwrap(value);
+    const split = info.reminder ? null : splitTasks(value);
+    const mood = moodOf(value);
+    if (
+      !split &&
+      mood &&
+      !info.kind &&
+      !info.reminder &&
+      !info.changed &&
+      !verbLed(value) &&
+      (moodFrame.test(value) || wordCount(value) <= 4)
+    ) {
+      if (mood === 'tired')
+        return offerIdea(
+          pick(['Low-battery day. Got it. Just this?', 'Running on fumes. Let’s keep it tiny.']),
+          'easy',
+          'Take three slow breaths',
+        );
+      if (mood === 'stressed')
+        return offerIdea(
+          pick(['That’s a lot to carry. One small thing first?', 'Okay. One breath before the list.']),
+          'calm',
+          'Breathe slowly for one minute',
+        );
+      if (mood === 'down')
+        return offerIdea(
+          pick(['Sorry it’s one of those days. I’m right here.', 'Rough one. No pressure from me.']),
+          'selfcare',
+          'Say one kind thing to yourself',
+        );
+      return offerIdea(
+        pick(['Happens to every frog. Want a tiny start?', 'No judgment from the pond. Tiny start?']),
+        'focus',
+        'Finish one two-minute task',
+      );
+    }
+
+    const remove = /^(?:delete|remove|erase|cancel|מחק|תמחק|תמחקי|למחוק|בטל את)\s+(.+)$/i.exec(value);
+    if (remove) {
+      const name = normalizeIdeaText(
+        remove[1].replace(/^(?:the |my )?(?:task|goal)\s+/i, ''),
+      );
+      if (/^(?:that|it|this|the last one|last one)$/.test(name))
+        return say('Nothing recent to undo. You can delete any goal on your board.');
+      if (
+        facts.tasks?.some((task) => {
+          const title = normalizeIdeaText(task.text);
+          return title === name || (name.length > 3 && title.indexOf(name) >= 0);
+        })
+      )
+        return say('I can’t delete from chat yet. You can delete it on your board.');
+    }
+    const tick =
+      /^(?:mark|check off|tick off|complete)\s+(.+?)(?:\s+(?:as )?(?:done|complete|completed|finished))?$/i.exec(
+        value,
+      );
+    if (
+      tick &&
+      (/\s(?:as )?(?:done|complete|completed|finished)$/i.test(value) ||
+        facts.tasks?.some(
+          (task) => normalizeIdeaText(task.text) === normalizeIdeaText(tick[1]),
+        ))
+    )
+      return say('Nice work. Tick it off on your board.');
+
+    if (info.asked && !info.reminder && /\?\s*$/.test(value) && !verbLed(info.text))
+      return say(unknownLine);
+    if (info.text && !info.reminder && !split) {
+      const when = read(info.text);
+      const oneOff = (!!when.date || !!when.time) && !when.days.length && !when.times;
+      const marked = habitMark.test(info.text);
+      const wants =
+        info.kind === 'want'
+          ? !oneOff &&
+            !when.days.length &&
+            !(oneOffVerb.test(info.text) && !marked)
+          : info.kind
+            ? marked && !oneOff && !when.days.length
+            : !when.found && wordCount(info.text) <= 7 && bareWish.test(info.text);
+      if (wants) return wish(info.text);
+    }
+
+    if (split) {
+      const goals = split.parts.slice(0, 50).map((part) => {
+        const item = unwrap(part);
+        const when = read(item.text);
+        const title = when.unsupported ? item.text : when.rest || item.text;
+        return build(
+          item.changed ? cap(title) : title,
+          part,
+          when.unsupported ? { ...when, days: [] } : when,
+        );
+      });
+      if (!split.sure) return propose(goals, 'Add these together?');
+      turn.goals = goals;
+      return [...history, turn];
+    }
+
+    const question =
+      /\?\s*$/.test(value) ||
+      /^(?:how|why|what|when|where|who|which|whose)(?:['’]s)?\s/i.test(value) ||
+      /^(?:is|are|am|do|does|did|will|would|should|could|can|may) (?:i|you|we|it|there|this|that)\s/i.test(
+        value,
+      ) ||
+      /^(?:מה|למה|איך|מתי|איפה|מי|האם|כמה)\s/.test(value);
+    if (question && !info.changed) {
+      const bare = value.replace(/\?+\s*$/, '').trim();
+      if (/\?\s*$/.test(value) && verbLed(bare) && wordCount(bare) <= 8) {
+        const when = read(bare);
+        return propose([build(when.rest || bare, bare, when)], 'Want this on your list?');
+      }
+      return say(unknownLine);
+    }
+    return single(value, info.changed ? info : { ...info, text: cleanBulkTaskLine(info.text) });
+  };
+
+  if (!text) return history;
+  if (facts.literal) {
+    turn.goals = [ideaGoal(text, [])];
+    return [...history, turn];
+  }
+
+  if (last?.proposal) {
+    if (yes.test(lower))
+      return [
+        ...history.slice(0, -1),
+        { ...last, proposal: false, choices: undefined, reply: 'Added!' },
+      ];
+    if (no.test(lower) || softUndo.test(lower))
+      return [
+        ...history.slice(0, -1),
+        {
+          ...last,
+          proposal: false,
+          goals: [],
+          choices: undefined,
+          offered: shown(last),
+          reply: 'No problem. Skipped.',
+        },
+      ];
+    if (last.goals.length === 1) {
+      const goal = last.goals[0];
+      if (another.test(lower))
+        return offerIdea(
+          pick(['How about this one?', 'Try this on for size.']),
+          last.topic,
+          undefined,
+          goal.days,
+          true,
+        );
+      if (smaller.test(lower) || bigger.test(lower)) {
+        const title = rescale(goal.title, smaller.test(lower) ? 0.5 : 2);
+        if (title)
+          return replace(
+            [{ ...goal, title }],
+            smaller.test(lower) ? 'Smaller it is.' : 'Bigger it is.',
+          );
+        if (smaller.test(lower))
+          return offerIdea('Smaller, then. This one?', last.topic ?? 'easy', undefined, goal.days, true);
+      }
+      if (filler.test(lower))
+        return replace([goal], 'I’d go with this one. Add it?');
+      if (/^(?:why|how come|what for|what's the point|why this|why that|למה)$/.test(lower))
+        return replace(
+          [goal],
+          'Small enough to do on a rough day. That’s how habits stick. Add it?',
+        );
+      if (recent) {
+        const said = lower
+          .replace(/^(?:(?:ok|okay|yes|yeah|sure|fine)[, ]+)?(?:but )?/, '')
+          .replace(/^(?:what about|how about|maybe|let's do|let's say|let's try|try|make it|i'd rather|i prefer)\s+/, '');
+        const count = /^(?:for |do )?(\d{1,3})(?:\s*([a-z\u0590-\u05FF-]+))?$/.exec(said);
+        const current = /\b(\d{1,3}|one|two|three|four|five|ten)(\s+|-)([a-z]+)/i.exec(
+          goal.title,
+        );
+        if (
+          count &&
+          current &&
+          (!count[2] ||
+            count[2].slice(0, 3) === current[3].slice(0, 3).toLowerCase() ||
+            (/^דק/.test(count[2]) && /^min/i.test(current[3])))
+        )
+          return replace(
+            [{ ...goal, title: setCount(goal.title, current, Number(count[1]) || 1) }],
+            'How does this look?',
+          );
+        const cue = cueOf(said);
+        if (cue && !goal.time)
+          return replace(
+            [
+              {
+                ...goal,
+                title: cueTail.test(goal.title)
+                  ? goal.title.replace(cueTail, ' ' + cue)
+                  : goal.title + ' ' + cue,
+              },
+            ],
+            'How does this look?',
+          );
+        const also = /(?:^|\s)(?:too|also|as well|גם)(?=\s|$)/.test(lower);
+        const body = text
+          .replace(/^(?:(?:ok|okay|yes|yeah|sure|fine)[, ]+)?(?:but )?/i, '')
+          .replace(/^(?:(?:actually|make (?:that|it)|change (?:that|it) to|what about|how about|maybe|no|only|just|בעצם)[, ]+)+/i, '')
+          .replace(/(?:^|\s)(?:too|also|as well|instead|please|only|גם)(?=\s|$)/gi, ' ')
+          .replace(/^\s*(\d{1,2})\s*$/, 'at $1');
+        const half = goal.time && halfOf(plain(body));
+        if (half) {
+          const hour = Number(goal.time.slice(0, 2));
+          return replace(
+            [
+              {
+                ...goal,
+                time:
+                  pad((hour % 12) + (half === 'pm' ? 12 : 0)) + goal.time.slice(2),
+              },
+            ],
+            'How does this look?',
+            { choices: undefined },
+          );
+        }
+        const when = read(body);
+        const rest = when.rest
+          .replace(/\b(?:to|on|for|at|it|that|and|every|in the|this|morning|afternoon|evening|night)\b/gi, '')
+          .replace(/[,\s]/g, '');
+        if (when.found && !when.unsupported && !rest) {
+          const named = namedDays(when, goal);
+          const days = named.length
+            ? also
+              ? daily.filter(
+                  (d) => named.indexOf(d) >= 0 || goal.days.indexOf(d) >= 0,
+                )
+              : named
+            : when.times
+              ? suggestedDays(when.times)
+              : when.date
+                ? []
+                : goal.days;
+          const revised = {
+            ...goal,
+            days,
+            date: (!days.length && when.date) || goal.date,
+            time: when.time ?? goal.time,
+          };
+          const label = flip(when);
+          return replace([revised], 'How does this look?', {
+            choices: label ? [label] : last.choices,
+          });
+        }
+      }
+      if (recent && pronounStart.test(text) && !read(text).found && !unwrap(text).kind)
+        return say('Got it. Tell me what would fit better, or ask for another idea.');
+    } else if (recent) {
+      const body = text.replace(/^(?:all(?: of them)?|everything|them|both)\s+/i, '');
+      const when = read(body);
+      if (when.found && !when.unsupported && !when.rest.replace(/\b(?:to|on|for|at)\b|[,\s]/gi, ''))
+        return replace(
+          last.goals.map((goal) => ({
+            ...goal,
+            days: when.days.length ? when.days : goal.days,
+            date: (!when.days.length && when.date) || goal.date,
+            time: when.time ?? goal.time,
+          })),
+          'How do these look?',
+        );
+    }
+  }
+
+  if (last?.clarification && !last.proposal && recent) {
+    const needs = last.needs ?? 'half';
+    const stash = unwrap(last.clarification);
+    const answer = read(/^\d{1,2}(?::[0-5]\d)?$/.test(lower) ? 'at ' + lower : text);
+    const bare = !answer.rest.replace(/\b(?:at|on|in the|this)\b|[,\s]/gi, '');
+    if (needs === 'half') {
+      const half =
+        halfOf(lower) ??
+        (answer.time && bare
+          ? Number(answer.time.slice(0, 2)) >= 12
+            ? 'pm'
+            : 'am'
+          : undefined);
+      if (half) return single(last.clarification, stash, half);
+    } else if (needs === 'time') {
+      if (answer.time && bare) {
+        const merged = single(
+          last.clarification,
+          { ...stash, text: stash.text + ' ' + (/^\d/.test(lower) ? 'at ' + lower : text) },
+        );
+        return merged;
+      }
+      if (no.test(lower) || filler.test(lower))
+        return single(last.clarification, { ...stash, reminder: false });
+    } else if (!yes.test(lower) && !no.test(lower) && !filler.test(lower)) {
+      const mine = unwrap(text);
+      return single(text, {
+        ...mine,
+        reminder: stash.reminder || mine.reminder,
+        text: mine.text + ' ' + stash.text,
+      });
+    }
+  }
+
+  if (
+    recent &&
+    last?.askingAbout &&
+    last.askingAbout !== 'reminder' &&
+    (no.test(lower) || /^(?:none|nothing|neither|none of them|כלום|אף אחד)$/.test(lower))
+  )
+    return say('No problem. I’m here when you want one.');
+  if (recent && last?.askingAbout === 'workout') {
+    if (filler.test(lower)) return wish('walk');
+    if (
+      running.test(text) ||
+      /\b(?:walk(?:ing)?|strength|weights|gym|yoga|swim(?:ming)?|cycling|bike|pilates|dance|dancing|stretch(?:ing)?)\b|אימון|הליכה|יוגה|שחייה/i.test(
+        text,
+      )
+    ) {
+      const activity = text.replace(/^(?:an?|some|maybe|i think)\s+/i, '');
+      return /\b(?:yoga|swim|swimming|cycling|bike|pilates|dance|dancing)\b/i.test(activity)
+        ? propose(
+            [ideaGoal('Do 10 minutes of ' + activity.toLowerCase().replace(/^(?:go |do )/, ''), [1, 3, 5])],
+            'How does this routine look?',
+          )
+        : wish(activity);
+    }
+  }
+  if (recent && last?.askingAbout === 'step' && filler.test(lower))
+    return offerIdea('No pressure. Maybe this?', 'easy');
+
+  let target: Turn | undefined;
+  for (let i = history.length - 1, skipped = 0; i >= 0; i -= 1) {
+    const item = history[i];
+    if (item.goals.length) {
+      if (
+        !item.proposal &&
+        item.goals.length === 1 &&
+        item.goals[0].id &&
+        item.batchId &&
+        turn.at - item.at < 30 * 60 * 1000
+      )
+        target = item;
+      break;
+    }
+    if ((skipped += 1) > 2) break;
+  }
+  const chatter =
+    yes.test(lower) ||
+    no.test(lower) ||
+    filler.test(lower) ||
+    greeting.test(lower) ||
+    thanks.test(lower) ||
+    softUndo.test(lower);
+
+  if (!chatter) {
+    const negated = /^(?:no[,.]?\s+)?not [^,]+,\s*(.+)$/i.exec(text);
+    let body = negated ? negated[1] : text;
+    const before = body;
+    body = body.replace(
+      /^(?:(?:(?:actually|wait|sorry|hmm|oh|i meant?|i mean|בעצם|רגע|סליחה)(?=[,.!\s])[,.!]*|(?:no|nope|לא)(?:[,.!]+|(?=\s+(?:actually|wait|sorry|i meant?|i mean|בעצם)\b)))\s*)+/i,
+      '',
+    );
+    const loose = /^(?:no|nope|לא)\s+(.+)$/i.exec(body);
+    if (loose) {
+      const tail = read(loose[1]);
+      if (
+        tail.found &&
+        !tail.unsupported &&
+        !tail.rest.replace(/\b(?:to|on|for|at|it|that|and)\b|[,\s]/gi, '')
+      )
+        body = loose[1];
+    }
+    const prefixed = !!negated || body !== before;
+    const commanded = body;
+    body = body.replace(
+      /^(?:please )?(?:(?:make|move|change|set|put|push|switch|shift|do|reschedule)\s+(?:it|that|this|the (?:task|goal))|reschedule|push)\s*(?:to|for|on|at|as)?\s+|^(?:תעביר|תעבירי|להעביר|תשנה|תשני)(?: את זה)?\s+ל?/i,
+      '',
+    );
+    const command = body !== commanded;
+    const also = /(?:^|\s)(?:too|also|as well|גם)(?=\s|$)/i.test(body);
+    const core = body
+      .replace(/(?:^|\s)(?:too|as well|instead|please|pls|rather)(?=\s|$)/gi, ' ')
+      .replace(/[,\s]+(?:actually|i mean|i meant)\s*$/i, '')
+      .replace(/^\s*(?:גם|also)\s+(?=\S+$)/i, '')
+      .trim()
+      .replace(/^(\d{1,2})$/, 'at $1');
+    const when = read(core, undefined);
+    const leftover = when.rest
+      .replace(/\b(?:to|on|for|at|it|that|only|just|and|in the|this|morning|afternoon|evening|night|all of them|all|them|both|everything)\b/gi, '')
+      .replace(/[,\s]/g, '');
+    const scheduleOnly = when.found && !when.unsupported && !leftover;
+
+    if (target) {
+      const goal = target.goals[0];
+      const update = (revised: Goal, choices?: string[]): Turn[] => [
+        ...history,
+        {
+          ...turn,
+          updated: true,
+          batchId: target?.batchId,
+          previous: goal,
+          goals: [revised],
+          choices,
+        },
+      ];
+      const rename =
+        /^(?:rename (?:it|that|this)(?: to)?|call (?:it|that) |change (?:the )?(?:name|title) to |(?:the )?(?:name|title) (?:is|should be) )\s*(.+)$/i.exec(
+          body,
+        );
+      if (rename) return update({ ...goal, title: rename[1].trim() });
+      if (
+        /^(?:and |also |please )?(?:remind me|add (?:a )?reminder|set (?:a )?reminder|with (?:a )?reminder|make it a reminder|notify me|תזכיר לי|תזכירי לי|עם תזכורת)(?: (?:for|about|of) (?:it|that|this))?$/i.test(
+          lower,
+        )
+      )
+        return goal.time
+          ? update({ ...goal, reminder: true })
+          : say('What time should I remind you?', { askingAbout: 'reminder' });
+      if (/^(?:no reminder|don't remind me|remove (?:the )?reminder|without (?:a )?reminder|בלי תזכורת)$/.test(lower))
+        return update({ ...goal, reminder: false });
+      const half = goal.time ? halfOf(plain(core)) : undefined;
+      if (half) {
+        const hour = Number(goal.time.slice(0, 2));
+        const time = pad((hour % 12) + (half === 'pm' ? 12 : 0)) + goal.time.slice(2);
+        return time === goal.time
+          ? say('Already set for ' + goal.time + '.')
+          : update({ ...goal, time });
+      }
+      const remindAt =
+        /^(?:and |also )?(?:remind me|with (?:a )?reminder|add (?:a )?reminder|set (?:a )?reminder|תזכיר לי|תזכירי לי|עם תזכורת)\s+(.+)$/i.exec(
+          body,
+        );
+      const timed = remindAt ? read(remindAt[1]) : undefined;
+      if (timed?.time && !timed.rest.replace(/\b(?:at|on)\b|\s/gi, ''))
+        return update({
+          ...goal,
+          reminder: true,
+          time: timed.time,
+          date: (!goal.days.length && timed.date) || goal.date,
+        });
+      if (scheduleOnly) {
+        const named = namedDays(when, goal);
+        if (goal.days.length && !named.length && !when.times && when.date && !when.time)
+          return say('This one repeats. Tap its card to pick which days change.');
+        const days = named.length
+          ? also
+            ? daily.filter(
+                (d) => named.indexOf(d) >= 0 || goal.days.indexOf(d) >= 0,
+              )
+            : named
+          : when.times
+            ? suggestedDays(when.times)
+            : goal.days;
+        const revised = {
+          ...goal,
+          days,
+          date: (!days.length && when.date) || goal.date,
+          time: when.time ?? goal.time,
+          reminder: goal.reminder || (last?.askingAbout === 'reminder' && !!when.time),
+        };
+        if (
+          revised.date === goal.date &&
+          revised.time === goal.time &&
+          revised.days.join() === goal.days.join() &&
+          revised.reminder === goal.reminder
+        )
+          return say('Already set that way.');
+        const label = flip(when);
+        return update(revised, label ? [label] : undefined);
+      }
+      if ((prefixed || command) && core && /[a-z\u0590-\u05FF]/i.test(core)) {
+        if (/^(?:also|and|plus)\s/i.test(core)) return fresh(core.replace(/^(?:also|and|plus)\s+/i, ''));
+        const info = unwrap(core);
+        const parsed = read(info.text);
+        const said = parsed.rest || info.text;
+        const lead = /^(?:to\s+)?(pick up|sign up|go to|\S+)\s+\S/i.exec(goal.title);
+        const title =
+          !verbLed(said) && !info.changed && verbLed(goal.title) && lead && wordCount(said) <= 4
+            ? lead[1] + ' ' + said
+            : said;
+        if (command || verbLed(title) || wordCount(title) <= 6)
+          return update({
+            ...goal,
+            title: cap(title),
+            date: (!goal.days.length && parsed.date) || goal.date,
+            time: parsed.time ?? goal.time,
+          });
+      }
+      const extra = /^(?:oh )?(?:and also|and|also|plus|with|\+|&|וגם|גם)\s+(.+)$/i.exec(body);
+      if (extra) {
+        const addition = extra[1].trim();
+        if (
+          verbLed(goal.title) &&
+          !verbLed(addition) &&
+          wordCount(addition) <= 3 &&
+          !read(addition).found &&
+          (goal.title + ' and ' + addition).length <= 100
+        )
+          return update({
+            ...goal,
+            title:
+              goal.title + (/[\u0590-\u05FF]/.test(addition) ? ' ו' : ' and ') + addition,
+          });
+        return fresh(addition);
+      }
+    } else {
+      const lastSaved = history.filter((item) => item.goals.length && !item.proposal).pop();
+      const list = !!lastSaved && lastSaved.goals.length > 1 && lastSaved === last;
+      if (scheduleOnly && (command || prefixed || list)) {
+        return say(
+          list || (lastSaved && lastSaved.goals.length > 1)
+            ? 'Tap the one you want to change.'
+            : 'Which one? Tap its card to change it.',
+        );
+      }
+      if (prefixed && body && body !== text && !negated) return fresh(body);
+    }
+  }
+
+  return fresh(text);
+}
+
+const helpLine =
+  'Tell me a goal and I’ll add it, like “call mom tomorrow at 5pm” or “gym every Monday”. Or tell me a habit you want and I’ll pitch a tiny version.';
+const unknownLine =
+  'That one’s beyond a frog. I can add goals, change them, or pitch you a small habit.';
+
+export function isCurrent(history: Turn[], index: number) {
+  const turn = history[index];
+  if (!turn.goals.length || turn.proposal) return false;
+  const id = turn.goals.length === 1 ? turn.goals[0].id : undefined;
+  return !history
+    .slice(index + 1)
+    .some((later, offset) =>
+      later.updated && (id ? later.goals[0]?.id === id : offset === 0),
+    );
+}

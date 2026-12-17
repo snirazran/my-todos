@@ -74,6 +74,7 @@ export function RepeatView({
   onCustomRule,
   anchorDow,
   weekOrder = SUNDAY_FIRST,
+  weeklyOnly = false,
 }: {
   currentMode: RepeatMode;
   setRepeatMode: (mode: RepeatMode) => void;
@@ -96,6 +97,7 @@ export function RepeatView({
   anchorDow: number;
   /** Weekdays in display order. */
   weekOrder?: ReadonlyArray<number>;
+  weeklyOnly?: boolean;
 }) {
   const weeklyRule =
     currentMode === 'custom' &&
@@ -194,13 +196,17 @@ export function RepeatView({
       <div className="mb-3 rounded-[24px] bg-muted/50 px-3 pb-4 pt-4">
         <p
           aria-live="polite"
-          className="text-center text-[19px] font-black leading-tight tracking-tight text-foreground"
+          className={`text-center text-[19px] font-black leading-tight tracking-tight text-foreground ${
+            weeklyOnly ? 'mb-4' : ''
+          }`}
         >
           {summary}
         </p>
-        <p className="mb-3.5 mt-0.5 h-[18px] text-center text-[13px] font-bold text-muted-foreground">
-          {repeating && endDate ? `until ${formatEndDateLabel(endDate)}` : ''}
-        </p>
+        {!weeklyOnly && (
+          <p className="mb-3.5 mt-0.5 h-[18px] text-center text-[13px] font-bold text-muted-foreground">
+            {repeating && endDate ? `until ${formatEndDateLabel(endDate)}` : ''}
+          </p>
+        )}
         <div className="flex items-center justify-between gap-1.5">
           {weekOrder.map((day) => {
             const on = activeDays.indexOf(day) >= 0;
@@ -224,97 +230,99 @@ export function RepeatView({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl bg-muted/50">
-        <button
-          type="button"
-          aria-pressed={currentMode === 'monthly'}
-          onClick={() => {
-            hapticTick();
-            setRepeatMode('monthly');
-          }}
-          className={ROW}
-        >
-          <Squircle tint="violet" size="lg">
-            <CalendarRange className="h-[18px] w-[18px]" strokeWidth={2.5} />
-          </Squircle>
-          <span className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-foreground">
-            {monthlyLabel}
-          </span>
-          {currentMode === 'monthly' && (
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white">
-              <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+      {!weeklyOnly && (
+        <div className="overflow-hidden rounded-2xl bg-muted/50">
+          <button
+            type="button"
+            aria-pressed={currentMode === 'monthly'}
+            onClick={() => {
+              hapticTick();
+              setRepeatMode('monthly');
+            }}
+            className={ROW}
+          >
+            <Squircle tint="violet" size="lg">
+              <CalendarRange className="h-[18px] w-[18px]" strokeWidth={2.5} />
+            </Squircle>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-foreground">
+              {monthlyLabel}
             </span>
-          )}
-        </button>
+            {currentMode === 'monthly' && (
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white">
+                <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+              </span>
+            )}
+          </button>
 
-        <div className="mx-3.5 border-t border-border/60" />
-        <button type="button" onClick={onOpenCustom} className={ROW}>
-          <Squircle tint="teal" size="lg">
-            <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2.5} />
-          </Squircle>
-          <span className="shrink-0 text-[15px] font-extrabold text-foreground">
-            Custom
-          </span>
-          <span className="min-w-0 flex-1 truncate text-right text-[14px] font-extrabold text-primary">
-            {customActive && customRule ? customRepeatLabel(customRule) : ''}
-          </span>
-          <ChevronRight
-            className="h-4 w-4 shrink-0 text-muted-foreground/60"
-            strokeWidth={3}
-          />
-        </button>
+          <div className="mx-3.5 border-t border-border/60" />
+          <button type="button" onClick={onOpenCustom} className={ROW}>
+            <Squircle tint="teal" size="lg">
+              <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2.5} />
+            </Squircle>
+            <span className="shrink-0 text-[15px] font-extrabold text-foreground">
+              Custom
+            </span>
+            <span className="min-w-0 flex-1 truncate text-right text-[14px] font-extrabold text-primary">
+              {customActive && customRule ? customRepeatLabel(customRule) : ''}
+            </span>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-muted-foreground/60"
+              strokeWidth={3}
+            />
+          </button>
 
-        <div>
           <div>
-            <div className="mx-3.5 border-t border-border/60" />
-            <div
-              className={`flex items-center transition-opacity duration-200 ease-out ${
-                repeating ? 'opacity-100' : 'opacity-40'
-              }`}
-            >
-              <button
-                type="button"
-                disabled={!repeating}
-                onClick={onPickEndDate}
-                className={ROW}
+            <div>
+              <div className="mx-3.5 border-t border-border/60" />
+              <div
+                className={`flex items-center transition-opacity duration-200 ease-out ${
+                  repeating ? 'opacity-100' : 'opacity-40'
+                }`}
               >
-                <Squircle tint="rose" size="lg">
-                  <Flag className="h-[18px] w-[18px]" strokeWidth={2.5} />
-                </Squircle>
-                <span className="shrink-0 text-[15px] font-extrabold text-foreground">
-                  Ends
-                </span>
-                <span
-                  className={`min-w-0 flex-1 truncate text-right text-[14px] font-extrabold ${
-                    endDate ? 'text-primary' : 'text-muted-foreground'
-                  }`}
-                >
-                  {repeating && endDate ? formatEndDateLabel(endDate) : 'Never'}
-                </span>
-                {!(repeating && endDate) && (
-                  <ChevronRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground/60"
-                    strokeWidth={3}
-                  />
-                )}
-              </button>
-              {repeating && endDate && (
                 <button
                   type="button"
-                  aria-label="Remove end date"
-                  onClick={() => {
-                    hapticTick();
-                    onClearEndDate();
-                  }}
-                  className="relative mr-2.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.07] text-muted-foreground transition-transform duration-150 ease-out before:absolute before:-inset-1.5 active:scale-90 dark:bg-white/10"
+                  disabled={!repeating}
+                  onClick={onPickEndDate}
+                  className={ROW}
                 >
-                  <X className="h-3.5 w-3.5" strokeWidth={3} />
+                  <Squircle tint="rose" size="lg">
+                    <Flag className="h-[18px] w-[18px]" strokeWidth={2.5} />
+                  </Squircle>
+                  <span className="shrink-0 text-[15px] font-extrabold text-foreground">
+                    Ends
+                  </span>
+                  <span
+                    className={`min-w-0 flex-1 truncate text-right text-[14px] font-extrabold ${
+                      endDate ? 'text-primary' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {repeating && endDate ? formatEndDateLabel(endDate) : 'Never'}
+                  </span>
+                  {!(repeating && endDate) && (
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-muted-foreground/60"
+                      strokeWidth={3}
+                    />
+                  )}
                 </button>
-              )}
+                {repeating && endDate && (
+                  <button
+                    type="button"
+                    aria-label="Remove end date"
+                    onClick={() => {
+                      hapticTick();
+                      onClearEndDate();
+                    }}
+                    className="relative mr-2.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.07] text-muted-foreground transition-transform duration-150 ease-out before:absolute before:-inset-1.5 active:scale-90 dark:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={3} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

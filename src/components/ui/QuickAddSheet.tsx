@@ -48,6 +48,8 @@ import { useLeapView } from '@/components/leap/useLeapView';
 import { useIntros } from '@/hooks/useIntros';
 import { useUIStore } from '@/lib/uiStore';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
+import ChatSheet from './quick-add/chat/ChatSheet';
+import type { ChatContext } from './quick-add/chat/taskActions';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
 import {
   holdTaskEntrances,
@@ -196,7 +198,18 @@ const BulkAddReviewSheet = dynamic(
 
 export type { QuickAddSheetProps } from './quick-add/types';
 
-export default function QuickAddSheet({
+export default function QuickAddSheet(props: QuickAddSheetProps & { chat?: ChatContext }) {
+  if (!props.chat) return <ClassicQuickAddSheet {...props} />;
+  return (
+    <ChatSheet
+      key={props.chat.accountId}
+      {...props}
+      chat={props.chat}
+    />
+  );
+}
+
+function ClassicQuickAddSheet({
   open,
   onOpenChange,
   onSubmit,

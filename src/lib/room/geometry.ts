@@ -12,10 +12,14 @@ export const ROOM_PHONE_SPAN = 1050;
 
 export const ROOM_FLOOR_TOP = 720;
 export const ROOM_FLOOR_HEIGHT = 880;
+export const ROOM_FLOOR_EDGE_TOP = 960;
 export const ROOM_FLOOR_IMAGE_WIDTH = 2400;
 export const ROOM_WALLPAPER_TILE_WIDTH = 1021.5;
 export const ROOM_WALLPAPER_TILE_HEIGHT = 1024;
-export const ROOM_NIGHT_TINT = 'rgb(110 121 149)';
+export const ROOM_NIGHT_TINTS = {
+  lampOn: { wall: 'rgb(184 192 223)', floor: 'rgb(255 255 255)' },
+  lampOff: { wall: 'rgb(106 120 163)', floor: 'rgb(151 163 200)' },
+} as const;
 
 const FROG_ARTBOARD_WIDTH = 128;
 const FROG_ARTBOARD_HEIGHT = 144;

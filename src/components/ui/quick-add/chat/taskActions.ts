@@ -1,0 +1,88 @@
+import { randomUUID } from '@/lib/uuid';
+import type { QuickAddSubmit, SavedTag } from '../types';
+import { matchSuggestionBuckets, nameMatchesBucket } from '../utils';
+import type { Goal, Turn } from './conversation';
+import type { WardrobeSlot } from '@/components/ui/frog';
+
+export type ChatContext = {
+  accountId: string;
+  tags: SavedTag[];
+  indices?: Partial<Record<WardrobeSlot, number>>;
+  tasks: { id: string; text: string; completed: boolean }[];
+  onChange: (createdIds?: string[]) => void;
+};
+
+export function resolveTag(goal: Goal, tags: SavedTag[], eligible: string[]) {
+  const buckets = matchSuggestionBuckets(goal.title);
+  const match = tags.find(
+    (t) =>
+      !t.disabled &&
+      eligible.includes(t.id) &&
+      (goal.tag.toLowerCase() === t.name.toLowerCase() ||
+        buckets.some((id) => nameMatchesBucket(id, t.name))),
+  );
+  return { ...goal, tagId: match?.id, tag: match?.name ?? '' };
+}
+
+function payload(goal: Goal): QuickAddSubmit {
+  // One rule document keeps a single ID when the weekday selection changes.
+  return {
+    text: goal.title,
+    dates: [goal.date],
+    days: [],
+    repeat: goal.days.length ? 'custom' : 'this-week',
+    repeatRule: goal.days.length
+      ? { freq: 'weekly', interval: 1, byWeekday: goal.days }
+      : null,
+    tags: goal.tagId ? [goal.tagId] : [],
+    sectionId: goal.sectionId,
+    startTime: goal.time || undefined,
+    reminder: goal.reminder && goal.time ? 'at_time' : undefined,
+  };
+}
+
+async function request(method: string, body: Record<string, unknown>) {
+  const response = await fetch('/api/tasks?view=board', {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...body,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok)
+    throw new Error(data.error || 'Task request failed');
+  return data;
+}
+
+export function createAction(turn: Turn, accountId: string) {
+  const chatRequestId = randomUUID();
+  const tasks = turn.goals.map(payload);
+  return async () => {
+    const { ids, batchId } = await request('POST', {
+      accountId,
+      chatRequestId,
+      tasks,
+    });
+    if (!batchId || !Array.isArray(ids) || ids.length !== tasks.length)
+      throw new Error('Check the tasks on your board');
+    return {
+      ...turn,
+      batchId,
+      proposal: false,
+      reply: undefined,
+      goals: turn.goals.map((goal, i) => ({ ...goal, id: ids[i] })),
+    };
+  };
+}
+
+export async function editGoal(batchId: string, before: Goal, after: Goal) {
+  await request('PUT', {
+    chatEdit: { taskId: before.id, batchId, before, after },
+  });
+}
+
+export async function undoBatch(creationBatchId: string) {
+  await request('DELETE', { creationBatchId });
+}

@@ -9,11 +9,12 @@ import {
   type RoomLook,
 } from '@/lib/room/catalog';
 import {
+  ROOM_FLOOR_EDGE_TOP,
   ROOM_FLOOR_HEIGHT,
   ROOM_FLOOR_TOP,
   ROOM_FROG_CENTER_X,
   ROOM_HEIGHT,
-  ROOM_NIGHT_TINT,
+  ROOM_NIGHT_TINTS,
   ROOM_WALLPAPER_TILE_HEIGHT,
   ROOM_WALLPAPER_TILE_WIDTH,
   ROOM_WIDTH,
@@ -34,13 +35,16 @@ export function RoomSides({
   metrics,
   look,
   night,
+  lampOn = true,
   safeTop = false,
 }: {
   metrics: RoomMetrics;
   look: RoomLook;
   night: boolean | 'css';
+  lampOn?: boolean;
   safeTop?: boolean;
 }) {
+  const tint = ROOM_NIGHT_TINTS[lampOn ? 'lampOn' : 'lampOff'];
   const { scale } = metrics;
   const offsetTop = (roomY: number) =>
     safeTop
@@ -90,10 +94,22 @@ export function RoomSides({
         }}
       />
       {night && (
-        <div
-          className={cn('absolute inset-0 mix-blend-multiply', night === 'css' && NIGHT_ONLY)}
-          style={{ backgroundColor: ROOM_NIGHT_TINT }}
-        />
+        <>
+          <div
+            className={cn(
+              'absolute inset-x-0 top-0 mix-blend-multiply',
+              night === 'css' && NIGHT_ONLY,
+            )}
+            style={{ height: offsetTop(ROOM_FLOOR_EDGE_TOP), backgroundColor: tint.wall }}
+          />
+          <div
+            className={cn(
+              'absolute inset-x-0 bottom-0 mix-blend-multiply',
+              night === 'css' && NIGHT_ONLY,
+            )}
+            style={{ top: offsetTop(ROOM_FLOOR_EDGE_TOP), backgroundColor: tint.floor }}
+          />
+        </>
       )}
     </div>
   );

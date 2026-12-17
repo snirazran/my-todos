@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
+import { ChatWrite } from '@/lib/models/ChatWrite';
 import { requireUserId, requireAuth } from '@/lib/auth';
 import UserModel, { type UserDoc } from '@/lib/models/User';
 import TaskModel from '@/lib/models/Task';
@@ -310,6 +311,7 @@ export async function DELETE(req: NextRequest) {
 
     await Promise.all([
       TaskModel.deleteMany({ userId: uid }),
+      ChatWrite.deleteMany({ userId: uid }),
       QuestModel.deleteMany({ userId: uid }),
       ReferralModel.deleteMany({ inviterId: uid }),
       ReferralModel.updateMany({ claimedByUserId: uid }, { $set: { claimedByUserId: null } }),

@@ -1025,6 +1025,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     steps aside, unless filters are on and must stay reachable. */}
                 <DaySlider
                   target={user ? peekDate : null}
+                  onNavigate={user ? setPeekDate : undefined}
                   renderDay={(d) => (
                     <DayPeek
                       date={d}
@@ -1313,9 +1314,26 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
       <QuickAddSheet
         open={showQuickAdd}
+        chat={user ? {
+          accountId: user.uid,
+          indices: frogIndices,
+          tags,
+          tasks,
+          onChange: (createdIds) => {
+            if (createdIds?.length) {
+              markFreshTasks(createdIds, { silent: true });
+              frogReact(pickEmote('taskAdded'));
+            }
+            window.dispatchEvent(new Event('board-refresh'));
+            void Promise.allSettled([mutateToday(), mutateBacklog(), syncQuestProgress()]);
+          },
+        } : undefined}
         onOpenChange={(v) => {
           setShowQuickAdd(v);
-          if (!v) setQuickSectionId(null);
+          if (!v) {
+            setQuickSectionId(null);
+            setQuickText('');
+          }
         }}
         initialText={quickText}
         defaultDateKey={quickDate ?? undefined}

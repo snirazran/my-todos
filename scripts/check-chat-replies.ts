@@ -1,0 +1,328 @@
+import {
+  respond,
+  wantsUndo,
+  type Turn,
+} from '../src/components/ui/quick-add/chat/conversation';
+
+const now = new Date(2026, 11, 16, 10, 0);
+const tasks = [
+  { text: 'Buy milk', completed: false },
+  { text: 'Call the dentist', completed: false },
+  { text: 'Water plants', completed: true },
+];
+const short = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+function show(turn: Turn, kind: string) {
+  const goals = turn.goals
+    .map(
+      (g) =>
+        '{' +
+        g.title +
+        ' | ' +
+        g.date.slice(5) +
+        (g.time ? ' ' + g.time : '') +
+        (g.days.length ? ' ' + g.days.map((d) => short[d]).join('') : '') +
+        (g.reminder ? ' bell' : '') +
+        '}',
+    )
+    .join(' ');
+  return (kind + ' ' + goals).trim();
+}
+
+function run(messages: string[]) {
+  let history: Turn[] = [];
+  let result = '';
+  messages.forEach((message) => {
+    const top = history[history.length - 1];
+    if (wantsUndo(message) && top?.batchId) {
+      history = history.slice(0, -1);
+      result = 'UNDO';
+      return;
+    }
+    const next = respond(history, message, undefined, { now, tasks });
+    const turn = next[next.length - 1];
+    const accepted = next.length === history.length && !!top?.proposal;
+    const kind = accepted
+      ? turn.goals.length
+        ? 'ADD'
+        : 'SKIP'
+      : turn.updated
+        ? 'UPDATE'
+        : turn.proposal
+          ? 'OFFER'
+          : turn.goals.length
+            ? 'ADD'
+            : turn.clarification || turn.askingAbout
+              ? 'ASK'
+              : 'SAY';
+    if (kind === 'ADD' || kind === 'UPDATE') {
+      turn.batchId = turn.batchId ?? 'batch' + next.length;
+      turn.goals = turn.goals.map((goal, i) => ({
+        ...goal,
+        id: goal.id ?? 'task' + next.length + '-' + i,
+      }));
+    }
+    result = show(turn, kind);
+    history = next;
+  });
+  return result;
+}
+
+const cases: [string[], string][] = [
+  [['Buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['buy milk tomorrow at 5pm'], 'ADD {buy milk | 12-17 17:00}'],
+  [['Laundry'], 'ADD {Laundry | 12-16}'],
+  [['dentist friday 3pm'], 'ADD {dentist | 12-18 15:00}'],
+  [['call mom tonight'], 'ADD {call mom | 12-16}'],
+  [['Pay rent on the 1st'], 'ADD {Pay rent | 01-01}'],
+  [['meeting with dan next week'], 'ADD {meeting with dan | 12-23}'],
+  [['gym in 2 hours'], 'ADD {gym | 12-16 12:00}'],
+  [['pick up kids at 4'], 'ADD {pick up kids | 12-16 16:00}'],
+  [['wake up at 6 tomorrow'], 'ADD {wake up | 12-17 06:00}'],
+  [['lunch at 12'], 'ADD {lunch | 12-16 12:00}'],
+  [['breakfast at 8'], 'ADD {breakfast | 12-16 08:00}'],
+  [['dinner at 7'], 'ADD {dinner | 12-16 19:00}'],
+  [['submit report by friday'], 'ADD {submit report | 12-18}'],
+  [['call mom, she is sick'], 'ADD {call mom, she is sick | 12-16}'],
+  [['Buy milk and eggs'], 'ADD {Buy milk and eggs | 12-16}'],
+  [['milk, eggs, bread'], 'ADD {milk, eggs, bread | 12-16}'],
+  [['Wash and fold laundry'], 'ADD {Wash and fold laundry | 12-16}'],
+  [['Email Dan about the Q3 report at 3:30'], 'ADD {Email Dan about the Q3 report | 12-16 15:30}'],
+  [['run 5k saturday morning'], 'ADD {run 5k in the morning | 12-19}'],
+  [['study for exam next monday'], 'ADD {study for exam | 12-21}'],
+  [['birthday party on december 25'], 'ADD {birthday party | 12-25}'],
+  [['dinner on 25/12'], 'ADD {dinner | 12-25}'],
+  [['call bank in 3 days'], 'ADD {call bank | 12-19}'],
+  [['this weekend clean the garage'], 'ADD {clean the garage | 12-19}'],
+  [['buy gift tommorow'], 'ADD {buy gift | 12-17}'],
+  [['doctor tmrw 9am'], 'ADD {doctor | 12-17 09:00}'],
+  [['flight at 17:45'], 'ADD {flight | 12-16 17:45}'],
+  [['standup 9:30'], 'ADD {standup | 12-16 09:30}'],
+  [['take meds 8'], 'ADD {take meds 8 | 12-16}'],
+  [['look at 3 apartments'], 'ADD {look at 3 apartments | 12-16}'],
+  [['Switch to decaf after 2 pm'], 'ADD {Switch to decaf after 2 pm | 12-16}'],
+  [['add 1/2 cup sugar to recipe'], 'ADD {1/2 cup sugar to recipe | 12-16}'],
+  [['plan weekend trip'], 'ADD {plan weekend trip | 12-16}'],
+  [['morning run tomorrow'], 'ADD {morning run | 12-17}'],
+  [['meeting at 9'], 'ADD {meeting | 12-16 21:00}'],
+  [['meeting tomorrow at 9'], 'ADD {meeting | 12-17 09:00}'],
+
+  [['take vitamins every morning'], 'ADD {take vitamins in the morning | 12-16 SuMoTuWeThFrSa}'],
+  [['gym mon wed fri'], 'ADD {gym | 12-16 MoWeFr}'],
+  [['gym on mondays'], 'ADD {gym | 12-16 Mo}'],
+  [['Gym every Monday and Wednesday at 7am'], 'ADD {Gym | 12-16 07:00 MoWe}'],
+  [['stretch daily'], 'ADD {stretch | 12-16 SuMoTuWeThFrSa}'],
+  [['journal every night at 10pm'], 'ADD {journal | 12-16 22:00 SuMoTuWeThFrSa}'],
+  [['team sync weekly on tuesday'], 'ADD {team sync | 12-16 Tu}'],
+  [['read 20 minutes a day'], 'ADD {read 20 minutes | 12-16 SuMoTuWeThFrSa}'],
+  [['meditate weekdays at 7am'], 'ADD {meditate | 12-16 07:00 MoTuWeThFr}'],
+  [['clean on weekends'], 'ADD {clean | 12-16 SuSa}'],
+  [['run twice a week'], 'OFFER {run | 12-16 TuFr}'],
+  [['water plants every 3 days'], 'OFFER {Water plants every 3 days | 12-16}'],
+  [['pay rent every month'], 'OFFER {Pay rent every month | 12-16}'],
+
+  [['I need to buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['I have to call the bank tomorrow'], 'ADD {Call the bank | 12-17}'],
+  [["don't forget to call mom"], 'ADD {Call mom | 12-16}'],
+  [['remember to buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['todo: buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['add buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['can you add buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['please add laundry'], 'ADD {Laundry | 12-16}'],
+  [['add milk to my list'], 'ADD {Milk | 12-16}'],
+  [['add salt to the shopping list'], 'ADD {add salt to the shopping list | 12-16}'],
+  [['can you remind me to call mom at 5pm'], 'ADD {Call mom | 12-16 17:00 bell}'],
+  [['remind me to call dan at 3'], 'ADD {Call dan | 12-16 15:00 bell}'],
+  [["I'm meeting Sara at 6pm"], 'ADD {Meeting Sara | 12-16 18:00}'],
+  [['I am going to the dentist tomorrow'], 'ADD {Going to the dentist | 12-17}'],
+  [["I'm going to call mom"], 'ADD {Call mom | 12-16}'],
+  [['I want to buy a new phone'], 'ADD {Buy a new phone | 12-16}'],
+  [['I want to call mom tomorrow'], 'ADD {Call mom | 12-17}'],
+  [['I want to run 5k every saturday'], 'ADD {Run 5k | 12-16 Sa}'],
+  [['cancel my gym membership'], 'ADD {cancel my gym membership | 12-16}'],
+  [['Cancel Netflix'], 'ADD {Cancel Netflix | 12-16}'],
+  [['Delete old photos from phone'], 'ADD {Delete old photos from phone | 12-16}'],
+  [['Call the retired teacher'], 'ADD {Call the retired teacher | 12-16}'],
+  [['make the bed'], 'ADD {make the bed | 12-16}'],
+  [['move the couch'], 'ADD {move the couch | 12-16}'],
+  [['actually buy oat milk'], 'ADD {buy oat milk | 12-16}'],
+
+  [['Remind me to read at 7'], 'ASK'],
+  [['Remind me to read at 7', 'evening'], 'ADD {Read | 12-16 19:00 bell}'],
+  [['Remind me to read at 7', '7pm'], 'ADD {Read | 12-16 19:00 bell}'],
+  [['Remind me to read at 7', 'AM'], 'ADD {Read | 12-16 07:00 bell}'],
+  [['remind me to take out the trash'], 'ASK'],
+  [['remind me to take out the trash', 'at 8pm'], 'ADD {Take out the trash | 12-16 20:00 bell}'],
+  [['remind me to take out the trash', 'never mind'], 'ADD {Take out the trash | 12-16}'],
+  [['tomorrow at 5pm'], 'ASK'],
+  [['tomorrow at 5pm', 'call the bank'], 'ADD {call the bank | 12-17 17:00}'],
+
+  [['buy milk, call mom, send the report'], 'ADD {buy milk | 12-16} {call mom | 12-16} {send the report | 12-16}'],
+  [['Buy milk and call mom'], 'ADD {Buy milk | 12-16} {call mom | 12-16}'],
+  [['buy milk\ncall mom tomorrow\n- send report'], 'ADD {buy milk | 12-16} {call mom | 12-17} {send report | 12-16}'],
+  [['finish report, dentist, call mom'], 'OFFER {finish report | 12-16} {dentist | 12-16} {call mom | 12-16}'],
+  [['email Dan and tell him about the party'], 'ADD {email Dan and tell him about the party | 12-16}'],
+  [
+    ['ugh I have so much to do today, need to finish the report, call the dentist and also pick up the kids at 4'],
+    'OFFER {Finish the report | 12-16} {call the dentist | 12-16} {pick up the kids | 12-16 16:00}',
+  ],
+  [['buy milk\ncall mom', 'all tomorrow'], 'SAY'],
+
+  [['I want to read more'], 'OFFER {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I should exercise more'], 'ASK'],
+  [['I need to drink more water'], 'OFFER {Drink water after breakfast | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to lose weight'], 'OFFER {Walk for 10 minutes after a meal | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to sleep better'], 'OFFER {Put your phone down 30 minutes before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to learn spanish'], 'OFFER {Practice Spanish for five minutes | 12-16 SuMoTuWeThFrSa}'],
+  [['be a better friend'], 'OFFER {Text a friend just to say hi | 12-16 SuMoTuWeThFrSa}'],
+  [['get healthier'], 'OFFER {Walk for 10 minutes after a meal | 12-16 SuMoTuWeThFrSa}'],
+  [['trying to quit smoking'], 'ASK'],
+  [['trying to quit smoking', 'idk'], 'OFFER {Drink a glass of water | 12-16}'],
+  [['I want to start running'], 'OFFER {Go running for 5 minutes | 12-16 MoWeFr}'],
+  [['I want to start running', 'mon and thu'], 'OFFER {Go running for 5 minutes | 12-16 MoTh}'],
+  [['I want to start running', 'friday'], 'OFFER {Go running for 5 minutes | 12-16 Fr}'],
+  [['I want to start running', 'whenever'], 'OFFER {Go running for 5 minutes | 12-16 MoWeFr}'],
+  [['I want to work out', 'a run'], 'OFFER {Go running for 5 minutes | 12-16 MoWeFr}'],
+  [['I want to work out', 'idk'], 'OFFER {Walk for 5 minutes after lunch | 12-16 MoWeFr}'],
+  [['I want to work out', 'yoga'], 'OFFER {Do 10 minutes of yoga | 12-16 MoWeFr}'],
+  [['I want to work out', 'buy milk'], 'ADD {buy milk | 12-16}'],
+
+  [['I want to read more', 'yeah'], 'ADD {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'ok'], 'ADD {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'sounds good!'], 'ADD {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', '👍'], 'ADD {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'no thanks'], 'SKIP'],
+  [['I want to read more', 'maybe later'], 'SKIP'],
+  [['I want to read more', 'too much'], 'OFFER {Read 3 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', '10 pages'], 'OFFER {Read 10 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'in the morning'], 'OFFER {Read 5 pages in the morning | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'at 9pm'], 'OFFER {Read 5 pages before bed | 12-16 21:00 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'only weekdays'], 'OFFER {Read 5 pages before bed | 12-16 MoTuWeThFr}'],
+  [['I want to read more', 'Buy milk'], 'ADD {Buy milk | 12-16}'],
+  [['אני רוצה לקרוא יותר', 'בטח'], 'ADD {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+
+  [['Buy milk', 'tomorrow'], 'UPDATE {Buy milk | 12-17}'],
+  [['Buy milk', 'at 5pm'], 'UPDATE {Buy milk | 12-16 17:00}'],
+  [['Call mom', '5pm'], 'UPDATE {Call mom | 12-16 17:00}'],
+  [['Call mom tomorrow', 'no, friday'], 'UPDATE {Call mom | 12-18}'],
+  [['Buy milk', 'not today, tomorrow'], 'UPDATE {Buy milk | 12-17}'],
+  [['Buy milk', 'actually tomorrow'], 'UPDATE {Buy milk | 12-17}'],
+  [['Buy milk', 'move it to friday'], 'UPDATE {Buy milk | 12-18}'],
+  [['Buy milk', 'thanks', 'tomorrow'], 'UPDATE {Buy milk | 12-17}'],
+  [['Buy milk', 'rename it to buy oat milk'], 'UPDATE {buy oat milk | 12-16}'],
+  [['Buy milk', 'actually buy oat milk'], 'UPDATE {Buy oat milk | 12-16}'],
+  [['Stretch', 'make it daily'], 'UPDATE {Stretch | 12-16 SuMoTuWeThFrSa}'],
+  [['Buy milk', 'also call dad'], 'ADD {call dad | 12-16}'],
+  [['Buy milk', 'and eggs'], 'UPDATE {Buy milk and eggs | 12-16}'],
+  [['Call mom at 5pm', 'remind me'], 'UPDATE {Call mom | 12-16 17:00 bell}'],
+  [['Call mom', 'remind me', 'at 5pm'], 'UPDATE {Call mom | 12-16 17:00 bell}'],
+  [['Gym every Monday and Wednesday at 7am', 'Actually Friday too'], 'UPDATE {Gym | 12-16 07:00 MoWeFr}'],
+  [['Gym every Monday and Wednesday at 7am', 'move it to tomorrow'], 'SAY'],
+  [['meeting tomorrow at 9', '9 PM instead'], 'UPDATE {meeting | 12-17 21:00}'],
+  [['Buy milk', 'Call mom', 'move that to friday'], 'UPDATE {Call mom | 12-18}'],
+  [['Buy milk', 'Call mom tomorrow'], 'ADD {Call mom | 12-17}'],
+  [['Buy milk', 'make the bed'], 'ADD {make the bed | 12-16}'],
+  [['Buy milk', 'oops'], 'UNDO'],
+  [['Buy milk', 'never mind'], 'UNDO'],
+  [['Buy milk', 'delete that'], 'UNDO'],
+  [['Buy milk', 'undo'], 'UNDO'],
+  [['move it to friday'], 'SAY'],
+
+  [['hi'], 'SAY'],
+  [['hey frog'], 'SAY'],
+  [['good morning'], 'SAY'],
+  [['how are you'], 'SAY'],
+  [['what can you do'], 'SAY'],
+  [['help'], 'SAY'],
+  [['lol'], 'SAY'],
+  [['ok'], 'SAY'],
+  [['yes'], 'SAY'],
+  [['no'], 'SAY'],
+  [['thanks!'], 'SAY'],
+  [['👍'], 'SAY'],
+  [['done'], 'SAY'],
+  [['I bought the milk'], 'SAY'],
+  [['Buy milk', 'great'], 'SAY'],
+  [['Buy milk', 'ok'], 'SAY'],
+  [['what do I have today?'], 'SAY'],
+  [['how many tasks left?'], 'SAY'],
+  [['what should I do first?'], 'SAY'],
+  [['delete buy milk'], 'SAY'],
+  [['who are you?'], 'SAY'],
+  [['why is the sky blue?'], 'SAY'],
+
+  [["I'm tired"], 'OFFER {Take three slow breaths | 12-16}'],
+  [['tired of my job'], 'OFFER {Take three slow breaths | 12-16}'],
+  [["I'm stressed about work"], 'OFFER {Breathe slowly for one minute | 12-16}'],
+  [['I have so much to do'], 'OFFER {Breathe slowly for one minute | 12-16}'],
+  [['not feeling great'], 'OFFER {Say one kind thing to yourself | 12-16}'],
+  [['I keep procrastinating'], 'OFFER {Finish one two-minute task | 12-16}'],
+  [["I'm exhausted", 'no', 'ok'], 'SAY'],
+  [['give me an idea'], 'OFFER {Drink a glass of water | 12-16}'],
+  [['give me an idea', 'another idea', 'another'], 'OFFER {Fill your water bottle | 12-16}'],
+  [['I dont know what to do'], 'OFFER {Drink a glass of water | 12-16}'],
+
+  [['לקנות חלב'], 'ADD {לקנות חלב | 12-16}'],
+  [['לקנות חלב מחר ב-17:00'], 'ADD {לקנות חלב | 12-17 17:00}'],
+  [['חדר כושר כל יום שני ורביעי ב-7 בבוקר'], 'ADD {חדר כושר | 12-16 07:00 MoWe}'],
+  [['תזכיר לי להתקשר לאמא ב-5'], 'ADD {להתקשר לאמא | 12-16 17:00 bell}'],
+  [['להתקשר לרופא מחרתיים'], 'ADD {להתקשר לרופא | 12-18}'],
+  [['פגישה ביום ראשון הבא'], 'ADD {פגישה | 12-20}'],
+  [['לצאת בעוד שעה'], 'ADD {לצאת | 12-16 11:00}'],
+  [['אני צריך לקנות חלב'], 'ADD {לקנות חלב | 12-16}'],
+  [['לשלם חשבון חשמל עד יום חמישי'], 'ADD {לשלם חשבון חשמל | 12-17}'],
+  [['תור לרופא שיניים ביום שלישי ב-10'], 'ADD {תור לרופא שיניים | 12-22 10:00}'],
+  [['להתקשר לאמא מחר בבוקר'], 'ADD {להתקשר לאמא בבוקר | 12-17}'],
+  [['לקרוא פרק שני'], 'ADD {לקרוא פרק שני | 12-16}'],
+  [['ארוחת שישי אצל ההורים'], 'ADD {ארוחת שישי אצל ההורים | 12-16}'],
+  [['לקנות חלב, להתקשר לאמא, לשלוח דוח'], 'ADD {לקנות חלב | 12-16} {להתקשר לאמא | 12-16} {לשלוח דוח | 12-16}'],
+  [['ריצה פעמיים בשבוע'], 'OFFER {ריצה | 12-16 TuFr}'],
+  [['אין לי כוח היום'], 'OFFER {Take three slow breaths | 12-16}'],
+  [['סבבה'], 'SAY'],
+  [['מה אתה יכול לעשות'], 'SAY'],
+  [['לקנות חלב', 'מחר'], 'UPDATE {לקנות חלב | 12-17}'],
+
+  [['call mom at 5 or 6'], 'ADD {call mom | 12-16 17:00}'],
+  [['meeting 3pm-4pm'], 'ADD {meeting | 12-16 15:00}'],
+  [['dinner with Dana at eight'], 'ADD {dinner with Dana | 12-16 20:00}'],
+  [['call mom every sunday at 10'], 'ADD {call mom | 12-16 10:00 Su}'],
+  [['weekly review every friday at 4pm'], 'ADD {weekly review | 12-16 16:00 Fr}'],
+  [['take pill twice a day'], 'ADD {take pill twice a day | 12-16 SuMoTuWeThFrSa}'],
+  [['gonna hit the gym at 6'], 'ADD {Hit the gym | 12-16 18:00}'],
+  [['maybe I should call my sister'], 'ADD {Call my sister | 12-16}'],
+  [['I think I should start meditating'], 'OFFER {Meditate for two minutes | 12-16 SuMoTuWeThFrSa}'],
+  [['no sugar for a week'], 'ADD {no sugar for a week | 12-16}'],
+  [['לא לשכוח לקנות חלב'], 'ADD {לקנות חלב | 12-16}'],
+  [['יש לי המון דברים לעשות'], 'OFFER {Breathe slowly for one minute | 12-16}'],
+  [['I love you'], 'SAY'],
+  [['tell me a joke'], 'SAY'],
+  [['Buy milk', 'wait, make it 2 bottles'], 'UPDATE {Buy 2 bottles | 12-16}'],
+  [['Buy milk', 'actually oat milk'], 'UPDATE {Buy oat milk | 12-16}'],
+  [['Call mom tomorrow at 5', '6 actually'], 'UPDATE {Call mom | 12-17 18:00}'],
+  [['Call mom tomorrow', 'no friday'], 'UPDATE {Call mom | 12-18}'],
+  [['Buy milk', 'with a reminder at 6pm'], 'UPDATE {Buy milk | 12-16 18:00 bell}'],
+  [['Buy milk', 'no'], 'SAY'],
+  [['Buy milk', 'Call mom', 'undo', 'tomorrow'], 'UPDATE {Buy milk | 12-17}'],
+  [['I want to read more', 'why?'], 'OFFER {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', 'what about 2 pages'], 'OFFER {Read 2 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more', "I don't read before bed"], 'SAY'],
+  [['I want to work out', 'none'], 'SAY'],
+  [['run twice a week', 'yes'], 'ADD {run | 12-16 TuFr}'],
+  [['לקנות חלב', 'וגם ביצים'], 'UPDATE {לקנות חלב וביצים | 12-16}'],
+];
+
+let failed = 0;
+cases.forEach(([messages, expected]) => {
+  const actual = run(messages);
+  if (actual === expected) return;
+  failed += 1;
+  console.log('FAIL ' + JSON.stringify(messages));
+  console.log('  expected ' + expected);
+  console.log('  actual   ' + actual);
+});
+console.log(
+  failed
+    ? failed + ' of ' + cases.length + ' chat replies failed'
+    : 'All ' + cases.length + ' chat replies passed',
+);
+if (failed) process.exit(1);

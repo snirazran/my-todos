@@ -98,7 +98,7 @@ type Props = {
   tagInputRef: React.RefObject<HTMLInputElement | null>;
 };
 
-function WhenRow({
+export function WhenRow({
   icon,
   tint,
   label,
@@ -109,7 +109,7 @@ function WhenRow({
   icon: React.ReactNode;
   tint: Tint;
   label: string;
-  value: string;
+  value: React.ReactNode;
   set: boolean;
   onClick: () => void;
 }) {
@@ -425,7 +425,7 @@ export function PickerSheet(props: Props) {
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function DateView({
+export function DateView({
   isLater,
   selectedDay,
   todayIndex,
@@ -507,7 +507,7 @@ function DateView({
               hapticTick();
               option.pick();
             }}
-            className={`flex h-[72px] items-center gap-2.5 rounded-2xl pl-2.5 pr-2 text-left transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] ${
+            className={`flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] min-[480px]:flex-row min-[480px]:justify-start min-[480px]:gap-2.5 min-[480px]:pl-2.5 min-[480px]:pr-2 min-[480px]:text-left ${
               option.selected
                 ? 'bg-primary/10 ring-2 ring-inset ring-primary/40'
                 : 'bg-muted/50 [@media(hover:hover)]:hover:bg-muted'
@@ -516,19 +516,19 @@ function DateView({
             <Squircle
               tint={option.tint}
               size="lg"
-              className="h-10 w-10 text-[16px] font-black tabular-nums"
+              className="h-8 w-8 text-[14px] font-black tabular-nums min-[480px]:h-10 min-[480px]:w-10 min-[480px]:text-[16px]"
             >
               {option.date.getDate()}
             </Squircle>
-            <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 max-w-full flex-col">
               <span
-                className={`truncate text-[13.5px] font-extrabold leading-tight ${
+                className={`truncate text-[12.5px] font-extrabold leading-tight min-[480px]:text-[13.5px] ${
                   option.selected ? 'text-primary' : 'text-foreground'
                 }`}
               >
                 {option.label}
               </span>
-              <span className="text-[12px] font-bold leading-tight text-muted-foreground">
+              <span className="hidden text-[12px] font-bold leading-tight text-muted-foreground min-[480px]:block">
                 {DAY_NAMES[option.date.getDay()]}
               </span>
             </span>

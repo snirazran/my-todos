@@ -5,6 +5,8 @@ import { playTaskAdd } from '@/lib/catchSounds';
 
 const FRESH_TTL_MS = 4000;
 const fresh = new Map<string, number>();
+// Chat gives feedback once on confirmation, even for a batch or future day.
+const silentEntrances = new Set<string>();
 const playedIds = new Set<string>();
 const playedRows = new WeakSet<Element>();
 
@@ -17,8 +19,15 @@ export function holdTaskEntrances() {
 
 export function markFreshTasks(
   ids: ReadonlyArray<string | null | undefined> | null | undefined,
+  options?: { silent?: boolean },
 ) {
   if (!ids) return;
+  if (options?.silent) {
+    for (const id of ids) if (id) silentEntrances.add(id);
+    window.setTimeout(() => {
+      for (const id of ids) if (id) silentEntrances.delete(id);
+    }, FRESH_TTL_MS);
+  }
   if (holdingEntrances) {
     ids.forEach((id) => {
       if (id && heldIds.indexOf(id) < 0) heldIds.push(id);
@@ -617,8 +626,10 @@ export function playTaskEntrance(
     });
     sparkBurst(row, fly, landAt + 90);
   }
-  window.setTimeout(() => hapticTick(), landAt + 60);
-  window.setTimeout(() => playTaskAdd(), landAt + 60);
+  if (!silentEntrances.has(id)) {
+    window.setTimeout(() => hapticTick(), landAt + 60);
+    window.setTimeout(() => playTaskAdd(), landAt + 60);
+  }
 }
 
 const RELEASE_STAGGER_MS = 130;

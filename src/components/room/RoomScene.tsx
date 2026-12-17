@@ -351,7 +351,13 @@ export function RoomScene({
       className={cn('overflow-hidden bg-[#fdecd4]', className)}
     >
       {metrics.sides && (
-        <RoomSides metrics={metrics} look={look} night={night} safeTop={safeTop} />
+        <RoomSides
+          metrics={metrics}
+          look={look}
+          night={night}
+          lampOn={lampOn}
+          safeTop={safeTop}
+        />
       )}
       <div
         ref={planeRef}

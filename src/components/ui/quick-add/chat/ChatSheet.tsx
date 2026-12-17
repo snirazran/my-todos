@@ -1,0 +1,971 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowUp,
+  Check,
+  Maximize2,
+  Minimize2,
+  Pencil,
+  Trash2,
+  MessageCircleQuestion,
+  ArrowDown,
+  CircleCheck,
+  CalendarDays,
+  Bell,
+  Clock3,
+  Ellipsis,
+  Lightbulb,
+  Plus,
+  Repeat2,
+  Undo2,
+  X,
+} from 'lucide-react';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { ymdLocal } from '@/components/ui/quick-add/utils';
+import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
+import {
+  ideas,
+  isCurrent,
+  respond,
+  sourceIndex,
+  wantsUndo,
+  weekdays,
+  type Goal,
+  type Turn,
+} from './conversation';
+import { GoalEditor, dateLabel, type EditorView } from './GoalEditor';
+import {
+  hapticError,
+  hapticSelect,
+  hapticSuccess,
+  hapticTick,
+} from '@/lib/haptics';
+import { playTaskAdd, playTick } from '@/lib/catchSounds';
+import { useChatSheet, reduceMotion } from './useChatSheet';
+import s from './chat.module.css';
+
+import { createPortal } from 'react-dom';
+import useSWR from 'swr';
+import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
+import { useRegisterOpenSheet } from '@/lib/sheetStore';
+import type { QuickAddSheetProps, SavedTag } from '../types';
+import {
+  createAction,
+  editGoal,
+  resolveTag,
+  undoBatch,
+  type ChatContext,
+} from './taskActions';
+
+function GoalCard({ goal, edit }: { goal: Goal; edit: () => void }) {
+  const days =
+    goal.days.length === 7
+      ? 'Daily'
+      : goal.days.map((d) => weekdays[d].slice(0, 3)).join(' · ');
+  return (
+    <button className={s.card} onClick={edit} aria-label={'Edit ' + goal.title}>
+      <span className={s.icon} aria-hidden>
+        {goal.emoji}
+      </span>
+      <span className={s.details}>
+        <b dir="auto" className={goal.done ? s.done : ''}>
+          {goal.title}
+        </b>
+        <span className={s.meta}>
+          <span>
+            {days ? <Repeat2 /> : <CalendarDays />}
+            {days || dateLabel(goal.date)}
+          </span>
+          {goal.time && (
+            <span>
+              {goal.reminder ? <Bell /> : <Clock3 />}
+              {goal.time}
+            </span>
+          )}
+          {goal.tag && <span dir="auto">{goal.tag}</span>}
+        </span>
+      </span>
+      {goal.done ? (
+        <CircleCheck size={19} />
+      ) : (
+        <Pencil className={s.pencil} size={16} />
+      )}
+    </button>
+  );
+}
+
+type Props = QuickAddSheetProps & {
+  chat: ChatContext;
+};
+type Job = { label: string; run: () => Promise<Turn[]>; created?: boolean };
+type Stored = { history: Turn[] };
+function loadThread(key: string): Stored {
+  const fallback = { history: [] };
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || 'null');
+    return Array.isArray(data?.history) &&
+      data.history.every((t: Turn) => Array.isArray(t?.goals))
+      ? data
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function ChatSheet({
+  chat,
+  open,
+  initialText = '',
+  defaultDateKey,
+  defaultSectionId,
+  sections = [],
+  categoryTagMap,
+  focusCategoryIds,
+  daysOrder,
+  onOpenChange,
+}: Props) {
+  const key = 'frogress.chat.v1.' + chat.accountId;
+  const [{ history }, setThread] = useState<Stored>(() => loadThread(key));
+  const [job, setJob] = useState<Job | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [menu, setMenu] = useState<false | 'options' | 'help' | 'clear'>(false);
+  const [away, setAway] = useState(false);
+  const pinned = useRef(true);
+  const options = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
+
+  const [full, setFull] = useState(false);
+  const [browse, setBrowse] = useState(false);
+  const [edit, setEdit] = useState<[number, number] | null>(null);
+  const [picker, setPicker] = useState<EditorView>(null);
+  const leaving = useRef(false);
+  const pressed = useRef(false);
+  const [hasDraft, setHasDraft] = useState(!!initialText.trim());
+  const [temporary, setTemporary] = useState(false);
+  const [warning, setWarning] = useState('');
+  const busy = useRef(false);
+  const nextReaction = useRef<'hop' | 'love' | 'loveShy' | 'question' | null>(
+    null,
+  );
+  const input = useRef<HTMLTextAreaElement>(null);
+  const frog = useRef<FrogHandle>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const { dialog, sheet, handle, resize, close } = useChatSheet(
+    open,
+    full,
+    setFull,
+    () => onOpenChange(false),
+  );
+  const viewport = useKeyboardInset(open);
+  const last = history.length - 1;
+  const { data: profile } = useSWR<{ frogName?: string }>(
+    open ? '/api/user' : null,
+    bootstrapFetcher,
+    { revalidateOnFocus: false },
+  );
+  const name = profile?.frogName?.trim() || 'Your frog';
+  useRegisterOpenSheet(open);
+
+  function persist(items: Turn[]) {
+    const data = { history: items.slice(-150) };
+    setThread(data);
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch {
+      setTemporary(true);
+    }
+  }
+  // Keep pending requests alive across dismissals, but reset transient UI on
+  // each new opening before the textarea receives focus.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) setWasOpen(open);
+  if (open && !wasOpen) {
+    setHasDraft(!!initialText.trim());
+    setAway(false);
+    setFull(false);
+    setBrowse(false);
+    setMenu(false);
+    setEdit(null);
+    setPicker(null);
+    setWarning('');
+  }
+  function fill(value: string) {
+    const field = input.current;
+    if (!field) return;
+    field.value = value;
+    setHasDraft(!!value.trim());
+    setMenu(false);
+    setBrowse(false);
+    setWarning('');
+    field.focus({ preventScroll: true });
+  }
+  function latest() {
+    const el = log.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    pinned.current = true;
+    setAway(false);
+  }
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!open || !el) return;
+    pinned.current = true;
+    const follow = () => {
+      if (el.clientHeight && pinned.current) el.scrollTop = el.scrollHeight;
+    };
+    follow();
+    // The keyboard and auto-growing composer can resize the conversation
+    // after the first paint without any change to the message array.
+    const observer = new ResizeObserver(follow);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open]);
+  useLayoutEffect(() => {
+    if (open && pinned.current && log.current)
+      log.current.scrollTop = log.current.scrollHeight;
+  }, [
+    open,
+    history,
+    full,
+    browse,
+    viewport.height,
+    job,
+    failed,
+    warning,
+    menu,
+  ]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (edit) {
+      const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+      const target = editor.current?.querySelector<HTMLElement>(
+        fine.matches ? 'input' : 'form',
+      );
+      target?.focus({ preventScroll: true });
+    } else if (menu)
+      options.current?.querySelector('button')?.focus({ preventScroll: true });
+    else if (!browse) input.current?.focus({ preventScroll: true });
+  }, [open, browse, edit, menu]);
+  useEffect(() => {
+    if (!open) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
+
+  function endEdit() {
+    leaving.current = false;
+    setEdit(null);
+    setPicker(null);
+  }
+  function closeEdit(instant = false) {
+    const overlay = editor.current;
+    const panel = overlay?.firstElementChild;
+    if (leaving.current) return;
+    if (instant || !overlay?.animate || !panel || reduceMotion()) {
+      endEdit();
+      return;
+    }
+    leaving.current = true;
+    panel.animate(
+      [{ transform: 'translateY(0)' }, { transform: 'translateY(28px)' }],
+      { duration: 150, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' },
+    );
+    const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 150,
+      easing: 'ease-out',
+      fill: 'forwards',
+    });
+    void fade.finished.then(endEdit, endEdit);
+  }
+  function back(instant = false) {
+    if (edit) {
+      if (picker) setPicker(null);
+      else closeEdit(instant);
+    } else if (menu) setMenu(false);
+    else if (browse) setBrowse(false);
+    else close(instant);
+  }
+  async function commit(action: Job) {
+    if (busy.current) return;
+    busy.current = true;
+    setJob(action);
+    setFailed(false);
+    setWarning('');
+    closeEdit();
+    setBrowse(false);
+    let next: Turn[];
+    try {
+      next = await action.run();
+    } catch {
+      if (dialog.current) hapticError();
+      setFailed(true);
+      return;
+    } finally {
+      busy.current = false;
+    }
+    persist(next);
+    setJob(null);
+    if (action.created) {
+      playTaskAdd();
+      hapticSuccess();
+    } else {
+      playTick();
+      hapticTick();
+    }
+    if (dialog.current) nextReaction.current = action.created ? 'hop' : 'love';
+    chat.onChange(
+      action.created
+        ? next[next.length - 1].goals.map((g) => g.id!)
+        : undefined,
+    );
+  }
+
+  // Wait until the header frog has mounted on the first message. History
+  // restored from storage has no queued reaction and must stay still.
+  useLayoutEffect(() => {
+    const reaction = nextReaction.current;
+    nextReaction.current = null;
+    if (!open || !reaction || reduceMotion()) return;
+    frog.current?.fireEmote(reaction);
+    if (dialog.current?.dataset.keyboard === 'true' || !pinned.current) return;
+    const receipt = log.current?.querySelector<HTMLElement>(
+      '[data-latest] [data-response]',
+    );
+    receipt?.animate?.(
+      [
+        { transform: 'translateY(5px)', opacity: 0.45 },
+        { transform: 'translateY(0)', opacity: 1 },
+      ],
+      { duration: 170, easing: 'cubic-bezier(.23,1,.32,1)' },
+    );
+  }, [history, open, dialog]);
+
+  function valid(goals: Goal[]) {
+    if (
+      goals.length > 50 ||
+      goals.some((g) => !g.title.trim() || g.title.length > 100)
+    ) {
+      setWarning('Use up to 50 goals with 100 characters each.');
+      return false;
+    }
+    if (goals.some((g) => g.reminder && !g.time)) {
+      setWarning('Include a reminder time, like “at 5pm”.');
+      return false;
+    }
+    return true;
+  }
+  function create(turn: Turn, index = history.length) {
+    if (job || !valid(turn.goals)) return;
+    const action = createAction(turn, chat.accountId);
+    const items = history.slice();
+    void commit({
+      label: turn.text,
+      created: true,
+      run: async () => {
+        items[index] = await action();
+        // An older suggestion can be accepted without disturbing newer turns.
+        if (index !== items.length - 1) items.push(...items.splice(index, 1));
+        return items;
+      },
+    });
+  }
+  function undo() {
+    const turn = history[last];
+    if (
+      job ||
+      !turn?.batchId ||
+      (turn.updated && !turn.previous && last === 0)
+    )
+      return;
+    const batchId = turn.batchId;
+    void commit({
+      label: 'Undo',
+      run: async () => {
+        if (turn.updated)
+          await editGoal(
+            batchId,
+            turn.goals[0],
+            turn.previous ?? history[last - 1].goals[0],
+          );
+        else await undoBatch(batchId);
+        return history.slice(0, -1);
+      },
+    });
+  }
+  function send(value: string, emoji?: string) {
+    const text = value.trim();
+    if (!text || job || busy.current) return;
+    setWarning('');
+    latest();
+    setMenu(false);
+    const undoWord = wantsUndo(text);
+    const undoable =
+      !!history[last]?.batchId &&
+      (undoWord === 'undo' || Date.now() - history[last].at < 10 * 60 * 1000);
+    if (undoWord && undoable) {
+      fill('');
+      undo();
+      return;
+    }
+    if (undoWord === 'undo') {
+      setWarning('No recent action to undo.');
+      return;
+    }
+    const next = respond(history, text, defaultDateKey, {
+      tasks: chat.tasks,
+      literal: !!emoji,
+    });
+    const turn = next[next.length - 1];
+    if (turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
+    setBrowse(false);
+    if (!emoji) fill('');
+    else input.current?.focus({ preventScroll: true });
+    if (turn.updated) {
+      const prev = history[sourceIndex(history, turn.goals[0]?.id)];
+      if (
+        !prev?.batchId ||
+        !prev.goals[0]?.id ||
+        turn.at - prev.at > 30 * 60 * 1000
+      ) {
+        setWarning('Tap the goal you want to change.');
+        return;
+      }
+      void commit({
+        label: text,
+        run: async () => {
+          await editGoal(prev.batchId!, prev.goals[0], turn.goals[0]);
+          return next;
+        },
+      });
+      return;
+    }
+    if (next.length === history.length && history[last]?.proposal) {
+      if (turn.goals.length) create(turn, last);
+      else persist(next);
+      return;
+    }
+    const eligible = (categoryTagMap ?? [])
+      .filter((m) => focusCategoryIds?.includes(m.categoryId))
+      .flatMap((m) => m.tagIds);
+    turn.goals = turn.goals.map((g) => {
+      const goal = resolveTag(g, chat.tags, eligible);
+      const section = sections.find(
+        (s) => goal.tagId && s.tagIds?.includes(goal.tagId),
+      );
+      return {
+        ...goal,
+        sectionId: defaultSectionId ?? section?.id,
+        emoji: emoji || goal.emoji,
+      };
+    });
+    if (turn.proposal || !turn.goals.length) {
+      persist(next);
+      hapticTick();
+      nextReaction.current = turn.proposal ? 'loveShy' : 'question';
+    } else create(turn);
+  }
+  function change(i: number, patch: Partial<Turn>) {
+    persist(history.map((item, n) => (n === i ? { ...item, ...patch } : item)));
+  }
+  function update(i: number, j: number, goal: Goal) {
+    const before = history[i];
+    const turn = {
+      ...before,
+      goals: before.goals.map((item, n) => (j === n ? goal : item)),
+    };
+    if (before.proposal) {
+      change(i, turn);
+      closeEdit();
+      return;
+    }
+    if (!before.batchId || !valid([goal])) return;
+    void commit({
+      label: goal.title,
+      run: async () => {
+        await editGoal(before.batchId!, before.goals[j], goal);
+        return history.map((item, n) => (n === i ? turn : item));
+      },
+    });
+  }
+  function renderCards(turn: Turn, i: number) {
+    return turn.goals.map((goal, j) => {
+      const live = goal.id
+        ? chat.tasks.find((task) => task.id === goal.id)
+        : undefined;
+      return (
+        <GoalCard
+          key={j}
+          goal={
+            live ? { ...goal, title: live.text, done: live.completed } : goal
+          }
+          edit={() => {
+            if (!job) {
+              hapticSelect();
+              leaving.current = false;
+              setPicker(null);
+              setEdit([i, j]);
+            }
+          }}
+        />
+      );
+    });
+  }
+  if (!open) return null;
+  return createPortal(
+    <dialog
+      ref={dialog}
+      aria-label={edit ? 'Edit goal' : 'Chat with your frog'}
+      className={'pond-panel ' + s.root}
+      lang="en"
+      dir="ltr"
+      style={{ height: viewport.height ?? '100dvh', top: viewport.offsetTop }}
+      onCancel={(event) => {
+        event.preventDefault();
+        back(true);
+      }}
+      onKeyDownCapture={(event) => {
+        event.currentTarget.dataset.keyboard = 'true';
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          back(true);
+        }
+      }}
+      onPointerDownCapture={(event) => {
+        event.currentTarget.dataset.keyboard = 'false';
+      }}
+    >
+      <div
+        className={s.veil}
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={() => back()}
+      />
+      <section ref={sheet} inert={!!edit} className={s.sheet} data-full={full}>
+        <button
+          className={s.handle}
+          aria-label={full ? 'Collapse' : 'Expand'}
+          {...handle}
+        >
+          <span />
+        </button>
+        <header>
+          {(!!history.length || !!job) && (
+            <div className={s.avatar}>
+              <Frog
+                placeholder
+                indices={chat.indices}
+                ref={frog}
+                width={80}
+                height={80}
+                visualOffsetY={-5}
+                pokeable
+                fidget
+              />
+            </div>
+          )}
+          <div className={s.name}>
+            <b>{name}</b>
+            <small>
+              {temporary
+                ? 'Session only'
+                : dateLabel(defaultDateKey ?? ymdLocal(new Date()))}
+            </small>
+          </div>
+          {away && !browse && (
+            <button
+              className={s.jump}
+              onClick={latest}
+              title="Latest message"
+              aria-label="Latest message"
+            >
+              <ArrowDown size={18} />
+            </button>
+          )}
+          <button
+            aria-expanded={!!menu}
+            onClick={() => {
+              hapticSelect();
+              setBrowse(false);
+              setMenu(menu ? false : 'options');
+            }}
+            aria-label="Options"
+          >
+            <Ellipsis />
+          </button>
+          <button
+            onClick={(e) => resize(!e.detail)}
+            aria-label={full ? 'Restore sheet' : 'Full screen'}
+          >
+            {full ? <Minimize2 /> : <Maximize2 />}
+          </button>
+          <button
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={(e) => close(!e.detail)}
+            aria-label="Close"
+          >
+            <X />
+          </button>
+        </header>
+        {menu && (
+          <>
+            <div className={s.catch} onClick={() => setMenu(false)} />
+            <div
+              className={s.options}
+              ref={options}
+              role="group"
+              aria-label="Chat options"
+            >
+              {menu === 'options' ? (
+                <>
+                  <button onClick={() => setMenu('help')}>
+                    <MessageCircleQuestion size={19} />
+                    What can I ask?
+                  </button>
+                  <button
+                    disabled={!!job || !history.length}
+                    onClick={() => setMenu('clear')}
+                  >
+                    <Trash2 size={18} />
+                    Clear chat
+                  </button>
+                </>
+              ) : menu === 'help' ? (
+                <>
+                  <header>
+                    <b>Try a message</b>
+                    <button
+                      aria-label="Back"
+                      onClick={() => setMenu('options')}
+                    >
+                      <X />
+                    </button>
+                  </header>
+                  {[
+                    'Buy milk tomorrow at 5pm',
+                    'Stretch every Monday and Friday',
+                    'I want to read more',
+                  ].map((example) => (
+                    <button
+                      key={example}
+                      disabled={hasDraft}
+                      onClick={() => fill(example)}
+                    >
+                      {example}
+                    </button>
+                  ))}
+                  <p>
+                    {hasDraft
+                      ? 'Finish your draft before trying an example.'
+                      : 'Send one goal per line to review several together. Tap a goal to edit it.'}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <b>Clear this chat?</b>
+                  <p>
+                    Messages on this device will disappear. Your goals will stay
+                    on the board.
+                  </p>
+                  <div className={s.actions}>
+                    <button onClick={() => setMenu(false)}>Cancel</button>
+                    <button
+                      className={s.danger}
+                      onClick={() => {
+                        persist([]);
+                        setMenu(false);
+                        hapticTick();
+                      }}
+                    >
+                      Clear chat
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
+        <div
+          inert={!!menu || browse}
+          hidden={browse}
+          ref={log}
+          role="log"
+          aria-label="Goal conversation"
+          aria-relevant="additions text"
+          className={s.log}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (!el.clientHeight || browse) return;
+            pinned.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+            setAway(!pinned.current);
+          }}
+        >
+          {!history.length && !job && !browse && (
+            <div className={s.welcome}>
+              <div className={s.bubble}>What’s on your mind?</div>
+              <div className={s.hero}>
+                <Frog
+                  placeholder
+                  indices={chat.indices}
+                  width={180}
+                  height={180}
+                  visualOffsetY={-18}
+                  pokeable
+                  fidget
+                  greet={reduceMotion() ? null : 'hop'}
+                />
+              </div>
+              <div className={s.hint}>
+                Send me a goal or tell me a habit you’d like to build.
+              </div>
+            </div>
+          )}
+          {history.map((turn, i) => {
+            const date = ymdLocal(new Date(turn.at));
+            const previous = history[i - 1];
+            const choices =
+              i !== last
+                ? []
+                : (turn.choices ??
+                  (turn.clarification && !turn.needs ? ['AM', 'PM'] : []));
+            return (
+              <div
+                key={turn.at}
+                className={s.turn}
+                data-latest={i === last ? true : undefined}
+              >
+                {(!previous || date !== ymdLocal(new Date(previous.at))) && (
+                  <div className={s.day}>{dateLabel(date)}</div>
+                )}
+                <div className={s.mine}>
+                  <span dir="auto">{turn.text}</span>
+                </div>
+                {turn.reply && (
+                  <div data-response className={s.bubble}>
+                    {turn.reply}
+                  </div>
+                )}
+                {turn.goals.length > 0 && (
+                  <>
+                    {!turn.proposal && (
+                      <div data-response className={s.receipt}>
+                        <Check size={16} />
+                        <span>{turn.updated ? 'Updated' : 'Added'}</span>
+                        {i === last &&
+                          turn.batchId &&
+                          (!turn.updated || !!turn.previous || i > 0) && (
+                            <button
+                              className={s.undo}
+                              disabled={!!job}
+                              onClick={undo}
+                            >
+                              <Undo2 size={14} />
+                              Undo
+                            </button>
+                          )}
+                      </div>
+                    )}
+                    {(turn.proposal || isCurrent(history, i)) &&
+                      renderCards(turn, i)}
+                    {turn.proposal && (
+                      <div className={s.actions}>
+                        <button
+                          className={s.primary}
+                          disabled={!!job}
+                          onClick={() => create(turn, i)}
+                        >
+                          <Plus size={17} />
+                          {turn.goals.length > 1
+                            ? 'Add all'
+                            : turn.goals[0].days.length
+                              ? 'Add habit'
+                              : 'Add goal'}
+                        </button>
+                        <button
+                          disabled={!!job}
+                          onClick={() =>
+                            change(i, {
+                              goals: [],
+                              choices: undefined,
+                              offered: [
+                                ...(turn.offered ?? []),
+                                ...turn.goals.map((g) => g.title),
+                              ],
+                              reply: 'Skipped',
+                            })
+                          }
+                        >
+                          Skip
+                        </button>
+                        {choices.map((choice) => (
+                          <button
+                            key={choice}
+                            disabled={!!job}
+                            onClick={() => send(choice)}
+                          >
+                            {choice}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+                {!turn.proposal && choices.length > 0 && (
+                  <div className={s.actions}>
+                    {choices.map((choice) => (
+                      <button
+                        key={choice}
+                        disabled={!!job}
+                        onClick={() => send(choice)}
+                      >
+                        {choice}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {job && (
+            <div className={s.pending}>
+              {history[last]?.text !== job.label && (
+                <div className={s.mine}>
+                  <span dir="auto">{job.label}</span>
+                </div>
+              )}
+              {!failed && <div role="status">Saving…</div>}
+            </div>
+          )}
+        </div>
+        {job && failed && (
+          <div className={s.error} role="alert">
+            {'Couldn’t confirm this change. Check your board or retry.'}
+            <div className={s.actions}>
+              <button onClick={() => commit(job)}>Retry</button>
+              <button
+                onClick={() => {
+                  if (job.created && !hasDraft) fill(job.label);
+                  setJob(null);
+                  setFailed(false);
+                }}
+              >
+                {job.created && !hasDraft ? 'Back to draft' : 'Dismiss'}
+              </button>
+            </div>
+          </div>
+        )}
+        {warning && (
+          <p className={s.error} role="alert">
+            {warning}
+          </p>
+        )}
+        {browse && (
+          <div className={s.ideas}>
+            <header>
+              <b>Ideas for now</b>
+              <button onClick={() => setBrowse(false)} aria-label="Back">
+                <X />
+              </button>
+            </header>
+            {ideas().map((idea) => (
+              <button
+                key={idea}
+                onClick={() =>
+                  send(idea.slice(idea.indexOf(' ') + 1), idea.split(' ')[0])
+                }
+              >
+                {idea}
+                <Plus size={18} />
+              </button>
+            ))}
+          </div>
+        )}
+        <form
+          inert={!!menu}
+          className={s.composer}
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input.current?.value ?? '');
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Ideas"
+            aria-expanded={browse}
+            onClick={() => {
+              hapticSelect();
+              setMenu(false);
+              setBrowse(!browse);
+            }}
+          >
+            <Lightbulb />
+          </button>
+          <textarea
+            ref={input}
+            dir="auto"
+            rows={1}
+            defaultValue={initialText}
+            maxLength={1500}
+            aria-label="Message"
+            placeholder={
+              profile?.frogName ? 'Message ' + name + '…' : 'Message your frog…'
+            }
+            enterKeyHint="send"
+            onChange={(e) => {
+              setHasDraft(!!e.target.value.trim());
+              if (warning) setWarning('');
+            }}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                send(e.currentTarget.value);
+              }
+            }}
+          />
+          <button
+            className={s.primary}
+            type="submit"
+            disabled={!hasDraft || !!job}
+            aria-label="Send"
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <ArrowUp />
+          </button>
+        </form>
+      </section>
+      {edit && (
+        <div
+          className={s.overlay}
+          ref={editor}
+          onPointerDown={(e) => {
+            pressed.current = e.target === e.currentTarget;
+            if (pressed.current) e.preventDefault();
+          }}
+          onClick={(e) => {
+            if (pressed.current && e.target === e.currentTarget) closeEdit();
+            pressed.current = false;
+          }}
+        >
+          <GoalEditor
+            key={edit.join('-')}
+            tags={chat.tags}
+            weekOrder={daysOrder}
+            goal={history[edit[0]].goals[edit[1]]}
+            view={picker}
+            setView={setPicker}
+            save={(goal) => update(edit[0], edit[1], goal)}
+            close={closeEdit}
+          />
+        </div>
+      )}
+    </dialog>,
+    document.body,
+  );
+}
