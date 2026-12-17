@@ -1,7 +1,7 @@
 import { randomUUID } from '@/lib/uuid';
 import type { QuickAddSubmit, SavedTag } from '../types';
 import { matchSuggestionBuckets, nameMatchesBucket } from '../utils';
-import type { Goal, Turn } from './conversation';
+import type { FrogAnswer, Goal, Turn } from './conversation';
 import type { WardrobeSlot } from '@/components/ui/frog';
 
 export type ChatContext = {
@@ -26,14 +26,22 @@ export function resolveTag(goal: Goal, tags: SavedTag[], eligible: string[]) {
 
 function payload(goal: Goal): QuickAddSubmit {
   // One rule document keeps a single ID when the weekday selection changes.
+  const rule = goal.every
+    ? {
+        ...goal.every,
+        ...(goal.every.freq === 'weekly' && goal.days.length
+          ? { byWeekday: goal.days }
+          : {}),
+      }
+    : goal.days.length
+      ? { freq: 'weekly' as const, interval: 1, byWeekday: goal.days }
+      : null;
   return {
     text: goal.title,
     dates: [goal.date],
     days: [],
-    repeat: goal.days.length ? 'custom' : 'this-week',
-    repeatRule: goal.days.length
-      ? { freq: 'weekly', interval: 1, byWeekday: goal.days }
-      : null,
+    repeat: rule ? 'custom' : 'this-week',
+    repeatRule: rule,
     tags: goal.tagId ? [goal.tagId] : [],
     sectionId: goal.sectionId,
     startTime: goal.time || undefined,
@@ -75,6 +83,33 @@ export function createAction(turn: Turn, accountId: string) {
       goals: turn.goals.map((goal, i) => ({ ...goal, id: ids[i] })),
     };
   };
+}
+
+export const frogThinks = process.env.NEXT_PUBLIC_CHAT_AI === '1';
+
+export async function askFrog(body: {
+  text: string;
+  today: string;
+  weekday: string;
+  lastReply?: string;
+  lastGoal?: string;
+}): Promise<FrogAnswer | null> {
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), 14000);
+  try {
+    const response = await fetch('/api/chat/interpret', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: control.signal,
+    });
+    const data = await response.json();
+    return response.ok && data?.ok ? (data as FrogAnswer) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function editGoal(batchId: string, before: Goal, after: Goal) {

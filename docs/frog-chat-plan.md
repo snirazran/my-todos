@@ -2,7 +2,7 @@
 
 **Decision** — Build the conversation into the actual Today **+** flow. A person who types `Buy milk` and presses Send is finished. Someone who types `I want to read more` gets a small, editable suggestion.
 
-**Status** — Signed-in Today Quick Add now uses the chat sheet in the app source. Options offers chat examples and local history controls. History is device-local per account. The frog interprets messages locally. Paid AI, a shared spending gate, and cross-device chat history remain future work.
+**Status** — Signed-in Today Quick Add now uses the chat sheet in the app source. Options offers chat examples and local history controls. History is device-local per account. The frog interprets messages locally. A list sent in one message saves at once, and the frog asks a question only when a reminder's hour is ambiguous. Chat also saves "every N days/weeks/months" repeats, asks "Which one?" when a change could apply to several goals, shows a live date preview above the input, and closes on a downward drag. The shared spending gate (section D) is in the source and the tag-suggestion and weekly-insight routes go through it; it has not been deployed or checked against the billing account. Chat's AI fallback is in the source but switched off (`NEXT_PUBLIC_CHAT_AI`). Classic Quick Add no longer asks for paid tag suggestions while typing. In chat, "weekend" and "weekdays" follow the device's region (Friday and Saturday in Israel and for Hebrew text). Deleting or completing from chat and cross-device chat history remain future work.
 
 **Release check** — Verify that adding a real, dated task from chat saves once, survives refresh, and can be undone. Keep paid AI off for chat during this step.
 

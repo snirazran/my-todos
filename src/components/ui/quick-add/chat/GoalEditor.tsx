@@ -27,7 +27,14 @@ import { TimeDial, timeDraftFrom } from '../NotifyView';
 import { useCalendarMonth } from '../useCalendarMonth';
 import { pad, parseYmdLocal, ymdLocal, type RepeatMode } from '../utils';
 import type { SavedTag } from '../types';
-import { daily, weekdays, type Goal } from './conversation';
+import {
+  daily,
+  deviceWeekend,
+  repeatText,
+  weekdays,
+  workdays,
+  type Goal,
+} from './conversation';
 import { reduceMotion } from './useChatSheet';
 import s from './chat.module.css';
 
@@ -67,11 +74,11 @@ function repeatMode(days: number[]): RepeatMode {
 }
 
 function repeatLabel(days: number[]) {
-  const mode = repeatMode(days);
-  if (mode === 'none') return 'Never';
-  if (mode === 'daily') return 'Every day';
-  if (mode === 'weekdays') return 'Weekdays';
-  if (mode === 'weekend') return 'Weekends';
+  if (!days.length) return 'Never';
+  if (days.length === 7) return 'Every day';
+  const weekend = deviceWeekend();
+  if (sameDays(days, workdays(weekend))) return 'Weekdays';
+  if (sameDays(days, weekend)) return 'Weekends';
   return days.map((d) => weekdays[d].slice(0, 3)).join(' · ');
 }
 
@@ -238,8 +245,8 @@ export function GoalEditor({
   const shown = useRef<EditorView | undefined>(undefined);
   const usable = tags.filter((tag) => !tag.disabled);
   const tag = usable.find((item) => item.id === draft.tagId);
-  const repeats = draft.days.length > 0;
-  const mode = repeatMode(draft.days);
+  const repeats = draft.days.length > 0 || !!draft.every;
+  const mode = draft.every ? 'custom' : repeatMode(draft.days);
   const dateTitle = repeats ? 'Starts' : 'Date';
 
   function go(next: EditorView) {
@@ -312,6 +319,8 @@ export function GoalEditor({
           next.time !== goal.time ||
           !!next.reminder !== !!goal.reminder ||
           next.tagId !== goal.tagId ||
+          next.every?.freq !== goal.every?.freq ||
+          next.every?.interval !== goal.every?.interval ||
           !sameDays(next.days, goal.days);
         if (changed) save(next);
         else close();
@@ -367,7 +376,7 @@ export function GoalEditor({
                   <RepeatIcon className="h-[18px] w-[18px]" strokeWidth={2.5} />
                 }
                 label="Repeat"
-                value={repeatLabel(draft.days)}
+                value={draft.every ? repeatText(draft) : repeatLabel(draft.days)}
                 set={repeats}
                 onClick={() => open('repeat')}
               />
@@ -440,23 +449,30 @@ export function GoalEditor({
               setRepeatMode={(next) =>
                 setDraft({
                   ...draft,
+                  every: undefined,
                   days:
                     next === 'daily'
                       ? daily
                       : next === 'weekdays'
-                        ? WORKDAYS
+                        ? workdays(deviceWeekend())
                         : next === 'weekend'
-                          ? WEEKEND
+                          ? deviceWeekend().slice().sort((a, b) => a - b)
                           : [],
                 })
               }
               customRule={
-                mode === 'custom'
-                  ? { freq: 'weekly', interval: 1, byWeekday: draft.days }
-                  : null
+                draft.every
+                  ? { ...draft.every, byWeekday: draft.days }
+                  : mode === 'custom'
+                    ? { freq: 'weekly', interval: 1, byWeekday: draft.days }
+                    : null
               }
               onCustomRule={(rule) =>
-                setDraft({ ...draft, days: rule.byWeekday ?? [] })
+                setDraft({
+                  ...draft,
+                  every: undefined,
+                  days: rule.byWeekday ?? [],
+                })
               }
               anchorDow={-1}
               weekOrder={weekOrder}

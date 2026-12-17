@@ -22,6 +22,7 @@ function show(turn: Turn, kind: string) {
         g.date.slice(5) +
         (g.time ? ' ' + g.time : '') +
         (g.days.length ? ' ' + g.days.map((d) => short[d]).join('') : '') +
+        (g.every ? ' every' + g.every.interval + g.every.freq[0] : '') +
         (g.reminder ? ' bell' : '') +
         '}',
     )
@@ -29,7 +30,7 @@ function show(turn: Turn, kind: string) {
   return (kind + ' ' + goals).trim();
 }
 
-function run(messages: string[]) {
+function run(messages: string[], weekend?: number[], at = now) {
   let history: Turn[] = [];
   let result = '';
   messages.forEach((message) => {
@@ -39,7 +40,11 @@ function run(messages: string[]) {
       result = 'UNDO';
       return;
     }
-    const next = respond(history, message, undefined, { now, tasks });
+    const next = respond(history, message, undefined, {
+      now: at,
+      tasks,
+      weekend,
+    });
     const turn = next[next.length - 1];
     const accepted = next.length === history.length && !!top?.proposal;
     const kind = accepted
@@ -118,8 +123,25 @@ const cases: [string[], string][] = [
   [['meditate weekdays at 7am'], 'ADD {meditate | 12-16 07:00 MoTuWeThFr}'],
   [['clean on weekends'], 'ADD {clean | 12-16 SuSa}'],
   [['run twice a week'], 'OFFER {run | 12-16 TuFr}'],
-  [['water plants every 3 days'], 'OFFER {Water plants every 3 days | 12-16}'],
-  [['pay rent every month'], 'OFFER {Pay rent every month | 12-16}'],
+  [['water plants every 3 days'], 'ADD {water plants | 12-16 every3d}'],
+  [['pay rent every month'], 'ADD {pay rent | 12-16 every1m}'],
+  [['pay rent on the 1st every month'], 'ADD {pay rent | 01-01 every1m}'],
+  [['gym every other monday'], 'ADD {gym | 12-21 Mo every2w}'],
+  [['clean the car every 2 weeks'], 'ADD {clean the car | 12-16 every2w}'],
+  [['call grandma biweekly'], 'ADD {call grandma | 12-16 every2w}'],
+  [['yoga every other week on mon and thu at 7pm'], 'ADD {yoga | 12-16 19:00 MoTh every2w}'],
+  [['write monthly report'], 'ADD {write monthly report | 12-16}'],
+  [['review budget quarterly'], 'ADD {review budget | 12-16 every3m}'],
+  [['renew passport every year'], 'OFFER {Renew passport every year | 12-16}'],
+  [['לנקות את הבית כל שבועיים'], 'ADD {לנקות את הבית | 12-16 every2w}'],
+  [['remind me to water plants every 3 days at 9am'], 'ADD {Water plants | 12-16 09:00 every3d bell}'],
+  [['water plants every 3 days', 'tomorrow'], 'UPDATE {water plants | 12-17 every3d}'],
+  [['water plants every 3 days', 'make it daily'], 'UPDATE {water plants | 12-16 SuMoTuWeThFrSa}'],
+  [['Buy milk', 'every 2 days'], 'UPDATE {Buy milk | 12-16 every2d}'],
+  [['buy milk\ncall mom', 'move it to friday'], 'ASK'],
+  [['buy milk\ncall mom', 'move it to friday', 'call mom'], 'UPDATE {call mom | 12-18}'],
+  [['buy milk\ncall mom', 'move it to friday', 'the first one'], 'UPDATE {buy milk | 12-18}'],
+  [['buy milk\ncall mom', 'move it to friday', 'never mind'], 'SAY'],
 
   [['I need to buy milk'], 'ADD {Buy milk | 12-16}'],
   [['I have to call the bank tomorrow'], 'ADD {Call the bank | 12-17}'],
@@ -276,7 +298,7 @@ const cases: [string[], string][] = [
   [['לקרוא פרק שני'], 'ADD {לקרוא פרק שני | 12-16}'],
   [['ארוחת שישי אצל ההורים'], 'ADD {ארוחת שישי אצל ההורים | 12-16}'],
   [['לקנות חלב, להתקשר לאמא, לשלוח דוח'], 'ADD {לקנות חלב | 12-16} {להתקשר לאמא | 12-16} {לשלוח דוח | 12-16}'],
-  [['ריצה פעמיים בשבוע'], 'OFFER {ריצה | 12-16 TuFr}'],
+  [['ריצה פעמיים בשבוע'], 'OFFER {ריצה | 12-16 MoTh}'],
   [['אין לי כוח היום'], 'OFFER {Take three slow breaths | 12-16}'],
   [['סבבה'], 'SAY'],
   [['מה אתה יכול לעשות'], 'SAY'],
@@ -311,18 +333,35 @@ const cases: [string[], string][] = [
   [['לקנות חלב', 'וגם ביצים'], 'UPDATE {לקנות חלב וביצים | 12-16}'],
 ];
 
+const friSat = [5, 6];
+const sunday = new Date(2026, 11, 20, 10, 0);
+const weekendCases: [string[], string, number[] | undefined, Date][] = [
+  [['clean on weekends'], 'ADD {clean | 12-16 FrSa}', friSat, now],
+  [['gym on weekdays'], 'ADD {gym | 12-16 SuMoTuWeTh}', friSat, now],
+  [['gym on weekdays'], 'ADD {gym | 12-16 MoTuWeThFr}', undefined, now],
+  [['this weekend clean the garage'], 'ADD {clean the garage | 12-18}', friSat, now],
+  [['next weekend clean the garage'], 'ADD {clean the garage | 12-25}', friSat, now],
+  [['run twice a week', 'yes'], 'ADD {run | 12-16 MoTh}', friSat, now],
+  [['לנקות בסופ״ש'], 'ADD {לנקות | 12-18}', undefined, now],
+  [['this weekend clean the garage'], 'ADD {clean the garage | 12-20}', undefined, sunday],
+  [['this weekend clean the garage'], 'ADD {clean the garage | 12-25}', friSat, sunday],
+];
+
 let failed = 0;
-cases.forEach(([messages, expected]) => {
-  const actual = run(messages);
+const report = (messages: string[], expected: string, actual: string) => {
   if (actual === expected) return;
   failed += 1;
   console.log('FAIL ' + JSON.stringify(messages));
   console.log('  expected ' + expected);
   console.log('  actual   ' + actual);
-});
+};
+cases.forEach(([messages, expected]) => report(messages, expected, run(messages)));
+weekendCases.forEach(([messages, expected, weekend, at]) =>
+  report(messages, expected, run(messages, weekend, at)),
+);
 console.log(
   failed
-    ? failed + ' of ' + cases.length + ' chat replies failed'
-    : 'All ' + cases.length + ' chat replies passed',
+    ? failed + ' of ' + (cases.length + weekendCases.length) + ' chat replies failed'
+    : 'All ' + (cases.length + weekendCases.length) + ' chat replies passed',
 );
 if (failed) process.exit(1);

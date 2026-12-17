@@ -29,6 +29,90 @@ export function useChatSheet(
   const dragged = useRef(false);
   const from = useRef<number | null>(null);
   const closing = useRef(false);
+  const pull = useRef<(down: boolean) => void>(() => {});
+  pull.current = (down) => {
+    if (!down) return;
+    if (full) resize();
+    else close();
+  };
+
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!open || !el) return;
+    let startX = 0;
+    let startY = 0;
+    let time = 0;
+    let offset = 0;
+    let active = false;
+    let skip = false;
+    const start = (e: TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      skip =
+        e.touches.length !== 1 ||
+        !!gesture.current ||
+        !!target?.closest('[data-sheet-handle]');
+      active = false;
+      offset = 0;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      time = e.timeStamp;
+    };
+    const move = (e: TouchEvent) => {
+      if (skip || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!active) {
+        if (dy <= 6 || !e.cancelable) return;
+        if (Math.abs(dx) > dy) {
+          skip = true;
+          return;
+        }
+        let node = e.target as HTMLElement | null;
+        while (node && node !== el) {
+          if (node.scrollTop > 0) return;
+          node = node.parentElement;
+        }
+        active = true;
+        startY = e.touches[0].clientY - 6;
+        time = e.timeStamp;
+      }
+      e.preventDefault();
+      offset = Math.max(0, e.touches[0].clientY - startY);
+      if (!reduceMotion()) el.style.transform = 'translateY(' + offset + 'px)';
+    };
+    const end = (e: TouchEvent) => {
+      if (!active) return;
+      active = false;
+      const speed = offset / Math.max(1, e.timeStamp - time);
+      const down =
+        e.type === 'touchend' && (offset > 90 || (offset > 24 && speed > 0.5));
+      if (down) {
+        pull.current(true);
+        return;
+      }
+      el.style.transform = '';
+      if (offset)
+        animate(
+          el,
+          [
+            { transform: 'translateY(' + offset + 'px)' },
+            { transform: 'translateY(0)' },
+          ],
+          180,
+        );
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+      el.style.transform = '';
+    };
+  }, [open]);
 
   useLayoutEffect(() => {
     const modal = dialog.current;
@@ -89,6 +173,7 @@ export function useChatSheet(
     const rect = modal.getBoundingClientRect();
     modal.style.setProperty('--exit-top', rect.top + 'px');
     modal.style.setProperty('--exit-height', rect.height + 'px');
+    modal.style.setProperty('--exit-pad', getComputedStyle(modal).paddingBottom);
     modal.dataset.closing = 'true';
     panel.getAnimations().forEach((a) => a.cancel());
     modal.getAnimations().forEach((a) => a.cancel());

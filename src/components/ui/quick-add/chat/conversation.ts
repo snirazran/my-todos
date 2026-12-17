@@ -14,13 +14,16 @@ import {
 import {
   daily,
   parseWhen,
+  deviceWeekend,
   suggestedDays,
   weekdays,
+  workdays,
+  type Every,
   type Half,
   type When,
 } from './when';
 
-export { daily, weekdays };
+export { daily, deviceWeekend, weekdays, workdays };
 
 export type Goal = {
   id?: string;
@@ -31,6 +34,7 @@ export type Goal = {
   date: string;
   time: string;
   days: number[];
+  every?: Every;
   tag: string;
   emoji: string;
   done: boolean;
@@ -45,18 +49,32 @@ export type Turn = {
   proposal?: boolean;
   clarification?: string;
   needs?: 'half' | 'time' | 'title';
-  askingAbout?: 'workout' | 'step' | 'reminder';
+  askingAbout?: 'workout' | 'step' | 'reminder' | 'which';
   updated?: boolean;
   previous?: Goal;
   choices?: string[];
   topic?: IdeaCategoryId;
   offered?: string[];
+  unsure?: boolean;
+};
+
+export type FrogAnswer = {
+  action: 'add' | 'suggest' | 'reply';
+  reply: string;
+  goals: {
+    title: string;
+    date: string;
+    time: string;
+    days: number[];
+    reminder: boolean;
+  }[];
 };
 
 export type ChatFacts = {
   tasks?: { text: string; completed: boolean }[];
   now?: Date;
   literal?: boolean;
+  weekend?: number[];
 };
 
 const tags: Record<string, [string, string]> = {
@@ -465,6 +483,58 @@ function namedDays(when: When, goal: Goal) {
       : [];
 }
 
+const sameEvery = (a?: Every, b?: Every) =>
+  (a?.freq ?? '') + (a?.interval ?? '') === (b?.freq ?? '') + (b?.interval ?? '');
+
+function reschedule(goal: Goal, when: When, days: number[]): Goal {
+  const every =
+    when.every ??
+    (goal.every &&
+    (goal.every.freq === 'weekly'
+      ? days.length > 0 && days.length < 7
+      : days.join() === goal.days.join())
+      ? goal.every
+      : undefined);
+  const kept = every && every.freq !== 'weekly' ? [] : days;
+  return {
+    ...goal,
+    days: kept,
+    every,
+    date: (!kept.length && when.date) || goal.date,
+    time: when.time ?? goal.time,
+  };
+}
+
+export function repeatText(goal: Pick<Goal, 'days' | 'every'>) {
+  const names = goal.days.map((d) => weekdays[d].slice(0, 3)).join(' · ');
+  const every = goal.every;
+  if (!every) return goal.days.length === 7 ? 'Daily' : names;
+  const n = every.interval;
+  if (every.freq === 'daily') return n === 1 ? 'Daily' : 'Every ' + n + ' days';
+  if (every.freq === 'monthly') return n === 1 ? 'Monthly' : 'Every ' + n + ' months';
+  return (n === 1 ? 'Weekly' : 'Every ' + n + ' weeks') + (names ? ' · ' + names : '');
+}
+
+export function preview(
+  text: string,
+  date?: string,
+  weekend?: number[],
+  now = new Date(),
+) {
+  const value = text.trim();
+  if (!value || value.length > 200 || /\n/.test(value)) return null;
+  const info = unwrap(value);
+  const when = parseWhen(info.text, { now, base: date, weekend });
+  if (when.unsupported || !(when.date || when.time || when.days.length || when.every))
+    return null;
+  return {
+    date: when.date,
+    time: when.time,
+    repeat: when.days.length || when.every ? repeatText(when) : '',
+    reminder: info.reminder && !!when.time,
+  };
+}
+
 function listDays(days: number[]) {
   const names = days.map((d) => weekdays[d]);
   return names.length > 1
@@ -521,10 +591,48 @@ export function wantsUndo(text: string): 'undo' | 'soft' | null {
   return softUndo.test(value) ? 'soft' : null;
 }
 
+export function adopt(
+  history: Turn[],
+  text: string,
+  answer: FrogAnswer,
+  date?: string,
+): Turn[] {
+  const today = ymdLocal(new Date());
+  const goals = answer.goals.map((item): Goal => {
+    const [tag, emoji] = classify(item.title);
+    return {
+      title: item.title,
+      date: item.date || date || today,
+      time: item.time,
+      days: item.days,
+      reminder: item.reminder && !!item.time,
+      tag,
+      emoji,
+      done: false,
+    };
+  });
+  const turn: Turn = { at: Date.now(), text, goals: [] };
+  if (answer.action === 'reply' || !goals.length)
+    return [...history, { ...turn, reply: answer.reply }];
+  if (answer.action === 'suggest')
+    return [
+      ...history,
+      {
+        ...turn,
+        proposal: true,
+        goals: goals.slice(0, 1),
+        reply: answer.reply || 'How about this?',
+        choices: ['Another idea'],
+      },
+    ];
+  return [...history, { ...turn, goals }];
+}
+
 export function sourceIndex(history: Turn[], id?: string) {
   if (!id) return -1;
   for (let i = history.length - 1; i >= 0; i -= 1)
-    if (history[i].goals.length === 1 && history[i].goals[0].id === id) return i;
+    if (!history[i].proposal && history[i].goals.some((goal) => goal.id === id))
+      return i;
   return -1;
 }
 
@@ -559,13 +667,14 @@ export function respond(
       reminder,
       time: when.time ?? '',
       days: when.days,
+      every: when.every,
       tag,
       emoji: icon,
       done: false,
     };
   };
   const read = (value: string, half?: Half) =>
-    parseWhen(value, { now, base: date, half });
+    parseWhen(value, { now, base: date, half, weekend: facts.weekend });
   const propose = (goals: Goal[], reply: string, extra?: Partial<Turn>) => [
     ...history,
     { ...turn, ...extra, proposal: true, goals, reply },
@@ -644,7 +753,7 @@ export function respond(
       );
     const walk = /\b(?:move more|walking|walk)\b|לזוז|הליכ/i.test(activity);
     const general = workout.test(activity) && !wantsRun && !strength && !walk;
-    const scheduled = when.days.length > 0 || !!when.times;
+    const scheduled = when.days.length > 0 || !!when.times || !!when.every;
     const oneOff = !!when.date && !when.days.length;
     const routine = (fallback: number[]) =>
       when.days.length
@@ -652,13 +761,14 @@ export function respond(
         : oneOff
           ? []
           : when.times
-            ? suggestedDays(when.times)
+            ? suggestedDays(when.times, when.weekend)
             : fallback;
     const finish = (title: string, days: number[], reply: string, extra?: Partial<Turn>) =>
       propose(
         [
           {
-            ...ideaGoal(title, days),
+            ...ideaGoal(title, when.every && when.every.freq !== 'weekly' ? [] : days),
+            every: when.every,
             date: when.date ?? date ?? today,
             time: when.time ?? '',
           },
@@ -740,6 +850,7 @@ export function respond(
       );
     return say('Good goal. What’s one small step you could take today?', {
       askingAbout: 'step',
+      unsure: true,
     });
   };
 
@@ -779,7 +890,7 @@ export function respond(
         choices: ['Morning', 'Evening'],
       });
     if (when.times && !when.days.length) {
-      const days = suggestedDays(when.times);
+      const days = suggestedDays(when.times, when.weekend);
       return propose(
         [{ ...goal, days }],
         'Do ' + listDays(days) + ' work?',
@@ -792,7 +903,7 @@ export function respond(
       (pronounStart.test(info.text) ||
         (wordCount(info.text) > 14 && !verbLed(info.text)))
     )
-      return propose([goal], 'Want this on your list?');
+      return propose([goal], 'Want this on your list?', { unsure: true });
     turn.goals = [goal];
     const label = flip(when);
     if (label) turn.choices = [label];
@@ -950,7 +1061,7 @@ export function respond(
       return say('Nice work. Tick it off on your board.');
 
     if (info.asked && !info.reminder && /\?\s*$/.test(value) && !verbLed(info.text))
-      return say(unknownLine);
+      return say(unknownLine, { unsure: true });
     if (info.text && !info.reminder && !split) {
       const when = read(info.text);
       const oneOff = (!!when.date || !!when.time) && !when.days.length && !when.times;
@@ -959,6 +1070,7 @@ export function respond(
         info.kind === 'want'
           ? !oneOff &&
             !when.days.length &&
+            !when.every &&
             !(oneOffVerb.test(info.text) && !marked)
           : info.kind
             ? marked && !oneOff && !when.days.length
@@ -993,9 +1105,11 @@ export function respond(
       const bare = value.replace(/\?+\s*$/, '').trim();
       if (/\?\s*$/.test(value) && verbLed(bare) && wordCount(bare) <= 8) {
         const when = read(bare);
-        return propose([build(when.rest || bare, bare, when)], 'Want this on your list?');
+        return propose([build(when.rest || bare, bare, when)], 'Want this on your list?', {
+          unsure: true,
+        });
       }
-      return say(unknownLine);
+      return say(unknownLine, { unsure: true });
     }
     return single(value, info.changed ? info : { ...info, text: cleanBulkTaskLine(info.text) });
   };
@@ -1117,16 +1231,11 @@ export function respond(
                 )
               : named
             : when.times
-              ? suggestedDays(when.times)
+              ? suggestedDays(when.times, when.weekend)
               : when.date
                 ? []
                 : goal.days;
-          const revised = {
-            ...goal,
-            days,
-            date: (!days.length && when.date) || goal.date,
-            time: when.time ?? goal.time,
-          };
+          const revised = reschedule(goal, when, days);
           const label = flip(when);
           return replace([revised], 'How does this look?', {
             choices: label ? [label] : last.choices,
@@ -1140,12 +1249,9 @@ export function respond(
       const when = read(body);
       if (when.found && !when.unsupported && !when.rest.replace(/\b(?:to|on|for|at)\b|[,\s]/gi, ''))
         return replace(
-          last.goals.map((goal) => ({
-            ...goal,
-            days: when.days.length ? when.days : goal.days,
-            date: (!when.days.length && when.date) || goal.date,
-            time: when.time ?? goal.time,
-          })),
+          last.goals.map((goal) =>
+            reschedule(goal, when, when.days.length ? when.days : goal.days),
+          ),
           'How do these look?',
         );
     }
@@ -1185,6 +1291,50 @@ export function respond(
     }
   }
 
+  if (recent && last?.askingAbout === 'which' && last.clarification) {
+    const batch = history
+      .filter((item) => item.goals.length > 1 && !item.proposal && !!item.batchId)
+      .pop();
+    if (batch) {
+      const key = normalizeIdeaText(text);
+      const place = /^(?:the )?(first|second|third|fourth|last)(?: one)?$/.exec(lower);
+      const exact = batch.goals.filter((goal) => normalizeIdeaText(goal.title) === key);
+      const loose = batch.goals.filter(
+        (goal) => key.length > 2 && normalizeIdeaText(goal.title).indexOf(key) >= 0,
+      );
+      const spot = place
+        ? place[1] === 'last'
+          ? batch.goals.length - 1
+          : ['first', 'second', 'third', 'fourth'].indexOf(place[1])
+        : -1;
+      const goal =
+        exact.length === 1
+          ? exact[0]
+          : loose.length === 1
+            ? loose[0]
+            : batch.goals[spot];
+      if (goal?.id) {
+        const when = read(last.clarification);
+        const named = namedDays(when, goal);
+        const days = named.length
+          ? named
+          : when.times
+            ? suggestedDays(when.times, when.weekend)
+            : goal.days;
+        return [
+          ...history,
+          {
+            ...turn,
+            updated: true,
+            batchId: batch.batchId,
+            previous: goal,
+            goals: [reschedule(goal, when, days)],
+          },
+        ];
+      }
+      if (no.test(lower) || softUndo.test(lower)) return say('No problem. Left as is.');
+    }
+  }
   if (
     recent &&
     last?.askingAbout &&
@@ -1324,7 +1474,14 @@ export function respond(
         });
       if (scheduleOnly) {
         const named = namedDays(when, goal);
-        if (goal.days.length && !named.length && !when.times && when.date && !when.time)
+        if (
+          goal.days.length &&
+          !named.length &&
+          !when.times &&
+          !when.every &&
+          when.date &&
+          !when.time
+        )
           return say('This one repeats. Tap its card to pick which days change.');
         const days = named.length
           ? also
@@ -1333,16 +1490,14 @@ export function respond(
               )
             : named
           : when.times
-            ? suggestedDays(when.times)
+            ? suggestedDays(when.times, when.weekend)
             : goal.days;
         const revised = {
-          ...goal,
-          days,
-          date: (!days.length && when.date) || goal.date,
-          time: when.time ?? goal.time,
+          ...reschedule(goal, when, days),
           reminder: goal.reminder || (last?.askingAbout === 'reminder' && !!when.time),
         };
         if (
+          sameEvery(revised.every, goal.every) &&
           revised.date === goal.date &&
           revised.time === goal.time &&
           revised.days.join() === goal.days.join() &&
@@ -1391,6 +1546,22 @@ export function respond(
       const lastSaved = history.filter((item) => item.goals.length && !item.proposal).pop();
       const list = !!lastSaved && lastSaved.goals.length > 1 && lastSaved === last;
       if (scheduleOnly && (command || prefixed || list)) {
+        const batch = lastSaved && lastSaved.goals.length > 1 ? lastSaved : undefined;
+        const titles = batch ? batch.goals.map((goal) => goal.title) : [];
+        const keys = titles.map(normalizeIdeaText);
+        if (
+          batch?.batchId &&
+          !/\b(?:all|both|everything|them)\b/i.test(body) &&
+          turn.at - batch.at < 30 * 60 * 1000 &&
+          titles.length <= 4 &&
+          batch.goals.every((goal) => !!goal.id && goal.title.length <= 28) &&
+          keys.every((key, i) => keys.indexOf(key) === i)
+        )
+          return say('Which one?', {
+            askingAbout: 'which',
+            clarification: core,
+            choices: titles,
+          });
         return say(
           list || (lastSaved && lastSaved.goals.length > 1)
             ? 'Tap the one you want to change.'

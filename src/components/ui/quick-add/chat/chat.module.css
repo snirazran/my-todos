@@ -6,7 +6,7 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--kb, 0px);
   border: 0;
   background: transparent;
   overflow: hidden;
@@ -452,7 +452,22 @@
 .root[data-closing] {
   height: var(--exit-height) !important;
   top: var(--exit-top) !important;
+  padding-bottom: var(--exit-pad) !important;
   pointer-events: none;
+}
+.root::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 550px);
+  height: var(--kb, 0px);
+  translate: -50% 0;
+  background: var(--pond-surface-bottom);
+  pointer-events: none;
+}
+.root[data-closing]::after {
+  height: var(--exit-pad, 0px);
 }
 .log {
   scroll-behavior: auto;
@@ -603,6 +618,22 @@
   color: var(--quiet);
   text-align: right;
   padding: 2px 8px;
+}
+.peek {
+  flex-shrink: 0;
+  padding: 0 16px 8px;
+  color: var(--pond-eyebrow);
+  font-weight: 700;
+}
+.root .starters {
+  display: none;
+  justify-content: center;
+  margin: 14px 0 0;
+}
+@container (min-height: 600px) {
+  .root .starters {
+    display: flex;
+  }
 }
 @container (max-height:490px) {
   .sheet > header {

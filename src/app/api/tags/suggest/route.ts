@@ -4,6 +4,7 @@ import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import QuestCategoryModel from '@/lib/models/QuestCategory';
+import { byteLength, paidCall } from '@/lib/aiBudget';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,19 +97,28 @@ export async function POST(req: NextRequest) {
 
     const list = areas.map((a, i) => `${i + 1}. ${a.name}`).join('\n');
 
-    const anthropic = new Anthropic();
-    const response = await anthropic.messages.create({
-      model: 'claude-haiku-4-5',
-      max_tokens: 8,
-      system:
-        'You classify a to-do task into a life focus area. Reply with only the number of the single best matching focus area, or 0 if the task does not clearly belong to any of them. The task must genuinely be an activity of that area — when unsure, reply 0. Never explain.',
-      messages: [
-        {
-          role: 'user',
-          content: `Task: "${text}"\n\nFocus areas:\n${list}`,
-        },
-      ],
-    });
+    const system =
+        'You classify a to-do task into a life focus area. Reply with only the number of the single best matching focus area, or 0 if the task does not clearly belong to any of them. The task must genuinely be an activity of that area — when unsure, reply 0. Never explain.';
+    const content = `Task: "${text}"\n\nFocus areas:\n${list}`;
+    const result = await paidCall(
+      {
+        userId,
+        feature: 'tags',
+        model: 'claude-haiku-4-5',
+        inputBytes: byteLength(system, content),
+        maxOutputTokens: 8,
+        dailyLimit: 80,
+      },
+      () =>
+        new Anthropic({ maxRetries: 0 }).messages.create({
+          model: 'claude-haiku-4-5',
+          max_tokens: 8,
+          system,
+          messages: [{ role: 'user', content }],
+        }),
+    );
+    if (!result.ok) return NextResponse.json({ tagIds: [] });
+    const response = result.value;
 
     const block = response.content[0];
     const raw = block?.type === 'text' ? block.text : '';

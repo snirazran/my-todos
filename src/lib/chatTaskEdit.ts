@@ -2,12 +2,19 @@ import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import TaskModel from '@/lib/models/Task';
 import UserModel from '@/lib/models/User';
+import { normalizeRepeatRule } from '@/lib/taskOccurrence';
 
 const state = z.object({
   title: z.string().trim().min(1).max(100),
   date: z.iso.date(),
   time: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
   days: z.array(z.number().int().min(0).max(6)).max(7),
+  every: z
+    .object({
+      freq: z.enum(['daily', 'weekly', 'monthly']),
+      interval: z.number().int().min(1).max(100),
+    })
+    .optional(),
   tagId: z.string().max(128).optional(),
   reminder: z.boolean().optional(),
 });
@@ -55,37 +62,61 @@ export async function editChatTask(userId: string, input: unknown) {
     endTime: null,
     reminder: before.reminder ? 'at_time' : null,
     tags: before.tagId ? [before.tagId] : [],
-    ...(before.days.length
+    ...(before.every
       ? {
           type: 'weekly',
           repeatMode: 'custom',
           repeatStartDate: before.date,
-          'repeatRule.freq': 'weekly',
-          'repeatRule.interval': 1,
-          'repeatRule.byWeekday': before.days,
+          'repeatRule.freq': before.every.freq,
+          'repeatRule.interval': before.every.interval,
+          ...(before.every.freq === 'weekly' && before.days.length
+            ? { 'repeatRule.byWeekday': before.days }
+            : {}),
         }
-      : { type: 'regular', date: before.date }),
+      : before.days.length
+        ? {
+            type: 'weekly',
+            repeatMode: 'custom',
+            repeatStartDate: before.date,
+            'repeatRule.freq': 'weekly',
+            'repeatRule.interval': 1,
+            'repeatRule.byWeekday': before.days,
+          }
+        : { type: 'regular', date: before.date }),
   };
   const days = Array.from(new Set(after.days)).sort();
+  const rule = after.every
+    ? normalizeRepeatRule(
+        {
+          ...after.every,
+          ...(after.every.freq === 'weekly' && days.length ? { byWeekday: days } : {}),
+        },
+        after.date,
+      )
+    : days.length
+      ? { freq: 'weekly' as const, interval: 1, byWeekday: days }
+      : null;
+  if (after.every && !rule)
+    return NextResponse.json({ error: 'Invalid goal' }, { status: 400 });
   const updated = await TaskModel.updateOne(filter, {
     $set: {
       text: after.title,
       tags: after.tagId ? [after.tagId] : [],
       ...(after.time ? { startTime: after.time } : {}),
       ...(after.reminder ? { reminder: 'at_time' } : {}),
-      ...(days.length
+      ...(rule
         ? {
             type: 'weekly',
             repeatMode: 'custom',
             repeatStartDate: after.date,
-            repeatRule: { freq: 'weekly', interval: 1, byWeekday: days },
+            repeatRule: rule,
           }
         : { type: 'regular', date: after.date }),
     },
     $unset: {
       ...(!after.time ? { startTime: 1 } : {}),
       ...(!after.reminder ? { reminder: 1 } : {}),
-      ...(days.length
+      ...(rule
         ? { date: 1, dayOfWeek: 1 }
         : { repeatMode: 1, repeatRule: 1, repeatStartDate: 1 }),
     },

@@ -1131,68 +1131,7 @@ function ClassicQuickAddSheet({
     tags,
   ]);
 
-  // AI fallback: when keyword matching misses, ask the server (Haiku) to pick
-  // among the same focus-connected tags. Cached per text, debounced, aborted
-  // on change so a fast typist never fans out requests.
-  const [aiSuggestion, setAiSuggestion] = useState<{
-    key: string;
-    tagIds: string[];
-  } | null>(null);
-  const aiCacheRef = useRef<Map<string, string[]>>(new Map());
-
-  useEffect(() => {
-    if (!open || !hasTaskText || questTagSuggestions.length > 0) return;
-    if (suggestionEntries.length === 0) return;
-    if (pickedIdea && text === pickedIdea.text) return;
-    const key = text.trim().toLowerCase();
-    if (key.length < 4) return;
-    const cache = aiCacheRef.current;
-    const cached = cache.get(key);
-    if (cached) {
-      setAiSuggestion({ key, tagIds: cached });
-      return;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await fetch('/api/tags/suggest', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: key }),
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        const tagIds = Array.isArray(data?.tagIds)
-          ? data.tagIds.filter((id: unknown) => typeof id === 'string')
-          : [];
-        if (cache.size > 200) cache.clear();
-        cache.set(key, tagIds);
-        setAiSuggestion({ key, tagIds });
-      } catch {
-        // Aborted or offline — keyword matching already had its chance.
-      }
-    }, 900);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, hasTaskText, text, questTagSuggestions, suggestionEntries]);
-
-  const aiTagSuggestions = useMemo(() => {
-    if (!aiSuggestion || aiSuggestion.tagIds.length === 0) return [];
-    if (aiSuggestion.key !== text.trim().toLowerCase()) return [];
-    return aiSuggestion.tagIds
-      .map((id) => tagManager.savedTags.find((t) => t.id === id))
-      .filter(
-        (t): t is NonNullable<typeof t> =>
-          !!t && !t.disabled && !tags.includes(t.id),
-      )
-      .slice(0, 3);
-  }, [aiSuggestion, text, tagManager.savedTags, tags]);
-
-  const resolvedTagSuggestions =
-    questTagSuggestions.length > 0 ? questTagSuggestions : aiTagSuggestions;
+  const resolvedTagSuggestions = questTagSuggestions;
   const ideaTextActive = !!pickedIdea && text === pickedIdea.text;
   const showQuestTagSuggestion =
     !ideaTextActive &&

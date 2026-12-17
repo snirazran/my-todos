@@ -12,8 +12,10 @@ export const weekdays = [
 export const daily = [0, 1, 2, 3, 4, 5, 6];
 
 export type Half = 'am' | 'pm';
+export type Every = { freq: 'daily' | 'weekly' | 'monthly'; interval: number };
 export type When = {
   rest: string;
+  every?: Every;
   date?: string;
   time?: string;
   days: number[];
@@ -22,9 +24,35 @@ export type When = {
   hour?: number;
   minute?: number;
   weekday?: number;
+  weekend?: number[];
   unsupported?: string;
   found: boolean;
 };
+
+const SAT_SUN = [0, 6];
+const FRI_SAT = [5, 6];
+
+export function deviceWeekend() {
+  try {
+    if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Jerusalem')
+      return FRI_SAT;
+    const locale = new Intl.Locale(
+      typeof navigator !== 'undefined' ? navigator.language : 'en-US',
+    ) as Intl.Locale & {
+      getWeekInfo?: () => { weekend?: number[] };
+      weekInfo?: { weekend?: number[] };
+    };
+    const days =
+      (typeof locale.getWeekInfo === 'function'
+        ? locale.getWeekInfo().weekend
+        : locale.weekInfo?.weekend) ?? [];
+    if (days.indexOf(5) >= 0 && days.indexOf(7) < 0) return FRI_SAT;
+  } catch {}
+  return SAT_SUN;
+}
+
+export const workdays = (weekend: number[] = SAT_SUN) =>
+  daily.filter((day) => weekend.indexOf(day) < 0);
 
 const S = '(^|[\\s,(])';
 const E = '(?=$|[\\s,.;!?)])';
@@ -82,12 +110,14 @@ const pad = (n: number) => (n < 10 ? '0' : '') + n;
 const amount = (value: string) =>
   counts[value.toLowerCase()] ?? (parseInt(value, 10) || 0);
 
-export function suggestedDays(times: number) {
-  return (
+export function suggestedDays(times: number, weekend: number[] = SAT_SUN) {
+  const days =
     [[1], [2, 5], [1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]][
       Math.max(1, Math.min(6, times)) - 1
-    ] ?? daily
-  );
+    ] ?? daily;
+  return weekend.indexOf(5) < 0
+    ? days
+    : days.map((day) => (day + 6) % 7).sort((a, b) => a - b);
 }
 
 export function normalize(text: string) {
@@ -250,13 +280,16 @@ export function tidy(text: string) {
 
 export function parseWhen(
   input: string,
-  options: { now?: Date; base?: string; half?: Half } = {},
+  options: { now?: Date; base?: string; half?: Half; weekend?: number[] } = {},
 ): When {
   const now = options.now ?? new Date();
   const today = ymdLocal(now);
   const original = input.replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim();
   let w = normalize(input);
-  const out: When = { rest: original, days: [], found: false };
+  const weekend = /[\u0590-\u05FF]/.test(input)
+    ? FRI_SAT
+    : (options.weekend ?? SAT_SUN);
+  const out: When = { rest: original, days: [], weekend, found: false };
   const find = (source: string) => new RegExp(source, 'i').exec(w);
   const drop = (match: RegExpExecArray, replacement = ' ') => {
     w =
@@ -275,12 +308,49 @@ export function parseWhen(
 
   const odd = find(
     S +
-      '(every (?:other|second|third|\\d+) (?:hours?|days?|weeks?|months?|' +
+      '(every (other|second|third|\\d+) (hours?|days?|weeks?|months?|years?|' +
       token +
       ')|every (?:month|year|hour|quarter)|each (?:month|year)|monthly|yearly|annually|quarterly|bi-?weekly|fortnightly|כל חודש|כל שנה|כל יומיים|כל שבועיים)' +
       E,
   );
-  if (odd) return { ...out, found: true, unsupported: odd[2] };
+  if (odd) {
+    const phrase = odd[2].toLowerCase();
+    const step =
+      odd[3] === undefined
+        ? 1
+        : /^\d/.test(odd[3])
+          ? Number(odd[3])
+          : odd[3].toLowerCase() === 'third'
+            ? 3
+            : 2;
+    const unit = (odd[4] ?? '').toLowerCase();
+    const after = w.slice(odd.index + odd[0].length).trim();
+    const adjective =
+      /^(?:monthly|quarterly|bi-?weekly|fortnightly)$/.test(phrase) &&
+      !!after &&
+      !/^(?:on|at|by|from|starting|every|in|\d|@)/i.test(after);
+    let every: Every | undefined;
+    if (/^(?:כל יומיים)$/.test(phrase)) every = { freq: 'daily', interval: 2 };
+    else if (/^(?:כל שבועיים|bi-?weekly|fortnightly)$/.test(phrase))
+      every = { freq: 'weekly', interval: 2 };
+    else if (/^(?:כל חודש|monthly|every month|each month)$/.test(phrase))
+      every = { freq: 'monthly', interval: 1 };
+    else if (/^(?:quarterly|every quarter)$/.test(phrase))
+      every = { freq: 'monthly', interval: 3 };
+    else if (/^day/.test(unit)) every = { freq: 'daily', interval: Math.min(step, 100) };
+    else if (/^week/.test(unit)) every = { freq: 'weekly', interval: Math.min(step, 52) };
+    else if (/^month/.test(unit)) every = { freq: 'monthly', interval: Math.min(step, 12) };
+    else if (unit && !/^(?:hour|year)/.test(unit))
+      every = { freq: 'weekly', interval: Math.min(step, 52) };
+    if (adjective) every = undefined;
+    else if (!every || every.interval < 1)
+      return { ...out, found: true, unsupported: odd[2] };
+    else {
+      out.every = every.interval === 1 && every.freq === 'daily' ? undefined : every;
+      const named = unit && !/^(?:day|week|month)/.test(unit);
+      drop(odd, named ? 'on ' + unit : every.interval === 1 && every.freq === 'daily' ? 'daily' : ' ');
+    }
+  }
 
   const dayPart = find(
     S +
@@ -326,7 +396,7 @@ export function parseWhen(
         E,
     )
   ) {
-    out.days = [1, 2, 3, 4, 5];
+    out.days = workdays(weekend);
   } else if (
     cut(
       S +
@@ -334,7 +404,7 @@ export function parseWhen(
         E,
     )
   ) {
-    out.days = [0, 6];
+    out.days = weekend.slice();
   }
 
   let date: Date | undefined;
@@ -451,15 +521,17 @@ export function parseWhen(
           : new Date(now.getFullYear(), now.getMonth() + 1, now.getDate());
   }
   if (!date) {
-    const weekend = cut(
+    const named = cut(
       S +
         '(?:(?:by|until|before|for)\\s+)?(this|next|on the|over the|at the|during the) weekend' +
         E,
     );
-    if (weekend)
+    if (named)
       date = add(
-        ((6 - now.getDay() + 7) % 7) +
-          (weekend[2].toLowerCase() === 'next' ? 7 : 0),
+        (weekend.indexOf(now.getDay()) >= 0
+          ? 0
+          : (Math.min(weekend[0] || 7, weekend[1] || 7) - now.getDay() + 7) % 7) +
+          (named[2].toLowerCase() === 'next' ? 7 : 0),
       );
   }
   if (!date && cut(S + prefix + '(?:the )?end of (?:the |this )?month' + E))
@@ -679,7 +751,12 @@ export function parseWhen(
       (date ?? (options.base ? parseYmdLocal(options.base) : now)).getDay(),
     ];
   if (date) out.date = ymdLocal(date);
-  out.found = !!(out.date || out.time || out.days.length || out.times);
+  if (out.every) {
+    if (out.every.freq !== 'weekly') out.days = [];
+    else if (!out.days.length && out.weekday !== undefined) out.days = [out.weekday];
+    else if (out.days.length && out.every.interval === 1) out.every = undefined;
+  }
+  out.found = !!(out.date || out.time || out.days.length || out.times || out.every);
   out.rest = tidy(w + (partWord && !out.time ? ' ' + phrases[partWord] : ''));
   if (!/[a-z]/i.test(original) && /[a-z]/i.test(out.rest)) out.rest = original;
   return out;

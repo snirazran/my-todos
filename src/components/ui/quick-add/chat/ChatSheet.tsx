@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   ArrowUp,
   Check,
@@ -25,8 +31,12 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { ymdLocal } from '@/components/ui/quick-add/utils';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import {
+  adopt,
+  deviceWeekend,
   ideas,
   isCurrent,
+  preview,
+  repeatText,
   respond,
   sourceIndex,
   wantsUndo,
@@ -51,18 +61,17 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import type { QuickAddSheetProps, SavedTag } from '../types';
 import {
+  askFrog,
   createAction,
   editGoal,
+  frogThinks,
   resolveTag,
   undoBatch,
   type ChatContext,
 } from './taskActions';
 
 function GoalCard({ goal, edit }: { goal: Goal; edit: () => void }) {
-  const days =
-    goal.days.length === 7
-      ? 'Daily'
-      : goal.days.map((d) => weekdays[d].slice(0, 3)).join(' · ');
+  const days = repeatText(goal);
   return (
     <button className={s.card} onClick={edit} aria-label={'Edit ' + goal.title}>
       <span className={s.icon} aria-hidden>
@@ -100,6 +109,16 @@ type Props = QuickAddSheetProps & {
 };
 type Job = { label: string; run: () => Promise<Turn[]>; created?: boolean };
 type Stored = { history: Turn[] };
+const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
+function mirror(items: Turn[], goal: Goal) {
+  return items.map((item) =>
+    item.goals.length > 1 &&
+    !item.proposal &&
+    item.goals.some((g) => g.id === goal.id)
+      ? { ...item, goals: item.goals.map((g) => (g.id === goal.id ? goal : g)) }
+      : item,
+  );
+}
 function loadThread(key: string): Stored {
   const fallback = { history: [] };
   try {
@@ -144,6 +163,10 @@ export default function ChatSheet({
   const [hasDraft, setHasDraft] = useState(!!initialText.trim());
   const [temporary, setTemporary] = useState(false);
   const [warning, setWarning] = useState('');
+  const [thinking, setThinking] = useState('');
+  const [peek, setPeek] = useState<ReturnType<typeof preview>>(() =>
+    preview(initialText, defaultDateKey, deviceWeekend()),
+  );
   const busy = useRef(false);
   const nextReaction = useRef<'hop' | 'love' | 'loveShy' | 'question' | null>(
     null,
@@ -182,6 +205,7 @@ export default function ChatSheet({
   if (wasOpen !== open) setWasOpen(open);
   if (open && !wasOpen) {
     setHasDraft(!!initialText.trim());
+    setPeek(preview(initialText, defaultDateKey, deviceWeekend()));
     setAway(false);
     setFull(false);
     setBrowse(false);
@@ -195,6 +219,7 @@ export default function ChatSheet({
     if (!field) return;
     field.value = value;
     setHasDraft(!!value.trim());
+    setPeek(preview(value, defaultDateKey, deviceWeekend()));
     setMenu(false);
     setBrowse(false);
     setWarning('');
@@ -230,6 +255,7 @@ export default function ChatSheet({
     browse,
     viewport.height,
     job,
+    thinking,
     failed,
     warning,
     menu,
@@ -384,14 +410,13 @@ export default function ChatSheet({
     void commit({
       label: 'Undo',
       run: async () => {
-        if (turn.updated)
-          await editGoal(
-            batchId,
-            turn.goals[0],
-            turn.previous ?? history[last - 1].goals[0],
-          );
-        else await undoBatch(batchId);
-        return history.slice(0, -1);
+        if (!turn.updated) {
+          await undoBatch(batchId);
+          return history.slice(0, -1);
+        }
+        const before = turn.previous ?? history[last - 1].goals[0];
+        await editGoal(batchId, turn.goals[0], before);
+        return mirror(history.slice(0, -1), before);
       },
     });
   }
@@ -417,6 +442,7 @@ export default function ChatSheet({
     const next = respond(history, text, defaultDateKey, {
       tasks: chat.tasks,
       literal: !!emoji,
+      weekend: deviceWeekend(),
     });
     const turn = next[next.length - 1];
     if (turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
@@ -425,19 +451,16 @@ export default function ChatSheet({
     else input.current?.focus({ preventScroll: true });
     if (turn.updated) {
       const prev = history[sourceIndex(history, turn.goals[0]?.id)];
-      if (
-        !prev?.batchId ||
-        !prev.goals[0]?.id ||
-        turn.at - prev.at > 30 * 60 * 1000
-      ) {
+      const before = prev?.goals.find((g) => g.id === turn.goals[0]?.id);
+      if (!prev?.batchId || !before || turn.at - prev.at > 30 * 60 * 1000) {
         setWarning('Tap the goal you want to change.');
         return;
       }
       void commit({
         label: text,
         run: async () => {
-          await editGoal(prev.batchId!, prev.goals[0], turn.goals[0]);
-          return next;
+          await editGoal(prev.batchId!, before, turn.goals[0]);
+          return mirror(next, turn.goals[0]);
         },
       });
       return;
@@ -447,6 +470,31 @@ export default function ChatSheet({
       else persist(next);
       return;
     }
+    if (turn.unsure && frogThinks && !emoji) {
+      void think(text, next);
+      return;
+    }
+    place(next, emoji);
+  }
+  async function think(text: string, fallback: Turn[]) {
+    busy.current = true;
+    setThinking(text);
+    const now = new Date();
+    const saved = history.filter((item) => item.goals.length && !item.proposal).pop();
+    const answer = await askFrog({
+      text: text.slice(0, 500),
+      today: defaultDateKey ?? ymdLocal(now),
+      weekday: weekdays[now.getDay()],
+      lastReply: history[last]?.reply?.slice(0, 240),
+      lastGoal: saved?.goals[saved.goals.length - 1]?.title.slice(0, 140),
+    });
+    busy.current = false;
+    setThinking('');
+    place(answer ? adopt(history, text, answer, defaultDateKey) : fallback);
+  }
+  function place(next: Turn[], emoji?: string) {
+    const turn = next[next.length - 1];
+    if (turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
     const eligible = (categoryTagMap ?? [])
       .filter((m) => focusCategoryIds?.includes(m.categoryId))
       .flatMap((m) => m.tagIds);
@@ -486,7 +534,10 @@ export default function ChatSheet({
       label: goal.title,
       run: async () => {
         await editGoal(before.batchId!, before.goals[j], goal);
-        return history.map((item, n) => (n === i ? turn : item));
+        return mirror(
+          history.map((item, n) => (n === i ? turn : item)),
+          goal,
+        );
       },
     });
   }
@@ -521,7 +572,16 @@ export default function ChatSheet({
       className={'pond-panel ' + s.root}
       lang="en"
       dir="ltr"
-      style={{ height: viewport.height ?? '100dvh', top: viewport.offsetTop }}
+      style={
+        {
+          height:
+            viewport.height === null
+              ? '100dvh'
+              : viewport.height + viewport.inset,
+          top: viewport.offsetTop,
+          '--kb': viewport.inset + 'px',
+        } as CSSProperties
+      }
       onCancel={(event) => {
         event.preventDefault();
         back(true);
@@ -546,13 +606,14 @@ export default function ChatSheet({
       <section ref={sheet} inert={!!edit} className={s.sheet} data-full={full}>
         <button
           className={s.handle}
+          data-sheet-handle
           aria-label={full ? 'Collapse' : 'Expand'}
           {...handle}
         >
           <span />
         </button>
         <header>
-          {(!!history.length || !!job) && (
+          {(!!history.length || !!job || !!thinking) && (
             <div className={s.avatar}>
               <Frog
                 placeholder
@@ -703,7 +764,7 @@ export default function ChatSheet({
             setAway(!pinned.current);
           }}
         >
-          {!history.length && !job && !browse && (
+          {!history.length && !job && !thinking && !browse && (
             <div className={s.welcome}>
               <div className={s.bubble}>What’s on your mind?</div>
               <div className={s.hero}>
@@ -720,6 +781,13 @@ export default function ChatSheet({
               </div>
               <div className={s.hint}>
                 Send me a goal or tell me a habit you’d like to build.
+              </div>
+              <div className={s.actions + ' ' + s.starters}>
+                {STARTERS.map((starter) => (
+                  <button key={starter} onClick={() => send(starter)}>
+                    {starter}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -780,7 +848,7 @@ export default function ChatSheet({
                           <Plus size={17} />
                           {turn.goals.length > 1
                             ? 'Add all'
-                            : turn.goals[0].days.length
+                            : turn.goals[0].days.length || turn.goals[0].every
                               ? 'Add habit'
                               : 'Add goal'}
                         </button>
@@ -839,6 +907,14 @@ export default function ChatSheet({
               {!failed && <div role="status">Saving…</div>}
             </div>
           )}
+          {thinking && !job && (
+            <div className={s.pending}>
+              <div className={s.mine}>
+                <span dir="auto">{thinking}</span>
+              </div>
+              <div role="status">Thinking…</div>
+            </div>
+          )}
         </div>
         {job && failed && (
           <div className={s.error} role="alert">
@@ -883,6 +959,22 @@ export default function ChatSheet({
             ))}
           </div>
         )}
+        {peek && !browse && (
+          <div className={s.meta + ' ' + s.peek} role="status">
+            {(peek.repeat || peek.date) && (
+              <span>
+                {peek.repeat ? <Repeat2 /> : <CalendarDays />}
+                {peek.repeat || dateLabel(peek.date!)}
+              </span>
+            )}
+            {peek.time && (
+              <span>
+                {peek.reminder ? <Bell /> : <Clock3 />}
+                {peek.time}
+              </span>
+            )}
+          </div>
+        )}
         <form
           inert={!!menu}
           className={s.composer}
@@ -916,6 +1008,8 @@ export default function ChatSheet({
             enterKeyHint="send"
             onChange={(e) => {
               setHasDraft(!!e.target.value.trim());
+              const next = preview(e.target.value, defaultDateKey, deviceWeekend());
+              if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
               if (warning) setWarning('');
             }}
             onKeyDown={(e) => {
@@ -932,7 +1026,7 @@ export default function ChatSheet({
           <button
             className={s.primary}
             type="submit"
-            disabled={!hasDraft || !!job}
+            disabled={!hasDraft || !!job || !!thinking}
             aria-label="Send"
             onMouseDown={(e) => e.preventDefault()}
           >

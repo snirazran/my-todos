@@ -5,6 +5,7 @@ import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import WeeklyInsightModel from '@/lib/models/WeeklyInsight';
 import { getZonedToday } from '@/lib/utils';
+import { byteLength, paidCall } from '@/lib/aiBudget';
 
 export const dynamic = 'force-dynamic';
 
@@ -182,18 +183,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ locked: false, weekKey, tooEarly: true });
     }
 
-    const anthropic = new Anthropic();
-    const response = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
-      system: SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: `Their frog is named ${user?.frogName || 'Cookie'}.\n\nThis week's data:\n${JSON.stringify(facts, null, 2)}`,
-        },
-      ],
-    });
+    const content = `Their frog is named ${user?.frogName || 'Cookie'}.\n\nThis week's data:\n${JSON.stringify(facts, null, 2)}`;
+    const result = await paidCall(
+      {
+        userId,
+        feature: 'insights',
+        model: MODEL,
+        inputBytes: byteLength(SYSTEM, content),
+        maxOutputTokens: MAX_TOKENS,
+        dailyLimit: 6,
+      },
+      () =>
+        new Anthropic({ maxRetries: 0 }).messages.create({
+          model: MODEL,
+          max_tokens: MAX_TOKENS,
+          system: SYSTEM,
+          messages: [{ role: 'user', content }],
+        }),
+    );
+    if (!result.ok) {
+      return NextResponse.json({ locked: false, weekKey, failed: true });
+    }
+    const response = result.value;
 
     const block = response.content[0];
     const raw = block?.type === 'text' ? block.text : '';
