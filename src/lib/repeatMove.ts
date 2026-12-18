@@ -4,6 +4,7 @@ import {
   daysBetweenYMD,
   domFromYMD,
   dowFromYMD,
+  lastDomOfMonth,
   weekStartYMD,
 } from '@/lib/taskOccurrence';
 
@@ -57,6 +58,18 @@ export function impliedGroupDays(mode?: RepeatMode | null): number[] | null {
   if (mode === 'weekend') return [0, 6];
   return null;
 }
+
+function onLastDay(days: number[], date: string) {
+  return days.indexOf(-1) !== -1 && domFromYMD(date) === lastDomOfMonth(date);
+}
+
+const NTH_NAMES: Record<number, string> = {
+  1: 'first',
+  2: 'second',
+  3: 'third',
+  4: 'fourth',
+  [-1]: 'last',
+};
 
 function sameWeek(a: string, b: string) {
   return weekStartYMD(a) === weekStartYMD(b);
@@ -123,17 +136,20 @@ export function planRuleMove(
         from,
         to,
       };
+    } else if (rule.nthWeekday) {
+      return null;
     } else {
       const fromDom = domFromYMD(from);
       const toDom = domFromYMD(to);
       const days = rule.byMonthday?.length ? rule.byMonthday : [fromDom];
+      const fromKey = days.indexOf(fromDom) === -1 && onLastDay(days, from) ? -1 : fromDom;
       let next: number[];
       if (toDom === fromDom) {
-        if (interval <= 1 || days.length !== 1) return null;
+        if (interval <= 1 || days.length !== 1 || fromKey === -1) return null;
         next = days.slice();
       } else {
-        if (days.indexOf(toDom) !== -1) return null;
-        next = replaceIn(days, fromDom, toDom);
+        if (days.indexOf(toDom) !== -1 || onLastDay(days, to)) return null;
+        next = replaceIn(days, fromKey, toDom);
       }
       const start =
         interval <= 1 || (toDom !== fromDom && from.slice(0, 7) === to.slice(0, 7))
@@ -250,6 +266,14 @@ export function describeRepeatMove(
   const rule = task.repeatRule ?? null;
   const usualDay = (() => {
     if (rule?.freq === 'daily') return null;
+    if (rule?.freq === 'monthly' && rule.nthWeekday)
+      return `the ${NTH_NAMES[rule.nthWeekday.nth] ?? 'usual'} ${WEEKDAY_NAMES[rule.nthWeekday.weekday]}`;
+    if (
+      rule?.freq === 'monthly' &&
+      (rule.byMonthday ?? []).indexOf(domFromYMD(from)) === -1 &&
+      onLastDay(rule.byMonthday ?? [], from)
+    )
+      return 'the last day of the month';
     if (rule?.freq === 'monthly' || (!rule && task.repeatMode === 'monthly')) {
       const dom =
         !rule && typeof task.repeatDayOfMonth === 'number'

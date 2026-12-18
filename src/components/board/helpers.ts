@@ -30,6 +30,7 @@ export type Task = {
     interval: number;
     byWeekday?: number[];
     byMonthday?: number[];
+    nthWeekday?: { nth: number; weekday: number };
   };
   dayOfWeek?: number;
   completedDates?: string[];

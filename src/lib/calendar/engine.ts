@@ -185,11 +185,12 @@ function firstRecurrenceOnOrAfter(
           : [dowFromYMD(startDate)]
         : undefined,
     byMonthday:
-      rec.freq === 'monthly'
+      rec.freq === 'monthly' && !rec.nthWeekday
         ? rec.byMonthday?.length
           ? rec.byMonthday
           : [domFromYMD(startDate)]
         : undefined,
+    nthWeekday: rec.freq === 'monthly' ? rec.nthWeekday : undefined,
   };
   let d = fromDate;
   for (let i = 0; i < maxDays; i++) {
@@ -293,7 +294,9 @@ function recurrenceEquals(a?: NeutralEvent['recurrence'], b?: NeutralEvent['recu
     JSON.stringify([...(a.byWeekday ?? [])].sort()) ===
       JSON.stringify([...(b.byWeekday ?? [])].sort()) &&
     JSON.stringify([...(a.byMonthday ?? [])].sort()) ===
-      JSON.stringify([...(b.byMonthday ?? [])].sort())
+      JSON.stringify([...(b.byMonthday ?? [])].sort()) &&
+    (a.nthWeekday?.nth ?? 0) === (b.nthWeekday?.nth ?? 0) &&
+    (a.nthWeekday?.weekday ?? -1) === (b.nthWeekday?.weekday ?? -1)
   );
 }
 
@@ -450,7 +453,18 @@ export async function processRemoteChanges(
       const parse = change.parse;
       if (!parse || parse.kind === 'skip') continue;
 
-      if (parse.kind === 'unsupported-recurrence') {
+      const parentId = change.providerEventId ?? change.providerHref;
+      const rec = parse.kind === 'event' ? parse.neutral.recurrence : undefined;
+      const expanded =
+        !!parentId &&
+        !!rec &&
+        (!!rec.nthWeekday || (rec.byMonthday ?? []).indexOf(-1) !== -1) &&
+        !!(await CalendarEventLinkModel.exists({
+          userId: conn.userId,
+          connectionId: conn._id,
+          recurrenceInstanceId: parentId,
+        }));
+      if (parse.kind === 'unsupported-recurrence' || expanded) {
         appChanged =
           (await handleUnsupportedRecurrence(
             conn,

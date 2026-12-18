@@ -12,7 +12,12 @@ export const weekdays = [
 export const daily = [0, 1, 2, 3, 4, 5, 6];
 
 export type Half = 'am' | 'pm';
-export type Every = { freq: 'daily' | 'weekly' | 'monthly'; interval: number };
+export type Every = {
+  freq: 'daily' | 'weekly' | 'monthly';
+  interval: number;
+  byMonthday?: number[];
+  nthWeekday?: { nth: number; weekday: number };
+};
 export type When = {
   rest: string;
   every?: Every;
@@ -106,6 +111,34 @@ const counts: Record<string, number> = {
   ten: 10,
   'half an': 0.5,
 };
+const ordinalWords =
+  'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth twenty-first twenty-second twenty-third twenty-fourth twenty-fifth twenty-sixth twenty-seventh twenty-eighth twenty-ninth thirtieth thirty-first'.split(
+    ' ',
+  );
+const ordWord =
+  '(' +
+  ordinalWords
+    .slice()
+    .reverse()
+    .map((word) => word.replace('-', '[- ]'))
+    .join('|') +
+  ')';
+const nth = (n: number) =>
+  n +
+  (n % 10 === 1 && n !== 11
+    ? 'st'
+    : n % 10 === 2 && n !== 12
+      ? 'nd'
+      : n % 10 === 3 && n !== 13
+        ? 'rd'
+        : 'th');
+const ordinalOf = (word: string) =>
+  nth(ordinalWords.indexOf(word.toLowerCase().replace(' ', '-')) + 1);
+const dayIndex = (word: string) =>
+  daily.filter(
+    (i) =>
+      weekdays[i].slice(0, 3).toLowerCase() === word.slice(0, 3).toLowerCase(),
+  )[0];
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
 const amount = (value: string) =>
   counts[value.toLowerCase()] ?? (parseInt(value, 10) || 0);
@@ -145,6 +178,37 @@ export function normalize(text: string) {
     .replace(/(^|\s)ב?חודש הבא(?=\s|$)/g, '$1next month')
     .replace(/(^|\s)(?:בסוף השבוע|בסופ[״"]?ש)(?=\s|$)/g, '$1this weekend')
     .replace(/(^|\s)בחצות(?=\s|$)/g, '$1at midnight')
+    .replace(
+      /(^|\s)(ב?כל |ב)[-־]?\s*(\d{1,2}) ל(כל )?חודש( הבא)?(?=\s|$)/g,
+      (
+        _match,
+        lead: string,
+        opener: string,
+        day: string,
+        each: string | undefined,
+        next: string | undefined,
+      ) =>
+        lead +
+        'on the ' +
+        nth(Number(day)) +
+        (next
+          ? ' of next month'
+          : each || opener.indexOf('כל') >= 0
+            ? ' of every month'
+            : ''),
+    )
+    .replace(
+      /(^|\s)ב(?:ראשון|אחד) ל(כל )?חודש(?=\s|$)/g,
+      (_match, lead: string, each: string | undefined) =>
+        lead + 'on the 1st' + (each ? ' of every month' : ''),
+    )
+    .replace(/(^|\s)ב(?:תחילת|ראש) כל חודש(?=\s|$)/g, '$1on the 1st of every month')
+    .replace(/(^|\s)בתחילת החודש הבא(?=\s|$)/g, '$1on the 1st of next month')
+    .replace(/(^|\s)בסוף כל חודש(?=\s|$)/g, '$1at the end of every month')
+    .replace(/(^|\s)(?:עד )?ב?סוף החודש(?=\s|$)/g, '$1end of month')
+    .replace(/(^|\s)(?:עד )?ב?סוף השבוע(?=\s|$)/g, '$1this weekend')
+    .replace(/(^|\s)פעם בחודש(?=\s|$)/g, '$1every month')
+    .replace(/(^|\s)(?:פעם בשנה|ב?כל שנה)(?=\s|$)/g, '$1every year')
     .replace(/(^|\s)ב[-־]?\s*(?=\d{1,2}[/.]\d{1,2}(?:\s|$))/g, '$1on ')
     .replace(/(^|\s)(?:בשעה\s*|ב[-־]?\s*)(?=\d)/g, '$1at ')
     .replace(
@@ -192,7 +256,65 @@ export function normalize(text: string) {
     value = next;
   }
   const numbers = 'one two three four five six seven eight nine ten eleven twelve'.split(' ');
+  const lookup = (word: string) => ordinalOf(word);
   return value
+    .replace(
+      new RegExp(
+        '(^|\\s)' + ordWord + '((?: day)? of (?:each|every|the|this|next) month)' + E,
+        'gi',
+      ),
+      (_match, lead: string, word: string, tail: string) => lead + lookup(word) + tail,
+    )
+    .replace(
+      new RegExp('(^|\\s)' + ordWord + ' of (' + months + ')' + E, 'gi'),
+      (_match, lead: string, word: string, month: string) =>
+        lead + lookup(word) + ' of ' + month,
+    )
+    .replace(
+      new RegExp(
+        '(^|\\s)(?!may\\b)(' + months + ')\\.? (?:the )?' + ordWord + E,
+        'gi',
+      ),
+      (_match, lead: string, month: string, word: string) =>
+        lead + month + ' ' + lookup(word),
+    )
+    .replace(
+      new RegExp(
+        '(^|\\s)((?:on|by|until|till|before|due) the )' +
+          ordWord +
+          '(?=$|\\s*[,.;!?]|\\s+(?:(?:at|every|each|monthly|of (?:each|every))\\b|@))',
+        'gi',
+      ),
+      (_match, lead: string, head: string, word: string) => lead + head + lookup(word),
+    )
+    .replace(/(^|\s)once (?:a|per|every|each) month(?=$|[\s,])/gi, '$1every month')
+    .replace(/(^|\s)once (?:a|per|every|each) year(?=$|[\s,])/gi, '$1every year')
+    .replace(
+      /(^|\s)(\d+|an?|one|two|three|four|five|six|ten|a couple(?: of)?|a few) (min(?:ute)?s?|hours?|hrs?|days?|weeks?|months?) from (?:now|today)(?=$|[\s,])/gi,
+      '$1in $2 $3',
+    )
+    .replace(
+      new RegExp('(^|\\s)(?:on )?(' + token + ') (?:of )?next week' + E, 'gi'),
+      '$1next $2',
+    )
+    .replace(
+      new RegExp('(^|\\s)next week,?(?: on)? (' + token + ')' + E, 'gi'),
+      '$1next $2',
+    )
+    .replace(
+      new RegExp(
+        '(^|\\s)(?:starting|beginning)(?: on| from)? (?=(?:(?:next|this) )?' +
+          token +
+          E +
+          '|tomm?orr?ow|tmrw|today|next (?:week|month)|(?:' +
+          months +
+          ')\\.? \\d|\\d{1,2}(?:st|nd|rd|th)? (?:of )?(?:' +
+          months +
+          ')|\\d{1,2}[/.]\\d|in \\d)',
+        'gi',
+      ),
+      '$1',
+    )
     .replace(
       /(^|\s)(at|@) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=$|[\s,])/gi,
       (_match, lead: string, at: string, word: string) =>
@@ -305,10 +427,187 @@ export function parseWhen(
   };
   const add = (n: number) =>
     new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+  const cannot = (phrase: string): When => ({
+    ...out,
+    found: true,
+    unsupported: phrase.replace(/^[\s,(]+/, '').trim(),
+  });
+  const prefix = '(?:(?:on|by|until|till|before|due|for)\\s+)?';
+  const lead = '(?:(?:on|at|by|for|due)\\s+)?(?:the )?';
+  const dom = '(\\d{1,2})(?:st|nd|rd|th)';
+  const domAny = '\\d{1,2}(?:st|nd|rd|th)';
+  const eachMonth = '(?:each|every) month';
+  const nthWord = '(first|second|third|fourth|fifth|last|[1-5](?:st|nd|rd|th))';
+  const dayWord = '(?:' + token + '|work ?days?|week ?days?|business days?)';
+  const monthStart = '(?:start|beginning|first day|1st day) of ';
+  const monthEnd = '(?:end|last day) of ';
+  const everyN =
+    '((?:each|every) month|monthly|every (?:other|second|third|\\d+(?:st|nd|rd|th)?) months?)';
+  const nthDayWord = nthWord + ' (' + dayWord.slice(3, -1) + ')';
+  let date: Date | undefined;
+  let soft = false;
+  let monthdays: number[] | undefined;
+  let nthWeekday: { nth: number; weekday: number } | undefined;
+  let ordinalDay = 0;
+
+  const cadence = (phrase?: string) =>
+    !phrase || /^monthly$/i.test(phrase) ? 'every month' : phrase;
+  const nthForms: [string, number, number, number][] = [
+    [S + '(?:every|each) ' + nthDayWord + ' (?:of|in) (?:the|each|every|a) month' + E, 2, 3, 0],
+    [S + lead + nthDayWord + ' (?:of|in) ' + everyN + E, 2, 3, 4],
+    [S + everyN + ',? ' + lead + nthDayWord + '(?: (?:of|in) the month)?' + E, 3, 4, 2],
+    [S + '(?:every|each) (first|last|1st) (' + dayWord.slice(3, -1) + ')' + E, 2, 3, 0],
+  ];
+  for (let i = 0; i < nthForms.length && !nthWeekday; i += 1) {
+    const match = find(nthForms[i][0]);
+    if (!match) continue;
+    const word = match[nthForms[i][1]].toLowerCase();
+    const day = match[nthForms[i][2]];
+    const n =
+      word === 'last'
+        ? -1
+        : /^\d/.test(word)
+          ? parseInt(word, 10)
+          : ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(word) + 1;
+    if (n === 5 || !new RegExp('^' + token + '$', 'i').test(day)) return cannot(match[0]);
+    nthWeekday = { nth: n, weekday: dayIndex(day) };
+    drop(match, cadence(nthForms[i][3] ? match[nthForms[i][3]] : ''));
+  }
+
+  const many = find(
+    S +
+      '((?:every|each) )?' +
+      '((?:on|at|by|for|due)\\s+)?(?:the )?' +
+      '((?:' +
+      domAny +
+      '(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*)(?:the )?)+' +
+      domAny +
+      ')( of (?:the|each|every) month)?' +
+      E,
+  );
+  if (many && !nthWeekday) {
+    const own = !!many[2] || /each|every/i.test(many[5] || '');
+    const marked = new RegExp(S + '(?:' + everyN + ')' + E, 'i').test(w);
+    const plain =
+      !!many[3] &&
+      /^\s*(?:$|[,.;!?]|at\s|@)/i.test(w.slice(many.index + many[0].length));
+    const picked = (many[4].match(/\d+/g) ?? [])
+      .map(Number)
+      .filter((day, i, all) => day >= 1 && day <= 31 && all.indexOf(day) === i)
+      .map((day) => (day === 31 ? -1 : day))
+      .sort((a, b) => a - b);
+    if (picked.length > 1 && (own || marked || plain)) {
+      monthdays = picked;
+      drop(many, marked && !own ? ' ' : 'every month');
+      if (marked && !own)
+        w = w.replace(/(^|[\s,(])monthly(?=$|[\s,.;!?)])/i, '$1every month');
+    }
+  }
+
+  if (!nthWeekday && !monthdays) {
+    const closingForms: [string, number][] = [
+      [S + lead + monthEnd + everyN + E, 2],
+      [S + '(?:each|every) (?:month[- ]end|last day(?: of (?:the|each|every) month)?|end of (?:the )?month)' + E, 0],
+      [S + everyN + ',? ' + lead + '(?:last day|end)(?: of (?:the )?month)?' + E, 2],
+    ];
+    for (let i = 0; i < closingForms.length && !monthdays; i += 1) {
+      const match = find(closingForms[i][0]);
+      if (!match) continue;
+      monthdays = [-1];
+      drop(match, cadence(closingForms[i][1] ? match[closingForms[i][1]] : ''));
+    }
+    const apart = monthdays ? null : find(S + lead + monthEnd + '(?:the )?month' + E);
+    if (apart && find(S + '(?:each|every) month' + E)) {
+      monthdays = [-1];
+      drop(apart);
+    }
+  }
+
+  const monthly = (source: string, day: (match: RegExpExecArray) => number) => {
+    const match = find(source);
+    const value = match ? day(match) : 0;
+    if (match && value >= 1 && value <= 31)
+      drop(match, 'every month on the ' + nth(value));
+  };
+  monthly(S + lead + monthStart + eachMonth + E, () => 1);
+  monthly(S + lead + dom + '(?: day)? of ' + eachMonth + E, (m) => Number(m[2]));
+  monthly(S + lead + 'day (\\d{1,2}) of ' + eachMonth + E, (m) => Number(m[2]));
+  monthly(
+    S + '(?:every|each) ' + dom + '(?: day)? of (?:the|each|every) month' + E,
+    (m) => Number(m[2]),
+  );
+  monthly(
+    S + '(?:every|each) ' + dom + '(?=\\s*(?:$|[,.;!?)]|(?:at|@)\\s*\\d))',
+    (m) => Number(m[2]),
+  );
+
+  const fixedDay = find(
+    S + lead + '(?:' + monthStart + '|' + dom + '(?: day)? of )(the|this|next) month' + E,
+  );
+  if (fixedDay) {
+    const day = Number(fixedDay[2] ?? 1);
+    const target = new Date(now.getFullYear(), now.getMonth() + 1, day);
+    if (day >= 1 && day <= 31) {
+      if (fixedDay[3].toLowerCase() !== 'next') drop(fixedDay, 'on the ' + nth(day));
+      else if (target.getDate() === day) {
+        date = target;
+        drop(fixedDay);
+      }
+    }
+  }
+
+  const nthDay = find(
+    S +
+      prefix +
+      '(?:the )?' +
+      nthWord +
+      ' (' +
+      token +
+      ') (?:of|in) (?:(the|this|next) month|(' +
+      months +
+      '))' +
+      E,
+  );
+  if (nthDay && !date) {
+    const word = nthDay[2].toLowerCase();
+    const n =
+      word === 'last'
+        ? -1
+        : /^\d/.test(word)
+          ? parseInt(word, 10)
+          : ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(word) + 1;
+    const weekday = dayIndex(nthDay[3]);
+    const pick = (year: number, month: number) => {
+      const first = new Date(year, month, 1);
+      const end = new Date(year, month + 1, 0);
+      const day =
+        n < 0
+          ? end.getDate() - ((end.getDay() - weekday + 7) % 7)
+          : 1 + ((weekday - first.getDay() + 7) % 7) + (n - 1) * 7;
+      return day <= end.getDate()
+        ? new Date(first.getFullYear(), first.getMonth(), day)
+        : undefined;
+    };
+    let target: Date | undefined;
+    if (nthDay[5]) {
+      const month = monthKeys.indexOf(nthDay[5].slice(0, 3).toLowerCase());
+      target = pick(now.getFullYear(), month);
+      if (target && ymdLocal(target) < today) target = pick(now.getFullYear() + 1, month);
+    } else {
+      const shift = nthDay[4].toLowerCase() === 'next' ? 1 : 0;
+      target = pick(now.getFullYear(), now.getMonth() + shift);
+      if (!shift && target && ymdLocal(target) < today)
+        target = pick(now.getFullYear(), now.getMonth() + 1);
+    }
+    if (target) {
+      date = target;
+      drop(nthDay);
+    }
+  }
 
   const odd = find(
     S +
-      '(every (other|second|third|\\d+) (hours?|days?|weeks?|months?|years?|' +
+      '(every (other|second|third|\\d+(?:st|nd|rd|th)?) (hours?|days?|weeks?|months?|years?|' +
       token +
       ')|every (?:month|year|hour|quarter)|each (?:month|year)|monthly|yearly|annually|quarterly|bi-?weekly|fortnightly|כל חודש|כל שנה|כל יומיים|כל שבועיים)' +
       E,
@@ -319,14 +618,14 @@ export function parseWhen(
       odd[3] === undefined
         ? 1
         : /^\d/.test(odd[3])
-          ? Number(odd[3])
+          ? parseInt(odd[3], 10)
           : odd[3].toLowerCase() === 'third'
             ? 3
             : 2;
     const unit = (odd[4] ?? '').toLowerCase();
     const after = w.slice(odd.index + odd[0].length).trim();
     const adjective =
-      /^(?:monthly|quarterly|bi-?weekly|fortnightly)$/.test(phrase) &&
+      /^(?:monthly|quarterly|yearly|bi-?weekly|fortnightly)$/.test(phrase) &&
       !!after &&
       !/^(?:on|at|by|from|starting|every|in|\d|@)/i.test(after);
     let every: Every | undefined;
@@ -337,6 +636,8 @@ export function parseWhen(
       every = { freq: 'monthly', interval: 1 };
     else if (/^(?:quarterly|every quarter)$/.test(phrase))
       every = { freq: 'monthly', interval: 3 };
+    else if (/^(?:כל שנה|yearly|annually|every year|each year)$/.test(phrase))
+      every = { freq: 'monthly', interval: 12 };
     else if (/^day/.test(unit)) every = { freq: 'daily', interval: Math.min(step, 100) };
     else if (/^week/.test(unit)) every = { freq: 'weekly', interval: Math.min(step, 52) };
     else if (/^month/.test(unit)) every = { freq: 'monthly', interval: Math.min(step, 12) };
@@ -406,8 +707,28 @@ export function parseWhen(
   ) {
     out.days = weekend.slice();
   }
+  if (out.days.length) {
+    const except = find(
+      S +
+        '(?:except|but not|excluding|apart from)(?:\\s+(?:on|for))?\\s+(weekends?|' +
+        token +
+        '(?:(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+|\\s*&\\s*|\\s*/\\s*|\\s+)' +
+        token +
+        ')*)' +
+        E,
+    );
+    if (except) {
+      const skip = /^weekend/i.test(except[2])
+        ? weekend
+        : (except[2].match(new RegExp(token, 'gi')) ?? []).map(dayIndex);
+      const kept = out.days.filter((day) => skip.indexOf(day) < 0);
+      if (kept.length) {
+        out.days = kept;
+        drop(except);
+      }
+    }
+  }
 
-  let date: Date | undefined;
   let hint = options.half;
   const weekly = new RegExp(S + '(?:weekly|every week|each week)' + E, 'i');
   const repeats = weekly.test(w);
@@ -422,12 +743,7 @@ export function parseWhen(
         E,
       'gi',
     );
-    const index = (word: string) =>
-      daily.filter(
-        (i) =>
-          weekdays[i].slice(0, 3).toLowerCase() ===
-          word.slice(0, 3).toLowerCase(),
-      )[0];
+    const index = dayIndex;
     const ranges: [number, number][] = [];
     const repeat: number[] = [];
     let single: { day: number; next: boolean } | undefined;
@@ -468,7 +784,10 @@ export function parseWhen(
       out.weekday = single.day;
       const delta = (single.day - now.getDay() + 7) % 7 || 7;
       const sameWeek = now.getDay() + delta <= 6;
-      date = add(delta + (single.next && sameWeek ? 7 : 0));
+      if (!date) {
+        date = add(delta + (single.next && sameWeek ? 7 : 0));
+        soft = true;
+      }
     }
   }
   const everyWeek =
@@ -476,14 +795,13 @@ export function parseWhen(
       ? null
       : cut(weekly.source);
 
-  const prefix = '(?:(?:on|by|until|till|before|due|for)\\s+)?';
   const tomorrow = '(?:tomm?orr?ow?|tmrw|tmw|tmr|2morr?ow|2moro)';
   if (!date && cut(S + prefix + '(?:the )?day after ' + tomorrow + E))
     date = add(2);
   if (!date && cut(S + prefix + tomorrow + E)) date = add(1);
   if (!date) {
     const now0 = cut(
-      S + prefix + '(today|tonight|this (?:morning|afternoon|evening))' + E,
+      S + prefix + '(?:later )?(today|tonight|this (?:morning|afternoon|evening))' + E,
     );
     if (now0) {
       date = add(0);
@@ -512,6 +830,31 @@ export function parseWhen(
       else date = new Date(now.getFullYear(), now.getMonth() + n, now.getDate());
     }
   }
+  const closing = (phrase: string) => {
+    const match = find(
+      S + '((?:on|at|by|until|till|before|due|for)\\s+)?(?:the )?' + phrase + E,
+    );
+    if (
+      !match ||
+      !(
+        match[2] ||
+        /^\s*(?:$|at\s|@|\d)/i.test(w.slice(match.index + match[0].length))
+      )
+    )
+      return null;
+    drop(match);
+    return match;
+  };
+  if (!date) {
+    const month = closing('(?:end|last day) of (?:the |this |(next) )?month');
+    if (month)
+      date = new Date(now.getFullYear(), now.getMonth() + (month[3] ? 2 : 1), 0);
+  }
+  if (!date && closing('(?:end of (?:the |this )?week|eow)')) {
+    const last = workdays(weekend).slice(-1)[0];
+    date = add((last - now.getDay() + 7) % 7);
+  }
+  if (!date && closing('(?:eod|cob|end of (?:the )?day)')) date = add(0);
   if (!date) {
     const next = cut(S + prefix + 'next (week|month)' + E);
     if (next)
@@ -534,8 +877,6 @@ export function parseWhen(
           (named[2].toLowerCase() === 'next' ? 7 : 0),
       );
   }
-  if (!date && cut(S + prefix + '(?:the )?end of (?:the |this )?month' + E))
-    date = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
   const fixed = (month: number, day: number, year?: number) => {
     if (month < 0 || month > 11 || day < 1 || day > 31) return undefined;
@@ -548,7 +889,7 @@ export function parseWhen(
   };
   const yearOf = (value?: string) =>
     value ? (value.length <= 2 ? 2000 : 0) + Number(value) : undefined;
-  if (!date) {
+  if (!date || soft) {
     const named = find(
       S +
         prefix +
@@ -566,10 +907,11 @@ export function parseWhen(
       );
     if (named && result) {
       date = result;
+      soft = false;
       drop(named);
     }
   }
-  if (!date) {
+  if (!date || soft) {
     const named = find(
       S +
         prefix +
@@ -587,27 +929,35 @@ export function parseWhen(
       );
     if (named && result) {
       date = result;
+      soft = false;
       drop(named);
     }
   }
-  if (!date) {
+  if (!date || soft) {
     const ordinal =
       find(
         S +
           '(?:on|by|until|till|before|due)\\s+(?:the )?(\\d{1,2})(?:st|nd|rd|th)' +
+          '(?!\\s+(?:floor|time|grade|place|street|avenue|anniversary|birthday|day|week|month|year|quarter|round|attempt|try|chapter|page|edition|season|episode|row|level|lesson|step|draft|version)s?\\b)' +
           E,
-      ) ?? find(S + 'the (\\d{1,2})(?:st|nd|rd|th)$');
+      ) ?? find(S + '(?:for )?the (\\d{1,2})(?:st|nd|rd|th)$');
     const day = ordinal ? Number(ordinal[2]) : 0;
     if (ordinal && day >= 1 && day <= 31) {
-      for (let i = 0; i < 13 && !date; i += 1) {
+      ordinalDay = day;
+      let found: Date | undefined;
+      for (let i = 0; i < 13 && !found; i += 1) {
         const result = new Date(now.getFullYear(), now.getMonth() + i, day);
         if (result.getDate() === day && ymdLocal(result) >= today)
-          date = result;
+          found = result;
+      }
+      if (found) {
+        date = found;
+        soft = false;
       }
       drop(ordinal);
     }
   }
-  if (!date) {
+  if (!date || soft) {
     const numeric = find(
       S +
         '((?:on|by|until|till|before|due)\\s+)?(\\d{1,2})([/.])(\\d{1,2})(?:[/.](\\d{2,4}))?' +
@@ -616,6 +966,7 @@ export function parseWhen(
     if (
       numeric &&
       (numeric[2] ||
+        (numeric[6] || '').length === 4 ||
         (numeric[4] === '/' &&
           /^\s*(?:$|at\s|@|\d)/i.test(
             w.slice(numeric.index + numeric[0].length),
@@ -631,6 +982,7 @@ export function parseWhen(
       );
       if (result) {
         date = result;
+        soft = false;
         drop(numeric);
       }
     }
@@ -750,6 +1102,30 @@ export function parseWhen(
     out.days = [
       (date ?? (options.base ? parseYmdLocal(options.base) : now)).getDay(),
     ];
+  if (out.every && out.every.freq === 'monthly') {
+    if (nthWeekday) out.every = { ...out.every, nthWeekday };
+    else if (monthdays) out.every = { ...out.every, byMonthday: monthdays };
+    else if (ordinalDay === 31) out.every = { ...out.every, byMonthday: [-1] };
+    const shape = out.every;
+    if (shape.nthWeekday || shape.byMonthday) {
+      const from = date ?? (options.base ? parseYmdLocal(options.base) : add(0));
+      for (let i = 0; i < 400; i += 1) {
+        const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+        const last = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+        const hit = shape.nthWeekday
+          ? day.getDay() === shape.nthWeekday.weekday &&
+            (shape.nthWeekday.nth < 0
+              ? day.getDate() + 7 > last
+              : Math.ceil(day.getDate() / 7) === shape.nthWeekday.nth)
+          : (shape.byMonthday ?? []).indexOf(day.getDate()) >= 0 ||
+            ((shape.byMonthday ?? []).indexOf(-1) >= 0 && day.getDate() === last);
+        if (hit) {
+          date = day;
+          break;
+        }
+      }
+    }
+  }
   if (date) out.date = ymdLocal(date);
   if (out.every) {
     if (out.every.freq !== 'weekly') out.days = [];

@@ -60,8 +60,18 @@ export type RepeatRule = {
   interval: number;
   /** Weekly: weekdays (0=Sun..6=Sat) the task lands on. */
   byWeekday?: number[];
-  /** Monthly: days-of-month (1..31) the task lands on. */
+  /** Monthly: days-of-month (1..31) the task lands on; -1 is the last day. */
   byMonthday?: number[];
+  /** Monthly: the nth (1..4, -1 = last) weekday (0=Sun..6=Sat) of the month. */
+  nthWeekday?: { nth: number; weekday: number };
+};
+
+export const NTH_LABELS: Record<number, string> = {
+  1: 'first',
+  2: 'second',
+  3: 'third',
+  4: 'fourth',
+  [-1]: 'last',
 };
 
 const ALL_DISPLAY_DAYS: DisplayDay[] = [0, 1, 2, 3, 4, 5, 6];
@@ -150,11 +160,14 @@ export function customRepeatLabel(rule: RepeatRule): string {
       .join(', ');
     return days ? `${base} on ${days}` : base;
   }
-  const base = n === 1 ? 'Every month' : `Every ${n} months`;
-  const dom = (rule.byMonthday ?? [])
-    .slice()
-    .sort((a, b) => a - b)
+  const base = n === 1 ? 'Every month' : n === 12 ? 'Every year' : `Every ${n} months`;
+  if (rule.nthWeekday)
+    return `${base} on the ${NTH_LABELS[rule.nthWeekday.nth] ?? ''} ${SHORT_DAYS[rule.nthWeekday.weekday]}`;
+  const picked = (rule.byMonthday ?? []).slice().sort((a, b) => a - b);
+  const dom = picked
+    .filter((d) => d > 0)
     .map((d) => ordinal(d))
+    .concat(picked.indexOf(-1) !== -1 ? ['last day'] : [])
     .join(', ');
   return dom ? `${base} on the ${dom}` : base;
 }

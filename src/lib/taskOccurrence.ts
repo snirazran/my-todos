@@ -46,6 +46,32 @@ export function monthlyExcludesDate(
   );
 }
 
+/** Number of days in the month of a YYYY-MM-DD string. */
+export function lastDomOfMonth(ymd: string) {
+  return new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)), 0)).getUTCDate();
+}
+
+export type MonthlyShape = {
+  byMonthday?: number[] | null;
+  nthWeekday?: { nth: number; weekday: number } | null;
+};
+
+/** Whether `date` is one of the days a monthly rule lands on within its month. */
+export function monthlyShapeOccursOn(shape: MonthlyShape, date: string) {
+  const dom = domFromYMD(date);
+  const nth = shape.nthWeekday;
+  if (nth && typeof nth.nth === 'number' && typeof nth.weekday === 'number') {
+    if (dowFromYMD(date) !== nth.weekday) return false;
+    return nth.nth < 0
+      ? dom + 7 > lastDomOfMonth(date)
+      : Math.ceil(dom / 7) === nth.nth;
+  }
+  const days = shape.byMonthday ?? [];
+  return (
+    days.includes(dom) || (days.includes(-1) && dom === lastDomOfMonth(date))
+  );
+}
+
 /** Add `n` days to a YYYY-MM-DD string (UTC-noon anchored to dodge DST). */
 export function addDaysYMD(ymd: string, n: number) {
   const d = new Date(`${ymd}T12:00:00Z`);
@@ -104,12 +130,21 @@ export function customOccursOn(
     return weekDiff >= 0 && weekDiff % interval === 0;
   }
   // monthly
-  const dom = rule.byMonthday ?? [];
-  if (!dom.includes(domFromYMD(date))) return false;
+  if (!monthlyShapeOccursOn(rule, date)) return false;
   const [sy, sm] = start.split('-').map(Number);
   const [dy, dm] = date.split('-').map(Number);
   const monthDiff = (dy - sy) * 12 + (dm - sm);
   return monthDiff >= 0 && monthDiff % interval === 0;
+}
+
+export function normalizeNthWeekday(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const nth = Number(value.nth);
+  const weekday = Number(value.weekday);
+  if ([1, 2, 3, 4, -1].indexOf(nth) === -1) return null;
+  if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) return null;
+  return { nth, weekday };
 }
 
 /** Validate/clamp a custom repeat rule from request input, anchored to a date. */
@@ -136,10 +171,17 @@ export function normalizeRepeatRule(
       : [];
     rule.byWeekday = days.length ? days : [dowFromYMD(anchor)];
   } else if (freq === 'monthly') {
+    const nth = normalizeNthWeekday(r.nthWeekday);
+    if (nth) {
+      rule.nthWeekday = nth;
+      return rule;
+    }
     const dom = Array.isArray(r.byMonthday)
       ? Array.from(
           new Set(
-            r.byMonthday.map(Number).filter((d: number) => d >= 1 && d <= 31),
+            r.byMonthday
+              .map(Number)
+              .filter((d: number) => (d >= 1 && d <= 31) || d === -1),
           ),
         ).sort((a, b) => a - b)
       : [];

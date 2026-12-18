@@ -1,5 +1,10 @@
 import type { TaskDoc } from '@/lib/models/Task';
-import { addDaysYMD, dowFromYMD } from '@/lib/taskOccurrence';
+import {
+  addDaysYMD,
+  dowFromYMD,
+  monthlyShapeOccursOn,
+  normalizeNthWeekday,
+} from '@/lib/taskOccurrence';
 import { instantToZoned } from './time';
 import type { NeutralRecurrence } from './types';
 
@@ -60,9 +65,14 @@ export function appRepeatToNeutral(repeat: AppRepeat): NeutralRecurrence | null 
         rec.byWeekday = [...(repeatRule.byWeekday ?? [dowFromYMD(repeat.repeatStartDate)])].sort();
       }
       if (repeatRule.freq === 'monthly') {
-        rec.byMonthday = [
-          ...(repeatRule.byMonthday ?? [Number(repeat.repeatStartDate.slice(8, 10))]),
-        ].sort((a, b) => a - b);
+        const nth = normalizeNthWeekday(repeatRule.nthWeekday);
+        if (nth) rec.nthWeekday = nth;
+        else
+          rec.byMonthday = [
+            ...(repeatRule.byMonthday?.length
+              ? repeatRule.byMonthday
+              : [Number(repeat.repeatStartDate.slice(8, 10))]),
+          ].sort((a, b) => a - b);
       }
       return rec;
     }
@@ -118,11 +128,17 @@ export function neutralToAppRepeat(
   }
 
   // monthly
+  if (rec.nthWeekday)
+    return {
+      kind: 'custom',
+      rule: { freq: 'monthly', interval, nthWeekday: { ...rec.nthWeekday } },
+      repeatEndDate,
+    };
   const dom =
     rec.byMonthday && rec.byMonthday.length > 0
       ? Array.from(new Set(rec.byMonthday)).sort((a, b) => a - b)
       : [Number(startDate.slice(8, 10))];
-  if (interval === 1 && dom.length === 1)
+  if (interval === 1 && dom.length === 1 && dom[0] >= 1)
     return { kind: 'monthly', repeatDayOfMonth: dom[0], repeatEndDate };
   return {
     kind: 'custom',
@@ -152,7 +168,9 @@ export function neutralToRRule(
     parts.push(`BYDAY=${rec.byWeekday.map((d) => BYDAY[d]).join(',')}`);
     parts.push('WKST=SU');
   }
-  if (rec.freq === 'monthly' && rec.byMonthday?.length) {
+  if (rec.freq === 'monthly' && rec.nthWeekday) {
+    parts.push(`BYDAY=${rec.nthWeekday.nth}${BYDAY[rec.nthWeekday.weekday]}`);
+  } else if (rec.freq === 'monthly' && rec.byMonthday?.length) {
     parts.push(`BYMONTHDAY=${rec.byMonthday.join(',')}`);
   }
   if (rec.until) {
@@ -182,7 +200,9 @@ export function parseRRule(rrule: string, tz?: string): ParsedRRule {
   const freqRaw = fields.get('FREQ') ?? '';
   const freq = FREQ_MAP[freqRaw];
   if (!freq) return { supported: false, reason: `FREQ=${freqRaw}` };
-  if (fields.has('BYSETPOS')) return { supported: false, reason: 'BYSETPOS' };
+  const setpos = fields.get('BYSETPOS');
+  if (setpos !== undefined && freq !== 'monthly')
+    return { supported: false, reason: 'BYSETPOS' };
 
   const interval = Math.max(1, Number(fields.get('INTERVAL') ?? '1') || 1);
   if (interval > INTERVAL_CAPS[freq])
@@ -191,7 +211,28 @@ export function parseRRule(rrule: string, tz?: string): ParsedRRule {
   const rec: NeutralRecurrence = { freq, interval };
 
   const byday = fields.get('BYDAY');
-  if (byday) {
+  if (freq === 'monthly' && (byday || setpos !== undefined)) {
+    const numbered = (byday ?? '').match(/^(-1|\+?[1-4])(SU|MO|TU|WE|TH|FR|SA)$/);
+    const plain = byday && byday in BYDAY_INDEX ? byday : null;
+    const nth = numbered
+      ? Number(numbered[1])
+      : plain && setpos !== undefined
+        ? Number(setpos)
+        : NaN;
+    if (
+      (numbered && setpos !== undefined) ||
+      fields.has('BYMONTHDAY') ||
+      [1, 2, 3, 4, -1].indexOf(nth) === -1
+    )
+      return {
+        supported: false,
+        reason: setpos !== undefined ? 'BYSETPOS' : `BYDAY=${byday}`,
+      };
+    rec.nthWeekday = {
+      nth,
+      weekday: BYDAY_INDEX[numbered ? numbered[2] : (plain as string)],
+    };
+  } else if (byday) {
     if (freq !== 'weekly')
       return { supported: false, reason: `BYDAY with FREQ=${freqRaw}` };
     const days: number[] = [];
@@ -208,7 +249,7 @@ export function parseRRule(rrule: string, tz?: string): ParsedRRule {
     if (freq !== 'monthly')
       return { supported: false, reason: `BYMONTHDAY with FREQ=${freqRaw}` };
     const dom = bymonthday.split(',').map(Number);
-    if (dom.some((d) => !Number.isInteger(d) || d < 1 || d > 31))
+    if (dom.some((d) => !Number.isInteger(d) || d > 31 || (d < 1 && d !== -1)))
       return { supported: false, reason: `BYMONTHDAY=${bymonthday}` };
     rec.byMonthday = Array.from(new Set(dom)).sort((a, b) => a - b);
   }
@@ -265,8 +306,10 @@ export function countToEndDate(
       );
       return weekDiff >= 0 && weekDiff % rec.interval === 0;
     }
-    const dom = rec.byMonthday ?? [Number(startDate.slice(8, 10))];
-    if (!dom.includes(Number(date.slice(8, 10)))) return false;
+    const shape = rec.nthWeekday
+      ? { nthWeekday: rec.nthWeekday }
+      : { byMonthday: rec.byMonthday ?? [Number(startDate.slice(8, 10))] };
+    if (!monthlyShapeOccursOn(shape, date)) return false;
     const [sy, sm] = startDate.split('-').map(Number);
     const [dy, dm] = date.split('-').map(Number);
     const monthDiff = (dy - sy) * 12 + (dm - sm);

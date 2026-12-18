@@ -39,6 +39,33 @@ const WEEKDAY_PILLS: Array<{ label: string; api: number }> = [
 
 const TABS: RepeatFreq[] = ['daily', 'weekly', 'monthly'];
 
+type MonthMode = 'date' | 'weekday';
+const MONTH_MODES: Array<{ id: MonthMode; label: string }> = [
+  { id: 'date', label: 'By date' },
+  { id: 'weekday', label: 'By weekday' },
+];
+const NTH_OPTIONS = [1, 2, 3, 4, -1];
+const NTH_NAMES: Record<number, string> = {
+  1: 'First',
+  2: 'Second',
+  3: 'Third',
+  4: 'Fourth',
+  [-1]: 'Last',
+};
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAY_LONG = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+const PILL_ON = 'bg-[#447d3f] text-white shadow-[0_2px_0_0_#2c511a]';
+const PILL_OFF =
+  'bg-[hsl(var(--card-raised))] text-foreground/60 shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_2px_0_0_rgba(0,0,0,0.3)]';
+
 /**
  * The "Custom…" recurrence builder: 3 tabs (Daily / Weekly / Monthly), each with
  * an "Every N" wheel, a day picker (weekly/monthly) and its own Ends control.
@@ -64,11 +91,15 @@ export function CustomRepeatSheet({
 }) {
   const anchorDow = parseYmdLocal(anchorYmd).getDay();
   const anchorDom = dayOfMonthFromYmd(anchorYmd);
+  const anchorNth = anchorDom > 28 ? -1 : Math.ceil(anchorDom / 7);
 
   const [freq, setFreq] = useState<RepeatFreq>('daily');
   const [interval, setInterval] = useState(1);
   const [weekdays, setWeekdays] = useState<number[]>([anchorDow]);
   const [monthdays, setMonthdays] = useState<number[]>([anchorDom]);
+  const [monthMode, setMonthMode] = useState<MonthMode>('date');
+  const [nth, setNth] = useState(anchorNth);
+  const [nthDay, setNthDay] = useState(anchorDow);
   const [endDate, setEndDate] = useState<string | null>(initialEndDate ?? null);
 
   const [everyExpanded, setEveryExpanded] = useState(false);
@@ -91,11 +122,17 @@ export function CustomRepeatSheet({
       setMonthdays(
         initialRule.byMonthday?.length ? initialRule.byMonthday : [anchorDom],
       );
+      setMonthMode(initialRule.nthWeekday ? 'weekday' : 'date');
+      setNth(initialRule.nthWeekday?.nth ?? anchorNth);
+      setNthDay(initialRule.nthWeekday?.weekday ?? anchorDow);
     } else {
       setFreq('daily');
       setInterval(1);
       setWeekdays([anchorDow]);
       setMonthdays([anchorDom]);
+      setMonthMode('date');
+      setNth(anchorNth);
+      setNthDay(anchorDow);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -109,6 +146,9 @@ export function CustomRepeatSheet({
           .slice()
           .sort((a, b) => a - b),
       };
+    }
+    if (freq === 'monthly' && monthMode === 'weekday') {
+      return { freq, interval, nthWeekday: { nth, weekday: nthDay } };
     }
     if (freq === 'monthly') {
       return {
@@ -254,25 +294,82 @@ export function CustomRepeatSheet({
               {freq === 'monthly' && (
                 <>
                   <div className="mx-4 border-t border-border/60" />
-                  <div className="grid grid-cols-7 gap-1.5 px-3 py-3">
-                    {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
-                      const active = monthdays.includes(d);
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => toggleMonthday(d)}
-                          className={`grid h-10 place-items-center rounded-full text-[13px] font-black tabular-nums transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-[2px] ${
-                            active
-                              ? 'bg-[#447d3f] text-white shadow-[0_2px_0_0_#2c511a]'
-                              : 'bg-[hsl(var(--card-raised))] text-foreground/60 shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_2px_0_0_rgba(0,0,0,0.3)]'
-                          }`}
-                        >
-                          {d}
-                        </button>
-                      );
-                    })}
+                  <div
+                    role="radiogroup"
+                    aria-label="Monthly pattern"
+                    className="mx-3 mt-3 flex rounded-xl bg-background/70 p-1"
+                  >
+                    {MONTH_MODES.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={monthMode === m.id}
+                        onClick={() => setMonthMode(m.id)}
+                        className={`flex-1 rounded-lg py-2 text-[13px] font-extrabold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] ${
+                          monthMode === m.id
+                            ? 'bg-[hsl(var(--card-raised))] text-foreground shadow-[0_0_0_1px_rgba(15,23,42,0.06),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_2px_0_0_rgba(0,0,0,0.3)]'
+                            : 'text-muted-foreground'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
                   </div>
+                  {monthMode === 'date' ? (
+                    <div className="grid grid-cols-7 gap-1.5 px-3 py-3">
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+                        const active = monthdays.includes(d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => toggleMonthday(d)}
+                            className={`grid h-10 place-items-center rounded-full text-[13px] font-black tabular-nums transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-[2px] ${
+                              active ? PILL_ON : PILL_OFF
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        aria-pressed={monthdays.includes(-1)}
+                        onClick={() => toggleMonthday(-1)}
+                        className={`col-span-4 grid h-10 place-items-center rounded-full text-[13px] font-black transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-[2px] ${
+                          monthdays.includes(-1) ? PILL_ON : PILL_OFF
+                        }`}
+                      >
+                        Last day
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="px-4 py-2">
+                      <Wheel
+                        columns={[
+                          {
+                            items: NTH_OPTIONS,
+                            value: nth,
+                            onChange: (v) => setNth(v),
+                            formatLabel: (v) => NTH_NAMES[v] ?? '',
+                            loop: false,
+                            label: 'Which one in the month',
+                          },
+                          {
+                            items: WEEKDAY_ORDER,
+                            value: nthDay,
+                            onChange: (v) => setNthDay(v),
+                            formatLabel: (v) => WEEKDAY_LONG[v] ?? '',
+                            label: 'Weekday',
+                          },
+                        ]}
+                        selectedClassName="text-[20px] font-extrabold text-primary"
+                        itemClassName="text-[16px] font-bold text-muted-foreground/45"
+                      />
+                    </div>
+                  )}
                 </>
               )}
             </div>

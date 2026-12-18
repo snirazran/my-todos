@@ -1,6 +1,8 @@
 import {
   matchSuggestionBuckets,
   ymdLocal,
+  NTH_LABELS,
+  ordinal,
 } from '@/components/ui/quick-add/utils';
 import { cleanBulkTaskLine } from '@/components/ui/quick-add/bulkTasks';
 import {
@@ -483,8 +485,16 @@ function namedDays(when: When, goal: Goal) {
       : [];
 }
 
-const sameEvery = (a?: Every, b?: Every) =>
-  (a?.freq ?? '') + (a?.interval ?? '') === (b?.freq ?? '') + (b?.interval ?? '');
+const everyKey = (every?: Every) =>
+  every
+    ? [
+        every.freq,
+        every.interval,
+        (every.byMonthday ?? []).join(','),
+        every.nthWeekday ? every.nthWeekday.nth + ':' + every.nthWeekday.weekday : '',
+      ].join('|')
+    : '';
+const sameEvery = (a?: Every, b?: Every) => everyKey(a) === everyKey(b);
 
 function reschedule(goal: Goal, when: When, days: number[]): Goal {
   const every =
@@ -511,7 +521,23 @@ export function repeatText(goal: Pick<Goal, 'days' | 'every'>) {
   if (!every) return goal.days.length === 7 ? 'Daily' : names;
   const n = every.interval;
   if (every.freq === 'daily') return n === 1 ? 'Daily' : 'Every ' + n + ' days';
-  if (every.freq === 'monthly') return n === 1 ? 'Monthly' : 'Every ' + n + ' months';
+  if (every.freq === 'monthly') {
+    const base = n === 1 ? 'Monthly' : n === 12 ? 'Yearly' : 'Every ' + n + ' months';
+    if (every.nthWeekday)
+      return (
+        base +
+        ' · ' +
+        (NTH_LABELS[every.nthWeekday.nth] ?? '') +
+        ' ' +
+        weekdays[every.nthWeekday.weekday].slice(0, 3)
+      );
+    const picked = every.byMonthday ?? [];
+    const named = picked
+      .filter((day) => day > 0)
+      .map((day) => ordinal(day))
+      .concat(picked.indexOf(-1) >= 0 ? ['last day'] : []);
+    return named.length ? base + ' · ' + named.join(', ') : base;
+  }
   return (n === 1 ? 'Weekly' : 'Every ' + n + ' weeks') + (names ? ' · ' + names : '');
 }
 

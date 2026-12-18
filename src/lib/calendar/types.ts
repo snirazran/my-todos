@@ -5,6 +5,7 @@ export type NeutralRecurrence = {
   interval: number;
   byWeekday?: number[];
   byMonthday?: number[];
+  nthWeekday?: { nth: number; weekday: number };
   until?: string;
 };
 

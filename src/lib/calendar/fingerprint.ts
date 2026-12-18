@@ -18,6 +18,9 @@ export function fingerprint(event: NeutralEvent): string {
           byWeekday: [...(rec.byWeekday ?? [])].sort((a, b) => a - b),
           byMonthday: [...(rec.byMonthday ?? [])].sort((a, b) => a - b),
           until: rec.until || '',
+          ...(rec.nthWeekday
+            ? { nthWeekday: [rec.nthWeekday.nth, rec.nthWeekday.weekday] }
+            : {}),
         }
       : null,
     exdates: [...(event.exdates ?? [])].sort(),

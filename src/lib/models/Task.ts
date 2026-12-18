@@ -39,7 +39,8 @@ export interface TaskDoc {
     freq: 'daily' | 'weekly' | 'monthly';
     interval: number; // every N days/weeks/months
     byWeekday?: number[]; // weekly: 0..6 (Sun..Sat)
-    byMonthday?: number[]; // monthly: 1..31
+    byMonthday?: number[]; // monthly: 1..31, or -1 for the last day of the month
+    nthWeekday?: { nth: number; weekday: number }; // monthly: nth (1..4, -1 = last) weekday of the month
   };
   dayOfWeek?: Weekday;
   date?: string;
@@ -126,6 +127,12 @@ const TaskSchema = new Schema<TaskDoc>(
         interval: { type: Number, default: 1, min: 1 },
         byWeekday: { type: [Number], default: undefined },
         byMonthday: { type: [Number], default: undefined },
+        nthWeekday: {
+          type: { nth: { type: Number }, weekday: { type: Number } },
+          required: false,
+          _id: false,
+          default: undefined,
+        },
       },
       required: false,
       _id: false,

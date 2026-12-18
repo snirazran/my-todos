@@ -13,6 +13,13 @@ const state = z.object({
     .object({
       freq: z.enum(['daily', 'weekly', 'monthly']),
       interval: z.number().int().min(1).max(100),
+      byMonthday: z.array(z.number().int().min(-1).max(31)).max(31).optional(),
+      nthWeekday: z
+        .object({
+          nth: z.number().int().min(-1).max(4),
+          weekday: z.number().int().min(0).max(6),
+        })
+        .optional(),
     })
     .optional(),
   tagId: z.string().max(128).optional(),
