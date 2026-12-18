@@ -93,6 +93,8 @@ export async function askFrog(body: {
   weekday: string;
   lastReply?: string;
   lastGoal?: string;
+  more?: boolean;
+  offered?: string[];
 }): Promise<FrogAnswer | null> {
   const control = new AbortController();
   const timer = setTimeout(() => control.abort(), 14000);

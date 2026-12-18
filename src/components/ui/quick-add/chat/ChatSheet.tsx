@@ -33,6 +33,7 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { ymdLocal } from '@/components/ui/quick-add/utils';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import {
+  accept,
   adopt,
   agrees,
   deviceWeekend,
@@ -80,10 +81,20 @@ import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 
-function GoalCard({ goal, edit }: { goal: Goal; edit: () => void }) {
+function GoalCard({
+  goal,
+  edit,
+  picked,
+  toggle,
+}: {
+  goal: Goal;
+  edit: () => void;
+  picked?: boolean;
+  toggle?: () => void;
+}) {
   const days = repeatText(goal);
-  return (
-    <button className={s.card} onClick={edit} aria-label={'Edit ' + goal.title}>
+  const body = (
+    <>
       <span className={s.icon} aria-hidden>
         {goal.emoji}
       </span>
@@ -105,6 +116,34 @@ function GoalCard({ goal, edit }: { goal: Goal; edit: () => void }) {
           {goal.tag && <span dir="auto">{goal.tag}</span>}
         </span>
       </span>
+    </>
+  );
+  if (toggle)
+    return (
+      <div className={s.card + ' ' + s.option} data-picked={picked || undefined}>
+        <button
+          className={s.choose}
+          role="checkbox"
+          aria-checked={!!picked}
+          onClick={toggle}
+        >
+          <span className={s.tick} aria-hidden>
+            <Check size={15} strokeWidth={3.2} />
+          </span>
+          {body}
+        </button>
+        <button
+          className={s.tweak}
+          onClick={edit}
+          aria-label={'Edit ' + goal.title}
+        >
+          <Pencil className={s.pencil} size={16} />
+        </button>
+      </div>
+    );
+  return (
+    <button className={s.card} onClick={edit} aria-label={'Edit ' + goal.title}>
+      {body}
       {goal.done ? (
         <CircleCheck size={19} />
       ) : (
@@ -620,16 +659,34 @@ export default function ChatSheet({
     setThinking(text);
     const now = new Date();
     const saved = history.filter((item) => item.goals.length && !item.proposal).pop();
+    const wish = fallback[fallback.length - 1].wish;
+    const more = !!wish && wish !== text;
     const answer = await askFrog({
-      text: text.slice(0, 500),
+      text: (wish ?? text).slice(0, 500),
       today: defaultDateKey ?? ymdLocal(now),
       weekday: weekdays[now.getDay()],
-      lastReply: history[last]?.reply?.slice(0, 240),
+      lastReply: more ? undefined : history[last]?.reply?.slice(0, 240),
       lastGoal: saved?.goals[saved.goals.length - 1]?.title.slice(0, 140),
+      more,
+      offered: fallback
+        .slice(0, -1)
+        .flatMap((item) => [
+          ...(item.offered ?? []),
+          ...item.goals.map((goal) => goal.title),
+        ])
+        .slice(-15)
+        .map((title) => title.slice(0, 100)),
     });
     busy.current = false;
     setThinking('');
-    place(answer ? adopt(history, text, answer, defaultDateKey) : fallback);
+    place(
+      answer
+        ? adopt(fallback, answer, defaultDateKey, {
+            tasks: chat.tasks,
+            weekend: deviceWeekend(),
+          })
+        : fallback,
+    );
   }
   function place(next: Turn[], emoji?: string) {
     const turn = next[next.length - 1];
@@ -656,6 +713,17 @@ export default function ChatSheet({
   }
   function change(i: number, patch: Partial<Turn>) {
     persist(history.map((item, n) => (n === i ? { ...item, ...patch } : item)));
+  }
+  function togglePick(i: number, j: number) {
+    const picks = history[i]?.picks;
+    if (job || !picks) return;
+    hapticSelect();
+    change(i, {
+      picks:
+        picks.indexOf(j) >= 0
+          ? picks.filter((n) => n !== j)
+          : [...picks, j].sort((a, b) => a - b),
+    });
   }
   function update(i: number, j: number, goal: Goal) {
     const before = history[i];
@@ -690,6 +758,10 @@ export default function ChatSheet({
           key={j}
           goal={
             live ? { ...goal, title: live.text, done: live.completed } : goal
+          }
+          picked={turn.proposal && turn.picks ? turn.picks.indexOf(j) >= 0 : undefined}
+          toggle={
+            turn.proposal && turn.picks ? () => togglePick(i, j) : undefined
           }
           edit={() => {
             if (!job) {
@@ -952,6 +1024,7 @@ export default function ChatSheet({
                 ? []
                 : (turn.choices ??
                   (turn.clarification && !turn.needs ? ['AM', 'PM'] : []));
+            const chosen = accept(turn).goals;
             const step = turn.invite?.step;
             const offer =
               i === last &&
@@ -1004,13 +1077,23 @@ export default function ChatSheet({
                       <div className={s.actions}>
                         <button
                           className={s.primary}
-                          disabled={!!job}
-                          onClick={() => create(turn, i)}
+                          disabled={!!job || !chosen.length}
+                          onClick={() =>
+                            create(
+                              turn.picks
+                                ? { ...accept(turn), choices: undefined }
+                                : turn,
+                              i,
+                            )
+                          }
                         >
                           <Plus size={17} />
-                          {turn.goals.length > 1
-                            ? 'Add all'
-                            : turn.goals[0].days.length || turn.goals[0].every
+                          {chosen.length > 1
+                            ? chosen.length === turn.goals.length
+                              ? 'Add all'
+                              : 'Add ' + chosen.length
+                            : (chosen[0] ?? turn.goals[0]).days.length ||
+                                (chosen[0] ?? turn.goals[0]).every
                               ? 'Add habit'
                               : 'Add goal'}
                         </button>
@@ -1020,6 +1103,7 @@ export default function ChatSheet({
                             change(i, {
                               goals: [],
                               choices: undefined,
+                              picks: undefined,
                               offered: [
                                 ...(turn.offered ?? []),
                                 ...turn.goals.map((g) => g.title),

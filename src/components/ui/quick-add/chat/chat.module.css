@@ -294,6 +294,50 @@
   color: var(--quiet);
   flex: none;
 }
+.root .option {
+  padding: 0;
+  gap: 0;
+}
+.root .choose {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  padding: 13px 4px 13px 13px;
+  border-radius: 18px;
+  text-align: start;
+  justify-content: flex-start;
+}
+.root .tweak {
+  flex: none;
+  align-self: stretch;
+  padding: 0 14px 0 10px;
+  border-radius: 18px;
+}
+.tick {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--pond-accent-ink);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--quiet) 42%, transparent);
+}
+.tick svg {
+  opacity: 0;
+  transform: scale(0.5);
+}
+.option[data-picked] .tick {
+  background: var(--pond-accent);
+  box-shadow: none;
+}
+.option[data-picked] .tick svg {
+  opacity: 1;
+  transform: none;
+}
+.option:not([data-picked]) :is(.icon, .details) {
+  opacity: 0.62;
+}
 .done {
   text-decoration: line-through;
   opacity: 0.55;
@@ -686,11 +730,21 @@
   .sheet button.primary:enabled:hover {
     background-color: var(--pond-accent-hover);
   }
-  .root button.card:hover .pencil {
+  .root button.card:hover .pencil,
+  .root .tweak:hover .pencil {
     color: var(--pond-accent);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .tick,
+  .tick svg,
+  .option :is(.icon, .details) {
+    transition:
+      background-color 140ms ease,
+      box-shadow 140ms ease,
+      opacity 140ms ease,
+      transform 180ms var(--ease-out);
+  }
   .root:not([data-keyboard='true']) .options {
     animation: pop 145ms var(--ease-out);
   }

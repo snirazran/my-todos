@@ -71,6 +71,8 @@ export type Turn = {
   topic?: IdeaCategoryId;
   offered?: string[];
   unsure?: boolean;
+  wish?: string;
+  picks?: number[];
   invite?: Invite;
 };
 
@@ -82,6 +84,8 @@ export type FrogAnswer = {
     date: string;
     time: string;
     days: number[];
+    times?: number;
+    emoji?: string;
     reminder: boolean;
   }[];
 };
@@ -110,13 +114,15 @@ const tags: Record<string, [string, string]> = {
 const running =
   /\b(?:running|run|jogging|jog)\b(?!\s+(?:errands|a meeting|tests|the dishwasher))|לרוץ|ריצה/i;
 const workout =
-  /\b(?:work\s*out(?:s)?|working out|exercis(?:e|ing)|fitness|get (?:in shape|fit))\b|להתאמן|כושר|אימונים/i;
+  /\b(?:work\s*out(?:s)?|working out|exercis(?:e|ing)|fitness|get (?:in shape|fit))\b|\btrain(?:ing)?\b(?!\s+(?:my|the|a|an|our|your|his|her|their|tickets?|station|ride|schedule|to)\b)|להתאמן|כושר|אימונים/i;
 function classify(text: string): [string, string] {
   if (running.test(text)) return ['Movement', '🏃'];
   if (/milk|groceries|חלב|קניות/i.test(text)) return ['Shopping', '🛒'];
   if (/water|מים/i.test(text)) return ['Self-care', '💧'];
-  if (/gym|כושר|אימון|הליכה/i.test(text)) return ['Movement', '🏋️'];
+  if (/gym|כושר|אימון|הליכה/i.test(text) || workout.test(text))
+    return ['Movement', '🏋️'];
   if (/read|לקרוא|קריאה/i.test(text)) return ['Learn', '📖'];
+  if (/\beat(?:ing)?\b|protein|לאכול/i.test(text)) return ['Food', '🥗'];
   return tags[matchSuggestionBuckets(text)[0]] ?? ['', '🌱'];
 }
 
@@ -127,7 +133,7 @@ export function ideas() {
 }
 
 const verbs: Record<string, 1> = {};
-'add answer apply approve arrange ask assemble attend backup bake bathe book borrow bring brush build buy call cancel carry change charge check choose clean clear close collect compare complete confirm contact cook copy create cut decide declutter defrost delete deliver deposit design do donate download draft draw drink drive drop dust eat edit email empty exercise feed fetch file fill find finish fix floss fold follow forward get give go grab hang hire install invite iron jog journal learn leave listen load lock look mail make measure meditate meet message mop move mow nap order organize organise pack paint pay phone pick plan plant play post practice practise prep prepare print publish put read rebook record recycle refill register remove renew rent repair replace reply research reschedule reserve respond return review ride run save scan schedule search sell send set sew share shave ship shop shower sign sort start stop stretch study submit sweep swim take talk tell test text throw tidy track transfer translate trim try turn unpack update upload vacuum visit wake walk wash watch water wipe work wrap write'
+'add answer apply approve arrange ask assemble attend backup bake bathe book borrow bring brush build buy call cancel carry change charge check choose clean clear close collect compare complete confirm contact cook copy create cut decide declutter defrost delete deliver deposit design do donate download draft draw drink drive drop dust eat edit email empty exercise feed fetch file fill find finish fix floss fold follow forward get give go grab hang hire install invite iron jog journal learn leave listen load lock look mail make measure meditate meet message mop move mow nap order organize organise pack paint pay phone pick plan plant play post practice practise prep prepare print publish put read rebook record recycle refill register remove renew rent repair replace reply research reschedule reserve respond return review ride run save scan schedule search sell send set sew share shave ship shop shower sign sort start stop stretch study submit sweep swim take talk tell test text throw tidy track transfer translate trim try turn unpack update upload vacuum visit wake walk wash watch water wipe work wrap write train sleep lift hydrate relax rest breathe cycle bike hike dance stand climb pray sing speak code focus unplug'
   .split(' ')
   .forEach((verb) => {
     verbs[verb] = 1;
@@ -223,12 +229,41 @@ const habitMark =
 const oneOffVerb =
   /^(?:buy|call|send|email|pay|book|pick up|schedule|order|fix|return|cancel|renew|finish|submit|text|get|sell|visit|see|watch|go to|ask|tell|find|check|apply|sign up|register|download|install|print|reply|meet|bring|clean|wash)\b|^(?:לקנות|להתקשר|לשלוח|לשלם|להזמין|לתקן|להחזיר|לבטל|לסיים|לבקר|לראות|ללכת ל|לקבוע)/i;
 const bareWish =
-  /^(?:get|be|become|feel|stay|eat|sleep|live|read|exercise|move|drink|study|save|spend|worry|stress|scroll|work out|practice|meditate|walk|run|lose|quit)\b.*\b(?:more|less|better|healthier|fitter|happier|calmer|stronger|regularly|in shape|fit|organized|productive|weight)\b/i;
+  /^(?:get|be|become|feel|stay|eat|sleep|live|read|exercise|train|move|drink|study|save|spend|worry|stress|scroll|work out|practice|meditate|walk|run|lose|quit)\b.*\b(?:more|less|better|healthier|fitter|happier|calmer|stronger|regularly|in shape|fit|organized|productive|weight)\b/i;
 const pronounStart = /^(?:i|we|he|she|they|it|you)(?:['’](?:m|re|s|ve|ll|d))?\s/i;
 const past =
   /^(?:i|we)(?:['’]ve| have)? (?:already |just )?(?:did|done|finished|completed|bought|called|sent|paid|made|went|got|took|ran|wrote|ate|cleaned|washed|booked|ordered|emailed|texted|walked|cooked|fixed|submitted|returned)\b/i;
 
-type Topic = [RegExp, IdeaCategoryId, string];
+type Topic = [RegExp, IdeaCategoryId, string, boolean?];
+type Pitch =
+  | { goals: Goal[]; reply: string; extra?: Partial<Turn> }
+  | { ask: string; extra: Partial<Turn> };
+const glue =
+  /^(?:a|an|the|my|our|your|some|more|less|enough|any|all|every|up|out|i|me|do|get|be|have|take|go|make|keep|start|stop|drink|eat|feel|stay|become|try|really|just|bit|little|lot|of|and|or|much|many|time|times|day|days|daily|well|good|right|properly|own|new|again|also|too)$/i;
+const linking = /\s+(?:for|to|with|on|in|at|because|so|before|after|when|while)\s/i;
+const vague = ['healthier', 'healthy', 'better', 'regularly', 'consistently', 'earlier'];
+function misspelt(word: string) {
+  const value = word.toLowerCase();
+  return vague.some((target) => {
+    if (Math.abs(target.length - value.length) > 2) return false;
+    let row = target.split('').map((_, i) => i + 1);
+    for (let i = 0; i < value.length; i += 1) {
+      let left = i + 1;
+      let corner = i;
+      row = row.map((above, j) => {
+        const cell = Math.min(
+          above + 1,
+          left + 1,
+          corner + (value[i] === target[j] ? 0 : 1),
+        );
+        corner = above;
+        left = cell;
+        return cell;
+      });
+    }
+    return row[row.length - 1] <= (target.length > 7 ? 2 : 1);
+  });
+}
 const topics: Topic[] = [
   [/\bread(?:ing)?\b|\bbooks?\b|לקרוא|קריאה|ספרים/i, 'learn', 'Read 5 pages before bed'],
   [/\bwater\b|hydrat|מים/i, 'food', 'Drink water after breakfast'],
@@ -257,6 +292,7 @@ const topics: Topic[] = [
     /\b(?:lose weight|weight|healthier|healthy|in shape|fit(?:ter)?|health)\b|לרדת במשקל|בריא/i,
     'move',
     'Walk for 10 minutes after a meal',
+    true,
   ],
   [
     /\b(?:eat\w*|diet\w*|food|nutrition|vegetables?|veggies|sugar|junk food|cook\w*)\b|לאכול|תזונה|דיאטה/i,
@@ -635,40 +671,101 @@ export function wantsUndo(text: string): 'undo' | 'soft' | null {
   return softUndo.test(value) ? 'soft' : null;
 }
 
+const shown = (item: Turn) => [
+  ...(item.offered ?? []),
+  ...item.goals.map((goal) => goal.title),
+];
+
+export function accept(turn: Turn): Turn {
+  const picks = turn.picks;
+  if (!picks) return turn;
+  return {
+    ...turn,
+    picks: undefined,
+    goals: turn.goals.filter((_, n) => picks.indexOf(n) >= 0),
+    offered: [
+      ...(turn.offered ?? []),
+      ...turn.goals
+        .filter((_, n) => picks.indexOf(n) < 0)
+        .map((goal) => goal.title),
+    ],
+  };
+}
+
 export function adopt(
-  history: Turn[],
-  text: string,
+  fallback: Turn[],
   answer: FrogAnswer,
   date?: string,
+  facts: ChatFacts = {},
 ): Turn[] {
-  const today = ymdLocal(new Date());
+  const local = fallback[fallback.length - 1];
+  const history = fallback.slice(0, -1);
+  const today = ymdLocal(facts.now ?? new Date());
+  let guessed = false;
   const goals = answer.goals.map((item): Goal => {
-    const [tag, emoji] = classify(item.title);
+    const [tag, icon] = classify(item.title);
+    const times = !item.days.length && item.times ? item.times : 0;
+    if (times) guessed = true;
     return {
       title: item.title,
       date: item.date || date || today,
       time: item.time,
-      days: item.days,
+      days: times ? suggestedDays(times, facts.weekend) : item.days,
       reminder: item.reminder && !!item.time,
       tag,
-      emoji,
+      emoji: item.emoji || icon,
       done: false,
     };
   });
-  const turn: Turn = { at: Date.now(), text, goals: [] };
+  const turn: Turn = { at: local.at, text: local.text, goals: [] };
   if (answer.action === 'reply' || !goals.length)
-    return [...history, { ...turn, reply: answer.reply }];
-  if (answer.action === 'suggest')
+    return answer.reply ? [...history, { ...turn, reply: answer.reply }] : fallback;
+  if (answer.action === 'suggest') {
+    const taken = (title: string) => {
+      const key = normalizeIdeaText(title);
+      return (
+        history.some((item) =>
+          shown(item).some((old) => normalizeIdeaText(old) === key),
+        ) || !!facts.tasks?.some((task) => normalizeIdeaText(task.text) === key)
+      );
+    };
+    const ideas = goals.filter((goal) => !taken(goal.title)).slice(0, 3);
+    if (!ideas.length) return fallback;
+    const many = ideas.length > 1;
     return [
       ...history,
       {
         ...turn,
         proposal: true,
-        goals: goals.slice(0, 1),
-        reply: answer.reply || 'How about this?',
-        choices: ['Another idea'],
+        goals: ideas,
+        wish: local.wish ?? local.text,
+        topic: local.topic,
+        picks: many ? [0] : undefined,
+        reply: answer.reply || (many ? 'Start tiny. Pick what fits.' : 'How about this?'),
+        choices: [many ? 'More ideas' : 'Another idea'],
       },
     ];
+  }
+  if (local.wish || guessed) {
+    const many = goals.length > 1;
+    return [
+      ...history,
+      {
+        ...turn,
+        proposal: true,
+        goals,
+        wish: local.wish,
+        picks: many ? goals.map((_, n) => n) : undefined,
+        reply:
+          answer.reply ||
+          (many
+            ? 'How do these look?'
+            : goals[0].days.length
+              ? 'How does this routine look?'
+              : 'Want me to add this?'),
+      },
+    ];
+  }
   return [...history, { ...turn, goals }];
 }
 
@@ -723,17 +820,28 @@ function converse(
     ...history,
     { ...turn, ...extra, proposal: true, goals, reply },
   ];
-  const shown = (item: Turn) => [
-    ...(item.offered ?? []),
-    ...item.goals.map((goal) => goal.title),
-  ];
   const replace = (goals: Goal[], reply: string, extra?: Partial<Turn>) => [
     ...history.slice(0, -1),
-    { ...last, proposal: false, goals: [], choices: undefined, offered: shown(last) },
+    {
+      ...last,
+      proposal: false,
+      goals: [],
+      choices: undefined,
+      picks: undefined,
+      offered: shown(last),
+    },
     {
       ...turn,
       topic: last.topic,
-      choices: last.choices,
+      wish: last.wish,
+      choices:
+        goals.length > 1
+          ? last.choices
+          : last.choices?.map((choice) =>
+              choice === 'More ideas' ? 'Another idea' : choice,
+            ),
+      picks:
+        last.picks && goals.length === last.goals.length ? last.picks : undefined,
       ...extra,
       proposal: true,
       goals,
@@ -784,7 +892,43 @@ function converse(
       : propose([ideaGoal(title, days)], reply, extra);
   };
 
-  const wish = (activity: string): Turn[] => {
+  const dreamt = (turns: Turn[], about = text): Turn[] => {
+    const made = turns[turns.length - 1];
+    return [...turns.slice(0, -1), { ...made, unsure: true, wish: about }];
+  };
+  const topicsIn = (value: string) => {
+    const hits = topics.filter((topic) => topic[0].test(value));
+    const narrow = hits.filter((topic) => !topic[3]);
+    return narrow.length ? narrow : hits;
+  };
+  const uncovered = (value: string, topic: Topic) =>
+    value
+      .replace(new RegExp('(?:' + topic[0].source + ')\\S*', 'gi'), ' ')
+      .split(/\s+/)
+      .filter(
+        (word) =>
+          word && !glue.test(word) && !habitMark.test(word) && !misspelt(word),
+      );
+  const related = (topic: Topic, about: string): string[] => {
+    const moment = momentForHour(now.getHours());
+    const keys = plain(about)
+      .split(/[^a-z\u0590-\u05FF]+/)
+      .filter((word) => word.length > 3 && !glue.test(word))
+      .map((word) => word.slice(0, 5));
+    const score = (item: HabitIdea) =>
+      keys.filter((key) => item.text.toLowerCase().indexOf(key) >= 0).length * 2 +
+      Number(item.when === moment || item.when === 'any');
+    const pool = HABIT_IDEAS.filter(
+      (item) => item.categoryId === topic[1] && !item.weekly,
+    )
+      .sort((a, b) => score(b) - score(a))
+      .map((item) => item.text);
+    return [topic[2], ...pool]
+      .filter((title, n, all) => title && all.indexOf(title) === n && !seen(title))
+      .slice(0, 3);
+  };
+
+  const pitch = (activity: string, direct = false): Pitch => {
     const when = read(activity);
     const stripped = when.rest
       .replace(/\s+(?:more often|more|regularly|consistently|better|יותר)$/i, '')
@@ -798,6 +942,12 @@ function converse(
     const walk = /\b(?:move more|walking|walk)\b|לזוז|הליכ/i.test(activity);
     const general = workout.test(activity) && !wantsRun && !strength && !walk;
     const scheduled = when.days.length > 0 || !!when.times || !!when.every;
+    const literal =
+      specific ||
+      (scheduled &&
+        verbLed(stripped) &&
+        wordCount(stripped) <= 8 &&
+        !habitMark.test(stripped));
     const oneOff = !!when.date && !when.days.length;
     const routine = (fallback: number[]) =>
       when.days.length
@@ -807,26 +957,34 @@ function converse(
           : when.times
             ? suggestedDays(when.times, when.weekend)
             : fallback;
-    const finish = (title: string, days: number[], reply: string, extra?: Partial<Turn>) =>
-      propose(
-        [
-          {
-            ...ideaGoal(title, when.every && when.every.freq !== 'weekly' ? [] : days),
-            every: when.every,
-            date: when.date ?? date ?? today,
-            time: when.time ?? '',
-          },
-        ],
-        reply,
-        extra,
-      );
-    if (general && !specific && !scheduled && last?.askingAbout !== 'workout')
-      return say(
-        'What kind of workout sounds good? A run, a walk, or strength training?',
-        { askingAbout: 'workout', choices: ['A run', 'A walk', 'Strength'] },
-      );
+    const offer = (
+      titles: string[],
+      days: number[],
+      reply: string,
+      extra?: Partial<Turn>,
+    ): Pitch => ({
+      goals: titles.map((title) => ({
+        ...ideaGoal(title, when.every && when.every.freq !== 'weekly' ? [] : days),
+        every: when.every,
+        date: when.date ?? date ?? today,
+        time: when.time ?? '',
+      })),
+      reply,
+      extra: titles.length > 1 ? { picks: [0], ...extra } : extra,
+    });
+    if (
+      general &&
+      !literal &&
+      !scheduled &&
+      !direct &&
+      last?.askingAbout !== 'workout'
+    )
+      return {
+        ask: 'What kind of workout sounds good? A run, a walk, or strength training?',
+        extra: { askingAbout: 'workout', choices: ['A run', 'A walk', 'Strength'] },
+      };
     if (wantsRun || strength || walk || general) {
-      const title = specific
+      const title = literal
         ? cap(stripped)
         : wantsRun
           ? 'Go running for 5 minutes'
@@ -836,10 +994,10 @@ function converse(
               ? 'Walk for 5 minutes after lunch'
               : 'Work out for 10 minutes';
       const days = routine([1, 3, 5]);
-      return finish(
-        title,
+      return offer(
+        [title],
         days,
-        wantsRun && !specific
+        wantsRun && !literal
           ? days.length && !scheduled
             ? 'How about a short run to start? Which days work for you?'
             : 'How about a short run to start?'
@@ -848,29 +1006,48 @@ function converse(
             : 'Want me to add this?',
       );
     }
-    if (specific && verbLed(stripped))
-      return finish(
-        cap(stripped),
+    if (literal && verbLed(stripped))
+      return offer(
+        [cap(stripped)],
         routine(habitMark.test(activity) ? daily : []),
         'How does this routine look?',
       );
     const language = languages.exec(activity);
     const instrument = instruments.exec(activity);
     const night = /\b(?:night|bed|evening)\b|לילה|ערב/i.test(activity);
-    for (let i = 0; i < topics.length; i += 1) {
-      if (!topics[i][0].test(activity)) continue;
-      const first =
-        topics[i][1] === 'unplug' && night
-          ? 'Put your phone down 30 minutes before bed'
-          : topics[i][2];
-      const title = first && !seen(first) ? first : nextIdea(topics[i][1])?.text;
-      if (!title) break;
-      return finish(
-        title,
-        routine(daily),
-        pick(['Start tiny. How about this?', 'How does this routine look?']),
-        { topic: topics[i][1], choices: ['Another idea'] },
-      );
+    const found = topicsIn(activity)[0];
+    if (found) {
+      const topic: Topic =
+        found[1] === 'unplug' && night
+          ? [found[0], found[1], 'Put your phone down 30 minutes before bed']
+          : found;
+      if (
+        verbLed(stripped) &&
+        wordCount(stripped) <= 8 &&
+        uncovered(stripped.split(linking)[0], topic).length
+      )
+        return offer(
+          [cap(stripped)],
+          routine(daily),
+          scheduled
+            ? 'How does this routine look?'
+            : 'Daily to start? Tell me the days if not.',
+          { choices: ['Weekdays', 'Twice a week'] },
+        );
+      const titles = related(topic, activity);
+      const fallback = titles.length ? titles : [nextIdea(topic[1])?.text ?? ''];
+      if (fallback[0])
+        return offer(
+          fallback,
+          routine(daily),
+          fallback.length > 1
+            ? pick(['Start tiny. Pick what fits.', 'A few small ways in. Pick what fits.'])
+            : pick(['Start tiny. How about this?', 'How does this routine look?']),
+          {
+            topic: topic[1],
+            choices: [fallback.length > 1 ? 'More ideas' : 'Another idea'],
+          },
+        );
     }
     if (language || instrument || /\blearn\w*\b|ללמוד/i.test(activity)) {
       const title = language
@@ -878,24 +1055,30 @@ function converse(
         : instrument
           ? 'Practice ' + instrument[1].toLowerCase() + ' for 10 minutes'
           : 'Practice a skill for 15 minutes';
-      return finish(title, routine(daily), 'Start tiny. How about this?', {
+      return offer([title], routine(daily), 'Start tiny. How about this?', {
         topic: 'learn',
         choices: ['Another idea'],
       });
     }
     if (verbLed(stripped) && wordCount(stripped) <= 8)
-      return finish(
-        cap(stripped),
+      return offer(
+        [cap(stripped)],
         routine(daily),
         scheduled
           ? 'How does this routine look?'
           : 'Daily to start? Tell me the days if not.',
         { choices: ['Weekdays', 'Twice a week'] },
       );
-    return say('Good goal. What’s one small step you could take today?', {
-      askingAbout: 'step',
-      unsure: true,
-    });
+    return {
+      ask: 'Good goal. What’s one small step you could take today?',
+      extra: { askingAbout: 'step', unsure: true },
+    };
+  };
+  const wish = (activity: string): Turn[] => {
+    const made = pitch(activity);
+    return 'ask' in made
+      ? say(made.ask, made.extra)
+      : propose(made.goals, made.reply, made.extra);
   };
 
   const single = (raw: string, info: Wrapped, half?: Half): Turn[] => {
@@ -1106,23 +1289,56 @@ function converse(
 
     if (info.asked && !info.reminder && /\?\s*$/.test(value) && !verbLed(info.text))
       return say(unknownLine, { unsure: true });
-    if (info.text && !info.reminder && !split) {
-      const when = read(info.text);
+    const wishful = (item: Wrapped) => {
+      if (!item.text || item.reminder) return false;
+      const when = read(item.text);
       const oneOff = (!!when.date || !!when.time) && !when.days.length && !when.times;
-      const marked = habitMark.test(info.text);
-      const wants =
-        info.kind === 'want'
-          ? !oneOff &&
+      const marked = habitMark.test(item.text);
+      return item.kind === 'want'
+        ? !oneOff &&
             !when.days.length &&
             !when.every &&
-            !(oneOffVerb.test(info.text) && !marked)
-          : info.kind
-            ? marked && !oneOff && !when.days.length
-            : !when.found && wordCount(info.text) <= 7 && bareWish.test(info.text);
-      if (wants) return wish(info.text);
-    }
+            !(oneOffVerb.test(item.text) && !marked)
+        : item.kind
+          ? marked && !oneOff && !when.days.length
+          : !when.found && wordCount(item.text) <= 7 && bareWish.test(item.text);
+    };
+    if (!split && wishful(info)) return dreamt(wish(info.text));
 
     if (split) {
+      let frame: Wrapped['kind'] = '';
+      const items = split.parts.slice(0, 50).map((part) => {
+        const item = unwrap(part);
+        frame = item.kind || frame;
+        return { ...item, kind: frame };
+      });
+      if (items.some(wishful)) {
+        const drafts: Goal[] = [];
+        items.forEach((item, n) => {
+          if (!wishful(item)) {
+            const when = read(item.text);
+            drafts.push(
+              build(
+                cap(when.unsupported ? item.text : when.rest || item.text),
+                split.parts[n],
+                when.unsupported ? { ...when, days: [] } : when,
+              ),
+            );
+            return;
+          }
+          const made = pitch(item.text, true);
+          if (!('ask' in made)) drafts.push(made.goals[0]);
+          else if (verbLed(item.text)) drafts.push(ideaGoal(cap(item.text), daily));
+        });
+        if (drafts.length)
+          return dreamt(
+            propose(
+              drafts,
+              drafts.length > 1 ? 'How do these look?' : 'How does this routine look?',
+              drafts.length > 1 ? { picks: drafts.map((_, n) => n) } : undefined,
+            ),
+          );
+      }
       const goals = split.parts.slice(0, 50).map((part) => {
         const item = unwrap(part);
         const when = read(item.text);
@@ -1165,11 +1381,21 @@ function converse(
   }
 
   if (last?.proposal) {
-    if (yes.test(lower))
+    if (
+      last.picks &&
+      /^(?:add )?(?:all|both|them all|all of them|all three|all 3|everything)$/.test(lower)
+    )
       return [
         ...history.slice(0, -1),
-        { ...last, proposal: false, choices: undefined, reply: 'Added!' },
+        { ...last, picks: undefined, proposal: false, choices: undefined, reply: 'Added!' },
       ];
+    if (yes.test(lower))
+      return last.picks && !last.picks.length
+        ? say('Tap the ones you want and I’ll add them.')
+        : [
+            ...history.slice(0, -1),
+            { ...accept(last), proposal: false, choices: undefined, reply: 'Added!' },
+          ];
     if (no.test(lower) || softUndo.test(lower))
       return [
         ...history.slice(0, -1),
@@ -1178,20 +1404,62 @@ function converse(
           proposal: false,
           goals: [],
           choices: undefined,
+          picks: undefined,
           offered: shown(last),
           reply: 'No problem. Skipped.',
         },
       ];
-    if (last.goals.length === 1) {
-      const goal = last.goals[0];
-      if (another.test(lower))
-        return offerIdea(
-          pick(['How about this one?', 'Try this on for size.']),
-          last.topic,
-          undefined,
-          goal.days,
-          true,
-        );
+    const place =
+      /^(?:(?:add|just|only|i'll take|i'll do|let's do) )?(?:the )?(first|second|third|last|1st|2nd|3rd)(?: one| idea| option)?$/.exec(
+        lower,
+      );
+    const spot = place
+      ? place[1] === 'last'
+        ? last.goals.length - 1
+        : ['first', 'second', 'third', '1st', '2nd', '3rd'].indexOf(place[1]) % 3
+      : -1;
+    if (last.goals.length > 1 && last.goals[spot])
+      return [
+        ...history.slice(0, -1),
+        {
+          ...accept({ ...last, picks: [spot] }),
+          proposal: false,
+          choices: undefined,
+          reply: 'Added!',
+        },
+      ];
+    const sole = last.picks
+      ? last.picks.length === 1
+        ? last.goals[last.picks[0]]
+        : undefined
+      : last.goals.length === 1
+        ? last.goals[0]
+        : undefined;
+    if (another.test(lower) && (sole || last.picks)) {
+      const days = (sole ?? last.goals[0]).days;
+      const about = last.wish ?? '';
+      const topic: Topic | undefined = last.topic
+        ? [/(?!)/, last.topic, '']
+        : topicsIn(about)[0];
+      const titles = last.picks && topic ? related(topic, about) : [];
+      const swapped =
+        titles.length > 1
+          ? replace(
+              titles.map((title) => ideaGoal(title, days)),
+              pick(['Try these on for size.', 'More from the pond. Pick what fits.']),
+              { topic: topic?.[1], picks: [0] },
+            )
+          : offerIdea(
+              pick(['How about this one?', 'Try this on for size.']),
+              last.topic ?? topic?.[1],
+              undefined,
+              days,
+              true,
+            );
+      return last.wish ? dreamt(swapped, last.wish) : swapped;
+    }
+    if (sole) {
+      const goal = sole;
       if (smaller.test(lower) || bigger.test(lower)) {
         const title = rescale(goal.title, smaller.test(lower) ? 0.5 : 2);
         if (title)

@@ -35,7 +35,8 @@ function show(turn: Turn, kind: string) {
   const invite = turn.invite
     ? ' ' + turn.invite.step + '(' + (turn.invite.name ?? '') + (turn.invite.raw ? ' raw' : '') + ')'
     : '';
-  return (kind + ' ' + goals).trim() + invite;
+  const picks = turn.proposal && turn.picks ? ' picks[' + turn.picks.join(',') + ']' : '';
+  return (kind + ' ' + goals).trim() + picks + invite;
 }
 
 function run(
@@ -279,16 +280,58 @@ const cases: [string[], string][] = [
   ],
   [['buy milk\ncall mom', 'all tomorrow'], 'SAY'],
 
-  [['I want to read more'], 'OFFER {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to read more'], 'OFFER {Read 5 pages before bed | 12-16 SuMoTuWeThFrSa} {Read 10 pages | 12-16 SuMoTuWeThFrSa} {Read one long article | 12-16 SuMoTuWeThFrSa} picks[0]'],
   [['I should exercise more'], 'ASK'],
-  [['I need to drink more water'], 'OFFER {Drink water after breakfast | 12-16 SuMoTuWeThFrSa}'],
-  [['I want to lose weight'], 'OFFER {Walk for 10 minutes after a meal | 12-16 SuMoTuWeThFrSa}'],
-  [['I want to sleep better'], 'OFFER {Put your phone down 30 minutes before bed | 12-16 SuMoTuWeThFrSa}'],
+  [['I need to drink more water'], 'OFFER {Drink water after breakfast | 12-16 SuMoTuWeThFrSa} {Fill your water bottle | 12-16 SuMoTuWeThFrSa} {Drink water with every meal | 12-16 SuMoTuWeThFrSa} picks[0]'],
+  [['I want to lose weight'], 'OFFER {Walk for 10 minutes after a meal | 12-16 SuMoTuWeThFrSa} {Stretch for two minutes after waking up | 12-16 SuMoTuWeThFrSa} {Do 10 squats while the kettle boils | 12-16 SuMoTuWeThFrSa} picks[0]'],
+  [['I want to sleep better'], 'OFFER {Put your phone down 30 minutes before bed | 12-16 SuMoTuWeThFrSa} {Cool your bedroom before you sleep | 12-16 SuMoTuWeThFrSa} {Get up at the same time every day | 12-16 SuMoTuWeThFrSa} picks[0]'],
   [['I want to learn spanish'], 'OFFER {Practice Spanish for five minutes | 12-16 SuMoTuWeThFrSa}'],
-  [['be a better friend'], 'OFFER {Text a friend just to say hi | 12-16 SuMoTuWeThFrSa}'],
-  [['get healthier'], 'OFFER {Walk for 10 minutes after a meal | 12-16 SuMoTuWeThFrSa}'],
+  [['be a better friend'], 'OFFER {Text a friend just to say hi | 12-16 SuMoTuWeThFrSa} {Thank someone | 12-16 SuMoTuWeThFrSa} {Give one sincere compliment | 12-16 SuMoTuWeThFrSa} picks[0]'],
+  [['get healthier'], 'OFFER {Walk for 10 minutes after a meal | 12-16 SuMoTuWeThFrSa} {Stretch for two minutes after waking up | 12-16 SuMoTuWeThFrSa} {Do 10 squats while the kettle boils | 12-16 SuMoTuWeThFrSa} picks[0]'],
   [['trying to quit smoking'], 'ASK'],
   [['trying to quit smoking', 'idk'], 'OFFER {Drink a glass of water | 12-16}'],
+  [
+    ['I want to train 3 times a week and eat my protein'],
+    'OFFER {Train | 12-16 MoWeFr} {Eat my protein | 12-16 SuMoTuWeThFrSa} picks[0,1]',
+  ],
+  [
+    ['I want to train 3 times a week and eat my protein', 'yes'],
+    'ADD {Train | 12-16 MoWeFr} {Eat my protein | 12-16 SuMoTuWeThFrSa}',
+  ],
+  [
+    ['I want to train 3 times a week and eat my protein', 'the second one'],
+    'ADD {Eat my protein | 12-16 SuMoTuWeThFrSa}',
+  ],
+  [['I want to train 3 times a week'], 'OFFER {Train | 12-16 MoWeFr}'],
+  [['I want to run twice a week'], 'OFFER {Run | 12-16 TuFr}'],
+  [['I want to train more'], 'ASK'],
+  [['I want to train my dog'], 'OFFER {Train my dog | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to eat my protein'], 'OFFER {Eat my protein | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to cook dinner at home'], 'OFFER {Cook dinner at home | 12-16 SuMoTuWeThFrSa}'],
+  [
+    ['I want to eat halthier'],
+    'OFFER {Add a vegetable to one meal | 12-16 SuMoTuWeThFrSa} {Fill your water bottle | 12-16 SuMoTuWeThFrSa} {Eat breakfast with some protein | 12-16 SuMoTuWeThFrSa} picks[0]',
+  ],
+  [
+    ['I want to eat healthier'],
+    'OFFER {Add a vegetable to one meal | 12-16 SuMoTuWeThFrSa} {Pack a healthy snack | 12-16 SuMoTuWeThFrSa} {Fill your water bottle | 12-16 SuMoTuWeThFrSa} picks[0]',
+  ],
+  [
+    ['I want to eat healthier', 'more ideas'],
+    'OFFER {Eat breakfast with some protein | 12-16 SuMoTuWeThFrSa} {Drink water with every meal | 12-16 SuMoTuWeThFrSa} {Eat one piece of fruit | 12-16 SuMoTuWeThFrSa} picks[0]',
+  ],
+  [
+    ['I want to eat healthier', 'all'],
+    'ADD {Add a vegetable to one meal | 12-16 SuMoTuWeThFrSa} {Pack a healthy snack | 12-16 SuMoTuWeThFrSa} {Fill your water bottle | 12-16 SuMoTuWeThFrSa}',
+  ],
+  [['I want to eat healthier', 'yes'], 'ADD {Add a vegetable to one meal | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to eat healthier', 'last one'], 'ADD {Fill your water bottle | 12-16 SuMoTuWeThFrSa}'],
+  [['I want to eat healthier', 'no thanks'], 'SKIP'],
+  [
+    ['exercise more and eat better'],
+    'OFFER {Work out for 10 minutes | 12-16 MoWeFr} {Add a vegetable to one meal | 12-16 SuMoTuWeThFrSa} picks[0,1]',
+  ],
+  [['I want to buy milk and call mom'], 'ADD {Buy milk | 12-16} {call mom | 12-16}'],
   [['I want to start running'], 'OFFER {Go running for 5 minutes | 12-16 MoWeFr}'],
   [['I want to start running', 'mon and thu'], 'OFFER {Go running for 5 minutes | 12-16 MoTh}'],
   [['I want to start running', 'friday'], 'OFFER {Go running for 5 minutes | 12-16 Fr}'],
@@ -401,7 +444,7 @@ const cases: [string[], string][] = [
   [['take pill twice a day'], 'ADD {take pill twice a day | 12-16 SuMoTuWeThFrSa}'],
   [['gonna hit the gym at 6'], 'ADD {Hit the gym | 12-16 18:00}'],
   [['maybe I should call my sister'], 'ADD {Call my sister | 12-16}'],
-  [['I think I should start meditating'], 'OFFER {Meditate for two minutes | 12-16 SuMoTuWeThFrSa}'],
+  [['I think I should start meditating'], 'OFFER {Meditate for two minutes | 12-16 SuMoTuWeThFrSa} {Breathe slowly for one minute | 12-16 SuMoTuWeThFrSa} {Savor the first sip of your morning drink | 12-16 SuMoTuWeThFrSa} picks[0]'],
   [['no sugar for a week'], 'ADD {no sugar for a week | 12-16}'],
   [['לא לשכוח לקנות חלב'], 'ADD {לקנות חלב | 12-16}'],
   [['יש לי המון דברים לעשות'], 'OFFER {Breathe slowly for one minute | 12-16}'],
