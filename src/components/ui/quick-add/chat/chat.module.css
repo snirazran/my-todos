@@ -533,6 +533,11 @@
 }
 .root .sheet {
   container-type: size;
+  isolation: isolate;
+}
+.root .composer {
+  position: relative;
+  z-index: 1;
 }
 .root .handle:active {
   transform: none;

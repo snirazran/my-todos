@@ -173,12 +173,19 @@ function mirror(items: Turn[], goal: Goal) {
       : item,
   );
 }
+const FRESH_AFTER = 60 * 60 * 1000;
+function stale(items: Turn[]) {
+  if (!items.length) return false;
+  const newest = Math.max(...items.map((turn) => turn.at || 0));
+  return Date.now() - newest > FRESH_AFTER;
+}
 function loadThread(key: string): Stored {
   const fallback = { history: [] };
   try {
     const data = JSON.parse(localStorage.getItem(key) || 'null');
     return Array.isArray(data?.history) &&
-      data.history.every((t: Turn) => Array.isArray(t?.goals))
+      data.history.every((t: Turn) => Array.isArray(t?.goals)) &&
+      !stale(data.history)
       ? data
       : fallback;
   } catch {
@@ -278,6 +285,7 @@ export default function ChatSheet({
     setEdit(null);
     setPicker(null);
     setWarning('');
+    if (!job && !thinking && stale(history)) setThread({ history: [] });
   }
   function fill(value: string) {
     const field = input.current;
