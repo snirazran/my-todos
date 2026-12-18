@@ -33,24 +33,27 @@ export function BuddyTaskInvite({
   taskId,
   taskText,
   onClose,
+  linkOnly = false,
 }: {
   open: boolean;
   taskId: string;
   taskText: string;
   onClose: () => void;
+  linkOnly?: boolean;
 }) {
   const bonusFlies = useBuddyBonusFlies();
   const [sendingTo, setSendingTo] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'friends' | 'link' | 'linkReady'>('friends');
+  const home = linkOnly ? 'link' : 'friends';
+  const [view, setView] = useState<'friends' | 'link' | 'linkReady'>(home);
   const [giftId, setGiftId] = useState<string | null>(null);
   const [creatingLink, setCreatingLink] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [copiedOnly, setCopiedOnly] = useState(false);
 
   const { data } = useSWR<{ friends: FriendSummary[] }>(
-    open ? '/api/friends' : null,
+    open && !linkOnly ? '/api/friends' : null,
     fetcher,
     { revalidateOnFocus: false },
   );
@@ -65,7 +68,7 @@ export function BuddyTaskInvite({
   const reset = () => {
     setSentTo(null);
     setError(null);
-    setView('friends');
+    setView(home);
     setGiftId(null);
     setInviteUrl(null);
     setCopiedOnly(false);
@@ -92,7 +95,7 @@ export function BuddyTaskInvite({
     setCreatingLink(true);
     setError(null);
     trackAnalyticsEvent('buddy_friend_picked', {
-      source: 'task_detail',
+      source: linkOnly ? 'chat' : 'task_detail',
       method: 'invite_link',
     });
     try {
@@ -154,7 +157,7 @@ export function BuddyTaskInvite({
       open={open}
       onOpenChange={(v) => {
         if (v) return;
-        if (view === 'link') {
+        if (view === 'link' && !linkOnly) {
           setView('friends');
           setError(null);
           return;

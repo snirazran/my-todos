@@ -1,6 +1,7 @@
 import {
   respond,
   wantsUndo,
+  type ChatFriend,
   type Turn,
 } from '../src/components/ui/quick-add/chat/conversation';
 
@@ -31,10 +32,18 @@ function show(turn: Turn, kind: string) {
         '}',
     )
     .join(' ');
-  return (kind + ' ' + goals).trim();
+  const invite = turn.invite
+    ? ' ' + turn.invite.step + '(' + (turn.invite.name ?? '') + (turn.invite.raw ? ' raw' : '') + ')'
+    : '';
+  return (kind + ' ' + goals).trim() + invite;
 }
 
-function run(messages: string[], weekend?: number[], at = now) {
+function run(
+  messages: string[],
+  weekend?: number[],
+  at = now,
+  friends?: ChatFriend[],
+) {
   let history: Turn[] = [];
   let result = '';
   messages.forEach((message) => {
@@ -48,6 +57,8 @@ function run(messages: string[], weekend?: number[], at = now) {
       now: at,
       tasks,
       weekend,
+      friends,
+      bonus: friends ? 2 : undefined,
     });
     const turn = next[next.length - 1];
     const accepted = next.length === history.length && !!top?.proposal;
@@ -425,6 +436,69 @@ const weekendCases: [string[], string, number[] | undefined, Date][] = [
   [['this weekend clean the garage'], 'ADD {clean the garage | 12-25}', friSat, sunday],
 ];
 
+const pals: ChatFriend[] = [
+  { id: 'u1', name: 'Joshi Levi', frogName: 'Pip' },
+  { id: 'u2', name: 'Dana Cohen', frogName: 'Sunny' },
+  { id: 'u3', name: 'Daniel Katz', frogName: 'Moss' },
+  { id: 'u4', name: 'יוסי', frogName: 'Kermit' },
+];
+const friendCases: [string[], string, ChatFriend[]][] = [
+  [['Date with joshi'], 'ADD {Date with joshi | 12-16} ask(Joshi)', pals],
+  [['Date with joshi', "Can you invite him? He's in my friends group"], 'SAY ask(Joshi)', pals],
+  [['Date with joshi', 'invite him', 'yes'], 'SAY send(Joshi)', pals],
+  [['Date with joshi', 'invite him', 'Send invite'], 'SAY send(Joshi)', pals],
+  [['Date with joshi', 'invite him', 'Not now'], 'SAY', pals],
+  [['Date with joshi', 'invite him', 'buy milk'], 'ADD {buy milk | 12-16}', pals],
+  [['Date with joshi', 'invite joshi'], 'SAY ask(Joshi)', pals],
+  [['Date with joshi', 'share it with Dana'], 'SAY ask(Dana)', pals],
+  [['Date with joshi', 'do it with dana'], 'SAY ask(Dana)', pals],
+  [['Date with joshi', 'add Dana to it'], 'SAY ask(Dana)', pals],
+  [['Date with joshi', 'team up with pip'], 'SAY ask(Joshi)', pals],
+  [['Date with josh', 'invite him'], 'SAY ask(Joshi)', pals],
+  [['Date with Maya', 'can you invite her?'], 'SAY who(Maya)', pals],
+  [['Date with Maya', 'can you invite her?', 'Dana'], 'SAY ask(Dana)', pals],
+  [['Date with Maya', 'can you invite her?', 'Noa'], 'SAY who(Noa)', pals],
+  [['Date with Maya', 'can you invite her?', 'buy milk'], 'ADD {buy milk | 12-16}', pals],
+  [['Date with Maya', 'invite her'], 'SAY link(Maya)', []],
+  [['Go for a run', 'invite a friend'], 'SAY who()', pals],
+  [['Go for a run', 'invite a friend', 'dana'], 'SAY ask(Dana)', pals],
+  [['Go for a run', 'invite a friend'], 'SAY link()', []],
+  [['Go for a run', 'invite him'], 'SAY who()', pals],
+  [['Go for a run', 'invite dan'], 'SAY who()', pals],
+  [['Go for a run', 'can you invite Maya?'], 'SAY who(Maya)', pals],
+  [['Go for a run', 'share it with Maya'], 'SAY who(Maya)', pals],
+  [['Buy cake', 'Invite Dana'], 'SAY ask(Dana raw)', pals],
+  [['Buy cake', 'Invite Dana', 'Add as a goal'], 'ADD {Invite Dana | 12-16}', pals],
+  [['Buy cake', 'Invite Dana', 'yes'], 'SAY send(Dana)', pals],
+  [['Buy cake', 'Invite Maya'], 'ADD {Invite Maya | 12-16}', pals],
+  [['Buy cake', 'Invite Dana to dinner friday'], 'ADD {Invite Dana to dinner | 12-18}', pals],
+  [['Buy cake', 'invite everyone to the party'], 'ADD {invite everyone to the party | 12-16}', pals],
+  [['Buy cake', 'send it to mom'], 'ADD {send it to mom | 12-16}', pals],
+  [['Buy cake', 'add milk to it'], 'ADD {Milk to it | 12-16}', pals],
+  [['Invite Dana'], 'ADD {Invite Dana | 12-16}', pals],
+  [['Buy cake', 'send it to Dana'], 'SAY ask(Dana raw)', pals],
+  [['Buy cake', 'send it to Dana', 'Add as a goal'], 'ADD {Send it to Dana | 12-16}', pals],
+  [['Buy cake', "Invite Daniel's mom"], "ADD {Invite Daniel's mom | 12-16}", pals],
+  [['Buy cake', 'Invite Dana'], 'ADD {Invite Dana | 12-16}', []],
+  [['Date with joshi', 'Can you invite him?'], 'SAY link(Joshi)', []],
+  [['Buy milk, call mom, gym with Dana', 'yes', 'invite her'], 'SAY ask(Dana)', pals],
+  [['Buy milk, call mom, walk the dog', 'share it with Dana'], 'SAY goal(Dana)', pals],
+  [['Buy milk, call mom, walk the dog', 'share it with Dana', 'call mom'], 'SAY ask(Dana)', pals],
+  [['invite him'], 'SAY', pals],
+  [['Date with Joshi tomorrow at 8, invite him'], 'ADD {Date with Joshi | 12-17 08:00} ask(Joshi)', pals],
+  [['Date with Joshi tomorrow and invite him'], 'ADD {Date with Joshi | 12-17} ask(Joshi)', pals],
+  [['Lunch with Maya friday, invite her'], 'ADD {Lunch with Maya | 12-18} link(Maya)', pals],
+  [['Plan party and invite guests'], 'ADD {Plan party | 12-16} {invite guests | 12-16}', pals],
+  [['Lunch with Dana friday'], 'ADD {Lunch with Dana | 12-18} ask(Dana)', pals],
+  [['Meet Dana for coffee'], 'ADD {Meet Dana for coffee | 12-16} ask(Dana)', pals],
+  [['Call Dana'], 'ADD {Call Dana | 12-16}', pals],
+  [['Walk the sunny side'], 'ADD {Walk the sunny side | 12-16}', pals],
+  [['Lunch with Dana friday', 'saturday'], 'UPDATE {Lunch with Dana | 12-19}', pals],
+  [['דייט עם יוסי', 'תזמין אותו'], 'SAY ask(יוסי)', pals],
+  [['דייט עם יוסי', 'תשתף עם dana'], 'SAY ask(Dana)', pals],
+  [['Date with joshi', 'invite him'], 'SAY', undefined as unknown as ChatFriend[]],
+];
+
 let failed = 0;
 const report = (messages: string[], expected: string, actual: string) => {
   if (actual === expected) return;
@@ -437,9 +511,13 @@ cases.forEach(([messages, expected]) => report(messages, expected, run(messages)
 weekendCases.forEach(([messages, expected, weekend, at]) =>
   report(messages, expected, run(messages, weekend, at)),
 );
+friendCases.forEach(([messages, expected, friends]) =>
+  report(messages, expected, run(messages, undefined, now, friends)),
+);
+const total = cases.length + weekendCases.length + friendCases.length;
 console.log(
   failed
-    ? failed + ' of ' + (cases.length + weekendCases.length) + ' chat replies failed'
-    : 'All ' + (cases.length + weekendCases.length) + ' chat replies passed',
+    ? failed + ' of ' + total + ' chat replies failed'
+    : 'All ' + total + ' chat replies passed',
 );
 if (failed) process.exit(1);

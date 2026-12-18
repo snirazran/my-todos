@@ -121,3 +121,31 @@ export async function editGoal(batchId: string, before: Goal, after: Goal) {
 export async function undoBatch(creationBatchId: string) {
   await request('DELETE', { creationBatchId });
 }
+
+export async function sendInvite(friendId: string, taskId: string) {
+  const response = await fetch('/api/buddy/invite', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      friendId,
+      fromTaskId: taskId,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+  });
+  const data = await response.json().catch(() => null);
+  if (response.ok && data?.bondId)
+    return { bondId: String(data.bondId), status: 200 };
+  if (response.status >= 500 || response.status === 401)
+    throw new Error('Invite request failed');
+  return { bondId: '', status: response.status };
+}
+
+export async function cancelInvite(bondId: string) {
+  const response = await fetch('/api/buddy/' + bondId + '/cancel', {
+    method: 'POST',
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok && response.status !== 404)
+    throw new Error('Invite request failed');
+  return { accepted: !!data?.alreadyResolved };
+}

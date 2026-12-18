@@ -22,9 +22,11 @@ import {
   Clock3,
   Ellipsis,
   Lightbulb,
+  Link2,
   Plus,
   Repeat2,
   Undo2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
@@ -32,6 +34,7 @@ import { ymdLocal } from '@/components/ui/quick-add/utils';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import {
   adopt,
+  agrees,
   deviceWeekend,
   ideas,
   isCurrent,
@@ -41,6 +44,7 @@ import {
   sourceIndex,
   wantsUndo,
   weekdays,
+  type ChatFriend,
   type Goal,
   type Turn,
 } from './conversation';
@@ -62,13 +66,19 @@ import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import type { QuickAddSheetProps, SavedTag } from '../types';
 import {
   askFrog,
+  cancelInvite,
   createAction,
   editGoal,
   frogThinks,
   resolveTag,
+  sendInvite,
   undoBatch,
   type ChatContext,
 } from './taskActions';
+import { BuddyTaskInvite } from '@/components/ui/buddy/BuddyTaskInvite';
+import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
+import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
+import { trackAnalyticsEvent } from '@/lib/analytics/client';
 
 function GoalCard({ goal, edit }: { goal: Goal; edit: () => void }) {
   const days = repeatText(goal);
@@ -107,7 +117,12 @@ function GoalCard({ goal, edit }: { goal: Goal; edit: () => void }) {
 type Props = QuickAddSheetProps & {
   chat: ChatContext;
 };
-type Job = { label: string; run: () => Promise<Turn[]>; created?: boolean };
+type Job = {
+  label: string;
+  run: () => Promise<Turn[]>;
+  created?: boolean;
+  status?: string;
+};
 type Stored = { history: Turn[] };
 const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
 function mirror(items: Turn[], goal: Goal) {
@@ -188,6 +203,17 @@ export default function ChatSheet({
     { revalidateOnFocus: false },
   );
   const name = profile?.frogName?.trim() || 'Your frog';
+  const { data: circle } = useSWR<{ friends?: ChatFriend[] }>(
+    open ? '/api/friends/names' : null,
+    bootstrapFetcher,
+    { revalidateOnFocus: false },
+  );
+  const bonus = useBuddyBonusFlies(open);
+  const [link, setLink] = useState<{
+    taskId: string;
+    title: string;
+    open: boolean;
+  } | null>(null);
   useRegisterOpenSheet(open);
 
   function persist(items: Turn[]) {
@@ -400,6 +426,30 @@ export default function ChatSheet({
   }
   function undo() {
     const turn = history[last];
+    const sent = turn?.invite;
+    if (!job && sent?.bondId) {
+      const bondId = sent.bondId;
+      void commit({
+        label: 'Undo',
+        run: async () => {
+          const result = await cancelInvite(bondId);
+          mutateFriendsCaches();
+          return result.accepted
+            ? [
+                ...history.slice(0, -1),
+                {
+                  ...turn,
+                  invite: { ...sent, bondId: undefined },
+                  reply:
+                    (sent.name ?? 'Your friend') +
+                    ' already answered, so there’s nothing to undo.',
+                },
+              ]
+            : history.slice(0, -1);
+        },
+      });
+      return;
+    }
     if (
       job ||
       !turn?.batchId ||
@@ -420,6 +470,78 @@ export default function ChatSheet({
       },
     });
   }
+  function deliver(items: Turn[]) {
+    const turn = items[items.length - 1];
+    const invite = turn.invite;
+    if (!invite?.friendId || !invite.goalId) return;
+    const friendId = invite.friendId;
+    const goalId = invite.goalId;
+    const friend = invite.name ?? 'Your friend';
+    trackAnalyticsEvent('buddy_friend_picked', {
+      source: 'chat',
+      method: 'existing_task',
+    });
+    void commit({
+      label: turn.text,
+      status: 'Sending…',
+      run: async () => {
+        const sent = await sendInvite(friendId, goalId);
+        mutateFriendsCaches();
+        if (sent.bondId)
+          return [
+            ...items.slice(0, -1),
+            { ...turn, invite: { ...invite, step: 'sent', bondId: sent.bondId } },
+          ];
+        const reply =
+          sent.status === 409
+            ? '“' + (invite.title ?? 'That goal') + '” is already shared.'
+            : sent.status === 404
+              ? 'That goal isn’t on your list anymore.'
+              : sent.status === 403
+                ? friend + ' isn’t in your friends anymore.'
+                : 'I couldn’t send that invite. Try again in a moment.';
+        return [...items.slice(0, -1), { ...turn, invite: undefined, reply }];
+      },
+    });
+  }
+  function target(i: number) {
+    const turn = history[i];
+    const goal = turn?.goals[0];
+    const id = turn?.invite?.goalId ?? goal?.id;
+    const live = chat.tasks.find((task) => task.id === id);
+    return id
+      ? { id, title: live?.text ?? turn.invite?.title ?? goal?.title ?? '' }
+      : null;
+  }
+  function invite(i: number) {
+    const turn = history[i];
+    const goal = target(i);
+    if (job || busy.current || !turn?.invite || !goal) return;
+    hapticSelect();
+    latest();
+    deliver([
+      ...history,
+      {
+        at: Date.now(),
+        text: turn.goals.length ? 'Invite ' + turn.invite.name : 'Send invite',
+        goals: [],
+        invite: {
+          ...turn.invite,
+          goalId: goal.id,
+          title: goal.title,
+          step: 'send',
+          raw: undefined,
+        },
+      },
+    ]);
+  }
+  function share(i: number) {
+    const goal = target(i);
+    if (job || busy.current || !goal) return;
+    hapticSelect();
+    setLink({ taskId: goal.id, title: goal.title, open: true });
+    close();
+  }
   function send(value: string, emoji?: string) {
     const text = value.trim();
     if (!text || job || busy.current) return;
@@ -428,7 +550,7 @@ export default function ChatSheet({
     setMenu(false);
     const undoWord = wantsUndo(text);
     const undoable =
-      !!history[last]?.batchId &&
+      (!!history[last]?.batchId || !!history[last]?.invite?.bondId) &&
       (undoWord === 'undo' || Date.now() - history[last].at < 10 * 60 * 1000);
     if (undoWord && undoable) {
       fill('');
@@ -439,16 +561,33 @@ export default function ChatSheet({
       setWarning('No recent action to undo.');
       return;
     }
+    const asked = history[last]?.invite;
+    if (
+      !emoji &&
+      asked?.step === 'link' &&
+      !history[last].goals.length &&
+      agrees(text)
+    ) {
+      fill('');
+      share(last);
+      return;
+    }
     const next = respond(history, text, defaultDateKey, {
       tasks: chat.tasks,
       literal: !!emoji,
       weekend: deviceWeekend(),
+      friends: circle?.friends,
+      bonus,
     });
     const turn = next[next.length - 1];
     if (turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
     setBrowse(false);
     if (!emoji) fill('');
     else input.current?.focus({ preventScroll: true });
+    if (turn.invite?.step === 'send') {
+      deliver(next);
+      return;
+    }
     if (turn.updated) {
       const prev = history[sourceIndex(history, turn.goals[0]?.id)];
       const before = prev?.goals.find((g) => g.id === turn.goals[0]?.id);
@@ -564,8 +703,22 @@ export default function ChatSheet({
       );
     });
   }
-  if (!open) return null;
-  return createPortal(
+  const linkSheet = link && (
+    <BuddyTaskInvite
+      linkOnly
+      open={link.open && !open}
+      taskId={link.taskId}
+      taskText={link.title}
+      onClose={() => {
+        setLink({ ...link, open: false });
+        onOpenChange(true);
+      }}
+    />
+  );
+  if (!open) return <>{null}{linkSheet}</>;
+  return (
+    <>
+      {createPortal(
     <dialog
       ref={dialog}
       aria-label={edit ? 'Edit goal' : 'Chat with your frog'}
@@ -799,6 +952,15 @@ export default function ChatSheet({
                 ? []
                 : (turn.choices ??
                   (turn.clarification && !turn.needs ? ['AM', 'PM'] : []));
+            const step = turn.invite?.step;
+            const offer =
+              i === last &&
+              !turn.proposal &&
+              !turn.invite?.bondId &&
+              (step === 'ask' || step === 'link' || step === 'who') &&
+              !!target(i)
+                ? step
+                : undefined;
             return (
               <div
                 key={turn.at}
@@ -881,8 +1043,40 @@ export default function ChatSheet({
                     )}
                   </>
                 )}
-                {!turn.proposal && choices.length > 0 && (
+                {turn.invite?.step === 'sent' && (
+                  <div data-response className={s.receipt}>
+                    <Check size={16} />
+                    <span>
+                      {turn.invite.bondId
+                        ? 'Invite sent · waiting for ' + turn.invite.name
+                        : 'Invite sent to ' + turn.invite.name}
+                    </span>
+                    {i === last && turn.invite.bondId && (
+                      <button
+                        className={s.undo}
+                        disabled={!!job}
+                        onClick={undo}
+                      >
+                        <Undo2 size={14} />
+                        Undo
+                      </button>
+                    )}
+                  </div>
+                )}
+                {!turn.proposal && (choices.length > 0 || !!offer) && (
                   <div className={s.actions}>
+                    {offer === 'ask' && (
+                      <button
+                        className={turn.goals.length ? undefined : s.primary}
+                        disabled={!!job}
+                        onClick={() => invite(i)}
+                      >
+                        <UserPlus size={16} />
+                        {turn.goals.length
+                          ? 'Invite ' + turn.invite?.name
+                          : 'Send invite'}
+                      </button>
+                    )}
                     {choices.map((choice) => (
                       <button
                         key={choice}
@@ -892,6 +1086,18 @@ export default function ChatSheet({
                         {choice}
                       </button>
                     ))}
+                    {(offer === 'link' || offer === 'who') && (
+                      <button
+                        className={offer === 'link' ? s.primary : undefined}
+                        disabled={!!job}
+                        onClick={() => share(i)}
+                      >
+                        <Link2 size={16} />
+                        {turn.goals.length && turn.invite?.name
+                          ? 'Invite ' + turn.invite.name + ' with a link'
+                          : 'Invite with a link'}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -904,7 +1110,7 @@ export default function ChatSheet({
                   <span dir="auto">{job.label}</span>
                 </div>
               )}
-              {!failed && <div role="status">Saving…</div>}
+              {!failed && <div role="status">{job.status ?? 'Saving…'}</div>}
             </div>
           )}
           {thinking && !job && (
@@ -1061,5 +1267,8 @@ export default function ChatSheet({
       )}
     </dialog>,
     document.body,
+      )}
+      {linkSheet}
+    </>
   );
 }

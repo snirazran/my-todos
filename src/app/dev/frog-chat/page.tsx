@@ -8,6 +8,11 @@ const TASKS = [
   { id: 'preview-2', text: 'Call the dentist', completed: false },
   { id: 'preview-3', text: 'Water plants', completed: true },
 ];
+const FRIENDS = [
+  { id: 'friend-1', name: 'Joshi Levi', frogName: 'Pip' },
+  { id: 'friend-2', name: 'Dana Cohen', frogName: 'Sunny' },
+  { id: 'friend-3', name: 'Daniel Katz', frogName: 'Moss' },
+];
 const json = (data: unknown) =>
   new Response(JSON.stringify(data), {
     headers: { 'Content-Type': 'application/json' },
@@ -36,6 +41,13 @@ export default function FrogChatPreview() {
         });
       }
       if (url.indexOf('/api/user') >= 0) return json({ frogName: 'Pip' });
+      if (url.indexOf('/api/friends/names') >= 0)
+        return json({ friends: FRIENDS });
+      if (url.indexOf('/api/buddy/state') >= 0)
+        return json({ byTaskId: {}, bonusFlies: 2 });
+      if (url.indexOf('/api/buddy/invite') >= 0)
+        return json({ ok: true, bondId: crypto.randomUUID() });
+      if (/\/api\/buddy\/[^/]+\/cancel/.test(url)) return json({ ok: true });
       return real(input, init);
     };
     setReady(true);

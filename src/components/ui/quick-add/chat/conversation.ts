@@ -24,8 +24,21 @@ import {
   type Half,
   type When,
 } from './when';
+import {
+  companion,
+  friendLabel,
+  friendLabels,
+  inviteRequest,
+  matchFriends,
+  mentioned,
+  nameIn,
+  trailingInvite,
+  type ChatFriend,
+  type Invite,
+} from './invite';
 
 export { daily, deviceWeekend, weekdays, workdays };
+export type { ChatFriend, Invite };
 
 export type Goal = {
   id?: string;
@@ -58,6 +71,7 @@ export type Turn = {
   topic?: IdeaCategoryId;
   offered?: string[];
   unsure?: boolean;
+  invite?: Invite;
 };
 
 export type FrogAnswer = {
@@ -77,6 +91,8 @@ export type ChatFacts = {
   now?: Date;
   literal?: boolean;
   weekend?: number[];
+  friends?: ChatFriend[];
+  bonus?: number;
 };
 
 const tags: Record<string, [string, string]> = {
@@ -610,6 +626,8 @@ function moodOf(text: string) {
   return undefined;
 }
 
+export const agrees = (text: string) => yes.test(plain(text));
+
 export function wantsUndo(text: string): 'undo' | 'soft' | null {
   const value = plain(text);
   if (/^(?:undo|undo that|undo it|undo this|בטל|ביטול|תבטל|תבטלי)$/.test(value))
@@ -662,7 +680,7 @@ export function sourceIndex(history: Turn[], id?: string) {
   return -1;
 }
 
-export function respond(
+function converse(
   history: Turn[],
   input: string,
   date?: string,
@@ -1599,6 +1617,255 @@ export function respond(
   }
 
   return fresh(text);
+}
+
+const sendWords =
+  /^(?:send(?: it| invite| the invite)?|invite (?:him|her|them)|שלח|תשלח|תשלחי)$/;
+const asGoal = /^add (?:it |this |that )?as (?:a|its own) goal$/;
+const places = ['first', 'second', 'third', 'fourth'];
+
+function inviteTurn(
+  history: Turn[],
+  input: string,
+  date: string | undefined,
+  facts: ChatFacts,
+): Turn[] | null {
+  const text = input.trim();
+  if (!text || text.length > 200) return null;
+  const last = history[history.length - 1];
+  const turn: Turn = { at: Date.now(), text, goals: [] };
+  const lower = plain(text);
+  const friends = facts.friends;
+  const declined = no.test(lower) || softUndo.test(lower);
+  const say = (reply: string, extra?: Partial<Turn>): Turn[] => [
+    ...history,
+    { ...turn, ...extra, reply },
+  ];
+  const quote = (title: string) => '“' + title + '”';
+  const bonus = facts.bonus
+    ? ' You each catch ' +
+      facts.bonus +
+      (facts.bonus === 1 ? ' bonus fly' : ' bonus flies') +
+      ' when you both finish it.'
+    : '';
+  type Target = { id?: string; title: string };
+  const ask = (friend: ChatFriend, goal: Target, raw?: string) => {
+    const name = friendLabel(friend);
+    return say(
+      raw
+        ? 'Invite ' + name + ' to ' + quote(goal.title) + ', or add ' + quote(cap(raw)) + ' as its own goal?'
+        : 'Invite ' + name + ' to ' + quote(goal.title) + '?' + bonus,
+      {
+        invite: {
+          step: 'ask',
+          goalId: goal.id,
+          title: goal.title,
+          friendId: friend.id,
+          name,
+          raw,
+        },
+        choices: [raw ? 'Add as a goal' : 'Not now'],
+      },
+    );
+  };
+  const who = (goal: Target, name?: string, pool?: ChatFriend[]) => {
+    const list = pool ?? friends ?? [];
+    if (!list.length)
+      return say(
+        (name ? name + ' isn’t in your friends yet.' : 'No friends here yet.') +
+          ' Send ' +
+          (name || 'someone') +
+          ' a link to join you on ' +
+          quote(goal.title) +
+          '?',
+        {
+          invite: { step: 'link', goalId: goal.id, title: goal.title, name },
+          choices: ['Not now'],
+        },
+      );
+    return say(
+      name
+        ? 'I don’t see ' + name + ' in your friends. Pick a friend, or send ' + name + ' a link.'
+        : pool
+          ? 'Which one?'
+          : 'Who should I invite?',
+      {
+        invite: { step: 'who', goalId: goal.id, title: goal.title, name },
+        choices: friendLabels(list).slice(0, 6),
+      },
+    );
+  };
+
+  let saved: Turn | undefined;
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    const item = history[i];
+    if (!item.goals.length || item.proposal) continue;
+    if (
+      item.batchId &&
+      item.goals.every((goal) => !!goal.id) &&
+      turn.at - item.at < 30 * 60 * 1000
+    )
+      saved = item;
+    break;
+  }
+
+  const pending =
+    last?.invite && !last.invite.bondId && !last.goals.length && turn.at - last.at < 30 * 60 * 1000
+      ? last.invite
+      : undefined;
+  if (pending) {
+    const goal = { id: pending.goalId, title: pending.title ?? '' };
+    if (pending.step === 'ask') {
+      if (yes.test(lower) || sendWords.test(lower))
+        return [
+          ...history,
+          { ...turn, invite: { ...pending, step: 'send', raw: undefined } },
+        ];
+      if (pending.raw && asGoal.test(lower))
+        return converse(history, cap(pending.raw), date, { ...facts, literal: true });
+      if (declined) return say('No problem. Not sent.');
+    } else if (pending.step === 'link') {
+      if (declined) return say('No problem.');
+    } else if (pending.step === 'who') {
+      if (declined) return say('No problem. Not sent.');
+      const found = matchFriends(text, friends ?? []);
+      if (found.length === 1) return ask(found[0], goal);
+      if (found.length > 1) return who(goal, undefined, found);
+      if (
+        wordCount(text) <= 2 &&
+        /^[a-z\u0590-\u05FF][a-z\u0590-\u05FF'’ .-]*$/i.test(text) &&
+        !verbLed(text) &&
+        !yes.test(lower) &&
+        !filler.test(lower) &&
+        !parseWhen(text, { now: facts.now ?? new Date(), base: date, weekend: facts.weekend }).found
+      )
+        return who(goal, cap(text));
+    } else if (pending.step === 'goal') {
+      if (declined) return say('No problem. Not sent.');
+      const batch = saved?.goals ?? [];
+      const key = normalizeIdeaText(text);
+      const place = /^(?:the )?(first|second|third|fourth|last)(?: one)?$/.exec(lower);
+      const exact = batch.filter((item) => normalizeIdeaText(item.title) === key);
+      const loose = batch.filter(
+        (item) => key.length > 2 && normalizeIdeaText(item.title).indexOf(key) >= 0,
+      );
+      const picked =
+        exact.length === 1
+          ? exact[0]
+          : loose.length === 1
+            ? loose[0]
+            : place
+              ? batch[place[1] === 'last' ? batch.length - 1 : places.indexOf(place[1])]
+              : undefined;
+      if (picked) {
+        const friend = (friends ?? []).filter((f) => f.id === pending.friendId)[0];
+        return friend ? ask(friend, picked) : who(picked, pending.name);
+      }
+    }
+  }
+
+  const request = inviteRequest(text);
+  if (request) {
+    const weak = request.kind === 'name' && !request.strong;
+    if (!saved) return weak ? null : say('Tell me the goal first, then who to invite.');
+    if (!friends)
+      return weak ? null : say('I can’t see your friends right now. Try again in a moment.');
+    const goals = saved.goals;
+    let found: ChatFriend[] = [];
+    let name = '';
+    if (request.kind === 'name') {
+      found = matchFriends(request.who, friends);
+      if (!found.length) {
+        if (weak) return null;
+        name = cap(request.who);
+      }
+    } else if (request.kind === 'pronoun') {
+      found = mentioned(goals.map((goal) => goal.title).join(' , '), friends);
+      if (!found.length)
+        name = cap(goals.map((goal) => nameIn(goal.title)).filter(Boolean)[0] ?? '');
+    }
+    const one = found.length === 1 ? found[0] : undefined;
+    let goal = goals.length === 1 ? goals[0] : undefined;
+    const about = one
+      ? goals.filter((item) => mentioned(item.title, [one]).length > 0)
+      : name
+        ? goals.filter((item) => nameIn(item.title).toLowerCase() === name.toLowerCase())
+        : [];
+    if (!goal && about.length === 1) goal = about[0];
+    if (!goal)
+      return say('Which goal?', {
+        invite: {
+          step: 'goal',
+          friendId: one?.id,
+          name: one ? friendLabel(one) : name || undefined,
+        },
+        choices: goals.slice(0, 4).map((item) => item.title),
+      });
+    if (one)
+      return ask(one, goal, request.unsure && !about.length ? text : undefined);
+    if (found.length > 1) return who(goal, undefined, found);
+    return who(goal, name || undefined);
+  }
+
+  const tail = trailingInvite(text);
+  if (tail && friends) {
+    let friend: ChatFriend | undefined;
+    let name = '';
+    if (tail.pronoun) {
+      const pool = mentioned(tail.rest, friends);
+      if (pool.length === 1) friend = pool[0];
+      else if (!pool.length) name = cap(nameIn(tail.rest));
+    } else {
+      const pool = matchFriends(tail.who, friends);
+      if (pool.length === 1 && mentioned(tail.rest, pool).length) friend = pool[0];
+    }
+    if (friend || name) {
+      const next = converse(history, tail.rest, date, facts);
+      const made = next[next.length - 1];
+      if (next.length === history.length + 1 && made.goals.length === 1 && !made.updated)
+        return [
+          ...history,
+          {
+            ...made,
+            text,
+            invite: friend
+              ? { step: 'ask', friendId: friend.id, name: friendLabel(friend) }
+              : { step: 'link', name },
+          },
+        ];
+    }
+  }
+  return null;
+}
+
+export function respond(
+  history: Turn[],
+  input: string,
+  date?: string,
+  facts: ChatFacts = {},
+): Turn[] {
+  const invited = facts.literal ? null : inviteTurn(history, input, date, facts);
+  if (invited) return invited;
+  const next = converse(history, input, date, facts);
+  const made = next[next.length - 1];
+  if (
+    !facts.friends?.length ||
+    next.length !== history.length + 1 ||
+    made.goals.length !== 1 ||
+    made.updated ||
+    made.invite
+  )
+    return next;
+  const friend = companion(made.goals[0].title, facts.friends);
+  return friend
+    ? [
+        ...history,
+        {
+          ...made,
+          invite: { step: 'ask', friendId: friend.id, name: friendLabel(friend) },
+        },
+      ]
+    : next;
 }
 
 const helpLine =
