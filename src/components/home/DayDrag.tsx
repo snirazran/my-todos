@@ -987,7 +987,7 @@ export function startPeekGrab(
     else if (!mouse && (dx > 8 || dy > 8)) stop();
   };
   if (!(mouse && opts.mouseNeedsMove))
-    timer = window.setTimeout(() => fire(sx, sy), mouse ? 150 : opts.touchMs ?? 140);
+    timer = window.setTimeout(() => fire(sx, sy), mouse ? 150 : opts.touchMs ?? 260);
   window.addEventListener('pointermove', move, { passive: true });
   window.addEventListener('pointerup', stop);
   window.addEventListener('pointercancel', stop);

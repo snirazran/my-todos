@@ -12,8 +12,9 @@ import { parseTaskStreakDays } from '@/lib/quests/metrics';
 import { rewardWorth } from '@/lib/quests/priority';
 import { loadMoveToWebConfig, syncMoveToWeb } from '@/lib/quests/moveToWeb';
 import { buildMilestoneBoard } from '@/lib/quests/milestonesServer';
+import { countClaimableRewards, type Claimable } from '@/lib/quests/claimables';
 import { getQuestSeasonViews } from '@/lib/quests/seasons';
-import { SEASON_GIFT_ID, SEASON_GIFT_NAME } from '@/lib/quests/seasonLadder';
+import { SEASON_GIFT_ID, SEASON_GIFT_NAME, seasonFocusTier } from '@/lib/quests/seasonLadder';
 import { getZonedToday } from '@/lib/utils';
 import { getCachedCatalog } from '@/lib/skins/getCatalog';
 import {
@@ -103,56 +104,7 @@ type ObjectiveTagChip = {
   color: string;
 };
 
-type ClaimableEntry = {
-  id: string;
-  questId?: string;
-  objectiveId?: string;
-  kind: 'objective' | 'season' | 'sweep';
-  placement?: 'daily';
-  categoryName?: string;
-  objectiveLabel?: string;
-  tags?: ObjectiveTagChip[];
-  seasonId?: string;
-  seasonName?: string;
-  tier?: number;
-  tierCount?: number;
-  sweepTier?: 'standard' | 'golden';
-  sweepMega?: boolean;
-  sweepPendingRolls?: number;
-  reward?: any;
-  rewards?: any[];
-};
-
-type TrackableEntry = {
-  id: string;
-  questId: string;
-  placement: 'daily';
-  categoryId?: string;
-  categoryName?: string;
-  objectiveLabel: string;
-  remainingLabel: string;
-  objectiveType?: string;
-  metricKey?: string;
-  actionKey?: string;
-  questDone?: number;
-  questTotal?: number;
-  tags?: ObjectiveTagChip[];
-  needsFocusTags?: boolean;
-  progress: number;
-  target: number;
-  tierIndex?: number;
-  reward?: any;
-  rewards?: any[];
-  hint?: string;
-  guideId?: string;
-  guideContext?: import('@/lib/hints/guides').HintGuideContext;
-  lastProgressAt?: string;
-  expiresAt?: string;
-  effortToActNow?: number;
-  effortToComplete?: number;
-  effortAtRiskDays?: number;
-  rewardValue?: number;
-};
+type TrackableEntry = import('@/lib/questClaims').Trackable & { questId: string };
 
 // Exchange rates between objective units and "days of work". These are the
 // single place ranking decides a focus minute is worth a tenth of a task, and
@@ -439,36 +391,6 @@ export async function GET(req: Request) {
       console.error('Milestones failed to load:', err);
       return null;
     });
-    // Count prizes ready to collect. Quests no longer have an end-reward —
-    // only per-objective rewards are claimable, so count one per completed
-    // objective with unclaimed rewards.
-    const questClaimable = dashboard.dailyQuests.reduce(
-      (sum, quest) => {
-        if (quest.claimed) return sum;
-        let count = 0;
-        quest.logic.forEach((block) => {
-          if (
-            (block.rewards?.length ?? 0) > 0 &&
-            block.progress >= block.target &&
-            !quest.claimedObjectiveIds.includes(block.id)
-          ) {
-            count++;
-          }
-        });
-        return sum + count;
-      },
-      0,
-    );
-    const seasonDailyClaimable =
-      (activeSeason?.claimableCount ?? 0) + (graceSeason?.claimableCount ?? 0);
-    const streakClaimable = dailySweep?.claimable ? dailySweep.pendingRolls : 0;
-    const moveToWebClaimable = moveToWeb?.claimable ? 1 : 0;
-    const claimableCount =
-      questClaimable +
-      seasonDailyClaimable +
-      streakClaimable +
-      moveToWebClaimable +
-      (milestones?.claimableCount ?? 0);
 
     const tagChipById = new Map<string, ObjectiveTagChip>();
     for (const tag of (dashboard.user.tags ?? []) as unknown[]) {
@@ -495,7 +417,7 @@ export async function GET(req: Request) {
           : '#22c55e';
       tagChipById.set(id, { id, name, color });
     }
-    const claimables: ClaimableEntry[] = [];
+    const claimables: Claimable[] = [];
     for (const quest of dashboard.dailyQuests) {
       if (quest.claimed) continue;
       for (const block of quest.logic) {
@@ -517,7 +439,21 @@ export async function GET(req: Request) {
         }
       }
     }
-    if (dailySweep && dailySweep.pendingRolls > 0) {
+    for (const row of milestones?.rows ?? []) {
+      if (!row.claimable) continue;
+      claimables.push({
+        id: `milestone:${row.trackId}:${row.level}`,
+        kind: 'milestone',
+        trackId: row.trackId,
+        label: row.label,
+        reward: row.rewards[0],
+        rewards: row.rewards,
+      });
+    }
+    if (moveToWeb?.claimable) {
+      claimables.push({ id: 'moveToWeb', kind: 'moveToWeb', reward: moveToWeb.reward });
+    }
+    if (dailySweep?.claimable) {
       const rollTable =
         dailySweep.nextTier === 'golden'
           ? dailySweep.goldenRoll
@@ -569,7 +505,8 @@ export async function GET(req: Request) {
       for (let tierIndex = 0; tierIndex < quest.logic.length; tierIndex++) {
         const block = quest.logic[tierIndex];
         const target = Math.max(1, block.target);
-        if ((block.rewards?.length ?? 0) === 0) continue;
+        const rewards = block.type === 'season_step' ? block.seasonRewards : block.rewards;
+        if (!rewards?.length || block.seasonReady || block.seasonClaimed) continue;
         if (block.progress >= target) continue;
         if (quest.claimedObjectiveIds.includes(block.id)) continue;
         trackables.push({
@@ -578,6 +515,16 @@ export async function GET(req: Request) {
           placement: quest.placement,
           tierIndex,
           objectiveLabel: objectiveSummaryLabel(block),
+          ...(block.type === 'prompt' && block.promptQuestion ? {
+            prompt: {
+              id: block.id,
+              promptId: block.promptId,
+              promptKind: block.promptKind,
+              promptQuestion: block.promptQuestion,
+              promptPlaceholder: block.promptPlaceholder,
+              promptOptions: block.promptOptions,
+            },
+          } : {}),
           remainingLabel: objectiveRemainingLabel(block),
           objectiveType: block.type,
           metricKey: block.type === 'metric_count' ? block.metricKey : undefined,
@@ -605,9 +552,9 @@ export async function GET(req: Request) {
           progress: Math.max(0, block.progress),
           target,
           ...objectiveEffort(block, dashboard.tasks, effortTodayKey, effortHour),
-          reward: block.rewards?.[0],
-          rewards: block.rewards ?? undefined,
-          rewardValue: rewardWorth(block.rewards),
+          reward: rewards[0],
+          rewards,
+          rewardValue: rewardWorth(rewards),
           lastProgressAt: quest.lastProgressAt,
           expiresAt: quest.expiresAt,
           hint: objectiveHintText(block, { hasHabits }),
@@ -643,15 +590,51 @@ export async function GET(req: Request) {
         rewards: seasonRewards.length ? seasonRewards : undefined,
       });
     }
+    const claimableCount = countClaimableRewards(claimables);
     const claimableRewards = [...claimables, ...trackables]
       .flatMap((c) => (c.rewards?.length ? c.rewards : [c.reward]))
       .filter(Boolean) as import('@/lib/quests/types').QuestRewards;
+    // Home previews both lanes, including Plus art a free player can't claim yet.
+    const previewSeason = activeSeason ?? graceSeason;
+    if (isSummary && previewSeason) {
+      const tier = seasonFocusTier(previewSeason);
+      const entry = previewSeason.rewardsByTier.find((row) => row.tier === tier);
+      if (entry) claimableRewards.push(...entry.freeRewards, ...entry.premiumRewards);
+      // The try-on dialog also shows up to five previously unlocked Plus items.
+      if (!previewSeason.isPremium) {
+        const waiting = previewSeason.rewardsByTier.filter((row) =>
+          row.tier <= previewSeason.tier && row.premiumRewards.length &&
+          !previewSeason.claimedPlusTiers.includes(row.tier),
+        );
+        for (const row of waiting.slice(0, 6)) claimableRewards.push(row.premiumRewards[0]);
+      }
+    }
+    const seasonArt = [activeSeason, graceSeason]
+      .map((season) => season?.images)
+      .map(
+        (images) =>
+          images?.mobile || images?.tablet || images?.web || images?.webLarge || '',
+      )
+      .find(Boolean);
+    const seasonGiftCatalog = {
+      [SEASON_GIFT_ID]: {
+        id: SEASON_GIFT_ID,
+        name: SEASON_GIFT_NAME,
+        slot: 'background',
+        rarity: 'rare',
+        riveIndex: 0,
+        ...(seasonArt ? { imageUrl: seasonArt } : {}),
+      },
+    };
     let claimablesRewardCatalog: Record<string, unknown> = {};
     if (isSummary && claimableRewards.some((r) => r?.itemId || r?.backgroundId)) {
       const catalog = dashboard.catalog?.length
         ? dashboard.catalog
         : await getCachedCatalog();
       claimablesRewardCatalog = buildRewardCatalog(catalog, [claimableRewards]);
+      if (claimableRewards.some((r) => r.itemId === SEASON_GIFT_ID)) {
+        Object.assign(claimablesRewardCatalog, seasonGiftCatalog);
+      }
     }
 
     // Count active quests the user can still work on (not claimed, not yet fully claimable)
@@ -677,6 +660,7 @@ export async function GET(req: Request) {
       return NextResponse.json(
         {
           isPremium: dashboard.isPremium,
+          frogName: (dashboard.user as { frogName?: string }).frogName ?? null,
           claimableCount,
           claimables,
           trackables,
@@ -716,23 +700,6 @@ export async function GET(req: Request) {
         (season?.set?.ids ?? []).map((itemId) => ({ type: 'ITEM' as const, itemId })),
       ]),
     );
-    const seasonArt = [activeSeason, graceSeason]
-      .map((season) => season?.images)
-      .map(
-        (images) =>
-          images?.mobile || images?.tablet || images?.web || images?.webLarge || '',
-      )
-      .find(Boolean);
-    const seasonGiftCatalog = {
-      [SEASON_GIFT_ID]: {
-        id: SEASON_GIFT_ID,
-        name: SEASON_GIFT_NAME,
-        slot: 'background',
-        rarity: 'rare',
-        riveIndex: 0,
-        ...(seasonArt ? { imageUrl: seasonArt } : {}),
-      },
-    };
     const sweepRewardCatalog = dailySweep
       ? buildRewardCatalog(dashboard.catalog, [
           sweepRollRewards(dailySweep.standardRoll),

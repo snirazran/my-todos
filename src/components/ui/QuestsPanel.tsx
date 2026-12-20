@@ -29,7 +29,8 @@ import type {
   MacroCategoryId,
   QuestReward,
 } from '@/lib/quests/types';
-import { SEASON_GIFT_ID } from '@/lib/quests/seasonLadder';
+import { SEASON_GIFT_ID, seasonFocusTier } from '@/lib/quests/seasonLadder';
+import { seasonGoal } from '@/lib/quests/seasonGoal';
 import {
   DailyChecklistCard,
   getRewardQuantityLabel,
@@ -53,7 +54,7 @@ import {
 } from './questRewardReveal';
 import type { RatingMoment } from '@/lib/rateApp';
 import { holdAutoPopups, QUEST_CLAIM_HOLD, releaseAutoPopups } from '@/lib/popupGate';
-import { refreshQuestHomeView } from '@/lib/questClaims';
+import { OPEN_SEASON_KEY, refreshQuestHomeView } from '@/lib/questClaims';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadFrogFile, riveDevicePixelRatio } from '@/lib/riveLoader';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
@@ -716,7 +717,6 @@ export function QuestsPanel({
   );
 }
 
-const OPEN_SEASON_KEY = 'quests:openSeason';
 const SEASON_OPEN_BEAT_MS = 800;
 
 function formatSeasonCountdown(endsAt: string) {
@@ -749,14 +749,6 @@ function useSeasonCountdown(endsAt?: string) {
 }
 
 /** The rung the board points at: the cheapest thing waiting, else the next one up. */
-function seasonFocusTier(season: QuestSeasonView) {
-  return (
-    season.claimableFreeTiers[0] ??
-    season.claimablePlusTiers[0] ??
-    Math.min(season.tierCount, season.tier + 1)
-  );
-}
-
 function seasonLaneStatus(
   season: QuestSeasonView,
   tier: number,
@@ -999,15 +991,16 @@ function SeasonPassCard({
     !season.isPremium && freeReward && ready === 0
       ? entry?.premiumRewards[0] ?? null
       : null;
-  const allReached = season.tier >= season.tierCount;
-  const title =
-    ready > 0
-      ? `${ready} ${ready === 1 ? 'reward' : 'rewards'} ready`
-      : allReached
-        ? `All ${season.tierCount} tiers reached`
-        : reward
-          ? `Next: ${reward.type === 'FLIES' ? rewardLabel(reward, rewardCatalog, lane === 'plus') : seasonRewardName(reward, rewardCatalog)}`
-          : `Tier ${focus} is next`;
+  const goal = seasonGoal(season);
+  const title = ready > 0
+    ? `${ready} ${ready === 1 ? 'reward' : 'rewards'} ready`
+    : goal.complete ? 'All tiers reached' : goal.doneToday ? 'Today’s goal complete' : goal.action;
+  const prize = reward?.type === 'FLIES'
+    ? rewardLabel(reward, rewardCatalog, lane === 'plus')
+    : reward ? seasonRewardName(reward, rewardCatalog) : '';
+  const detail = ready > 0 || goal.complete
+    ? `Tier ${season.tier} of ${season.tierCount}`
+    : `${goal.doneToday ? goal.action + ' · ' : ''}${goal.target}${prize ? ' · ' + prize : ''}`;
 
   return (
     <section
@@ -1019,8 +1012,8 @@ function SeasonPassCard({
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Open ${season.name}`}
-          className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 text-left focus-visible:outline-none"
+          aria-label={`Open ${season.name}. ${title}. ${detail}`}
+          className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 text-left focus-visible:outline-none narrow:gap-2"
         >
           {reward ? (
             <span className="w-12 shrink-0">
@@ -1028,25 +1021,28 @@ function SeasonPassCard({
             </span>
           ) : null}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-black leading-tight text-white">{title}</span>
-            <span
-              role="progressbar"
-              aria-label={`Tier ${season.tier} of ${season.tierCount}`}
-              aria-valuemin={0}
-              aria-valuemax={season.tierCount}
-              aria-valuenow={season.tier}
-              className="mt-1.5 flex items-center gap-2"
-            >
-              <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15">
-                <span
-                  className="block h-full rounded-full bg-[var(--season-fill)] transition-[width] duration-500"
-                  style={{ width: `${Math.max(4, (season.tier / Math.max(1, season.tierCount)) * 100)}%` }}
-                />
+            <span className="block text-[15px] font-black leading-tight text-white narrow:text-sm">{title}</span>
+            <span className="mt-1 block break-words text-xs font-bold leading-tight text-white/85">{detail}</span>
+            {ready === 0 && !goal.complete && !goal.doneToday && (
+              <span
+                role="progressbar"
+                aria-label="Tasks completed today"
+                aria-valuemin={0}
+                aria-valuemax={goal.total}
+                aria-valuenow={goal.done}
+                className="mt-1 flex items-center gap-2"
+              >
+                <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/20">
+                  <span
+                    className="block h-full rounded-full bg-[var(--season-fill)] motion-safe:transition-[width] duration-500"
+                    style={{ width: `${(goal.done / goal.total) * 100}%` }}
+                  />
+                </span>
+                <span className="shrink-0 text-xs font-black tabular-nums text-white/90">
+                  {goal.done}/{goal.total} tasks
+                </span>
               </span>
-              <span className="shrink-0 text-[12px] font-black tabular-nums text-white/75">
-                {season.tier}/{season.tierCount}
-              </span>
-            </span>
+            )}
           </span>
           {plusReward ? (
             <span className="relative w-10 shrink-0">
@@ -1130,7 +1126,7 @@ function SeasonRewardPreview({
   className,
 }: {
   reward: QuestReward;
-  rewardCatalog: Record<string, ItemDef>;
+  rewardCatalog: RevealCatalog;
   isPremium: boolean;
   paused?: boolean;
   hideQuantityBadge?: boolean;
@@ -1268,7 +1264,7 @@ function SeasonRewardPreview({
 
 function seasonRewardRarity(
   reward: QuestReward,
-  rewardCatalog: Record<string, ItemDef>,
+  rewardCatalog: RevealCatalog,
 ): Rarity | null {
   if (reward.type === 'FLIES' || reward.itemId === SEASON_GIFT_ID) return null;
   const catalogId = reward.itemId ?? reward.backgroundId;
@@ -1278,7 +1274,7 @@ function seasonRewardRarity(
 
 function seasonRewardName(
   reward: QuestReward,
-  rewardCatalog: Record<string, ItemDef>,
+  rewardCatalog: RevealCatalog,
 ) {
   const catalogId = reward.itemId ?? reward.backgroundId;
   const item = catalogId ? rewardCatalog[catalogId] : null;
@@ -1302,7 +1298,7 @@ export function SeasonRewardTile({
   flyScale,
 }: {
   reward: QuestReward;
-  rewardCatalog: Record<string, ItemDef>;
+  rewardCatalog: RevealCatalog;
   lane: 'free' | 'plus';
   flyScale?: number;
   muted?: boolean;
@@ -1606,14 +1602,9 @@ function QuestSeasonEventOverlay({
   const seasonMonth = new Date(season.startsAt)
     .toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
     .toUpperCase();
-  const nextTier = Math.min(season.tierCount, season.tier + 1);
-  const doneToday =
-    !season.ended &&
-    season.tier < season.tierCount &&
-    season.stepsToday >= season.maxStepsPerDay;
-  const dailyGoal = Math.max(1, season.dailyTaskGoal);
-  const dailyDone = Math.min(season.tasksToday, dailyGoal);
-  const tasksLeft = dailyGoal - dailyDone;
+  const goal = seasonGoal(season);
+  const doneToday = !season.ended && !goal.complete && goal.doneToday;
+  const { total: dailyGoal, done: dailyDone } = goal;
   const showDailyBar =
     !seasonComplete &&
     !season.claimable &&
@@ -1628,9 +1619,7 @@ function QuestSeasonEventOverlay({
         ? 'Season ended'
         : season.tier >= season.tierCount
           ? `All ${season.tierCount} tiers reached`
-          : doneToday
-            ? `Tier ${season.tier} reached!`
-            : `${tasksLeft} more ${tasksLeft === 1 ? 'task' : 'tasks'} to Tier ${nextTier}`;
+          : doneToday ? 'Today’s goal complete' : goal.action;
   const bandSub = seasonComplete
     ? `All ${season.tierCount} tiers collected`
     : season.claimable
@@ -1639,9 +1628,7 @@ function QuestSeasonEventOverlay({
         ? season.tier < season.tierCount
           ? 'Today’s tasks still count here'
           : 'Collect before it closes'
-        : doneToday
-          ? `Come back tomorrow for Tier ${nextTier}`
-          : '';
+        : doneToday ? `${goal.action} for ${goal.target.toLowerCase()}` : goal.target;
   const hasItem = (rewards: QuestReward[]) =>
     rewards.some((reward) => reward.type === 'ITEM');
   const tiersAhead = season.rewardsByTier.filter((entry) => entry.tier > season.tier);
@@ -1782,7 +1769,7 @@ function QuestSeasonEventOverlay({
               </div>
 
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-black leading-tight md:text-base">
+                <p className="text-[15px] font-black leading-tight md:text-base">
                   {bandTitle}
                 </p>
                 {showDailyBar ? (
@@ -1804,8 +1791,9 @@ function QuestSeasonEventOverlay({
                       {dailyDone}/{dailyGoal}
                     </span>
                   </div>
-                ) : bandSub ? (
-                  <p className="mt-0.5 truncate text-[12.5px] font-bold text-white/70">
+                ) : null}
+                {bandSub ? (
+                  <p className="mt-0.5 text-[12.5px] font-bold text-white/80">
                     {bandSub}
                   </p>
                 ) : null}
@@ -2100,7 +2088,7 @@ function QuestSeasonEventOverlay({
 
       <AnimatePresence>
         {lockedPreview && (
-          <LockedPlusPreview
+          <SeasonRewardDialog
             key="locked-plus-preview"
             tier={lockedPreview.tier}
             reached={lockedPreview.tier <= season.tier}
@@ -2109,6 +2097,7 @@ function QuestSeasonEventOverlay({
             wardrobeIndices={wardrobeIndices}
             currentTier={season.tier}
             waiting={waitingPlusRewards}
+            onPreview={({ tier, reward }) => setLockedPreview({ tier, rewards: [reward] })}
             onClose={() => setLockedPreview(null)}
             onUpgrade={() => {
               setLockedPreview(null);
@@ -2122,7 +2111,10 @@ function QuestSeasonEventOverlay({
   );
 }
 
-function LockedPlusPreview({
+export function SeasonRewardDialog({
+  lane = 'plus',
+  claimed = false,
+  palette,
   tier,
   reached,
   rewards,
@@ -2130,16 +2122,21 @@ function LockedPlusPreview({
   wardrobeIndices,
   currentTier,
   waiting = [],
+  onPreview,
   onClose,
   onUpgrade,
 }: {
+  lane?: 'free' | 'plus';
+  claimed?: boolean;
+  palette?: SeasonPalette | null;
   tier: number;
   reached: boolean;
   rewards: QuestReward[];
-  rewardCatalog: Record<string, ItemDef>;
+  rewardCatalog: RevealCatalog;
   wardrobeIndices: Partial<Record<string, number>>;
   currentTier: number;
   waiting?: { tier: number; reward: QuestReward }[];
+  onPreview: (entry: { tier: number; reward: QuestReward }) => void;
   onClose: () => void;
   onUpgrade?: () => void;
 }) {
@@ -2173,22 +2170,23 @@ function LockedPlusPreview({
   const tiersToGo = Math.max(0, tier - currentTier);
   const strip = others.slice(0, others.length > 5 ? 4 : 5);
   const stripMore = others.length - strip.length;
-  const ctaLine = reached
-    ? readyCount > 1
-      ? `Claim all ${readyCount} rewards now`
-      : 'Claim this reward now'
-    : readyCount > 0
-      ? `Claim your ${readyCount} ready ${readyCount === 1 ? 'reward' : 'rewards'} now`
-      : 'A second reward at every tier you reach';
   const featuredRarity =
     rewards
       .map((reward) => seasonRewardRarity(reward, rewardCatalog))
       .find((rarity): rarity is Rarity => !!rarity) ?? null;
-  const shown = rewards.slice(0, 2);
-  const look = useMemo(
-    () => ({ ...wardrobeIndices, mood: 2 }) as Partial<Record<WardrobeSlot, number>>,
-    [wardrobeIndices],
-  );
+  const { shown, look } = useMemo(() => {
+    const look: Partial<Record<WardrobeSlot, number>> = { ...wardrobeIndices, mood: 2 };
+    const shown: QuestReward[] = [];
+    for (const reward of rewards) {
+      const item = reward.type === 'ITEM' && reward.itemId ? rewardCatalog[reward.itemId] : null;
+      if (item && item.slot !== 'container' && item.slot !== 'background') {
+        look[item.slot] = item.riveIndex;
+      } else {
+        shown.push(reward);
+      }
+    }
+    return { look, shown: shown.slice(0, 2) };
+  }, [wardrobeIndices, rewards, rewardCatalog]);
   const [dressed, setDressed] = useState(false);
   const [underlay, setUnderlay] = useState(true);
   useEffect(() => {
@@ -2220,12 +2218,13 @@ function LockedPlusPreview({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
+      style={palette !== undefined ? seasonPaletteVars(palette ?? APP_QUEST_PALETTE) : undefined}
       className="fixed inset-0 z-[1400] flex items-end justify-center md:items-center md:px-5"
     >
       <button
         type="button"
         tabIndex={-1}
-        aria-label="Close Plus reward preview"
+        aria-label="Close reward preview"
         onClick={onClose}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
       />
@@ -2267,7 +2266,7 @@ function LockedPlusPreview({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Plus reward preview"
+          aria-label="Close reward preview"
           className="touch-manipulation absolute right-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-[12px] bg-muted text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <X className="h-5 w-5" strokeWidth={2.75} />
@@ -2279,7 +2278,8 @@ function LockedPlusPreview({
               aria-hidden="true"
               className="pointer-events-none absolute left-1/2 top-[45%] h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(251,191,36,0.12)_40%,transparent_68%)]"
             />
-            {frogOnLeft && <div className="-mr-10 mb-8">{frog}</div>}
+            {!shown.length && frog}
+            {shown.length > 0 && frogOnLeft && <div className="-mr-10 mb-8">{frog}</div>}
             <div className="relative z-10 mb-10 flex items-end">
               {shown.map((reward, index) => (
                 <div
@@ -2299,7 +2299,7 @@ function LockedPlusPreview({
                   <SeasonRewardTile
                     reward={reward}
                     rewardCatalog={rewardCatalog}
-                    lane="plus"
+                    lane={lane}
                     oversample={2}
                     paused={
                       reward.type === 'ITEM' &&
@@ -2309,7 +2309,7 @@ function LockedPlusPreview({
                 </div>
               ))}
             </div>
-            {!frogOnLeft && <div className="-ml-10 mb-8">{frog}</div>}
+            {shown.length > 0 && !frogOnLeft && <div className="-ml-10 mb-8">{frog}</div>}
           </div>
         </SheetEnteredContext.Provider>
 
@@ -2344,9 +2344,10 @@ function LockedPlusPreview({
             </span>
           )}
           <p className="mt-1 max-w-[19rem] text-balance text-[14px] font-semibold leading-snug text-muted-foreground">
-            {reached
-              ? 'You reached this tier. Unlock Plus and this reward is yours right away.'
-              : `Plus members claim this reward at Tier ${tier}.`}
+            {claimed ? 'You’ve already collected this reward.'
+              : onUpgrade
+                ? reached ? 'Unlock Plus to claim this reward now.' : `Reach tier ${tier} with Plus to claim this reward.`
+                : reached ? 'This reward is ready to claim.' : `Reach tier ${tier} to claim this reward.`}
           </p>
         </div>
 
@@ -2362,7 +2363,13 @@ function LockedPlusPreview({
             </div>
             <div className="mt-3 flex items-center gap-2.5">
               {strip.map((entry) => (
-                <div key={entry.tier} className="min-w-0 max-w-[4rem] flex-1">
+                <button
+                  type="button"
+                  key={entry.tier}
+                  aria-label={`Preview tier ${entry.tier} · ${rewardDetailName(entry.reward)}`}
+                  className="min-w-0 max-w-[4rem] flex-1 rounded-xl active:opacity-80 focus-visible:ring-2 focus-visible:ring-primary"
+                  onClick={() => onPreview(entry)}
+                >
                   <SeasonRewardTile
                     reward={entry.reward}
                     rewardCatalog={rewardCatalog}
@@ -2373,7 +2380,7 @@ function LockedPlusPreview({
                   <span className="mt-1 block text-center text-[10px] font-black tabular-nums text-muted-foreground">
                     Tier {entry.tier}
                   </span>
-                </div>
+                </button>
               ))}
               {stripMore > 0 && (
                 <div className="mb-[18px] grid aspect-square min-w-0 max-w-[4rem] flex-1 place-items-center rounded-[12px] border-2 border-dashed border-border text-[13px] font-black text-muted-foreground">
@@ -2384,32 +2391,37 @@ function LockedPlusPreview({
           </div>
         )}
 
-        {onUpgrade && (
-          <button
-            type="button"
-            onClick={onUpgrade}
-            aria-label={`Unlock Plus. ${ctaLine}.`}
-            className="plus-upgrade-button plus-club relative mt-7 flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[16px] focus-visible:outline-none"
-          >
-            <Icon
-              name="frogPlus"
-              className="plus-cta-frog pointer-events-none absolute -top-6 left-3 h-16 w-16 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]"
-            />
-            <span className="relative text-[16px] font-black leading-tight">Unlock with Plus</span>
-            <span className="plus-club-sub relative mt-0.5 text-[11.5px] font-bold leading-tight">
-              {ctaLine}
-            </span>
-          </button>
-        )}
+        {onUpgrade && <SeasonPlusButton count={readyCount} onUpgrade={onUpgrade} />}
         <button
           type="button"
           onClick={onClose}
           className="mx-auto mt-3 flex h-10 items-center rounded-[12px] px-4 text-[13.5px] font-bold text-muted-foreground transition-colors hover:text-foreground"
         >
-          Maybe later
+          {onUpgrade ? 'Maybe later' : 'Done'}
         </button>
       </motion.section>
     </motion.div>
+  );
+}
+
+export function SeasonPlusButton({ count, onUpgrade, disabled }: {
+  count: number;
+  onUpgrade: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onUpgrade}
+      disabled={disabled}
+      className="plus-upgrade-button plus-club relative mt-6 flex min-h-14 w-full touch-manipulation flex-col items-center justify-center rounded-2xl px-14 py-2 disabled:opacity-60 narrow:pl-14 narrow:pr-3"
+    >
+      <Icon name="frogPlus" className="plus-cta-frog pointer-events-none absolute -top-5 left-1 size-14 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)] roomy:left-3 roomy:size-16" />
+      <span className="text-base font-black leading-tight">Unlock with Plus</span>
+      <span className="plus-club-sub mt-0.5 text-xs font-bold leading-tight">
+        {count ? `Claim ${count} extra ${count === 1 ? 'reward' : 'rewards'} now` : 'Get an extra reward at every tier'}
+      </span>
+    </button>
   );
 }
 

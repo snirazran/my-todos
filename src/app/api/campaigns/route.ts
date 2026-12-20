@@ -6,6 +6,7 @@ import CampaignUserStateModel from '@/lib/models/CampaignUserState';
 import { buildAudience } from '@/lib/campaigns/audience';
 import { evaluateCampaign, toCampaignPayload } from '@/lib/campaigns/eligibility';
 import { campaignProductRefs } from '@/lib/campaigns/tokens';
+import { bundleCatalog } from '@/lib/campaigns/bundleCatalog';
 import StoreProductModel from '@/lib/models/StoreProduct';
 import type { CampaignProductInfo } from '@/lib/campaigns/types';
 
@@ -32,12 +33,22 @@ export async function GET(req: NextRequest) {
 
     const stateById = new Map(states.map((s) => [s.campaignId, s]));
     const now = new Date();
-    const eligible = campaigns
+    const previewId = req.nextUrl.searchParams.get('preview');
+    if (previewId !== null && (!audience.isAdmin || !previewId.trim())) {
+      return NextResponse.json({ campaigns: [], viewer: null });
+    }
+    const eligible = previewId ? campaigns
+      .filter((campaign) => campaign.id === previewId && campaign.status === 'test')
+      .map((campaign): ReturnType<typeof toCampaignPayload> => ({
+        ...toCampaignPayload(campaign), testPreview: true,
+        startAt: null, endAt: campaign.endAt?.toISOString() ?? null,
+        triggers: [{ event: 'session_start' }], delayMs: 0,
+      })) : campaigns
       .filter(
         (campaign) =>
           evaluateCampaign(campaign, audience, stateById.get(campaign.id), now).eligible,
       )
-      .map((campaign) => toCampaignPayload(campaign, stateById.get(campaign.id)));
+      .map((campaign) => toCampaignPayload(campaign, stateById.get(campaign.id), now));
 
     const refsByCampaign = eligible.map((campaign) => campaignProductRefs(campaign).charged);
     const allRefs = refsByCampaign.reduce<string[]>(
@@ -65,8 +76,15 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const guided = eligible.filter((c) => c.offer.layout);
+    const bundles = await bundleCatalog(guided.flatMap((c) => campaignProductRefs(c).charged));
+    for (const campaign of guided) {
+      campaign.bundles = Object.fromEntries(campaignProductRefs(campaign).charged.map((ref) => [ref, bundles[ref]]));
+    }
     return NextResponse.json({
-      campaigns: eligible,
+      campaigns: eligible.filter((c) => !c.offer.layout || c.testPreview ||
+        c.canvas.elements.filter((e) => e.action === 'buy_product').every((e) => !!c.bundles?.[e.productId ?? ''])),
+      isPlus: audience.isPlus,
       viewer: { frogName: audience.frogName, flies: audience.balance },
     });
   } catch {

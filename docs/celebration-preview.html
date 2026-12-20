@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cookie’s day · Frogress concept</title>
+<style>
+* { box-sizing: border-box }
+body { margin:0; color:#192a20; background:#e7eee8; font:600 15px/1.4 "Poppins","Segoe UI",sans-serif }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; touch-action:manipulation }
+button:focus-visible { outline:3px solid #116897; outline-offset:2px }
+button:active { transform:translateY(1px) }
+h1,h2,p { margin:0 }
+h1,h2,strong,b { font-weight:800 }
+h1 { font-size:clamp(32px,4vw,46px); line-height:1.1; letter-spacing:-.04em }
+h2 { font-size:23px; line-height:1.15; letter-spacing:-.03em }
+small { display:block; color:#5d7066; font-size:13px }
+main { min-height:100svh; display:flex; gap:clamp(32px,7vw,110px); align-items:center; justify-content:center; padding:32px }
+aside { width:310px }
+aside p { margin:20px 0; color:#466151; line-height:1.65 }
+aside small { color:#357145; margin-bottom:14px; text-transform:uppercase; letter-spacing:.12em }
+#reset { color:#386b37; padding:10px 0; text-decoration:underline; text-underline-offset:4px }
+.phone { width:min(100%,394px); background:#f2f5f2; border-radius:34px; overflow:hidden; box-shadow:0 22px 55px -25px #234a3655 }
+.room { position:relative; height:282px; background:url('../public/room/posters/rainy-day.webp') center -46px / 720px auto }
+#cookie { position:absolute; width:115px; bottom:59px; left:calc(50% - 57px); transform-origin:50% 85% }
+.stamp { position:absolute; top:16px; left:16px; background:#fff; padding:6px 12px; border-radius:30px; font-size:13px; box-shadow:0 2px #0001 }
+.stamp b { color:#ac520a }
+#note { position:absolute; bottom:16px; left:12px; right:12px; background:#264f46ed; color:white; font-size:14px; border-radius:20px; min-height:36px; display:flex; align-items:center; justify-content:center; gap:8px }
+#note:disabled { cursor:default }
+#note:enabled::after { content:'›'; font-size:20px }
+.list:has(#summary:not([hidden])) { display:flex; flex-direction:column }
+.list:has(#summary:not([hidden])) #tasks { order:1; margin-top:12px }
+.list:has(#summary:not([hidden])) #rewards { margin-top:0 }
+.list { padding:18px 14px 14px; border-radius:24px 24px 0 0; background:#f2f5f2; margin-top:-6px; position:relative }
+.flex { display:flex; align-items:center; gap:10px }
+.list header { padding:0 6px 14px }
+.task, .link { text-align:left; width:100%; padding:13px; background:white; margin-bottom:9px; border-radius:17px; border:1px solid #1536260d; box-shadow:0 2px #213e2810 }
+.task span,.link span,.row b { flex:1 }
+.task i { width:31px; height:31px; border-radius:50%; border:2px solid #cfdfc5; background:#f0faea; display:grid; place-items:center; font-style:normal; font-weight:bold; flex:none }
+.task[aria-pressed=true] i { background:#447d3f; color:white; border-color:#447d3f }
+.task[aria-pressed=true] span { text-decoration:line-through; color:#64736a }
+#summary { text-align:center; background:white; border:2px solid #74ae7a; border-radius:20px; padding:16px 10px; margin-bottom:14px }
+#summary p { margin:9px 0 14px; font-size:14px }
+.link { min-height:65px; background:#fff; font-weight:800; padding:8px 12px }
+.link img { width:38px; height:38px; object-fit:contain }
+.link b { color:#397039; font-size:14px }
+#rewards { margin-top:18px }
+.primary { color:white; font-weight:800; background:#447d3f; border-radius:14px; box-shadow:0 4px #295126; padding:13px; width:100% }
+dialog { padding:0; width:min(394px,100%); max-width:100%; max-height:96dvh; border:0; color:inherit; text-align:center; border-radius:28px; overscroll-behavior:contain }
+dialog::backdrop { background:#10242082 }
+.close { position:absolute; top:12px; right:12px; border-radius:50%; width:42px; height:42px; font-size:23px; background:#ffffffdf; z-index:1 }
+.pond { background:url('../public/leap/leap-pond-bg-mobile.webp') center / cover; padding:10px 14px 30px; color:white; text-shadow:0 2px 3px #13473d }
+.stage { position:relative; height:149px; margin:auto; width:190px }
+.pad,.frog { position:absolute; left:50%; transform:translateX(-50%) }
+.pad { width:164px; bottom:0 }
+.frog { width:98px; bottom:34px; transform-origin:50% 85% }
+.sheet { background:white; position:relative; border-radius:24px 24px 0 0; margin-top:-16px; padding:20px 16px }
+.sheet p { margin:8px 0 14px; color:#52695b }
+.sheet .primary { margin:16px 0 6px }
+.board { display:grid; gap:5px; margin-top:16px }
+.row { padding:8px 12px; height:54px; border-radius:14px; background:#f4f6f4; font-size:14px; text-align:left }
+.row img { width:42px }
+.row strong { width:25px }
+.me { background:#e3f4dc; color:#316632; position:relative; z-index:1 }
+.promoted { color:#316632; background:#edf7e8; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:6px; padding:4px 8px }
+.promoted img { width:52px; margin-top:-10px }
+#prize { width:115px; height:115px; object-fit:contain; margin:20px auto 12px; display:block }
+@media(max-width:780px) {
+  main { flex-direction:column; gap:10px; padding:10px 0 18px; justify-content:flex-start }
+  aside { width:min(100%,394px); padding:0 14px; display:flex; align-items:center; justify-content:space-between }
+  aside small,aside h1 { display:none }
+  aside p { font-size:13px; margin:0; max-width:75%; line-height:1.3 }
+  .phone { border-radius:20px }
+}
+</style>
+<main>
+  <aside>
+    <small>Frogress · Interactive concept</small>
+    <h1>Cookie’s day</h1>
+    <p>Check off three tasks, then tap Leap or open your gift. All progress and prizes are examples.</p>
+    <button id="reset">Reset</button>
+  </aside>
+  <section class="phone" aria-label="Today">
+    <div class="room">
+      <span class="stamp"><b>8 days</b> ✓ Checked in</span>
+      <img id="cookie" src="../public/skins/common/skin0.webp" alt="Cookie">
+      <button id="note" aria-live="polite" disabled>Cookie’s back from the train!</button>
+    </div>
+    <div class="list">
+      <header class="flex"><h2>Today</h2><small id="left">3 left</small></header>
+      <div id="summary" hidden>
+        <h2>Day cleared!</h2>
+        <p>6 tasks &nbsp; · &nbsp; 25 min of focus &nbsp; · &nbsp; 2 habits</p>
+        <button class="primary" data-open="leap">Watch Cookie leap</button>
+      </div>
+      <div id="tasks">
+        <button class="task flex" aria-pressed="false" data-habit><span>Walk after lunch<small>10 min · Habit</small></span><i></i></button>
+        <button class="task flex" aria-pressed="false"><span>Pick up the library books<small>Errands</small></span><i></i></button>
+        <button class="task flex" aria-pressed="false" data-habit><span>Write in my journal<small>5 min · Habit</small></span><i></i></button>
+      </div>
+      <div id="rewards">
+        <button class="link flex" data-open="leap"><img src="../public/leap/leap-1.png" alt=""><span>Leap<small>Lily Leaf League</small></span><b id="score"></b> ›</button>
+        <button class="link flex" data-open="quest"><img src="../public/gift1.webp" alt=""><span>Daily quest<small>Finish 5 tasks</small></span><b id="questState"></b> ›</button>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog aria-labelledby="title">
+  <button class="close" aria-label="Close">×</button>
+  <div id="detail"></div>
+</dialog>
+<script>
+const $ = selector => document.querySelector(selector);
+const tasks = [...document.querySelectorAll('.task')];
+const dialog = $('dialog');
+const green = '../public/skins/common/skin0.webp';
+const gift = '../public/gift1.webp';
+const leaf = '../public/leap/leap-1.png';
+const bud = '../public/leap/leap-2.png';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let claimed = false;
+let lastSeen = 8;
+let timers = [];
+
+function play(element, frames, duration = 250) {
+  if (!reduced.matches) element.animate(frames, { duration, easing:'cubic-bezier(0.23,1,0.32,1)' });
+}
+function later(fn, ms) {
+  if (reduced.matches) fn();
+  else timers.push(setTimeout(fn, ms));
+}
+function progress() {
+  const checked = tasks.filter(task => task.ariaPressed === 'true');
+  return { count:3 + checked.length, hops:8 + checked.filter(t => t.hasAttribute('data-habit')).length };
+}
+function update() {
+  const { count, hops } = progress();
+  $('#score').textContent = hops === 10 ? 'Promotion secured' : hops + ' / 10 habits';
+  $('#questState').textContent = claimed ? 'Gift opened' : count >= 5 ? 'Open gift' : count + ' / 5';
+  $('#summary').hidden = count !== 6;
+  $('#left').textContent = count === 6 ? '6 done' : 6 - count + ' left';
+  const [message, panel] =
+    count >= 5 && !claimed ? ['Daily quest done! Open your gift', 'quest'] :
+    hops === 10 ? ['You’re moving up to Lily Bud!', 'leap'] :
+    hops === 9 ? ['One more habit to reach Lily Bud!', 'leap'] :
+    count === 4 ? ['One more task to open your gift!', 'quest'] : ['Cookie’s back from the train!', null];
+  $('#note').textContent = message;
+  $('#note').disabled = !panel;
+  $('#note').onclick = panel ? () => document.querySelector('#rewards [data-open="' + panel + '"]').click() : null;
+}
+tasks.forEach(task => task.onclick = () => {
+  const checked = task.ariaPressed !== 'true';
+  task.ariaPressed = String(checked);
+  task.querySelector('i').textContent = checked ? '✓' : '';
+  update();
+  if (checked) play($('#cookie'), {transform:['translateY(0)','translateY(-10px)','translateY(0)']});
+});
+function row(rank, name, score, src, me = false) {
+  return `<div class="row flex ${me ? 'me' : ''}"><strong>#${rank}</strong><img src="${src}" alt=""><b>${name}</b><span>${score} habits</span></div>`;
+}
+function showLeap() {
+  const { hops } = progress();
+  const from = Math.min(hops, lastSeen);
+  const win = hops === 10;
+  const start = from >= 9 ? 2 : 4;
+  const rivalRank = win ? 3 : 2;
+  $('#detail').innerHTML = `
+    <div class="pond">
+      <div class="stage"><img class="pad" src="${leaf}" alt=""><img class="frog" src="${green}" alt=""></div>
+      <h2 id="title">Lily Leaf League</h2>
+    </div>
+    <div class="sheet">
+      <h2 id="tally">${from} / 10 habits</h2>
+      <p id="why">Finish 10 habits this week to move up.</p>
+      <div class="board">
+        ${row(2,'Bubbles',9,'../public/skins/rare/skin2.webp')}
+        ${row(2,'Pip',9,'../public/skins/uncommon/skin1.webp')}
+        ${row(start,'Cookie',from,green,true)}
+      </div>
+      <button class="primary" id="done">Back to tasks</button>
+    </div>`;
+  $('#done').onclick = () => dialog.close();
+  const me = $('.me');
+  if (from >= 9) $('.board').prepend(me);
+  if (from === 10) document.querySelectorAll('.row:not(.me) strong').forEach(el => el.textContent = '#3');
+  later(() => {
+    $('#tally').textContent = hops + ' / 10 habits';
+    $('.me span').textContent = hops + ' habits';
+    if (hops > from) play($('#tally'), {transform:['scale(.94)','scale(1)']});
+    if (hops >= 9) {
+      const rows = [...document.querySelectorAll('.row')];
+      const before = rows.map(r => r.offsetTop);
+      $('.board').prepend(me);
+      $('.me strong').textContent = '#2';
+      document.querySelectorAll('.row:not(.me) strong').forEach(el => el.textContent = '#' + rivalRank);
+      rows.forEach((r,i) => play(r, {transform:['translateY(' + (before[i]-r.offsetTop) + 'px)','translateY(0)']}, 500));
+      $('#why').textContent = win ? 'Cookie passed Bubbles and Pip!' : 'Tied for second. One more habit to go!';
+    }
+    lastSeen = hops;
+  }, 320);
+  if (win) {
+    later(() => {
+      play($('.frog'), {transform:['translate(-50%,0)','translate(-50%,-30px)','translate(-50%,0)']}, 500);
+      $('.pad').src = bud;
+      play($('.pad'), {opacity:[0,1],transform:['translateX(-50%) scale(.92)','translateX(-50%) scale(1)']});
+      $('#title').textContent = 'Promotion secured!';
+      $('#why').className = 'promoted';
+      $('#why').innerHTML = `<img src="${bud}" alt="">You’ll join Lily Bud next week.`;
+      play($('#why img'), {transform:['scale(.92) rotate(-12deg)','scale(1) rotate(0)']});
+    }, from === hops ? 0 : 950);
+  }
+}
+function showQuest() {
+  const ready = progress().count >= 5;
+  $('#detail').innerHTML = `
+    <div class="pond">
+      <div class="stage"><img class="pad" src="${leaf}" alt=""><img class="frog" src="${green}" alt="Cookie"></div>
+      <h2 id="title">Daily quest</h2>
+    </div>
+    <div class="sheet">
+      <img id="prize" src="${gift}" alt="">
+      <h2 id="result"></h2><p id="hint"></p>
+      <button class="primary" id="claim"></button>
+    </div>`;
+  function draw() {
+    $('#result').textContent = claimed ? '+12 flies' : ready ? 'Gift ready!' : progress().count + ' / 5 tasks';
+    $('#hint').textContent = claimed ? 'Your daily quest reward' : ready ? 'You finished 5 tasks today.' : 'Finish 5 tasks today to open this gift.';
+    $('#claim').textContent = ready && !claimed ? 'Open gift' : 'Back to tasks';
+    if (claimed) $('#prize').src = '../public/fly.svg';
+  }
+  $('#claim').onclick = () => {
+    if (claimed || !ready) return dialog.close();
+    claimed = true;
+    draw();
+    update();
+    play($('#prize'), {opacity:[0,1],transform:['scale(.92)','scale(1)']});
+  };
+  draw();
+}
+document.querySelectorAll('[data-open]').forEach(button => button.onclick = () => {
+  if (button.dataset.open === 'leap') showLeap();
+  else showQuest();
+  dialog.showModal();
+  play(dialog, {opacity:[0,1],transform:['translateY(14px)','translateY(0)']});
+});
+$('.close').onclick = () => dialog.close();
+dialog.addEventListener('close', () => { timers.forEach(clearTimeout); timers = []; });
+$('#reset').onclick = () => {
+  tasks.forEach(task => {task.ariaPressed = 'false'; task.querySelector('i').textContent = '';});
+  claimed = false;
+  lastSeen = 8;
+  update();
+};
+update();
+</script>
+</html>

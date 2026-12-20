@@ -14,6 +14,7 @@ export type CampaignAudience = {
   platform: 'web' | 'ios' | 'android' | 'unknown';
   balance: number;
   hasPaid: boolean;
+  connections?: Record<'calendar' | 'google' | 'apple' | 'claude', boolean>;
   isPlus: boolean;
   daysSinceSignup: number;
   isAdmin: boolean;
@@ -31,6 +32,18 @@ export const personalOfferMinutes = (campaign: Pick<CampaignDoc, 'canvas'>) =>
   (campaign.canvas?.elements ?? [])
     .filter((element) => element.type === 'timer' && element.timerMode === 'per_user')
     .reduce((longest, element) => Math.max(longest, element.timerMinutes ?? 30), 0);
+
+export function personalDeadline(campaign: CampaignDoc, state?: CampaignUserStateDoc | null) {
+  const minutes = personalOfferMinutes(campaign);
+  return minutes && state?.firstShownAt ? new Date(state.firstShownAt).getTime() + minutes * 60_000 : 0;
+}
+
+export function nextRound(campaign: CampaignDoc, state: CampaignUserStateDoc | undefined, now: Date) {
+  const end = personalDeadline(campaign, state);
+  const days = campaign.caps.repeatAfterDays ?? 0;
+  return !!end && days > 0 && !state?.converted && !state?.checkout &&
+    now.getTime() >= end + days * 86_400_000;
+}
 
 const platformMatches = (target: PlatformTarget, platform: string) => {
   if (target === 'any') return true;
@@ -69,11 +82,20 @@ export function evaluateCampaign(
   if (campaign.startAt && now < new Date(campaign.startAt)) {
     return verdict(false, 'Scheduled to start later');
   }
-  if (campaign.endAt && now > new Date(campaign.endAt)) {
+  if (campaign.endAt && now >= new Date(campaign.endAt)) {
     return verdict(false, 'Schedule has ended');
   }
 
   const t = campaign.targeting;
+  if (t.missingConnection && t.missingConnection !== 'any' && audience.connections?.[t.missingConnection]) {
+    return verdict(false, 'Already connected to ' + t.missingConnection);
+  }
+  if (campaign.caps.nativeReview && !['ios', 'android'].includes(audience.platform)) {
+    return verdict(false, 'Native review requires the app');
+  }
+  if (campaign.triggers.every((rule) => rule.event === 'weekly_ready') && !audience.isPlus) {
+    return verdict(false, 'Weekly insights require Plus');
+  }
   if (!platformMatches(t.platform, audience.platform)) {
     return verdict(false, `Platform is ${audience.platform}, targets ${t.platform}`);
   }
@@ -107,7 +129,8 @@ export function evaluateCampaign(
     }
   }
 
-  if (state) {
+  if (state?.checkout) return verdict(false, 'Checkout pending or completed');
+  if (state && !nextRound(campaign, state, now)) {
     if (state.converted) return verdict(false, 'Already converted on this campaign');
     const windowMinutes = personalOfferMinutes(campaign);
     if (windowMinutes && state.firstShownAt) {
@@ -157,10 +180,13 @@ export const campaignAssetUrl = (
 
 export function toCampaignPayload(
   campaign: CampaignDoc,
-  state?: Pick<CampaignUserStateDoc, 'firstShownAt'> | null,
+  state?: CampaignUserStateDoc | null,
+  now = new Date(),
 ): CampaignPayload {
+  const restart = nextRound(campaign, state ?? undefined, now);
   const rive = { ...DEFAULT_RIVE, ...(campaign.rive ?? {}) };
   const canvas = {
+    fill: campaign.canvas?.fill, corner: campaign.canvas?.corner, imageFit: campaign.canvas?.imageFit,
     aspect: campaign.canvas?.aspect || DEFAULT_CANVAS.aspect,
     maxWidth: campaign.canvas?.maxWidth || DEFAULT_CANVAS.maxWidth,
     elements: campaign.canvas?.elements ?? [],
@@ -199,7 +225,14 @@ export function toCampaignPayload(
     })),
     startAt: campaign.startAt ? new Date(campaign.startAt).toISOString() : null,
     endAt: campaign.endAt ? new Date(campaign.endAt).toISOString() : null,
-    firstShownAt: state?.firstShownAt ? new Date(state.firstShownAt).toISOString() : null,
+    firstShownAt: !restart && state?.firstShownAt ? new Date(state.firstShownAt).toISOString() : null,
+    lastWeek: state?.lastWeek,
+    round: (state?.round ?? 0) + Number(restart),
+    pacing: {
+      sessionMax: campaign.caps.sessionMax ?? 1,
+      deviceGapHours: campaign.caps.deviceGapHours ?? 4,
+      nativeReview: campaign.caps.nativeReview,
+    },
     delayMs: campaign.caps?.delayMs ?? DEFAULT_CAPS.delayMs,
     copy: {
       eyebrow: campaign.copy?.eyebrow ?? '',
@@ -215,6 +248,9 @@ export function toCampaignPayload(
       reward: campaign.cta?.reward ?? { grants: [], limit: 'once' },
     },
     offer: {
+      layout: campaign.offer?.layout,
+      recommended: campaign.offer?.recommended,
+      customArtwork: campaign.offer?.customArtwork,
       packId: campaign.offer?.packId ?? '',
       productId: campaign.offer?.productId ?? '',
       bonusLabel: campaign.offer?.bonusLabel ?? '',
@@ -226,6 +262,7 @@ export function toCampaignPayload(
       minDays: rule.minDays,
       minMinutes: rule.minMinutes,
       minStreak: rule.minStreak,
+      minSpares: rule.minSpares,
     })),
   };
 }

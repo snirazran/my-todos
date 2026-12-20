@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import CampaignUserStateModel from '@/lib/models/CampaignUserState';
+import CampaignModel from '@/lib/models/Campaign';
+import { nextRound } from '@/lib/campaigns/eligibility';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 
 const EVENTS = ['impression', 'click', 'dismiss', 'convert'] as const;
@@ -21,6 +23,8 @@ export async function POST(req: NextRequest) {
       campaignId?: string;
       event?: CampaignEvent;
       elementId?: string;
+      week?: string;
+      round?: number;
     };
     const campaignId = body.campaignId?.trim();
     const event = body.event;
@@ -37,13 +41,29 @@ export async function POST(req: NextRequest) {
     if (event === 'impression') {
       inc.impressions = 1;
       set.lastShownAt = now;
-      // The per-day cap counts against the user's current day, so the counter
-      // resets by being rewritten rather than by a sweep.
+      if (typeof body.week === 'string' && /^\d{4}-W\d{2}-v\d+$/.test(body.week)) set.lastWeek = body.week;
       const existing = await CampaignUserStateModel.findOne(
         { userId: decoded.uid, campaignId },
-        { dayKey: 1, firstShownAt: 1 },
       ).lean();
-      if (!existing?.firstShownAt) set.firstShownAt = now;
+      if (existing && body.round && body.round === (existing.round ?? 0) + 1) {
+        const campaign = await CampaignModel.findOne({ id: campaignId }).lean();
+        if (!campaign || !nextRound(campaign, existing, now)) {
+          return NextResponse.json({ error: 'Window unavailable' }, { status: 409 });
+        }
+        const restarted = await CampaignUserStateModel.updateOne(
+          { _id: existing._id, firstShownAt: existing.firstShownAt, converted: { $ne: true }, checkout: { $exists: false } },
+          { $set: { firstShownAt: now, round: body.round, impressions: 0, dismissals: 0, dayCount: 0 } },
+        );
+        if (!restarted.modifiedCount) return NextResponse.json({ error: 'Window changed' }, { status: 409 });
+      } else if ((body.round ?? 0) !== (existing?.round ?? 0)) {
+        return NextResponse.json({ error: 'Window changed' }, { status: 409 });
+      } else if (!existing?.firstShownAt) {
+        // A simultaneous first view on another device must never extend the deadline.
+        await CampaignUserStateModel.updateOne(
+          { userId: decoded.uid, campaignId, firstShownAt: null },
+          { $set: { firstShownAt: now } }, { upsert: true },
+        ).catch((err) => { if (err.code !== 11000) throw err; });
+      }
       if (existing?.dayKey === today) {
         inc.dayCount = 1;
       } else {

@@ -1,5 +1,18 @@
 import connectMongo from '@/lib/mongoose';
 import User from '@/lib/models/User';
+import CalendarConnection from '@/lib/models/CalendarConnection';
+import ApiToken from '@/lib/models/ApiToken';
+import OAuthClient from '@/lib/models/OAuthClient';
+
+async function hasClaude(userId: string) {
+  const ids = await ApiToken.distinct('clientId', {
+    userId, kind: 'refresh', revokedAt: { $exists: false }, expiresAt: { $gt: new Date() },
+  });
+  if (ids.some((id) => /claude|anthropic/i.test(String(id)))) return true;
+  return ids.length > 0 && !!(await OAuthClient.exists({
+    clientId: { $in: ids }, clientName: /claude|anthropic/i,
+  }));
+}
 import FlyPurchaseModel from '@/lib/models/FlyPurchase';
 import { isAdminEmail } from '@/lib/adminAuth';
 import type { CampaignAudience } from '@/lib/campaigns/eligibility';
@@ -17,7 +30,7 @@ export async function buildAudience(
   platformHint: PlatformHint,
 ): Promise<CampaignAudience> {
   await connectMongo();
-  const [user, paidCount] = await Promise.all([
+  const [user, paidCount, calendars, claude] = await Promise.all([
     User.findById(userId)
       .select('email createdAt premiumUntil frogName plusSubscription wardrobe.flies')
       .lean<{
@@ -28,7 +41,9 @@ export async function buildAudience(
         plusSubscription?: { store?: string; periodType?: string } | null;
         wardrobe?: { flies?: number };
       } | null>(),
-    FlyPurchaseModel.countDocuments({ userId }),
+    FlyPurchaseModel.exists({ userId }),
+    CalendarConnection.distinct('provider', { userId, status: 'active' }),
+    hasClaude(userId),
   ]);
   const plus = user?.plusSubscription;
   const paysForPlus =
@@ -44,7 +59,8 @@ export async function buildAudience(
     userId,
     platform: normalizePlatform(platformHint),
     balance: Number(user?.wardrobe?.flies ?? 0),
-    hasPaid: paidCount > 0 || paysForPlus,
+    hasPaid: !!paidCount || paysForPlus,
+    connections: { google: calendars.includes('google'), apple: calendars.includes('apple'), calendar: calendars.length > 0, claude },
     isPlus: !!user?.premiumUntil && new Date(user.premiumUntil) > new Date(),
     daysSinceSignup,
     isAdmin: isAdminEmail(user?.email ?? null),

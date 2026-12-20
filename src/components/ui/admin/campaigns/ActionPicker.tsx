@@ -42,7 +42,8 @@ export function ActionPicker({
   config,
   env,
   onChange,
-  label = 'Pressing it does',
+  label = 'When tapped',
+  compact = false,
   /** Rive buttons can also inherit the campaign's main action. */
   allowInherit = false,
   inheritValue,
@@ -52,6 +53,7 @@ export function ActionPicker({
   env: ActionEnv;
   onChange: (partial: Partial<ActionConfig>) => void;
   label?: string;
+  compact?: boolean;
   allowInherit?: boolean;
   inheritValue?: SignalAction;
   onInheritChange?: (action: SignalAction) => void;
@@ -81,7 +83,7 @@ export function ActionPicker({
             value={config.action}
             options={CTA_ACTIONS.map((action) => ({
               value: action,
-              label: CTA_LABELS[action],
+              label: compact ? CTA_LABELS[action].split(' — ')[0] : CTA_LABELS[action],
             }))}
             onChange={(action) => onChange({ action })}
           />
@@ -95,9 +97,9 @@ export function ActionPicker({
         </p>
       ) : (
         <>
-          <p className="text-[11px] font-medium leading-snug text-muted-foreground">
+          {!compact && <p className="text-[11px] font-medium leading-snug text-muted-foreground">
             {CTA_HELP[config.action]}
-          </p>
+          </p>}
 
           {charges ? (
             <p className="flex items-start gap-1.5 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">

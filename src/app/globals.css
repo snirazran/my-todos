@@ -2542,52 +2542,16 @@ body.dragging {
   }
 }
 
-.day-cleared-seal {
-  animation: day-cleared-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.day-cleared-spark {
-  opacity: 0;
-  animation: day-cleared-spark 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes day-cleared-pop {
-  from {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
+@media (prefers-reduced-motion: no-preference) {
+  .day-cleared-check {
+    animation: cleared-check 360ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-@keyframes day-cleared-spark {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateY(0)
-      scale(0.4);
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(var(--spark-angle))
-      translateY(-38px) scale(1);
-  }
-}
-
-@keyframes day-cleared-halo {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.12);
-    opacity: 0.6;
-  }
+@keyframes cleared-check {
+  from { transform: scale(0.75); }
+  65% { transform: scale(1.06); }
+  to { transform: scale(1); }
 }
 
 .task-enter-fx {
@@ -2686,13 +2650,6 @@ body.dragging {
     opacity: 0;
     transform: translate(-50%, -50%) rotate(var(--spark-angle))
       translateY(-34px) scale(0.9);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .day-cleared-seal,
-  .day-cleared-spark {
-    animation: none;
   }
 }
 

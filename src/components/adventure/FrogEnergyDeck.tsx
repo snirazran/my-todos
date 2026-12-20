@@ -18,7 +18,7 @@ const ENERGY_BAR =
   'relative flex h-9 w-full items-center gap-2.5 rounded-[18px] bg-[rgba(18,24,21,0.32)] px-3.5 backdrop-blur-[6px]';
 const ROLL = { type: 'spring', stiffness: 420, damping: 30 } as const;
 
-type Flash = { id: number; text: string };
+type Flash = { id: number; text: string; phase: AdventurePhase };
 
 export function FrogEnergyDeck({
   status,
@@ -42,13 +42,14 @@ export function FrogEnergyDeck({
   const rawName = profile?.frogName?.trim();
   const frogName = rawName && rawName.length <= 14 ? rawName : null;
 
-  const [flash, setFlash] = React.useState<Flash | null>(null);
+  const [cue, setCue] = React.useState<Flash | null>(null);
+  const flash = cue?.phase === phase ? cue : null;
   const flashIdRef = React.useRef(0);
   const flashTimerRef = React.useRef(0);
   const prevRef = React.useRef<{ energy: number; endsAt: number | null } | null>(null);
 
   React.useEffect(() => {
-    if (!status) return;
+    if (!status || !phase) return;
     const prev = prevRef.current;
     prevRef.current = { energy: status.energy, endsAt: status.endsAt };
     if (!prev) return;
@@ -64,9 +65,9 @@ export function FrogEnergyDeck({
     }
     if (!text) return;
     flashIdRef.current += 1;
-    setFlash({ id: flashIdRef.current, text });
+    setCue({ id: flashIdRef.current, text, phase });
     window.clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = window.setTimeout(() => setFlash(null), FLASH_MS);
+    flashTimerRef.current = window.setTimeout(() => setCue(null), FLASH_MS);
   }, [status, phase]);
 
   React.useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
@@ -121,8 +122,10 @@ export function FrogEnergyDeck({
           : `${label}. ${detail}`;
 
   const LabelIcon = trip ? TrainFront : Zap;
-  const endKey =
-    phase === 'charging' ? `energy-${status.energy}` : phase === 'away' ? `left-${tripLeft}` : phase;
+  const energyFlash = phase === 'charging' ? flash : null;
+  let endKey: string = phase;
+  if (phase === 'charging') endKey = `energy-${status.energy}`;
+  if (phase === 'away') endKey = flash ? `boost-${flash.id}` : `left-${tripLeft}`;
 
   return (
     <div
@@ -142,7 +145,7 @@ export function FrogEnergyDeck({
         : {})}
       className={cn(
         ENERGY_BAR,
-        'text-left',
+        'text-left [container-type:inline-size]',
         talkable &&
           'cursor-pointer transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
         className,
@@ -159,24 +162,25 @@ export function FrogEnergyDeck({
 
       <div
         className={cn(
-          'relative grid h-5 min-w-0 items-center overflow-hidden',
+          'relative h-5 min-w-0 items-center overflow-hidden',
+          trip ? 'hidden [@container(min-width:32rem)]:grid' : 'grid',
           phase === 'charging' && !flash ? 'shrink-0' : 'shrink',
           detail && 'flex-1',
         )}
       >
         <AnimatePresence initial={false} mode="popLayout">
           <motion.span
-            key={flash ? `flash-${flash.id}` : `label-${phase}`}
+            key={energyFlash ? `flash-${energyFlash.id}` : `label-${phase}`}
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
             transition={ROLL}
             className={cn(
               'col-start-1 row-start-1 truncate text-[13px] font-extrabold leading-5',
-              flash ? 'text-[#F5C542]' : 'text-white',
+              energyFlash ? 'text-[#F5C542]' : 'text-white',
             )}
           >
-            {flash ? flash.text : label}
+            {energyFlash?.text ?? label}
           </motion.span>
         </AnimatePresence>
       </div>
@@ -187,8 +191,8 @@ export function FrogEnergyDeck({
           aria-label={label}
           aria-valuetext={ariaText}
           aria-valuemin={0}
-          aria-valuemax={status.max}
-          aria-valuenow={phase === 'charging' ? status.energy : status.max}
+          aria-valuemax={trip ? 100 : status.max}
+          aria-valuenow={trip ? Math.round(tripDone * 100) : status.energy}
           className="flex h-2.5 min-w-[72px] flex-1 gap-[5px]"
         >
           {phase === 'charging' ? (
@@ -199,7 +203,7 @@ export function FrogEnergyDeck({
                 <div key={i} className="relative h-full flex-1 overflow-hidden rounded-[5px] bg-white/[0.28]">
                   <div
                     className={cn(
-                      'absolute inset-0 origin-left rounded-[5px] bg-[#F5C542] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      'absolute inset-0 origin-left rounded-[5px] bg-[#F5C542] transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                       filled ? 'scale-x-100' : 'scale-x-0',
                     )}
                   />
@@ -217,7 +221,7 @@ export function FrogEnergyDeck({
           ) : (
             <div className="relative h-full flex-1 overflow-hidden rounded-[5px] bg-white/[0.28]">
               <div
-                className="absolute inset-0 rounded-[5px] bg-sky-300 transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="absolute inset-0 rounded-[5px] bg-sky-300 transition-[clip-path] duration-700 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                 style={{ clipPath: `inset(0 ${100 - tripDone * 100}% 0 0 round 5px)` }}
               />
             </div>
@@ -241,8 +245,13 @@ export function FrogEnergyDeck({
               </span>
             )}
             {phase === 'away' && (
-              <span className="text-[13px] font-extrabold tabular-nums text-sky-200">
-                Back in {tripLeft}
+              <span
+                className={cn(
+                  'text-[13px] font-extrabold tabular-nums',
+                  flash ? 'text-[#F5C542]' : 'text-sky-200',
+                )}
+              >
+                {flash?.text ?? `Back in ${tripLeft}`}
               </span>
             )}
             {phase === 'returning' && (

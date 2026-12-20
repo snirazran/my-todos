@@ -4,7 +4,7 @@ import connectMongo from '@/lib/mongoose';
 import CampaignModel from '@/lib/models/Campaign';
 import CampaignUserStateModel from '@/lib/models/CampaignUserState';
 import { buildAudience } from '@/lib/campaigns/audience';
-import { evaluateCampaign } from '@/lib/campaigns/eligibility';
+import { evaluateCampaign, personalDeadline } from '@/lib/campaigns/eligibility';
 import { applyGrants, type GrantSummary } from '@/lib/campaigns/grants';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { riveButtonElementId, type CampaignReward } from '@/lib/campaigns/types';
@@ -94,6 +94,8 @@ export async function POST(req: NextRequest) {
     const verdict = evaluateCampaign(campaign, audience, undefined, now);
     if (!verdict.eligible) return json({ error: verdict.reason }, 403);
 
+    const deadline = personalDeadline(campaign, state);
+    if (deadline && now.getTime() >= deadline) return json({ error: 'This offer has expired.' }, 409);
     const reward = rewardFor(campaign, elementId);
     if (!reward || !reward.grants.length) {
       return json({ error: 'That button does not grant anything' }, 400);
@@ -101,7 +103,7 @@ export async function POST(req: NextRequest) {
 
     const claimKey = `${elementId || 'cta'}${reward.limit === 'daily' ? `_${dayKey(now)}` : ''}`;
     if (state?.claims?.[claimKey]) {
-      return json({ ok: true, alreadyClaimed: true, granted: [] });
+      return json({ ok: true, alreadyClaimed: true, granted: [], daily: reward.limit === 'daily' });
     }
 
     const claimed = await CampaignUserStateModel.updateOne(
@@ -119,7 +121,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!claimed || (claimed.modifiedCount === 0 && claimed.upsertedCount === 0)) {
-      return json({ ok: true, alreadyClaimed: true, granted: [] });
+      return json({ ok: true, alreadyClaimed: true, granted: [], daily: reward.limit === 'daily' });
     }
 
     const releaseClaim = () =>
@@ -155,6 +157,7 @@ export async function POST(req: NextRequest) {
     return json({
       ok: true,
       granted: summary,
+      daily: reward.limit === 'daily',
       message: reward.successText || '',
     });
   } catch (error) {

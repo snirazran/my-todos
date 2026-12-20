@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
+import { BundleOffer } from './BundleOffer';
 import { cn } from '@/lib/utils';
 import { CampaignRiveArt, type RiveContents, type RiveSignal } from './CampaignRiveArt';
 import { fillRiveInputs, useTokenFill } from './CampaignTokens';
@@ -16,38 +17,6 @@ export type ElementActivation = {
   element: CampaignElement;
 };
 
-const TIMER_START_KEY = 'frogress.campaigns.timerStart';
-/** A per-user countdown older than this is a campaign the user will never see
- *  again, so its key is swept instead of living in storage for ever. */
-const TIMER_KEY_TTL_MS = 30 * 86_400_000;
-
-/** When this user's per-user countdown began, so a reload can't reset the offer. */
-function timerStartedAt(campaignId: string, elementId: string) {
-  const key = `${TIMER_START_KEY}.${campaignId}.${elementId}`;
-  try {
-    const stored = Number(window.localStorage.getItem(key));
-    if (stored > 0) return stored;
-    const now = Date.now();
-    window.localStorage.setItem(key, String(now));
-    sweepExpiredTimers(now);
-    return now;
-  } catch {
-    return Date.now();
-  }
-}
-
-function sweepExpiredTimers(now: number) {
-  try {
-    for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
-      const key = window.localStorage.key(i);
-      if (!key?.startsWith(TIMER_START_KEY)) continue;
-      const started = Number(window.localStorage.getItem(key));
-      if (!started || now - started > TIMER_KEY_TTL_MS) window.localStorage.removeItem(key);
-    }
-  } catch {
-    /* best effort */
-  }
-}
 
 function formatRemaining(ms: number, format: TimerFormat) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -100,6 +69,12 @@ export function CampaignCanvasView({
   );
 
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  if (campaign.offer.layout && !campaign.offer.customArtwork) {
+    const timer = elements.find((item) => item.type === 'timer');
+    return <BundleOffer campaign={campaign} onActivate={onActivate} onDismiss={onDismiss}
+      clock={timer && <TimerText campaign={campaign} element={timer} template="Ends in {time}" style={{}}
+        editing={editing || !!campaign.testPreview || !!onSelectElement} onExpire={() => onDismiss()} />} />;
+  }
 
   return (
     <div
@@ -108,20 +83,23 @@ export function CampaignCanvasView({
       className="relative w-full overflow-hidden"
       style={{
         maxWidth: canvas.maxWidth,
+        borderRadius: canvas.corner != null ? canvas.corner + '%' : undefined,
+        background: canvas.fill || undefined,
         aspectRatio: String(canvas.aspect || 0.75),
         containerType: 'size',
       }}
     >
-      {campaign.imageUrl ? (
+      {campaign.imageUrl && canvas.imageFit !== 'hidden' ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={campaign.imageUrl}
           alt=""
-          className="absolute inset-0 h-full w-full object-contain"
+          className="absolute inset-0 h-full w-full"
+          style={{ objectFit: canvas.imageFit || 'contain' }}
           draggable={false}
         />
       ) : (
-        <div className="absolute inset-0 rounded-[24px] bg-popover" />
+        !canvas.fill && <div className="absolute inset-0 bg-popover" style={{ borderRadius: canvas.corner == null ? 24 : 0 }} />
       )}
 
       {elements.map((element) => {
@@ -186,6 +164,7 @@ function ElementView({
   const textStyle: React.CSSProperties = {
     fontSize: `${element.fontSize ?? 6}cqw`,
     fontWeight: element.fontWeight ?? 900,
+    fontFamily: element.fontFamily === 'brand' ? undefined : element.fontFamily,
     color: element.color || '#ffffff',
     lineHeight: element.lineHeight ?? 1.15,
     letterSpacing: `${element.letterSpacing ?? 0}em`,
@@ -276,7 +255,7 @@ function ElementView({
             element={element}
             template={fill(element.text || '{time}')}
             style={textStyle}
-            editing={editing}
+            editing={editing || !!onSelect}
             onExpire={onExpire}
           />
         );
@@ -289,7 +268,8 @@ function ElementView({
           <X style={{ width: '60%', height: '60%', color: element.color || '#fff' }} />
         );
       default:
-        return <span style={textStyle}>{fill(element.text)}</span>;
+        return <span style={textStyle}>{fill(element.text) ||
+          ((editing || onSelect) && element.action === 'buy_product' ? element.label : '')}</span>;
     }
   };
 
@@ -298,10 +278,17 @@ function ElementView({
       style={{ ...box, ...surface }}
       onClick={clickable || editing ? activate : undefined}
       role={clickable && !editing ? 'button' : undefined}
-      aria-label={clickable && !editing ? element.label || fill(element.text) : undefined}
+      tabIndex={clickable && !editing ? 0 : undefined}
+      onKeyDown={clickable && !editing ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (!e.repeat) e.currentTarget.click();
+        }
+      } : undefined}
+      aria-label={clickable && !editing ? [element.label, fill(element.text)].filter(Boolean).join(' ') : undefined}
       className={cn(
         'flex items-center overflow-hidden',
-        clickable && !editing && 'cursor-pointer transition-transform active:scale-[0.97]',
+        clickable && !editing && 'cursor-pointer transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary active:scale-[0.97]',
         editing && 'cursor-move',
         editing && selected && 'outline outline-2 outline-offset-2 outline-primary',
         editing && !selected && 'hover:outline hover:outline-1 hover:outline-primary/50',
@@ -378,18 +365,15 @@ function TimerText({
     }
     if (typeof window === 'undefined') return 0;
     const firstShown = campaign.firstShownAt ? new Date(campaign.firstShownAt).getTime() : 0;
-    const started = editing
-      ? previewStart
-      : firstShown > 0
-        ? firstShown
-        : timerStartedAt(campaign.id, element.id);
+    // Use this mount until the server has recorded the first impression.
+    // Shared browsers must never reuse another account's timer.
+    const started = editing || campaign.testPreview || !firstShown ? previewStart : firstShown;
     return started + (element.timerMinutes ?? 30) * 60_000;
   }, [
     campaign.endAt,
     campaign.firstShownAt,
-    campaign.id,
+    campaign.testPreview,
     editing,
-    element.id,
     element.timerMinutes,
     element.timerMode,
     previewStart,

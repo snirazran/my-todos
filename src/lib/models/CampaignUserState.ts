@@ -5,6 +5,9 @@ import mongoose, { Schema, type Model } from 'mongoose';
 export type CampaignUserStateDoc = {
   userId: string;
   campaignId: string;
+  lastWeek?: string;
+  round?: number;
+  checkout?: { token: string; ref: string; startedAt: Date; paid?: boolean; eventId?: string };
   impressions: number;
   clicks: number;
   dismissals: number;
@@ -31,6 +34,9 @@ const CampaignUserStateSchema = new Schema<CampaignUserStateDoc>(
   {
     userId: { type: String, required: true, index: true },
     campaignId: { type: String, required: true, index: true },
+    lastWeek: String,
+    round: { type: Number, default: 0 },
+    checkout: { type: Schema.Types.Mixed, default: undefined },
     impressions: { type: Number, default: 0 },
     clicks: { type: Number, default: 0 },
     dismissals: { type: Number, default: 0 },

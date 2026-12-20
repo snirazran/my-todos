@@ -51,7 +51,8 @@ export function checklistRewardHint(items: ChecklistItem[]): string | null {
   if (markers.length === 0) {
     const need = firstBonusLength();
     if (!need || need <= total) return null;
-    return `Add ${stepWord(need - total)} more to earn a bonus fly`;
+    const remaining = need - total;
+    return `Add ${remaining} more ${remaining === 1 ? 'step' : 'steps'} to unlock a bonus fly`;
   }
   const caught = markers.filter((m) => doneCount >= m).length;
   const next = markers.find((m) => doneCount < m);
@@ -474,7 +475,7 @@ export function ChecklistEditor({
 
       {!atCap && (
         <div className="flex min-h-[40px] items-start gap-3 rounded-xl px-2 transition-colors focus-within:bg-background/80">
-          <span className="mt-[9px] grid h-[22px] w-[21px] shrink-0 place-items-center text-muted-foreground/50">
+          <span className="mt-[9px] grid h-[22px] w-[21px] shrink-0 place-items-center text-primary">
             <Plus className="h-[18px] w-[18px]" strokeWidth={2.5} />
           </span>
           <textarea
@@ -500,7 +501,7 @@ export function ChecklistEditor({
             }}
             onBlur={addFromDraft}
             placeholder="Add a step"
-            className={`${TEXT_CLASS} text-foreground placeholder:text-muted-foreground/50`}
+            className={`${TEXT_CLASS} text-foreground placeholder:font-medium placeholder:text-primary`}
           />
         </div>
       )}
@@ -613,7 +614,7 @@ function ChecklistRow({
           }}
           className={`${TEXT_CLASS} transition-colors duration-200 ${
             item.done
-              ? 'text-muted-foreground/70 line-through decoration-muted-foreground/50'
+              ? 'text-foreground/65 line-through decoration-muted-foreground/50'
               : 'text-foreground'
           }`}
         />
@@ -639,7 +640,7 @@ function ChecklistRow({
             className={`mt-1.5 shrink-0 touch-none rounded-lg p-1.5 transition-colors cursor-grab active:cursor-grabbing ${
               dragging
                 ? 'text-foreground'
-                : 'text-muted-foreground/25 [@media(hover:hover)]:hover:text-muted-foreground'
+                : 'text-foreground/45 [@media(hover:hover)]:hover:text-foreground'
             }`}
           >
             <GripVertical className="h-4 w-4" />

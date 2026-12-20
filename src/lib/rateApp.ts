@@ -124,7 +124,7 @@ export function markNegativeMoment(reason: NegativeMoment) {
   trackAnalyticsEvent('app_review_suppressed', { reason });
 }
 
-export function maybeRequestAppRating(moment: RatingMoment) {
+export function maybeRequestAppRating(moment: RatingMoment, onRequested?: () => void) {
   if (typeof window === 'undefined') return;
   if (!Capacitor.isNativePlatform()) return;
 
@@ -166,6 +166,7 @@ export function maybeRequestAppRating(moment: RatingMoment) {
         return;
       }
       await InAppReview.requestReview();
+      onRequested?.();
       const at = Date.now();
       writeJson(PROMPTS_KEY, [...recentPrompts(at), at]);
       if (version) writeString(VERSION_KEY, version);

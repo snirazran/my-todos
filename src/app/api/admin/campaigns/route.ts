@@ -11,6 +11,7 @@ import {
   CAMPAIGN_TIERS,
   CAMPAIGN_TRIGGERS,
   CTA_ACTIONS,
+  CONNECTION_FILTERS,
   DEFAULT_CAPS,
   DEFAULT_RIVE,
   DEFAULT_TARGETING,
@@ -39,6 +40,7 @@ import {
   sanitizeRiveTickers,
 } from '@/lib/campaigns/sanitizeCanvas';
 import { blocksGoingLive, reviewCampaign } from '@/lib/campaigns/review';
+import { bundleCatalog } from '@/lib/campaigns/bundleCatalog';
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 
@@ -100,6 +102,9 @@ function sanitize(body: Record<string, unknown>) {
       reward: sanitizeReward(cta.reward),
     },
     offer: {
+      customArtwork: offer.customArtwork === true,
+      layout: offer.layout === 'single' || offer.layout === 'choice' ? offer.layout as 'single' | 'choice' : undefined,
+      recommended: [0, 1].includes(Number(offer.recommended)) ? Number(offer.recommended) : -1,
       packId: str(offer.packId, 40),
       productId: str(offer.productId, 120),
       bonusLabel: str(offer.bonusLabel, 40),
@@ -144,10 +149,12 @@ function sanitize(body: Record<string, unknown>) {
           minDays: num(rule.minDays),
           minMinutes: num(rule.minMinutes),
           minStreak: num(rule.minStreak),
+          minSpares: num(rule.minSpares),
         },
       ];
     }),
     targeting: {
+      missingConnection: oneOf(targeting.missingConnection, CONNECTION_FILTERS, 'any'),
       payer: oneOf(targeting.payer, PAYER_TARGETS, DEFAULT_TARGETING.payer),
       plus: oneOf(targeting.plus, PLUS_TARGETS, DEFAULT_TARGETING.plus),
       platform: oneOf(targeting.platform, PLATFORM_TARGETS, DEFAULT_TARGETING.platform),
@@ -158,6 +165,10 @@ function sanitize(body: Record<string, unknown>) {
       rollout: Math.min(100, Math.max(0, num(targeting.rollout) ?? DEFAULT_TARGETING.rollout)),
     },
     caps: {
+      sessionMax: Math.max(0, Math.floor(num(caps.sessionMax) ?? 1)),
+      deviceGapHours: Math.max(0, num(caps.deviceGapHours) ?? 4),
+      repeatAfterDays: Math.max(0, Math.floor(num(caps.repeatAfterDays) ?? 0)),
+      nativeReview: caps.nativeReview === true,
       perUser: Math.max(0, num(caps.perUser) ?? DEFAULT_CAPS.perUser),
       perDay: Math.max(0, num(caps.perDay) ?? DEFAULT_CAPS.perDay),
       cooldownHours: Math.max(0, num(caps.cooldownHours) ?? DEFAULT_CAPS.cooldownHours),
@@ -178,11 +189,16 @@ function sanitize(body: Record<string, unknown>) {
  * but a popup that can't render or a button that does nothing must not be
  * publishable, because nothing downstream will catch it.
  */
-function liveBlockers(
+async function liveBlockers(
   clean: ReturnType<typeof sanitize>,
   existing: { imageFile?: unknown } | null,
-): string[] {
+): Promise<string[]> {
   if (clean.status !== 'live') return [];
+  if (clean.offer.layout) {
+    const refs = clean.canvas.elements.filter((e) => e.action === 'buy_product').map((e) => e.productId || '');
+    const bundles = await bundleCatalog(refs);
+    if (refs.some((ref) => !bundles[ref])) return ['Each bundle needs flies and one available cosmetic item. Check the products in Design.'];
+  }
   const notes = reviewCampaign({
     name: clean.name,
     template: clean.template,
@@ -342,7 +358,7 @@ export async function POST(req: NextRequest) {
     const clean = sanitize(body);
     if (!clean.name) return json({ error: 'Name is required' }, 400);
 
-    const blockers = liveBlockers(clean, null);
+    const blockers = await liveBlockers(clean, null);
     if (blockers.length) {
       return json({ error: `Can't go live yet: ${blockers[0]}`, blockers }, 400);
     }
@@ -370,7 +386,7 @@ export async function PUT(req: NextRequest) {
     const existing = await CampaignModel.findOne({ id }).select('imageFile').lean();
     if (!existing) return json({ error: 'Campaign not found' }, 404);
 
-    const blockers = liveBlockers(clean, existing);
+    const blockers = await liveBlockers(clean, existing);
     if (blockers.length) {
       return json(
         { error: `Can't go live yet: ${blockers[0]}`, blockers },

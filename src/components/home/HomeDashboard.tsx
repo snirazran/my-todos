@@ -74,6 +74,7 @@ import { randomUUID } from '@/lib/uuid';
 import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
+import { TodayProgress } from './TodayProgress';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -98,7 +99,7 @@ import {
 } from '@/components/home/WeekPeek';
 import { DayDragProvider } from '@/components/home/DayDrag';
 import { HomeBulkProvider, SelectTasksButton } from '@/components/home/HomeBulk';
-import { addDays, todayYmd } from '@/components/board/helpers';
+import { todayYmd } from '@/components/board/helpers';
 import { TryOnPill } from '@/components/ui/TryOnPill';
 import { markFreshTasks } from '@/lib/taskEntrance';
 import { frogReact, pickEmote } from '@/lib/frogEmotes';
@@ -245,8 +246,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const [quickDate, setQuickDate] = useState<string | null>(null);
   const [newSectionRequest, setNewSectionRequest] = useState(0);
 
-  // Ref for scrolling to task list
-  const taskListRef = useRef<HTMLDivElement>(null);
   // State for task glow effect
   const [isTaskGlow, setIsTaskGlow] = useState(false);
 
@@ -575,7 +574,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   // Note: We don't rely purely on 'rate' anymore for triggering, but we keep it for the progress bar
   const rate = data.length > 0 ? (doneCount / data.length) * 100 : 0;
 
-  const openTaskCount = data.filter((t) => !t.completed).length;
+  const openTaskCount = data.length - doneCount;
   const dayCleared = data.length > 0 && openTaskCount === 0;
   const giftDone = doneCount;
   const giftTotal = data.length;
@@ -589,6 +588,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     isPremium?: boolean;
     claimableCount?: number;
     activeCount?: number;
+    frogName?: string | null;
+    activeSeason?: import('@/lib/quests/seasons').QuestSeasonView | null;
+    graceSeason?: import('@/lib/quests/seasons').QuestSeasonView | null;
     claimables?: import('@/lib/questClaims').Claimable[];
     trackables?: import('@/lib/questClaims').Trackable[];
     claimablesRewardCatalog?: Record<
@@ -803,75 +805,95 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const renderListHeader = (inList: boolean) => (
     <>
       {showListHeader && (
-        <div
-          className={cn(
-            'mb-2 flex min-h-9 items-center justify-between gap-2',
-            inList ? 'pl-4 pr-1' : 'pl-5 pr-2',
-          )}
-        >
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h2 className="text-[19px] font-black tracking-tight text-foreground">
-              Today
-            </h2>
-            <span className="text-[13px] font-bold tabular-nums text-muted-foreground">
-              {dayCleared ? 'All done' : `${openTaskCount} left`}
-            </span>
-          </div>
+        <div className={cn('mb-3', inList ? 'px-4' : 'px-3')}>
+          <div className="flex min-h-9 items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+              <h2 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+                Today
+              </h2>
+              {user && (
+                <span className="text-[13px] font-medium text-foreground/65">
+                  {format(new Date(), 'MMM d')}
+                </span>
+              )}
+            </div>
 
-          <div
-            className={cn(
-              'flex shrink-0 items-center',
-              inList ? 'gap-0.5' : 'gap-1',
-            )}
-          >
-            {webLayout && inList && (
+            <div
+              className={cn(
+                '-mr-2 flex shrink-0 items-center',
+                inList ? 'gap-0.5' : 'gap-1 narrow:gap-0',
+              )}
+            >
+              {webLayout && inList && (
+                <button
+                  type="button"
+                  data-hint="focus-timer"
+                  onClick={() => {
+                    hapticSelect();
+                    openFocusLauncher();
+                  }}
+                  aria-label="Start a focus session"
+                  title="Focus timer"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all active:scale-90 [@media(hover:hover)]:hover:bg-muted"
+                >
+                  <Icon name="clock" className="h-6 w-6" />
+                </button>
+              )}
+              {user && (
+                <SelectTasksButton
+                  size={inList ? 'md' : 'lg'}
+                  disabled={openTaskCount === 0}
+                />
+              )}
               <button
-                type="button"
-                data-hint="focus-timer"
-                onClick={() => {
-                  hapticSelect();
-                  openFocusLauncher();
-                }}
-                aria-label="Start a focus session"
-                title="Focus timer"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all active:scale-90 [@media(hover:hover)]:hover:bg-muted"
-              >
-                <Icon name="clock" className="h-6 w-6" />
-              </button>
-            )}
-            {user && (
-              <SelectTasksButton
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      router.push('/login');
+                      return;
+                    }
+                    setNewSectionRequest((n) => n + 1);
+                  }}
+                  disabled={showQuickAdd}
+                  aria-label="Sections"
+                  title="Sections"
+                  className={cn(
+                    'flex shrink-0 items-center justify-center text-muted-foreground transition-all active:scale-90 disabled:pointer-events-none disabled:opacity-40 [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground',
+                    inList ? 'h-9 w-9 rounded-xl' : 'h-11 w-11 rounded-2xl',
+                  )}
+                >
+                  <Layers size={inList ? 19 : 20} strokeWidth={2.5} />
+                </button>
+              <FilterTriggerButton
+                compact
                 size={inList ? 'md' : 'lg'}
-                disabled={openTaskCount === 0}
+                onClick={() => setFilterSheetOpen(true)}
+                activeCount={lensFilterCount}
+                open={filterSheetOpen}
               />
-            )}
-            <button
-                type="button"
-                onClick={() => {
-                  if (!user) {
-                    router.push('/login');
-                    return;
-                  }
-                  setNewSectionRequest((n) => n + 1);
-                }}
-                disabled={showQuickAdd}
-                aria-label="Sections"
-                title="Sections"
-                className={cn(
-                  'flex shrink-0 items-center justify-center text-muted-foreground transition-all active:scale-90 disabled:pointer-events-none disabled:opacity-40 [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground',
-                  inList ? 'h-9 w-9 rounded-xl' : 'h-11 w-11 rounded-2xl',
-                )}
-              >
-                <Layers size={inList ? 19 : 20} strokeWidth={2.5} />
-              </button>
-            <FilterTriggerButton
-              compact
-              size={inList ? 'md' : 'lg'}
-              onClick={() => setFilterSheetOpen(true)}
-              activeCount={lensFilterCount}
-              open={filterSheetOpen}
-            />
+            </div>
           </div>
+          {data.length > 0 && (
+            <div className="flex items-center gap-3">
+              <div
+                role="progressbar"
+                aria-label="Today's tasks completed"
+                aria-valuemin={0}
+                aria-valuenow={doneCount}
+                aria-valuemax={data.length}
+                aria-valuetext={`${doneCount} of ${data.length} done`}
+                className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"
+              >
+                <div
+                  className="h-full origin-left rounded-full bg-primary motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+                  style={{ transform: `scaleX(${rate / 100})` }}
+                />
+              </div>
+              <span className="text-[13px] font-bold tabular-nums text-primary">
+                {dayCleared ? 'All done' : `${openTaskCount} left`}
+              </span>
+            </div>
+          )}
         </div>
       )}
     </>
@@ -996,19 +1018,15 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   'rounded-t-[32px] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]',
               )}
             />
-            <div className="flex w-full flex-col gap-2 md:gap-5">
+            <div className="flex w-full flex-col">
               <GuestAccountBanner />
               <HomeWeekStrip
                 enabled={!!user}
                 selected={peekDate ?? todayYmd()}
                 onSelect={(d) => setPeekDate(d === todayYmd() ? null : d)}
-                todayOpenCount={openTaskCount}
                 className="mt-2 px-1 md:mt-0 md:px-4"
               />
-              <div
-                className="min-h-[360px] pb-16 md:pb-4"
-                ref={taskListRef}
-              >
+              <div>
                 {renderGuestPrompt()}
                 <QuickFilterSheet
                   open={filterSheetOpen}
@@ -1064,6 +1082,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 {/* The visible Fly Catch card was replaced by the frog swipe gesture. */}
                 <TaskList
                   tasks={data}
+                  recap={user && lensFilterCount === 0 && data.length > 0 ? (
+                    <TodayProgress quests={questsData} cleared={dayCleared && !completedShown} />
+                  ) : null}
                   header={
                     <div className="hidden md:block">
                       {renderListHeader(true)}
@@ -1142,7 +1163,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   onReorder={(reordered) => {
                     reorderTasks(reordered);
                   }}
-                  onPlanTomorrow={() => setPeekDate(addDays(todayYmd(), 1))}
                   onManualSort={() => {
                     setFilters({ ...filters, sort: 'manual' });
                     showNotification('Sorted manually now');
@@ -1240,8 +1260,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 />
                 </>
                   }
-                />
-                <BuddyNudgeCard />
+                >
+                  <BuddyNudgeCard />
+                </DaySlider>
               </div>
             </div>
           </div>

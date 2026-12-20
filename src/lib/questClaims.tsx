@@ -5,6 +5,7 @@ import { hapticSuccess, hapticTick } from '@/lib/haptics';
 import { hasRewardQuantityBadge } from '@/lib/quests/rewardQuantity';
 import dynamic from 'next/dynamic';
 import { mutate } from 'swr';
+import { countClaimableRewards, type Claimable } from './quests/claimables';
 import { Lightbulb, Play } from 'lucide-react';
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 
@@ -29,29 +30,14 @@ export type ObjectiveTagChip = {
   color: string;
 };
 
-export type Claimable = {
-  id: string;
-  questId?: string;
-  objectiveId?: string;
-  kind: 'objective' | 'season' | 'sweep';
-  placement?: 'daily';
-  categoryName?: string;
-  objectiveLabel?: string;
-  tags?: ObjectiveTagChip[];
-  seasonId?: string;
-  seasonName?: string;
-  tier?: number;
-  tierCount?: number;
-  sweepTier?: 'standard' | 'golden';
-  sweepMega?: boolean;
-  sweepPendingRolls?: number;
-  reward?: any;
-  rewards?: any[];
-};
+export type { Claimable };
+
+export const OPEN_SEASON_KEY = 'quests:openSeason';
 
 export type Trackable = {
   id: string;
   questId?: string;
+  prompt?: import('@/components/quests/FrogPromptSheet').FrogPromptBlock;
   placement: 'daily';
   categoryId?: string;
   categoryName?: string;
@@ -91,10 +77,32 @@ function currentTimezone(): string {
     : 'UTC';
 }
 
+function homeQuestsKey() {
+  return `/api/quests?view=home&timezone=${encodeURIComponent(currentTimezone())}`;
+}
+
+// Clear a confirmed claim in Home and the navigation badge even if the
+// subsequent refresh is slow or offline. The refresh supplies the next roll.
+export function removeClaimedReward(id: string) {
+  return mutate(homeQuestsKey(), (data: HomeData | undefined) => {
+    if (!data?.claimables) return data;
+    const claimables = data.claimables.filter((item) => item.id !== id);
+    return { ...data, claimables, claimableCount: countClaimableRewards(claimables) };
+  }, { revalidate: false });
+}
+
+export function removeAnsweredQuestion(questId: string, objectiveId: string) {
+  return mutate(homeQuestsKey(), (data: HomeData | undefined) => {
+    if (!data?.trackables) return data;
+    const trackables = data.trackables.filter((task) =>
+      task.questId !== questId || task.prompt?.id !== objectiveId,
+    );
+    return { ...data, trackables };
+  }, { revalidate: false });
+}
+
 async function fetchHome(): Promise<HomeData | null> {
-  const key = `/api/quests?view=home&timezone=${encodeURIComponent(
-    currentTimezone(),
-  )}`;
+  const key = homeQuestsKey();
   try {
     const res = await fetch(key);
     if (!res.ok) return null;

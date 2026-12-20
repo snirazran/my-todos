@@ -270,6 +270,7 @@ export type LeapStageProps = {
   actions: ReactNode;
   prize?: ReactNode;
   greenBackground?: boolean;
+  showImmediately?: boolean;
 };
 
 export function LeapStageBody({
@@ -285,6 +286,7 @@ export function LeapStageBody({
   actions,
   prize,
   greenBackground = false,
+  showImmediately = false,
   active,
   quiet = false,
   wide = false,
@@ -313,11 +315,11 @@ export function LeapStageBody({
     setFocus(from);
     setLanded(false);
     setCrouch(false);
-    const crouchTimer = moves ? window.setTimeout(() => setCrouch(true), 420) : 0;
+    const crouchTimer = moves && !reduceMotion ? window.setTimeout(() => setCrouch(true), 420) : 0;
     const moveTimer = window.setTimeout(() => {
       setCrouch(false);
       setFocus(to);
-    }, moves ? 700 : 0);
+    }, moves && !reduceMotion ? 700 : 0);
     const landTimer = window.setTimeout(
       () => {
         setLanded(true);
@@ -330,7 +332,7 @@ export function LeapStageBody({
           void confetti({ ...burst, angle: 115, origin: { x: 0.95, y: 1.02 } });
         }
       },
-      moves ? 1250 : 650,
+      reduceMotion ? 0 : moves ? 1250 : 650,
     );
     return () => {
       window.clearTimeout(crouchTimer);
@@ -340,7 +342,7 @@ export function LeapStageBody({
   }, [active, from, to, moves, celebrate, quiet, reduceMotion]);
 
   const reveal = (delay: number) =>
-    reduceMotion
+    reduceMotion || showImmediately
       ? { initial: false as const, animate: { opacity: 1, y: 0 } }
       : {
           initial: { opacity: 0, y: 12 },
@@ -354,7 +356,11 @@ export function LeapStageBody({
         'leap-scene relative shrink-0 overflow-hidden',
         wide
           ? cn('h-[460px] rounded-[40px]', !greenBackground && 'shadow-[0_18px_40px_-22px_rgba(8,40,50,0.7)]')
-          : greenBackground ? 'h-[calc(env(safe-area-inset-top)+clamp(15rem,31dvh,17rem))] short-screen:h-[calc(env(safe-area-inset-top)+13rem)]' : 'h-[calc(env(safe-area-inset-top)+clamp(11rem,26dvh,13.5rem))] short-screen:h-[calc(env(safe-area-inset-top)+10rem)]',
+          : greenBackground
+            ? 'h-[calc(env(safe-area-inset-top)+clamp(15rem,31dvh,17rem))] short-screen:h-[calc(env(safe-area-inset-top)+13rem)]'
+            : showImmediately
+              ? 'h-[calc(env(safe-area-inset-top)+10rem)] short-screen:h-[calc(env(safe-area-inset-top)+8.5rem)]'
+              : 'h-[calc(env(safe-area-inset-top)+clamp(11rem,26dvh,13.5rem))] short-screen:h-[calc(env(safe-area-inset-top)+10rem)]',
       )}
     >
       {!fullPond && <LeapPondArt shade="bottom" />}
@@ -488,7 +494,7 @@ export function LeapStageBody({
         <>
           <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-2">
             {scene}
-            <div className={cn('relative z-10 flex-1 px-6 short-screen:pt-5', greenBackground ? 'pt-1' : 'pt-5')}>
+            <div className={cn('relative z-10 flex-1 px-6', showImmediately ? 'pt-2' : greenBackground ? 'pt-1 short-screen:pt-5' : 'pt-5')}>
               <div className="mx-auto flex w-full max-w-sm flex-col items-center">
                 {greenBackground && <div aria-hidden className="mb-5 h-px w-16 rounded-full bg-white/40" />}
                 {heading}

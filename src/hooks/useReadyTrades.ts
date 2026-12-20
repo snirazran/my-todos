@@ -29,21 +29,21 @@ type SummaryShape = {
  * having one source stops the tab, the nav and the wardrobe popup from quoting
  * three different numbers for the same wardrobe.
  */
-export function useTradeReadiness(enabled: boolean = true): TradeReadiness {
+export function useTradeReadiness(enabled: boolean = true, skinsOnly = false): TradeReadiness {
   const { data } = useSWR<SummaryShape>(
     enabled ? INVENTORY_SUMMARY_KEY : null,
     bootstrapFetcher,
     { revalidateOnFocus: false },
   );
   const roomConcept = useRoomConcept();
-  const backgroundsHidden = BACKGROUNDS_RETIRED || roomConcept;
+  const backgroundsHidden = skinsOnly || BACKGROUNDS_RETIRED || roomConcept;
   const { data: backgrounds } = useSWR<BackgroundsApiData>(
     enabled && !backgroundsHidden ? BACKGROUNDS_KEY : null,
     bootstrapFetcher,
     { revalidateOnFocus: false },
   );
   const modifiers = useTradeConfig(enabled);
-  const room = useRoomCounts(enabled && roomConcept);
+  const room = useRoomCounts(enabled && roomConcept && !skinsOnly);
 
   const clothes = useMemo(
     () =>
@@ -68,7 +68,7 @@ export function useTradeReadiness(enabled: boolean = true): TradeReadiness {
   );
 
   return useMemo(() => {
-    if (!room || room.guest) return clothes;
+    if (skinsOnly || !room || room.guest) return clothes;
     const furniture = countReadyTrades({
       candidates: tradeCandidates({
         inventory: {},
@@ -93,7 +93,7 @@ export function useTradeReadiness(enabled: boolean = true): TradeReadiness {
       byRarity,
       sparesByRarity,
     };
-  }, [clothes, room, modifiers]);
+  }, [clothes, room, modifiers, skinsOnly]);
 }
 
 /** Just the number, for the badges that only render a count. */

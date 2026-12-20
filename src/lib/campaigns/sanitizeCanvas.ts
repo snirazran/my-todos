@@ -133,6 +133,9 @@ export function sanitizeCanvas(raw: Record<string, unknown>): CampaignCanvas {
 
   return {
     aspect: clamp(num(raw.aspect), 0.3, 3, 0.75),
+    fill: color(raw.fill),
+    corner: raw.corner == null ? undefined : clamp(num(raw.corner), 0, 50, 0),
+    imageFit: oneOf(raw.imageFit, ['contain', 'cover', 'fill', 'hidden'] as const, 'contain'),
     maxWidth: clamp(num(raw.maxWidth), 240, 720, 380),
     elements: elements.slice(0, 40).flatMap((entry, index): CampaignElement[] => {
       const item = (entry ?? {}) as Record<string, unknown>;
@@ -162,6 +165,7 @@ export function sanitizeCanvas(raw: Record<string, unknown>): CampaignCanvas {
           text: str(item.text, 200),
           fontSize: clamp(num(item.fontSize), 0.5, 40, 6),
           fontWeight: clamp(num(item.fontWeight), 100, 900, 900),
+          fontFamily: oneOf(item.fontFamily, ['brand', 'system-ui', 'Georgia', 'monospace', 'Arial'] as const, 'brand'),
           color: color(item.color) || '#ffffff',
           align: oneOf<TextAlignment>(item.align, TEXT_ALIGNMENTS, 'center'),
           lineHeight: clamp(num(item.lineHeight), 0.7, 3, 1.15),

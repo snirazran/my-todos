@@ -49,14 +49,12 @@ const MOUTH_CLOSE_LEAD_MS = 30;
 const BITS_COLORS = ['#fb7185', '#86efac', '#fde68a', '#7dd3fc'];
 const GOLDEN_CHANCE = 0.05;
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ROOT_SHADE_LEN = 4.6;
-const ROOT_SHADE_ACROSS = TONGUE_WIDTH * 1.5;
+const ROOT_SHADE_LEN = 2.8;
+const ROOT_SHADE_ACROSS = TONGUE_WIDTH;
 const ROOT_SHADE_STOPS: [number, number][] = [
-  [0, 1],
-  [0.32, 1],
-  [0.5, 0.75],
-  [0.68, 0.45],
-  [0.84, 0.18],
+  [0, 0.42],
+  [0.35, 0.22],
+  [0.7, 0.06],
   [1, 0],
 ];
 let rootShadeSeq = 0;
@@ -536,9 +534,6 @@ export function useFrogTongue({
       }
       rootNode = document.createElementNS(SVG_NS, 'path');
       rootNode.setAttribute('fill', `url(#${rootId})`);
-      rootNode.setAttribute('stroke', `url(#${rootId})`);
-      rootNode.setAttribute('stroke-width', `${TONGUE_EDGE_WIDTH + 0.5}`);
-      rootNode.setAttribute('stroke-linejoin', 'round');
       glossNode.parentNode?.insertBefore(rootGrad, glossNode.nextSibling);
       rootGrad.parentNode?.insertBefore(rootNode, rootGrad.nextSibling);
     }

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { X } from 'lucide-react';
 import Frog, { type WardrobeSlot } from '@/components/ui/frog';
@@ -36,13 +36,13 @@ function TrainSeat({
   wide: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const [height, setHeight] = useState(0);
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [trainShown, setTrainShown] = useState(false);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const update = () => setHeight(frame.clientHeight);
+    const update = () => setSize({ width: frame.clientWidth, height: frame.clientHeight });
     update();
     const observer = new ResizeObserver(update);
     observer.observe(frame);
@@ -52,6 +52,9 @@ function TrainSeat({
   const scale = height / (CROP_BOTTOM - CROP_TOP);
   const top = -CROP_TOP * scale;
   const frog = roomFrogBox(scale, top, TRAIN_FROG_ART_BOTTOM);
+  const bubbleOffset = Math.round(frog.frogWidth * 0.3);
+  // Leave space for the 152px bubble, its tail and the edge of the window.
+  const sideBubble = width / 2 - bubbleOffset >= 176;
 
   return (
     <div ref={frameRef} className="absolute inset-0 overflow-hidden bg-[#fbe3c8]">
@@ -90,12 +93,12 @@ function TrainSeat({
             <div
               className="pointer-events-none absolute"
               style={{
-                left: `calc(50% + ${Math.round(frog.frogWidth * 0.3)}px)`,
-                top: frog.frogArtTop + Math.round(frog.frogHeight * 0.1),
+                left: sideBubble ? `calc(50% + ${bubbleOffset}px)` : '50%',
+                top: frog.frogArtTop + Math.round(frog.frogHeight * (sideBubble ? 0.1 : -0.12)),
               }}
             >
               <FrogSpeechBubble
-                side
+                side={sideBubble}
                 rate={0}
                 done={0}
                 total={0}
@@ -122,7 +125,6 @@ function Ticket({
   frogName: string | null;
   landed: boolean;
 }) {
-  const reduceMotion = useReducedMotion();
   const boostMinutes = Math.round(ADVENTURE_TASK_BOOST_MS / 60_000);
 
   return (
@@ -143,12 +145,7 @@ function Ticket({
         <span className="absolute inset-y-4 left-[-1px] border-l-2 border-dashed border-foreground/[0.12]" />
       </div>
 
-      <motion.div
-        initial={reduceMotion ? false : { scale: 0.6, rotate: -14, opacity: 0 }}
-        animate={landed ? { scale: 1, rotate: 0, opacity: 1 } : undefined}
-        transition={{ type: 'spring', stiffness: 380, damping: 15, delay: 0.32 }}
-        className="flex w-[104px] shrink-0 flex-col items-center justify-center pb-3 pt-2"
-      >
+      <div className="flex w-[104px] shrink-0 flex-col items-center justify-center pb-3 pt-2">
         <span className="grid h-11 w-11 place-items-center">
           <Fly size={42} y={-2} paused={!landed} />
         </span>
@@ -158,7 +155,7 @@ function Ticket({
         <span className="mt-1 text-[12px] font-bold text-amber-600 dark:text-amber-300">
           {reward === 1 ? 'fly' : 'flies'}
         </span>
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -168,15 +165,18 @@ export function AdventureDepartPopup({
   reward,
   tripLeftMs,
   indices,
+  onEntered,
   onGo,
 }: {
   frogName: string | null;
   reward: number;
   tripLeftMs: number;
   indices?: Partial<Record<WardrobeSlot, number>>;
+  onEntered: () => void;
   onGo: () => void;
 }) {
   const wide = useWideStage();
+  const isPresent = useIsPresent();
   const reduceMotion = useReducedMotion();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const { entered, markEntered } = useEntrance(true);
@@ -193,10 +193,9 @@ export function AdventureDepartPopup({
   }, [land]);
 
   useEffect(() => {
-    if (!landed) return;
+    if (!isPresent || !landed) return;
     hapticCelebrate();
     playCelebrate();
-    buttonRef.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     if (reduceMotion) return;
     void confetti({
       particleCount: 90,
@@ -207,9 +206,11 @@ export function AdventureDepartPopup({
       colors: ['#fbbf24', '#38bdf8', '#93df6e', '#4f9a45', '#ffffff'],
       disableForReducedMotion: true,
     });
-  }, [landed, reduceMotion, wide]);
+  }, [isPresent, landed, reduceMotion, wide]);
 
   useEffect(() => {
+    if (!isPresent) return;
+    buttonRef.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
@@ -221,20 +222,11 @@ export function AdventureDepartPopup({
       document.body.style.overflow = '';
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [isPresent]);
 
   if (typeof document === 'undefined') return null;
 
   const who = frogName ?? 'Your frog';
-
-  const reveal = (delay: number) =>
-    reduceMotion
-      ? { initial: false as const, animate: { opacity: 1, y: 0 } }
-      : {
-          initial: { opacity: 0, y: 14 },
-          animate: landed ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 },
-          transition: { delay, type: 'spring' as const, stiffness: 260, damping: 24 },
-        };
 
   const scene = (
     <div
@@ -252,8 +244,7 @@ export function AdventureDepartPopup({
   );
 
   const heading = (
-    <motion.h2
-      {...reveal(0)}
+    <h2
       id="adventure-depart-title"
       className={cn(
         'text-balance font-black tracking-tight text-foreground',
@@ -261,26 +252,24 @@ export function AdventureDepartPopup({
       )}
     >
       {who} is off on an adventure!
-    </motion.h2>
+    </h2>
   );
 
   const ticket = (
-    <motion.div {...reveal(0.1)} className={wide ? 'mt-7' : 'mt-5'}>
+    <div className={wide ? 'mt-7' : 'mt-5'}>
       <Ticket tripLeftMs={tripLeftMs} reward={reward} frogName={frogName} landed={landed} />
-    </motion.div>
+    </div>
   );
 
   const action = (
-    <motion.div {...reveal(0.22)}>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={onGo}
-        className="flex w-full items-center justify-center rounded-2xl bg-[#447d3f] py-3.5 text-base font-black tracking-tight text-white shadow-[0_4px_0_#2c511a] transition-[transform,box-shadow] duration-150 ease-out active:translate-y-0.5 active:shadow-[0_2px_0_#2c511a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#447d3f] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
-        Let&apos;s go
-      </button>
-    </motion.div>
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={onGo}
+      className="flex w-full items-center justify-center rounded-2xl bg-[#447d3f] py-3.5 text-base font-black tracking-tight text-white shadow-[0_4px_0_#2c511a] transition-[transform,box-shadow] duration-150 ease-out active:translate-y-0.5 active:shadow-[0_2px_0_#2c511a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#447d3f] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      Back to tasks
+    </button>
   );
 
   return createPortal(
@@ -291,8 +280,13 @@ export function AdventureDepartPopup({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.2, ease: 'easeOut' } }}
-      transition={{ duration: 0.28, ease: EASE_OUT }}
-      onAnimationComplete={markEntered}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
+      onAnimationComplete={() => {
+        if (!isPresent || entered) return;
+        markEntered();
+        // Prepare the home carriage only once the ticket fully covers the room.
+        onEntered();
+      }}
       className="fixed inset-0 z-[10002] flex select-none flex-col overflow-hidden bg-background"
     >
       {wide ? (

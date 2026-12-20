@@ -1,12 +1,10 @@
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
   Check,
-  CheckCircle2,
   ChevronDown,
   Circle,
   EllipsisVertical,
   CalendarCheck,
-  CalendarClock,
   Filter,
   Plus,
   ListChecks,
@@ -263,7 +261,9 @@ const SWIPE_SNAP_THRESHOLD = 32;
 const SWIPE_COMMIT_X = SWIPE_ACTION_WIDTH + 40;
 const SWIPE_SPRING = { type: 'spring' as const, stiffness: 900, damping: 80, mass: 1 };
 const SWIPE_MAX_RELEASE_VELOCITY = 1500;
-const TASK_CARD_GAP = 'pb-3';
+const TASK_CARD_GAP = 'pb-2.5';
+const TASK_PADDING = 'py-3 pl-4 pr-3 narrow:pl-3 narrow:pr-2.5 md:py-3.5';
+const TASK_TITLE = 'line-clamp-2 min-w-0 break-words text-[16px] font-semibold leading-snug md:text-[17px]';
 
 type TodayGroupGrab = (task: Task, x: number, y: number, el: HTMLElement) => void;
 const TodayGroupGrabContext = React.createContext<TodayGroupGrab | null>(null);
@@ -302,10 +302,10 @@ function TaskDragPreview({
     <div
       data-drag-lift
       data-tilt
-      className={`relative flex h-full w-full items-center gap-3 overflow-hidden py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3 ${TASK_CARD_SURFACE}`}
+      className={`relative flex h-full w-full items-center gap-3 overflow-hidden ${TASK_PADDING} ${TASK_CARD_SURFACE}`}
     >
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-foreground md:text-[17.5px]">
+        <span className={`${TASK_TITLE} text-foreground`}>
           {task.text}
         </span>
         <TaskMetaLine
@@ -451,6 +451,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
       onToggleSteps,
       paused = false,
       hintPeekPrimary = false,
+      isGuest = false,
       isDesktop = false,
       isNextTimed = false,
       showFocusNudge = false,
@@ -488,7 +489,9 @@ const TaskRowBody = React.memo(function TaskRowBody(
       />
     );
 
-    /* Swipe Logic */
+    // Signed-in users page through days across the entire list. Task actions
+    // live in the detail sheet. Guests have no date pager, so keep their trays.
+    const cardSwipe = isGuest && !isDesktop && !isDone;
     const [openSide, setOpenSide] = useState<'timer' | 'secondary' | null>(null);
     const isOpen = openSide !== null;
     const [isSwiping, setIsSwiping] = useState(false);
@@ -553,13 +556,13 @@ const TaskRowBody = React.memo(function TaskRowBody(
     const [rowWidth, setRowWidth] = useState(360);
     useEffect(() => {
       const el = containerRef.current;
-      if (!el) return;
+      if (!el || !cardSwipe) return;
       const measure = () => setRowWidth(el.offsetWidth || 360);
       measure();
       const ro = new ResizeObserver(measure);
       ro.observe(el);
       return () => ro.disconnect();
-    }, []);
+    }, [cardSwipe]);
     const commitX = Math.max(SWIPE_COMMIT_X, Math.round(rowWidth * 0.5));
     const commitXRef = React.useRef(commitX);
     commitXRef.current = commitX;
@@ -598,19 +601,19 @@ const TaskRowBody = React.memo(function TaskRowBody(
     // touchmove preventDefault makes it deterministic.
     useEffect(() => {
       const el = containerRef.current;
-      if (!el) return;
+      if (!el || !cardSwipe) return;
       const onTouchMove = (e: TouchEvent) => {
         if (lockedAxisRef.current === 'x') e.preventDefault();
       };
       el.addEventListener('touchmove', onTouchMove, { passive: false });
       return () => el.removeEventListener('touchmove', onTouchMove);
-    }, []);
+    }, [cardSwipe]);
 
     useEffect(() => {
       onSwipeOpenChange(isOpen);
     }, [isOpen, onSwipeOpenChange]);
     const showSwipeActions =
-      !isDesktop && !isDragging && !isSortDragging && !isExitingLater;
+      cardSwipe && !isDragging && !isSortDragging && !isExitingLater;
 
     const activeHint = useUIStore((s) => s.activeHint);
     const hintBeat = activeHint
@@ -620,7 +623,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
       ? `${activeHint.runId}:${activeHint.guideId}:${activeHint.beatIndex}`
       : null;
     const hintPeekTarget =
-      !isDone && hintBeat?.show === 'row-peek' && hintPeekPrimary;
+      cardSwipe && hintBeat?.show === 'row-peek' && hintPeekPrimary;
     const hintRowGlow = hintPeekTarget && hintBeat?.scope === 'tagged';
 
     // Demo nudge: slide the row right with the same motion value the real
@@ -710,6 +713,10 @@ const TaskRowBody = React.memo(function TaskRowBody(
     const secondaryActionOpacity = useTransform(x, [-25, 0], [1, 0]);
 
     useEffect(() => {
+      if (!cardSwipe) {
+        if (isOpen) snapSwipe(null);
+        return;
+      }
       const handleOtherSwipe = (e: Event) => {
         const detail = (e as CustomEvent).detail;
         if (detail.id !== task.id) {
@@ -759,7 +766,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
       return () => {
         window.removeEventListener('task-swipe-open', handleOtherSwipe);
       };
-    }, [task.id, isOpen, snapSwipe]);
+    }, [cardSwipe, task.id, isOpen, snapSwipe]);
 
     useEffect(() => {
       return () => {
@@ -988,9 +995,9 @@ const TaskRowBody = React.memo(function TaskRowBody(
 
           {/* Foreground Card (Swipeable) */}
           <motion.div
-            data-card-swipe={!isDesktop && !isDone ? '' : undefined}
-            drag={isDesktop || isDragging || swipeBlocked ? false : 'x'} // Disable swipe if sorting/dragging
-            dragListener={!isDragging && !isDone}
+            data-card-swipe={cardSwipe ? '' : undefined}
+            drag={cardSwipe && !isDragging && !swipeBlocked ? 'x' : false}
+            dragListener={cardSwipe && !isDragging}
             dragDirectionLock={true} // Lock direction to prevent accidental diagonal swipes
             onDirectionLock={(axis) => {
               lockedAxisRef.current = axis;
@@ -1039,7 +1046,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
                 : SWIPE_SPRING
             }
             className={`
-              relative flex w-full flex-col py-[15px] pl-3.5 pr-2.5 md:py-4 md:pl-4 md:pr-3
+              relative flex w-full flex-col ${TASK_PADDING}
               ${HOME_CARD_RADIUS}
               transition-[box-shadow,background-color] duration-200
               bg-[hsl(var(--card-raised))]
@@ -1072,7 +1079,10 @@ const TaskRowBody = React.memo(function TaskRowBody(
               />
             )}
 
-            <div className="relative z-10 flex w-full items-center gap-3">
+            {/* Let steps span the card while the fly stays beside the title. */}
+            <div className={`relative z-10 flex w-full gap-3 ${checklist.length
+              ? 'items-start [container-type:inline-size] [&_[data-step-list]]:w-[100cqi]'
+              : 'items-center'}`}>
             {/* Visual grab affordance. The full row remains the sortable
                 activator so vertical movement is measured correctly. */}
             <div
@@ -1082,24 +1092,20 @@ const TaskRowBody = React.memo(function TaskRowBody(
               <EllipsisVertical className="h-4 w-4" />
             </div>
 
-            {/* Content — clicking the row toggles completion */}
+            {/* The row opens details. Only the fly toggles completion. */}
             <div
-              className={`relative z-10 min-w-0 flex-1 self-center transition-opacity duration-200 ${isDone && !isDragging ? 'opacity-60' : 'opacity-100'}`}
+              className="relative z-10 min-w-0 flex-1 self-center"
             >
                 <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  <motion.span
-                    className={`line-clamp-2 text-[17px] font-semibold leading-snug break-words line-through decoration-2 transition-[color,text-decoration-color] duration-300 md:text-[17.5px] ${
+                  <span
+                    className={`${TASK_TITLE} line-through decoration-2 transition-[color,text-decoration-color] duration-300 ${
                       isDone
-                        ? 'text-muted-foreground decoration-current'
+                        ? 'text-muted-foreground decoration-muted-foreground/60'
                         : 'text-foreground decoration-transparent'
                     }`}
-                    animate={{
-                      opacity: isDone ? 0.8 : 1,
-                    }}
-                    transition={{ duration: 0.2 }}
                   >
                     {task.text}
-                  </motion.span>
+                  </span>
                 </span>
                 {checklist.length > 0 ? (
                   <StepsStrip
@@ -1200,7 +1206,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
               role="button"
               tabIndex={0}
               data-completion-target
-              aria-label={isDone ? 'Mark not done' : 'Mark done'}
+              aria-label={`${isDone ? 'Mark not done' : 'Mark done'}: ${task.text}`}
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
@@ -1213,16 +1219,16 @@ const TaskRowBody = React.memo(function TaskRowBody(
                   hasActionTriggeredRef.current
                 )
                   return;
-                handleTaskToggle(task);
+                handleTaskToggle(task, !isDone);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleTaskToggle(task);
+                  e.currentTarget.click();
                 }
               }}
-              className={`relative z-10 flex-shrink-0 w-11 h-11 md:w-12 md:h-12 cursor-pointer transition-[opacity,transform] duration-200 active:scale-90 ${isDone && !isDragging ? 'opacity-60' : 'opacity-100'}`}
+              className="relative z-10 size-11 shrink-0 cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition-transform motion-safe:active:scale-95 md:size-12"
             >
               <AnimatePresence initial={false}>
                 {!isDone ? (
@@ -1237,22 +1243,11 @@ const TaskRowBody = React.memo(function TaskRowBody(
                     {bulletContent ? (
                       bulletContent
                     ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (
-                            isExitingLater ||
-                            isSwiping ||
-                            isDraggingRef.current ||
-                            hasActionTriggeredRef.current
-                          )
-                            return;
-                          handleTaskToggle(task, true);
-                        }}
+                      <span
                         className="flex items-center justify-center w-full h-full transition-colors text-muted-foreground/50 md:hover:text-primary"
                       >
                         <Circle className="w-9 h-9 md:w-10 md:h-10" />
-                      </button>
+                      </span>
                     )}
                   </motion.div>
                 ) : (
@@ -1268,17 +1263,11 @@ const TaskRowBody = React.memo(function TaskRowBody(
                       damping: 25,
                     }}
                   >
-                    <button
-                      className="flex items-center justify-center w-full h-full"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleTaskToggle(task, false);
-                      }}
-                    >
-                      <span className="grid h-full w-full place-items-center rounded-full bg-primary/[0.1] text-primary dark:bg-primary/[0.14]">
+                    <span className="flex size-full items-center justify-center">
+                      <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary dark:bg-primary/[0.14]">
                         <Check className="h-5 w-5 md:h-[22px] md:w-[22px]" strokeWidth={3.5} />
                       </span>
-                    </button>
+                    </span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -1617,21 +1606,17 @@ function CompletedTodayBar({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className={`mt-6 flex h-11 w-full items-center gap-[18px] pl-[18px] pr-3.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.985] md:pl-5 md:pr-4 ${HOME_CARD_RADIUS} ${
-        expanded
-          ? 'bg-foreground/[0.07] dark:bg-white/[0.08]'
-          : 'bg-foreground/[0.04] dark:bg-white/[0.05] [@media(hover:hover)]:hover:bg-foreground/[0.07]'
-      }`}
+      className="mt-2 flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-foreground/5 active:bg-foreground/5"
     >
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground dark:bg-white/[0.1]">
-        <Check className="h-4 w-4" strokeWidth={3.5} />
+      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+        <Check className="size-3.5" strokeWidth={3.5} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-muted-foreground md:text-[14.5px]">
-        <span className="tabular-nums">{count}</span>{' '}
-        {count === 1 ? 'goal' : 'goals'} completed today!
+      <span className="text-sm font-semibold text-foreground/75">
+        Completed <span className="ml-1 tabular-nums text-primary">{count}</span>
       </span>
+      <span aria-hidden className="mx-1 h-px flex-1 bg-foreground/10" />
       <ChevronDown
-        className={`h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform duration-200 ${
+        className={`h-4 w-4 shrink-0 text-foreground/60 motion-safe:transition-transform motion-safe:duration-200 ${
           expanded ? 'rotate-180' : ''
         }`}
         strokeWidth={3}
@@ -1640,94 +1625,74 @@ function CompletedTodayBar({
   );
 }
 
-const CLEARED_SPARKS = [0, 45, 90, 135, 180, 225, 270, 315];
-
 function DayClearedState({
   doneCount,
+  habitCount,
+  focusMinutes,
+  recap,
   hideActions,
-  onPlanTomorrow,
   onAddTask,
   onShowCompleted,
   addDisabled,
 }: {
   doneCount: number;
+  habitCount: number;
+  focusMinutes: number;
+  recap?: React.ReactNode;
   hideActions: boolean;
-  onPlanTomorrow?: () => void;
   onAddTask: () => void;
   onShowCompleted?: () => void;
   addDisabled: boolean;
 }) {
+  const oneOffs = doneCount - habitCount;
+  const summary = [
+    oneOffs > 0 && `${oneOffs} ${oneOffs === 1 ? 'task' : 'tasks'}`,
+    habitCount > 0 && `${habitCount} ${habitCount === 1 ? 'habit' : 'habits'}`,
+  ].filter(Boolean).join(' · ');
+
   return (
-    <div className="fly-caught-enter">
-      <div className="flex flex-col items-center px-5 pb-5 pt-7 text-center">
-        <span className="relative grid h-16 w-16 place-items-center">
-          <span
-            aria-hidden
-            className="absolute inset-0 rounded-full bg-primary/10 motion-safe:animate-[day-cleared-halo_2.8s_ease-in-out_3]"
-          />
-          {CLEARED_SPARKS.map((angle, i) => (
-            <span
-              key={angle}
-              aria-hidden
-              className="day-cleared-spark absolute left-1/2 top-1/2 h-1.5 w-1.5 rounded-full"
-              style={
-                {
-                  '--spark-angle': `${angle}deg`,
-                  animationDelay: `${120 + i * 18}ms`,
-                  backgroundColor: i % 2 ? '#f59e0b' : '#447d3f',
-                } as React.CSSProperties
-              }
-            />
-          ))}
-          <span className="day-cleared-seal relative grid h-12 w-12 place-items-center rounded-full bg-gradient-to-b from-[#68b85c] to-[#447d3f] text-white shadow-[0_8px_18px_-8px_rgba(79,145,73,0.8),inset_0_-2px_0_rgba(0,0,0,0.12)]">
-            <Check className="h-7 w-7" strokeWidth={3.5} />
-          </span>
+    <div>
+      <div className="flex items-center gap-3.5 bg-primary/10 px-5 py-5 narrow:gap-3 narrow:px-4 narrow:py-4">
+        <span aria-hidden className="day-cleared-check grid size-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[inset_0_-3px_0_rgba(0,0,0,0.12)] narrow:size-10">
+          <Check className="size-7 narrow:size-6" strokeWidth={3.5} />
         </span>
-        <p className="mt-3 text-[20px] font-black leading-tight tracking-tight text-foreground">
-          Day cleared!
-        </p>
-        <p className="mt-1 text-[13px] font-semibold text-muted-foreground">
-          {doneCount} {doneCount === 1 ? 'task' : 'tasks'} done today
-        </p>
-        {!hideActions && (
-          <div className="mt-5 flex w-full gap-2">
-            {onPlanTomorrow && (
+        <div className="min-w-0">
+          <h2 className="text-[24px] font-bold leading-tight tracking-tight text-foreground narrow:text-[22px]">
+            Day cleared!
+          </h2>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold leading-snug text-foreground/75 narrow:text-[13px]">
+            <span>{summary}{(!oneOffs || !habitCount) && ' done'}</span>
+            {focusMinutes > 0 && (
+              <span className="border-l border-foreground/20 pl-2">{focusMinutes} min focused</span>
+            )}
+          </p>
+        </div>
+      </div>
+      {recap}
+      {(onShowCompleted || !hideActions) && (
+        <div className="flex flex-wrap items-center justify-between border-t border-border/70 px-2 py-1">
+          {onShowCompleted && (
             <button
               type="button"
-              onClick={onPlanTomorrow}
-              className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-primary text-[14px] font-black text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] transition-transform active:scale-[0.97]"
+              onClick={onShowCompleted}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-[13px] font-semibold text-foreground/75 hover:bg-muted active:bg-muted narrow:px-1"
             >
-              <CalendarClock className="h-4 w-4" strokeWidth={2.75} />
-              Plan tomorrow
+              Show completed
+              <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={2.5} />
             </button>
-            )}
+          )}
+          {!hideActions && (
             <button
               type="button"
               onClick={onAddTask}
               disabled={addDisabled}
-              className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-muted text-[14px] font-black text-foreground transition-transform active:scale-[0.97] disabled:opacity-50"
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-[13px] font-bold text-primary hover:bg-primary/10 active:bg-primary/10 disabled:opacity-50 narrow:px-1"
             >
-              <Plus className="h-4 w-4" strokeWidth={3} />
+              <Plus aria-hidden className="h-4 w-4" strokeWidth={3} />
               Add task
             </button>
-          </div>
-        )}
-      </div>
-      {onShowCompleted && (
-        <button
-          type="button"
-          onClick={onShowCompleted}
-          className="flex w-full items-center justify-between border-t border-border/60 py-3 pl-4 pr-3.5 text-left transition-colors active:bg-muted/50 [@media(hover:hover)]:hover:bg-muted/40"
-        >
-          <span className="inline-flex items-center gap-2 text-[13px] font-bold text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-primary" />
-            {doneCount} done today
-          </span>
-          <span className="inline-flex items-center gap-0.5 text-[13px] font-black text-primary">
-            Show
-            <ChevronDown className="h-4 w-4" strokeWidth={2.75} />
-          </span>
-        </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1759,6 +1724,7 @@ function EmptyAddRow({
 
 export default function TaskList({
   tasks,
+  recap,
   toggle,
   showConfetti,
   renderBullet,
@@ -1770,7 +1736,6 @@ export default function TaskList({
   onDoLater,
   onReorder,
   onManualSort,
-  onPlanTomorrow,
   onToggleRepeat,
   onEditTask,
   onScheduleTask,
@@ -1802,6 +1767,7 @@ export default function TaskList({
   onReorderSections,
 }: {
   tasks: Task[];
+  recap?: React.ReactNode;
   toggle: (id: string, completed?: boolean, onComplete?: () => void) => void;
   showConfetti: boolean;
   renderBullet?: (task: Task, isVisuallyDone: boolean, paused: boolean) => React.ReactNode;
@@ -1818,7 +1784,6 @@ export default function TaskList({
   onDoLater?: (taskId: string) => Promise<void> | void;
   onReorder?: (tasks: Task[]) => void;
   onManualSort?: () => void;
-  onPlanTomorrow?: () => void;
   onToggleRepeat?: (taskId: string) => Promise<void> | void;
   onEditTask?: (
     taskId: string,
@@ -2161,7 +2126,7 @@ export default function TaskList({
 
   // On desktop this matches Planner's 5px mouse pickup. Touch and narrow
   // layouts require a deliberate hold so a regular tap never enters the
-  // reorder state, while horizontal task swipes remain available.
+  // reorder state, leaving immediate horizontal movement to day navigation.
   const mouseOptions = useMemo(
     () => ({
       activationConstraint: usesSwipeTrays
@@ -2171,7 +2136,7 @@ export default function TaskList({
     [usesSwipeTrays],
   );
   const touchOptions = useMemo(
-    () => ({ activationConstraint: { delay: 120, tolerance: 8 } }),
+    () => ({ activationConstraint: { delay: 260, tolerance: 8 } }),
     [],
   );
   // Space picks up / drops a row for keyboard sorting; Enter stays free so a
@@ -3124,7 +3089,7 @@ export default function TaskList({
         <div className="w-full" data-hint="task-list">
         {header}
         <div
-          className={`-mx-1.5 -mb-1 -mt-0.5 space-y-0 overflow-y-visible px-1.5 pb-1 pt-0.5 md:-mx-4 md:px-4 ${exitAction ? 'overflow-x-visible' : 'overflow-x-hidden'}`}
+          className={`-mx-1.5 -mb-1 -mt-0.5 space-y-0 overflow-y-visible px-1.5 pb-1 pt-0.5 md:-mx-4 md:px-4 ${exitAction ? 'overflow-x-visible' : 'overflow-x-clip'}`}
           ref={scrollContainerRef}
         >
           {tasks.length === 0 && !exitAction ? (
@@ -3153,8 +3118,10 @@ export default function TaskList({
             {allTasksCompleted && !filtersActive ? (
               <DayClearedState
                 doneCount={tasks.length}
+                habitCount={tasks.filter((t) => taskKind(t) === 'weekly').length}
+                focusMinutes={Math.floor(tasks.reduce((sum, t) => sum + (t.frogodoroSession?.focusTime ?? 0), 0) / 60)}
+                recap={recap}
                 hideActions={hideAddControls}
-                onPlanTomorrow={onPlanTomorrow}
                 onAddTask={() =>
                   onAddRequested('', null, { preselectToday: true })
                 }
@@ -3220,7 +3187,7 @@ export default function TaskList({
                                   ? { transition: SORT_TRANSITION_CSS }
                                   : undefined
                             }
-                            className={`relative ${rows.some((r) => r.kind === 'header') ? 'pt-4' : 'pt-1'}`}
+                            className={`relative ${rows.some((r) => r.kind === 'header') ? 'pt-2' : ''}`}
                           >
                             <AddTaskComposerRow
                               disabled={quickAddOpen}
@@ -3228,6 +3195,7 @@ export default function TaskList({
                                 onAddRequested('', null, { preselectToday: true })
                               }
                             />
+                            {(!allTasksCompleted || filters.showCompleted) && recap}
                             {onToggleCompleted && doneTodayCount > 0 && (
                               <CompletedTodayBar
                                 count={doneTodayCount}
@@ -3339,6 +3307,7 @@ export default function TaskList({
                           onToggleSteps={() => toggleSteps(task.id)}
                           paused={paused}
                           hintPeekPrimary={isHintPeekPrimary}
+                          isGuest={isGuest}
                           isDesktop={!usesSwipeTrays}
                           isNextTimed={task.id === nextTimedTaskId}
                           showFocusNudge={task.id === focusNudge.taskId}

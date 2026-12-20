@@ -29,6 +29,8 @@ export const TEMPLATE_HELP: Record<CampaignTemplate, string> = {
 
 export const CAMPAIGN_TRIGGERS = [
   'session_start',
+  'trade_ready',
+  'weekly_ready',
   'task_completed',
   'focus_completed',
   'quest_claimed',
@@ -44,6 +46,8 @@ export type CampaignTrigger = (typeof CAMPAIGN_TRIGGERS)[number];
 
 export const TRIGGER_LABELS: Record<CampaignTrigger, string> = {
   session_start: 'App opened',
+  trade_ready: 'Trade-Up available',
+  weekly_ready: 'Weekly recap ready',
   task_completed: 'Task completed',
   focus_completed: 'Focus session finished',
   quest_claimed: 'Quest reward claimed',
@@ -58,6 +62,8 @@ export const TRIGGER_LABELS: Record<CampaignTrigger, string> = {
 
 /** Exactly what has to happen in the app for each trigger to fire. */
 export const TRIGGER_HELP: Record<CampaignTrigger, string> = {
+  trade_ready: 'Uses the current trade recipes. Optionally require extra spare skins of the same rarity.',
+  weekly_ready: 'Once per ready Plus summary week. Use this trigger alone and set lifetime max and Give up after to 0 for ongoing delivery.',
   session_start:
     'Once per app session, right after the campaign list loads. The everyday trigger — pair it with tight caps.',
   task_completed:
@@ -82,12 +88,17 @@ export const TRIGGER_HELP: Record<CampaignTrigger, string> = {
 
 /** The one number each trigger can be narrowed by, if any. */
 export type TriggerOption = {
-  key: 'minGap' | 'minDays' | 'minMinutes' | 'minStreak';
+  key: 'minGap' | 'minDays' | 'minMinutes' | 'minStreak' | 'minSpares';
   label: string;
   hint: string;
 };
 
 export const TRIGGER_OPTIONS: Partial<Record<CampaignTrigger, TriggerOption>> = {
+  trade_ready: {
+    key: 'minSpares',
+    label: 'min spare skins',
+    hint: 'Leave empty for any available trade, or enter 5 for five tradeable spare skins of one rarity.',
+  },
   insufficient_flies: {
     key: 'minGap',
     label: 'min gap',
@@ -167,6 +178,10 @@ export const TIER_HELP: Record<CampaignTier, string> = {
 };
 
 export const CTA_ACTIONS = [
+  'open_calendar',
+  'open_google_calendar',
+  'open_apple_calendar',
+  'open_claude',
   'open_fly_shop',
   'open_wardrobe',
   'open_premium',
@@ -179,6 +194,10 @@ export const CTA_ACTIONS = [
 export type CtaAction = (typeof CTA_ACTIONS)[number];
 
 export const CTA_LABELS: Record<CtaAction, string> = {
+  open_calendar: 'Connect a calendar',
+  open_google_calendar: 'Connect Google Calendar',
+  open_apple_calendar: 'Connect Apple Calendar',
+  open_claude: 'Connect Claude',
   open_fly_shop: 'Open the fly shop',
   open_wardrobe: 'Open the wardrobe',
   open_premium: 'Open the Plus paywall',
@@ -190,6 +209,10 @@ export const CTA_LABELS: Record<CtaAction, string> = {
 };
 
 export const CTA_HELP: Record<CtaAction, string> = {
+  open_calendar: 'Choose an available calendar provider in the app.',
+  open_google_calendar: 'Open Google Calendar setup.',
+  open_apple_calendar: 'Open Apple Calendar setup.',
+  open_claude: 'Open the Claude connection controls.',
   open_fly_shop:
     'Closes the popup and opens the fly shop. Pick a pack to scroll it into view and highlight it.',
   open_wardrobe: 'Closes the popup and opens the wardrobe.',
@@ -208,6 +231,10 @@ export const CTA_HELP: Record<CtaAction, string> = {
 export type CtaActionNeed = 'path' | 'pack' | 'product' | 'reward' | null;
 
 export const CTA_ACTION_NEEDS: Record<CtaAction, CtaActionNeed> = {
+  open_calendar: null,
+  open_google_calendar: null,
+  open_apple_calendar: null,
+  open_claude: null,
   open_fly_shop: 'pack',
   open_wardrobe: null,
   open_premium: null,
@@ -486,6 +513,7 @@ export type CampaignElement = {
   /** Font size as a percentage of the artwork width, so type scales with art. */
   fontSize?: number;
   fontWeight?: number;
+  fontFamily?: 'brand' | 'system-ui' | 'Georgia' | 'monospace' | 'Arial';
   color?: string;
   align?: TextAlignment;
   lineHeight?: number;
@@ -534,6 +562,9 @@ export type CampaignElement = {
 };
 
 export type CampaignCanvas = {
+  fill?: string;
+  corner?: number;
+  imageFit?: 'contain' | 'cover' | 'fill' | 'hidden';
   /** Artwork aspect ratio, width / height. Set from the uploaded art. */
   aspect: number;
   /** Largest the popup gets on screen, px. */
@@ -593,6 +624,9 @@ export type CampaignCta = {
 };
 
 export type CampaignOffer = {
+  customArtwork?: boolean;
+  layout?: 'single' | 'choice';
+  recommended?: number;
   /** Highlights this pack when the CTA lands in the fly shop. */
   packId?: string;
   /** Store product id used by `buy_product` when a button doesn't name one. */
@@ -612,9 +646,14 @@ export type CampaignTriggerRule = {
   minMinutes?: number;
   /** `streak_milestone` only: the streak reached at least this many days. */
   minStreak?: number;
+  minSpares?: number;
 };
 
+export const CONNECTION_FILTERS = ['any', 'calendar', 'google', 'apple', 'claude'] as const;
+export type ConnectionFilter = (typeof CONNECTION_FILTERS)[number];
+
 export type CampaignTargeting = {
+  missingConnection?: ConnectionFilter;
   payer: PayerTarget;
   plus: PlusTarget;
   platform: PlatformTarget;
@@ -631,6 +670,10 @@ export type CampaignTargeting = {
 };
 
 export type CampaignCaps = {
+  sessionMax?: number;
+  deviceGapHours?: number;
+  nativeReview?: boolean;
+  repeatAfterDays?: number;
   /** Lifetime impressions per user. 0 = unlimited. */
   perUser: number;
   /** Impressions per user per day. 0 = unlimited. */
@@ -650,6 +693,10 @@ export type CampaignSchedule = {
 
 /** A campaign as the client receives it — no admin-only fields. */
 export type CampaignPayload = {
+  pacing?: Pick<CampaignCaps, 'sessionMax' | 'deviceGapHours' | 'nativeReview'>;
+  testPreview?: boolean;
+  lastWeek?: string;
+  round?: number;
   id: string;
   name: string;
   template: CampaignTemplate;
@@ -672,11 +719,15 @@ export type CampaignPayload = {
   endAt: string | null;
   firstShownAt?: string | null;
   products?: Record<string, CampaignProductInfo>;
+  bundles?: Record<string, BundleDisplay>;
 };
 
+export type BundleDisplay = { flies: number; name: string; rarity: string; art?: string; itemId: string };
 export type CampaignProductInfo = { appleOfferId?: string; googleOfferId?: string };
 
 export type TriggerContext = {
+  spares?: number;
+  week?: string;
   /** Flies the user is short by, for `insufficient_flies`. */
   gap?: number;
   /** Days away, for `returned_after_absence`. */

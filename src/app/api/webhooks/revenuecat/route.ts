@@ -5,6 +5,7 @@ import type { AnalyticsEventName, AnalyticsPlatform } from '@/lib/analytics/even
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import FlyPurchaseModel from '@/lib/models/FlyPurchase';
+import CampaignState from '@/lib/models/CampaignUserState';
 import { FLY_PACKS, getFlyPackForProduct } from '@/lib/flyPacks';
 import StoreProductModel, {
   storeProductGrants,
@@ -126,7 +127,31 @@ function grantMoment(event: any, purchase: ResolvedPurchase): string | null {
   return firstPaid ? `bundle:${purchase.id}:${original}` : null;
 }
 
+async function finalizeCheckout(userId: string, purchase: ResolvedPurchase, eventId: string, purchasedAt: Date) {
+  const ref = purchase.kind === 'pack' ? 'pack:' + purchase.id : purchase.id;
+  // Match a single pending order. A replay cannot consume a later checkout.
+  const recorded = await FlyPurchaseModel.findOne({ userId, eventId }).lean();
+  if (!recorded || recorded.purchasedAt.getTime() !== purchasedAt.getTime()) return;
+  if (await CampaignState.exists({ userId, 'checkout.eventId': eventId })) return;
+  await CampaignState.findOneAndUpdate({
+    userId, 'checkout.ref': ref, 'checkout.paid': { $ne: true },
+    'checkout.startedAt': { $lte: purchasedAt },
+  }, { $set: { converted: true, convertedAt: purchasedAt, 'checkout.paid': true, 'checkout.eventId': eventId } },
+  { sort: { 'checkout.startedAt': -1 } });
+}
+
 async function grantStorePurchase(userId: string, event: any): Promise<ResolvedPurchase | null> {
+  if (event?.type === 'CANCELLATION' || Number(event?.price) < 0) {
+    if (Number(event?.price) < 0 && event.transaction_id && event.id) {
+      // Preserve the original contents for support. Spent currency and traded
+      // items require reconciliation rather than a blind inventory decrement.
+      await FlyPurchaseModel.updateOne({
+        userId, transactionId: String(event.transaction_id), productId: String(event.product_id),
+        refundedAt: { $exists: false },
+      }, { $set: { refundEventId: String(event.id), refundedAt: new Date() } });
+    }
+    return null;
+  }
   const storeProductId = String(event?.product_id ?? '');
   const presented =
     typeof event?.presented_offering_id === 'string' && event.presented_offering_id
@@ -136,6 +161,8 @@ async function grantStorePurchase(userId: string, event: any): Promise<ResolvedP
   if (!purchase) return null;
   const eventId = grantMoment(event, purchase);
   if (!eventId) return null;
+  const purchasedAt = Number.isFinite(Number(event.purchased_at_ms))
+    ? new Date(Number(event.purchased_at_ms)) : new Date();
 
   await connectMongo();
   try {
@@ -151,13 +178,14 @@ async function grantStorePurchase(userId: string, event: any): Promise<ResolvedP
       revenueUsd: Number.isFinite(Number(event?.price)) ? Number(event.price) : undefined,
       store: typeof event?.store === 'string' ? event.store : undefined,
       environment: typeof event?.environment === 'string' ? event.environment : undefined,
-      purchasedAt: Number.isFinite(Number(event?.purchased_at_ms))
-        ? new Date(Number(event.purchased_at_ms))
-        : new Date(),
+      purchasedAt,
       grantedAt: new Date(),
     });
   } catch (error: any) {
-    if (error?.code === 11000) return purchase;
+    if (error?.code === 11000) {
+      await finalizeCheckout(userId, purchase, eventId, purchasedAt);
+      return purchase;
+    }
     throw error;
   }
 
@@ -173,6 +201,7 @@ async function grantStorePurchase(userId: string, event: any): Promise<ResolvedP
     throw error;
   }
 
+  await finalizeCheckout(userId, purchase, eventId, purchasedAt);
   return purchase;
 }
 
@@ -250,7 +279,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await syncPremiumFromRevenueCat(userId);
+    await connectMongo();
+    if (event.type !== 'NON_RENEWING_PURCHASE') await syncPremiumFromRevenueCat(userId);
     const delivered = await grantStorePurchase(userId, event);
     const name = delivered?.kind === 'pack' ? 'fly_pack_purchase_completed' : revenueCatEventName(event);
     if (name) {

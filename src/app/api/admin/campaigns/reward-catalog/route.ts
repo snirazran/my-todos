@@ -12,6 +12,7 @@ export type RewardCatalogEntry = {
   kind: 'item' | 'background';
   rarity: string;
   slot?: string;
+  riveIndex?: number;
   priceFlies?: number;
 };
 
@@ -34,6 +35,7 @@ export async function GET() {
         kind: 'item' as const,
         rarity: item.rarity,
         slot: item.slot,
+        riveIndex: item.riveIndex,
         priceFlies: item.priceFlies,
       })),
       ...backgrounds.map((background) => ({

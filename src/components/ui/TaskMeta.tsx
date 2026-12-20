@@ -192,7 +192,10 @@ export function TaskMetaLine({
       key: 'tag',
       fill: true,
       node: (
-        <span className="flex min-w-0 items-center font-medium text-muted-foreground/80">
+        <span className="flex min-w-0 items-center font-medium text-foreground/65">
+          {tag.color && (
+            <span aria-hidden className="mr-1.5 size-2 shrink-0 rounded-full ring-1 ring-inset ring-foreground/10" style={{ backgroundColor: tag.color }} />
+          )}
           <span className="truncate">{tag.name}</span>
           {more > 0 && <span className="ml-1 shrink-0 tabular-nums">+{more}</span>}
         </span>
@@ -244,7 +247,7 @@ export function TaskMetaLine({
         <span
           aria-label={`${streak} in a row`}
           title={`${streak} in a row`}
-          className="inline-flex items-center gap-0.5 font-bold tabular-nums text-muted-foreground"
+          className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-foreground/70"
         >
           <Flame
             aria-hidden
@@ -252,7 +255,7 @@ export function TaskMetaLine({
             fill="currentColor"
             strokeWidth={0}
           />
-          {streak}
+          {streak}{!tag && !startTime && !activePhase && !fromCalendar && !focusSeconds && !trailing && ' in a row'}
         </span>
       ),
     });
@@ -288,25 +291,17 @@ export function TaskMetaLine({
   return (
     <span
       className={cn(
-        'mt-1 flex min-w-0 items-center gap-1.5 text-[12px] leading-4',
+        'mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-[12px] leading-4',
         className,
       )}
     >
-      {parts.map((part, i) => (
-        <React.Fragment key={part.key}>
-          {i > 0 && (
-            <span
-              aria-hidden="true"
-              className="h-[3px] w-[3px] shrink-0 rounded-full bg-muted-foreground/35"
-            />
-          )}
-          <span className={cn('flex items-center', part.fill ? 'min-w-0' : 'shrink-0')}>
-            {part.node}
-          </span>
-        </React.Fragment>
+      {parts.map((part) => (
+        <span key={part.key} className={cn('flex items-center', part.fill ? 'min-w-0 max-w-full' : 'shrink-0')}>
+          {part.node}
+        </span>
       ))}
       {trailing && (
-        <span className={cn('flex shrink-0 items-center', parts.length > 0 && 'ml-1')}>
+        <span className="flex shrink-0 items-center">
           {trailing}
         </span>
       )}

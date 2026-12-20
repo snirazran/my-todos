@@ -11,6 +11,16 @@ export type QuestSeasonTierReward = {
   premiumRewards: QuestRewards;
 };
 
+export function seasonFocusTier(season: {
+  claimableFreeTiers: number[];
+  claimablePlusTiers: number[];
+  tierCount: number;
+  tier: number;
+}) {
+  return season.claimableFreeTiers[0] ?? season.claimablePlusTiers[0] ??
+    Math.min(season.tierCount, season.tier + 1);
+}
+
 export type SeasonSkinSlot =
   | 'plus1a'
   | 'plus1b'

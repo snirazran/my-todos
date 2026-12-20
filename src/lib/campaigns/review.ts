@@ -125,6 +125,32 @@ export function reviewCampaign(
     add('warning', `"${duplicateTriggers[0]}" is listed twice — the extra copy does nothing.`);
   }
 
+  if (campaign.caps.nativeReview) {
+    if (campaign.triggers.length !== 1 || campaign.triggers[0].event !== 'streak_milestone') {
+      add('error', 'Choose only the streak milestone trigger for a native rating request.');
+    }
+    if (campaign.caps.perUser !== 1) add('error', 'Set Lifetime max to 1 for a native review request.');
+    return notes;
+  }
+  if (campaign.offer.layout) {
+    const choices = elements.filter((element) => element.action === 'buy_product');
+    const count = campaign.offer.layout === 'choice' ? 2 : 1;
+    if (choices.length !== count) {
+      add('error', count === 2 ? 'Use two purchase buttons in Design.' : 'Use one purchase button in Design.');
+    } else if (count === 2 && choices[0].productId && choices[0].productId === choices[1].productId) {
+      add('error', 'Choose a different product for each bundle.', choices[1].id);
+    }
+    if (!campaign.offer.customArtwork && !campaign.copy.headline.trim()) add('error', 'Enter a headline in Design.');
+    if (!elements.some((e) => e.type === 'timer' && e.timerExpiry === 'close')) add('error', 'Add a timer that closes the offer.');
+    for (const e of choices) {
+      if (e.productId && context.products && !context.products.some((item) => item.ref === e.productId && item.kind === 'consumable')) {
+        add('error', 'Choose a registered one-time bundle in Design.', e.id);
+      }
+    }
+  }
+  if (campaign.offer.customArtwork && campaign.offer.layout && !campaign.imageUrl) {
+    add('tip', 'Upload your artwork or use the canvas color and individual image layers.');
+  }
   if (isCanvas) {
     if (!elements.length) {
       add(
@@ -133,7 +159,7 @@ export function reviewCampaign(
           ? 'Nothing is placed on the artwork — not even a button.'
           : 'No artwork and nothing placed, so there is nothing to show.',
       );
-    } else if (!campaign.imageUrl) {
+    } else if (!campaign.imageUrl && !campaign.offer.layout) {
       add(
         'tip',
         'No background artwork, so it sits on a plain card that follows light and dark mode — check white text in both.',
@@ -155,7 +181,8 @@ export function reviewCampaign(
 
       if (isClickableElement(element.type)) {
         if (!actionIsComplete(element.action ?? 'dismiss', element)) {
-          add('error', `"${label}" has an action that is missing its setting.`, element.id);
+          add('error', element.action === 'buy_product' ? `Choose a product for "${label}".` :
+            `"${label}" has an action that is missing its setting.`, element.id);
         }
         if (element.w < 8 || element.h < 5) {
           add(
@@ -185,7 +212,7 @@ export function reviewCampaign(
         if (!element.text?.includes('{time}')) {
           add('warning', `"${label}" has no {time} in its text, so no clock shows.`, element.id);
         }
-        if (element.timerMode === 'per_user') {
+        if (element.timerMode === 'per_user' && !campaign.caps.repeatAfterDays) {
           add(
             'tip',
             `"${label}" is a personal countdown, and it is kept: once it runs out for someone, this popup never shows to them again.`,
@@ -364,7 +391,8 @@ function reviewPrices(
   }
 
   const priced = pricedTexts({ ...campaign, copy: campaign.copy as Record<string, string> });
-  if (priced.some((entry) => !entry.priceRef)) {
+  const missingProduct = isCanvas && campaign.canvas.elements.some((e) => e.action === 'buy_product' && !e.productId);
+  if (!missingProduct && priced.some((entry) => !entry.priceRef)) {
     add(
       'error',
       'Some text quotes {price}, but nothing on this popup sells anything — pick the offer under Design → Offer & prices.',

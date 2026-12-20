@@ -15,6 +15,8 @@ export interface FlyPurchaseDoc {
   environment?: string;
   purchasedAt: Date;
   grantedAt: Date;
+  refundEventId?: string;
+  refundedAt?: Date;
 }
 
 const FlyPurchaseSchema = new Schema<FlyPurchaseDoc>(
@@ -32,6 +34,8 @@ const FlyPurchaseSchema = new Schema<FlyPurchaseDoc>(
     environment: { type: String, default: undefined },
     purchasedAt: { type: Date, required: true },
     grantedAt: { type: Date, required: true },
+    refundEventId: String,
+    refundedAt: Date,
   },
   { collection: 'flyPurchases' },
 );

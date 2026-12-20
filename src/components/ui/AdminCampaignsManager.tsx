@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   AlertTriangle,
-  ChevronLeft,
+  Gift, Columns2, Star, Megaphone, ImagePlus, Tags, Crown, Bell, ArrowRight,
   Copy,
   Eye,
   Info,
@@ -51,6 +50,7 @@ import {
   type OfferEnv,
 } from '@/components/ui/admin/campaigns/StoreProductPicker';
 import { CAMPAIGN_STARTERS } from '@/components/ui/admin/campaigns/starters';
+import { BundleBuilder, previewBundles, CountdownFields, toLocalInput } from '@/components/ui/admin/campaigns/BundleBuilder';
 import { TokenChips, appendToken } from '@/components/ui/admin/campaigns/TokenChips';
 import { CampaignTokensContext } from '@/components/campaigns/CampaignTokens';
 import {
@@ -67,6 +67,7 @@ import type {
 } from '@/lib/campaigns/offerProducts';
 import {
   EmptyState,
+  ColorInput,
   Field,
   NumberInput,
   Panel,
@@ -92,6 +93,7 @@ import {
   DEFAULT_CAPS,
   DEFAULT_COPY,
   DEFAULT_CANVAS,
+  createElement,
   DEFAULT_RIVE,
   DEFAULT_TARGETING,
   PAYER_TARGETS,
@@ -151,7 +153,7 @@ const STATUS_STYLES: Record<CampaignStatus, string> = {
 
 const STATUS_HELP: Record<CampaignStatus, string> = {
   draft: 'Invisible to everyone. Work on it freely.',
-  test: 'Visible to admin accounts only — the safe way to see it in the real app.',
+  test: 'Admins only. Open test preview to simulate actions. Normal checkout can charge real money.',
   live: 'Visible to everyone the audience rules allow.',
   paused: 'Stops showing, but keeps all its history and stats.',
 };
@@ -179,14 +181,9 @@ const blank = (): CampaignRow => ({
   riveUploadUrl: '',
 });
 
-const toLocalInput = (value: string | null) => {
-  if (!value) return '';
-  const date = new Date(value);
-  // datetime-local wants wall-clock time; an ISO slice would show UTC and
-  // quietly shift every schedule by the timezone offset.
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-};
+const artworkDraft = (): CampaignRow => ({
+  ...blank(), name: 'New popup', canvas: { ...DEFAULT_CANVAS, elements: [createElement('close', 0)] },
+});
 
 const toPayload = (row: CampaignRow): CampaignPayload => ({
   id: row.id || 'preview',
@@ -293,7 +290,7 @@ export function AdminCampaignsManager() {
   const [tab, setTab] = useState<Tab>('design');
   const [pane, setPane] = useState<Pane>('edit');
   const [listOpen, setListOpen] = useState(true);
-  const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const [explainEmail, setExplainEmail] = useState('');
   const [explain, setExplain] = useState<{
@@ -324,6 +321,7 @@ export function AdminCampaignsManager() {
 
   const statById = useMemo(() => new Map(stats.map((s) => [s._id, s])), [stats]);
   const dirty = !!draft && JSON.stringify(draft) !== saved;
+  const [platform, setPlatform] = useState('web');
 
   const toast = useCallback((kind: Toast['kind'], text: string) => {
     const id = Date.now() + Math.random();
@@ -334,45 +332,32 @@ export function AdminCampaignsManager() {
     );
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const res = await fetch('/api/admin/campaigns', { credentials: 'include' });
-      if (!res.ok) throw new Error(`Server said ${res.status}`);
-      const data = await res.json();
-      setRows((data.items ?? []).map(normalise));
-      setStats(data.stats ?? []);
-      setElementStats(data.elementStats ?? []);
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : 'Could not load campaigns',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(() =>
+    fetch('/api/admin/campaigns', { credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Server said ${res.status}`);
+        const data = await res.json();
+        setLoadError(null);
+        setRows((data.items ?? []).map(normalise));
+        setStats(data.stats ?? []);
+        setElementStats(data.elementStats ?? []);
+      })
+      .catch((error) => setLoadError(error instanceof Error ? error.message : 'Could not load campaigns'))
+      .finally(() => setLoading(false)), []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const loadProducts = useCallback(async (fresh = false) => {
-    setOffersLoading(true);
-    try {
-      const res = await fetch(
-        `/api/admin/campaigns/store-products${fresh ? '?fresh=1' : ''}`,
-        { credentials: 'include' },
-      );
-      const data = await res.json();
-      if (res.ok) setOfferData(data);
-      else toast('error', data.error ?? 'Could not load store products');
-    } catch {
-      toast('error', 'Could not load store products');
-    } finally {
-      setOffersLoading(false);
-    }
-  }, [toast]);
+  const loadProducts = useCallback((fresh = false) =>
+    fetch(`/api/admin/campaigns/store-products${fresh ? '?fresh=1' : ''}`, { credentials: 'include' })
+      .then(async (res) => {
+        const data = await res.json();
+        if (res.ok) setOfferData(data);
+        else toast('error', data.error ?? 'Could not load store products');
+      })
+      .catch(() => { toast('error', 'Could not load store products'); })
+      .finally(() => setOffersLoading(false)), [toast]);
 
   useEffect(() => {
     void loadProducts();
@@ -386,16 +371,7 @@ export function AdminCampaignsManager() {
       .catch(() => {});
   }, [loadProducts]);
 
-  const editingId = draft?.id ?? null;
-  useEffect(() => {
-    setSeen([]);
-    setSignalLog([]);
-    setContents({});
-    setSelectedElementId(null);
-  }, [editingId]);
-
-  // Nothing here autosaves, so leaving with unsaved work has to be the user's
-  // explicit choice rather than a surprise.
+  // Leaving a draft with unsaved work requires an explicit choice.
   useEffect(() => {
     if (!dirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -412,10 +388,17 @@ export function AdminCampaignsManager() {
       setPast([]);
       setFuture([]);
       lastPushRef.current = 0;
+      setListOpen(!row);
+      setSeen([]);
+      setSignalLog([]);
+      setContents({});
+      setSelectedElementId(null);
+      setPreviewOpen(!!row && (row.template !== 'canvas' || (!!row.offer.layout && !row.offer.customArtwork)));
       setDraft(row);
-      setSaved(row ? JSON.stringify(row) : '');
+      setSaved(row?.id ? JSON.stringify(row) : '');
+      setExplain(null);
       setTab('design');
-      setPane('edit');
+      setPane(row ? 'edit' : 'list');
     },
     [dirty],
   );
@@ -483,7 +466,8 @@ export function AdminCampaignsManager() {
 
   const save = useCallback(async (): Promise<CampaignRow | null> => {
     const current = draft;
-    if (!current || saving) return null;
+    if (!current || saving || uploading) return null;
+    if (current.status === 'live' && !window.confirm('Publish “' + current.name + '” to eligible users now or on its scheduled date?')) return null;
     setSaving(true);
     try {
       const res = await fetch('/api/admin/campaigns', {
@@ -516,7 +500,7 @@ export function AdminCampaignsManager() {
     } finally {
       setSaving(false);
     }
-  }, [draft, load, saving, toast]);
+  }, [draft, load, saving, uploading, toast]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -579,8 +563,14 @@ export function AdminCampaignsManager() {
     toast('ok', 'Deleted, along with its artwork and history.');
   };
 
-  const upload = async (file: File, kind: 'background' | 'asset' | 'rive') => {
-    if (!draft) return;
+  const upload = async (file: File, kind: 'background' | 'asset' | 'rive', layerId?: string) => {
+    if (!draft || uploading || saving) return;
+    if (kind !== 'rive' && (!['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      toast('error', 'Choose a PNG, JPG or WebP up to 10 MB.');
+      return;
+    }
+    if (draft.status === 'live' && !dirty && !window.confirm('Update the artwork for this live campaign now?')) return;
+    let baseline = draft;
     let id = draft.id;
     if (!id || dirty) {
       if (!draft.name.trim()) {
@@ -589,6 +579,7 @@ export function AdminCampaignsManager() {
       }
       const stored = await save();
       if (!stored) return;
+      baseline = stored;
       id = stored.id;
     }
     setUploading(kind);
@@ -608,7 +599,7 @@ export function AdminCampaignsManager() {
         return;
       }
       setDraft((current) => {
-        if (!current) return current;
+        if (!current || current.id !== id) return current;
         const next =
           kind === 'background'
             ? {
@@ -624,11 +615,15 @@ export function AdminCampaignsManager() {
                   : current.canvas,
               }
             : { ...current, assets: [...current.assets, data.asset] };
-        setSaved(JSON.stringify(next));
-        return next;
+        if (current === baseline) setSaved(JSON.stringify(next));
+        if (kind !== 'asset' || !layerId) return next;
+        return { ...next, canvas: { ...next.canvas, elements: next.canvas.elements.map((element) =>
+          element.id === layerId ? { ...element, assetId: data.asset.id } : element) } };
       });
       await load();
       toast('ok', kind === 'background' ? 'Artwork updated.' : 'File added.');
+    } catch {
+      toast('error', 'Upload failed. Check your connection and retry.');
     } finally {
       setUploading(null);
     }
@@ -645,19 +640,23 @@ export function AdminCampaignsManager() {
     ) {
       return;
     }
-    await fetch('/api/admin/campaigns/upload', {
+    const response = await fetch('/api/admin/campaigns/upload', {
       method: 'DELETE',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: draft.id, assetId }),
     });
+    if (!response.ok) {
+      toast('error', 'Could not delete this file.');
+      return;
+    }
     setDraft((current) => {
-      if (!current) return current;
+      if (!current || current.id !== draft.id) return current;
       const next = {
         ...current,
         assets: current.assets.filter((asset) => asset.id !== assetId),
       };
-      setSaved(JSON.stringify(next));
+      if (!dirty && current === draft) setSaved(JSON.stringify(next));
       return next;
     });
     await load();
@@ -665,6 +664,7 @@ export function AdminCampaignsManager() {
 
   const resetMyState = async () => {
     if (!draft?.id) return;
+    if (!window.confirm('Clear impressions, conversions and reward claims for ' + (explainEmail.trim() || 'your account') + '? This cannot undo delivered rewards.')) return;
     const res = await fetch('/api/admin/campaigns/reset', {
       method: 'POST',
       credentials: 'include',
@@ -691,6 +691,7 @@ export function AdminCampaignsManager() {
     setExplaining(true);
     try {
       const params = new URLSearchParams();
+      params.set('platform', platform);
       if (explainEmail.trim()) params.set('email', explainEmail.trim());
       const res = await fetch(`/api/admin/campaigns/explain?${params}`, {
         credentials: 'include',
@@ -745,7 +746,10 @@ export function AdminCampaignsManager() {
       catalog: offerData?.catalog ?? null,
       loading: offersLoading,
       rewardCatalog: catalog,
-      refresh: () => loadProducts(true),
+      refresh: () => {
+        setOffersLoading(true);
+        return loadProducts(true);
+      },
       save: saveProduct,
       archive: archiveProduct,
     }),
@@ -822,11 +826,20 @@ export function AdminCampaignsManager() {
         : current,
     );
 
-  const preview = useMemo(() => toPayload(draft ?? blank()), [draft]);
-  const notes = useMemo(
-    () => (draft ? reviewCampaign(draft, { products: offerData?.products }) : []),
-    [draft, offerData],
-  );
+  const bundles = useMemo(() => previewBundles(actionEnv.offers), [actionEnv]);
+  const preview = useMemo(() => ({ ...toPayload(draft ?? blank()), bundles }), [draft, bundles]);
+  const notes = useMemo(() => {
+    if (!draft) return [];
+    const checks = reviewCampaign(draft, { products: offerData?.products });
+    if (draft.offer.layout && !offersLoading) {
+      for (const e of draft.canvas.elements) {
+        if (e.action === 'buy_product' && e.productId && !bundles[e.productId]) {
+          checks.push({ level: 'error', elementId: e.id, message: e.label + ' needs flies and one available cosmetic.' });
+        }
+      }
+    }
+    return checks;
+  }, [draft, offerData, offersLoading, bundles]);
 
   const previewRefs = useMemo(() => campaignProductRefs(preview).quoted, [preview]);
   const previewRefKey = previewRefs.join('|');
@@ -867,6 +880,12 @@ export function AdminCampaignsManager() {
   }, [query, rows, statusFilter]);
 
   const jumpToNote = (note: ReviewNote) => {
+    if (draft?.offer.layout && (note.elementId || /Design|bundle/.test(note.message))) {
+      setSelectedElementId(note.elementId ?? null);
+      setTab('design');
+      setPane('edit');
+      return;
+    }
     if (note.elementId) {
       setSelectedElementId(note.elementId);
       setTab('design');
@@ -899,15 +918,12 @@ export function AdminCampaignsManager() {
         }}
       />
 
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-[calc(60px+env(safe-area-inset-top))] z-30 border-b border-border bg-background lg:top-0">
         <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-black tracking-tight sm:text-xl">
+            <h1 className="hidden truncate text-lg font-black tracking-tight lg:block lg:text-xl">
               Popups &amp; offers
             </h1>
-            <p className="hidden text-[11px] font-medium text-muted-foreground sm:block">
-              Design a popup, say when it fires — the app decides who actually sees it.
-            </p>
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
@@ -931,6 +947,7 @@ export function AdminCampaignsManager() {
 
             <button
               type="button"
+              aria-label="Toggle campaign list" aria-pressed={listOpen}
               onClick={() => setListOpen((open) => !open)}
               className="hidden h-9 items-center gap-1.5 rounded-xl bg-muted px-3 text-xs font-black lg:flex"
             >
@@ -939,10 +956,12 @@ export function AdminCampaignsManager() {
               ) : (
                 <PanelLeftOpen className="h-4 w-4" />
               )}
-              {rows.length}
+              Campaigns ({rows.length})
             </button>
             <button
               type="button"
+              disabled={!draft}
+              aria-pressed={previewOpen}
               onClick={() => setPreviewOpen((open) => !open)}
               className={cn(
                 'hidden h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-black lg:flex',
@@ -990,32 +1009,18 @@ export function AdminCampaignsManager() {
             />
           </div>
         </div>
-
-        {dirty ? (
-          <div className="flex items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[11px] font-black text-amber-600 dark:text-amber-400 sm:px-6">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Unsaved changes
-            <button
-              type="button"
-              onClick={() => void save()}
-              className="ml-auto rounded-lg bg-amber-500/20 px-2 py-0.5 font-black"
-            >
-              Save now (⌘S)
-            </button>
-          </div>
-        ) : null}
       </header>
 
-      <div className="mx-auto max-w-[120rem] px-4 py-4 sm:px-6">
+      <div className={cn("mx-auto px-4 py-4 sm:px-6", listOpen || previewOpen ? "max-w-[104rem]" : "max-w-[78rem]")}>
         <div
           className={cn(
             'grid gap-4',
             listOpen && previewOpen && draft
-              ? 'lg:grid-cols-[19rem_minmax(0,1fr)_auto]'
+              ? 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,29%)] 2xl:grid-cols-[16rem_minmax(0,1fr)_minmax(19rem,25rem)]'
               : listOpen
-                ? 'lg:grid-cols-[19rem_minmax(0,1fr)]'
+                ? 'lg:grid-cols-[16rem_minmax(0,1fr)]'
                 : previewOpen && draft
-                  ? 'lg:grid-cols-[minmax(0,1fr)_auto]'
+                  ? 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,32%)] 2xl:grid-cols-[minmax(0,1fr)_25rem]'
                   : 'lg:grid-cols-1',
           )}
         >
@@ -1024,6 +1029,7 @@ export function AdminCampaignsManager() {
               'min-w-0 space-y-2',
               pane === 'list' ? 'block' : 'hidden',
               listOpen ? 'lg:block' : 'lg:hidden',
+              listOpen && previewOpen && draft && 'lg:col-span-2 2xl:col-span-1 lg:max-2xl:max-h-60 lg:max-2xl:overflow-auto',
             )}
           >
             <div className="relative">
@@ -1060,7 +1066,10 @@ export function AdminCampaignsManager() {
                 <p className="text-xs font-black text-red-500">{loadError}</p>
                 <button
                   type="button"
-                  onClick={() => void load()}
+                  onClick={() => {
+                    setLoading(true);
+                    void load();
+                  }}
                   className="mt-1 text-[11px] font-black text-red-500 underline"
                 >
                   Try again
@@ -1132,7 +1141,7 @@ export function AdminCampaignsManager() {
                       </span>
                     </span>
                   </button>
-                  <div className="flex shrink-0 flex-col gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <div className="flex shrink-0 flex-col gap-0.5 text-muted-foreground">
                     <IconButton
                       label="Duplicate"
                       small
@@ -1169,7 +1178,7 @@ export function AdminCampaignsManager() {
                   rows.length ? null : (
                     <button
                       type="button"
-                      onClick={() => openDraft(blank())}
+                      onClick={() => openDraft(artworkDraft())}
                       className="mt-1 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
                     >
                       Design the first one
@@ -1183,56 +1192,61 @@ export function AdminCampaignsManager() {
           <main className={cn('min-w-0', pane === 'edit' ? 'block' : 'hidden', 'lg:block')}>
             {!draft ? (
               <div className="space-y-3">
-                <EmptyState
-                  icon={<Wand2 className="h-8 w-8" />}
-                  title="Pick a campaign, or start a new one"
-                  body="Everything about one popup lives here: its artwork, what its buttons do, when it fires, and who it reaches."
-                />
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {CAMPAIGN_STARTERS.map((starter) => (
+                <h2 className="text-xl font-black">What are you making?</h2>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <button type="button" onClick={() => openDraft(artworkDraft())}
+                    className="rounded-2xl border border-primary/40 bg-primary/5 p-4 text-left transition-colors hover:border-primary">
+                    <StarterIcon kind="blank" />
+                    <span className="block text-base font-black">Custom popup</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">Upload artwork or start with text and buttons.</span>
+                  </button>
+                  {CAMPAIGN_STARTERS.slice(0, 2).map((starter) => (
                     <button
                       key={starter.key}
                       type="button"
                       onClick={() => openDraft(starter.build(blank()))}
-                      className="rounded-2xl border border-border bg-card p-3.5 text-left shadow-[0_3px_0_0_hsl(var(--border))] transition hover:-translate-y-0.5 hover:border-primary/40"
+                      className="rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                      <span className="mb-1.5 block text-[22px] leading-none">{STARTER_EMOJI[starter.key] ?? '✨'}</span>
-                      <span className="block text-[13px] font-black">{starter.label}</span>
-                      <span className="mt-0.5 block text-[11px] font-medium leading-snug text-muted-foreground">
+                      <StarterIcon kind={starter.key} />
+                      <span className="block text-base font-black">{starter.label}</span>
+                      <span className="mt-1 block text-sm font-medium leading-snug text-muted-foreground">
                         {starter.description}
                       </span>
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => openDraft(blank())}
-                    className="rounded-2xl border-2 border-dashed border-border p-3.5 text-left transition hover:border-primary/40"
-                  >
-                    <span className="mb-1.5 block text-[22px] leading-none">🖼️</span>
-                    <span className="block text-[13px] font-black">Blank</span>
-                    <span className="mt-0.5 block text-[11px] font-medium leading-snug text-muted-foreground">
-                      An empty canvas, for artwork you already have.
-                    </span>
-                  </button>
                 </div>
+                <details>
+                  <summary className="cursor-pointer py-3 text-sm font-bold">More templates</summary>
+                  <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {CAMPAIGN_STARTERS.slice(2).map((starter) => (
+                    <button
+                      key={starter.key}
+                      type="button"
+                      onClick={() => openDraft(starter.build(blank()))}
+                      className="rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <StarterIcon kind={starter.key} />
+                      <span className="block text-base font-black">{starter.label}</span>
+                      <span className="mt-1 block text-sm font-medium leading-snug text-muted-foreground">
+                        {starter.description}
+                      </span>
+                    </button>
+                  ))}
+                  </div>
+                </details>
               </div>
             ) : (
-              <div className="space-y-3 rounded-2xl bg-card p-3 ring-1 ring-border sm:p-4">
+              <div inert={saving} aria-busy={saving || !!uploading} className="space-y-3 rounded-2xl bg-card p-3 ring-1 ring-border sm:p-4">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <input
+                      aria-label="Campaign name"
                       value={draft.name}
                       onChange={(event) => patch({ name: event.target.value })}
                       placeholder="Name this campaign"
                       className="w-full bg-transparent text-base font-black outline-none placeholder:text-muted-foreground/60"
                     />
-                    <p className="mt-0.5 truncate text-[11px] font-bold text-muted-foreground">
-                      {draft.id ? (
-                        <span className="font-mono">{draft.id}</span>
-                      ) : (
-                        'Not saved yet — the id is made from the name'
-                      )}
-                    </p>
+                    {dirty && <p className="text-xs font-medium text-muted-foreground">Unsaved changes</p>}
                   </div>
                   <span
                     className={cn(
@@ -1255,6 +1269,7 @@ export function AdminCampaignsManager() {
                       key={item.key}
                       type="button"
                       onClick={() => setTab(item.key)}
+                      aria-pressed={tab === item.key}
                       title={item.hint}
                       className={cn(
                         'flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-xs font-black transition-colors',
@@ -1264,7 +1279,7 @@ export function AdminCampaignsManager() {
                       )}
                     >
                       {item.label}
-                      {item.key === 'launch' && errors.length ? (
+                      {item.key === 'launch' && errors.length && (draft.id || tab === "launch") ? (
                         <span className="rounded-full bg-red-500 px-1.5 text-[10px] text-white">
                           {errors.length}
                         </span>
@@ -1273,11 +1288,24 @@ export function AdminCampaignsManager() {
                   ))}
                 </div>
 
-                <p className="text-[11px] font-medium text-muted-foreground">
-                  {TABS.find((item) => item.key === tab)?.hint}
-                </p>
-
-                {tab === 'design' ? (
+                {tab === 'design' && draft.offer.layout && (
+                  <div className="max-w-sm">
+                    <SegmentedControl value={draft.offer.customArtwork ? 'custom' : 'guided'}
+                      onChange={(value) => {
+                        setPreviewOpen(value === 'guided');
+                        patch({ offer: { ...draft.offer, customArtwork: value === 'custom' } });
+                      }}
+                      options={[
+                        { value: 'custom', label: <><ImagePlus className="size-4" /> My artwork</> },
+                        { value: 'guided', label: <><Gift className="size-4" /> Auto layout</> },
+                      ]} />
+                  </div>
+                )}
+                {tab === 'design' && draft.offer.layout && !draft.offer.customArtwork ? (
+                  <BundleBuilder draft={draft} env={actionEnv.offers} patch={patch} bundles={bundles} />
+                ) : tab === 'design' && draft.caps.nativeReview ? (
+                  <p className="py-4 text-sm">The app requests a native review after a qualifying streak. Choose the minimum streak in Rules. The store decides whether to display its dialog.</p>
+                ) : tab === 'design' ? (
                   <CampaignTokensContext.Provider value={previewTokens}>
                   <DesignTab
                     draft={draft}
@@ -1296,7 +1324,7 @@ export function AdminCampaignsManager() {
                     onPatchRive={patchRive}
                     onPatchButton={patchButton}
                     onMapSignal={mapSignal}
-                    onUpload={(file, kind) => void upload(file, kind)}
+                    onUpload={(file, kind, layerId) => void upload(file, kind, layerId)}
                     onDeleteAsset={(assetId) => void deleteAsset(assetId)}
                     onPickRiveUpload={() => riveUploadRef.current?.click()}
                     onSignal={onRiveSignal}
@@ -1309,6 +1337,18 @@ export function AdminCampaignsManager() {
 
                 {tab === 'audience' ? <AudienceTab draft={draft} onPatch={patch} /> : null}
 
+                {tab === 'launch' && (
+                  <div className="space-y-2 rounded-xl bg-muted/60 p-3 text-sm">
+                    <p className="font-bold">{draft.triggers.map((r) => TRIGGER_LABELS[r.event]).join(' or ') || 'Choose a trigger'} · {draft.targeting.platform} · {draft.targeting.rollout}% rollout</p>
+                    <p>{draft.caps.perUser || 'Unlimited'} views per account · {draft.caps.cooldownHours}h apart</p>
+                    {draft.status === 'test' && !dirty && draft.id && !draft.caps.nativeReview &&
+                      <a className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-foreground px-4 font-bold text-background"
+                        target="_blank" rel="noopener" href={'/?campaignTest=' + encodeURIComponent(draft.id)}>
+                        <Eye className="size-4" /> Open test preview
+                      </a>}
+                    {draft.status === 'test' && !draft.caps.nativeReview && <p>{dirty ? 'Save to enable the test preview. ' : ''}Preview skips delivery rules and simulates payments and gifts. Regular Test campaigns can charge real money.</p>}
+                  </div>
+                )}
                 {tab === 'launch' ? (
                   <LaunchTab
                     draft={draft}
@@ -1321,37 +1361,33 @@ export function AdminCampaignsManager() {
                     onExplainEmail={setExplainEmail}
                     onRunExplain={() => void runExplain()}
                     onResetState={() => void resetMyState()}
+                    platform={platform} onPlatform={setPlatform}
                     onPatch={patch}
                     onJumpToNote={jumpToNote}
                   />
                 ) : null}
 
-                <div className="sticky bottom-3 flex gap-2 pt-1">
+                <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3">
                   <button
                     type="button"
                     onClick={() => void save()}
-                    disabled={saving || !dirty}
-                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-black text-primary-foreground shadow-lg transition-opacity disabled:opacity-50"
+                    disabled={saving || !!uploading || !dirty}
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-black text-primary-foreground transition-opacity disabled:opacity-50 sm:flex-none"
                   >
                     {saving ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : dirty ? (
-                      'Save campaign'
+                      draft.status === 'live' ? 'Publish changes' : 'Save ' + draft.status
                     ) : (
                       'Saved'
                     )}
                   </button>
-                  {draft.id ? (
-                    <button
-                      type="button"
-                      onClick={() => void resetMyState()}
-                      title="Clear this account's history so the popup can show again"
-                      className="flex h-12 items-center gap-1.5 rounded-2xl bg-muted px-4 text-sm font-black shadow-lg"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      <span className="hidden sm:inline">Let me see it again</span>
+                  {tab !== 'launch' && (
+                    <button type="button" onClick={() => setTab(TABS[TABS.findIndex((t) => t.key === tab) + 1].key)}
+                      className="flex min-h-12 items-center gap-2 rounded-xl bg-muted px-4 text-sm font-bold">
+                      {TABS[TABS.findIndex((t) => t.key === tab) + 1].label} <ArrowRight className="size-4" />
                     </button>
-                  ) : null}
+                  )}
                 </div>
               </div>
             )}
@@ -1392,7 +1428,8 @@ export function AdminCampaignsManager() {
               </div>
 
               <CampaignTokensContext.Provider value={previewTokens}>
-                <CampaignPreview
+                {draft.caps.nativeReview ? <p className="rounded-xl bg-muted p-5 text-sm">Native review requests have no custom artwork or popup.</p> : <CampaignPreview
+                  payload={preview}
                   row={draft}
                   dark={dark}
                   surface={surface}
@@ -1400,13 +1437,11 @@ export function AdminCampaignsManager() {
                   onSelectElement={setSelectedElementId}
                   onSignal={onRiveSignal}
                   onContents={onRiveContents}
-                />
+                />}
               </CampaignTokensContext.Provider>
 
-              <p className="mt-2 text-[10px] font-medium leading-snug text-muted-foreground">
-                Buttons here describe what they would do instead of doing it — nothing is
-                charged, granted or navigated from the preview. Prices are live web prices where
-                the store has them, samples otherwise; the frog is called Ribbit.
+              <p className="mt-3 text-xs font-semibold leading-relaxed text-muted-foreground">
+                Preview actions are simulated. {previewRefs.length > 0 && (previewRefs.some((ref) => !livePrices[ref]) ? 'Sample prices shown. Verify both prices in checkout.' : 'Showing web prices. Verify native prices in the app.')}
               </p>
 
               {signalLog.length ? (
@@ -1465,13 +1500,13 @@ function StarterMenu({
   }, [onClose]);
 
   const options = [
+    { key: 'blank', label: 'Custom popup', description: 'Upload artwork or start from scratch.', build: artworkDraft },
     ...CAMPAIGN_STARTERS.map((starter) => ({
       key: starter.key,
       label: starter.label,
       description: starter.description,
       build: () => starter.build(blank()),
     })),
-    { key: 'blank', label: 'Blank', description: 'An empty canvas.', build: blank },
   ];
 
   return (
@@ -1479,7 +1514,7 @@ function StarterMenu({
       <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden />
       <div
         role="menu"
-        className="absolute right-0 top-11 z-50 w-72 space-y-0.5 rounded-2xl bg-popover p-1.5 shadow-xl ring-1 ring-border"
+        className="absolute right-0 top-11 z-50 max-h-[68dvh] w-72 max-w-[90vw] overflow-y-auto space-y-0.5 rounded-2xl bg-popover p-1.5 shadow-xl ring-1 ring-border"
       >
         {options.map((option) => (
           <button
@@ -1500,13 +1535,10 @@ function StarterMenu({
   );
 }
 
-const STARTER_EMOJI: Record<string, string> = {
-  sale: '🏷️',
-  bundle: '🎁',
-  plus: '👑',
-  announcement: '📣',
-  nudge: '👉',
-};
+function StarterIcon({ kind }: { kind: string }) {
+  const Mark = ({ single: Gift, choice: Columns2, rating: Star, sale: Tags, plus: Crown, bundle: Gift, announcement: Megaphone, nudge: Bell } as Record<string, typeof Gift>)[kind] || ImagePlus;
+  return <Mark className="mb-3 size-6 text-primary" aria-hidden />;
+}
 
 function Thumb({ row }: { row: CampaignRow }) {
   if (row.imageUrl) {
@@ -1617,7 +1649,7 @@ function DesignTab({
   onPatchRive: (partial: Partial<CampaignRive>) => void;
   onPatchButton: (index: number, partial: Partial<CampaignRiveButton>) => void;
   onMapSignal: (signal: SeenSignal) => void;
-  onUpload: (file: File, kind: 'background' | 'asset' | 'rive') => void;
+  onUpload: (file: File, kind: 'background' | 'asset' | 'rive', layerId?: string) => void;
   onDeleteAsset: (assetId: string) => void;
   onPickRiveUpload: () => void;
   onSignal: (signal: RiveSignal) => void;
@@ -1629,56 +1661,89 @@ function DesignTab({
     'headline',
   );
 
+  const priceSettings = (
+      <Panel
+        title="Offer & prices"
+        subtitle={
+          actionEnv.offers.products.find(
+            (row) =>
+              row.ref ===
+              (draft.offer.productId || (draft.offer.packId ? `pack:${draft.offer.packId}` : '')),
+          )?.label ?? 'Nothing picked'
+        }
+        open={panels.isOpen('offer')}
+        onToggle={() => panels.toggle('offer')}
+      >
+        <p className="text-[11px] font-medium leading-snug text-muted-foreground">
+          Never type a price. Write <span className="font-mono">{'{price}'}</span> and each person
+          sees the live store price in their own currency; if their price can&apos;t load, the
+          popup quietly doesn&apos;t show to them rather than showing a blank.
+        </p>
+        <Field
+          label="What this popup sells"
+          help="What {price} quotes in text that isn't on a buy button, and what a buy button charges for when it doesn't name its own product."
+        >
+          <StoreProductPicker
+            value={draft.offer.productId || (draft.offer.packId ? `pack:${draft.offer.packId}` : '')}
+            env={actionEnv.offers}
+            allowNone
+            onChange={(productId) => {
+              const parsed = parseProductRef(productId);
+              onPatch({
+                offer: {
+                  ...draft.offer,
+                  productId,
+                  packId: parsed?.kind === 'pack' ? parsed.packId : '',
+                },
+              });
+            }}
+          />
+        </Field>
+        <Field
+          label="Compare against"
+          help="Fills {was_price} and {save} — e.g. the same flies at their usual price. A discounted Plus subscription is compared with its own regular price, so it needs nothing here."
+        >
+          <StoreProductPicker
+            value={draft.offer.compareRef ?? ''}
+            env={actionEnv.offers}
+            allowNone
+            onChange={(compareRef) => onPatch({ offer: { ...draft.offer, compareRef } })}
+          />
+        </Field>
+      </Panel>
+  );
+
   return (
     <div className="space-y-2.5">
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <Field label="Format" help={TEMPLATE_HELP[draft.template]}>
-          <Select
-            value={draft.template}
-            options={CAMPAIGN_TEMPLATES.map((template) => ({
-              value: template,
-              label: TEMPLATE_LABELS[template],
-            }))}
-            onChange={(template) => onPatch({ template: template as CampaignTemplate })}
-          />
-        </Field>
-        <Field label="Status" help={STATUS_HELP[draft.status]}>
-          <Select
-            value={draft.status}
-            options={CAMPAIGN_STATUSES.map((status) => ({
-              value: status,
-              label: `${status} — ${STATUS_HELP[status].split('.')[0]}`,
-            }))}
-            onChange={(status) => onPatch({ status })}
-          />
-        </Field>
-      </div>
-
-      <p className="rounded-xl bg-muted/40 px-3 py-2 text-[11px] font-medium leading-snug text-muted-foreground">
-        {TEMPLATE_HELP[draft.template]}{' '}
-        <span className="font-black text-foreground">
-          {isBlockingTemplate(draft.template)
-            ? 'At most one takeover per session, across every campaign.'
-            : 'Never blocks what the user is doing.'}
-        </span>
-      </p>
-
-      <Panel
-        title="Artwork"
-        subtitle={draft.imageUrl ? 'Uploaded' : 'Nothing uploaded yet'}
-        open={panels.isOpen('artwork')}
-        onToggle={() => panels.toggle('artwork')}
-      >
-        <CanvasAssets
-          campaign={preview}
-          canUpload={!!draft.id || !!draft.name.trim()}
-          canvas={isCanvas}
-          uploading={uploading}
-          onUpload={onUpload}
-          onDeleteAsset={onDeleteAsset}
-        />
-        {isCanvas ? (
-          <div className="grid gap-2.5 sm:grid-cols-2">
+      {isCanvas && (
+          <CampaignCanvasEditor
+            campaign={preview}
+            uploading={!!uploading}
+            onUpload={onUpload}
+            renderTimer={(timer, update) => <CountdownFields draft={draft} timer={timer} patch={onPatch} update={update} />}
+            backgroundTools={<>
+              <h3 className="text-sm font-black">Background</h3>
+              <div className="space-y-3">
+            <ColorInput label="Canvas color" value={draft.canvas.fill || ''} allowClear onClear={() => onPatchCanvas({ fill: '' })}
+              onChange={(fill) => onPatchCanvas({ fill })} />
+            <Field label="Shape presets">
+              <Select value={String(draft.canvas.aspect)} onChange={(v) => onPatchCanvas({ aspect: Number(v) })}
+                options={[...([0.5625, 0.75, 0.8, 1, 1.5].includes(draft.canvas.aspect) ? [] : [{ value: String(draft.canvas.aspect), label: 'Custom' }]),
+                  { value: '0.5625', label: '9 × 16' }, { value: '0.75', label: '3 × 4' }, { value: '0.8', label: '4 × 5' },
+                  { value: '1', label: 'Square' }, { value: '1.5', label: '3 × 2' }]} />
+            </Field>
+            <Slider label="Corner radius" value={draft.canvas.corner ?? 0} min={0} max={50} suffix="%" onChange={(corner) => onPatchCanvas({ corner })} />
+                {draft.imageUrl && (
+            <Field label="Background image">
+              <Select value={draft.canvas.imageFit || 'contain'} onChange={(imageFit) => onPatchCanvas({ imageFit })}
+                options={[{ value: 'contain', label: 'Fit entire image' }, { value: 'cover', label: 'Crop to fill' },
+                  { value: 'fill', label: 'Stretch to fit' }, { value: 'hidden', label: 'Hide artwork' }]} />
+            </Field>
+                )}
+              </div>
+              <details>
+                <summary className="cursor-pointer text-sm font-bold">Custom dimensions</summary>
+                <div className="space-y-3 py-2">
             <Slider
               label="Popup width"
               value={draft.canvas.maxWidth}
@@ -1698,19 +1763,9 @@ function DesignTab({
               help="Width ÷ height. Uploading artwork sets this to match the file."
               onChange={(aspect) => onPatchCanvas({ aspect })}
             />
-          </div>
-        ) : null}
-      </Panel>
-
-      {isCanvas ? (
-        <Panel
-          title="Elements"
-          subtitle={`${draft.canvas.elements.length} on the artwork`}
-          open={panels.isOpen('elements')}
-          onToggle={() => panels.toggle('elements')}
-        >
-          <CampaignCanvasEditor
-            campaign={preview}
+                </div>
+              </details>
+            </>}
             canvas={draft.canvas}
             selectedId={selectedElementId}
             onSelect={onSelectElement}
@@ -1724,8 +1779,41 @@ function DesignTab({
             canUpload={!!draft.id || !!draft.name.trim()}
             dark={dark}
           />
-        </Panel>
-      ) : (
+      )}
+      <details key={draft.template} open={!isCanvas}>
+        <summary className="cursor-pointer py-2 text-xs font-bold text-muted-foreground">
+          {isCanvas ? 'Asset library, default prices and advanced settings' : 'Format and artwork'}
+        </summary>
+        {!draft.offer.layout && (
+          <Field label="Format" help={TEMPLATE_HELP[draft.template]}>
+          <Select
+            value={draft.template}
+            options={CAMPAIGN_TEMPLATES.map((template) => ({
+              value: template,
+              label: TEMPLATE_LABELS[template],
+            }))}
+            onChange={(template) => onPatch({ template: template as CampaignTemplate })}
+          />
+        </Field>
+        )}
+      <Panel
+        title="Artwork"
+        subtitle={draft.imageUrl ? 'Uploaded' : 'Nothing uploaded yet'}
+        open={panels.isOpen('artwork')}
+        onToggle={() => panels.toggle('artwork')}
+      >
+        <CanvasAssets
+          campaign={preview}
+          canUpload={!!draft.id || !!draft.name.trim()}
+          canvas={isCanvas}
+          uploading={uploading}
+          onUpload={onUpload}
+          onDeleteAsset={onDeleteAsset}
+        />
+      </Panel>
+      {isCanvas && priceSettings}
+      </details>
+      {!isCanvas && (
         <Panel
           title="Copy &amp; button"
           subtitle={draft.copy.headline || 'No headline yet'}
@@ -1831,55 +1919,7 @@ function DesignTab({
         </Panel>
       )}
 
-      <Panel
-        title="Offer & prices"
-        subtitle={
-          actionEnv.offers.products.find(
-            (row) =>
-              row.ref ===
-              (draft.offer.productId || (draft.offer.packId ? `pack:${draft.offer.packId}` : '')),
-          )?.label ?? 'Nothing picked'
-        }
-        open={panels.isOpen('offer')}
-        onToggle={() => panels.toggle('offer')}
-      >
-        <p className="text-[11px] font-medium leading-snug text-muted-foreground">
-          Never type a price. Write <span className="font-mono">{'{price}'}</span> and each person
-          sees the live store price in their own currency; if their price can&apos;t load, the
-          popup quietly doesn&apos;t show to them rather than showing a blank.
-        </p>
-        <Field
-          label="What this popup sells"
-          help="What {price} quotes in text that isn't on a buy button, and what a buy button charges for when it doesn't name its own product."
-        >
-          <StoreProductPicker
-            value={draft.offer.productId || (draft.offer.packId ? `pack:${draft.offer.packId}` : '')}
-            env={actionEnv.offers}
-            allowNone
-            onChange={(productId) => {
-              const parsed = parseProductRef(productId);
-              onPatch({
-                offer: {
-                  ...draft.offer,
-                  productId,
-                  packId: parsed?.kind === 'pack' ? parsed.packId : '',
-                },
-              });
-            }}
-          />
-        </Field>
-        <Field
-          label="Compare against"
-          help="Fills {was_price} and {save} — e.g. the same flies at their usual price. A discounted Plus subscription is compared with its own regular price, so it needs nothing here."
-        >
-          <StoreProductPicker
-            value={draft.offer.compareRef ?? ''}
-            env={actionEnv.offers}
-            allowNone
-            onChange={(compareRef) => onPatch({ offer: { ...draft.offer, compareRef } })}
-          />
-        </Field>
-      </Panel>
+      {!isCanvas && priceSettings}
 
       {hasRiveElement || draft.art === 'rive' ? (
         <Panel
@@ -2063,6 +2103,7 @@ function RulesTab({
                         minDays: undefined,
                         minMinutes: undefined,
                         minStreak: undefined,
+                        minSpares: undefined,
                       })
                     }
                   />
@@ -2102,6 +2143,16 @@ function RulesTab({
             + Add a trigger
           </button>
         </div>
+        {draft.tier !== 'critical' && draft.template === 'canvas' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Session limit" hint="Shared within this tier group. 0 removes the limit.">
+              <NumberInput min={0} value={draft.caps.sessionMax ?? 1} onChange={(sessionMax) => onPatch({ caps: { ...draft.caps, sessionMax } })} />
+            </Field>
+            {draft.tier !== 'moment_offer' && <Field label="Gap after other popups" hint="On this device. 0 skips the gap.">
+              <NumberInput min={0} suffix="h" value={draft.caps.deviceGapHours ?? 4} onChange={(deviceGapHours) => onPatch({ caps: { ...draft.caps, deviceGapHours } })} />
+            </Field>}
+          </div>
+        )}
       </Panel>
 
       <Panel
@@ -2306,6 +2357,11 @@ function AudienceTab({
         </Field>
       </div>
 
+      <Field label="Only show if disconnected" hint="Hide this campaign after the selected integration is active.">
+        <Select value={targeting.missingConnection ?? 'any'} onChange={(missingConnection) => set({ missingConnection })}
+          options={[{ value: 'any', label: 'No connection filter' }, { value: 'calendar', label: 'No active calendar' },
+            { value: 'google', label: 'Google Calendar' }, { value: 'apple', label: 'Apple Calendar' }, { value: 'claude', label: 'Claude' }]} />
+      </Field>
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Account at least">
           <NumberInput
@@ -2390,6 +2446,7 @@ function LaunchTab({
   onExplainEmail,
   onRunExplain,
   onResetState,
+  platform, onPlatform,
   onPatch,
   onJumpToNote,
 }: {
@@ -2403,6 +2460,8 @@ function LaunchTab({
   onExplainEmail: (value: string) => void;
   onRunExplain: () => void;
   onResetState: () => void;
+  platform: string;
+  onPlatform: (value: string) => void;
   onPatch: (partial: Partial<CampaignRow>) => void;
   onJumpToNote: (note: ReviewNote) => void;
 }) {
@@ -2566,11 +2625,11 @@ function LaunchTab({
           Dry run
         </p>
         <p className="mt-1 text-[11px] font-medium leading-snug text-muted-foreground">
-          Check every campaign against a real account, and see the reason when one wouldn&apos;t
-          show. Session rules (one takeover per session, what the user is in the middle of) are
-          decided on the device, so a campaign marked eligible here may still wait for a better
-          moment.
+          Tests saved rules for this account. Device limits, triggers and price availability still apply.
         </p>
+        <Field label="Test platform">
+          <Select value={platform} onChange={onPlatform} options={[{ value: 'web', label: 'Web' }, { value: 'ios', label: 'iOS' }, { value: 'android', label: 'Android' }]} />
+        </Field>
         <div className="mt-2 flex flex-wrap gap-2">
           <input
             value={explainEmail}
@@ -2643,6 +2702,7 @@ function Metric({ label, value }: { label: string; value: string }) {
  * "Buy a fly pack" here must not open a payment sheet.
  */
 function CampaignPreview({
+  payload,
   row,
   dark,
   surface,
@@ -2652,6 +2712,7 @@ function CampaignPreview({
   onContents,
 }: {
   row: CampaignRow;
+  payload: CampaignPayload;
   dark: boolean;
   surface: PreviewSurface;
   selectedElementId: string | null;
@@ -2662,7 +2723,6 @@ function CampaignPreview({
   const [outcome, setOutcome] = useState<string | null>(null);
   const holderRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1);
-  const payload = useMemo(() => toPayload(row), [row]);
   const blocking = isBlockingTemplate(row.template);
 
   const frame = surface === 'web' ? { w: 720, h: 560 } : { w: 320, h: 640 };

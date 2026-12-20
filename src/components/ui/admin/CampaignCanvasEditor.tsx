@@ -17,8 +17,10 @@ import {
   Maximize2,
   Trash2,
   Type,
-  Unlock,
+  Unlock, ImagePlus, MousePointer2, Clock3, Percent, X, Film, Underline, ChevronRight,
 } from 'lucide-react';
+import styles from './CampaignCanvasEditor.module.css';
+import { StoreProductPicker } from './campaigns/StoreProductPicker';
 import { cn } from '@/lib/utils';
 import { CampaignCanvasView } from '@/components/campaigns/CampaignCanvasView';
 import {
@@ -50,8 +52,6 @@ import {
   TIMER_EXPIRY_LABELS,
   TIMER_FORMATS,
   TIMER_FORMAT_LABELS,
-  TIMER_MODES,
-  TIMER_MODE_LABELS,
   createElement,
   isClickableElement,
   newElementId,
@@ -63,7 +63,6 @@ import {
   type TextAlignment,
   type TimerExpiry,
   type TimerFormat,
-  type TimerMode,
 } from '@/lib/campaigns/types';
 
 /** How close to a guide (in % of the artwork) counts as a snap. */
@@ -78,16 +77,21 @@ type Guide = { axis: 'v' | 'h'; at: number };
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-const ELEMENT_ICONS: Partial<Record<ElementType, string>> = {
-  text: 'T',
-  image: '▣',
-  rive: '✦',
-  button: '⬭',
-  text_button: 'a',
-  discount: '%',
-  timer: '⏱',
-  close: '✕',
+const ELEMENT_ICONS = {
+  text: Type, image: ImageIcon, rive: Film, button: MousePointer2,
+  text_button: Underline, discount: Percent, timer: Clock3, close: X,
 };
+
+function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group border-t border-border">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-bold">
+        <ChevronRight className="size-4 text-muted-foreground group-open:rotate-90" />{title}
+      </summary>
+      <div className="space-y-3 pb-2 pt-1">{children}</div>
+    </details>
+  );
+}
 
 /**
  * The artwork is the popup, so nothing may leave it. Every drag, resize and
@@ -147,7 +151,7 @@ export function CampaignCanvasEditor({
   actionEnv,
   onUploadRive,
   canUpload,
-  dark,
+  dark, backgroundTools, uploading, onUpload, renderTimer,
 }: {
   campaign: CampaignPayload;
   canvas: CampaignCanvas;
@@ -162,8 +166,11 @@ export function CampaignCanvasEditor({
   onUploadRive?: () => void;
   canUpload?: boolean;
   dark: boolean;
+  backgroundTools: React.ReactNode;
+  uploading: boolean;
+  onUpload: (file: File, kind: 'background' | 'asset', layerId?: string) => void;
+  renderTimer: (element: CampaignElement, patch: (id: string, changes: Partial<CampaignElement>) => void) => React.ReactNode;
 }) {
-  const surfaceRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [grid, setGrid] = useState(false);
@@ -189,13 +196,18 @@ export function CampaignCanvasEditor({
     if (!stage) return;
     const measure = () => {
       const available = stage.clientWidth - 32;
-      setZoom(Math.min(1, Math.max(0.35, available / canvas.maxWidth)));
+      setZoom(Math.min(1, Math.max(0.1, available / canvas.maxWidth),
+        Math.max(260, window.innerHeight * 0.52) * (canvas.aspect || 0.75) / canvas.maxWidth));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
-    return () => observer.disconnect();
-  }, [canvas.maxWidth]);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [canvas.maxWidth, canvas.aspect]);
 
   const startDrag = (
     event: React.PointerEvent,
@@ -205,9 +217,11 @@ export function CampaignCanvasEditor({
     if (locked.includes(element.id)) return;
     event.preventDefault();
     event.stopPropagation();
+    const surface = event.currentTarget.closest<HTMLElement>('[data-canvas-surface]');
+    surface?.closest<HTMLElement>('[role="application"]')?.focus({ preventScroll: true });
     onSelect(element.id);
 
-    const rect = surfaceRef.current?.getBoundingClientRect();
+    const rect = surface?.getBoundingClientRect();
     if (!rect) return;
 
     const startX = event.clientX;
@@ -275,10 +289,12 @@ export function CampaignCanvasEditor({
       setGuides([]);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const selected = canvas.elements.find((item) => item.id === selectedId) ?? null;
@@ -361,197 +377,284 @@ export function CampaignCanvasEditor({
     [campaign, canvas, hidden],
   );
 
+  const fileRef = useRef<HTMLInputElement>(null);
+  const add = (type: ElementType) => {
+    const element = createElement(type, canvas.elements.length);
+    if (type === 'timer' && campaign.offer.layout) element.timerExpiry = 'close';
+    if (!campaign.imageUrl && !canvas.fill && ['text', 'timer', 'discount', 'text_button'].includes(type)) element.color = '#234635';
+    onChange({ ...canvas, elements: [...canvas.elements, element] });
+    onSelect(element.id);
+  };
+  const mainTools: ElementType[] = ['text', 'image', 'button', 'timer'];
+  const remaining = ELEMENT_TYPES.filter((type) => !mainTools.includes(type));
+  const layers = [...canvas.elements].sort((a, b) => Number(b.action === 'buy_product') - Number(a.action === 'buy_product'));
   return (
-    <div className="space-y-3">
-      <div
-        ref={stageRef}
-        className={cn(
-          'relative overflow-hidden rounded-2xl p-4 outline-none',
-          dark ? 'dark bg-neutral-900' : 'bg-neutral-800',
-        )}
-        onKeyDown={onKeyDown}
-        onPointerDown={(event) => {
-          if (event.target === event.currentTarget) onSelect(null);
-        }}
-        tabIndex={0}
-        role="application"
-        aria-label="Popup canvas"
-      >
-        <div
-          className="relative mx-auto"
-          style={{ width: canvas.maxWidth * zoom, height: (canvas.maxWidth / (canvas.aspect || 0.75)) * zoom }}
-        >
+    <div className={styles.studio}>
+      <div className={styles.workbench}>
+        <div className={styles.artboard}>
+          <div className="mb-3 flex flex-wrap items-center gap-1">
+            <input type="file" hidden ref={fileRef} accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUpload(file, 'background');
+                e.target.value = '';
+              }} />
+            <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}
+              className="mr-1 flex items-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-bold text-primary-foreground">
+              <ImagePlus className="size-4" />
+              {uploading ? 'Uploading…' : campaign.imageUrl ? 'Replace artwork' : 'Upload artwork'}
+            </button>
+            {mainTools.map((type) => {
+              const Icon = ELEMENT_ICONS[type];
+              return <button key={type} type="button" onClick={() => add(type)}
+                className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold hover:bg-muted">
+                <Icon className="size-4" />{ELEMENT_LABELS[type]}
+              </button>;
+            })}
+            <select aria-label="Add another element" value="" onChange={(e) => add(e.target.value as ElementType)}
+              className="w-20 cursor-pointer rounded-lg bg-muted px-2 py-2 text-xs font-bold">
+              <option value="" disabled>More</option>
+              {remaining.map((type) => <option key={type} value={type}>{ELEMENT_LABELS[type]}</option>)}
+            </select>
+          </div>
           <div
-            ref={surfaceRef}
-            className="relative origin-top-left"
-            style={{ width: canvas.maxWidth, transform: `scale(${zoom})` }}
+            ref={stageRef}
+            className={cn(
+              'relative flex min-h-64 items-center overflow-hidden rounded-2xl px-4 py-12 outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              dark ? 'dark bg-neutral-900' : 'bg-[#e6ebe7]',
+            )}
+            onKeyDown={onKeyDown}
+            onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const file = e.dataTransfer.files[0];
+              if (!uploading && file) onUpload(file, 'background');
+            }}
+            onPointerDown={(event) => {
+              if (event.target === event.currentTarget) onSelect(null);
+            }}
+            tabIndex={0}
+            role="application"
+            aria-label="Popup canvas"
           >
-            <CampaignCanvasView
-              campaign={visibleCampaign}
-              editing
-              selectedId={selectedId}
-              onSelectElement={onSelect}
-              onActivate={() => {}}
-              onDismiss={() => {}}
-              onSignal={onSignal}
-              onRiveContents={onRiveContents}
-            />
-
-            {grid ? (
+            <div
+              className="relative mx-auto"
+              style={{ width: canvas.maxWidth * zoom, height: (canvas.maxWidth / (canvas.aspect || 0.75)) * zoom }}
+            >
               <div
-                className="pointer-events-none absolute inset-0 z-[600]"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px)',
-                  backgroundSize: '10% 10%',
-                }}
-              />
-            ) : null}
+                data-canvas-surface
+                className="relative origin-top-left drop-shadow-lg"
+                style={{ width: canvas.maxWidth, transform: `scale(${zoom})` }}
+              >
+                <CampaignCanvasView
+                  campaign={visibleCampaign}
+                  editing
+                  selectedId={selectedId}
+                  onSelectElement={onSelect}
+                  onActivate={() => {}}
+                  onDismiss={() => {}}
+                  onSignal={onSignal}
+                  onRiveContents={onRiveContents}
+                />
 
-            {/* Handles sit above the artwork so a drag never lands on a button. */}
-            <div className="absolute inset-0">
-              {canvas.elements.map((element) => {
-                const isLocked = locked.includes(element.id);
-                const isHidden = hidden.includes(element.id);
-                const isSelected = selectedId === element.id;
-                const tiny =
-                  isClickableElement(element.type) &&
-                  (element.w < TAP_TARGET_MIN.w || element.h < TAP_TARGET_MIN.h);
-                return (
+                {!campaign.imageUrl && !canvas.fill && canvas.elements.every((e) =>
+                  e.type === 'close' || e.type === 'timer' || e.action === 'buy_product') && (
+                  <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
+                    className="absolute inset-x-[9%] top-[15%] z-[610] flex h-[36%] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 text-sm font-bold text-foreground hover:bg-primary/10">
+                    <ImagePlus className="mb-1 size-6 text-primary" />
+                    {uploading ? 'Uploading…' : 'Drop artwork or click to upload'}
+                    <span className="text-xs font-medium text-muted-foreground">PNG, JPG or WebP · up to 10 MB</span>
+                  </button>
+                )}
+                {grid ? (
                   <div
-                    key={element.id}
-                    onPointerDown={(event) => startDrag(event, element, 'move')}
-                    className={cn(
-                      'absolute',
-                      isLocked
-                        ? 'cursor-not-allowed'
-                        : isSelected
-                          ? 'cursor-move outline outline-2 outline-primary'
-                          : 'cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60',
-                      isHidden && 'opacity-30 outline-dashed',
-                      tiny && !isSelected && 'outline outline-1 outline-dashed outline-amber-400',
-                    )}
+                    className="pointer-events-none absolute inset-0 z-[600]"
                     style={{
-                      left: `${element.x}%`,
-                      top: `${element.y}%`,
-                      width: `${element.w}%`,
-                      height: `${element.h}%`,
-                      transform: element.rotation
-                        ? `rotate(${element.rotation}deg)`
-                        : undefined,
-                      zIndex: 700 + element.z,
+                      backgroundImage:
+                        'linear-gradient(to right, rgba(120,135,125,0.45) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,135,125,0.45) 1px, transparent 1px)',
+                      backgroundSize: '10% 10%',
                     }}
-                  >
-                    {isSelected && !isLocked
-                      ? (['nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w'] as Handle[]).map(
-                          (handle) => (
-                            <span
-                              key={handle}
-                              onPointerDown={(event) => startDrag(event, element, handle)}
-                              style={handleStyle(handle, zoom)}
-                              className="absolute rounded-sm bg-primary ring-2 ring-background"
-                            />
-                          ),
-                        )
-                      : null}
-                  </div>
-                );
-              })}
+                  />
+                ) : null}
+
+                {/* Handles sit above the artwork so a drag never lands on a button. */}
+                <div className="absolute inset-0" onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
+                  {canvas.elements.map((element) => {
+                    const isLocked = locked.includes(element.id);
+                    const isHidden = hidden.includes(element.id);
+                    const isSelected = selectedId === element.id;
+                    const tiny =
+                      isClickableElement(element.type) &&
+                      (element.w < TAP_TARGET_MIN.w || element.h < TAP_TARGET_MIN.h);
+                    return (
+                      <div
+                        key={element.id}
+                        onPointerDown={(event) => startDrag(event, element, 'move')}
+                        className={cn(
+                          'absolute touch-none select-none',
+                          isLocked
+                            ? 'cursor-not-allowed'
+                            : isSelected
+                              ? 'cursor-move outline outline-2 outline-primary'
+                              : 'cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60',
+                          isHidden && 'pointer-events-none invisible',
+                          tiny && !isSelected && 'outline outline-1 outline-dashed outline-amber-400',
+                        )}
+                        style={{
+                          left: `${element.x}%`,
+                          top: `${element.y}%`,
+                          width: `${element.w}%`,
+                          height: `${element.h}%`,
+                          transform: element.rotation
+                            ? `rotate(${element.rotation}deg)`
+                            : undefined,
+                          zIndex: 700 + element.z,
+                        }}
+                      >
+                        {element.opacity === 0 && (
+                          <span className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden border-2 border-dashed border-sky-500 bg-sky-900/60 text-xs font-bold text-white">
+                            {element.label || 'Tap area'}
+                          </span>
+                        )}
+                        {isSelected && !isLocked
+                          ? (['nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w'] as Handle[]).map(
+                              (handle) => (
+                                <span
+                                  key={handle}
+                                  onPointerDown={(event) => startDrag(event, element, handle)}
+                                  style={handleStyle(handle, zoom)}
+                                  className="absolute rounded-sm bg-primary ring-2 ring-background"
+                                />
+                              ),
+                            )
+                          : null}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {guides.map((guide, index) =>
+                  guide.axis === 'v' ? (
+                    <span
+                      key={`v-${guide.at}-${index}`}
+                      className="pointer-events-none absolute inset-y-0 z-[999] w-px bg-sky-400"
+                      style={{ left: `${guide.at}%` }}
+                    />
+                  ) : (
+                    <span
+                      key={`h-${guide.at}-${index}`}
+                      className="pointer-events-none absolute inset-x-0 z-[999] h-px bg-sky-400"
+                      style={{ top: `${guide.at}%` }}
+                    />
+                  ),
+                )}
+              </div>
             </div>
 
-            {guides.map((guide, index) =>
-              guide.axis === 'v' ? (
-                <span
-                  key={`v-${guide.at}-${index}`}
-                  className="pointer-events-none absolute inset-y-0 z-[999] w-px bg-sky-400"
-                  style={{ left: `${guide.at}%` }}
-                />
-              ) : (
-                <span
-                  key={`h-${guide.at}-${index}`}
-                  className="pointer-events-none absolute inset-x-0 z-[999] h-px bg-sky-400"
-                  style={{ top: `${guide.at}%` }}
-                />
-              ),
-            )}
+            <div className="absolute right-3 top-2 flex items-center gap-1 rounded-lg bg-black/65">
+              <button
+                type="button"
+                onClick={() => setGrid((value) => !value)}
+                title="Toggle grid"
+                aria-pressed={grid}
+                className={cn(
+                  'flex h-7 w-7 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10',
+                  grid && 'bg-white/20 text-white',
+                )}
+              >
+                <Grid3x3 className="h-3.5 w-3.5" />
+              </button>
+              <span className="flex h-7 items-center gap-1 rounded-lg bg-black/40 px-2 text-[10px] font-black tabular-nums text-white/70">
+                <Maximize2 className="h-3 w-3" />
+                {Math.round(zoom * 100)}%
+              </span>
+            </div>
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">Drag to move. Pull a corner to resize. Uploading saves the campaign.</p>
         </div>
-
-        <div className="absolute right-3 top-3 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setGrid((value) => !value)}
-            title="Toggle grid"
-            aria-pressed={grid}
-            className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10',
-              grid && 'bg-white/20 text-white',
-            )}
-          >
-            <Grid3x3 className="h-3.5 w-3.5" />
-          </button>
-          <span className="flex h-7 items-center gap-1 rounded-lg bg-black/40 px-2 text-[10px] font-black tabular-nums text-white/70">
-            <Maximize2 className="h-3 w-3" />
-            {Math.round(zoom * 100)}%
-          </span>
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select a layer">
+            <button type="button" className={styles.layer} aria-pressed={!selected} onClick={() => onSelect(null)}>
+              <ImageIcon className="size-4" />Background
+            </button>
+            {layers.map((layer) => {
+              const Icon = ELEMENT_ICONS[layer.type];
+              return (
+                <button key={layer.id} type="button" className={styles.layer}
+                  aria-pressed={selectedId === layer.id} onClick={() => onSelect(layer.id)}>
+                  <Icon className="size-4 shrink-0" />
+                  <span className="truncate">{layer.label || ELEMENT_LABELS[layer.type]}</span>
+                  {layer.action === 'buy_product' && !layer.productId &&
+                    <span title="Needs product" className="size-2 shrink-0 rounded-full bg-amber-500" />}
+                </button>
+              );
+            })}
+          </div>
+          {selected ? (
+            <section key={selected.id} className="space-y-3 border-t border-border pt-3">
+              <div className="flex items-center gap-2">
+                <h3 className="min-w-0 flex-1 truncate text-base font-black">{selected.label || ELEMENT_LABELS[selected.type]}</h3>
+                <button type="button" aria-label="Duplicate layer" onClick={() => duplicate(selected.id)} className="rounded-lg p-2 hover:bg-muted"><Copy className="size-4" /></button>
+                <button type="button" aria-label="Remove layer" onClick={() => remove(selected.id)} className="rounded-lg p-2 hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button>
+              </div>
+              <Inspector
+                element={selected}
+                timerFields={selected.type === 'timer' && renderTimer(selected, patch)}
+                uploadImage={<label className="block text-xs font-bold">Upload image
+                  <input type="file" disabled={uploading} accept="image/png,image/jpeg,image/webp"
+                    className="mt-1 w-full text-xs" onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) onUpload(file, 'asset', selected.id);
+                      e.target.value = '';
+                    }} /></label>}
+                campaign={campaign}
+                canvas={canvas}
+                riveContents={riveContents}
+                library={library}
+                actionEnv={actionEnv}
+                onUploadRive={onUploadRive}
+                canUpload={canUpload}
+                onPatch={(partial) => patch(selected.id, partial)}
+              />
+            </section>
+          ) : (
+            <div className="space-y-3">
+              {layers.some((layer) => layer.action === 'buy_product') && (
+                <div className="space-y-1">
+                  <h3 className="text-sm font-black">Products</h3>
+                  {layers.filter((layer) => layer.action === 'buy_product').map((layer) => (
+                    <button type="button" key={layer.id} onClick={() => onSelect(layer.id)}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl bg-muted px-3 py-3 text-left text-xs font-bold hover:bg-primary/10">
+                      <span className="shrink-0">{layer.label}</span>
+                      <span className="ml-auto truncate text-primary">{actionEnv.offers.products.find((p) => p.ref === layer.productId)?.label || 'Choose product'}</span>
+                      <ChevronRight className="size-4 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {backgroundTools}
+            </div>
+          )}
+          {layers.length > 0 && <Disclosure title="Arrange layers">
+            <Layers
+              canvas={canvas}
+              selectedId={selectedId}
+              hidden={hidden}
+              locked={locked}
+              onSelect={onSelect}
+              onChange={onChange}
+              onDuplicate={duplicate}
+              onRemove={remove}
+              onToggleHidden={(id) =>
+                setHidden((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+              }
+              onToggleLocked={(id) =>
+                setLocked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+              }
+            />
+          </Disclosure>}
         </div>
       </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {ELEMENT_TYPES.map((type) => (
-          <button
-            key={type}
-            type="button"
-            onClick={() => {
-              const element = createElement(type, canvas.elements.length);
-              onChange({ ...canvas, elements: [...canvas.elements, element] });
-              onSelect(element.id);
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-black text-muted-foreground transition-colors hover:bg-muted-foreground/15 hover:text-foreground"
-          >
-            <span className="text-[13px] leading-none">{ELEMENT_ICONS[type] ?? '+'}</span>
-            {ELEMENT_LABELS[type]}
-          </button>
-        ))}
-      </div>
-
-      <Layers
-        canvas={canvas}
-        selectedId={selectedId}
-        hidden={hidden}
-        locked={locked}
-        onSelect={onSelect}
-        onChange={onChange}
-        onDuplicate={duplicate}
-        onRemove={remove}
-        onToggleHidden={(id) =>
-          setHidden((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-        }
-        onToggleLocked={(id) =>
-          setLocked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-        }
-      />
-
-      {selected ? (
-        <Inspector
-          element={selected}
-          campaign={campaign}
-          canvas={canvas}
-          riveContents={riveContents}
-          library={library}
-          actionEnv={actionEnv}
-          onUploadRive={onUploadRive}
-          canUpload={canUpload}
-          onPatch={(partial) => patch(selected.id, partial)}
-        />
-      ) : (
-        <p className="rounded-xl bg-muted/50 p-3 text-[11px] font-medium leading-relaxed text-muted-foreground">
-          Pick an element to style it. Drag to move, drag a handle to resize, hold shift to keep
-          it on one axis, arrow keys to nudge (shift for bigger steps).{' '}
-          <span className="font-black">⌫</span> deletes,{' '}
-          <span className="font-black">⌘D</span> duplicates.
-        </p>
-      )}
     </div>
   );
 }
@@ -652,7 +755,7 @@ function Layers({
             )}
           >
             <span className="w-4 shrink-0 text-center text-[12px] leading-none text-muted-foreground">
-              {ELEMENT_ICONS[element.type] ?? '•'}
+              {React.createElement(ELEMENT_ICONS[element.type], { className: 'size-4' })}
             </span>
             <button
               type="button"
@@ -731,8 +834,10 @@ function Inspector({
   actionEnv,
   onUploadRive,
   canUpload,
-  onPatch,
+  onPatch, timerFields, uploadImage,
 }: {
+  timerFields: React.ReactNode;
+  uploadImage: React.ReactNode;
   element: CampaignElement;
   campaign: CampaignPayload;
   canvas: CampaignCanvas;
@@ -758,22 +863,255 @@ function Inspector({
     isClickableElement(element.type) &&
     (element.w < TAP_TARGET_MIN.w || element.h < TAP_TARGET_MIN.h);
 
-  return (
-    <div className="space-y-3 rounded-xl bg-muted/50 p-3">
-      <div className="flex items-center gap-2">
-        <TextInput
-          value={element.label}
-          placeholder={ELEMENT_LABELS[element.type]}
-          onChange={(label) => onPatch({ label })}
-        />
-        <span className="shrink-0 rounded-md bg-background px-2 py-1.5 text-[11px] font-black text-muted-foreground">
-          {ELEMENT_LABELS[element.type]}
-        </span>
-      </div>
-      <p className="text-[10px] font-bold text-muted-foreground">
-        Reported in stats as <span className="font-mono">{element.id}</span>
-      </p>
+  const purchase = element.action === 'buy_product';
+  const ref = element.productId || '';
+  const duplicate = purchase && ref && campaign.offer.layout &&
+    canvas.elements.some((other) => other.id !== element.id && other.action === 'buy_product' && other.productId === ref);
+  const display = element.opacity === 0 ? 'area' : element.background ? 'button' : 'price';
+  const action = isClickableElement(element.type) && (
+    <ActionPicker compact config={{ ...element, action: element.action ?? 'dismiss' }}
+      env={actionEnv} onChange={onPatch} />
+  );
+  const label = (
+    <Field label={element.type === 'timer' ? 'Timer text' : purchase ? 'Price label' : 'Text'}>
+      <TextInput value={element.text ?? ''} onChange={(text) => onPatch({ text })} />
+    </Field>
+  );
 
+  return (
+    <div className="space-y-3">
+      {purchase && (
+        <>
+          <StoreProductPicker value={ref} env={actionEnv.offers} allowShop={!campaign.offer.layout}
+            initiallyOpen={!ref && actionEnv.offers.products.some((p) => p.source === 'registered')}
+            onChange={(productId) => onPatch({ productId })} />
+          {duplicate ? <p role="alert" className="text-sm text-destructive">Choose a different product on each side.</p> :
+            campaign.offer.layout && !actionEnv.offers.loading && !campaign.bundles?.[ref] &&
+            <p className="text-xs text-muted-foreground">Choose a one-time product with flies and one cosmetic.</p>}
+          <Field label="Show on artwork">
+            <SegmentedControl value={display}
+              options={[{ value: 'button', label: 'Button' }, { value: 'price', label: 'Price only' }, { value: 'area', label: 'Tap area' }]}
+              onChange={(next) => onPatch(next === 'area' ? { opacity: 0 } :
+                next === 'price' ? { background: '', shadow: false, borderWidth: 0, opacity: 100, text: '{price}' } :
+                { opacity: 100, background: element.background || '#256c3c', text: element.text || '{price}', shadow: true })} />
+          </Field>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {display === 'area' ? 'Only the editor shows the outline. Place it over a clearly marked purchase button.' :
+              'The store supplies the price. Tapping opens checkout.'}
+          </p>
+        </>
+      )}
+      {element.type === 'timer' && timerFields}
+      {isText && !purchase && element.type !== 'close' && element.type !== 'timer' && label}
+      {!purchase && element.type !== 'close' && action}
+      {element.type === 'image' ? (
+        <div className="space-y-2">
+          {uploadImage}
+          <Field label="Image">
+            <Select
+              value={element.assetId ?? ''}
+              options={[
+                { value: '', label: 'Pick an upload…' },
+                ...imageAssets.map((asset) => ({
+                  value: asset.id,
+                  label: asset.name || asset.id,
+                })),
+              ]}
+              onChange={(assetId) => onPatch({ assetId })}
+            />
+          </Field>
+          <Field label="Fit">
+            <Select
+              value={element.fit ?? 'contain'}
+              options={[
+                { value: 'contain' as const, label: 'Contain — whole image fits' },
+                { value: 'cover' as const, label: 'Cover — fills and crops' },
+              ]}
+              onChange={(fit) => onPatch({ fit })}
+            />
+          </Field>
+        </div>
+      ) : null}
+
+      {element.type === 'rive' ? (
+        <div className="space-y-2">
+          <RiveStudio
+            spec={element}
+            contents={ownContents}
+            library={library}
+            assets={riveAssets}
+            canUpload={canUpload}
+            onUploadRive={onUploadRive}
+            onPatch={(partial) => onPatch(partial)}
+          />
+          <Field label="Fit">
+            <Select
+              value={element.fit ?? 'contain'}
+              options={[
+                { value: 'contain' as const, label: 'Contain — whole animation fits' },
+                { value: 'cover' as const, label: 'Cover — fills and crops' },
+              ]}
+              onChange={(fit) => onPatch({ fit })}
+            />
+          </Field>
+        </div>
+      ) : null}
+      {isText && !(purchase && display === 'area') && (
+        <div className="flex flex-wrap items-center gap-3">
+          <ColorInput label="Text" value={element.color ?? '#ffffff'} onChange={(color) => onPatch({ color })} />
+        <ColorInput
+          label="Fill"
+          value={element.background || ''}
+          onChange={(background) => onPatch({ background })}
+          allowClear
+          onClear={() => onPatch({ background: '' })}
+        />
+        </div>
+      )}
+      {isText && element.type !== 'close' && !(purchase && display === 'area') && (
+            <Slider
+              label="Size"
+              value={element.fontSize ?? 6}
+              min={1}
+              max={20}
+              step={0.25}
+              suffix="%"
+              help="A percentage of the popup's width, so type scales with the artwork."
+              onChange={(fontSize) => onPatch({ fontSize })}
+            />
+      )}
+      {element.type === 'timer' && (
+        <Disclosure title="Clock format and expiry">
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Format">
+              <Select
+                value={element.timerFormat ?? 'hms'}
+                options={TIMER_FORMATS.map((format) => ({
+                  value: format as TimerFormat,
+                  label: TIMER_FORMAT_LABELS[format],
+                }))}
+                onChange={(timerFormat) => onPatch({ timerFormat })}
+              />
+            </Field>
+            <Field label="At zero">
+              <Select
+                value={element.timerExpiry ?? 'freeze'}
+                options={TIMER_EXPIRY.map((expiry) => ({
+                  value: expiry as TimerExpiry,
+                  label: TIMER_EXPIRY_LABELS[expiry],
+                }))}
+                onChange={(timerExpiry) => onPatch({ timerExpiry })}
+              />
+            </Field>
+          </div>
+        </Disclosure>
+      )}
+      <Disclosure title={isText ? 'Text and style' : 'Style'}>
+        {(purchase || element.type === 'timer') && <>
+          {label}
+          <p className="text-xs text-muted-foreground">
+            {purchase ? 'Keep {price} where the store price belongs.' : 'Keep {time} where the countdown belongs.'}
+          </p>
+        </>}
+        {element.type === 'close' && <Field label="Replace close icon with text">
+          <TextInput value={element.text ?? ''} onChange={(text) => onPatch({ text })} />
+        </Field>}
+        {isText && <>
+          <Field label="Typeface">
+            <Select value={element.fontFamily ?? 'brand'} onChange={(fontFamily) => onPatch({ fontFamily })}
+              options={(['brand', 'system-ui', 'Georgia', 'Arial', 'monospace'] as const).map((value) => ({
+                value, label: value === 'brand' ? 'Frogress' : value,
+              }))} />
+          </Field>
+            <Slider
+              label="Weight"
+              value={element.fontWeight ?? 900}
+              min={100}
+              max={900}
+              step={100}
+              onChange={(fontWeight) => onPatch({ fontWeight })}
+            />
+          <div className="grid grid-cols-2 gap-2">
+            <Slider
+              label="Line height"
+              value={element.lineHeight ?? 1.15}
+              min={0.7}
+              max={2.5}
+              step={0.05}
+              onChange={(lineHeight) => onPatch({ lineHeight })}
+            />
+            <Slider
+              label="Letter spacing"
+              value={element.letterSpacing ?? 0}
+              min={-0.1}
+              max={0.5}
+              step={0.01}
+              suffix="em"
+              onChange={(letterSpacing) => onPatch({ letterSpacing })}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <SegmentedControl
+              size="sm"
+              value={element.align ?? 'center'}
+              options={TEXT_ALIGNMENTS.map((align) => ({
+                value: align as TextAlignment,
+                label: align === 'left' ? '⇤' : align === 'right' ? '⇥' : '⇔',
+                title: align,
+              }))}
+              onChange={(align) => onPatch({ align })}
+            />
+            <Toggle
+              checked={!!element.uppercase}
+              label="Caps"
+              onChange={(uppercase) => onPatch({ uppercase })}
+            />
+            <Toggle
+              checked={!!element.italic}
+              label="Italic"
+              onChange={(italic) => onPatch({ italic })}
+            />
+          </div>
+        </>}
+      {element.type === 'discount' ? (
+        <Field label="Decoration">
+          <Select
+            value={element.discountStyle ?? 'strike'}
+            options={DISCOUNT_STYLES.map((style) => ({
+              value: style as DiscountStyle,
+              label: DISCOUNT_STYLE_LABELS[style],
+            }))}
+            onChange={(discountStyle) => onPatch({ discountStyle })}
+          />
+        </Field>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Slider
+          label="Corner"
+          value={element.radius ?? 0}
+          min={0}
+          max={30}
+          step={0.5}
+          suffix="%"
+          onChange={(radius) => onPatch({ radius })}
+        />
+        <Toggle
+          checked={!!element.shadow}
+          label="Shadow"
+          onChange={(shadow) => onPatch({ shadow })}
+        />
+        <Slider
+          label="Opacity"
+          value={element.opacity ?? 100}
+          min={0}
+          max={100}
+          suffix="%"
+          onChange={(opacity) => onPatch({ opacity })}
+        />
+      </div>
+      </Disclosure>
+      <Disclosure title="Position and size">
       <div className="grid grid-cols-4 gap-2">
         <Field label="X %">
           <NumberInput
@@ -859,264 +1197,25 @@ function Inspector({
         suffix="°"
         onChange={(rotation) => onPatch({ rotation })}
       />
-
-      {isText ? (
-        <>
-          <Field
-            label="Text"
-            hint={
-              element.type === 'timer'
-                ? '{time} is replaced by the countdown.'
-                : 'Words in braces fill in live for each person — tap one to add it.'
-            }
-          >
-            <TextInput
-              value={element.text ?? ''}
-              onChange={(text) => onPatch({ text })}
-              placeholder={element.type === 'timer' ? 'Ends in {time}' : 'Your text'}
-            />
-          </Field>
-          <TokenChips
-            timer={element.type === 'timer'}
-            onInsert={(token) => onPatch({ text: appendToken(element.text, token) })}
-          />
-
-          <div className="grid grid-cols-2 gap-2">
-            <Slider
-              label="Size"
-              value={element.fontSize ?? 6}
-              min={1}
-              max={20}
-              step={0.25}
-              suffix="%"
-              help="A percentage of the popup's width, so type scales with the artwork."
-              onChange={(fontSize) => onPatch({ fontSize })}
-            />
-            <Slider
-              label="Weight"
-              value={element.fontWeight ?? 900}
-              min={100}
-              max={900}
-              step={100}
-              onChange={(fontWeight) => onPatch({ fontWeight })}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Slider
-              label="Line height"
-              value={element.lineHeight ?? 1.15}
-              min={0.7}
-              max={2.5}
-              step={0.05}
-              onChange={(lineHeight) => onPatch({ lineHeight })}
-            />
-            <Slider
-              label="Letter spacing"
-              value={element.letterSpacing ?? 0}
-              min={-0.1}
-              max={0.5}
-              step={0.01}
-              suffix="em"
-              onChange={(letterSpacing) => onPatch({ letterSpacing })}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <ColorInput
-              label="Text"
-              value={element.color ?? '#ffffff'}
-              onChange={(color) => onPatch({ color })}
-            />
-            <SegmentedControl
-              size="sm"
-              value={element.align ?? 'center'}
-              options={TEXT_ALIGNMENTS.map((align) => ({
-                value: align as TextAlignment,
-                label: align === 'left' ? '⇤' : align === 'right' ? '⇥' : '⇔',
-                title: align,
-              }))}
-              onChange={(align) => onPatch({ align })}
-            />
-            <Toggle
-              checked={!!element.uppercase}
-              label="Caps"
-              onChange={(uppercase) => onPatch({ uppercase })}
-            />
-            <Toggle
-              checked={!!element.italic}
-              label="Italic"
-              onChange={(italic) => onPatch({ italic })}
-            />
-          </div>
-        </>
-      ) : null}
-
-      {element.type === 'discount' ? (
-        <Field label="Decoration">
-          <Select
-            value={element.discountStyle ?? 'strike'}
-            options={DISCOUNT_STYLES.map((style) => ({
-              value: style as DiscountStyle,
-              label: DISCOUNT_STYLE_LABELS[style],
-            }))}
-            onChange={(discountStyle) => onPatch({ discountStyle })}
-          />
-        </Field>
-      ) : null}
-
-      {element.type === 'timer' ? (
-        <div className="space-y-2">
-          <Field label="Counts down">
-            <Select
-              value={element.timerMode ?? 'per_user'}
-              options={TIMER_MODES.map((mode) => ({
-                value: mode as TimerMode,
-                label: TIMER_MODE_LABELS[mode],
-              }))}
-              onChange={(timerMode) => onPatch({ timerMode })}
-            />
-          </Field>
-          {element.timerMode !== 'schedule' ? (
-            <Field
-              label="Length"
-              hint="Starts the first time this user sees the popup, and survives a reload."
-            >
-              <NumberInput
-                value={element.timerMinutes ?? 30}
-                min={1}
-                suffix="min"
-                onChange={(timerMinutes) => onPatch({ timerMinutes: timerMinutes ?? 30 })}
-              />
-            </Field>
-          ) : (
-            <p className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-[11px] font-bold text-muted-foreground">
-              Uses the campaign&apos;s end date, under Rules.
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Format">
-              <Select
-                value={element.timerFormat ?? 'hms'}
-                options={TIMER_FORMATS.map((format) => ({
-                  value: format as TimerFormat,
-                  label: TIMER_FORMAT_LABELS[format],
-                }))}
-                onChange={(timerFormat) => onPatch({ timerFormat })}
-              />
-            </Field>
-            <Field label="At zero">
-              <Select
-                value={element.timerExpiry ?? 'freeze'}
-                options={TIMER_EXPIRY.map((expiry) => ({
-                  value: expiry as TimerExpiry,
-                  label: TIMER_EXPIRY_LABELS[expiry],
-                }))}
-                onChange={(timerExpiry) => onPatch({ timerExpiry })}
-              />
-            </Field>
-          </div>
-        </div>
-      ) : null}
-
-      {isClickableElement(element.type) ? (
-        <ActionPicker
-          config={{ ...element, action: element.action ?? 'dismiss' }}
-          env={actionEnv}
-          onChange={(partial) => onPatch(partial)}
+      </Disclosure>
+      <Disclosure title="Layer settings">
+      <div className="flex items-center gap-2">
+        <TextInput
+          value={element.label}
+          placeholder={ELEMENT_LABELS[element.type]}
+          onChange={(label) => onPatch({ label })}
         />
-      ) : null}
-
-      {element.type === 'image' ? (
-        <div className="space-y-2">
-          <Field label="Image">
-            <Select
-              value={element.assetId ?? ''}
-              options={[
-                { value: '', label: 'Pick an upload…' },
-                ...imageAssets.map((asset) => ({
-                  value: asset.id,
-                  label: asset.name || asset.id,
-                })),
-              ]}
-              onChange={(assetId) => onPatch({ assetId })}
-            />
-          </Field>
-          <Field label="Fit">
-            <Select
-              value={element.fit ?? 'contain'}
-              options={[
-                { value: 'contain' as const, label: 'Contain — whole image fits' },
-                { value: 'cover' as const, label: 'Cover — fills and crops' },
-              ]}
-              onChange={(fit) => onPatch({ fit })}
-            />
-          </Field>
-        </div>
-      ) : null}
-
-      {element.type === 'rive' ? (
-        <div className="space-y-2">
-          <RiveStudio
-            spec={element}
-            contents={ownContents}
-            library={library}
-            assets={riveAssets}
-            canUpload={canUpload}
-            onUploadRive={onUploadRive}
-            onPatch={(partial) => onPatch(partial)}
-          />
-          <Field label="Fit">
-            <Select
-              value={element.fit ?? 'contain'}
-              options={[
-                { value: 'contain' as const, label: 'Contain — whole animation fits' },
-                { value: 'cover' as const, label: 'Cover — fills and crops' },
-              ]}
-              onChange={(fit) => onPatch({ fit })}
-            />
-          </Field>
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <ColorInput
-          label="Fill"
-          value={element.background || ''}
-          onChange={(background) => onPatch({ background })}
-          allowClear
-          onClear={() => onPatch({ background: '' })}
-        />
-        <Slider
-          label="Corner"
-          value={element.radius ?? 0}
-          min={0}
-          max={30}
-          step={0.5}
-          suffix="%"
-          onChange={(radius) => onPatch({ radius })}
-        />
-        <Toggle
-          checked={!!element.shadow}
-          label="Shadow"
-          onChange={(shadow) => onPatch({ shadow })}
-        />
-        <Slider
-          label="Opacity"
-          value={element.opacity ?? 100}
-          min={0}
-          max={100}
-          suffix="%"
-          onChange={(opacity) => onPatch({ opacity })}
-        />
+        <span className="shrink-0 rounded-md bg-background px-2 py-1.5 text-[11px] font-black text-muted-foreground">
+          {ELEMENT_LABELS[element.type]}
+        </span>
       </div>
-
-      <p className="text-[10px] font-medium leading-snug text-muted-foreground">
-        A button with no fill is an invisible tap target — draw the button into your artwork and
-        put a transparent one on top of it. The popup is at most{' '}
-        {Math.round(canvas.maxWidth)}px wide, and every size here is a percentage of that, so the
-        whole composition scales as one piece.
+      <p className="text-[10px] font-bold text-muted-foreground">
+        Reported in stats as <span className="font-mono">{element.id}</span>
       </p>
+        {isText && <TokenChips timer={element.type === 'timer'}
+          onInsert={(token) => onPatch({ text: appendToken(element.text, token) })} />}
+        {(purchase || element.type === 'close') && action}
+      </Disclosure>
     </div>
   );
 }

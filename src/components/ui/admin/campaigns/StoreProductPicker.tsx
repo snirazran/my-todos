@@ -124,14 +124,16 @@ export function StoreProductPicker({
   onChange,
   allowShop = true,
   allowNone = false,
+  initiallyOpen = false,
 }: {
   value: string;
   env: OfferEnv;
   onChange: (ref: string) => void;
   allowShop?: boolean;
   allowNone?: boolean;
+  initiallyOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -275,7 +277,7 @@ export function StoreProductPicker({
           className="flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-black text-background"
         >
           <CreditCard className="h-3.5 w-3.5" />
-          {open ? 'Close' : selected ? 'Change product' : 'Choose a product'}
+          {open ? 'Hide products' : selected ? 'Change product' : 'Choose a product'}
         </button>
         {allowNone && value ? (
           <button
@@ -289,13 +291,19 @@ export function StoreProductPicker({
       </div>
 
       {open ? (
-        <div className="space-y-2.5 rounded-xl bg-muted/60 p-2">
+        <div className="max-h-80 space-y-2.5 overflow-y-auto rounded-xl bg-muted/60 p-2">
           {env.loading ? (
             <div className="flex h-16 items-center justify-center">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           ) : null}
 
+          {!env.loading && !offers.length && !fresh.length && !allowShop && (
+            <p className="px-2 py-2 text-sm font-semibold">
+              {connected ? 'No unused packages found. Add your store products to a RevenueCat offering, then refresh.' :
+                'Connect RevenueCat to import packages, or register a store ID below.'}
+            </p>
+          )}
           {offers.length ? (
             <Section title="Your offers">
               {offers.map((row) => (
@@ -305,7 +313,9 @@ export function StoreProductPicker({
                   </div>
                   <button
                     type="button"
-                    onClick={() => void env.archive(row.ref)}
+                    onClick={() => {
+                      if (window.confirm('Remove ' + row.label + ' from the picker? Check active campaigns using it first.')) void env.archive(row.ref);
+                    }}
                     aria-label={`Remove ${row.label}`}
                     title="Remove from this list — purchases already made still deliver"
                     className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500"

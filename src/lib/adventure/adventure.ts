@@ -1,4 +1,5 @@
 import type { StoryChoiceId, StoryPick } from './story';
+import { getZonedYMD } from '@/lib/utils';
 
 export const ADVENTURE_ENERGY_MAX = 3;
 export const ADVENTURE_TRIP_MS = 4 * 60 * 60 * 1000;
@@ -12,6 +13,7 @@ export type AdventureRecord = {
   day: string;
   startedAt: string | Date;
   boostTaskIds?: string[];
+  lastBoostDay?: string;
   reward: number;
   journey: AdventureJourney;
   startSeen?: boolean;
@@ -47,6 +49,7 @@ export type AdventureStatus = {
   counted: string[];
   day: string;
   tripDay: string | null;
+  tripToday?: boolean;
   journey: AdventureJourney;
   startedAt: number | null;
   endsAt: number | null;
@@ -110,13 +113,25 @@ export function isAdventureActive(record: AdventureRecord | null | undefined, no
   return !!record && now < adventureEndsAt(record);
 }
 
+// A trip uses every local day it was away, even after the return has been
+// acknowledged. A late boost can move the calculated end back before midnight.
+export function tripCoversDay(
+  record: AdventureRecord | null | undefined,
+  today: string,
+  timezone: string,
+) {
+  if (!record) return false;
+  if (record.day === today || record.lastBoostDay === today) return true;
+  return getZonedYMD(new Date(adventureEndsAt(record) - 1), timezone) === today;
+}
+
 export function phaseAt(status: AdventureStatus, now: number): AdventurePhase {
   if (status.endsAt === null || status.startedAt === null) {
     return status.phase === 'away' || status.phase === 'returning' ? 'charging' : status.phase;
   }
   if (now < status.endsAt) return 'away';
   if (!status.returnSeen) return 'returning';
-  return status.tripDay === status.day ? 'rested' : 'charging';
+  return (status.tripToday ?? status.tripDay === status.day) ? 'rested' : 'charging';
 }
 
 export function buildAdventureStatus(args: {
@@ -124,13 +139,14 @@ export function buildAdventureStatus(args: {
   charge: ChargeLike;
   flyDaily: FlyDailyLike;
   today: string;
+  timezone: string;
   now: number;
   talk?: AdventureTalk | null;
   tickets?: number;
 }): AdventureStatus {
   const { record, charge, flyDaily, today, now } = args;
   const counted = countedTaskIds(charge, flyDaily, today);
-  const tookTripToday = !!record && record.day === today;
+  const tookTripToday = tripCoversDay(record, today, args.timezone);
   const energy = tookTripToday ? ADVENTURE_ENERGY_MAX : energyFromCounted(counted);
 
   let phase: AdventurePhase = 'charging';
@@ -149,6 +165,7 @@ export function buildAdventureStatus(args: {
     counted,
     day: today,
     tripDay: record?.day ?? null,
+    tripToday: tookTripToday,
     journey: record?.journey ?? 'train',
     startedAt: record ? adventureStartedAt(record) : null,
     endsAt: record ? adventureEndsAt(record) : null,

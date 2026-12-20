@@ -6,7 +6,7 @@ export interface Pt {
 export const TONGUE_WIDTH = 8;
 export const TONGUE_EDGE = '#e11d48';
 export const TONGUE_EDGE_WIDTH = 1;
-export const TONGUE_ROOT_SHADE = '#090506';
+export const TONGUE_ROOT_SHADE = '#981b3c';
 export const TONGUE_GLOSS = 'rgba(255, 255, 255, 0.5)';
 
 const BODY_SAMPLES = 22;

@@ -12,6 +12,7 @@ import {
   CAMPAIGN_TIERS,
   CAMPAIGN_TRIGGERS,
   CTA_ACTIONS,
+  CONNECTION_FILTERS,
   PAYER_TARGETS,
   PLATFORM_TARGETS,
   PLUS_TARGETS,
@@ -94,6 +95,7 @@ const TriggerSchema = new Schema<CampaignTriggerRule>(
     minDays: { type: Number, default: undefined },
     minMinutes: { type: Number, default: undefined },
     minStreak: { type: Number, default: undefined },
+    minSpares: { type: Number, default: undefined },
   },
   { _id: false },
 );
@@ -151,6 +153,7 @@ const ElementSchema = new Schema<CampaignElement>(
     text: { type: String, default: '' },
     fontSize: { type: Number, default: 6 },
     fontWeight: { type: Number, default: 900 },
+    fontFamily: String,
     color: { type: String, default: '#ffffff' },
     align: { type: String, enum: [...TEXT_ALIGNMENTS], default: 'center' },
     lineHeight: { type: Number, default: 1.15 },
@@ -233,6 +236,9 @@ const CampaignSchema = new Schema<CampaignDoc>(
       reward: { type: RewardSchema, default: () => ({ grants: [], limit: 'once' }) },
     },
     offer: {
+      customArtwork: Boolean,
+      layout: { type: String, enum: ['single', 'choice'] },
+      recommended: Number,
       packId: { type: String, default: '' },
       productId: { type: String, default: '' },
       bonusLabel: { type: String, default: '' },
@@ -251,6 +257,7 @@ const CampaignSchema = new Schema<CampaignDoc>(
       tickers: { type: [RiveTickerSchema], default: [] },
     },
     canvas: {
+      fill: String, corner: Number, imageFit: String,
       aspect: { type: Number, default: 0.75, min: 0.3, max: 3 },
       maxWidth: { type: Number, default: 380, min: 240, max: 720 },
       elements: { type: [ElementSchema], default: [] },
@@ -258,6 +265,7 @@ const CampaignSchema = new Schema<CampaignDoc>(
     assets: { type: [AssetSchema], default: [] },
     triggers: { type: [TriggerSchema], default: [] },
     targeting: {
+      missingConnection: { type: String, enum: [...CONNECTION_FILTERS], default: 'any' },
       payer: { type: String, enum: [...PAYER_TARGETS], default: 'any' },
       plus: { type: String, enum: [...PLUS_TARGETS], default: 'any' },
       platform: { type: String, enum: [...PLATFORM_TARGETS], default: 'any' },
@@ -268,6 +276,10 @@ const CampaignSchema = new Schema<CampaignDoc>(
       rollout: { type: Number, default: 100, min: 0, max: 100 },
     },
     caps: {
+      sessionMax: { type: Number, min: 0 },
+      deviceGapHours: { type: Number, min: 0 },
+      repeatAfterDays: { type: Number, min: 0 },
+      nativeReview: { type: Boolean, default: false },
       perUser: { type: Number, default: 3, min: 0 },
       perDay: { type: Number, default: 1, min: 0 },
       cooldownHours: { type: Number, default: 24, min: 0 },

@@ -5,6 +5,11 @@ import { mutateInventoryCaches } from '@/hooks/useInventory';
 import type { LeapHopResult } from '@/lib/leap/types';
 
 export const LEAP_LANDED_EVENT = 'leap-landed';
+export const LEAP_PROGRESS_EVENT = 'leap-show-progress';
+
+export function showLeapProgress() {
+  window.dispatchEvent(new Event(LEAP_PROGRESS_EVENT));
+}
 
 export function syncLeapHop(result: LeapHopResult | null | undefined) {
   if (!result) return;

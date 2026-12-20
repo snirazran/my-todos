@@ -16,6 +16,7 @@ import {
   countedTaskIds,
   energyFromCounted,
   isAdventureActive,
+  tripCoversDay,
   type AdventureBook,
   type AdventureCharge,
   type AdventureRecord,
@@ -102,13 +103,14 @@ async function waitingTalk(user: AdventureUser, now: number): Promise<AdventureT
   };
 }
 
-async function respond(user: AdventureUser, today: string): Promise<AdventureResponse> {
+async function respond(user: AdventureUser, timezone: string): Promise<AdventureResponse> {
   const now = Date.now();
   return buildAdventureStatus({
     record: user.adventure,
     charge: user.adventureCharge,
     flyDaily: user.wardrobe?.flyDaily,
-    today,
+    today: getZonedToday(timezone),
+    timezone,
     now,
     talk: await waitingTalk(user, now),
     tickets: adventureTickets(user.adventureBook),
@@ -137,7 +139,12 @@ async function startAdventure(
     fuelTaskIds: opts.fuelTaskIds ?? [],
   };
   const filter: Record<string, unknown> = { _id: userId };
-  if (opts.requireNewDay) filter['adventure.day'] = { $ne: today };
+  if (opts.requireNewDay) {
+    // Only replace the exact trip checked for eligibility, never a new one
+    // started by another task request while this one was in flight.
+    if (opts.previous?.day === today) return false;
+    filter['adventure.startedAt'] = opts.previous?.startedAt ?? { $exists: false };
+  }
   const ticketOwed =
     !!opts.previous && !opts.previous.talk && tripIsOver(opts.previous, Date.now());
   const started = await UserModel.updateOne(filter, {
@@ -170,7 +177,7 @@ export async function adventureStatusFor(
 ): Promise<AdventureResponse> {
   const user = await loadUser(userId);
   if (!user || !roomConceptFor(user.email)) return { enabled: false };
-  return respond(user, getZonedToday(timezone));
+  return respond(user, timezone);
 }
 
 export async function settleAdventureForTask(args: {
@@ -185,45 +192,45 @@ export async function settleAdventureForTask(args: {
   const today = getZonedToday(timezone);
   const now = Date.now();
   const record = user.adventure ?? null;
-  const active = isAdventureActive(record, now);
-  const flyDaily = user.wardrobe?.flyDaily;
-  const fedToday =
-    flyDaily?.date === today && (flyDaily.taskIds ?? []).includes(taskId);
   const stored = user.adventureCharge;
   const storedIds = stored?.day === today ? stored.taskIds ?? [] : [];
-  const fresh =
-    completed && !storedIds.includes(taskId) && (fedToday || active);
-  const counted = countedTaskIds(stored, flyDaily, today);
-  const nextCounted =
-    fresh && !counted.includes(taskId) ? [...counted, taskId] : counted;
-  if (nextCounted.some((id) => !storedIds.includes(id))) {
-    await UserModel.updateOne(
-      { _id: userId },
-      { $set: { adventureCharge: { day: today, taskIds: nextCounted } } },
-    );
-  }
+  const fresh = completed && !storedIds.includes(taskId);
 
-  if (fresh && active) {
+  if (record && isAdventureActive(record, now)) {
+    // Tasks completed on the train only shorten this trip. Don't also
+    // store them as fuel for a new departure after midnight.
+    if (!fresh || record.boostTaskIds?.includes(taskId)) return respond(user, timezone);
     await UserModel.updateOne(
-      { _id: userId },
-      { $addToSet: { 'adventure.boostTaskIds': taskId } },
+      { _id: userId, 'adventure.startedAt': record.startedAt },
+      {
+        $addToSet: { 'adventure.boostTaskIds': taskId },
+        $max: { 'adventure.lastBoostDay': today },
+      },
     );
-  } else if (
-    fresh &&
-    record?.day !== today &&
-    energyFromCounted(nextCounted) >= ADVENTURE_ENERGY_MAX
-  ) {
-    await startAdventure(userId, today, {
-      requireNewDay: true,
-      occurrenceKey: `adventure:${today}`,
-      source: 'adventure',
-      fuelTaskIds: nextCounted.slice(0, ADVENTURE_ENERGY_MAX),
-      previous: record,
-    });
+  } else {
+    if (tripCoversDay(record, today, timezone)) return respond(user, timezone);
+    const flyDaily = user.wardrobe?.flyDaily;
+    const counted = countedTaskIds(stored, flyDaily, today);
+    if (counted.some((id) => !storedIds.includes(id))) {
+      await UserModel.updateOne(
+        { _id: userId },
+        { $set: { adventureCharge: { day: today, taskIds: counted } } },
+      );
+    }
+
+    if (fresh && counted.includes(taskId) && energyFromCounted(counted) >= ADVENTURE_ENERGY_MAX) {
+      await startAdventure(userId, today, {
+        requireNewDay: true,
+        occurrenceKey: `adventure:${today}`,
+        source: 'adventure',
+        fuelTaskIds: counted.slice(0, ADVENTURE_ENERGY_MAX),
+        previous: record,
+      });
+    }
   }
 
   const after = await loadUser(userId);
-  return after ? respond(after, today) : undefined;
+  return after ? respond(after, timezone) : undefined;
 }
 
 export type AdventureAction =
@@ -298,7 +305,7 @@ export async function applyAdventureAction(args: {
           'adventure.startSeen': true,
           'adventure.returnSeen': false,
         },
-        $unset: { 'adventure.talk': 1, 'adventure.backPushed': 1 },
+        $unset: { 'adventure.talk': 1, 'adventure.backPushed': 1, 'adventure.lastBoostDay': 1 },
       },
     );
   } else if (isAdmin && action === 'debug-reset') {
@@ -309,5 +316,5 @@ export async function applyAdventureAction(args: {
   }
 
   const fresh = await loadUser(userId);
-  return fresh ? respond(fresh, today) : { enabled: false };
+  return fresh ? respond(fresh, timezone) : { enabled: false };
 }

@@ -28,7 +28,10 @@ export async function POST(req: NextRequest) {
       : await User.findById(admin.uid).select('_id').lean();
     if (!user) return json({ error: 'No user found for that email' }, 404);
 
+    const stored = await CampaignUserStateModel.findOne({ userId: String(user._id), campaignId }).lean();
+    if (stored?.checkout) return json({ error: 'A checkout is pending or paid. Use the test preview instead.' }, 409);
     const result = await CampaignUserStateModel.deleteOne({
+      checkout: { $exists: false },
       userId: String(user._id),
       campaignId,
     });

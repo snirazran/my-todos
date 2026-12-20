@@ -13,6 +13,16 @@ import {
 
 const MAX_AMBIENT_PER_SESSION = 1;
 const MAX_MOMENT_PER_SESSION = 1;
+let impression: Promise<boolean> = Promise.resolve(false);
+export const waitForImpression = () => impression;
+let earlyStreak: TriggerContext | undefined;
+export function resetCampaignAccount() {
+  earlyStreak = undefined;
+  scheduling = null;
+  releaseAutoPopups(CAMPAIGN_HOLD);
+  useCampaignStore.setState({ active: null, campaigns: [], lastClick: null, loaded: false });
+  useCampaignStore.getState().startNewSession();
+}
 const CROSS_CAMPAIGN_COOLDOWN_MS = 4 * 3600_000;
 const LAST_BLOCKING_KEY = 'frogress.campaigns.lastBlockingAt';
 /** A popup that lands in the same frame as the trigger reads as a glitch. */
@@ -36,6 +46,7 @@ let bannerTimer = 0;
 let scheduling: string | null = null;
 
 type Store = {
+  loaded: boolean;
   campaigns: CampaignPayload[];
   active: CampaignPayload | null;
   pending: CampaignPayload | null;
@@ -78,14 +89,15 @@ const writeLastBlockingAt = (at: number) => {
   }
 };
 
-function reportEvent(campaignId: string, event: CampaignEvent, elementId?: string) {
-  void fetch('/api/campaigns/event', {
+function reportEvent(campaignId: string, event: CampaignEvent, elementId?: string, campaign?: CampaignPayload) {
+  if (useCampaignStore.getState().active?.testPreview) return Promise.resolve(false);
+  return fetch('/api/campaigns/event', {
     method: 'POST',
     credentials: 'include',
     keepalive: true,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ campaignId, event, elementId }),
-  }).catch(() => {});
+    body: JSON.stringify({ campaignId, event, elementId, round: campaign?.round, week: campaign?.lastWeek }),
+  }).then((res) => res.ok).catch(() => false);
 }
 
 const matchesTrigger = (
@@ -95,6 +107,8 @@ const matchesTrigger = (
 ) =>
   campaign.triggers.some((rule) => {
     if (rule.event !== trigger) return false;
+    if (rule.minSpares != null && (context.spares ?? 0) < rule.minSpares) return false;
+    if (trigger === 'weekly_ready' && (!context.week || campaign.lastWeek === context.week)) return false;
     if (rule.minGap != null && (context.gap ?? 0) < rule.minGap) return false;
     if (rule.minDays != null && (context.days ?? 0) < rule.minDays) return false;
     if (rule.minMinutes != null && (context.minutes ?? 0) < rule.minMinutes) return false;
@@ -119,16 +133,17 @@ const rank = (a: CampaignPayload, b: CampaignPayload) =>
   TIER_WEIGHT[b.tier] - TIER_WEIGHT[a.tier] || b.priority - a.priority;
 
 function hasBudget(state: Store, campaign: CampaignPayload) {
-  if (!isBlockingTemplate(campaign.template)) return true;
+  if (campaign.testPreview || !isBlockingTemplate(campaign.template)) return true;
+  const limit = campaign.pacing?.sessionMax;
   switch (TIER_BUDGET[campaign.tier]) {
     case 'unlimited':
       return true;
     case 'moment':
-      return state.momentShown < MAX_MOMENT_PER_SESSION;
+      return limit === 0 || state.momentShown < (limit ?? MAX_MOMENT_PER_SESSION);
     default:
       return (
-        state.ambientShown < MAX_AMBIENT_PER_SESSION &&
-        Date.now() - readLastBlockingAt() >= CROSS_CAMPAIGN_COOLDOWN_MS
+        (limit === 0 || state.ambientShown < (limit ?? MAX_AMBIENT_PER_SESSION)) &&
+        Date.now() - readLastBlockingAt() >= (campaign.pacing?.deviceGapHours ?? 4) * 3600_000
       );
   }
 }
@@ -149,6 +164,7 @@ function prepare(campaign: CampaignPayload): Promise<boolean> {
 }
 
 export const useCampaignStore = create<Store>((set, get) => ({
+  loaded: false,
   campaigns: [],
   active: null,
   pending: null,
@@ -160,7 +176,14 @@ export const useCampaignStore = create<Store>((set, get) => ({
   lastClick: null,
   clickReported: false,
 
-  setCampaigns: (campaigns) => set({ campaigns }),
+  setCampaigns: (campaigns) => {
+    set({ campaigns, loaded: true });
+    if (earlyStreak) {
+      const context = earlyStreak;
+      earlyStreak = undefined;
+      get().emit('streak_milestone', context);
+    }
+  },
 
   setBusy: (reason, busy) =>
     set((state) => {
@@ -173,6 +196,8 @@ export const useCampaignStore = create<Store>((set, get) => ({
     }),
 
   emit: (trigger, context = {}) => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) return;
+    if (trigger === 'streak_milestone' && !get().loaded) earlyStreak = context;
     const state = get();
     if (state.active) return;
 
@@ -184,15 +209,16 @@ export const useCampaignStore = create<Store>((set, get) => ({
       .filter((campaign) => hasBudget(state, campaign))
       .sort(rank)[0];
     if (!best) return;
+    const candidate = context.week ? { ...best, lastWeek: context.week } : best;
 
     const waiting = state.pending && state.pendingUntil > now ? state.pending : null;
     if (waiting && (waiting.id === best.id || rank(best, waiting) >= 0)) return;
 
     if (interrupts()) {
-      set({ pending: best, pendingUntil: now + pendingWindow(best) });
+      set({ pending: candidate, pendingUntil: now + pendingWindow(best) });
       return;
     }
-    get().schedule(best);
+    get().schedule(candidate);
   },
 
   /** Landing in the same frame as the trigger reads as a glitch, so every
@@ -232,8 +258,14 @@ export const useCampaignStore = create<Store>((set, get) => ({
       set({ pending: null, pendingUntil: 0 });
       return;
     }
+    if (campaign.pacing?.nativeReview) {
+      set({ pending: null, pendingUntil: 0, shownIds: [...state.shownIds, campaign.id] });
+      if (!campaign.testPreview) void import('@/lib/rateApp').then(({ maybeRequestAppRating }) =>
+        maybeRequestAppRating('streak_goal', () => void reportEvent(campaign.id, 'impression', undefined, campaign)));
+      return;
+    }
     const blocking = isBlockingTemplate(campaign.template);
-    const budget = blocking ? TIER_BUDGET[campaign.tier] : null;
+    const budget = blocking && !campaign.testPreview ? TIER_BUDGET[campaign.tier] : null;
     set({
       active: campaign,
       pending: null,
@@ -243,7 +275,6 @@ export const useCampaignStore = create<Store>((set, get) => ({
       ambientShown: state.ambientShown + (budget === 'ambient' ? 1 : 0),
       momentShown: state.momentShown + (budget === 'moment' ? 1 : 0),
     });
-    if (blocking && budget !== 'unlimited') writeLastBlockingAt(Date.now());
     if (blocking) {
       holdAutoPopups(CAMPAIGN_HOLD, CAMPAIGN_HOLD_MS);
     } else {
@@ -252,7 +283,13 @@ export const useCampaignStore = create<Store>((set, get) => ({
         if (get().active?.id === campaign.id) get().close('expire');
       }, BANNER_LIFETIME_MS);
     }
-    reportEvent(campaign.id, 'impression');
+    impression = new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (get().active !== campaign || campaign.testPreview) return resolve(false);
+        if (budget && budget !== 'unlimited') writeLastBlockingAt(Date.now());
+        resolve(reportEvent(campaign.id, 'impression', undefined, campaign));
+      }));
+    });
   },
 
   close: (outcome, elementId) => {
@@ -268,7 +305,7 @@ export const useCampaignStore = create<Store>((set, get) => ({
     set({
       active: null,
       clickReported: false,
-      lastClick: outcome === 'click' ? { id: campaign.id, at: Date.now() } : get().lastClick,
+      lastClick: outcome === 'click' && !campaign.testPreview ? { id: campaign.id, at: Date.now() } : get().lastClick,
     });
   },
 
@@ -286,6 +323,7 @@ export const useCampaignStore = create<Store>((set, get) => ({
   },
 
   claimBlockingSlot: (earned = false) => {
+    if (window.location.pathname.startsWith('/admin') || new URLSearchParams(window.location.search).has('campaignTest')) return false;
     const state = get();
     if (state.active || (state.pending && state.pendingUntil > Date.now())) return false;
     if (interrupts()) return false;

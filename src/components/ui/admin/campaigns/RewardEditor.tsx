@@ -21,6 +21,7 @@ export type RewardCatalogEntry = {
   kind: 'item' | 'background';
   rarity: string;
   slot?: string;
+  riveIndex?: number;
   priceFlies?: number;
 };
 

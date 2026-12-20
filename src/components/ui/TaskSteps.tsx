@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useLayoutEffect, useRef } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, ListChecks } from 'lucide-react';
+import { useReducedMotion } from 'framer-motion';
+import { Check, ChevronDown } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import { ChecklistCheckbox } from '@/components/board/ChecklistEditor';
-import { StepPips } from '@/components/ui/TaskAdornments';
 import { listSlide, slideFollowers } from '@/lib/taskEntrance';
 import type { ChecklistItem } from '@/lib/checklist';
 
@@ -34,21 +33,30 @@ export function StepsChip({
   const allDone = total > 0 && done === total;
   const body = (
     <>
-      <ListChecks className="h-3.5 w-3.5" strokeWidth={2.5} />
-      {done}/{total}
+      {allDone ? (
+        <Check aria-hidden className="size-4" strokeWidth={3} />
+      ) : (
+        <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 -rotate-90 fill-none stroke-current" strokeWidth="2.5">
+          <circle cx="8" cy="8" r="6" opacity="0.3" />
+          <circle cx="8" cy="8" r="6" pathLength="1" strokeDasharray="1"
+            strokeDashoffset={1 - done / Math.max(total, 1)}
+            className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-200" />
+        </svg>
+      )}
+      {done}/{total} {total === 1 ? 'step' : 'steps'}
       {onClick && (
         <ChevronDown
           aria-hidden
-          className={`h-3 w-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`size-3.5 motion-safe:transition-transform motion-safe:duration-200 ${open ? 'rotate-180' : ''}`}
           strokeWidth={3}
         />
       )}
     </>
   );
-  const look = `-my-1.5 inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-bold tabular-nums leading-none transition-colors ${
-    allDone
-      ? 'bg-primary/10 text-primary'
-      : 'bg-foreground/[0.05] text-muted-foreground dark:bg-white/[0.07]'
+  const look = `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors ${
+    open || done > 0
+      ? 'bg-primary/10 text-[#34682f] dark:text-primary'
+      : 'bg-muted text-foreground/75'
   }`;
   if (!onClick) {
     return (
@@ -64,7 +72,7 @@ export function StepsChip({
       aria-label={label}
       {...stopRowGesture}
       onClick={onClick}
-      className={`${look} touch-manipulation [@media(hover:hover)]:hover:bg-foreground/[0.09]`}
+      className={`${look} touch-manipulation hover:bg-primary/15 active:bg-primary/20`}
     >
       {body}
     </button>
@@ -165,15 +173,12 @@ export function StepsStrip({
           open={open}
           onClick={toggle}
           label={
-            open
-              ? `Hide steps for ${taskText}`
-              : `Show steps for ${taskText}, ${doneCount} of ${total} done`
+            `${open ? 'Hide' : 'Show'} steps for ${taskText}, ${doneCount} of ${total} done`
           }
         />,
       )}
       {open && (
-        <div className="mt-1.5">
-          <ul className="flex flex-col">
+          <ul data-step-list aria-label={`Steps for ${taskText}`} className="mt-2.5 flex flex-col divide-y divide-border/50 border-t border-border/70">
             {items.map((item, i) => (
               <li key={item.id} data-step-in>
                 <button
@@ -189,21 +194,21 @@ export function StepsStrip({
                     onToggleItem?.(item.id);
                   }}
                   aria-pressed={item.done}
-                  className="-ml-1 flex min-h-[34px] w-[calc(100%+0.25rem)] touch-manipulation items-center gap-2 rounded-lg py-1 pl-1 pr-1.5 text-left transition-colors disabled:cursor-default active:bg-muted/60 [@media(hover:hover)]:hover:bg-muted/40"
+                  className="flex min-h-11 w-full touch-manipulation items-center gap-2.5 rounded-lg px-0.5 py-2 text-left transition-colors disabled:cursor-default enabled:hover:bg-muted/60 enabled:active:bg-primary/10"
                 >
                   <span className="flex w-[22px] shrink-0 justify-center">
                     <ChecklistCheckbox
-                      size={18}
+                      size={21}
                       checked={item.done}
                       onToggle={() => onToggleItem?.(item.id)}
                       interactive={false}
                     />
                   </span>
                   <span
-                    className={`min-w-0 flex-1 break-words text-[13.5px] font-semibold leading-snug transition-colors duration-200 md:text-[14px] ${
+                    className={`min-w-0 flex-1 break-words text-[14px] font-medium leading-snug transition-colors duration-200 ${
                       item.done
-                        ? 'text-muted-foreground/60 line-through decoration-muted-foreground/40'
-                        : 'text-foreground/80'
+                        ? 'text-muted-foreground line-through decoration-muted-foreground/60'
+                        : 'text-foreground'
                     }`}
                   >
                     {item.text || 'Untitled step'}
@@ -223,22 +228,6 @@ export function StepsStrip({
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            data-step-in
-            aria-expanded
-            aria-label={`Hide steps for ${taskText}`}
-            {...stopRowGesture}
-            onClick={toggle}
-            className="mb-0.5 flex h-7 items-center gap-2 rounded-lg pr-2 text-[12px] font-bold text-muted-foreground/70 transition-colors [@media(hover:hover)]:hover:text-foreground"
-          >
-            <span className="flex w-[22px] shrink-0 justify-center">
-              <ChevronDown className="h-4 w-4 rotate-180" strokeWidth={2.75} />
-            </span>
-            <StepPips items={items} done={doneCount} />
-            Hide
-          </button>
-        </div>
       )}
     </div>
   );

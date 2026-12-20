@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-11-11T17:18:25.369Z",
         "reason": "agent triage: line 97 is the epic tier in a per-rarity tint map (slate/emerald/sky/violet/amber); violet is the app's existing rarity color, not a decorative palette choice, and predates this session"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/app/globals.css"
+        ],
+        "createdAt": "2026-12-20T00:41:12.982Z",
+        "reason": "Agent review found that PlusKit.tsx uses .plus-stage-podium for a decorative oval stage. The gold inset draws its top rim."
       }
     ]
   }

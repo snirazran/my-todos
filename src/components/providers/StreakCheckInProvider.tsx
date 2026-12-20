@@ -69,10 +69,14 @@ const queueStreakSheet = (show: () => void, dropAfterMs?: number, initialDelayMs
 const WIDGET_AFTER_RESCUE_MS = 450;
 
 function revealStreakDay(result: CheckInResult) {
-  queueStreakSheet(() => openStreakSheet({ celebration: result }));
+  const count = result.view?.count ?? 0;
   emitCampaignTrigger('streak_milestone', {
-    streak: result.view?.count ?? 0,
+    streak: count,
   });
+  // Ordinary check-ins light the streak chip. Always surface an earned
+  // promise reward or a new card, even outside the weekly milestones.
+  if (!result.goalEvent && count > 1 && count % 7 !== 0 && count % 30 !== 0) return false;
+  queueStreakSheet(() => openStreakSheet({ celebration: result }));
   return true;
 }
 

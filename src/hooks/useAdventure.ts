@@ -28,12 +28,9 @@ export function countAdventureTask(taskId: string) {
   void mutate(
     adventureKey(),
     (curr: AdventureResponse | undefined) => {
-      if (!curr?.enabled || curr.counted.includes(taskId)) return curr;
+      if (!curr?.enabled || curr.phase !== 'charging' || curr.counted.includes(taskId)) return curr;
       const counted = [...curr.counted, taskId];
-      const energy =
-        curr.phase === 'charging'
-          ? Math.min(ADVENTURE_ENERGY_MAX, counted.length)
-          : curr.energy;
+      const energy = Math.min(ADVENTURE_ENERGY_MAX, counted.length);
       return { ...curr, counted, energy };
     },
     { revalidate: false },
@@ -71,6 +68,22 @@ export function useAdventure(enabled: boolean): {
   );
   const status = data?.enabled ? data : null;
   const [now, setNow] = useState(() => Date.now());
+
+  // A screen left open overnight won't get SWR's focus refresh.
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: number;
+    const schedule = () => {
+      const midnight = new Date();
+      midnight.setHours(24, 0, 0, 250);
+      timer = window.setTimeout(() => {
+        refreshAdventure();
+        schedule();
+      }, midnight.getTime() - Date.now());
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [enabled]);
 
   useEffect(() => {
     if (!status || status.endsAt === null) return;

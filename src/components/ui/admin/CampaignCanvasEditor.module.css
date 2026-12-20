@@ -1,0 +1,50 @@
+.studio {
+  container-type: inline-size;
+}
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 32%);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.artboard {
+  min-width: 0;
+  position: sticky;
+  top: 6rem;
+}
+
+.layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.layer:hover {
+  background: hsl(var(--muted));
+}
+
+.layer[aria-pressed='true'] {
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  border-color: hsl(var(--primary));
+}
+
+@container (max-width: 740px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .artboard {
+    position: static;
+  }
+}

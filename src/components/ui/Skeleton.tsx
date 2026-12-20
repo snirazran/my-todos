@@ -128,10 +128,8 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
                 'rounded-t-[32px] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]',
             )}
           />
-          <div className="mb-2 mt-2 flex gap-1.5 overflow-hidden px-1 md:mb-5 md:mt-0 md:px-4">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <Skeleton key={i} className="h-[54px] w-[calc((100%-42px)/7.5)] shrink-0 rounded-[15px]" />
-            ))}
+          <div className="mb-2 mt-2 px-1 md:mb-5 md:mt-0 md:px-4">
+            <Skeleton className="h-[62px] w-full rounded-[20px]" />
           </div>
           <div className="mb-2 flex min-h-11 items-center justify-between pl-5 pr-2 md:min-h-9 md:pl-8 md:pr-5">
             <div className="flex items-center gap-2">

@@ -481,7 +481,7 @@ function ProviderCard({
   );
 }
 
-export default function IntegrationsPanel() {
+export default function IntegrationsPanel({ focus }: { focus?: 'calendar' | 'google' | 'apple' } = {}) {
   const { connections, available, mutate, isLoading } = useCalendarConnections();
   const [appleSheetOpen, setAppleSheetOpen] = useState(false);
   const [appleDirection, setAppleDirection] = useState<SyncDirection>('two_way');
@@ -509,7 +509,9 @@ export default function IntegrationsPanel() {
 
   return (
     <div className="space-y-4">
-      {showGoogle && (
+      {focus && ((focus === 'google' && !showGoogle) || (focus === 'apple' && !showApple) || (!showGoogle && !showApple)) &&
+        <p className="text-sm font-bold">Calendar setup is unavailable right now.</p>}
+      {showGoogle && focus !== 'apple' && (
       <ProviderCard
         provider="google"
         label="Google Calendar"
@@ -524,7 +526,7 @@ export default function IntegrationsPanel() {
       {connectError && (
         <p className="px-1 text-xs font-bold text-red-500">{connectError}</p>
       )}
-      {showApple && (
+      {showApple && focus !== 'google' && (
       <ProviderCard
         provider="apple"
         label="Apple Calendar"
@@ -545,7 +547,7 @@ export default function IntegrationsPanel() {
         edited at the same time, your changes in Frogress always win.
       </p>
 
-      <AiConnectionsSection />
+      {!focus && <AiConnectionsSection />}
 
       <AppleCalendarSheet
         open={appleSheetOpen}

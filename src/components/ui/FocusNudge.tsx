@@ -133,7 +133,7 @@ export function FocusNudge({
 }>) {
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   return (
-    <span className={cn('flex h-7 min-w-0 items-center gap-1', className)}>
+    <span className={cn('flex min-w-0 items-center gap-1', className)}>
       <button
         type="button"
         data-hint="focus-nudge"
@@ -145,11 +145,11 @@ export function FocusNudge({
           hapticSelect();
           onAccept();
         }}
-        className="flex h-7 min-w-0 items-center gap-2 rounded-full pr-2.5 text-[13px] font-bold text-[#3d7a38] transition-[transform,background-color] active:scale-[0.97] dark:text-emerald-400 [@media(hover:hover)]:hover:bg-primary/10"
+        className="flex h-8 min-w-0 items-center gap-1 rounded-full bg-primary/10 pl-1.5 pr-3 text-[13px] font-semibold text-[#34682f] transition-colors hover:bg-primary/15 active:bg-primary/20 dark:text-emerald-300"
       >
         <Icon name="clock" className="h-[22px] w-[22px] shrink-0" />
         <span className="truncate">
-          Stuck? Try {FOCUS_NUDGE_MINUTES} minutes
+          Try {FOCUS_NUDGE_MINUTES} min of focus
         </span>
       </button>
       <button
@@ -163,7 +163,7 @@ export function FocusNudge({
           hapticTick();
           onDismiss();
         }}
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground/50 transition-colors active:scale-95 [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-muted"
       >
         <X className="h-3.5 w-3.5" strokeWidth={2.75} />
       </button>

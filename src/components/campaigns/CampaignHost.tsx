@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import type { Integration } from './IntegrationSheet';
 import useSWR, { mutate } from 'swr';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
@@ -12,6 +14,8 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { hapticTick } from '@/lib/haptics';
 import {
   emitCampaignTrigger,
+  resetCampaignAccount,
+  waitForImpression,
   markCampaignConverted,
   setCampaignBusy,
   setCampaignPreparer,
@@ -29,6 +33,7 @@ import {
 } from '@/lib/campaigns/tokens';
 import {
   isBlockingTemplate,
+  CTA_LABELS,
   riveButtonElementId,
   type CampaignElement,
   type CampaignPayload,
@@ -40,8 +45,13 @@ import { CampaignModal } from './CampaignModal';
 import { CampaignTokensContext } from './CampaignTokens';
 import type { RiveSignal } from './CampaignRiveArt';
 
+const IntegrationSheet = dynamic(() => import('./IntegrationSheet'));
+const TradeTrigger = dynamic(() => import('./Readiness').then((m) => m.TradeTrigger));
+const WeeklyTrigger = dynamic(() => import('./Readiness').then((m) => m.WeeklyTrigger));
+
 type CampaignsResponse = {
   campaigns: CampaignPayload[];
+  isPlus?: boolean;
   viewer: { frogName: string; flies: number } | null;
 };
 
@@ -121,6 +131,10 @@ function preloadArt(campaign: CampaignPayload) {
  */
 export function CampaignHost() {
   const router = useRouter();
+  const admin = usePathname()?.startsWith('/admin');
+  const [integration, setIntegration] = useState<Integration | null>(null);
+  const inFlight = React.useRef(false);
+  const [previewId] = useState(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('campaignTest'));
   const { user } = useAuth();
   const active = useCampaignStore((s) => s.active);
   const setCampaigns = useCampaignStore((s) => s.setCampaigns);
@@ -152,9 +166,16 @@ export function CampaignHost() {
     return () => window.clearTimeout(timer);
   }, [purchaseError]);
 
+  const uid = user?.uid;
+  useEffect(() => {
+    resetCampaignAccount();
+    setPrices({});
+    setIntegration(null);
+  }, [uid, admin]);
+
   const { data, mutate: refetch } = useSWR<CampaignsResponse>(
-    user ? `/api/campaigns?platform=${platformHint()}` : null,
-    fetcher,
+    uid && !admin ? ['/api/campaigns?platform=' + platformHint() + (previewId ? '&preview=' + encodeURIComponent(previewId) : ''), uid] : null,
+    ([url]: [string, string]) => fetcher(url),
     { revalidateOnFocus: false, revalidateOnReconnect: false },
   );
 
@@ -175,6 +196,13 @@ export function CampaignHost() {
   useEffect(() => {
     setCampaignPreparer(async (campaign) => {
       const art = preloadArt(campaign);
+      if (campaign.testPreview) {
+        const sample = Object.fromEntries(campaignProductRefs(campaign).quoted.map((ref) =>
+          [ref, { formatted: 'Test', currency: 'USD', amount: 0 }]));
+        setPrices(sample);
+        await art;
+        return true;
+      }
       const { charged, quoted } = campaignProductRefs(campaign);
       const texts = pricedTexts(campaign);
       const refs = quoted
@@ -241,11 +269,15 @@ export function CampaignHost() {
   // everyday session-start ones.
   useEffect(() => {
     if (!data?.campaigns?.length) return;
+    if (previewId) {
+      emitCampaignTrigger('session_start');
+      return;
+    }
     const days = daysSinceLastVisit();
     markVisited();
     if (days > 0) emitCampaignTrigger('returned_after_absence', { days });
     emitCampaignTrigger('session_start');
-  }, [data, session]);
+  }, [data, session, previewId]);
 
   // A campaign that lost its moment is re-offered the screen the instant the
   // screen is free again — including when the streak flow lifts its hold.
@@ -270,7 +302,7 @@ export function CampaignHost() {
       },
     ) => {
       const id = kind === 'pack' ? options.packId : options.productId;
-      if (!id) return;
+      if (!id || inFlight.current) return;
       const ref = kind === 'pack' ? null : parseProductRef(id);
       const pack =
         kind === 'pack'
@@ -281,11 +313,32 @@ export function CampaignHost() {
               ? getFlyPackForProduct(ref.productId)
               : undefined;
       if (kind === 'pack' && !pack) return;
+      const campaign = useCampaignStore.getState().active;
+      if (!campaign || campaign.testPreview) return;
+      inFlight.current = true;
       reportClick(options.elementId);
       setBuying(true);
+      const bundle = campaign.bundles?.[id];
+      const reservation = (cancel?: string) => fetch('/api/campaigns/checkout', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'x-frogress-platform': platformHint() },
+        body: JSON.stringify({ campaignId: campaign.id, round: campaign.round,
+          ref: kind === 'pack' ? 'pack:' + id : id, cancel, itemId: bundle?.itemId, flies: bundle?.flies }),
+      });
+      let token: string | undefined;
       try {
         const { purchaseFlyPack, purchaseStoreProduct } = await import('@/lib/purchases');
-        const campaign = useCampaignStore.getState().active;
+        if (!(await waitForImpression())) {
+          setPurchaseError('Could not verify this offer. Reopen the app and try again.');
+          return;
+        }
+        const response = await reservation();
+        const result = await response.json();
+        if (!response.ok || !result.token) {
+          setPurchaseError(result.error || 'Could not verify this offer.');
+          return;
+        }
+        token = result.token;
         const outcome = pack
           ? await purchaseFlyPack(pack.id)
           : await purchaseStoreProduct(
@@ -294,6 +347,10 @@ export function CampaignHost() {
               campaign?.products?.[id],
             );
 
+        if (outcome === 'cancelled') {
+          await reservation(token);
+          return;
+        }
         if (outcome === 'purchased') {
           markCampaignConverted(options.campaignId);
           close('click');
@@ -305,6 +362,12 @@ export function CampaignHost() {
           emitCampaignTrigger('purchase_completed');
         }
       } catch (error) {
+        const unavailable = error instanceof Error && /does not offer|No web package|not available on this device|API key not configured/.test(error.message);
+        if (token && unavailable) await reservation(token).catch(() => {});
+        if (token && !unavailable) {
+          setPurchaseError('Payment status unknown. Please check your purchases before retrying.');
+          return;
+        }
         setPurchaseError(
           error instanceof Error &&
             /does not offer|No web package|not available on this device/.test(error.message)
@@ -312,6 +375,7 @@ export function CampaignHost() {
             : 'The purchase could not be started.',
         );
       } finally {
+        inFlight.current = false;
         setBuying(false);
       }
     },
@@ -330,7 +394,7 @@ export function CampaignHost() {
         const res = await fetch('/api/campaigns/claim', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-frogress-platform': platformHint() },
           body: JSON.stringify({ campaignId, elementId }),
         });
         const data = await res.json().catch(() => ({}));
@@ -338,7 +402,7 @@ export function CampaignHost() {
           setPurchaseError(data.error ?? 'That reward could not be collected.');
           return;
         }
-        markCampaignConverted(campaignId);
+        if (!data.daily) markCampaignConverted(campaignId);
         close('click', elementId);
         void mutate(() => true, undefined, { revalidate: true });
       } catch {
@@ -362,6 +426,10 @@ export function CampaignHost() {
       },
     ) => {
       switch (action) {
+        case 'open_calendar': setIntegration('calendar'); break;
+        case 'open_apple_calendar': setIntegration('apple'); break;
+        case 'open_google_calendar': setIntegration('google'); break;
+        case 'open_claude': setIntegration('claude'); break;
         case 'open_fly_shop':
           openFlyShop(undefined, options.packId || undefined);
           break;
@@ -390,9 +458,16 @@ export function CampaignHost() {
     [openFlyShop, openWardrobe, router, runClaim, runDirectPurchase, setPremiumModalOpen],
   );
 
+  const simulate = useCallback((campaign: CampaignPayload, action: CtaAction) => {
+    if (!campaign.testPreview) return false;
+    if (action === 'dismiss') close('expire');
+    else setPurchaseError('Preview · ' + CTA_LABELS[action]);
+    return true;
+  }, [close]);
+
   const runCta = useCallback(() => {
     const campaign = useCampaignStore.getState().active;
-    if (!campaign) return;
+    if (!campaign || simulate(campaign, campaign.cta.action)) return;
     hapticTick();
     // A purchase or a claim closes itself once it has actually succeeded, so
     // closing here would hide the popup behind a sheet the user may cancel.
@@ -403,7 +478,7 @@ export function CampaignHost() {
       productId: campaign.cta.productId || campaign.offer.productId,
       campaignId: campaign.id,
     });
-  }, [close, runAction]);
+  }, [close, runAction, simulate]);
 
   /**
    * A button drawn on the artwork behaves like any other button, and reports
@@ -415,6 +490,7 @@ export function CampaignHost() {
       if (!campaign) return;
       hapticTick();
       const action = element.action ?? 'dismiss';
+      if (simulate(campaign, action)) return;
       if (action === 'dismiss') {
         close('dismiss', element.id);
         return;
@@ -428,7 +504,7 @@ export function CampaignHost() {
         campaignId: campaign.id,
       });
     },
-    [close, runAction],
+    [close, runAction, simulate],
   );
 
   /**
@@ -443,7 +519,7 @@ export function CampaignHost() {
       if (!campaign) return;
 
       const resolved = resolveRiveSignal(campaign, signal);
-      if (!resolved) return;
+      if (!resolved || simulate(campaign, resolved.action)) return;
 
       hapticTick();
       const elementId = riveButtonElementId(resolved.button.signal);
@@ -456,10 +532,21 @@ export function CampaignHost() {
         campaignId: campaign.id,
       });
     },
-    [close, runAction],
+    [close, runAction, simulate],
   );
 
-  if (!active) return null;
+  if (admin || !uid) return null;
+  if (integration) return <IntegrationSheet target={integration} close={() => setIntegration(null)} />;
+  if (!active) {
+    const has = (event: string) => data?.campaigns.some((c) => c.triggers.some((t) => t.event === event));
+    return <>
+      {previewId && data && <a href="/admin/popups" className="fixed left-1/2 top-16 z-[1900] -translate-x-1/2 rounded-xl bg-foreground px-4 py-3 text-sm font-bold text-background">
+        {data.campaigns.length ? 'Test preview · Back to editor' : 'Test unavailable · Back to editor'}
+      </a>}
+      {has('trade_ready') && <TradeTrigger session={session} />}
+      {data?.isPlus && has('weekly_ready') && <WeeklyTrigger uid={uid} session={session} />}
+    </>;
+  }
 
   // A tap that opened a payment sheet must not be tappable again behind it,
   // and a claim in flight must not be claimable twice.
@@ -470,6 +557,7 @@ export function CampaignHost() {
 
   const status = (
     <>
+      {active.testPreview && <span className="pointer-events-none fixed inset-x-0 top-12 z-[1801] mx-auto w-fit rounded-full bg-black px-3 py-1 text-xs font-bold text-white">Test preview · Actions simulated</span>}
       {buying ? (
         <div className="fixed inset-0 z-[1800] flex items-center justify-center bg-black/30">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-popover shadow-xl">

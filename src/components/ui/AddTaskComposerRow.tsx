@@ -2,10 +2,10 @@
 
 import { Plus } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { HOME_CARD_RADIUS } from '@/components/ui/taskSurfaces';
+import { TASK_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 
 export function AddTaskComposerRow({
-  label = 'Add a goal',
+  label = 'Add task',
   disabled,
   hint = true,
   onClick,
@@ -22,13 +22,13 @@ export function AddTaskComposerRow({
       onClick={onClick}
       disabled={disabled}
       data-hint={desktop && hint ? 'add-task' : undefined}
-      className={`group relative flex h-16 w-full items-center gap-4 bg-foreground/[0.04] pl-4 pr-3.5 text-left transition-[transform,opacity,background-color] duration-150 active:scale-[0.985] disabled:pointer-events-none disabled:opacity-0 dark:bg-white/[0.05] md:pl-[18px] md:pr-4 [@media(hover:hover)]:hover:bg-foreground/[0.07] ${HOME_CARD_RADIUS}`}
+      className={`group flex min-h-[54px] w-full items-center justify-between gap-2 pl-4 pr-3 text-left text-[16px] font-semibold text-primary disabled:pointer-events-none disabled:opacity-0 narrow:pl-3 narrow:pr-2.5 md:text-[17px] ${TASK_CARD_SURFACE}`}
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground transition-colors dark:bg-white/[0.1] [@media(hover:hover)]:group-hover:text-foreground">
-        <Plus className="h-[18px] w-[18px]" strokeWidth={3.5} />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[17px] font-bold leading-snug text-muted-foreground transition-colors md:text-[17.5px] [@media(hover:hover)]:group-hover:text-foreground">
-        {label}
+      {label}
+      <span className="grid size-11 shrink-0 place-items-center md:size-12">
+        <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] motion-safe:transition-transform motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95">
+          <Plus aria-hidden className="size-5" strokeWidth={3} />
+        </span>
       </span>
     </button>
   );

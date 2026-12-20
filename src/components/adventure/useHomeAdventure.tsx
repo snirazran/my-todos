@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import type { FrogHandle, WardrobeSlot } from '@/components/ui/frog';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -13,6 +13,7 @@ import type { StoryChoice } from '@/lib/adventure/story';
 import {
   holdAutoPopups,
   releaseAutoPopups,
+  useScreenBusy,
   whenScreenIsFree,
 } from '@/lib/popupGate';
 import type { RoomMetrics } from '@/lib/room/geometry';
@@ -23,8 +24,6 @@ import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
 
 const DEPART_HOLD = 'adventure-depart';
-const DEPART_DELAY_MS = 1200;
-const DEPART_TO_POPUP_MS = 2700;
 const DEPART_LINE_DELAY_MS = 700;
 const ARRIVE_DELAY_MS = 1400;
 
@@ -79,7 +78,7 @@ export function useHomeAdventure({
   const [popupOpen, setPopupOpen] = useState(false);
   const [speechCue, setSpeechCue] = useState<{ text: string; at: number } | null>(null);
   const [talkOpen, setTalkOpen] = useState<TalkSnapshot | null>(null);
-  const popupShownRef = useRef(false);
+  const screenBusy = useScreenBusy();
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -101,26 +100,23 @@ export function useHomeAdventure({
   }, [enabled, away, returning, status?.startSeen, mode]);
 
   useEffect(() => {
-    if (!awaitingDeparture || popupOpen) return;
-    popupShownRef.current = false;
-    holdAutoPopups(DEPART_HOLD);
-    let popupTimer = 0;
-    const cancel = whenScreenIsFree(
+    if (!awaitingDeparture || popupOpen || !active || screenBusy) return;
+    // Recheck on the next frame. Claiming the screen while waiting can
+    // deadlock with another pending sheet, especially the daily check-in.
+    return whenScreenIsFree(
       () => {
-        popupShownRef.current = true;
-        setMode('depart');
-        popupTimer = window.setTimeout(() => setPopupOpen(true), DEPART_TO_POPUP_MS);
+        holdAutoPopups(DEPART_HOLD);
+        setPopupOpen(true);
       },
-      { ownHold: DEPART_HOLD, initialDelayMs: DEPART_DELAY_MS },
+      { initialDelayMs: 0 },
     );
-    return () => {
-      cancel();
-      window.clearTimeout(popupTimer);
-      if (!popupShownRef.current) releaseAutoPopups(DEPART_HOLD, 0);
-    };
-  }, [awaitingDeparture, popupOpen]);
+  }, [awaitingDeparture, popupOpen, active, screenBusy]);
 
-  useEffect(() => () => releaseAutoPopups(DEPART_HOLD, 0), []);
+  useEffect(() => {
+    if (!popupOpen) return;
+    if (!awaitingDeparture) setPopupOpen(false);
+    return () => releaseAutoPopups(DEPART_HOLD);
+  }, [popupOpen, awaitingDeparture]);
 
   useEffect(() => {
     if (!returning || !active || mode === 'arrive') return;
@@ -135,7 +131,6 @@ export function useHomeAdventure({
   const go = useCallback(() => {
     setPopupOpen(false);
     markStartSeen();
-    releaseAutoPopups(DEPART_HOLD);
     markFlyEarn();
     void mutate(INVENTORY_SUMMARY_KEY);
     void mutate(INVENTORY_KEY);
@@ -194,7 +189,7 @@ export function useHomeAdventure({
   const deck = (
     <FrogEnergyDeck
       status={status}
-      phase={phase}
+      phase={awaitingDeparture && mode === null ? 'charging' : phase}
       now={now}
       onTalk={talkWaiting ? openTalk : undefined}
     />
@@ -202,13 +197,14 @@ export function useHomeAdventure({
 
   const popup = (
     <AnimatePresence>
-      {popupOpen && status && (
+      {popupOpen && awaitingDeparture && status && (
         <AdventureDepartPopup
           key="adventure-depart"
           frogName={frogName}
           reward={status.reward}
           tripLeftMs={Math.max(0, (status.endsAt ?? now) - Date.now())}
           indices={indices}
+          onEntered={() => setMode('ride')}
           onGo={go}
         />
       )}

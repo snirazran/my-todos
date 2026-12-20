@@ -17,11 +17,6 @@ type Layout = [ElementType, Partial<CampaignElement>][];
 const elementsFrom = (layout: Layout) =>
   layout.map(([type, partial], index) => ({ ...createElement(type, index), ...partial }));
 
-const card = (background: string): [ElementType, Partial<CampaignElement>] => [
-  'text',
-  { label: 'Card — delete once artwork is uploaded', text: '', x: 0, y: 0, w: 100, h: 100, background, radius: 7 },
-];
-
 const eyebrow = (text: string, color: string): [ElementType, Partial<CampaignElement>] => [
   'text',
   { label: 'Eyebrow', text, y: 11, h: 6, fontSize: 3.6, letterSpacing: 0.12, uppercase: true, color },
@@ -46,7 +41,43 @@ const later = (text: string): [ElementType, Partial<CampaignElement>] => [
 
 const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
+function bundleStarter(choice: boolean): CampaignStarter {
+  return {
+    key: choice ? 'choice' : 'single',
+    label: choice ? 'Choose one · 2PO' : 'Single offer · 1PO',
+    description: choice ? 'Compare two bundles side by side. The buyer picks one.' : 'One bundle with flies, a cosmetic and a personal timer.',
+    build: (base) => ({
+      ...base,
+      name: choice ? 'Choose one' : 'Starter offer',
+      tier: 'timed_offer',
+      offer: { layout: choice ? 'choice' : 'single', customArtwork: true, recommended: choice ? 1 : -1 },
+      copy: { ...base.copy, headline: choice ? 'Choose your bundle' : 'Starter bundle' },
+      caps: { ...base.caps, perUser: 0, perDay: 1, cooldownHours: 12, suppressAfterDismissals: 0 },
+      canvas: {
+        ...base.canvas,
+        elements: elementsFrom([
+          close,
+          ['timer', { timerMinutes: 2880, timerMode: 'per_user', timerExpiry: 'close', text: 'Ends in {time}', x: 12, w: 76, y: 58, h: 8, fontSize: 4, background: '#193d2d', radius: 12 }],
+          ['button', { label: choice ? 'Left bundle' : 'Bundle', text: '{price}', action: 'buy_product', x: choice ? 4 : 12, w: choice ? 44 : 76 }],
+          ...(choice ? [['button', { label: 'Right bundle', text: '{price}', action: 'buy_product', x: 52, w: 44 }]] as Layout : []),
+        ]),
+      },
+    }),
+  };
+}
+
 export const CAMPAIGN_STARTERS: CampaignStarter[] = [
+  bundleStarter(false),
+  bundleStarter(true),
+  {
+    key: 'rating', label: 'Native rating request',
+    description: 'Ask the app store after a streak milestone, without a custom popup.',
+    build: (base) => ({
+      ...base, name: 'Streak review', triggers: [{ event: 'streak_milestone', minStreak: 7 }],
+      targeting: { ...base.targeting, platform: 'native' },
+      caps: { ...base.caps, nativeReview: true, perUser: 1 },
+    }),
+  },
   {
     key: 'sale',
     label: 'Sale',
@@ -59,8 +90,9 @@ export const CAMPAIGN_STARTERS: CampaignStarter[] = [
       caps: { ...base.caps, perUser: 3, perDay: 1, cooldownHours: 24 },
       canvas: {
         ...base.canvas,
+        fill: '#1f4a2a',
+        corner: 7,
         elements: elementsFrom([
-          card('#1f4a2a'),
           close,
           eyebrow('Limited-time sale', '#b9f5a8'),
           headline("{frog}'s fly sale"),
@@ -84,8 +116,9 @@ export const CAMPAIGN_STARTERS: CampaignStarter[] = [
       caps: { ...base.caps, perUser: 3, perDay: 1, cooldownHours: 48 },
       canvas: {
         ...base.canvas,
+        fill: '#21364f',
+        corner: 7,
         elements: elementsFrom([
-          card('#21364f'),
           close,
           eyebrow('Bundle', '#a8d8ff'),
           headline('The Pond Starter Pack'),
@@ -109,8 +142,9 @@ export const CAMPAIGN_STARTERS: CampaignStarter[] = [
       caps: { ...base.caps, perUser: 2, perDay: 1, cooldownHours: 72 },
       canvas: {
         ...base.canvas,
+        fill: '#2a2210',
+        corner: 7,
         elements: elementsFrom([
-          card('#2a2210'),
           close,
           eyebrow('Frogress Plus', '#ffd66b'),
           headline('{save} off your first {period}'),
@@ -134,8 +168,9 @@ export const CAMPAIGN_STARTERS: CampaignStarter[] = [
       caps: { ...base.caps, perUser: 1, perDay: 1 },
       canvas: {
         ...base.canvas,
+        fill: '#1f4a2a',
+        corner: 7,
         elements: elementsFrom([
-          card('#1f4a2a'),
           close,
           eyebrow('New', '#b9f5a8'),
           headline('Something new in the pond', 20),

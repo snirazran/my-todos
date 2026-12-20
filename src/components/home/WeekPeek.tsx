@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useSWR, { useSWRConfig } from 'swr';
-import { Check } from 'lucide-react';
+import { Check, CalendarDays } from 'lucide-react';
+import { animate, motion, useMotionValue } from 'framer-motion';
+import { useDaySwipe } from './useDaySwipe';
 import {
   addDays,
   cmpYmd,
@@ -87,41 +89,10 @@ function useRangeRefresh(enabled: boolean) {
   }, [enabled, mutate]);
 }
 
-const PUSH = { duration: 380, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
-
-function currentShiftPx(el: HTMLElement | null) {
-  if (!el) return 0;
-  const t = getComputedStyle(el).transform;
-  if (!t || t === 'none') return 0;
-  return new DOMMatrixReadOnly(t).m41;
-}
-
-type Leaving = { id: number; date: string | null; dir: number; fromPx: number; fromH: number };
-type Preview = { date: string | null; dir: 1 | -1 };
+const SETTLE = { type: 'spring' as const, stiffness: 540, damping: 46, restDelta: 0.5, restSpeed: 8 };
+const FLICK_SPEED = 320;
 type Neighbour = string | null | undefined;
-type Swipe = {
-  id: number;
-  sx: number;
-  sy: number;
-  locked: boolean;
-  shift: number;
-  lastX: number;
-  lastT: number;
-  v: number;
-  dir: 0 | 1 | -1;
-  to: Neighbour;
-  width: number;
-};
-
-const SWIPE_LOCK_PX = 10;
-const SWIPE_COMMIT_RATIO = 0.25;
-const SWIPE_FLICK_PX_MS = 0.35;
-const SWIPE_FLICK_MIN_PX = 24;
-const WHEEL_STEP = 50;
-const WHEEL_IDLE_MS = 220;
-const SNAP_BACK = { duration: 300, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
-const SWIPE_BLOCKERS =
-  '[data-card-swipe], input, textarea, select, [contenteditable="true"], [data-no-day-swipe]';
+type Side = { date: string | null; dir: 1 | -1 };
 
 export function stripNeighbour(from: string | null, dir: 1 | -1): Neighbour {
   const today = todayYmd();
@@ -133,23 +104,6 @@ export function stripNeighbour(from: string | null, dir: 1 | -1): Neighbour {
   return next === today ? null : next;
 }
 
-function swipeBlockedAt(target: EventTarget | null, root: HTMLElement) {
-  let el = target instanceof Element ? target : null;
-  while (el && el !== root) {
-    if (el.matches(SWIPE_BLOCKERS)) return true;
-    if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth + 1) {
-      const overflow = getComputedStyle(el).overflowX;
-      if (overflow === 'auto' || overflow === 'scroll') return true;
-    }
-    el = el.parentElement;
-  }
-  return false;
-}
-
-function rubberBand(dx: number) {
-  return (dx * 0.25) / (1 + Math.abs(dx) / 400);
-}
-
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -159,325 +113,137 @@ export function DaySlider({
   todayContent,
   renderDay,
   onNavigate,
+  children,
 }: {
   target: string | null;
   todayContent: React.ReactNode;
   renderDay: (date: string) => React.ReactNode;
   onNavigate?: (date: string | null) => void;
+  children?: React.ReactNode;
 }) {
-  const [shown, setShown] = useState<string | null>(target);
-  const [leaving, setLeaving] = useState<Leaving | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
-  const leavingRef = useRef(leaving);
-  leavingRef.current = leaving;
-  const onNavigateRef = useRef(onNavigate);
-  onNavigateRef.current = onNavigate;
-  const leaveRef = useRef<HTMLDivElement>(null);
-  const dayRef = useRef<HTMLDivElement>(null);
-  const todayRef = useRef<HTMLDivElement>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const seq = useRef(0);
-  const swipe = useRef<Swipe | null>(null);
-  const suppressClick = useRef(false);
-  const dayDrag = useDayDrag();
+  const [shown, setShown] = useState(target);
+  const [side, setSide] = useState<Side | null>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const previousHeight = useRef(0);
+  const x = useMotionValue(0);
+  const drag = useRef({ origin: 0, width: 0, dir: 0, next: undefined as Neighbour });
+  const releaseVelocity = useRef(0);
 
-  const slideTo = useCallback((to: string | null, fromPx: number) => {
-    const from = shownRef.current;
-    if (to === from) return;
+  const settle = useCallback((velocity: number) => {
     if (prefersReducedMotion()) {
-      setLeaving(null);
-      setShown(to);
+      x.jump(0);
+      setSide(null);
       return;
     }
+    animate(x, 0, {
+      ...SETTLE,
+      velocity: Math.max(-2400, Math.min(2400, velocity)),
+      onComplete: () => setSide(null),
+    });
+  }, [x]);
+
+  // Shift the origin by one page before paint. The preview becomes the
+  // current page in place, including when a new swipe catches a moving page.
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (target === shown || !el) return;
     const today = todayYmd();
-    const dir = cmpYmd(to ?? today, from ?? today) >= 0 ? 1 : -1;
-    const fromH = boxRef.current?.getBoundingClientRect().height ?? 0;
-    seq.current += 1;
-    setLeaving({ id: seq.current, date: from, dir, fromPx, fromH });
-    setShown(to);
-  }, []);
-
-  useEffect(() => {
-    if (target === shownRef.current) return;
-    slideTo(target, currentShiftPx(shownRef.current ? dayRef.current : todayRef.current));
-  }, [target, slideTo]);
-
-  const currentEl = () => (shownRef.current ? dayRef.current : todayRef.current);
-  const previewEl = (to: Neighbour) =>
-    to === undefined ? null : to === null ? todayRef.current : previewRef.current;
-
-  const place = (s: Swipe) => {
-    const cur = currentEl();
-    if (cur) cur.style.transform = `translate3d(${s.shift}px,0,0)`;
-    const next = previewEl(s.to);
-    if (next && next !== cur) {
-      next.style.transform = `translate3d(calc(${s.dir * 100}% + ${s.shift}px),0,0)`;
-    }
-  };
+    const dir = cmpYmd(target ?? today, shown ?? today) > 0 ? 1 : -1;
+    const width = el.clientWidth;
+    previousHeight.current = el.getBoundingClientRect().height;
+    const shift = x.get();
+    const start = dir * shift > 0 ? 0 : shift;
+    x.jump(start + dir * width);
+    setSide({ date: shown, dir: dir === 1 ? -1 : 1 });
+    setShown(target);
+    settle(releaseVelocity.current);
+    releaseVelocity.current = 0;
+  }, [target, shown, settle, x]);
 
   useLayoutEffect(() => {
-    const s = swipe.current;
-    if (s?.locked) place(s);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preview]);
+    const el = track.current;
+    const from = previousHeight.current;
+    previousHeight.current = 0;
+    if (!el || !from || prefersReducedMotion()) return;
+    const to = el.offsetHeight;
+    if (Math.abs(from - to) < 2) return;
+    const resize = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 280, easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
+    });
+    return () => resize.cancel();
+  }, [shown]);
 
-  const clearShift = (s: Swipe) => {
-    const cur = currentEl();
-    if (cur) cur.style.transform = '';
-    const next = previewEl(s.to);
-    if (next) next.style.transform = '';
-  };
-
-  const snapBack = (s: Swipe) => {
-    const cur = currentEl();
-    const next = previewEl(s.to);
-    const finish = () => {
-      if (swipe.current?.locked) return;
-      clearShift(s);
-      setPreview(null);
-    };
-    if (!cur || prefersReducedMotion()) {
-      finish();
-      return;
-    }
-    const anim = cur.animate(
-      [{ transform: `translate3d(${s.shift}px,0,0)` }, { transform: 'translate3d(0,0,0)' }],
-      SNAP_BACK,
-    );
-    cur.style.transform = '';
-    if (next && next !== cur) {
-      next.animate(
-        [
-          { transform: `translate3d(calc(${s.dir * 100}% + ${s.shift}px),0,0)` },
-          { transform: `translate3d(${s.dir * 100}%,0,0)` },
-        ],
-        SNAP_BACK,
-      );
-      next.style.transform = `translate3d(${s.dir * 100}%,0,0)`;
-    }
-    anim.onfinish = finish;
-  };
-
-  const commit = (s: Swipe) => {
-    const to = s.to as string | null;
+  const step = (dir: 1 | -1, velocity = 0) => {
+    const next = stripNeighbour(shown, dir);
+    if (next === undefined || !onNavigate) return;
+    releaseVelocity.current = velocity;
     hapticSelect();
-    if (prefersReducedMotion()) clearShift(s);
-    slideTo(to, s.shift);
-    setPreview(null);
-    onNavigateRef.current?.(to);
+    onNavigate(next);
   };
 
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    suppressClick.current = false;
-    if (!onNavigateRef.current || e.pointerType === 'mouse' || !e.isPrimary) return;
-    if (leavingRef.current || swipeBlockedAt(e.target, e.currentTarget)) return;
-    swipe.current = {
-      id: e.pointerId,
-      sx: e.clientX,
-      sy: e.clientY,
-      locked: false,
-      shift: 0,
-      lastX: e.clientX,
-      lastT: e.timeStamp,
-      v: 0,
-      dir: 0,
-      to: undefined,
-      width: e.currentTarget.getBoundingClientRect().width || 1,
-    };
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const s = swipe.current;
-    if (!s || s.id !== e.pointerId) return;
-    const dx = e.clientX - s.sx;
-    const dy = e.clientY - s.sy;
-    const grabbed = !!dayDrag?.store.get().session;
-    if (!s.locked) {
-      if (Math.abs(dx) < SWIPE_LOCK_PX && Math.abs(dy) < SWIPE_LOCK_PX) return;
-      if (grabbed || Math.abs(dx) <= Math.abs(dy) * 1.2) {
-        swipe.current = null;
-        return;
+  const swipe = useDaySwipe({
+    enabled: !!onNavigate,
+    onLock() {
+      x.stop();
+      drag.current = { origin: x.get(), width: track.current?.clientWidth || 1, dir: 0, next: undefined };
+    },
+    onMove(dx) {
+      const g = drag.current;
+      const offset = g.origin + dx;
+      const dir = offset < 0 ? 1 : -1;
+      if (dir !== g.dir) {
+        g.dir = dir;
+        g.next = stripNeighbour(shown, dir);
+        setSide(g.next === undefined ? null : { date: g.next, dir });
       }
-      s.locked = true;
-      currentEl()?.getAnimations().forEach((a) => a.cancel());
-      previewRef.current?.getAnimations().forEach((a) => a.cancel());
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {}
-    } else if (grabbed) {
-      swipe.current = null;
-      snapBack(s);
-      return;
-    }
-    const dt = e.timeStamp - s.lastT;
-    if (dt > 0) s.v = 0.8 * ((e.clientX - s.lastX) / dt) + 0.2 * s.v;
-    s.lastX = e.clientX;
-    s.lastT = e.timeStamp;
-    const dir = dx < 0 ? 1 : -1;
-    if (dir !== s.dir) {
-      const old = previewEl(s.to);
-      if (old && old !== currentEl()) {
-        old.getAnimations().forEach((a) => a.cancel());
-        old.style.transform = '';
+      x.set(g.next === undefined
+        ? offset * 0.25 / (1 + Math.abs(offset) / 400)
+        : Math.min(g.width, Math.max(-g.width, offset)));
+    },
+    onRelease(dx, velocity, cancelled) {
+      const distance = Math.abs(dx);
+      const flick = distance >= 20 && Math.abs(velocity) >= FLICK_SPEED && dx * velocity > 0;
+      const far = distance >= Math.min(88, drag.current.width * 0.22);
+      const reversing = dx * velocity < 0 && Math.abs(velocity) > 400;
+      const dir = dx < 0 ? 1 : -1;
+      if (!cancelled && !reversing && (far || flick) && stripNeighbour(shown, dir) !== undefined) {
+        step(dir, velocity);
+      } else {
+        settle(cancelled ? 0 : velocity);
       }
-      s.dir = dir;
-      s.to = stripNeighbour(shownRef.current, dir);
-      setPreview(s.to === undefined ? null : { date: s.to, dir });
-    }
-    s.shift = s.to === undefined ? rubberBand(dx) : dx;
-    place(s);
-  };
+    },
+    onStep: step,
+  });
 
-  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    const s = swipe.current;
-    if (!s || s.id !== e.pointerId) return;
-    swipe.current = null;
-    if (!s.locked) return;
-    suppressClick.current = true;
-    const toward = s.shift !== 0 && Math.sign(s.shift) === -s.dir;
-    const far = Math.abs(s.shift) > s.width * SWIPE_COMMIT_RATIO;
-    const flick =
-      Math.abs(s.v) > SWIPE_FLICK_PX_MS &&
-      Math.sign(s.v) === -s.dir &&
-      Math.abs(s.shift) > SWIPE_FLICK_MIN_PX;
-    if (e.type === 'pointerup' && s.to !== undefined && toward && (far || flick)) commit(s);
-    else snapBack(s);
-  };
-
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const wheel = { acc: 0, last: 0, locked: false };
-    const onWheel = (e: WheelEvent) => {
-      if (!onNavigateRef.current || e.ctrlKey) return;
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      if (swipeBlockedAt(e.target, box)) return;
-      e.preventDefault();
-      const now = performance.now();
-      if (now - wheel.last > WHEEL_IDLE_MS) {
-        wheel.acc = 0;
-        wheel.locked = false;
-      }
-      wheel.last = now;
-      if (wheel.locked) return;
-      wheel.acc += e.deltaX;
-      if (Math.abs(wheel.acc) < WHEEL_STEP) return;
-      wheel.locked = true;
-      const to = stripNeighbour(shownRef.current, wheel.acc > 0 ? 1 : -1);
-      if (to === undefined) return;
-      hapticSelect();
-      onNavigateRef.current(to);
-    };
-    box.addEventListener('wheel', onWheel, { passive: false });
-    return () => box.removeEventListener('wheel', onWheel);
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!leaving) return;
-    const enterEl = shown ? dayRef.current : todayRef.current;
-    const leaveEl = leaving.date ? leaveRef.current : todayRef.current;
-    if (!enterEl || !leaveEl) {
-      setLeaving(null);
-      return;
-    }
-    enterEl.getAnimations().forEach((a) => a.cancel());
-    leaveEl.getAnimations().forEach((a) => a.cancel());
-    enterEl.style.transform = '';
-    leaveEl.style.transform = '';
-    const box = boxRef.current;
-    if (box) {
-      box.getAnimations().forEach((a) => a.cancel());
-      const toH = box.getBoundingClientRect().height;
-      if (leaving.fromH && Math.abs(toH - leaving.fromH) > 1) {
-        box.animate([{ height: `${leaving.fromH}px` }, { height: `${toH}px` }], PUSH);
-      }
-    }
-    const width = enterEl.getBoundingClientRect().width || 1;
-    const fromPct = (leaving.fromPx / width) * 100;
-    leaveEl.animate(
-      [
-        { transform: `translate3d(${fromPct}%,0,0)` },
-        { transform: `translate3d(${-leaving.dir * 100}%,0,0)` },
-      ],
-      { ...PUSH, fill: 'forwards' },
-    );
-    const enter = enterEl.animate(
-      [
-        { transform: `translate3d(${leaving.dir * 100 + fromPct}%,0,0)` },
-        { transform: 'translate3d(0,0,0)' },
-      ],
-      PUSH,
-    );
-    const id = leaving.id;
-    enter.onfinish = () => {
-      setLeaving((cur) => (cur && cur.id === id ? null : cur));
-    };
-  }, [leaving, shown]);
-
-  useEffect(() => {
-    if (leaving) return;
-    todayRef.current?.getAnimations().forEach((a) => a.cancel());
-  }, [leaving]);
-
-  const todayIsLeaving = !!leaving && leaving.date === null;
-  const todayIsPreview = !!shown && preview?.date === null;
-  const todayAside = todayIsLeaving || todayIsPreview;
-
+  // Keep Today mounted for its local state. Key other pages by date so
+  // settling a swipe doesn't remount the list that was under the finger.
+  const pages = [null, shown, side?.date].filter(
+    (day, i, all): day is string | null => day !== undefined && all.indexOf(day) === i,
+  );
   return (
     <div
-      ref={boxRef}
-      className={cn('relative', (leaving || preview) && 'overflow-clip')}
-      style={onNavigate ? { touchAction: 'pan-y' } : undefined}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-      onClickCapture={(e) => {
-        if (!suppressClick.current) return;
-        suppressClick.current = false;
-        e.preventDefault();
-        e.stopPropagation();
-      }}
+      {...swipe}
+      className="relative -mx-1.5 min-h-[360px] px-1.5 pb-16 pt-2 md:mx-0 md:px-0 md:pb-4 md:pt-5"
+      style={onNavigate ? { touchAction: 'pan-y pinch-zoom' } : undefined}
     >
-      {leaving && leaving.date && (
-        <div
-          key={`leave-${leaving.id}`}
-          ref={leaveRef}
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0"
-        >
-          {renderDay(leaving.date)}
-        </div>
-      )}
-      {preview && preview.date !== null && (
-        <div
-          key={`preview-${preview.date}`}
-          ref={previewRef}
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0"
-          style={{ transform: `translate3d(${preview.dir * 100}%,0,0)` }}
-        >
-          {renderDay(preview.date)}
-        </div>
-      )}
-      {shown && (
-        <div key={`day-${shown}`} ref={dayRef}>
-          {renderDay(shown)}
-        </div>
-      )}
-      <div
-        ref={todayRef}
-        aria-hidden={todayAside || undefined}
-        className={cn(
-          todayAside && 'pointer-events-none absolute inset-x-0 top-0',
-          shown && !todayAside && 'hidden',
-        )}
-      >
-        {todayContent}
+      <div className={cn(side && 'overflow-x-clip')}>
+        <motion.div ref={track} className="relative" style={{ x }}>
+          {pages.map((day) => (
+            <div
+              key={day ?? 'today'}
+              inert={day !== shown}
+              aria-hidden={day !== shown || undefined}
+              className={day === shown ? undefined : day === side?.date
+                ? 'pointer-events-none absolute inset-x-0 top-0'
+                : 'hidden'}
+              style={day === side?.date ? { transform: `translateX(${side.dir * 100}%)` } : undefined}
+            >
+              {day === null ? todayContent : renderDay(day)}
+            </div>
+          ))}
+        </motion.div>
       </div>
+      {children}
     </div>
   );
 }
@@ -506,34 +272,19 @@ function PastBlockLoader({
   return null;
 }
 
-const TILE_BASE =
-  'relative flex h-[54px] shrink-0 snap-start flex-col items-center justify-center gap-[6px] rounded-[15px] outline-none transition-[transform,box-shadow,background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--board-list))] active:translate-y-[2px]';
-const TILE_RAISED =
-  'bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_3px_0_0_rgba(15,23,42,0.08)] active:shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_1px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_3px_0_0_rgba(0,0,0,0.4)] dark:active:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_1px_0_0_rgba(0,0,0,0.4)]';
-const TILE_WIDTH = { width: 'max(48px, calc((100% - 7 * 6px) / 7.5))' };
-const SELECTED_INK = 'color 160ms ease-out 110ms';
-
 export function HomeWeekStrip({
   enabled,
   selected,
   onSelect,
-  todayOpenCount,
   className,
 }: {
   enabled: boolean;
   selected: string;
   onSelect: (date: string) => void;
-  todayOpenCount: number;
   className?: string;
 }) {
   const today = todayYmd();
   useRangeRefresh(enabled);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const markerRef = useRef<HTMLDivElement>(null);
-  const markerAt = useRef<number | null>(null);
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
-  const mouse = useRef({ active: false, moved: false, x: 0, left: 0 });
   const [seenPast, setSeenPast] = useState<number[]>([]);
   const [pastData, setPastData] = useState<Record<string, Task[]>>({});
   const { byDate: currentWeek } = useBlock(today, 0, enabled);
@@ -541,91 +292,98 @@ export function HomeWeekStrip({
   const dragHover = useDayDragValue((s) => s.hover);
   const dragging = useDayDragValue((s) => !!s.session);
 
+  const dates = useMemo(() => {
+    const first = -PAST_BLOCKS * 7 - HALF_WEEK;
+    const last = FUTURE_BLOCKS * 7 + HALF_WEEK;
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+    const label = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' });
+    return Array.from({ length: last - first + 1 }, (_, i) => {
+      const date = addDays(today, first + i);
+      const parsed = parseYmd(date);
+      return {
+        date, block: blockOf(today, date), day: parsed.getDate(),
+        weekday: weekday.format(parsed), label: label.format(parsed),
+      };
+    });
+  }, [today]);
+  const mergePast = useCallback((byDate: Record<string, Task[]>) => {
+    setPastData((prev) => ({ ...prev, ...byDate }));
+  }, []);
+
+  const scroll = useRef<ReturnType<typeof animate> | null>(null);
+  const origin = useRef(0);
+  const index = dates.findIndex((item) => item.date === selected);
+  const center = useCallback((el: HTMLDivElement, date: string, smooth: boolean, velocity = 0) => {
+    const tile = el.querySelector<HTMLElement>(`[data-date="${date}"]`);
+    if (!tile) return;
+    scroll.current?.stop();
+    const left = tile.offsetLeft + (tile.offsetWidth - el.clientWidth) / 2;
+    if (!smooth || prefersReducedMotion() || Math.abs(left - el.scrollLeft) > el.clientWidth * 2) {
+      el.scrollLeft = left;
+      return;
+    }
+    scroll.current = animate(el.scrollLeft, left, {
+      ...SETTLE,
+      velocity: Math.max(-1200, Math.min(1200, velocity)),
+      onUpdate: (value) => { el.scrollLeft = value; },
+    });
+  }, []);
+
+  const select = (date?: string) => {
+    if (!date || date === selected) return;
+    hapticSelect();
+    onSelect(date);
+  };
+  const swipe = useDaySwipe({
+    enabled,
+    mouse: true,
+    onLock() {
+      scroll.current?.stop();
+      origin.current = swipe.ref.current!.scrollLeft;
+    },
+    onMove(dx) {
+      swipe.ref.current!.scrollLeft = origin.current - dx;
+    },
+    onRelease(dx, velocity, cancelled) {
+      const el = swipe.ref.current!;
+      const width = el.querySelector<HTMLElement>('[data-date]')!.getBoundingClientRect().width;
+      const flick = Math.abs(dx) >= 20 && Math.abs(velocity) >= FLICK_SPEED && dx * velocity > 0;
+      let next = Math.round(el.scrollLeft / width);
+      if (flick && next === index) next += dx < 0 ? 1 : -1;
+      const date = cancelled ? selected : dates[Math.max(0, Math.min(next, dates.length - 1))].date;
+      if (date === selected) center(el, selected, true, cancelled ? 0 : -velocity);
+      else select(date);
+    },
+    onStep: (dir) => select(dates[index + dir]?.date),
+  });
+  const scrollerRef = swipe.ref;
+  const previous = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!enabled || !el || dragging) return;
+    center(el, selected, previous.current !== null);
+    previous.current = selected;
+    return () => scroll.current?.stop();
+  }, [enabled, selected, dragging, center, scrollerRef]);
+
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!enabled || !el) return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
+      if (previous.current) center(el, previous.current, false);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [enabled, center, scrollerRef]);
+
   useEffect(() => {
     if (!dayDrag) return;
     dayDrag.setStrip(enabled ? scrollerRef.current : null);
     return () => dayDrag.setStrip(null);
-  }, [dayDrag, enabled]);
-
-  const first = addDays(today, -PAST_BLOCKS * 7 - HALF_WEEK);
-  const last = addDays(today, FUTURE_BLOCKS * 7 + HALF_WEEK);
-  const dates = useMemo(() => {
-    const list: string[] = [];
-    for (let d = first; cmpYmd(d, last) <= 0; d = addDays(d, 1)) list.push(d);
-    return list;
-  }, [first, last]);
-
-  const mergePast = useMemo(
-    () => (byDate: Record<string, Task[]>) => setPastData((prev) => ({ ...prev, ...byDate })),
-    [],
-  );
-
-  const scrollToDay = (date: string, smooth: boolean, align: 'start' | 'center') => {
-    const scroller = scrollerRef.current;
-    const tile = scroller?.querySelector<HTMLElement>(`[data-date="${date}"]`);
-    if (!scroller || !tile) return;
-    const left =
-      align === 'start'
-        ? tile.offsetLeft
-        : tile.offsetLeft + tile.offsetWidth / 2 - scroller.clientWidth / 2;
-    scroller.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
-  };
-
-  useLayoutEffect(() => {
-    if (enabled) scrollToDay(today, false, 'start');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, today]);
-
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    const tile = scroller?.querySelector<HTMLElement>(`[data-date="${selected}"]`);
-    if (!scroller || !tile) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (selected === today) {
-      scrollToDay(today, !reduce, 'start');
-      return;
-    }
-    const start = tile.offsetLeft;
-    const end = start + tile.offsetWidth;
-    if (start < scroller.scrollLeft || end > scroller.scrollLeft + scroller.clientWidth) {
-      scrollToDay(selected, !reduce, 'center');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
-
-  useLayoutEffect(() => {
-    const marker = markerRef.current;
-    const tile = scrollerRef.current?.querySelector<HTMLElement>(`[data-date="${selected}"]`);
-    if (!enabled || !marker || !tile) return;
-    const x = tile.offsetLeft;
-    const prev = markerAt.current;
-    const from = marker.getAnimations().length ? currentShiftPx(marker) : prev;
-    marker.getAnimations().forEach((a) => a.cancel());
-    marker.style.width = `${tile.offsetWidth}px`;
-    marker.style.transform = `translate3d(${x}px,0,0)`;
-    markerAt.current = x;
-    if (from === null || from === x) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    marker.animate(
-      [{ transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${x}px,0,0)` }],
-      PUSH,
-    );
-  }, [enabled, selected]);
-
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    const marker = markerRef.current;
-    if (!enabled || !scroller || !marker) return;
-    const ro = new ResizeObserver(() => {
-      const tile = scroller.querySelector<HTMLElement>(`[data-date="${selectedRef.current}"]`);
-      if (!tile || marker.getAnimations().length) return;
-      marker.style.width = `${tile.offsetWidth}px`;
-      marker.style.transform = `translate3d(${tile.offsetLeft}px,0,0)`;
-      markerAt.current = tile.offsetLeft;
-    });
-    ro.observe(scroller);
-    return () => ro.disconnect();
-  }, [enabled]);
+  }, [dayDrag, enabled, scrollerRef]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -653,7 +411,7 @@ export function HomeWeekStrip({
     );
     scroller.querySelectorAll('[data-block]').forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [enabled, dates]);
+  }, [enabled, dates, scrollerRef]);
 
   if (!enabled) return null;
 
@@ -662,109 +420,75 @@ export function HomeWeekStrip({
       {seenPast.map((b) => (
         <PastBlockLoader key={b} today={today} block={b} onData={mergePast} />
       ))}
-      <div
-        ref={scrollerRef}
-        role="group"
-        aria-label="Days"
-        onMouseDown={(e) => {
-          const el = scrollerRef.current;
-          if (!el || e.button !== 0) return;
-          mouse.current = { active: true, moved: false, x: e.clientX, left: el.scrollLeft };
-          const onMove = (ev: MouseEvent) => {
-            const m = mouse.current;
-            if (!m.active) return;
-            const dx = ev.clientX - m.x;
-            if (!m.moved && Math.abs(dx) > 4) {
-              m.moved = true;
-              el.style.scrollSnapType = 'none';
-            }
-            if (m.moved) el.scrollLeft = m.left - dx;
-          };
-          const onUp = () => {
-            mouse.current.active = false;
-            el.style.scrollSnapType = '';
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
-          };
-          window.addEventListener('mousemove', onMove);
-          window.addEventListener('mouseup', onUp);
-        }}
-        onClickCapture={(e) => {
-          if (!mouse.current.moved) return;
-          mouse.current.moved = false;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-        onDragStart={(e) => e.preventDefault()}
-        className="relative -my-2 flex snap-x snap-mandatory gap-1.5 overflow-x-auto overscroll-x-contain py-2 [scrollbar-width:none] md:cursor-grab md:select-none md:active:cursor-grabbing [&::-webkit-scrollbar]:hidden"
-      >
+      <div className="rounded-[20px] bg-[hsl(var(--card-raised))] px-1 shadow-[0_2px_0_rgba(15,23,42,0.07)] ring-1 ring-foreground/[0.05]">
         <div
-          ref={markerRef}
-          aria-hidden
-          className="pointer-events-none absolute left-0 top-2 z-[1] h-[54px] rounded-[15px] bg-primary shadow-[0_3px_0_0_#34631f] dark:shadow-[0_3px_0_0_#1f3d18]"
-        />
-        {dates.map((d) => {
-          const block = blockOf(today, d);
-          const isToday = d === today;
-          const isSelected = d === selected;
-          const isPast = cmpYmd(d, today) < 0;
-          const list = (block === 0 ? currentWeek?.[d] : pastData[d]) ?? [];
-          const open = isToday ? todayOpenCount : list.filter((t) => !t.completed).length;
-          const allDone = isPast && list.length > 0 && open === 0;
-          return (
-            <button
-              key={d}
-              type="button"
-              data-date={d}
-              data-block={block}
-              aria-pressed={isSelected}
-              aria-label={`${weekdayLong(d)}, ${monthDay(d)}${isToday ? ', today' : ''}${allDone ? ', all done' : ''}`}
-              onClick={() => {
-                if (isSelected) return;
-                hapticSelect();
-                onSelect(d);
-              }}
-              style={isSelected ? { ...TILE_WIDTH, transition: SELECTED_INK } : TILE_WIDTH}
-              className={cn(
-                TILE_BASE,
-                isSelected
-                  ? 'z-[2] text-primary-foreground active:translate-y-0'
-                  : isPast
-                    ? allDone
-                      ? 'bg-primary/[0.12] text-primary active:bg-primary/20 dark:bg-primary/20 [@media(hover:hover)]:hover:bg-primary/[0.16]'
-                      : 'text-muted-foreground/70 active:bg-foreground/[0.04] [@media(hover:hover)]:hover:bg-foreground/[0.03]'
-                    : cn(TILE_RAISED, isToday ? 'text-primary' : 'text-foreground'),
-                dragging && isPast && 'opacity-40',
-                dragHover === d &&
-                  'scale-[1.08] ring-2 ring-primary ring-offset-2 ring-offset-[hsl(var(--board-list))]',
-              )}
-            >
-              <span
-                style={isSelected ? { transition: SELECTED_INK } : undefined}
+          {...swipe}
+          role="group"
+          aria-label="Days"
+          style={{ touchAction: 'pan-y pinch-zoom' }}
+          className="relative flex cursor-grab select-none overflow-hidden py-1.5 active:cursor-grabbing [--visible:7] [@media(max-width:335px)]:[--visible:5] [-webkit-touch-callout:none]"
+          onKeyDown={(e) => {
+            const date = e.key === 'ArrowLeft' ? dates[index - 1]?.date
+              : e.key === 'ArrowRight' ? dates[index + 1]?.date
+              : e.key === 'Home' ? today : undefined;
+            if (!date) return;
+            e.preventDefault();
+            select(date);
+            e.currentTarget.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus({ preventScroll: true });
+          }}
+        >
+          <div aria-hidden className="shrink-0 basis-[calc(50%-50%/var(--visible))]" />
+          {dates.map(({ date, block, day, weekday, label }) => {
+            const isToday = date === today;
+            const isSelected = date === selected;
+            const isPast = date < today;
+            const list = (block === 0 ? currentWeek?.[date] : pastData[date]) ?? [];
+            const allDone = isPast && list.length > 0 && list.every((t) => t.completed);
+            return (
+              <button
+                key={date}
+                type="button"
+                data-date={date}
+                data-block={block}
+                aria-current={isToday ? 'date' : undefined}
+                aria-pressed={isSelected}
+                aria-label={`${label}${isToday ? ', today' : ''}${allDone ? ', all done' : ''}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => select(date)}
                 className={cn(
-                  'text-[10px] font-bold uppercase leading-none tracking-[0.06em]',
-                  isSelected
-                    ? 'text-primary-foreground/80'
-                    : isToday
-                      ? 'text-primary'
-                      : isPast
-                        ? allDone
-                          ? 'text-primary/75'
-                          : 'text-muted-foreground/60'
-                        : 'text-muted-foreground',
+                  'group relative flex h-[50px] shrink-0 basis-[calc(100%/var(--visible))] cursor-inherit justify-center rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
+                  dragging && isPast && 'opacity-40',
                 )}
               >
-                {parseYmd(d).getDate() === 1 && !isSelected
-                  ? parseYmd(d).toLocaleDateString('en-US', { month: 'short' })
-                  : parseYmd(d).toLocaleDateString('en-US', { weekday: 'short' })}
-              </span>
-              <span className="text-[18px] font-extrabold leading-none tabular-nums">
-                {parseYmd(d).getDate()}
-              </span>
-            </button>
-          );
-        })}
+                <span className={cn(
+                  'relative flex h-full w-[calc(100%-4px)] max-w-[68px] flex-col items-center justify-center gap-1.5 rounded-[14px] motion-safe:transition-[background-color,color,transform] motion-safe:duration-150 group-active:scale-95',
+                  isSelected
+                    ? 'bg-primary text-primary-foreground shadow-[0_2px_0_hsl(var(--primary)/0.45)]'
+                    : 'group-active:bg-primary/10 [@media(hover:hover)]:group-hover:bg-primary/10',
+                  !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35',
+                  !isSelected && !isToday && (isPast ? 'text-muted-foreground' : 'text-foreground'),
+                  dragHover === date && 'scale-105 bg-primary/20 ring-2 ring-primary',
+                )}>
+                  <span className={cn(
+                    'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
+                    !isSelected && !isToday && 'text-muted-foreground',
+                  )}>{weekday}</span>
+                  <span className="text-[18px] font-extrabold leading-none tabular-nums">{day}</span>
+                  {allDone && (
+                    <Check
+                      aria-hidden
+                      strokeWidth={4}
+                      className="absolute -bottom-1 h-3.5 w-3.5 rounded-full border-2 border-[hsl(var(--card-raised))] bg-primary text-primary-foreground"
+                    />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+          <div aria-hidden className="shrink-0 basis-[calc(50%-50%/var(--visible))]" />
+        </div>
       </div>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">{dates[index]?.label}</span>
     </div>
   );
 }
@@ -1107,7 +831,7 @@ export function DayPeek({
   const hiddenByFilters = allItems.length - list.length;
   const open = list.filter((t) => !t.completed).length;
   const tagById = useMemo(() => new Map((tags ?? []).map((t) => [t.id, t])), [tags]);
-  const dayName = isTomorrow ? 'Tomorrow' : weekdayLong(date);
+  const dayName = isTomorrow ? 'Tomorrow' : date === addDays(today, -1) ? 'Yesterday' : weekdayLong(date);
   const summary =
     !loaded || list.length === 0
       ? monthDay(date)
@@ -1155,9 +879,11 @@ export function DayPeek({
               hapticSelect();
               onBackToToday();
             }}
-            className="flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-black text-primary transition-transform duration-150 ease-out active:scale-[0.96] [@media(hover:hover)]:hover:bg-primary/10"
+            aria-label="Back to today"
+            className="flex h-11 shrink-0 items-center gap-1 rounded-full px-2 text-[13px] font-black text-primary transition-transform duration-150 ease-out active:scale-[0.96] [@media(hover:hover)]:hover:bg-primary/10"
           >
-            Back to today
+            <CalendarDays aria-hidden size={16} strokeWidth={2.5} />
+            Today
           </button>
           {actions}
         </div>

@@ -9,6 +9,9 @@ import {
   CalendarDays,
   CalendarPlus,
   CheckCircle2,
+  ChevronRight,
+  ChevronDown,
+  SlidersHorizontal,
   Pencil,
   Repeat,
   RotateCcw,
@@ -34,6 +37,7 @@ import { useBuddyState } from '@/hooks/useBuddyState';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { BuddyTaskInvite } from '@/components/ui/buddy/BuddyTaskInvite';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
+import { useUIStore } from '@/lib/uiStore';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import { revealInScroller } from '@/lib/revealInScroller';
@@ -41,7 +45,6 @@ import { ChecklistEditor, checklistRewardHint } from './ChecklistEditor';
 import { normalizeChecklistRewards } from '@/lib/checklist';
 import {
   LeapStageMark,
-  StepPips,
   StreakFlame,
 } from '@/components/ui/TaskAdornments';
 import { useLeapView } from '@/components/leap/useLeapView';
@@ -139,6 +142,9 @@ export default function TaskDetailSheet({
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [editingNotes, setEditingNotes] = useState(false);
   const [addingSteps, setAddingSteps] = useState(false);
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const guidingRepeat = useUIStore((s) => s.activeHint?.guideId === 'streak');
   const [showRepeat, setShowRepeat] = useState(false);
 
   const { inset: kbInset, height: vvHeight } = useKeyboardInset(open);
@@ -154,6 +160,7 @@ export default function TaskDetailSheet({
       setChecklist(task.checklist ?? []);
       setEditingNotes(false);
       setAddingSteps(false);
+      setDetailsExpanded(false);
       setShowRepeat(false);
       setInputFocused(false);
     }
@@ -256,6 +263,10 @@ export default function TaskDetailSheet({
 
   if (!displayTask) return null;
 
+  const title = displayTask.text.trim();
+  // Keep the edit icon attached to the last word when the title wraps.
+  const lastWord = title.lastIndexOf(' ') + 1;
+
   // Past tasks (done or not) get the stripped-down sheet: a single primary
   // action (Undo when done, Complete otherwise) plus the duplicate options.
   // No notify/tags/notes/checklist/repeat editing on a past day.
@@ -301,37 +312,28 @@ export default function TaskDetailSheet({
     (monthlyAnchorYmd
       ? parseYmd(monthlyAnchorYmd).getDay()
       : new Date().getDay());
-  const repeatMode: RepeatMode =
-    displayTask.repeatMode ?? (isWeekly ? 'weekly' : 'none');
-  const repeatChipLabel =
-    repeatMode === 'daily'
-      ? 'Daily'
-      : repeatMode === 'weekdays'
-        ? 'Weekdays'
-        : repeatMode === 'weekly'
-          ? `Every ${DAY_NAMES[repeatDay]}`
-          : repeatMode === 'monthly'
-            ? 'Monthly'
-            : repeatMode === 'custom'
-              ? 'Custom'
-              : 'Repeat';
-  const repeatBaseLabel =
-    repeatMode === 'daily'
-      ? 'Every day'
-      : repeatMode === 'weekdays'
-        ? 'Every weekday'
-        : repeatMode === 'weekly'
-          ? `Every ${DAY_NAMES[repeatDay]}`
-          : repeatMode === 'monthly'
-            ? monthlyRepeatLabel(monthlyAnchorYmd ?? todayYmd())
-            : repeatMode === 'custom' && displayTask.repeatRule
-              ? customRepeatLabel(displayTask.repeatRule)
-              : 'Does not repeat';
+  const repeatMode: RepeatMode = isWeekly && (!displayTask.repeatMode || displayTask.repeatMode === 'none')
+    ? 'weekly'
+    : displayTask.repeatMode ?? 'none';
+  const repeatChipLabel = {
+    daily: 'Daily',
+    weekdays: 'Weekdays',
+    weekend: 'Weekends',
+    weekly: 'Every ' + DAY_NAMES[repeatDay],
+    monthly: 'Monthly',
+    custom: 'Custom',
+    none: 'None',
+  }[repeatMode];
+  const repeatBaseLabel = repeatMode === 'custom' && displayTask.repeatRule
+    ? customRepeatLabel(displayTask.repeatRule)
+    : repeatMode === 'monthly'
+      ? monthlyRepeatLabel(monthlyAnchorYmd ?? todayYmd())
+      : repeatChipLabel;
   const repeatLabel =
     repeatMode !== 'none' && displayTask.repeatEndDate
       ? `${repeatBaseLabel} · until ${formatEndDateLabel(displayTask.repeatEndDate)}`
       : repeatBaseLabel;
-  const isRepeating = repeatMode !== 'none' || isWeekly;
+  const isRepeating = repeatMode !== 'none';
   // A saved (backlog) task has no day yet, so there is no occurrence to share.
   const canShareWithBuddy = displayTask.type !== 'backlog';
   const streak = displayTask.streak ?? 0;
@@ -340,7 +342,17 @@ export default function TaskDetailSheet({
   const rewardItems = normalizeChecklistRewards(checklist);
   const stepsDone = rewardItems.filter((item) => item.done).length;
   const rewardHint = checklistRewardHint(rewardItems);
-  const hasContent = !!notesText || checklist.length > 0;
+  const notesShown = editingNotes || !!notesText;
+  const stepsShown = checklist.length > 0 || addingSteps;
+  const shownTags = taskTags.map(tagDetails).filter((t): t is NonNullable<typeof t> => !!t);
+  const hasSettings = !!(onSetRepeat || onSchedule || onAddTags || canShareWithBuddy);
+  const compactSettings = hasSettings && (stepsShown || notesShown) && !guidingRepeat && !buddy;
+  const settingsVisible = !keyboardActive && hasSettings && (!compactSettings || detailsExpanded);
+  const summary = [
+    isRepeating && repeatChipLabel,
+    displayTask.startTime,
+    shownTags[0]?.name,
+  ].filter(Boolean).join(' · ');
   const showLeap = isRepeating && !!leapView?.enabled;
   const hasMeta =
     isCompleted ||
@@ -362,83 +374,76 @@ export default function TaskDetailSheet({
       <BaseSheet
         open={open}
         onOpenChange={handleOpenChange}
-        className="sm:max-w-[500px] max-h-[92vh] !border-0 !bg-transparent !shadow-none"
+        className="max-h-[92dvh] bg-popover sm:max-w-[500px] sm:rounded-[26px]"
         zIndex={1400}
-        hideHandle
         showClose={false}
         bottomInset={keyboardActive ? kbInset : 0}
-        panelStyle={
-          keyboardActive && vvHeight
-            ? { maxHeight: Math.max(260, vvHeight - 8) }
-            : undefined
-        }
+        panelStyle={{
+          // A permanently composited sheet can land on a half pixel after sliding in.
+          willChange: 'auto',
+          maxHeight: keyboardActive && vvHeight ? Math.max(260, vvHeight - 8) : undefined,
+        }}
       >
-        {({ bindScroll, dragControls }) => (
+        {({ bindScroll }) => (
           <div
-            ref={bindScroll}
             role="dialog"
             aria-modal="true"
             aria-label={displayTask.text}
             data-task-detail
             onFocusCapture={handleFocusCapture}
             onBlurCapture={handleBlurCapture}
-            className={`flex flex-1 min-h-0 flex-col gap-3 overflow-hidden px-3 pt-1 sm:px-1.5 ${
-              keyboardActive
-                ? 'pb-2'
-                : 'pb-[calc(env(safe-area-inset-bottom)+14px)] sm:pb-3'
-            }`}
+            className="flex min-h-0 flex-col"
           >
-            <div className="relative flex min-h-0 flex-col overflow-hidden rounded-[28px] bg-popover ring-1 ring-border/80 shadow-[0_3px_0_0_rgba(0,0,0,0.18)] sm:shadow-[0_3px_0_0_rgba(0,0,0,0.18),0_24px_56px_-18px_rgba(0,0,0,0.45)]">
-              <div
-                onPointerDown={(e) => dragControls.start(e)}
-                className="flex h-7 shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing sm:hidden"
-              >
-                <div className="h-1.5 w-10 rounded-full bg-muted-foreground/25" />
-              </div>
-
-              <div className="absolute right-3 top-3 z-10 flex items-center gap-1 sm:right-4 sm:top-4">
-                {onDelete && (
-                  <button
-                    onClick={runAndClose(onDelete)}
-                    aria-label="Delete task"
-                    title="Delete"
-                    className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground/50 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
-                <button
-                  onClick={close}
-                  aria-label="Close"
-                  className="grid h-8 w-8 place-items-center rounded-full bg-muted/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-1 sm:pt-5">
-                <div className={onDelete ? 'pr-[76px]' : 'pr-9'}>
+            <div
+              ref={bindScroll}
+              className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-3 pt-1 [scrollbar-width:thin] narrow:px-4 sm:pt-5"
+            >
+              <div className="flex items-start">
+                <div className="min-w-0 flex-1 pr-1 text-[21px] font-bold leading-7 tracking-tight [overflow-wrap:anywhere] narrow:text-[19px] narrow:leading-6">
                   {!minimal && onEdit ? (
                     <button
+                      type="button"
+                      aria-label={`Edit task name, ${displayTask.text}`}
                       onClick={onEdit}
-                      className="group w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      className="group block min-h-11 w-full rounded-lg py-2 text-balance text-left focus-visible:ring-2 focus-visible:ring-primary narrow:py-2.5"
                     >
-                      <span className="text-[22px] font-black leading-[28px] tracking-tight text-foreground sm:text-[23px] sm:leading-[29px] short:text-[19px] short:leading-[24px] narrow:text-[19px] narrow:leading-[24px]">
-                        {displayTask.text}
-                        <Pencil className="mb-1 ml-2 inline-block h-3.5 w-3.5 text-muted-foreground/35 transition-colors group-hover:text-muted-foreground" />
+                      {title.slice(0, lastWord)}
+                      <span className="inline-flex max-w-full items-center gap-1.5 align-bottom">
+                        <span className="min-w-0">{title.slice(lastWord)}</span>
+                        <Pencil aria-hidden className="size-[15px] shrink-0 text-muted-foreground group-hover:text-primary" />
                       </span>
                     </button>
                   ) : (
-                    <span className="block text-[22px] font-black leading-[28px] tracking-tight text-foreground sm:text-[23px] sm:leading-[29px] short:text-[19px] short:leading-[24px] narrow:text-[19px] narrow:leading-[24px]">
-                      {displayTask.text}
-                    </span>
+                    <h2 className="py-2 text-balance narrow:py-2.5">{title}</h2>
                   )}
                 </div>
-
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={runAndClose(onDelete)}
+                    aria-label="Delete task"
+                    title="Delete"
+                    className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 active:bg-rose-500/10"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label="Close"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-foreground/75"
+                >
+                  <span className="grid size-8 place-items-center rounded-full bg-muted hover:bg-foreground/10">
+                    <X size={17} strokeWidth={2.5} />
+                  </span>
+                </button>
+              </div>
+              <div>
                 {hasMeta && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px] font-black short:mt-1.5">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] font-semibold leading-5 narrow:text-xs">
                     {isCompleted && (
-                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-green-500/10 px-2.5 text-green-600 dark:text-green-400">
+                      <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1 rounded-full bg-green-500/10 px-2.5 text-green-600 dark:text-green-400">
                         <CheckCircle2 className="h-4 w-4" />
                         Completed
                       </span>
@@ -447,32 +452,33 @@ export default function TaskDetailSheet({
                       <button
                         type="button"
                         onClick={runAndClose(() => router.push('/leap'))}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#447d3f]/10 pl-1.5 pr-2.5 text-[#3d7a38] transition active:scale-95 dark:text-emerald-400"
+                        className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-[#34682f] transition-colors hover:bg-primary/15 active:bg-primary/20 dark:text-emerald-300"
                       >
                         <LeapStageMark />
-                        {leagueTitle(leagueName(leapView))}
+                        <span className="truncate">{leagueTitle(leagueName(leapView))}</span>
+                        <ChevronRight aria-hidden className="size-3.5 shrink-0" strokeWidth={2.75} />
                       </button>
                     )}
                     {isRepeating && streak > 0 && (
-                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-orange-500/10 px-2.5 text-orange-600 dark:text-orange-400">
+                      <span className="inline-flex h-8 items-center gap-1 rounded-full bg-orange-500/10 px-2.5 text-orange-800 dark:text-orange-300">
                         <StreakFlame />
                         <span className="tabular-nums">{streak} in a row</span>
                       </span>
                     )}
                     {minimal && buddy && (
-                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#447d3f]/10 pl-1 pr-2.5 text-[#3d7a38] dark:text-emerald-400">
+                      <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1.5 rounded-full bg-[#447d3f]/10 pl-1 pr-2.5 text-[#3d7a38] dark:text-emerald-400">
                         <BuddyFrogFace indices={buddy.partnerIndices} size={20} />
                         With {buddy.partnerName}
                       </span>
                     )}
                     {minimal && isRepeating && (
-                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-muted/70 px-2.5 text-muted-foreground">
+                      <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1 rounded-full bg-muted/70 px-2.5 text-muted-foreground">
                         <Repeat className="h-3.5 w-3.5" />
                         {repeatLabel}
                       </span>
                     )}
                     {minimal && displayTask.startTime && (
-                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-muted/70 px-2.5 tabular-nums text-muted-foreground">
+                      <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1 rounded-full bg-muted/70 px-2.5 tabular-nums text-muted-foreground">
                         <Bell className="h-3.5 w-3.5" />
                         {displayTask.startTime}
                       </span>
@@ -484,7 +490,7 @@ export default function TaskDetailSheet({
                         return (
                           <span
                             key={tagId}
-                            className="inline-flex h-7 items-center gap-1.5 rounded-full bg-muted/70 px-2.5 text-muted-foreground"
+                            className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1.5 rounded-full bg-muted/70 px-2.5 text-muted-foreground"
                           >
                             <span
                               aria-hidden
@@ -500,212 +506,207 @@ export default function TaskDetailSheet({
 
                 {!minimal && (
                   <>
-                    <div
-                      style={
-                        keyboardActive && vvHeight
-                          ? { maxHeight: Math.max(150, vvHeight - 200) }
-                          : undefined
-                      }
-                      className="-mx-2 mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-2 pb-1 [scrollbar-color:hsl(var(--border))_transparent] [scrollbar-width:thin] short:mt-2"
-                    >
-                      {(() => {
-                        const notesShown = editingNotes || !!notesText;
-                        const stepsShown = checklist.length > 0 || addingSteps;
-                        const emptyTiles = [
-                          !stepsShown && (
-                            <PropertyTile
-                              key="steps"
-                              tint="teal"
-                              icon={<ListChecks className="h-4 w-4" strokeWidth={2.5} />}
-                              placeholder
+                    <div className="mt-4 flex flex-col gap-3 short:mt-3">
+                      {stepsShown && (
+                        <SectionCard
+                          tint="teal"
+                          icon={<ListChecks className="h-3.5 w-3.5" strokeWidth={2.75} />}
+                          title="Steps"
+                          aside={
+                            checklist.length > 0 ? (
+                              <span className="flex items-center gap-2 text-xs font-bold tabular-nums text-primary">
+                                <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-primary/15">
+                                  <span
+                                    className="block h-full origin-left rounded-full bg-primary motion-safe:transition-transform"
+                                    style={{ transform: `scaleX(${stepsDone / rewardItems.length})` }}
+                                  />
+                                </span>
+                                {stepsDone}/{rewardItems.length}
+                              </span>
+                            ) : null
+                          }
+                        >
+                          <ChecklistEditor
+                            hideRewardTrack
+                            autoFocus={checklist.length === 0 ? 'new' : null}
+                            items={checklist}
+                            onChange={(next, { persist: persistNow }) => {
+                              setChecklist(next);
+                              if (persistNow) persist({ checklist: next });
+                            }}
+                          />
+                          {rewardHint && (
+                            <p className="mt-1 flex min-w-0 items-center gap-1.5 rounded-xl bg-primary/[0.08] px-2.5 py-2 text-[13px] font-medium leading-[18px] text-foreground/85">
+                              <span className="grid h-4 w-4 shrink-0 place-items-center">
+                                <Fly size={18} x={-1} y={-2} interactive={false} paused />
+                              </span>
+                              <span className="min-w-0">{rewardHint}</span>
+                            </p>
+                          )}
+                        </SectionCard>
+                      )}
+
+                      {notesShown && (
+                        <SectionCard
+                          tint="sky"
+                          icon={<FileText className="h-3.5 w-3.5" strokeWidth={2.75} />}
+                          title="Notes"
+                        >
+                          {editingNotes ? (
+                            <RichNotesEditor
+                              value={notes}
+                              onChange={setNotes}
+                              autoFocus
+                              onBlur={() => {
+                                commitNotes();
+                                setEditingNotes(false);
+                              }}
+                            />
+                          ) : (
+                            <NotesView
+                              value={notes}
+                              onEdit={() => setEditingNotes(true)}
+                            />
+                          )}
+                        </SectionCard>
+                      )}
+
+                      {(!stepsShown || !notesShown || (compactSettings && !keyboardActive)) && (
+                        <div className="flex gap-2.5">
+                          {!stepsShown && (
+                            <button
+                              type="button"
+                              className={DETAIL_ACTION_CLASS}
                               onClick={() => setAddingSteps(true)}
                             >
+                              <ListChecks className="size-5 shrink-0 text-teal-700 dark:text-teal-300" strokeWidth={2.5} />
                               Add steps
-                            </PropertyTile>
-                          ),
-                          !notesShown && (
-                            <PropertyTile
-                              key="notes"
-                              tint="sky"
-                              icon={<FileText className="h-4 w-4" strokeWidth={2.5} />}
-                              placeholder
+                            </button>
+                          )}
+                          {!notesShown && (
+                            <button
+                              type="button"
+                              className={DETAIL_ACTION_CLASS}
                               onClick={() => setEditingNotes(true)}
                             >
+                              <FileText className="size-[18px] shrink-0 text-sky-700 dark:text-sky-300" strokeWidth={2.5} />
                               Add notes
-                            </PropertyTile>
-                          ),
-                        ].filter(Boolean);
-                        return (
-                          <div className="flex flex-col gap-2">
-                            {stepsShown && (
-                              <SectionCard
-                                tint="teal"
-                                icon={<ListChecks className="h-3.5 w-3.5" strokeWidth={2.75} />}
-                                title="Steps"
-                                aside={
-                                  checklist.length > 0 ? (
-                                    <span className="flex items-center gap-2">
-                                      <span className="text-[12px] font-bold tabular-nums text-muted-foreground">
-                                        {stepsDone}/{rewardItems.length}
-                                      </span>
-                                      <StepPips items={rewardItems} done={stepsDone} />
-                                    </span>
-                                  ) : null
+                            </button>
+                          )}
+                          {compactSettings && !keyboardActive && (
+                            <button
+                              type="button"
+                              aria-expanded={detailsExpanded}
+                              onClick={() => {
+                                setDetailsExpanded(!detailsExpanded);
+                                if (!detailsExpanded) {
+                                  requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ block: 'nearest' }));
                                 }
-                              >
-                                <ChecklistEditor
-                                  hideRewardTrack
-                                  autoFocus={checklist.length === 0 ? 'new' : null}
-                                  items={checklist}
-                                  onChange={(next, { persist: persistNow }) => {
-                                    setChecklist(next);
-                                    if (persistNow) persist({ checklist: next });
-                                  }}
-                                />
-                                {rewardHint && (
-                                  <p className="flex min-w-0 items-center gap-1.5 px-2 pb-1 pt-0.5 text-[12px] font-semibold text-muted-foreground">
-                                    <span className="grid h-4 w-4 shrink-0 place-items-center">
-                                      <Fly size={18} x={-1} y={-2} interactive={false} paused />
-                                    </span>
-                                    <span className="min-w-0 truncate">{rewardHint}</span>
-                                  </p>
+                              }}
+                              className={DETAIL_ACTION_CLASS + ' px-2 py-1'}
+                            >
+                              <SlidersHorizontal className="size-4 shrink-0 text-foreground/60" />
+                              <span className="min-w-0 text-left">
+                                Details
+                                {summary && !detailsExpanded && (
+                                  <span className="block truncate text-xs font-medium text-foreground/65">{summary}</span>
                                 )}
-                              </SectionCard>
-                            )}
-
-                            {notesShown && (
-                              <SectionCard
-                                tint="sky"
-                                icon={<FileText className="h-3.5 w-3.5" strokeWidth={2.75} />}
-                                title="Notes"
-                              >
-                                {editingNotes ? (
-                                  <RichNotesEditor
-                                    value={notes}
-                                    onChange={setNotes}
-                                    autoFocus
-                                    onBlur={() => {
-                                      commitNotes();
-                                      setEditingNotes(false);
-                                    }}
-                                  />
-                                ) : (
-                                  <NotesView
-                                    value={notes}
-                                    onEdit={() => setEditingNotes(true)}
-                                  />
-                                )}
-                              </SectionCard>
-                            )}
-
-                            {emptyTiles.length > 0 && (
-                              <div
-                                className={`grid gap-2 ${emptyTiles.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}
-                              >
-                                {emptyTiles}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                    </div>
-
-                    {!keyboardActive &&
-                      (onSetRepeat || onSchedule || onAddTags || canShareWithBuddy) && (
-                        <div className="mt-3 grid shrink-0 grid-cols-2 gap-2 short:mt-2 short:gap-1.5 narrow:gap-1.5">
-                          {onSetRepeat && (
-                            <PropertyTile
-                              dataHint="repeat-button"
-                              tint="green"
-                              icon={<Repeat className="h-4 w-4" strokeWidth={2.5} />}
-                              placeholder={!isRepeating}
-                              onClick={() => setShowRepeat(true)}
-                            >
-                              {isRepeating ? repeatChipLabel : 'Repeat'}
-                            </PropertyTile>
-                          )}
-                          {onSchedule && (
-                            <PropertyTile
-                              tint="amber"
-                              icon={<Bell className="h-4 w-4" strokeWidth={2.5} />}
-                              placeholder={!displayTask.startTime}
-                              onClick={onSchedule}
-                            >
-                              {displayTask.startTime ? (
-                                <span className="min-w-0 truncate tabular-nums">
-                                  {displayTask.endTime &&
-                                  displayTask.endTime !== displayTask.startTime
-                                    ? `${displayTask.startTime}–${displayTask.endTime}`
-                                    : displayTask.startTime}
-                                </span>
-                              ) : (
-                                'Remind me'
-                              )}
-                            </PropertyTile>
-                          )}
-                          {onAddTags && (
-                            <PropertyTile
-                              dataHint="task-tags-button"
-                              dataTagIds={taskTags.join(',') || undefined}
-                              tint="violet"
-                              icon={<Tag className="h-4 w-4" strokeWidth={2.5} />}
-                              placeholder={!taskTags.some((id) => tagDetails(id))}
-                              onClick={onAddTags}
-                            >
-                              {(() => {
-                                const shown = taskTags
-                                  .map((id) => tagDetails(id))
-                                  .filter((t): t is NonNullable<typeof t> => !!t);
-                                if (shown.length === 0) return 'Add tag';
-                                return (
-                                  <span className="flex min-w-0 items-center gap-1.5">
-                                    <span
-                                      aria-hidden
-                                      className="h-2 w-2 shrink-0 rounded-full"
-                                      style={{ backgroundColor: shown[0].color }}
-                                    />
-                                    <span className="min-w-0 truncate">{shown[0].name}</span>
-                                    {shown.length > 1 && (
-                                      <span className="shrink-0 text-muted-foreground">
-                                        +{shown.length - 1}
-                                      </span>
-                                    )}
-                                  </span>
-                                );
-                              })()}
-                            </PropertyTile>
-                          )}
-                          {canShareWithBuddy && (
-                            <PropertyTile
-                              tint="buddy"
-                              icon={
-                                buddy ? (
-                                  <BuddyFrogFace
-                                    indices={buddy.partnerIndices}
-                                    size={28}
-                                  />
-                                ) : (
-                                  <Users className="h-4 w-4" strokeWidth={2.5} />
-                                )
-                              }
-                              bareIcon={!!buddy}
-                              placeholder={!buddy}
-                              onClick={
-                                buddy ? undefined : () => setShowBuddyInvite(true)
-                              }
-                            >
-                              {buddy
-                                ? buddy.status === 'pending'
-                                  ? `Waiting for ${buddyFirstName}`
-                                  : buddyDoneToday
-                                    ? `${buddyFirstName} · done`
-                                    : `With ${buddyFirstName}`
-                                : 'With a friend'}
-                            </PropertyTile>
+                              </span>
+                              <ChevronDown className={'size-4 shrink-0 motion-safe:transition-transform ' + (detailsExpanded ? 'rotate-180' : '')} />
+                            </button>
                           )}
                         </div>
                       )}
+                    </div>
+
+                    {settingsVisible && (
+                      <div ref={detailsRef} className="mt-3 divide-y divide-border/60 short:mt-2">
+                        {onSetRepeat && (
+                          <PropertyRow
+                            dataHint="repeat-button"
+                            label="Repeat"
+                            icon={<Repeat className="h-4 w-4" strokeWidth={2.5} />}
+                            placeholder={!isRepeating}
+                            onClick={() => setShowRepeat(true)}
+                          >
+                            {repeatLabel}
+                          </PropertyRow>
+                        )}
+                        {onSchedule && (
+                          <PropertyRow
+                            label="Reminder"
+                            icon={<Bell className="h-4 w-4" strokeWidth={2.5} />}
+                            placeholder={!displayTask.startTime}
+                            onClick={onSchedule}
+                          >
+                            {displayTask.startTime ? (
+                              <span className="min-w-0 truncate tabular-nums">
+                                {displayTask.endTime &&
+                                displayTask.endTime !== displayTask.startTime
+                                  ? `${displayTask.startTime}–${displayTask.endTime}`
+                                  : displayTask.startTime}
+                              </span>
+                            ) : (
+                              'Set time'
+                            )}
+                          </PropertyRow>
+                        )}
+                        {onAddTags && (
+                          <PropertyRow
+                            dataHint="task-tags-button"
+                            dataTagIds={taskTags.join(',') || undefined}
+                            label="Tags"
+                            icon={<Tag className="h-4 w-4" strokeWidth={2.5} />}
+                            placeholder={shownTags.length === 0}
+                            onClick={onAddTags}
+                          >
+                            {shownTags.length === 0 ? 'Add tag' : (
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  aria-hidden
+                                  className="size-2 shrink-0 rounded-full"
+                                  style={{ backgroundColor: shownTags[0].color }}
+                                />
+                                <span className="truncate">{shownTags[0].name}</span>
+                                {shownTags.length > 1 && (
+                                  <span className="shrink-0 text-muted-foreground">
+                                    +{shownTags.length - 1}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </PropertyRow>
+                        )}
+                        {canShareWithBuddy && (
+                          <PropertyRow
+                            label="Goal buddy"
+                            icon={
+                              buddy ? (
+                                <BuddyFrogFace
+                                  indices={buddy.partnerIndices}
+                                  size={28}
+                                />
+                              ) : (
+                                <Users className="h-4 w-4" strokeWidth={2.5} />
+                              )
+                            }
+                            bareIcon={!!buddy}
+                            placeholder={!buddy}
+                            onClick={
+                              buddy ? undefined : () => setShowBuddyInvite(true)
+                            }
+                          >
+                            {buddy
+                              ? buddy.status === 'pending'
+                                ? `Waiting for ${buddyFirstName}`
+                                : buddyDoneToday
+                                  ? `${buddyFirstName} · done`
+                                  : `With ${buddyFirstName}`
+                              : 'Invite'}
+                          </PropertyRow>
+                        )}
+                      </div>
+                    )}
 
                     {!keyboardActive &&
                       buddy?.status === 'pending' &&
@@ -725,7 +726,7 @@ export default function TaskDetailSheet({
                               setCancelling(false);
                             }
                           }}
-                          className="mt-1.5 self-center rounded-full px-3 py-1.5 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+                          className="mx-auto mt-1.5 block rounded-full px-3 py-1.5 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
                         >
                           Cancel invite to {buddy.partnerName}
                         </button>
@@ -733,115 +734,120 @@ export default function TaskDetailSheet({
                   </>
                 )}
               </div>
+
+              {minimal && onDuplicate && (
+                <div className="mt-4 border-t border-border/60 pt-3">
+                  <p className="mb-2 text-center text-[13px] font-black text-muted-foreground">
+                    Duplicate to
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={runAndClose(() => onDuplicate('today'))}
+                      className="flex items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-muted/40 py-3 text-[14px] font-bold text-foreground transition-colors hover:bg-muted"
+                    >
+                      <CalendarPlus className="h-4 w-4 text-primary" /> Today
+                    </button>
+                    <button
+                      onClick={runAndClose(() => onDuplicate('tomorrow'))}
+                      className="flex items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-muted/40 py-3 text-[14px] font-bold text-foreground transition-colors hover:bg-muted"
+                    >
+                      <CalendarPlus className="h-4 w-4 text-primary" /> Tomorrow
+                    </button>
+                    {onPickDate && (
+                      <button
+                        onClick={runAndClose(onPickDate)}
+                        className="col-span-2 flex items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-muted/40 py-3 text-[14px] font-bold text-foreground transition-colors hover:bg-muted"
+                      >
+                        <CalendarDays className="h-4 w-4 text-primary" /> Pick a date…
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
             </div>
 
-            {minimal && onDuplicate && (
-              <div className="shrink-0 rounded-[28px] bg-popover p-3 ring-1 ring-border/80 shadow-[0_3px_0_0_rgba(0,0,0,0.18)]">
-                <p className="mb-2 text-center text-[13px] font-black text-muted-foreground">
-                  Duplicate to
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={runAndClose(() => onDuplicate('today'))}
-                    className="flex items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-muted/40 py-3 text-[14px] font-bold text-foreground transition-colors hover:bg-muted"
-                  >
-                    <CalendarPlus className="h-4 w-4 text-primary" /> Today
-                  </button>
-                  <button
-                    onClick={runAndClose(() => onDuplicate('tomorrow'))}
-                    className="flex items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-muted/40 py-3 text-[14px] font-bold text-foreground transition-colors hover:bg-muted"
-                  >
-                    <CalendarPlus className="h-4 w-4 text-primary" /> Tomorrow
-                  </button>
-                  {onPickDate && (
+            {!keyboardActive && (
+              <div className="shrink-0 border-t border-border/70 px-5 pb-[calc(env(safe-area-inset-bottom)+18px)] pt-3 narrow:px-4 sm:pb-5">
+                {isCompleted ? (
+                  onComplete && (
                     <button
-                      onClick={runAndClose(onPickDate)}
-                      className="col-span-2 flex items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-muted/40 py-3 text-[14px] font-bold text-foreground transition-colors hover:bg-muted"
+                      onClick={runAndClose(onComplete)}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-muted font-bold hover:bg-foreground/10 active:bg-foreground/15"
                     >
-                      <CalendarDays className="h-4 w-4 text-primary" /> Pick a date…
+                      <RotateCcw className="h-5 w-5 text-muted-foreground" />
+                      Undo
                     </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {keyboardActive ? null : isCompleted ? (
-              onComplete && (
-                <button
-                  onClick={runAndClose(onComplete)}
-                  className="flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-[28px] bg-popover text-[16px] font-black text-foreground ring-1 ring-border/80 shadow-[0_3px_0_0_rgba(0,0,0,0.18)] transition-all active:translate-y-0.5 active:shadow-none [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-[0_4px_0_0_rgba(0,0,0,0.18)]"
-                >
-                  <RotateCcw className="h-5 w-5 text-muted-foreground" />
-                  Undo
-                </button>
-              )
-            ) : (
-              <div className="relative flex shrink-0 flex-col gap-2.5">
-                {!minimal &&
-                  (onStartTimer || (isRepeating && onSkipToday) || onDoLater) && (
-                    <div className="relative flex overflow-hidden rounded-[20px] bg-popover ring-1 ring-border/80 shadow-[0_3px_0_0_rgba(0,0,0,0.18)]">
-                      {onStartTimer && (
-                        <TaskFocusButton
-                          taskId={displayTask?.id ?? ''}
-                          onClick={runAndClose(onStartTimer)}
-                        />
+                  )
+                ) : (
+                  <div className="relative flex shrink-0 flex-col gap-2.5">
+                    {!minimal &&
+                      (onStartTimer || (isRepeating && onSkipToday) || onDoLater) && (
+                        <div className="relative flex overflow-hidden rounded-2xl bg-muted/70">
+                          {onStartTimer && (
+                            <TaskFocusButton
+                              taskId={displayTask?.id ?? ''}
+                              onClick={runAndClose(onStartTimer)}
+                            />
+                          )}
+                          {onStartTimer &&
+                            ((isRepeating && onSkipToday) || onDoLater) && (
+                              <span
+                                aria-hidden
+                                className="my-3 w-px shrink-0 bg-foreground/15"
+                              />
+                            )}
+                          {((isRepeating && onSkipToday) || onDoLater) && (
+                            <button
+                              type="button"
+                              onClick={runAndClose(
+                                isRepeating && onSkipToday ? onSkipToday : onDoLater,
+                              )}
+                              data-hint={
+                                isRepeating && onSkipToday ? undefined : 'save-later-button'
+                              }
+                              aria-label={isRepeating && onSkipToday ? 'Skip today' : 'Save for later'}
+                              className={SIDE_ACTION_CLASS}
+                            >
+                              {isRepeating && onSkipToday ? (
+                                <SkipForward className="h-5 w-5 text-muted-foreground" strokeWidth={2.5} />
+                              ) : (
+                                <AppIcon name="saved" className="h-6 w-6" />
+                              )}
+                              {isRepeating && onSkipToday ? 'Skip today' : 'Later'}
+                            </button>
+                          )}
+                        </div>
                       )}
-                      {onStartTimer &&
-                        ((isRepeating && onSkipToday) || onDoLater) && (
+                    <button
+                      onClick={runAndClose(onComplete)}
+                      disabled={!onComplete}
+                      className={[
+                        'group relative h-14 w-full overflow-hidden rounded-2xl text-[17px] font-bold transition-[transform,box-shadow] short:h-12 narrow:text-[15px] short:text-[15px]',
+                        'bg-[#447d3f] text-white',
+                        'shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#447d3f]/40',
+                        '[@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-[0_5px_0_0_#2c511a] active:translate-y-1 active:shadow-none',
+                        'disabled:pointer-events-none disabled:opacity-60 disabled:grayscale',
+                      ].join(' ')}
+                    >
+                      <span className="relative z-10 flex items-center justify-center gap-2.5">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/90 shadow-sm short:h-8 short:w-8 narrow:h-8 narrow:w-8">
+                          <Fly size={30} y={-2} interactive={false} />
+                        </span>
+                        <span>{onComplete ? 'Complete' : 'Upcoming'}</span>
+                        {!!onComplete && taskFlies > 1 && (
                           <span
-                            aria-hidden
-                            className="my-3 w-px shrink-0 bg-border/80"
-                          />
+                            title={`Completing this now catches ${taskFlies} flies`}
+                            className="rounded-full bg-white/25 px-2 py-1 text-[13px] font-black leading-none tabular-nums"
+                          >
+                            +{taskFlies}
+                          </span>
                         )}
-                      {((isRepeating && onSkipToday) || onDoLater) && (
-                        <button
-                          type="button"
-                          onClick={runAndClose(
-                            isRepeating && onSkipToday ? onSkipToday : onDoLater,
-                          )}
-                          data-hint={
-                            isRepeating && onSkipToday ? undefined : 'save-later-button'
-                          }
-                          aria-label={isRepeating && onSkipToday ? 'Skip today' : 'Save for later'}
-                          className={SIDE_ACTION_CLASS}
-                        >
-                          {isRepeating && onSkipToday ? (
-                            <SkipForward className="h-5 w-5 text-muted-foreground" strokeWidth={2.5} />
-                          ) : (
-                            <AppIcon name="saved" className="h-6 w-6" />
-                          )}
-                          {isRepeating && onSkipToday ? 'Skip today' : 'Later'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                <button
-                  onClick={runAndClose(onComplete)}
-                  disabled={!onComplete}
-                  className={[
-                    'group relative h-14 w-full overflow-hidden rounded-[22px] text-[17px] font-black transition-all short:h-12 narrow:text-[15px] short:text-[15px]',
-                    'bg-[#447d3f] text-white',
-                    'shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#447d3f]/40',
-                    '[@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-[0_5px_0_0_#2c511a] active:translate-y-1 active:shadow-none',
-                    'disabled:pointer-events-none disabled:opacity-60 disabled:grayscale',
-                  ].join(' ')}
-                >
-                  <span className="relative z-10 flex items-center justify-center gap-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/90 shadow-sm short:h-8 short:w-8 narrow:h-8 narrow:w-8">
-                      <Fly size={30} y={-2} interactive={false} />
-                    </span>
-                    <span>{onComplete ? 'Complete' : 'Upcoming'}</span>
-                    {!!onComplete && taskFlies > 1 && (
-                      <span
-                        title={`Completing this now catches ${taskFlies} flies`}
-                        className="rounded-full bg-white/25 px-2 py-1 text-[13px] font-black leading-none tabular-nums"
-                      >
-                        +{taskFlies}
                       </span>
-                    )}
-                  </span>
-                </button>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -889,14 +895,14 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl bg-muted/50 p-1.5">
-      <div className="flex h-9 items-center gap-2 pl-1 pr-2">
+    <section className="rounded-2xl bg-muted/50 px-2 py-2">
+      <div className="mb-1.5 flex h-9 items-center gap-2 border-b border-border/60 pb-1.5 pl-1 pr-2">
         <span
           className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${PROPERTY_TINT[tint]}`}
         >
           {icon}
         </span>
-        <span className="text-[14px] font-black text-foreground">{title}</span>
+        <span className="text-[15px] font-bold text-foreground">{title}</span>
         {aside && <span className="ml-auto">{aside}</span>}
       </div>
       {children}
@@ -904,21 +910,20 @@ function SectionCard({
   );
 }
 
+const DETAIL_ACTION_CLASS =
+  'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-muted/80 text-sm font-semibold transition-colors hover:bg-foreground/10 active:bg-foreground/15 narrow:gap-1.5 narrow:text-[13px]';
+
 const SIDE_ACTION_CLASS =
-  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 text-[15px] font-black leading-none text-foreground transition-colors active:bg-muted/70 [@media(hover:hover)]:hover:bg-muted/40 short:h-11 short:text-[14px]';
+  'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 text-[15px] font-semibold leading-none text-foreground transition-colors hover:bg-foreground/5 active:bg-foreground/10 short:min-h-11 short:text-sm';
 
 const PROPERTY_TINT = {
-  sky: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
-  teal: 'bg-teal-500/15 text-teal-600 dark:text-teal-400',
-  green: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-  amber: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-  violet: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
-  buddy: 'bg-[#447d3f]/15 text-[#447d3f] dark:text-emerald-400',
+  sky: 'bg-sky-500/15 text-sky-700 dark:text-sky-400',
+  teal: 'bg-teal-500/15 text-teal-700 dark:text-teal-400',
 } as const;
 
-function PropertyTile({
+function PropertyRow({
+  label,
   icon,
-  tint,
   onClick,
   dataHint,
   dataTagIds,
@@ -926,8 +931,8 @@ function PropertyTile({
   bareIcon = false,
   children,
 }: {
+  label: string;
   icon: React.ReactNode;
-  tint: keyof typeof PROPERTY_TINT;
   onClick?: () => void;
   dataHint?: string;
   dataTagIds?: string;
@@ -942,26 +947,16 @@ function PropertyTile({
       data-tag-ids={dataTagIds}
       onClick={onClick}
       disabled={!onClick}
-      className="flex h-12 min-w-0 items-center gap-2 rounded-2xl bg-muted/50 pl-1.5 pr-3 text-left text-[13.5px] font-bold transition-colors disabled:cursor-default enabled:active:bg-muted [@media(hover:hover)]:enabled:hover:bg-muted short:h-11 narrow:h-11 narrow:gap-1.5 narrow:pr-2.5 narrow:text-[13px]"
+      className="flex min-h-12 w-full items-center gap-2.5 py-2 text-left text-sm transition-colors disabled:cursor-default enabled:hover:bg-muted/60 enabled:active:bg-muted narrow:gap-2 narrow:text-[13px] short:min-h-11"
     >
-      <span
-        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl short:h-8 short:w-8 narrow:h-8 narrow:w-8 ${
-          bareIcon ? '' : PROPERTY_TINT[tint]
-        }`}
-      >
+      <span className={`grid w-6 shrink-0 place-items-center text-foreground/60 ${bareIcon ? '' : '[&>svg]:size-[19px]'}`}>
         {icon}
       </span>
-      <span
-        className={`flex min-w-0 flex-1 items-center ${
-          placeholder ? 'text-muted-foreground' : 'text-foreground'
-        }`}
-      >
-        {typeof children === 'string' ? (
-          <span className="min-w-0 truncate">{children}</span>
-        ) : (
-          children
-        )}
+      <span className="shrink-0 font-medium">{label}</span>
+      <span className={`ml-auto flex min-w-0 items-center text-right tabular-nums ${placeholder ? 'font-medium text-foreground/60' : 'font-semibold text-foreground'}`}>
+        {typeof children === 'string' ? <span className="break-words">{children}</span> : children}
       </span>
+      {onClick && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" strokeWidth={2.5} />}
     </button>
   );
 }
