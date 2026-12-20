@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/MobileHeaderActions';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { POND_OVERLAY_BOTTOM } from '@/components/ui/friends/PondStage';
-import { PondScene, PondBanner, PondAddFriendButton } from '@/components/ui/friends/PondHero';
+import { PondScene, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FriendRow } from '@/components/ui/friends/FriendRow';
 import { CheerEarnHint } from '@/components/ui/friends/CheerButton';
@@ -273,7 +273,7 @@ export default function FriendsPage() {
           data-fly-sheet
           className={POND_OVERLAY_BOTTOM}
         >
-          <PondAddFriendButton onPress={() => setAddOpen(true)} />
+          <PondFriendActions onAdd={() => setAddOpen(true)} onBuddy={startBuddy} />
           <PondBanner
             friends={friends}
             claimable={claimable}
@@ -347,7 +347,7 @@ export default function FriendsPage() {
         )}
       </BaseSheet>
 
-      <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friends} indices={indices} source="friends_pond" />
+      <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friendsData?.friends} indices={indices} source="friends_pond" />
       <KeepsakeSheet item={keepsakeTarget} onClose={() => setKeepsakeTarget(null)} pinnedId={pond.data?.pinnedKeepsakeId} onPin={pond.pinKeepsake} busy={pond.busy} error={pond.actionError} />
       <FocusRoomSheet open={roomOpen} roomId={roomId} room={pond.data?.rooms.find((room) => room.id === roomId)} serverNow={pond.data?.serverNow} busy={pond.busy} error={pond.actionError} onClose={() => setRoomOpen(false)} onAction={async (action, options) => { const id = await pond.roomAction(action, options); if (id && action !== 'leave') setRoomId(id); return id; }} />
 

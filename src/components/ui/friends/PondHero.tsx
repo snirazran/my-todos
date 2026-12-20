@@ -2,7 +2,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Plus, UserPlus } from 'lucide-react';
+import { Check, Handshake, Plus, UserPlus } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { QuestTrack } from '@/components/ui/QuestTrack';
@@ -272,18 +272,19 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
   );
 }
 
-export function PondAddFriendButton({ onPress }: { onPress: () => void }) {
+export function PondFriendActions({ onAdd, onBuddy }: { onAdd: () => void; onBuddy: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={() => { hapticTick(); onPress(); }}
-      className="flex h-12 touch-manipulation items-center gap-2.5 rounded-full bg-white pl-2.5 pr-5 text-[17px] font-black text-[#2f6b2a] shadow-[0_4px_0_rgba(17,52,14,0.28),0_10px_24px_-8px_rgba(17,52,14,0.45)] transition-[transform,box-shadow] duration-150 ease-out active:translate-y-[3px] active:shadow-[0_1px_0_rgba(17,52,14,0.28),0_4px_12px_-6px_rgba(17,52,14,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#386830]"
-    >
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#447d3f] text-white">
-        <Plus className="h-5 w-5" strokeWidth={3.5} aria-hidden />
-      </span>
-      Add friend
-    </button>
+    <div className="flex h-12 items-center rounded-full bg-white px-1 text-[14px] font-bold text-[#2f6b2a] shadow-[0_5px_15px_rgba(17,52,14,0.32)] min-[370px]:text-[15px]">
+      <button type="button" onClick={() => { hapticTick(); onBuddy(); }}
+        className="flex h-11 items-center gap-2 rounded-full px-3 active:bg-green-50">
+        <Handshake size={21} strokeWidth={2.5} aria-hidden /> Buddy up
+      </button>
+      <span aria-hidden className="h-5 w-px bg-[#2f6b2a]/20" />
+      <button type="button" onClick={() => { hapticTick(); onAdd(); }}
+        className="flex h-11 items-center gap-1.5 rounded-full px-3 active:bg-green-50">
+        <Plus size={19} strokeWidth={3} aria-hidden /> Add friend
+      </button>
+    </div>
   );
 }
 

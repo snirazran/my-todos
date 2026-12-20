@@ -12,7 +12,7 @@ import { getFullCatalog, buildById } from '@/lib/skins/getCatalog';
 import { createFriendship } from '@/lib/friends/code';
 import { notifyFriendsChanged, notifyFriendUpdate } from '@/lib/taskSync';
 import { createTasksForUser } from '@/app/api/tasks/route';
-import { buildAcceptBody, repeatLabelFor } from '@/lib/buddy/bond';
+import { buddyScheduleSummary, buildAcceptBody, repeatLabelFor } from '@/lib/buddy/bond';
 import { getZonedToday } from '@/lib/utils';
 import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
 import { shortTaskText } from '@/lib/notifications/frogVoice';
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   try {
     const userId = await requireUserId();
 
-    let body: { code?: string; tz?: string };
+    let body: { code?: string; tz?: string; joinBuddy?: boolean };
     try {
       body = await req.json();
     } catch {
@@ -65,18 +65,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Gift item missing from catalog' }, { status: 500 });
     }
 
-    // Mark the referral claimed
-    referral.claimedByUserId = userId;
-    referral.claimedAt = new Date();
-    await referral.save();
-
-    // Claiming a gift invite makes the inviter and the new user mutual friends.
-    await createFriendship(referral.inviterId, userId, 'invite');
-
     const inviter = await UserModel.findById(referral.inviterId)
       .select('name frogName premiumUntil')
       .lean<{ name?: string; frogName?: string; premiumUntil?: Date }>();
     const inviterName = inviter?.name || inviter?.frogName || 'A friend';
+    // Following a link alone must not enroll someone in a shared goal.
+    if (referral.buddyTask?.text && body.joinBuddy !== true) {
+      return NextResponse.json({
+        preview: {
+          inviterName,
+          text: referral.buddyTask.text,
+          schedule: buddyScheduleSummary(referral.buddyTask),
+          giftName: gift.name,
+        },
+      });
+    }
+
+    // Only the first confirmation can grant the gift and create the shared tasks.
+    const claimed = await ReferralModel.updateOne(
+      { _id: referral._id, claimedByUserId: null },
+      { $set: { claimedByUserId: userId, claimedAt: new Date() } },
+    );
+    if (!claimed.modifiedCount) {
+      return NextResponse.json({ error: 'Invite already claimed' }, { status: 409 });
+    }
+    await createFriendship(referral.inviterId, userId, 'invite');
+
     const inviterIsPlus =
       !!inviter?.premiumUntil && new Date(inviter.premiumUntil) > new Date();
 
@@ -164,10 +178,10 @@ export async function POST(req: NextRequest) {
         }
       }
       if (Object.keys(inc).length > 0 || Object.keys(addToSet).length > 0) {
-        const update: any = {};
-        if (Object.keys(inc).length) update.$inc = inc;
-        if (Object.keys(addToSet).length) update.$addToSet = addToSet;
-        await UserModel.updateOne({ _id: referral.inviterId }, update);
+        await UserModel.updateOne({ _id: referral.inviterId }, {
+          ...(Object.keys(inc).length ? { $inc: inc } : {}),
+          ...(Object.keys(addToSet).length ? { $addToSet: addToSet } : {}),
+        });
       }
     }
 

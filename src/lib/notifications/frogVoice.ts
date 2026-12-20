@@ -495,6 +495,9 @@ export function taskReminderLine(
   reminder: string,
   cursors?: CopyCursors,
 ): { body: string; bucket: string; cursor: number } {
+  if (reminder === 'after_30m') {
+    return { body: 'Checking in, just like you asked. How did it go?', bucket: 'rt_after', cursor: 0 };
+  }
   if (reminder === 'at_time') {
     const line = rotate('rt_now', REMINDER_AT_TIME, makeCtx(), cursors);
     return { body: line.body, bucket: line.bucket, cursor: line.cursor };

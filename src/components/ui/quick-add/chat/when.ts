@@ -26,6 +26,7 @@ export type When = {
   days: number[];
   times?: number;
   assumed?: Half;
+  ambiguousHour?: boolean;
   hour?: number;
   minute?: number;
   weekday?: number;
@@ -153,12 +154,24 @@ export function suggestedDays(times: number, weekend: number[] = SAT_SUN) {
     : days.map((day) => (day + 6) % 7).sort((a, b) => a - b);
 }
 
+const spokenHours = [
+  '', 'אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע', 'עשר', 'אחת עשרה', 'שתים עשרה',
+];
+const spokenClock = new RegExp(
+  '(^|\\s)(?:בשעה |ב[-־]?)(שתיים עשרה|' + spokenHours.slice(1).reverse().join('|') +
+  ')( וחצי| ורבע)?(?=$|[,.!?]| (?:בבוקר|בערב|בלילה|אחר הצהריים|היום|מחר|ותזכירי? לי|ל[א-ת]{3,})(?:\\s|$))', 'g',
+);
+
 export function normalize(text: string) {
   const name = (word: string) => weekdays[hebrew.indexOf(word)];
   let value = text
     .replace(/[.!?]+$/, '')
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(spokenClock, (_, prefix: string, word: string, fraction: string) => {
+      const hour = spokenHours.indexOf(word.replace('שתיים עשרה', 'שתים עשרה'));
+      return prefix + 'at ' + hour + (fraction === ' וחצי' ? ':30' : fraction ? ':15' : '');
+    })
     .replace(/(^|\s)מחרתיים(?=\s|$)/g, '$1in 2 days')
     .replace(/(^|\s)מחר(?=\s|$)/g, '$1tomorrow')
     .replace(/(^|\s)היום(?=\s|$)/g, '$1today')
@@ -210,6 +223,7 @@ export function normalize(text: string) {
     .replace(/(^|\s)פעם בחודש(?=\s|$)/g, '$1every month')
     .replace(/(^|\s)(?:פעם בשנה|ב?כל שנה)(?=\s|$)/g, '$1every year')
     .replace(/(^|\s)ב[-־]?\s*(?=\d{1,2}[/.]\d{1,2}(?:\s|$))/g, '$1on ')
+    .replace(/(^|\s)(?:בערך\s+)?(?:באיזור|באזור|בסביבות|סביב|בערך)\s+(?:השעה\s+)?(?=\d{1,2}:[0-5]\d(?:\s|$))/g, '$1at ')
     .replace(/(^|\s)(?:בשעה\s*|ב[-־]?\s*)(?=\d)/g, '$1at ')
     .replace(
       /(^|\s)(\d{1,2})(:[0-5]\d)?\s*(בבוקר|בצהריים|אחר הצהריים|אחה[״"]צ|בערב|בלילה)(?=\s|$)/g,
@@ -315,8 +329,9 @@ export function normalize(text: string) {
       ),
       '$1',
     )
+    .replace(/\bat (?:around|about) (?=\d{1,2}(?:[:.]\d\d)?(?:[ap]m)?(?:$|[\s,]))/gi, 'at ')
     .replace(
-      /(^|\s)(at|@) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=$|[\s,])/gi,
+      /(^|\s)(at|@) (?:(?:around|about) )?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=$|[\s,])/gi,
       (_match, lead: string, at: string, word: string) =>
         lead + at + ' ' + (numbers.indexOf(word.toLowerCase()) + 1),
     )
@@ -1076,6 +1091,7 @@ export function parseWhen(
   if (hour !== undefined) {
     let chosen = half ?? hint ?? context(w, hour);
     if (!chosen) {
+      out.ambiguousHour = true;
       chosen = hour === 12 || hour <= 7 ? 'pm' : 'am';
       if (hour >= 6 && hour <= 11) {
         const key = date ? ymdLocal(date) : (options.base ?? today);

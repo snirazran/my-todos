@@ -284,7 +284,12 @@ function flyFrame(p: number) {
   return { scale: last[1], turn: last[2], opacity: last[3] };
 }
 
-function flyIntoSlot(origin: DOMRect, slot: HTMLElement) {
+export function flyIntoSlot(
+  origin: DOMRect,
+  slot: HTMLElement,
+  host: HTMLElement = document.body,
+  signal?: AbortSignal,
+) {
   const first = slot.getBoundingClientRect();
   const size = Math.max(28, Math.min(40, first.width * 0.86));
   const startX = origin.left + origin.width / 2;
@@ -309,7 +314,8 @@ function flyIntoSlot(origin: DOMRect, slot: HTMLElement) {
     'display:block;width:100%;height:100%;filter:drop-shadow(0 3px 4px rgba(15,23,42,0.22))';
   body.appendChild(fly);
   layer.appendChild(body);
-  document.body.appendChild(layer);
+  // Native dialogs paint above body portals, including the board composer.
+  host.appendChild(layer);
 
   let raf = 0;
   let finished = false;
@@ -319,6 +325,7 @@ function flyIntoSlot(origin: DOMRect, slot: HTMLElement) {
     window.cancelAnimationFrame(raf);
     window.clearTimeout(fallback);
     document.removeEventListener('visibilitychange', onHidden);
+    signal?.removeEventListener('abort', finish);
     layer.style.display = 'none';
     window.setTimeout(() => layer.remove(), 48);
   };
@@ -327,6 +334,7 @@ function flyIntoSlot(origin: DOMRect, slot: HTMLElement) {
   };
   const fallback = window.setTimeout(finish, FLIGHT_MS + 400);
   document.addEventListener('visibilitychange', onHidden);
+  signal?.addEventListener('abort', finish, { once: true });
 
   const begin = performance.now();
   const tick = (now: number) => {

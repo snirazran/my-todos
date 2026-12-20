@@ -8,6 +8,7 @@ import { getAdminMessaging } from '@/lib/firebaseAdmin';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { getZonedYMD } from '@/lib/utils';
 import {
+  addDaysYMD,
   dayCandidateFilter,
   isCompletedOnDate,
   occursOnDate,
@@ -17,31 +18,18 @@ import {
   type CopyCursors,
 } from '@/lib/notifications/frogVoice';
 import type { NotificationPrefs } from '@/lib/types/UserDoc';
+import { taskReminderMinutes } from '@/lib/chatReminder';
 
 const CRON_SECRET = process.env.CRON_SECRET;
 const LOOKBACK_MS = 10 * 60 * 1000;
 
-const REMINDER_OFFSETS: Record<string, number> = {
-  at_time: 0,
-  '5m': 5 * 60 * 1000,
-  '10m': 10 * 60 * 1000,
-  '15m': 15 * 60 * 1000,
-  '30m': 30 * 60 * 1000,
-  '1h': 60 * 60 * 1000,
-};
-
-function getCurrentHourInTz(tz: string): number {
-  try {
-    return Number(
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: tz,
-        hour: 'numeric',
-        hour12: false,
-      }).format(new Date()),
-    );
-  } catch {
-    return new Date().getUTCHours();
-  }
+// Advance alerts can precede midnight and follow-ups can cross into tomorrow.
+function candidateDates(now: Date, timezone: string) {
+  const today = getZonedYMD(now, timezone);
+  const horizon = getZonedYMD(new Date(now.getTime() + 3600000), timezone);
+  const start = getZonedYMD(new Date(now.getTime() - LOOKBACK_MS - 30 * 60_000), timezone);
+  if (start !== today) return [addDaysYMD(today, -1), today];
+  return horizon === today ? [today] : [today, addDaysYMD(today, 1)];
 }
 
 function getTimeZoneOffsetMs(date: Date, tz: string) {
@@ -116,7 +104,8 @@ async function sendTaskReminder({
         },
       });
       sent++;
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as { code?: string; message?: string } | undefined;
       if (
         err?.code === 'messaging/registration-token-not-registered' ||
         err?.code === 'messaging/invalid-registration-token'
@@ -159,7 +148,7 @@ export async function GET(req: NextRequest) {
     'notificationPrefs.fcmTokens': { $exists: true, $ne: [] },
   })
     .select('_id notificationPrefs')
-    .lean()
+    .lean<{ _id: unknown; notificationPrefs: NotificationPrefs }[]>()
     .exec();
 
   const results: Array<{ userId: string; sent: number; checked: number }> = [];
@@ -169,10 +158,12 @@ export async function GET(req: NextRequest) {
   for (let i = 0; i < users.length; i += 100) {
     const batch = users.slice(i, i + 100);
     const candidates = await TaskModel.find({
-      $or: batch.map((user) => {
-        const userId = String((user as any)._id);
-        const prefs = (user as any).notificationPrefs as NotificationPrefs;
-        return dayCandidateFilter(userId, getZonedYMD(now, prefs.timezone || 'UTC'));
+      $or: batch.flatMap((user) => {
+        const userId = String(user._id);
+        const prefs = user.notificationPrefs;
+        return candidateDates(now, prefs.timezone || 'UTC').map((date) =>
+          dayCandidateFilter(userId, date),
+        );
       }),
       startTime: { $exists: true, $ne: '' },
       reminder: { $exists: true, $ne: '' },
@@ -186,11 +177,10 @@ export async function GET(req: NextRequest) {
   }
 
   for (const user of users) {
-    const userId = String((user as any)._id);
-    const prefs = (user as any).notificationPrefs as NotificationPrefs;
+    const userId = String(user._id);
+    const prefs = user.notificationPrefs;
     const timezone = prefs.timezone || 'UTC';
-    const todayYMD = getZonedYMD(now, timezone);
-    const currentHour = getCurrentHourInTz(timezone);
+    const dates = candidateDates(now, timezone);
 
     const tasks = tasksByUser.get(userId) ?? [];
 
@@ -199,29 +189,25 @@ export async function GET(req: NextRequest) {
     const cursorWrites: Record<string, number> = {};
 
     for (const task of tasks) {
-      if (!occursOnDate(task, todayYMD, timezone)) continue;
-      if (isCompletedOnDate(task, todayYMD)) continue;
-
-      const reminderDate = todayYMD;
       const reminder = task.reminder ?? 'at_time';
-      const offset = REMINDER_OFFSETS[reminder];
+      const offset = taskReminderMinutes(reminder);
       if (offset === undefined || !task.startTime) continue;
 
-      const startAt = zonedWallTimeToUtc(reminderDate, task.startTime, timezone);
-      const remindAt = new Date(startAt.getTime() - offset);
-      const delta = now.getTime() - remindAt.getTime();
-      if (delta < 0 || delta > LOOKBACK_MS) continue;
-
-      const reminderHour = Number(task.startTime.split(':')[0]);
-      if (Math.abs(currentHour - reminderHour) > 2 && reminder !== '1h') {
-        continue;
-      }
+      const reminderDate = dates.find((date) => {
+        if (!occursOnDate(task, date, timezone) || isCompletedOnDate(task, date)) return false;
+        const startAt = zonedWallTimeToUtc(date, task.startTime!, timezone);
+        const elapsed = now.getTime() - (startAt.getTime() - offset * 60_000);
+        return elapsed >= 0 && elapsed <= LOOKBACK_MS;
+      });
+      if (!reminderDate) continue;
 
       const reminderKey = `${reminderDate}:${task.id}:${task.startTime}:${reminder}`;
       const claim = await TaskModel.updateOne(
         {
           userId,
           id: task.id,
+          reminder,
+          startTime: task.startTime,
           reminderSentKeys: { $ne: reminderKey },
         },
         { $addToSet: { reminderSentKeys: reminderKey } },

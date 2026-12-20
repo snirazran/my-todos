@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import connectMongo from '@/lib/mongoose';
 import { AiBudget, AiCharge } from '@/lib/models/AiBudget';
+import { takeProviderSlot } from '@/lib/requestWindow';
 import { randomUUID } from '@/lib/uuid';
 
 type Price = { input: number; output: number };
@@ -23,6 +24,7 @@ export type AiDenied =
   | 'limit'
   | 'rate'
   | 'ledger'
+  | 'unavailable'
   | 'failed';
 export type BudgetOptions = { month?: string; capMicros?: number };
 
@@ -174,6 +176,10 @@ export async function hold(id: string) {
   );
 }
 
+// A depleted account affects every chat on this instance. Give the provider a
+// short cooldown without delaying local task creation or recording more holds.
+let anthropicRetryAfter = 0;
+
 export async function paidCall<T extends { usage: AiUsage }>(
   input: {
     userId: string;
@@ -186,23 +192,40 @@ export async function paidCall<T extends { usage: AiUsage }>(
   call: () => Promise<T>,
 ): Promise<{ ok: true; value: T } | { ok: false; reason: AiDenied }> {
   if (process.env.AI_PAID_DISABLED === '1') return { ok: false, reason: 'off' };
+  if (Date.now() < anthropicRetryAfter) return { ok: false, reason: 'unavailable' };
   const upper = upperBoundMicros(
     input.model,
     input.inputBytes,
     input.maxOutputTokens,
   );
   if (upper === null) return { ok: false, reason: 'unpriced' };
+  return meteredCall(input, upper, call, (value) => costMicros(input.model, value.usage));
+}
+
+export class ProviderRejected extends Error {}
+
+export async function paidTranscription<T>(userId: string, seconds: number, call: () => Promise<T>) {
+  // Groq Whisper Large V3 Turbo costs $0.04 per hour with a ten-second minimum.
+  const charge = Math.ceil(Math.max(10, Math.ceil(seconds)) * 40_000 / 3600);
+  return meteredCall(
+    { userId, feature: 'voice', model: 'whisper-large-v3-turbo', dailyLimit: 40 },
+    charge, call, () => charge,
+  );
+}
+
+async function meteredCall<T>(
+  input: { userId: string; feature: string; model: string; dailyLimit?: number },
+  upper: number,
+  call: () => Promise<T>,
+  actualCost: (value: T) => number | null,
+): Promise<{ ok: true; value: T } | { ok: false; reason: AiDenied }> {
+  if (process.env.AI_PAID_DISABLED === '1') return { ok: false, reason: 'off' };
   let ticket: { id: string; month: string };
   try {
     await connectMongo();
     const perDay = input.dailyLimit ?? 60;
-    const recent = await AiCharge.countDocuments({
-      userId: input.userId,
-      feature: input.feature,
-      createdAt: { $gt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-      status: { $ne: 'released' },
-    });
-    if (recent >= perDay) return { ok: false, reason: 'rate' };
+    if (!(await takeProviderSlot(input.userId, input.feature, perDay)))
+      return { ok: false, reason: 'rate' };
     const reserved = await reserve({ ...input, upperMicros: upper });
     if ('denied' in reserved) return { ok: false, reason: reserved.denied };
     ticket = reserved;
@@ -213,17 +236,24 @@ export async function paidCall<T extends { usage: AiUsage }>(
   try {
     value = await call();
   } catch (error) {
-    const maybeBilled =
+    const maybeBilled = !(error instanceof ProviderRejected) && (
       error instanceof Anthropic.APIConnectionError ||
       !(error instanceof Anthropic.APIError) ||
-      (error.status ?? 500) >= 500;
+      (error.status ?? 500) >= 500
+    );
     if (maybeBilled) await hold(ticket.id).catch(() => {});
     else await release(ticket.id).catch(() => {});
-    console.error('Paid AI call failed (' + input.feature + '):', error);
+    if (error instanceof Anthropic.APIError && error.status === 400 &&
+        /credit balance is too low/i.test(error.message)) {
+      anthropicRetryAfter = Date.now() + 60_000;
+      console.warn('Anthropic billing unavailable. Paid text requests paused for one minute.');
+      return { ok: false, reason: 'unavailable' };
+    }
+    console.error('Paid AI call failed', input.feature, error instanceof Error ? error.name : 'unknown');
     return { ok: false, reason: 'failed' };
   }
-  const actual = costMicros(input.model, value.usage);
-  if (actual === null) await hold(ticket.id).catch(() => {});
+  const actual = actualCost(value);
+  if (actual === null || !Number.isSafeInteger(actual) || actual < 0) await hold(ticket.id).catch(() => {});
   else await settle(ticket.id, actual).catch(() => hold(ticket.id).catch(() => {}));
   return { ok: true, value };
 }

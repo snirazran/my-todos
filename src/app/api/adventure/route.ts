@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return noStore({ error: 'Unauthorized' }, 401);
   }
-  let body: { action?: string; timezone?: string; choice?: unknown };
+  let body: { action?: string; timezone?: string; choice?: unknown; startedAt?: number };
   try {
     body = await req.json();
   } catch {
@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
         userId: decoded.uid,
         timezone,
         action,
+        startedAt: typeof body.startedAt === 'number' ? body.startedAt : undefined,
         choice: isStoryChoiceId(body.choice) ? body.choice : null,
         isAdmin: isAdminEmail(decoded.email),
       }),

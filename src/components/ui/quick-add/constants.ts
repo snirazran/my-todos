@@ -5,6 +5,7 @@ export const REMINDER_OFFSET_OPTIONS = [
   { value: '15m', label: '15 min', minutes: 15 },
   { value: '30m', label: '30 min', minutes: 30 },
   { value: '1h', label: '1 hour', minutes: 60 },
+  { value: 'after_30m', label: '30 min', minutes: -30 },
 ] as const;
 
 export const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);

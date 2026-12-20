@@ -89,7 +89,7 @@ export function TripTicket({
         transition={{ delay: reduceMotion ? 0 : 0.5, duration: 0.2, ease: 'easeOut' }}
         className="mt-3.5 text-balance text-center text-[13.5px] font-semibold leading-snug text-muted-foreground"
       >
-        {who} brought it home. You have{' '}
+        You made this trip possible. You have{' '}
         <span className="font-black text-foreground">{count}</span>.
       </motion.p>
     </div>

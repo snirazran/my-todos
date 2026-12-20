@@ -1,0 +1,157 @@
+'use client';
+
+import React, { useEffect, useId, useRef } from 'react';
+import { ChevronLeft, Heart, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet';
+import { cn } from '@/lib/utils';
+import Frog from '@/components/ui/frog';
+import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import type { FrogIndices } from '@/lib/friends/indices';
+import { GoalArt } from './GoalArt';
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  onBack?: () => void;
+  title: string;
+  subtitle?: React.ReactNode;
+  step: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  busy?: boolean;
+  covered?: boolean;
+  zIndex?: number;
+  indices?: Partial<FrogIndices>;
+  partner?: Partial<FrogIndices>;
+};
+
+export function BuddySheet(props: Props) {
+  return (
+    <BaseSheet
+      open={props.open}
+      onOpenChange={(next) => { if (!next && !props.busy) props.onClose(); }}
+      hideHandle
+      showClose={false}
+      zIndex={props.zIndex ?? 1350}
+      className="border-0 rounded-t-[30px] sm:max-w-[424px] sm:rounded-[30px]"
+      backdropClassName="bg-[#06190f]/60"
+    >
+      {({ bindScroll }) => <Content {...props} bindScroll={bindScroll} />}
+    </BaseSheet>
+  );
+}
+
+function PondBuddy({ look, paused }: { look?: Partial<FrogIndices>; paused?: boolean }) {
+  const [ready, setReady] = React.useState(false);
+  return (
+    <>
+      {!ready && (
+        <span className="absolute left-[13.36%] top-[34.8%] aspect-[94.6/61] w-[73.9%] bg-[url('/skins/common/skin0.webp')] bg-contain bg-no-repeat" />
+      )}
+      <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} onDressed={() => setReady(true)} />
+    </>
+  );
+}
+
+function Content({
+  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner,
+}: Props & Pick<BaseSheetRenderProps, 'bindScroll'>) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    const launcher = document.activeElement;
+    return () => {
+      if (launcher instanceof HTMLElement && launcher.isConnected) launcher.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    if (covered) return;
+    heading.current?.focus({ preventScroll: true });
+    const scroller = heading.current?.closest('[data-buddy-scroll]');
+    if (scroller) scroller.scrollTop = 0;
+  }, [step, covered]);
+
+  useEffect(() => {
+    if (covered) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (!panel.current) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!busy) onClose();
+      }
+      if (event.key !== 'Tab') return;
+      const buttons = Array.from(panel.current.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      const current = buttons.findIndex(button => button === document.activeElement);
+      if (current < 0 || (event.shiftKey ? current === 0 : current === buttons.length - 1)) {
+        event.preventDefault();
+        (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+      }
+    };
+    window.addEventListener('keydown', keydown, true);
+    return () => window.removeEventListener('keydown', keydown, true);
+  }, [onClose, covered, busy]);
+
+  const control = 'absolute top-3 grid h-10 w-10 place-items-center rounded-full bg-white/95 text-[#214c39] shadow-[0_2px_8px_rgba(22,66,42,0.14)] transition-transform active:scale-95 hover:bg-white';
+  return (
+    <div
+      ref={panel}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={id}
+      aria-busy={busy}
+      inert={covered}
+      className="flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-10px))] flex-col sm:max-h-[calc(100dvh-48px)] [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-[-3px] [&_button:focus-visible]:outline-sky-500"
+    >
+      <div aria-hidden className="pointer-events-none relative aspect-[2.1] max-h-[29dvh] w-full shrink-0 overflow-hidden bg-[#70bbbc] [@media(max-height:620px)]:aspect-[2.65] [@media(max-height:480px)]:hidden">
+        {/* Anchor the feet to the two middle lily pads, even when the top is cropped. */}
+        <div className="absolute bottom-0 left-1/2 aspect-[1170/2089] w-[83%] -translate-x-1/2 translate-y-[41%]">
+          <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
+          {[indices, partner ?? { skin: 2 }].map((look, i) => (
+            <div key={i} className={cn('absolute top-[56%] aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', i ? 'left-[78%] -scale-x-100' : 'left-[22.8%]')}>
+              <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
+              {reduce ? <FrogSnapshot width="100%" height="100%" indices={look} visualOffsetY={0} /> :
+                <PondBuddy look={look} paused={covered} />}
+            </div>
+          ))}
+          <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
+        </div>
+      </div>
+      <div className="relative z-10 -mt-4 flex min-h-0 flex-col rounded-t-[24px] bg-card [@media(max-height:480px)]:mt-9">
+        <div key={step} ref={bindScroll} data-buddy-scroll className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-3 pt-5 sm:px-6 [@media(max-height:620px)]:py-2">
+          <motion.div
+            initial={reduce ? false : { opacity: 0.55, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <h2 id={id} ref={heading} tabIndex={-1} className="text-balance break-words text-center text-[23px] font-bold leading-tight tracking-tight text-[#1d3929] outline-none dark:text-foreground">{title}</h2>
+            {subtitle && <div className="mx-auto mt-1.5 max-w-[21rem] text-balance break-words text-center text-[14px] font-medium leading-snug text-foreground/70">{subtitle}</div>}
+            <div className="mt-4 [@media(max-height:620px)]:mt-2">{children}</div>
+          </motion.div>
+        </div>
+        <div className={cn('shrink-0 px-5 sm:px-6', footer ? 'pb-[calc(env(safe-area-inset-bottom)+1.4rem)] pt-1' : 'pb-[calc(env(safe-area-inset-bottom)+0.5rem)]')}>{footer}</div>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 [&_button]:pointer-events-auto">
+        {onBack && <button type="button" className={cn(control, 'left-3')} aria-label="Back" disabled={busy} onClick={onBack}><ChevronLeft strokeWidth={2.6} /></button>}
+        <button type="button" className={cn(control, 'right-3')} aria-label="Close" disabled={busy} onClick={onClose}><X size={21} strokeWidth={2.6} /></button>
+      </div>
+    </div>
+  );
+}
+
+export function GoalSummary({ text, schedule }: { text: string; schedule?: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-[#eff7e8] px-3.5 py-3.5 dark:bg-emerald-300/10">
+      <GoalArt text={text} />
+      <div className="min-w-0">
+        <p dir="auto" className="break-words text-[16px] font-bold leading-snug text-[#234626] dark:text-foreground">{text}</p>
+        {schedule && <p className="mt-0.5 text-[13px] font-semibold text-[#4f7047] dark:text-emerald-100/80">{schedule}</p>}
+      </div>
+    </div>
+  );
+}

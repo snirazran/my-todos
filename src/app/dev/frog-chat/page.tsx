@@ -1,9 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { notFound } from 'next/navigation';
+import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
+import { Check, Plus } from 'lucide-react';
+import { FrogDisplay } from '@/components/ui/FrogDisplay';
+import Fly from '@/components/ui/fly';
+import type { FrogHandle } from '@/components/ui/frog';
+import { RoomPoster } from '@/components/room/RoomPoster';
+import { useRoomMetrics } from '@/hooks/useRoom';
+import { TASK_CARD_SURFACE, TASK_FLY_SLOT } from '@/components/ui/taskSurfaces';
+import { todayYmd } from '@/components/board/helpers';
+import { useBoardChat, firstTaskDate } from '@/components/ui/quick-add/chat/useBoardChat';
+import { dateLabel } from '@/components/ui/quick-add/chat/GoalEditor';
+import type { Goal } from '@/components/ui/quick-add/chat/conversation';
 import ChatSheet from '@/components/ui/quick-add/chat/ChatSheet';
 
-const TASKS = [
+type PreviewTask = { id: string; text: string; completed: boolean; date?: string; batchId?: string; time?: string };
+const TASKS: PreviewTask[] = [
   { id: 'preview-1', text: 'Buy milk', completed: false },
   { id: 'preview-2', text: 'Call the dentist', completed: false },
   { id: 'preview-3', text: 'Water plants', completed: true },
@@ -19,8 +33,17 @@ const json = (data: unknown) =>
   });
 
 export default function FrogChatPreview() {
+  if (process.env.NODE_ENV === 'production') notFound();
+  const [tasks, setTasks] = useState(TASKS);
+  const [day, selectDay] = useState<string | null>(null);
+  const frog = useRef<FrogHandle>(null);
+  const room = useRoomMetrics('home');
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(true);
+  const { board, speech } = useBoardChat(open, frog, selectDay);
+  const today = todayYmd();
+  const date = day ?? today;
+  const visible = tasks.filter(t => (t.date || today) === date);
 
   useEffect(() => {
     const real = window.fetch;
@@ -31,14 +54,27 @@ export default function FrogChatPreview() {
           : input instanceof URL
             ? input.href
             : input.url;
+      // Keep the preview isolated from live transcription and paid interpretation.
+      if (url.includes('/api/chat/interpret')) return json({ ok: false, reason: 'preview' });
+      if (url.includes('/api/chat/transcribe')) return json({ available: false });
       if (url.indexOf('/api/tasks') >= 0) {
         const body = JSON.parse(String(init?.body ?? '{}'));
-        const tasks: unknown[] = Array.isArray(body.tasks) ? body.tasks : [];
-        return json({
-          ok: true,
-          batchId: crypto.randomUUID(),
-          ids: tasks.map(() => crypto.randomUUID()),
-        });
+        const batchId = crypto.randomUUID();
+        const rows: PreviewTask[] = (body.tasks ?? []).map((t: {
+          text: string; dates: string[]; startTime?: string; repeatRule?: Goal['every'] & { byWeekday?: number[] }
+        }) => ({
+          text: t.text, id: crypto.randomUUID(), batchId, completed: false, time: t.startTime,
+          date: firstTaskDate({ date: t.dates[0], days: t.repeatRule?.byWeekday ?? [],
+            every: t.repeatRule, title: t.text, done: false, time: '', tag: '', emoji: '' }),
+        }));
+        if (rows.length) setTasks(prev => [...rows, ...prev]);
+        if (body.creationBatchId) setTasks(prev => prev.filter(t => t.batchId !== body.creationBatchId));
+        if (body.chatEdit) {
+          const goal: Goal = body.chatEdit.after;
+          setTasks(prev => prev.map(t => t.id === body.chatEdit.taskId
+            ? { ...t, text: goal.title, date: firstTaskDate(goal), time: goal.time } : t));
+        }
+        return json({ ok: true, batchId, ids: rows.map(t => t.id) });
       }
       if (url.indexOf('/api/user') >= 0) return json({ frogName: 'Pip' });
       if (url.indexOf('/api/friends/names') >= 0)
@@ -50,38 +86,61 @@ export default function FrogChatPreview() {
       if (/\/api\/buddy\/[^/]+\/cancel/.test(url)) return json({ ok: true });
       return real(input, init);
     };
-    setReady(true);
+    const frame = requestAnimationFrame(() => setReady(true));
     return () => {
+      cancelAnimationFrame(frame);
       window.fetch = real;
     };
   }, []);
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-background p-6 text-foreground">
-      <div className="text-center">
-        <p className="text-sm font-bold text-muted-foreground">
-          Frog chat preview. Nothing here is saved to a real board.
-        </p>
-        <button
-          className="mt-4 rounded-full bg-primary px-5 py-3 text-sm font-black text-primary-foreground"
-          onClick={() => setOpen(true)}
-        >
-          Open chat
-        </button>
+    <div className="relative isolate min-h-dvh overflow-clip bg-[hsl(var(--board-list))] text-foreground">
+      <div className="absolute inset-x-0 top-0 -z-10 overflow-hidden" style={{ height: room.sheetTop + 48 }}>
+        <RoomPoster className="absolute inset-0" />
       </div>
+      <FrogDisplay frogRef={frog} hideDeck room={room} isGuest openWardrobe={false}
+        onOpenChange={() => {}} showSpeechBubble={speech !== ''} fixedSpeech={speech ?? 'What’s on your mind?'} />
+      <section data-fly-sheet data-board-day={day ?? 'today'} className="relative rounded-t-[28px] bg-[hsl(var(--board-list))] pb-32 md:rounded-t-[32px]">
+        <div className="mx-auto max-w-2xl p-4">
+          <header className="mb-4 flex items-center justify-between gap-2">
+            <h1 className="text-xl font-bold">{dateLabel(date)}</h1>
+            {day && <button onClick={() => selectDay(null)} className="text-sm font-semibold text-primary">Today</button>}
+          </header>
+          <div className="grid gap-3">
+            {visible.map(t => <div key={t.id} data-task-id={t.id} className="relative">
+              <div data-task-card className={'relative flex flex-row-reverse items-center gap-3 p-3 ' + TASK_CARD_SURFACE}>
+                <button data-fly-slot aria-label={'Toggle ' + t.text} className={TASK_FLY_SLOT + ' grid h-11 w-11 shrink-0 place-items-center'}
+                  onClick={() => setTasks(rows => rows.map(row => row.id === t.id ? { ...row, completed: !row.completed } : row))}>
+                  {t.completed ? <Check size={17}/> : <Fly size={25} />}
+                </button>
+                <div className="min-w-0 flex-1 break-words text-sm font-semibold"><span className={t.completed ? 'line-through opacity-60' : ''}>{t.text}</span>
+                  {t.time && <div className="text-xs text-muted-foreground">{t.time}</div>}</div>
+              </div>
+            </div>)}
+          </div>
+          <div className="mt-3"><AddTaskComposerRow onClick={() => setOpen(true)} /></div>
+          <p className="mt-5 text-center text-xs text-muted-foreground">Practice board · Local parsing · No account changes</p>
+        </div>
+      </section>
+      <button aria-label="Add goal" data-board-fab aria-expanded={open}
+        className={(open ? 'hidden md:grid ' : 'grid ') + 'fixed bottom-24 right-5 h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground md:bottom-6 md:right-[max(1.5rem,50vw_-_400px)]'}
+        onClick={() => setOpen(true)}><Plus /></button>
       {ready && (
         <ChatSheet
+          defaultDateKey={day ?? undefined}
           open={open}
           onOpenChange={setOpen}
           onSubmit={() => {}}
           chat={{
-            accountId: 'preview',
+            practice: true,
+            accountId: 'goal-preview',
             tags: [],
-            tasks: TASKS,
+            tasks,
+            board,
             onChange: () => {},
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

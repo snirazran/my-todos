@@ -20,7 +20,7 @@ import { syncQuestProgress } from '@/lib/questClaims';
 import { taskFlyWorthNow } from '@/lib/flyValue';
 import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { useIntros } from '@/hooks/useIntros';
-import { useHideOnScroll } from '@/hooks/useHideOnScroll';
+import { useBoardChat } from '@/components/ui/quick-add/chat/useBoardChat';
 import { SavedTaskIntroSheet } from '@/components/ui/FirstTimeIntros';
 //fix
 import { useAuth } from '@/components/auth/AuthContext';
@@ -193,7 +193,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   const [quickText, setQuickText] = useState('');
   const [quickSectionId, setQuickSectionId] = useState<string | null>(null);
-  const fabsConcealed = useHideOnScroll();
   const [showQuickAdd, setShowQuickAdd] = useState(false);
 
   // The widget's add bar lands here, via a session flag rather than the URL —
@@ -202,6 +201,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     if (typeof window === 'undefined') return;
     const open = () => {
       clearQuickAdd();
+      setPeekDate(null);
       setQuickDate(null);
       setShowQuickAdd(true);
     };
@@ -311,7 +311,8 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const flyOfferHeight = useFlyOfferHeight();
   const flyOfferOverlapsFab = useMediaQuery('(max-width: 767px)');
   const webLayout = useMediaQuery('(min-width: 768px)');
-  const fabHidden = fabsConcealed && !webLayout;
+  const fabHidden = showQuickAdd && !webLayout;
+  const { board: chatBoard, speech: chatSpeech } = useBoardChat(showQuickAdd, frogRef, setPeekDate);
   const fabLift = Math.max(
     notificationStackHeight,
     flyOfferOverlapsFab ? flyOfferHeight : 0,
@@ -970,12 +971,14 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               maxHunger={roomConcept ? undefined : user ? hungerStatus.maxHunger : 10000}
               animateHunger={!!user}
               speechCue={adventure.speechCue}
-              speechOverride={adventure.talkBubble}
+              fixedSpeech={chatSpeech}
+              showSpeechBubble={chatSpeech !== ''}
+              speechOverride={chatSpeech !== null ? null : adventure.talkBubble}
               onFrogDressed={markFrogDressed}
               isGuest={!user}
               questClaimableCount={questsData?.claimableCount ?? 0}
               questActiveCount={questsData?.activeCount ?? 0}
-              paused={isAnyPanelOpen}
+              paused={isAnyPanelOpen && chatSpeech === null}
               hideDeck
             />
             </div>
@@ -1336,15 +1339,12 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       <QuickAddSheet
         open={showQuickAdd}
         chat={user ? {
+          board: chatBoard,
           accountId: user.uid,
           indices: frogIndices,
           tags,
           tasks,
-          onChange: (createdIds) => {
-            if (createdIds?.length) {
-              markFreshTasks(createdIds, { silent: true });
-              frogReact(pickEmote('taskAdded'));
-            }
+          onChange: () => {
             window.dispatchEvent(new Event('board-refresh'));
             void Promise.allSettled([mutateToday(), mutateBacklog(), syncQuestProgress()]);
           },
@@ -1357,7 +1357,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           }
         }}
         initialText={quickText}
-        defaultDateKey={quickDate ?? undefined}
+        defaultDateKey={(user ? peekDate : quickDate) ?? undefined}
         defaultRepeat="this-week"
         focusCategoryIds={questOnboarding?.selectedCategoryIds}
         categoryTagMap={questOnboarding?.categoryTagMap}
@@ -1576,9 +1576,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       >
         <button
           type="button"
-          aria-label="Add task"
+          aria-label="Add goal"
+          data-board-fab
+          aria-expanded={showQuickAdd}
           tabIndex={fabHidden ? -1 : undefined}
-          title="Add task"
+          title="Add goal"
           data-hint={webLayout ? undefined : 'add-task'}
           onClick={() => {
             if (!user) {

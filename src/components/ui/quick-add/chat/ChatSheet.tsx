@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,6 +10,12 @@ import {
 } from 'react';
 import {
   ArrowUp,
+  History,
+  ArrowUpLeft,
+  ShoppingBasket,
+  CalendarClock,
+  Footprints,
+  ChevronDown,
   Check,
   Maximize2,
   Minimize2,
@@ -20,6 +27,8 @@ import {
   CalendarDays,
   Bell,
   Clock3,
+  Sun,
+  Moon,
   Ellipsis,
   Lightbulb,
   Link2,
@@ -29,6 +38,10 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { reminderKey, reminderLabels } from '@/lib/chatReminder';
+import { editTarget, needsModel, leadTime } from './natural';
+import { boardReply } from './useBoardChat';
+import { VoiceInput } from './VoiceInput';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { ymdLocal } from '@/components/ui/quick-add/utils';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
@@ -63,10 +76,12 @@ import s from './chat.module.css';
 import { createPortal } from 'react-dom';
 import useSWR from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
+import { TOAST_SURFACE_STYLE } from '@/components/providers/NotificationProvider';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
-import type { QuickAddSheetProps, SavedTag } from '../types';
+import type { QuickAddSheetProps } from '../types';
 import {
   askFrog,
+  ChatRateLimit,
   cancelInvite,
   createAction,
   editGoal,
@@ -81,38 +96,126 @@ import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 
+function SaveNotice({ turn, busy, undo, dismiss }: {
+  turn: Turn;
+  busy: boolean;
+  undo: () => void;
+  dismiss: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const expire = useEffectEvent(dismiss);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || busy) return;
+    let timer: number;
+    let exit: Animation | undefined;
+    const pause = () => {
+      window.clearTimeout(timer);
+      if (exit) {
+        exit.onfinish = null;
+        exit.cancel();
+      }
+    };
+    const start = () => {
+      pause();
+      timer = window.setTimeout(() => {
+        if (node.contains(document.activeElement)) return;
+        if (reduceMotion() || !node.animate) return expire();
+        // Retain the final frame until React unmounts the notice.
+        exit = node.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(4px)' }],
+          { duration: 150, easing: 'ease-out', fill: 'forwards' });
+        exit.onfinish = () => expire();
+      }, 4200);
+    };
+    start();
+    node.addEventListener('focusin', pause);
+    node.addEventListener('focusout', start);
+    node.addEventListener('pointerdown', pause);
+    node.addEventListener('pointerleave', start);
+    return () => {
+      pause();
+      node.removeEventListener('focusin', pause);
+      node.removeEventListener('focusout', start);
+      node.removeEventListener('pointerdown', pause);
+      node.removeEventListener('pointerleave', start);
+    };
+  }, [busy]);
+  const summary = turn.updated ? 'Goal updated'
+    : turn.goals.length > 1 ? turn.goals.length + ' goals added' : 'Goal added';
+  return (
+    <div ref={ref} className={s.saveNotice} style={TOAST_SURFACE_STYLE} dir="ltr">
+      <span role="status"><Check size={15} strokeWidth={3} aria-hidden />{busy ? 'Undoing…' : summary}</span>
+      <button type="button" disabled={busy} onClick={undo}
+        className="h-8 rounded-full bg-white/20 px-3.5 text-sm font-black text-primary transition-colors hover:bg-white/25 active:bg-white/30 disabled:opacity-50">
+        Undo
+      </button>
+    </div>
+  );
+}
+
+function TimeChoices({ title, time, onChoose, selected, disabled }: {
+  title: string;
+  time: string;
+  onChoose: (time: string, pm: boolean) => void;
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  const [hour, minute] = time.split(':').map(Number);
+  return (
+    <div role="group" aria-label={'Time for ' + title} className={s.timeChoices}>
+      {[false, true].map(pm => {
+        const clock = String(hour % 12 + (pm ? 12 : 0)).padStart(2, '0') + time.slice(2);
+        const label = (hour % 12 || 12) + (minute ? time.slice(2) : '') + (pm ? ' PM' : ' AM');
+        const Icon = pm ? Moon : Sun;
+        return (
+          <button key={clock} type="button" disabled={disabled}
+            aria-label={label + ' · ' + title}
+            aria-pressed={selected ? time === clock : undefined}
+            onClick={() => onChoose(clock, pm)}>
+            <Icon size={17} aria-hidden />{label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function GoalCard({
   goal,
   edit,
   picked,
   toggle,
+  chooseTime,
 }: {
   goal: Goal;
   edit: () => void;
   picked?: boolean;
   toggle?: () => void;
+  chooseTime?: (time: string) => void;
 }) {
   const days = repeatText(goal);
+  const alert = reminderKey(goal.reminder);
   const body = (
     <>
       <span className={s.icon} aria-hidden>
         {goal.emoji}
       </span>
-      <span className={s.details}>
-        <b dir="auto" className={goal.done ? s.done : ''}>
+      <span className={s.details} dir="auto">
+        <b className={goal.done ? s.done : ''}>
           {goal.title}
         </b>
         <span className={s.meta}>
-          <span>
+          <span dir="ltr">
             {days ? <Repeat2 /> : <CalendarDays />}
             {days || dateLabel(goal.date)}
           </span>
-          {goal.time && (
-            <span>
-              {goal.reminder ? <Bell /> : <Clock3 />}
+          {goal.time && !chooseTime && (
+            <span dir="ltr">
+              <Clock3 />
               {goal.time}
             </span>
           )}
+          {alert && <span dir="ltr" className={s.alertTime}><Bell />{reminderLabels[alert]}</span>}
           {goal.tag && <span dir="auto">{goal.tag}</span>}
         </span>
       </span>
@@ -132,6 +235,8 @@ function GoalCard({
           </span>
           {body}
         </button>
+        {chooseTime && <TimeChoices title={goal.title} time={goal.time}
+          selected disabled={!picked} onChoose={chooseTime} />}
         <button
           className={s.tweak}
           onClick={edit}
@@ -142,7 +247,7 @@ function GoalCard({
       </div>
     );
   return (
-    <button className={s.card} onClick={edit} aria-label={'Edit ' + goal.title}>
+    <button className={s.card} onClick={edit} aria-label={['Edit ' + goal.title, goal.time, alert && reminderLabels[alert]].filter(Boolean).join(', ')}>
       {body}
       {goal.done ? (
         <CircleCheck size={19} />
@@ -160,9 +265,16 @@ type Job = {
   label: string;
   run: () => Promise<Turn[]>;
   created?: boolean;
+  undo?: boolean;
+  edited?: Goal;
   status?: string;
 };
 type Stored = { history: Turn[] };
+const EXAMPLES = [
+  { text: 'Buy milk', icon: ShoppingBasket },
+  { text: 'I want to run more', icon: Footprints },
+  { text: 'Dentist tomorrow at 3pm, remind me 15 min before', icon: CalendarClock },
+];
 const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
 function mirror(items: Turn[], goal: Goal) {
   return items.map((item) =>
@@ -173,12 +285,24 @@ function mirror(items: Turn[], goal: Goal) {
       : item,
   );
 }
+const withinMinutes = (turn: Turn | undefined, minutes: number) =>
+  !!turn && Date.now() - turn.at < minutes * 60 * 1000;
 const FRESH_AFTER = 60 * 60 * 1000;
 function stale(items: Turn[]) {
   if (!items.length) return false;
   const newest = Math.max(...items.map((turn) => turn.at || 0));
   return Date.now() - newest > FRESH_AFTER;
 }
+// Keep the transcript in history, but a dismissed question cannot interpret
+// the next new goal as a reply or restore its action buttons.
+function endQuestion(history: Turn[]): Turn[] {
+  const last = history[history.length - 1];
+  if (!last || last.batchId || last.invite?.bondId ||
+      !(last.clarification || last.pending || last.askingAbout || last.offsetChoice || last.reviewSchedule))
+    return history;
+  return [...history.slice(0, -1), { at: last.at, text: last.text, reply: last.reply, goals: [] }];
+}
+
 function loadThread(key: string): Stored {
   const fallback = { history: [] };
   try {
@@ -186,7 +310,7 @@ function loadThread(key: string): Stored {
     return Array.isArray(data?.history) &&
       data.history.every((t: Turn) => Array.isArray(t?.goals)) &&
       !stale(data.history)
-      ? data
+      ? { history: endQuestion(data.history) }
       : fallback;
   } catch {
     return fallback;
@@ -206,29 +330,56 @@ export default function ChatSheet({
   onOpenChange,
 }: Props) {
   const key = 'frogress.chat.v1.' + chat.accountId;
-  const [{ history }, setThread] = useState<Stored>(() => loadThread(key));
+  const [{ history }, setThread] = useState<Stored>(() => chat.practice ? { history: [] } : loadThread(key));
   const [job, setJob] = useState<Job | null>(null);
   const [failed, setFailed] = useState(false);
   const [menu, setMenu] = useState<false | 'options' | 'help' | 'clear'>(false);
   const [away, setAway] = useState(false);
   const pinned = useRef(true);
   const options = useRef<HTMLDivElement>(null);
-  const editor = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLDialogElement>(null);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
 
+  const examplesKey = key + '.examples.v1';
+  const [examples, setExamples] = useState(() => {
+    if (!chat.board || history.length) return false;
+    if (chat.practice) return true;
+    try { return !localStorage.getItem(examplesKey); }
+    catch { return true; }
+  });
+  const [thread, setExpandedThread] = useState(false);
+  const inline = !!chat.board && !thread;
+  const [undone, setUndone] = useState(false);
+  const [notice, setNotice] = useState<Turn | null>(null);
+  const arrival = useRef<Promise<void> | undefined>(undefined);
+  const [quiet, setQuiet] = useState(open);
   const [full, setFull] = useState(false);
   const [browse, setBrowse] = useState(false);
   const [edit, setEdit] = useState<[number, number] | null>(null);
   const [picker, setPicker] = useState<EditorView>(null);
   const leaving = useRef(false);
   const pressed = useRef(false);
+  const startedOutside = useRef(false);
   const [hasDraft, setHasDraft] = useState(!!initialText.trim());
   const [temporary, setTemporary] = useState(false);
   const [warning, setWarning] = useState('');
+  const [recording, setRecording] = useState(false);
+  const voiceDraft = useRef(false);
   const [thinking, setThinking] = useState('');
+  const [localOnly, setLocalOnly] = useState(!frogThinks);
   const [peek, setPeek] = useState<ReturnType<typeof preview>>(() =>
     preview(initialText, defaultDateKey, deviceWeekend()),
   );
   const busy = useRef(false);
+  const interpretation = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    return () => {
+      if (interpretation.current) busy.current = false;
+      interpretation.current = null;
+    };
+  }, [open]);
+  const retryAfter = useRef(0);
   const nextReaction = useRef<'hop' | 'love' | 'loveShy' | 'question' | null>(
     null,
   );
@@ -240,8 +391,84 @@ export default function ChatSheet({
     full,
     setFull,
     () => onOpenChange(false),
+    inline,
   );
   const viewport = useKeyboardInset(open);
+  // Keep the last task reachable above the dock, including a visual viewport
+  // reduced by the software keyboard. The sheet itself never scrolls the page.
+  useLayoutEffect(() => {
+    if (!open || !inline) return;
+    const panel = sheet.current;
+    const main = document.getElementById('main-scroll');
+    if (!main || !panel) return;
+    const measure = () => {
+      const height = main.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
+      main.style.setProperty('--composer-space', Math.ceil(Math.max(0, height) + 64) + 'px');
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    measure();
+    return () => {
+      observer.disconnect();
+      main.style.removeProperty('--composer-space');
+    };
+  }, [open, inline, sheet, viewport.height, viewport.offsetTop, viewport.inset]);
+
+  useLayoutEffect(() => {
+    // On phones the input replaces the plus. Moving the add row above the
+    // examples here would scroll the frog's greeting off the screen.
+    if (!open || !inline || !window.matchMedia('(min-width: 768px)').matches) return;
+    const panel = sheet.current;
+    const main = document.getElementById('main-scroll');
+    if (!main || !panel) return;
+    // On desktop keep an on-screen add row visible when the dock first opens.
+    const frame = requestAnimationFrame(() => {
+      const add = Array.from(main.querySelectorAll<HTMLElement>('[data-board-add]'))
+        .find(button => button.offsetWidth > 160 && !button.closest('[inert]'));
+      const rect = add?.getBoundingClientRect();
+      const dock = panel.getBoundingClientRect();
+      const visual = window.visualViewport;
+      const visibleBottom = visual ? visual.offsetTop + visual.height : window.innerHeight;
+      if (rect && rect.top < visibleBottom && rect.bottom > dock.top - 14 && rect.top < dock.bottom) {
+        const dy = rect.bottom - dock.top + 14;
+        const greeting = main.querySelector('[data-fly-hero] .frog-bubble')?.getBoundingClientRect();
+        if (greeting && greeting.bottom > 0 && greeting.top < dy + 12) return;
+        main.scrollBy({ top: dy, behavior: reduceMotion() ? 'instant' : 'smooth' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, inline, sheet]);
+
+  // Anchor the tint to the actual list edge, independent of the Rive layout.
+  useLayoutEffect(() => {
+    if (!open || !inline) return;
+    const root = dialog.current;
+    const main = document.getElementById('main-scroll');
+    const list = main?.querySelector<HTMLElement>('[data-fly-sheet]');
+    if (!root || !main || !list) return;
+    const nav = document.querySelector<HTMLElement>('[data-app-bottom-nav]');
+    const track = () => {
+      const top = list.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      root.style.setProperty('--list-top', Math.max(-32, top) + 'px');
+    };
+    const measure = () => {
+      const bottom = nav?.offsetHeight ? root.getBoundingClientRect().bottom - nav.getBoundingClientRect().top : 0;
+      root.style.setProperty('--list-bottom', Math.max(0, bottom) + 'px');
+      track();
+    };
+    const observer = new ResizeObserver(measure);
+    if (nav) observer.observe(nav);
+    observer.observe(root);
+    observer.observe(main);
+    observer.observe(list);
+    if (list.parentElement) observer.observe(list.parentElement);
+    main.addEventListener('scroll', track, { passive: true });
+    measure();
+    return () => {
+      main.removeEventListener('scroll', track);
+      observer.disconnect();
+    };
+  }, [open, inline, dialog, viewport.offsetTop]);
   const last = history.length - 1;
   const { data: profile } = useSWR<{ frogName?: string }>(
     open ? '/api/user' : null,
@@ -260,26 +487,99 @@ export default function ChatSheet({
     title: string;
     open: boolean;
   } | null>(null);
-  useRegisterOpenSheet(open);
+  useRegisterOpenSheet(open && (!inline || !!edit));
+  const recent = history[last];
+  const speaker = chat.board?.speak;
+  const showExamples = inline && examples && !recent && !initialText && !hasDraft && !job && !thinking &&
+    !recording && !browse && !warning;
+  useEffect(() => {
+    if (chat.practice || !open || !showExamples) return;
+    try { localStorage.setItem(examplesKey, '1'); } catch { /* Session only. */ }
+  }, [open, showExamples, examplesKey, chat.practice]);
+  const awaitingChoice = recent && (recent.proposal || recent.invite?.step === 'ask' ||
+    recent.invite?.step === 'who' || recent.invite?.step === 'link' || (!recent.batchId && (
+      recent.askingAbout || recent.clarification || recent.pending || recent.choices?.length)));
+  const continuing = recent && !quiet;
+  const showAnswer = !!continuing && !undone && !hasDraft && !recording && !job && !thinking && !browse;
+  useLayoutEffect(() => {
+    if (!inline || !speaker) return;
+    if (!open) {
+      // Leave a successful reply readable while the input gives way to Undo.
+      if (!notice || notice !== recent || job) return;
+      speaker(boardReply(notice));
+      const timer = window.setTimeout(() => speaker(null), 1800);
+      return () => {
+        window.clearTimeout(timer);
+        speaker(null);
+      };
+    }
+    const reply = recording ? 'I’m listening…'
+      : undone ? 'Poof. Undone.'
+      : continuing ? boardReply(recent)
+      : showExamples ? 'Big plans or just milk? I’m all ears.'
+      : recent && quiet ? 'What’s next?' : 'What’s on your mind?';
+    speaker(reply);
+    return () => speaker(null);
+  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job]);
+
+  // A successful save gets a short beat for the frog and the row to land.
+  // A follow-up draft, conversation or recording keeps the composer open.
+  const finishSave = useEffectEvent(() => {
+    if (!input.current?.value.trim() && !voiceDraft.current) close();
+  });
+  useEffect(() => {
+    if (!open || !inline || edit || browse || job || thinking || recording || hasDraft ||
+        warning || awaitingChoice || quiet || (!undone && !notice)) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      // A slow refresh or a long scroll must not cut off the landing.
+      if (!undone) await arrival.current;
+      if (active) finishSave();
+    }, undone ? 1150 : 1750);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, inline, edit, browse, job, thinking, recording, hasDraft, warning, awaitingChoice, quiet, undone, notice]);
 
   function persist(items: Turn[]) {
+    setNotice(null);
+    setUndone(false);
+    setQuiet(false);
+    setExamples(false);
     const data = { history: items.slice(-150) };
     setThread(data);
+    if (chat.practice) return;
     try {
-      localStorage.setItem(key, JSON.stringify(data));
+      localStorage.setItem(key, JSON.stringify({ history: endQuestion(data.history) }));
     } catch {
       setTemporary(true);
     }
   }
-  // Keep pending requests alive across dismissals, but reset transient UI on
-  // each new opening before the textarea receives focus.
+  // Committed writes can finish in the background. Clarifications and
+  // unconfirmed time choices belong only to this opening.
   const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) setWasOpen(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      if (examples) setExamples(false);
+      const archived = endQuestion(history);
+      if (archived !== history) setThread({ history: archived });
+      if (thinking) setThinking('');
+    }
+  }
+  if (notice && (hasDraft || browse || recording || thread || warning || awaitingChoice || thinking)) {
+    setNotice(null);
+  }
   if (open && !wasOpen) {
+    setNotice(null);
     setHasDraft(!!initialText.trim());
     setPeek(preview(initialText, defaultDateKey, deviceWeekend()));
     setAway(false);
     setFull(false);
+    setExpandedThread(false);
+    setUndone(false);
+    setQuiet(!job && !thinking);
     setBrowse(false);
     setMenu(false);
     setEdit(null);
@@ -291,6 +591,8 @@ export default function ChatSheet({
     const field = input.current;
     if (!field) return;
     field.value = value;
+    setExamples(false);
+    voiceDraft.current = false;
     setHasDraft(!!value.trim());
     setPeek(preview(value, defaultDateKey, deviceWeekend()));
     setMenu(false);
@@ -306,7 +608,7 @@ export default function ChatSheet({
   }
   useLayoutEffect(() => {
     const el = log.current;
-    if (!open || !el) return;
+    if (!open || inline || !el) return;
     pinned.current = true;
     const follow = () => {
       if (el.clientHeight && pinned.current) el.scrollTop = el.scrollHeight;
@@ -317,9 +619,9 @@ export default function ChatSheet({
     const observer = new ResizeObserver(follow);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [open]);
+  }, [open, inline]);
   useLayoutEffect(() => {
-    if (open && pinned.current && log.current)
+    if (!inline && open && pinned.current && log.current)
       log.current.scrollTop = log.current.scrollHeight;
   }, [
     open,
@@ -327,6 +629,7 @@ export default function ChatSheet({
     full,
     browse,
     viewport.height,
+    inline,
     job,
     thinking,
     failed,
@@ -336,23 +639,37 @@ export default function ChatSheet({
   useLayoutEffect(() => {
     if (!open) return;
     if (edit) {
+      const modal = editor.current;
+      if (!modal) return;
+      // The editor owns its top layer. Leave the composer, scroll position
+      // and input animation untouched throughout this modal's lifetime.
+      modal.showModal();
       const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
       const target = editor.current?.querySelector<HTMLElement>(
         fine.matches ? 'input' : 'form',
       );
       target?.focus({ preventScroll: true });
+      return () => modal.close();
+    } else if (editTrigger.current) {
+      const trigger = editTrigger.current;
+      editTrigger.current = null;
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
     } else if (menu)
       options.current?.querySelector('button')?.focus({ preventScroll: true });
     else if (!browse) input.current?.focus({ preventScroll: true });
-  }, [open, browse, edit, menu]);
+  }, [open, browse, edit, menu, inline]);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      voiceDraft.current = false;
+      return;
+    }
+    if (inline && !edit) return;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = overflow;
     };
-  }, [open]);
+  }, [open, inline, edit]);
 
   function endEdit() {
     leaving.current = false;
@@ -368,16 +685,20 @@ export default function ChatSheet({
       return;
     }
     leaving.current = true;
+    const transform = getComputedStyle(panel).transform;
+    const opacity = getComputedStyle(overlay).opacity;
+    panel.getAnimations().forEach(animation => animation.cancel());
+    overlay.getAnimations().forEach(animation => animation.cancel());
     panel.animate(
-      [{ transform: 'translateY(0)' }, { transform: 'translateY(28px)' }],
+      [{ transform }, { transform: 'translateY(20px)' }],
       { duration: 150, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' },
     );
-    const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+    const fade = overlay.animate([{ opacity }, { opacity: 0 }], {
       duration: 150,
       easing: 'ease-out',
       fill: 'forwards',
     });
-    void fade.finished.then(endEdit, endEdit);
+    fade.onfinish = () => { if (editor.current === overlay) endEdit(); };
   }
   function back(instant = false) {
     if (edit) {
@@ -385,6 +706,7 @@ export default function ChatSheet({
       else closeEdit(instant);
     } else if (menu) setMenu(false);
     else if (browse) setBrowse(false);
+    else if (thread) setExpandedThread(false);
     else close(instant);
   }
   async function commit(action: Job) {
@@ -398,15 +720,26 @@ export default function ChatSheet({
     let next: Turn[];
     try {
       next = await action.run();
-    } catch {
+    } catch (error) {
+      if (error instanceof ChatRateLimit) setWarning(error.message);
       if (dialog.current) hapticError();
       setFailed(true);
+      if (action.undo && !dialog.current) onOpenChange(true);
       return;
     } finally {
       busy.current = false;
     }
     persist(next);
+    if (action.undo) setUndone(true);
     setJob(null);
+    const saved = next[next.length - 1];
+    if (inline && !action.undo && saved?.batchId && (action.created || saved.updated) && !saved.proposal) {
+      setNotice(saved);
+    }
+    if (dialog.current?.dataset.inline === 'true' && !action.undo) {
+      const goals = action.edited ? [action.edited] : action.created || saved?.updated ? saved?.goals : undefined;
+      arrival.current = chat.board?.reveal(goals, !!action.created);
+    }
     if (action.created) {
       playTaskAdd();
       hapticSuccess();
@@ -506,6 +839,7 @@ export default function ChatSheet({
     const batchId = turn.batchId;
     void commit({
       label: 'Undo',
+      undo: true,
       run: async () => {
         if (!turn.updated) {
           await undoBatch(batchId);
@@ -569,7 +903,7 @@ export default function ChatSheet({
     deliver([
       ...history,
       {
-        at: Date.now(),
+        at: new Date().getTime(),
         text: turn.goals.length ? 'Invite ' + turn.invite.name : 'Send invite',
         goals: [],
         invite: {
@@ -589,16 +923,20 @@ export default function ChatSheet({
     setLink({ taskId: goal.id, title: goal.title, open: true });
     close();
   }
-  function send(value: string, emoji?: string) {
+  function send(value: string, emoji?: string, voice = voiceDraft.current) {
     const text = value.trim();
     if (!text || job || busy.current) return;
+    if (text.length > 1500) {
+      setWarning('Shorten the message to 1,500 characters.');
+      return;
+    }
     setWarning('');
     latest();
     setMenu(false);
     const undoWord = wantsUndo(text);
     const undoable =
       (!!history[last]?.batchId || !!history[last]?.invite?.bondId) &&
-      (undoWord === 'undo' || Date.now() - history[last].at < 10 * 60 * 1000);
+      (undoWord === 'undo' || withinMinutes(history[last], 10));
     if (undoWord && undoable) {
       fill('');
       undo();
@@ -627,7 +965,12 @@ export default function ChatSheet({
       bonus,
     });
     const turn = next[next.length - 1];
-    if (turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
+    if (turn.tooMany) {
+      setWarning(turn.reply ?? "Send up to 50 tasks at a time.");
+      return;
+    }
+    const interpret = frogThinks && !emoji && needsModel(text, history, next, voice);
+    if (!interpret && turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
     setBrowse(false);
     if (!emoji) fill('');
     else input.current?.focus({ preventScroll: true });
@@ -635,7 +978,18 @@ export default function ChatSheet({
       deliver(next);
       return;
     }
+    if (interpret) {
+      void think(text, next, voice);
+      return;
+    }
+    applyTurn(next, emoji);
+  }
+  function applyTurn(next: Turn[], emoji?: string) {
+    const turn = next[next.length - 1];
+    if ((turn.proposal || !turn.goals.length) && dialog.current?.dataset.inline === 'true')
+      void chat.board?.reveal();
     if (turn.updated) {
+      if (!valid(turn.goals)) return;
       const prev = history[sourceIndex(history, turn.goals[0]?.id)];
       const before = prev?.goals.find((g) => g.id === turn.goals[0]?.id);
       if (!prev?.batchId || !before || turn.at - prev.at > 30 * 60 * 1000) {
@@ -643,7 +997,7 @@ export default function ChatSheet({
         return;
       }
       void commit({
-        label: text,
+        label: turn.text,
         run: async () => {
           await editGoal(prev.batchId!, before, turn.goals[0]);
           return mirror(next, turn.goals[0]);
@@ -656,45 +1010,72 @@ export default function ChatSheet({
       else persist(next);
       return;
     }
-    if (turn.unsure && frogThinks && !emoji) {
-      void think(text, next);
-      return;
-    }
     place(next, emoji);
   }
-  async function think(text: string, fallback: Turn[]) {
+  async function think(text: string, fallback: Turn[], voice: boolean) {
+    const request = Symbol();
+    interpretation.current = request;
     busy.current = true;
     setThinking(text);
     const now = new Date();
-    const saved = history.filter((item) => item.goals.length && !item.proposal).pop();
+    const saved = editTarget(history)?.goals[0];
+    const previous = history[last];
+    const pending = withinMinutes(previous, 30)
+      ? previous.pending : undefined;
     const wish = fallback[fallback.length - 1].wish;
     const more = !!wish && wish !== text;
     const answer = await askFrog({
-      text: (wish ?? text).slice(0, 500),
-      today: defaultDateKey ?? ymdLocal(now),
+      text: (wish ?? text).slice(0, 1500),
+      dictated: voice && !more ? true : undefined,
+      today: ymdLocal(now),
+      selectedDate: defaultDateKey,
+      localTime: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+      weekend: deviceWeekend(),
+      pending,
       weekday: weekdays[now.getDay()],
-      lastReply: more ? undefined : history[last]?.reply?.slice(0, 240),
-      lastGoal: saved?.goals[saved.goals.length - 1]?.title.slice(0, 140),
+      lastReply: more || quiet ? undefined : history[last]?.reply?.slice(0, 240),
+      lastGoal: saved && {
+        title: saved.title, date: saved.date, time: saved.time,
+        days: saved.days, reminder: reminderKey(saved.reminder),
+      },
+      multiple: !!previous && previous.goals.length > 1 && !previous.proposal,
       more,
-      offered: fallback
+      offered: more ? fallback
         .slice(0, -1)
         .flatMap((item) => [
           ...(item.offered ?? []),
           ...item.goals.map((goal) => goal.title),
         ])
         .slice(-15)
-        .map((title) => title.slice(0, 100)),
-    });
+        .map((title) => title.slice(0, 100)) : undefined,
+    }, retryAfter);
+    if (request !== interpretation.current) return;
+    interpretation.current = null;
     busy.current = false;
     setThinking('');
-    place(
-      answer
-        ? adopt(fallback, answer, defaultDateKey, {
-            tasks: chat.tasks,
-            weekend: deviceWeekend(),
-          })
-        : fallback,
-    );
+    setLocalOnly(!answer);
+    const local = fallback[fallback.length - 1];
+    const offset = leadTime(text)?.offset;
+    if (!answer && pending && !local.updated && !local.clarification &&
+        /^(?:at |in the )?(?:\d|morning|evening|yes\b|no\b|am\b|pm\b|the first|the second)/i.test(text)) {
+      if (!input.current?.value) fill(text);
+      setWarning('I couldn’t finish that change. Try the full request again or edit the goal.');
+      return;
+    }
+    // If the model loses an explicit lead time or creates a second task for
+    // a clear follow-up, use the verified local action instead.
+    const lostReminder = offset && answer && (answer.action === 'add' || answer.action === 'update') &&
+      !answer.goals.some((goal) => goal.reminder === offset);
+    const duplicateEdit = local.updated && answer?.action === 'add' &&
+      (offset || /^(?:actually|move|make|reschedule|change|בעצם)/i.test(text));
+    if (!answer || lostReminder || duplicateEdit) {
+      applyTurn(fallback);
+      return;
+    }
+    applyTurn(adopt(fallback, answer, defaultDateKey, {
+      tasks: chat.tasks,
+      weekend: deviceWeekend(),
+    }));
   }
   function place(next: Turn[], emoji?: string) {
     const turn = next[next.length - 1];
@@ -747,6 +1128,7 @@ export default function ChatSheet({
     if (!before.batchId || !valid([goal])) return;
     void commit({
       label: goal.title,
+      edited: goal,
       run: async () => {
         await editGoal(before.batchId!, before.goals[j], goal);
         return mirror(
@@ -771,11 +1153,20 @@ export default function ChatSheet({
           toggle={
             turn.proposal && turn.picks ? () => togglePick(i, j) : undefined
           }
+          chooseTime={turn.proposal && goal.time && turn.ambiguousHours?.includes(j)
+            ? time => {
+                if (job || time === goal.time) return;
+                hapticSelect();
+                change(i, { goals: turn.goals.map((g, n) => n === j ? { ...g, time } : g) });
+              }
+            : undefined}
           edit={() => {
             if (!job) {
               hapticSelect();
               leaving.current = false;
               setPicker(null);
+              editTrigger.current = document.activeElement instanceof HTMLButtonElement
+                ? document.activeElement : null;
               setEdit([i, j]);
             }
           }}
@@ -783,6 +1174,17 @@ export default function ChatSheet({
       );
     });
   }
+  const samples = (
+    <div className={s.samples} role="group" aria-label="Try an example">
+      {EXAMPLES.map(({ text, icon: Icon }) => (
+        <button key={text} type="button" onClick={() => fill(text)}>
+          <span aria-hidden><Icon size={18} /></span>
+          <span>{text}</span>
+          <ArrowUpLeft size={16} aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
   const linkSheet = link && (
     <BuddyTaskInvite
       linkOnly
@@ -795,14 +1197,25 @@ export default function ChatSheet({
       }}
     />
   );
-  if (!open) return <>{null}{linkSheet}</>;
+  if (!open) return (
+    <>
+      {notice && recent === notice && !link?.open && createPortal(
+        <SaveNotice turn={notice} busy={!!job} undo={undo} dismiss={() => setNotice(null)} />,
+        document.body,
+      )}
+      {linkSheet}
+    </>
+  );
   return (
     <>
       {createPortal(
     <dialog
       ref={dialog}
-      aria-label={edit ? 'Edit goal' : 'Chat with your frog'}
+      aria-label="Add a goal"
       className={'pond-panel ' + s.root}
+      data-inline={inline || undefined}
+      data-editing={!!edit || undefined}
+      data-inset={viewport.inset > 80 || undefined}
       lang="en"
       dir="ltr"
       style={
@@ -829,14 +1242,24 @@ export default function ChatSheet({
       }}
       onPointerDownCapture={(event) => {
         event.currentTarget.dataset.keyboard = 'false';
+        startedOutside.current = inline && event.target === event.currentTarget;
+        if (startedOutside.current) event.preventDefault();
+      }}
+      onClick={event => {
+        if (inline && !edit && startedOutside.current && event.target === event.currentTarget) {
+          startedOutside.current = false;
+          event.stopPropagation();
+          close();
+        }
       }}
     >
-      <div
+      {!inline && <div
         className={s.veil}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => back()}
-      />
-      <section ref={sheet} inert={!!edit} className={s.sheet} data-full={full}>
+      />}
+      <section ref={sheet} inert={!!edit} className={s.sheet} data-full={full} data-board-composer={inline ? '' : undefined}>
+        {!inline && <>
         <button
           className={s.handle}
           data-sheet-handle
@@ -845,7 +1268,7 @@ export default function ChatSheet({
         >
           <span />
         </button>
-        <header>
+        <header inert={recording || !!thinking}>
           {(!!history.length || !!job || !!thinking) && (
             <div className={s.avatar}>
               <Frog
@@ -866,6 +1289,7 @@ export default function ChatSheet({
               {temporary
                 ? 'Session only'
                 : dateLabel(defaultDateKey ?? ymdLocal(new Date()))}
+              {localOnly && ' · Basic mode'}
             </small>
           </div>
           {away && !browse && (
@@ -889,6 +1313,11 @@ export default function ChatSheet({
           >
             <Ellipsis />
           </button>
+          {chat.board && <button aria-label="Back to quick add" onClick={() => {
+            setMenu(false);
+            setFull(false);
+            setExpandedThread(false);
+          }}><ChevronDown /></button>}
           <button
             onClick={(e) => resize(!e.detail)}
             aria-label={full ? 'Restore sheet' : 'Full screen'}
@@ -938,7 +1367,7 @@ export default function ChatSheet({
                     </button>
                   </header>
                   {[
-                    'Buy milk tomorrow at 5pm',
+                    'Dentist Friday at 3pm, remind me 15 minutes before',
                     'Stretch every Monday and Friday',
                     'I want to read more',
                   ].map((example) => (
@@ -953,7 +1382,11 @@ export default function ChatSheet({
                   <p>
                     {hasDraft
                       ? 'Finish your draft before trying an example.'
-                      : 'Send one goal per line to review several together. Tap a goal to edit it.'}
+                      : 'Tap a goal to edit it. When recording, tap stop to review or the arrow to send.'}
+                  </p>
+                  <p>
+                    Basic mode handles tasks locally when AI is unavailable.
+                    Voice uses Groq or browser dictation. Your frog may send your message and recent task context to Anthropic.
                   </p>
                 </>
               ) : (
@@ -981,9 +1414,11 @@ export default function ChatSheet({
             </div>
           </>
         )}
+        </>}
+        {inline && <div className={s.sr} role="status">{showAnswer ? boardReply(recent) : undone ? 'Undone' : ''}</div>}
         <div
-          inert={!!menu || browse}
-          hidden={browse}
+          inert={!!menu || browse || recording || !!thinking}
+          hidden={browse || (inline && !showAnswer && !job && !thinking)}
           ref={log}
           role="log"
           aria-label="Goal conversation"
@@ -997,7 +1432,7 @@ export default function ChatSheet({
             setAway(!pinned.current);
           }}
         >
-          {!history.length && !job && !thinking && !browse && (
+          {!inline && !history.length && !job && !thinking && !browse && (
             <div className={s.welcome}>
               <div className={s.bubble}>What’s on your mind?</div>
               <div className={s.hero}>
@@ -1025,6 +1460,7 @@ export default function ChatSheet({
             </div>
           )}
           {history.map((turn, i) => {
+            if (inline && (i !== last || !showAnswer)) return null;
             const date = ymdLocal(new Date(turn.at));
             const previous = history[i - 1];
             const choices =
@@ -1046,8 +1482,10 @@ export default function ChatSheet({
               <div
                 key={turn.at}
                 className={s.turn}
+                data-review={(turn.proposal && turn.reviewSchedule) || undefined}
                 data-latest={i === last ? true : undefined}
               >
+                {!inline && <>
                 {(!previous || date !== ymdLocal(new Date(previous.at))) && (
                   <div className={s.day}>{dateLabel(date)}</div>
                 )}
@@ -1059,7 +1497,8 @@ export default function ChatSheet({
                     {turn.reply}
                   </div>
                 )}
-                {turn.goals.length > 0 && (
+                </>}
+                {turn.goals.length > 0 && (!inline || turn.proposal || !turn.batchId) && (
                   <>
                     {!turn.proposal && (
                       <div data-response className={s.receipt}>
@@ -1096,7 +1535,9 @@ export default function ChatSheet({
                           }
                         >
                           <Plus size={17} />
-                          {chosen.length > 1
+                          {turn.reviewSchedule && chosen.length > 1
+                            ? 'Add ' + chosen.length + ' goals'
+                            : chosen.length > 1
                             ? chosen.length === turn.goals.length
                               ? 'Add all'
                               : 'Add ' + chosen.length
@@ -1155,7 +1596,14 @@ export default function ChatSheet({
                     )}
                   </div>
                 )}
-                {!turn.proposal && (choices.length > 0 || !!offer) && (
+                {turn.timeQuestion && i === last && (
+                  <div className={s.timeQuestion} data-response>
+                    <b dir="auto">{turn.timeQuestion.title}</b>
+                    <TimeChoices {...turn.timeQuestion} disabled={!!job}
+                      onChoose={(_, pm) => send(pm ? 'Evening' : 'Morning')} />
+                  </div>
+                )}
+                {!turn.proposal && !turn.timeQuestion && (choices.length > 0 || !!offer) && (
                   <div className={s.actions}>
                     {offer === 'ask' && (
                       <button
@@ -1197,7 +1645,7 @@ export default function ChatSheet({
           })}
           {job && (
             <div className={s.pending}>
-              {history[last]?.text !== job.label && (
+              {!inline && history[last]?.text !== job.label && (
                 <div className={s.mine}>
                   <span dir="auto">{job.label}</span>
                 </div>
@@ -1207,22 +1655,23 @@ export default function ChatSheet({
           )}
           {thinking && !job && (
             <div className={s.pending}>
-              <div className={s.mine}>
+              {!inline && <div className={s.mine}>
                 <span dir="auto">{thinking}</span>
-              </div>
+              </div>}
               <div role="status">Thinking…</div>
             </div>
           )}
         </div>
         {job && failed && (
           <div className={s.error} role="alert">
-            {'Couldn’t confirm this change. Check your board or retry.'}
+            {warning || 'Couldn’t confirm this change. Check your board or retry.'}
             <div className={s.actions}>
               <button onClick={() => commit(job)}>Retry</button>
               <button
                 onClick={() => {
                   if (job.created && !hasDraft) fill(job.label);
                   setJob(null);
+                  setWarning('');
                   setFailed(false);
                 }}
               >
@@ -1231,19 +1680,25 @@ export default function ChatSheet({
             </div>
           </div>
         )}
-        {warning && (
+        {warning && !failed && (
           <p className={s.error} role="alert">
             {warning}
           </p>
         )}
+        {showExamples && samples}
         {browse && (
           <div className={s.ideas}>
             <header>
               <b>Ideas for now</b>
+              {inline && <button type="button" aria-label="Chat history" className={s.history}
+                onClick={() => { setBrowse(false); setExpandedThread(true); }}>
+                <History size={17} /> History
+              </button>}
               <button onClick={() => setBrowse(false)} aria-label="Back">
                 <X />
               </button>
             </header>
+            {inline && samples}
             {ideas().map((idea) => (
               <button
                 key={idea}
@@ -1257,7 +1712,7 @@ export default function ChatSheet({
             ))}
           </div>
         )}
-        {peek && !browse && (
+        {peek && !browse && (!inline || hasDraft) && (
           <div className={s.meta + ' ' + s.peek} role="status">
             {(peek.repeat || peek.date) && (
               <span>
@@ -1269,6 +1724,7 @@ export default function ChatSheet({
               <span>
                 {peek.reminder ? <Bell /> : <Clock3 />}
                 {peek.time}
+                {typeof peek.reminder === 'string' && <> · {reminderLabels[peek.reminder]}</>}
               </span>
             )}
           </div>
@@ -1278,12 +1734,19 @@ export default function ChatSheet({
           className={s.composer}
           onSubmit={(e) => {
             e.preventDefault();
-            send(input.current?.value ?? '');
+            if (!recording) send(input.current?.value ?? '');
           }}
         >
-          <button
+          {inline && !recording && (
+            <button type="button" aria-label="Close" className={s.dismiss}
+              onPointerDown={e => e.preventDefault()} onClick={e => close(!e.detail)}>
+              <X size={19} />
+            </button>
+          )}
+          {!recording && (!inline || !hasDraft) && <button
             type="button"
-            aria-label="Ideas"
+            aria-label={inline ? 'Ideas and history' : 'Ideas'}
+            title={inline ? 'Ideas and history' : 'Ideas'}
             aria-expanded={browse}
             onClick={() => {
               hapticSelect();
@@ -1292,19 +1755,26 @@ export default function ChatSheet({
             }}
           >
             <Lightbulb />
-          </button>
+          </button>}
           <textarea
+            hidden={recording}
             ref={input}
             dir="auto"
             rows={1}
             defaultValue={initialText}
             maxLength={1500}
-            aria-label="Message"
+            aria-label={inline ? 'Add a goal' : 'Message'}
             placeholder={
-              profile?.frogName ? 'Message ' + name + '…' : 'Message your frog…'
+              inline
+                ? defaultDateKey && defaultDateKey !== ymdLocal(new Date())
+                  ? 'Goal for ' + dateLabel(defaultDateKey) + '…'
+                  : 'Add a goal…'
+                : profile?.frogName ? 'Message ' + name + '…' : 'Message your frog…'
             }
             enterKeyHint="send"
             onChange={(e) => {
+              if (examples) setExamples(false);
+              if (!e.target.value.trim()) voiceDraft.current = false;
               setHasDraft(!!e.target.value.trim());
               const next = preview(e.target.value, defaultDateKey, deviceWeekend());
               if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
@@ -1321,7 +1791,22 @@ export default function ChatSheet({
               }
             }}
           />
-          <button
+          {!hasDraft && open && !browse ? (
+            <VoiceInput
+              disabled={!!job || !!thinking}
+              active={recording}
+              onActive={setRecording}
+              onError={setWarning}
+              onText={(text, submit) => {
+                if (submit && text.length <= 1500) send(text, undefined, true);
+                else {
+                  fill(text);
+                  voiceDraft.current = true;
+                  if (text.length > 1500) setWarning('Shorten the message to 1,500 characters.');
+                }
+              }}
+            />
+          ) : <button
             className={s.primary}
             type="submit"
             disabled={!hasDraft || !!job || !!thinking}
@@ -1329,13 +1814,16 @@ export default function ChatSheet({
             onMouseDown={(e) => e.preventDefault()}
           >
             <ArrowUp />
-          </button>
+          </button>}
         </form>
       </section>
       {edit && (
-        <div
+        <dialog
+          aria-label="Edit goal"
           className={s.overlay}
           ref={editor}
+          style={{ top: viewport.offsetTop, height: viewport.height ?? '100dvh' }}
+          onCancel={e => { e.preventDefault(); e.stopPropagation(); back(true); }}
           onPointerDown={(e) => {
             pressed.current = e.target === e.currentTarget;
             if (pressed.current) e.preventDefault();
@@ -1355,7 +1843,7 @@ export default function ChatSheet({
             save={(goal) => update(edit[0], edit[1], goal)}
             close={closeEdit}
           />
-        </div>
+        </dialog>
       )}
     </dialog>,
     document.body,

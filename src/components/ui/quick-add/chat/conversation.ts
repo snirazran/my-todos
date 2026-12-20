@@ -1,3 +1,5 @@
+import type { Reminder } from '@/lib/chatReminder';
+import { editTarget, fitTitle, leadTime, normalizeReminderRequest, removeReminder, taskPhrase } from './natural';
 import {
   matchSuggestionBuckets,
   ymdLocal,
@@ -43,7 +45,8 @@ export type { ChatFriend, Invite };
 export type Goal = {
   id?: string;
   tagId?: string;
-  reminder?: boolean;
+  reminder?: boolean | Reminder;
+  notes?: string;
   sectionId?: string;
   title: string;
   date: string;
@@ -63,6 +66,13 @@ export type Turn = {
   goals: Goal[];
   proposal?: boolean;
   clarification?: string;
+  pending?: string;
+  pendingOffset?: Reminder;
+  reviewSchedule?: boolean;
+  ambiguousHours?: number[];
+  timeQuestion?: { title: string; time: string };
+  offsetChoice?: string;
+  tooMany?: boolean;
   needs?: 'half' | 'time' | 'title';
   askingAbout?: 'workout' | 'step' | 'reminder' | 'which';
   updated?: boolean;
@@ -77,7 +87,7 @@ export type Turn = {
 };
 
 export type FrogAnswer = {
-  action: 'add' | 'suggest' | 'reply';
+  action: 'add' | 'suggest' | 'reply' | 'update' | 'clarify';
   reply: string;
   goals: {
     title: string;
@@ -86,7 +96,8 @@ export type FrogAnswer = {
     days: number[];
     times?: number;
     emoji?: string;
-    reminder: boolean;
+    reminder: Reminder | 'none' | 'keep';
+    notes?: string;
   }[];
 };
 
@@ -200,6 +211,9 @@ const ideaRequest =
   /^(?:(?:can you |could you |please )?(?:give me|got|any|i need|need|have you got|do you have|suggest|show me|tell me|one more|what's)\s+)?(?:an?\s+|some\s+|more\s+|another\s+|any\s+|a new\s+)*(?:ideas?|suggestions?)(?:\s+(?:please|for (?:me|today|now|tonight|this (?:morning|evening))|to do))?$|^suggest(?: something| a habit| a goal)?$|^(?:what (?:can|should|could) i do(?: now| today| next)?|what now|what next|something (?:easy|small|quick|fun|new)|give me something(?: to do)?|i don'?t know what to do|not sure what to do|inspire me|surprise me)$|^(?:רעיון|רעיונות|תן לי רעיון|תני לי רעיון|יש לך רעיון|עוד רעיון|מה לעשות|משהו קל)$/;
 const listQuestion =
   /^(?:what(?:'s| is| do i have)?(?: on)?(?: my)? (?:list|plate|tasks?|to-?dos?|goals?|agenda|schedule)(?: (?:today|for today|now|look like))?|what do i have(?: to do)?(?: today| left| now| planned)?|what(?:'s| is) left(?: today)?|what(?:'s| is) (?:on )?(?:for )?today|how many (?:tasks|goals|things)?.*(?:left|today|do i have)|show (?:me )?(?:my )?(?:tasks|list|goals|to-?dos?)|(?:my|list|list my) (?:tasks|list|goals)|מה יש לי(?: היום| לעשות)?|מה נשאר(?: לי)?|כמה משימות.*)$/;
+const withoutGreeting = (words: string) => words.replace(/^(?:hey|hi|okay|ok)[,!.]?\s+/, '');
+const encouragement = /^(?:i (?:really )?need (?:a little |some )?(?:motivation|encouragement|a pep talk)|(?:can you |could you )?(?:motivate me|hype me up|give me (?:a pep talk|some motivation)))(?: please| today)?$/;
+const lowEnergy = /^(?:i (?:don'?t feel like doing anything|can'?t bring myself to do anything|have (?:zero|no) motivation)|no motivation)(?: right now| today)?$/;
 const firstQuestion =
   /^(?:what should i (?:do|start with|tackle) (?:first|now|next)|where (?:do|should) i start|what(?:'s| is) (?:first|next)|what first|במה להתחיל|מה קודם)$/;
 
@@ -242,6 +256,27 @@ const glue =
   /^(?:a|an|the|my|our|your|some|more|less|enough|any|all|every|up|out|i|me|do|get|be|have|take|go|make|keep|start|stop|drink|eat|feel|stay|become|try|really|just|bit|little|lot|of|and|or|much|many|time|times|day|days|daily|well|good|right|properly|own|new|again|also|too)$/i;
 const linking = /\s+(?:for|to|with|on|in|at|because|so|before|after|when|while)\s/i;
 const vague = ['healthier', 'healthy', 'better', 'regularly', 'consistently', 'earlier'];
+// Give each kind of wish a useful first thought, even when the model is offline.
+function ideaPrompt(topic: IdeaCategoryId, activity: string, count: number) {
+  if (topic === 'learn' && /\bread(?:ing)?\b|\bbooks?\b|לקרוא|קריאה|ספרים/i.test(activity))
+    return 'Even a page counts. What looks fun?';
+  if (topic === 'food' && /\bwater\b|hydrat|מים/i.test(activity))
+    return 'I’m a little biased, but I love a water goal.';
+  const prompts: Partial<Record<IdeaCategoryId, string>> = {
+    food: 'Which one could you sneak into your usual routine?',
+    sleep: 'Which of these would make bedtime easier?',
+    calm: 'No rush. What feels manageable right now?',
+    focus: 'If you only did one today, which would help most?',
+    home: 'One little corner counts. Where should we start?',
+    unplug: 'One phone-free moment. Which one would you pick?',
+    people: 'Who popped into your head just now?',
+    money: 'Which of these would fit your week?',
+    move: 'What sounds like something you’d do for fun?',
+  };
+  if (count === 1) return 'Could this fit into your day?';
+  return prompts[topic] ?? 'Which one would you look forward to?';
+}
+
 function misspelt(word: string) {
   const value = word.toLowerCase();
   return vague.some((target) => {
@@ -435,7 +470,7 @@ function unwrap(input: string): Wrapped {
     kind = 'want';
   else if (
     strip(
-      /^(?:i (?:really |just |also )?(?:want|wanna|wish|hope|plan|would like|would love)(?: to)?|i['’]d (?:like|love) to|i(?:['’]?m| am) trying to|i(?:['’]ve| have) been (?:meaning|trying|wanting) to|trying to|i keep (?:forgetting|meaning|trying) to|my (?:goal|plan|resolution|aim) is(?: to)?|help me(?: to)?|אני רוצה|בא לי|אני שוכח|אני שוכחת|תעזור לי|תעזרי לי|המטרה שלי(?: היא)?)\s+/i,
+      /^(?:i (?:really |just |also )?(?:want|wanna|wish|hope|plan|would like|would love)(?: to)?|i['’]d (?:like|love) to|i(?:['’]?m| am) trying to|i(?:['’]ve| have) been (?:meaning|trying|wanting) to|trying to|i keep (?:forgetting|meaning|trying) to|my (?:goal|plan|resolution|aim) is(?: to)?|help me(?: to)?|אני רוצה|(?:אני )?הייתי רוצה|בא לי|אני שוכח|אני שוכחת|תעזור לי|תעזרי לי|המטרה שלי(?: היא)?)\s+/i,
     )
   ) {
     kind = 'want';
@@ -601,7 +636,8 @@ export function preview(
 ) {
   const value = text.trim();
   if (!value || value.length > 200 || /\n/.test(value)) return null;
-  const info = unwrap(value);
+  const lead = leadTime(value);
+  const info = unwrap(lead?.body ?? value);
   const when = parseWhen(info.text, { now, base: date, weekend });
   if (when.unsupported || !(when.date || when.time || when.days.length || when.every))
     return null;
@@ -609,7 +645,7 @@ export function preview(
     date: when.date,
     time: when.time,
     repeat: when.days.length || when.every ? repeatText(when) : '',
-    reminder: info.reminder && !!when.time,
+    reminder: !!when.time && (lead?.offset || info.reminder),
   };
 }
 
@@ -620,19 +656,23 @@ function listDays(days: number[]) {
     : names[0];
 }
 
-function splitTasks(text: string): { parts: string[]; sure: boolean } | null {
+function splitTasks(text: string, stripSchedule?: (part: string) => string): { parts: string[]; sure: boolean } | null {
   const lines = text
     .split(/[\n;]+/)
     .map(cleanBulkTaskLine)
     .filter(Boolean);
   if (lines.length > 1) return { parts: lines, sure: true };
   const referring = /\b(?:it|them|her|him|that|those|these|there)\b/i;
+  const bare = (part: string) => {
+    const task = unwrap(part.replace(/^(?:also|then|and)\s+/i, '')).text;
+    return stripSchedule && !verbLed(task) ? stripSchedule(task) : task;
+  };
   const parts: string[] = [];
   text.split(/\s*,\s*(?:and\s+)?/).forEach((segment) => {
     const halves = segment.split(
       /\s+(?:and(?: also| then)?|&)\s+|\s+וגם\s+|\s+ו(?=ל[א-ת]{3,}(?:\s|$))/,
     );
-    const led = halves.map((half) => unwrap(half.replace(/^(?:also|then)\s+/i, '')).text);
+    const led = halves.map(bare);
     if (
       halves.length > 1 &&
       led.every((half) => verbLed(half) && wordCount(half) > 1) &&
@@ -642,8 +682,6 @@ function splitTasks(text: string): { parts: string[]; sure: boolean } | null {
     else if (segment.trim()) parts.push(segment.trim());
   });
   if (parts.length < 2) return null;
-  const bare = (part: string) =>
-    unwrap(part.replace(/^(?:also|then|and)\s+/i, '')).text;
   const kept = parts.filter((part) => {
     const value = bare(part);
     return !(!verbLed(value) && (moodOf(value) || pronounStart.test(value)));
@@ -653,6 +691,81 @@ function splitTasks(text: string): { parts: string[]; sure: boolean } | null {
   return {
     parts: kept.map((part) => part.replace(/^(?:also|then|and)\s+/i, '')),
     sure: led === kept.length && kept.length === parts.length,
+  };
+}
+
+// Dictation often omits punctuation. Find independent actions before wrapping
+// an entire sentence in "remind me", which is intentionally a single-task path.
+function spokenList(
+  input: string,
+  lead: ReturnType<typeof leadTime>,
+  date: string | undefined,
+  facts: ChatFacts,
+): Turn | undefined {
+  // Keep each alert in its own clause. A reminder can come in the middle
+  // of the recording, before the speaker switches to tomorrow's plans.
+  const body = normalizeReminderRequest(input.replace(/[.!?]+$/, '').replace(/\s+/g, ' '));
+  const now = facts.now ?? new Date();
+  const read = (text: string) => parseWhen(text, { now, base: date, weekend: facts.weekend });
+  // A transition already starts a new action. When only a schedule comes
+  // before "I want to", keep it with the verb instead of splitting twice.
+  const separated = body
+    .replace(/[,.!?]\s*(?=(?:and )?remind me)/gi, ' ')
+    .replace(/[\s,.!?]+ו?(?:אז|אחר כך(?: גם)?|אחרי זה|לאחר מכן)[\s,.!?]+/g, ', ')
+    .replace(/[\s,.!?]+(?:and )?then\s+(?=(?:at |tomorrow\b|today\b))/gi, ', ')
+    .replace(/(^|,)\s*([^,]+?)[\s,.!?]+(?:ו?אני (?:רוצה|צריכה?|חייבת?)|i (?:(?:want|need|have|plan) to|wanna|gotta))\s+/gi,
+      (match, boundary: string, prefix: string) => {
+        const schedule = prefix.replace(/ אחר$/, '');
+        const when = read(schedule);
+        if (!when.found || when.rest || when.unsupported || (schedule !== prefix && !when.time)) return match;
+        return (boundary ? ', ' : '') + schedule + ' ';
+      })
+    .replace(/[\s,.!?]+(?:(?:and )?then |and )?(?=i (?:also )?(?:(?:want|need|have|plan) to|wanna|gotta) )/gi, ', ')
+    .replace(/[\s,.!?]+(?:ו?(מחרתיים|מחר|היום) )?ו?אני (?:רוצה|צריכה?|חייבת?)[\s,]+/g,
+      (_, day: string | undefined) => day ? ', ' + day + ' ' : ', ')
+    .replace(/[.!?]\s+ו?(?=ל[א-ת]{3,}\s)|,\s*ו(?=ל[א-ת]{3,}\s)/g, ', ');
+  // Repeated first-person requests are independent of the verb dictionary.
+  // This also handles a transcript that already contains commas.
+  const clauses = separated.split(/\s*,\s*/);
+  const repeated = clauses.length > 1 && clauses.every(part =>
+    /^i (?:also )?(?:(?:want|need|have|plan) to|wanna|gotta) \S/i.test(part));
+  const newClause = repeated || separated !== body;
+  if (!lead && !newClause && !/\d{1,2}:\d\d.+\d{1,2}:\d\d/.test(body)) return;
+  const split = splitTasks(separated, part => read(leadTime(part)?.body ?? part).rest) ??
+    (repeated ? { parts: clauses, sure: true } : null);
+  if (!split?.sure || split.parts.length > 50) return;
+  const goals: Goal[] = [];
+  const ambiguousHours: number[] = [];
+  let unclearTime = false;
+  for (const part of split.parts) {
+    const alert = leadTime(part);
+    const item = unwrap(alert?.body ?? part);
+    const when = read(item.text);
+    if (when.unsupported || when.times || !when.rest ||
+        (alert && !alert.offset) || ((item.reminder || alert) && !when.time)) return;
+    // A transcript can end in "at around to". Keep the wording available
+    // for editing, but never schedule a guessed "two" from that fragment.
+    const title = when.rest.replace(/\s+at (?:around |about )?(?:to|too)$/i, '');
+    const incomplete = title !== when.rest;
+    if (incomplete) unclearTime = true;
+    const [tag, emoji] = classify(title);
+    if (when.ambiguousHour) ambiguousHours.push(goals.length);
+    goals.push(fitTitle({
+      title, ...(incomplete ? { notes: part } : {}),
+      date: when.date ?? date ?? ymdLocal(now), time: when.time ?? '',
+      reminder: alert?.offset ?? (item.reminder ? 'at_time' : undefined),
+      days: when.days, every: when.every, tag, emoji, done: false,
+    }));
+  }
+  if (!lead && !goals.some(goal => goal.time) && !newClause) return;
+  if (lead && !goals.some(goal => goal.reminder === lead.offset)) return;
+  return {
+    text: input, at: Date.now(), goals, proposal: true, reviewSchedule: true,
+    picks: goals.map((_, index) => index), ambiguousHours,
+    unsure: unclearTime || undefined,
+    reply: unclearTime ? 'I missed a time. Tap a goal to fix it.' :
+      ambiguousHours.length ? 'Check the time on each goal.' :
+      lead ? 'Do the times and reminder look right?' : 'Add these together?',
   };
 }
 
@@ -699,10 +812,62 @@ export function adopt(
   facts: ChatFacts = {},
 ): Turn[] {
   const local = fallback[fallback.length - 1];
-  const history = fallback.slice(0, -1);
+  if (local.timeQuestion && answer.action === 'clarify') return fallback;
+  // Keep editable drafts if a model collapses an entire recording into one
+  // title, drops an event or asks for a time we can show for review.
   const today = ymdLocal(facts.now ?? new Date());
+  let items = answer.goals;
+  if (local.reviewSchedule && !(local.unsure && answer.action === 'clarify')) {
+    if (answer.action !== 'add' || items.length !== local.goals.length) return fallback;
+    // Speech recognition may preserve a precise clock that the model omits.
+    // Only restore it on the same action. Conflicting dates/times go to review.
+    items = items.map((goal, i) => {
+      const draft = local.goals[i];
+      if (!goal.time && draft.time && !local.ambiguousHours?.includes(i) &&
+          plain(goal.title) === plain(draft.title)) return { ...goal, time: draft.time };
+      return goal;
+    });
+    const changedSchedule = items.some((goal, i) => {
+      const draft = local.goals[i];
+      return draft.date !== (goal.date || date || today) ||
+        draft.days.join(',') !== goal.days.join(',') || !!goal.times ||
+        draft.time !== goal.time || (draft.reminder || 'none') !== goal.reminder;
+    });
+    if (changedSchedule) return fallback;
+  }
+  const history = fallback.slice(0, -1);
   let guessed = false;
-  const goals = answer.goals.map((item): Goal => {
+  const turn: Turn = { at: local.at, text: local.text, goals: [] };
+  // A broad fitness wish still needs a choice. A model can suggest options
+  // or ask what fits, but it cannot turn this prompt into a write.
+  if (answer.action === 'add' || answer.action === 'update') {
+    const question = withoutGreeting(plain(local.text));
+    if (local.askingAbout === 'workout' || encouragement.test(question) || lowEnergy.test(question))
+      return fallback;
+  }
+  if (answer.action === 'clarify') {
+    const pending = history[history.length - 1]?.pending;
+    return [...history, { ...turn, reply: answer.reply,
+      pending: [pending, local.text].filter(Boolean).join('\n').slice(-1500) }];
+  }
+  if (answer.action === 'update') {
+    const target = editTarget(history, local.at);
+    const item = answer.goals[0];
+    if (!target || !item) return [...history, { ...turn, reply: 'Which goal? Tap its card to change it.' }];
+    const previous = target.goals[0];
+    const revised = fitTitle({
+      ...previous,
+      title: item.title || previous.title,
+      date: item.date || previous.date,
+      time: item.time || previous.time,
+      reminder: removeReminder.test(local.text) ? false
+        : item.reminder === 'keep' || item.reminder === 'none' ? previous.reminder : item.reminder,
+    });
+    if (revised.reminder && !revised.time)
+      return [...history, { ...turn, reply: 'What time does it start?', pending: local.text }];
+    return [...history, { ...turn, updated: true, batchId: target.batchId, previous, goals: [revised] }];
+  }
+  const goals = items.map((item): Goal => {
     const [tag, icon] = classify(item.title);
     const times = !item.days.length && item.times ? item.times : 0;
     if (times) guessed = true;
@@ -711,13 +876,13 @@ export function adopt(
       date: item.date || date || today,
       time: item.time,
       days: times ? suggestedDays(times, facts.weekend) : item.days,
-      reminder: item.reminder && !!item.time,
+      reminder: !removeReminder.test(local.text) && item.reminder !== 'none' && item.reminder !== 'keep' && !!item.time && item.reminder,
+      notes: item.notes || undefined,
       tag,
       emoji: item.emoji || icon,
       done: false,
     };
-  });
-  const turn: Turn = { at: local.at, text: local.text, goals: [] };
+  }).map(fitTitle);
   if (answer.action === 'reply' || !goals.length)
     return answer.reply ? [...history, { ...turn, reply: answer.reply }] : fallback;
   if (answer.action === 'suggest') {
@@ -741,12 +906,18 @@ export function adopt(
         wish: local.wish ?? local.text,
         topic: local.topic,
         picks: many ? [0] : undefined,
-        reply: answer.reply || (many ? 'Start tiny. Pick what fits.' : 'How about this?'),
+        reply: answer.reply || (local.topic ? ideaPrompt(local.topic, local.text, ideas.length)
+          : many ? 'Which one sounds like you?' : 'How about this?'),
         choices: [many ? 'More ideas' : 'Another idea'],
       },
     ];
   }
-  if (local.wish || guessed) {
+  if (local.reviewSchedule && (local.ambiguousHours?.length || local.unsure ||
+      local.goals.some(g => g.reminder || g.every || g.days.length)))
+    return [...history, { ...local, goals: goals.map((goal, i) => ({
+      ...goal, every: local.goals[i].every, notes: goal.notes || local.goals[i].notes,
+    })) }];
+  if (guessed) {
     const many = goals.length > 1;
     return [
       ...history,
@@ -980,7 +1151,7 @@ function converse(
       last?.askingAbout !== 'workout'
     )
       return {
-        ask: 'What kind of workout sounds good? A run, a walk, or strength training?',
+        ask: 'I’m mostly legs. What sounds fun to you?',
         extra: { askingAbout: 'workout', choices: ['A run', 'A walk', 'Strength'] },
       };
     if (wantsRun || strength || walk || general) {
@@ -997,13 +1168,10 @@ function converse(
       return offer(
         [title],
         days,
-        wantsRun && !literal
-          ? days.length && !scheduled
-            ? 'How about a short run to start? Which days work for you?'
-            : 'How about a short run to start?'
-          : days.length
-            ? 'How does this routine look?'
-            : 'Want me to add this?',
+        wantsRun && !literal ? 'Five minutes counts. I’ll hop alongside.'
+          : walk && !literal ? 'One song and a walk. How’s that?'
+          : strength && !literal ? 'Ten minutes to start? I’ll count the reps.'
+          : days.length ? 'Would these days work for you?' : 'Want me to add this?',
       );
     }
     if (literal && verbLed(stripped))
@@ -1040,9 +1208,7 @@ function converse(
         return offer(
           fallback,
           routine(daily),
-          fallback.length > 1
-            ? pick(['Start tiny. Pick what fits.', 'A few small ways in. Pick what fits.'])
-            : pick(['Start tiny. How about this?', 'How does this routine look?']),
+          ideaPrompt(topic[1], activity, fallback.length),
           {
             topic: topic[1],
             choices: [fallback.length > 1 ? 'More ideas' : 'Another idea'],
@@ -1055,7 +1221,9 @@ function converse(
         : instrument
           ? 'Practice ' + instrument[1].toLowerCase() + ' for 10 minutes'
           : 'Practice a skill for 15 minutes';
-      return offer([title], routine(daily), 'Start tiny. How about this?', {
+      return offer([title], routine(daily), language
+        ? 'Five minutes today. Teach me a word tomorrow?'
+        : instrument ? 'I volunteer to be your first audience.' : 'What would you like to try first?', {
         topic: 'learn',
         choices: ['Another idea'],
       });
@@ -1111,7 +1279,8 @@ function converse(
         needs: 'time',
       });
     if (info.reminder && when.assumed && !half)
-      return say('Morning or evening?', {
+      return say('What time for “' + title + '”?', {
+        timeQuestion: { title, time: goal.time },
         clarification: text,
         needs: 'half',
         choices: ['Morning', 'Evening'],
@@ -1190,7 +1359,16 @@ function converse(
       );
     if (filler.test(words))
       return offerIdea('No pressure. Maybe this?', 'easy');
-    if (listQuestion.test(words)) {
+    const request = withoutGreeting(words);
+    if (lowEnergy.test(request))
+      return say('We can sit here a minute. I’m good at that.');
+    if (encouragement.test(request))
+      return say(pick([
+        'Give it two minutes. You’re allowed to stop after that.',
+        'I’m rooting for you. Even the messy first try counts.',
+        'Pick the easiest part. I’ll be here for the victory lap.',
+      ]));
+    if (listQuestion.test(request)) {
       if (!facts.tasks) return say('Your board has the full list. I can add to it.');
       const open = facts.tasks.filter((task) => !task.completed);
       if (!open.length)
@@ -1200,6 +1378,8 @@ function converse(
             : 'Nothing on the list yet. Tell me a goal, or ask me for an idea.',
         );
       const names = open.slice(0, 4).map((task) => '“' + task.text + '”');
+      if (names.join(', ').length > 95)
+        return say(open.length === 1 ? 'Just one goal left on your board.' : 'You’ve got ' + open.length + ' goals left on your board.');
       return say(
         open.length +
           ' left: ' +
@@ -1207,13 +1387,13 @@ function converse(
           (open.length > 4 ? ' and ' + (open.length - 4) + ' more.' : '.'),
       );
     }
-    if (firstQuestion.test(words)) {
+    if (firstQuestion.test(request)) {
       const open = facts.tasks?.filter((task) => !task.completed) ?? [];
       return open.length
         ? say('Start with “' + open[0].text + '”. The rest can wait its turn.')
         : offerIdea('Your list is clear. How about this one?');
     }
-    if (ideaRequest.test(words))
+    if (ideaRequest.test(request))
       return offerIdea(
         pick(['How about this one?', 'Try this on for size.']),
         last?.proposal ? last.topic : undefined,
@@ -1224,6 +1404,8 @@ function converse(
 
     const info = unwrap(value);
     const split = info.reminder ? null : splitTasks(value);
+    if (split && split.parts.length > 50)
+      return say('Send up to 50 tasks at a time. I haven’t added any yet.', { tooMany: true });
     const mood = moodOf(value);
     if (
       !split &&
@@ -1236,7 +1418,7 @@ function converse(
     ) {
       if (mood === 'tired')
         return offerIdea(
-          pick(['Low-battery day. Got it. Just this?', 'Running on fumes. Let’s keep it tiny.']),
+          pick(['Low battery? We can keep it easy.', 'Let’s go easy on you today.']),
           'easy',
           'Take three slow breaths',
         );
@@ -1253,7 +1435,7 @@ function converse(
           'Say one kind thing to yourself',
         );
       return offerIdea(
-        pick(['Happens to every frog. Want a tiny start?', 'No judgment from the pond. Tiny start?']),
+        pick(['Want to try just the first two minutes?', 'Two minutes, then you get to decide if you’re done.']),
         'focus',
         'Finish one two-minute task',
       );
@@ -1298,7 +1480,7 @@ function converse(
         ? !oneOff &&
             !when.days.length &&
             !when.every &&
-            !(oneOffVerb.test(item.text) && !marked)
+            !(oneOffVerb.test(item.text) && !marked && !/^get (?:in shape|fit)\b/i.test(item.text))
         : item.kind
           ? marked && !oneOff && !when.days.length
           : !when.found && wordCount(item.text) <= 7 && bareWish.test(item.text);
@@ -1307,7 +1489,7 @@ function converse(
 
     if (split) {
       let frame: Wrapped['kind'] = '';
-      const items = split.parts.slice(0, 50).map((part) => {
+      const items = split.parts.map((part) => {
         const item = unwrap(part);
         frame = item.kind || frame;
         return { ...item, kind: frame };
@@ -1339,7 +1521,7 @@ function converse(
             ),
           );
       }
-      const goals = split.parts.slice(0, 50).map((part) => {
+      const goals = split.parts.map((part) => {
         const item = unwrap(part);
         const when = read(item.text);
         const title = when.unsupported ? item.text : when.rest || item.text;
@@ -2114,8 +2296,60 @@ export function respond(
 ): Turn[] {
   const invited = facts.literal ? null : inviteTurn(history, input, date, facts);
   if (invited) return invited;
-  const next = converse(history, input, date, facts);
+  const lead = facts.literal ? undefined : leadTime(input);
+  const last = history[history.length - 1];
+  const recent = last && Date.now() - last.at < 30 * 60 * 1000;
+  const offset = lead?.offset ?? (recent ? last.pendingOffset : undefined);
+  const ask = (reply: string) => [...history, { at: Date.now(), text: input, goals: [], reply, pending: input }];
+  if (lead && !lead.offset) return [...history, {
+    at: Date.now(), text: input, goals: [], offsetChoice: lead.phrase,
+    reply: 'How early should I remind you?',
+    choices: ['5 min', '10 min', '15 min', '30 min', '1 hour'],
+  }];
+  if (recent && last.offsetChoice && !facts.literal) {
+    const choice = /^(5|10|15|30|60|five|ten|fifteen|thirty|sixty)(?:\s*(?:minutes?|mins?|m))?(?: before)?[.!]?$/i.exec(input);
+    const minutes = choice?.[1] ?? (/^(?:1|one|an?)\s*(?:hour|hr|h)$/i.test(input) ? '60' : '');
+    if (minutes) {
+      const complete = last.text.replace(last.offsetChoice, minutes + ' minutes before');
+      if (leadTime(complete)?.offset) {
+        const next = respond(history, complete, date, facts);
+        return [...next.slice(0, -1), { ...next[next.length - 1], text: input }];
+      }
+    }
+  }
+  const body = lead?.body;
+  if (lead && !body && !editTarget(history)) return ask('Which task should I remind you about?');
+  const editing = !!lead && (!body || /^(?:actually|move|make|change|reschedule|בעצם|תעביר)/i.test(body));
+  if (!facts.literal && !editing && !removeReminder.test(input)) {
+    const list = spokenList(input, lead, date, facts);
+    if (list) return [...history, list];
+  }
+  const negative = !facts.literal && removeReminder.test(input);
+  const request = negative
+    ? input.replace(/(?:^|[., ]+)(?:and )?(?:don['’]t|do not|never) (?:remind|notify|ping) me(?: \d+ (?:minutes?|mins?) before(?:hand)?)?[.!]?$/i, '').trim() || 'no reminder'
+    : input;
+  if (negative && request === 'no reminder' && !editTarget(history))
+    return [...history, { at: Date.now(), text: input, goals: [], reply: 'Which task? Tap its card to remove the reminder.' }];
+  const cleaned = facts.literal ? input : taskPhrase(request);
+  const value = lead
+    ? editing ? body || 'remind me' : 'remind me to ' + body
+    : (cleaned === request ? cleaned : cap(cleaned)).replace(/^(actually[, ]+)?let['’]s make (it|that) (\d{1,2})(?: instead)?[.!]?$/i, 'make $2 $3');
+  const next = converse(history, value, date, facts);
   const made = next[next.length - 1];
+  if (value !== input) made.text = input;
+  if (offset && made.clarification) made.pendingOffset = offset;
+  if (lead && made.askingAbout === 'reminder') {
+    made.pendingOffset = offset;
+    made.reply = 'What time does it start?';
+  } else if (lead && editing && !made.updated) {
+    return ask('What time should I use for this task?');
+  }
+  if (lead && made.goals.length > 1) return ask('Which task should have the reminder?');
+  made.goals = made.goals.map((goal) => {
+    const useOffset = offset && goal.time && (lead || (goal.reminder && (made.updated || last?.clarification)));
+    if (negative) return fitTitle({ ...goal, reminder: false });
+    return fitTitle(useOffset ? { ...goal, reminder: offset } : goal);
+  });
   if (
     !facts.friends?.length ||
     next.length !== history.length + 1 ||

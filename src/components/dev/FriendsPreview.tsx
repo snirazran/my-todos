@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SWRConfig } from 'swr';
-import { PondScene, PondBanner, PondAddFriendButton } from '@/components/ui/friends/PondHero';
+import { PondScene, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
 import { FriendRow } from '@/components/ui/friends/FriendRow';
 import { TogetherSection, KeepsakeShelf, PondSectionHeader } from '@/components/ui/friends/PondSocial';
 import { FriendSuggestionsRow } from '@/components/ui/FriendSuggestionsRow';
@@ -11,9 +11,8 @@ import { BuddyPickerSheet, KeepsakeSheet, FocusRoomSheet } from '@/components/ui
 import { GrowPondCard } from '@/components/ui/friends/GrowPondCard';
 import { FriendDetailModal } from '@/components/ui/FriendDetailModal';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
-import { BuddyGoalSheet } from '@/components/ui/buddy/BuddyGoalSheet';
+import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
 import { CATALOG } from '@/lib/skins/catalog';
-import { BuddyUpFlow } from '@/components/ui/BuddyUpFlow';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { KEEPSAKES, partyKeepsake, type Keepsake, type PondData } from '@/lib/friends/social';
 
@@ -54,6 +53,14 @@ export function FriendsPreview() {
   };
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const fallback = {
+    ['/api/buddy/shareable?timezone=' + encodeURIComponent(timezone)]: {
+      habits: [
+        { id: 'walk', text: 'Evening walk', schedule: 'Every day' },
+        { id: 'read', text: 'Read 10 pages', schedule: 'Weekdays' },
+        { id: 'gym', text: 'Go to the gym', schedule: 'Mon · Wed · Fri' },
+      ],
+      today: [{ id: 'milk', text: 'Buy milk', schedule: 'Today' }],
+    },
     ['/api/friends/reactions?tz=' + encodeURIComponent(timezone)]: { reactions: [], unseenCount: 0, sentToday: {}, cheerFlies: 0, cheerPaidLeft: 0 },
     '/api/buddy/state': { byTaskId: {}, bonusFlies: 5 },
     '/api/invite/config': PREVIEW_CONFIG,
@@ -83,16 +90,15 @@ export function FriendsPreview() {
       <div className="fixed inset-0 z-0">
         <PondScene indices={indices} friends={friends} paused={buddyPicker || !!buddy || roomOpen || !!keepsake || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
           <div className="absolute inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom)+14px)] z-30 mx-auto flex w-full max-w-[440px] flex-col items-center gap-3.5 px-4 md:bottom-7">
-            <PondAddFriendButton onPress={() => setInviteOpen(true)} />
+            <PondFriendActions onAdd={() => setInviteOpen(true)} onBuddy={() => setGoalOpen(true)} />
             <PondBanner friends={friends} claimable={claimed || !friends.length || state === 'quiet' ? 0 : 8} claiming={false} gate={state === 'gated' ? { required: 3, done: 1, open: false } : { required: 2, done: 2, open: true }} alertsWaiting={0} alertLabel="" error={null} onClaim={() => setClaimed(true)} onRetry={() => {}} onReview={() => {}} onInvite={() => setInviteOpen(true)} paused={false} />
           </div>
         </PondScene>
       </div>
       <FriendDetailModal entry={detail} allFriends={FRIENDS} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
-      <BuddyGoalSheet open={goalOpen} onClose={() => setGoalOpen(false)} onSubmit={() => {}} giftOptions={GIFTS} submitLabel="Share invite link" />
+      <BuddyStartFlow open={goalOpen || !!buddy} friends={friends} indices={indices} presetFriend={buddy} source="friends_pond" onClose={() => { setGoalOpen(false); setBuddy(null); }} />
       <BuddyPickerSheet open={buddyPicker} friends={FRIENDS} onClose={() => setBuddyPicker(false)} onSelect={(friend) => { setBuddyPicker(false); setBuddy(friend); }} />
-      <BuddyUpFlow open={!!buddy} friend={buddy} onClose={() => setBuddy(null)} />
       <KeepsakeSheet item={keepsake} pinnedId={pinned} onClose={() => setKeepsake(null)} onPin={async (id) => { setPinned(id); return true; }} busy={false} error={null} />
       <FocusRoomSheet open={roomOpen} roomId={selectedRoom} room={data.rooms.find((room) => room.id === selectedRoom)} serverNow={data.serverNow} busy={false} error={null} onClose={() => setRoomOpen(false)} onAction={async (action) => { if (action === 'leave') { setJoined(false); return 'room'; } setJoined(true); setSelectedRoom('room'); return 'room'; }} />
     </main>

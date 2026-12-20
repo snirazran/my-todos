@@ -231,6 +231,7 @@ export function DaySlider({
           {pages.map((day) => (
             <div
               key={day ?? 'today'}
+              data-board-day={day ?? 'today'}
               inert={day !== shown}
               aria-hidden={day !== shown || undefined}
               className={day === shown ? undefined : day === side?.date
@@ -521,6 +522,7 @@ function PeekCardBody({
   const done = !!task.completed;
   return (
     <div
+      data-task-card
       data-drag-lift={lift ? '' : undefined}
       data-tilt={lift ? '' : undefined}
       className={cn(
@@ -570,6 +572,7 @@ function PeekCardBody({
       ) : onToggle ? (
         <button
           type="button"
+          data-arrival-slot
           aria-pressed={done}
           aria-label={done ? `Mark “${task.text}” not done` : `Mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
@@ -596,6 +599,7 @@ function PeekCardBody({
       ) : (
         <span
           aria-hidden
+          data-arrival-slot
           className={cn(
             'pointer-events-none relative flex h-11 w-11 shrink-0 items-center justify-center opacity-55 grayscale md:h-12 md:w-12',
             TASK_FLY_SLOT,
@@ -635,6 +639,7 @@ function PeekTaskCard({
   return (
     <li
       data-peek-row
+      data-task-id={task.id}
       data-open={task.completed ? undefined : 'true'}
       data-source={hole ? 'true' : undefined}
       onPointerDown={onGrab ? (e) => startPeekGrab(e, onGrab) : undefined}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, useReducedMotion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import type { FrogHandle, WardrobeSlot } from '@/components/ui/frog';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -9,46 +9,18 @@ import { markFlyEarn } from '@/lib/flyEarn';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { answerAdventureTalk, refreshAdventure, useAdventure } from '@/hooks/useAdventure';
 import type { AdventureTalk as TalkData } from '@/lib/adventure/adventure';
-import type { StoryChoice } from '@/lib/adventure/story';
-import {
-  holdAutoPopups,
-  releaseAutoPopups,
-  useScreenBusy,
-  whenScreenIsFree,
-} from '@/lib/popupGate';
+import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
+import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
+import { hapticSuccess } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
-import { AdventureDepartPopup } from './AdventureDepartPopup';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
 
-const DEPART_HOLD = 'adventure-depart';
-const DEPART_LINE_DELAY_MS = 700;
 const ARRIVE_DELAY_MS = 1400;
 
-const DEPART_LINES = ['All aboard! See you soon.', 'Choo choo! Saving you a window seat.'];
-
-const RETURN_LINES = [
-  "I'm back! The train had the comfiest seats.",
-  'Home again. I waved at every cloud on the way.',
-];
-
-const STORY_LINES = [
-  "I'm back! I've got a story for you.",
-  'Home again. Wait till you hear this.',
-  "I'm back, and I brought you something.",
-];
-
-type TalkSnapshot = { talk: TalkData; tickets: number; tripDay: string | null };
-
-const pick = (lines: string[]) => lines[Math.floor(Math.random() * lines.length)];
-
-function storyLine(day: string | null) {
-  let sum = 0;
-  for (let i = 0; i < (day?.length ?? 0); i += 1) sum += day!.charCodeAt(i);
-  return STORY_LINES[sum % STORY_LINES.length];
-}
+type TalkSnapshot = { talk: TalkData; tickets: number; tripDay: string | null; startedAt: number | null };
 
 export function useHomeAdventure({
   enabled,
@@ -72,80 +44,116 @@ export function useHomeAdventure({
   const rawName = profile?.frogName?.trim();
   const frogName = rawName && rawName.length <= 14 ? rawName : null;
 
-  const [mode, setMode] = useState<JourneyMode | null>(null);
+  const [transition, setTransition] = useState<{ trip: number; mode: JourneyMode } | null>(null);
   const [carriage, setCarriage] = useState(false);
-  const [journeyShown, setJourneyShown] = useState(false);
-  const [popupOpen, setPopupOpen] = useState(false);
+  const [shownTrip, setShownTrip] = useState<number | null>(null);
+  const reduceMotion = useReducedMotion();
+  const [departure, setDeparture] = useState<number | null>(null);
+  const lastHint = useRef<string | null>(null);
+  const lastDeparture = useRef<number | null>(null);
+  const lastReturn = useRef<number | null>(null);
   const [speechCue, setSpeechCue] = useState<{ text: string; at: number } | null>(null);
   const [talkOpen, setTalkOpen] = useState<TalkSnapshot | null>(null);
   const screenBusy = useScreenBusy();
   const statusRef = useRef(status);
-  statusRef.current = status;
+  React.useLayoutEffect(() => { statusRef.current = status; }, [status]);
 
   const away = enabled && phase === 'away';
   const returning = enabled && phase === 'returning';
-  const awaitingDeparture = away && !!status && !status.startSeen;
+  const startedAt = status?.startedAt ?? null;
+  const energy = status?.energy;
+  const day = status?.day;
+  const episode = findStoryEpisode(status?.talk?.episode ?? status?.episode);
+  const ready = active && !screenBusy;
+  const leaving = away && !status?.startSeen;
+  const journeyShown = startedAt !== null && shownTrip === startedAt;
+  const mode = !away && !returning ? null
+    : transition?.trip === startedAt ? transition.mode
+    : leaving ? null : 'ride';
 
   useEffect(() => {
-    if (away || returning) warmTrainJourney();
-  }, [away, returning]);
+    if (away || returning || (phase === 'charging' && energy === 2)) warmTrainJourney();
+  }, [away, returning, phase, energy]);
+
+  // The server starts the clock. Only the visual handoff waits for the
+  // foreground, and it never claims the screen or holds up another sheet.
+  useEffect(() => {
+    if (!leaving || !ready || startedAt === null) return;
+    return whenScreenIsFree(() => {
+      const current = statusRef.current;
+      if (!current || current.startedAt !== startedAt || (current.endsAt ?? 0) <= Date.now()) return;
+      markStartSeen();
+      if (lastDeparture.current === startedAt) return;
+      lastDeparture.current = startedAt;
+      setDeparture(startedAt);
+      setTransition({ trip: startedAt, mode: reduceMotion ? 'ride' : 'depart' });
+      if (!reduceMotion) frogRef.current?.fireEmote('hop');
+      hapticSuccess();
+      markFlyEarn();
+      void mutate(INVENTORY_SUMMARY_KEY);
+      void mutate(INVENTORY_KEY);
+    }, { initialDelayMs: 0 });
+  }, [leaving, ready, startedAt, reduceMotion, frogRef, markStartSeen]);
 
   useEffect(() => {
-    if (!enabled) {
-      setMode(null);
-      return;
-    }
-    if (away && status?.startSeen && mode === null) setMode('ride');
-    if (!away && !returning && mode !== null && mode !== 'arrive') setMode(null);
-  }, [enabled, away, returning, status?.startSeen, mode]);
+    if (departure === null || !away || departure !== startedAt) return;
+    const sendoff = window.setTimeout(() => {
+      setSpeechCue({
+        text: statusRef.current?.tickets === 0
+          ? "Three tasks! You gave me the courage to explore. I'll bring back a story!"
+          : "You did it! My turn to explore!",
+        at: Date.now(),
+      });
+    }, reduceMotion ? 100 : 1050);
+    const clear = window.setTimeout(() => setDeparture(null), 6000);
+    return () => {
+      window.clearTimeout(sendoff);
+      window.clearTimeout(clear);
+    };
+  }, [departure, away, startedAt, reduceMotion]);
 
   useEffect(() => {
-    if (!awaitingDeparture || popupOpen || !active || screenBusy) return;
-    // Recheck on the next frame. Claiming the screen while waiting can
-    // deadlock with another pending sheet, especially the daily check-in.
-    return whenScreenIsFree(
-      () => {
-        holdAutoPopups(DEPART_HOLD);
-        setPopupOpen(true);
-      },
-      { initialDelayMs: 0 },
-    );
-  }, [awaitingDeparture, popupOpen, active, screenBusy]);
-
-  useEffect(() => {
-    if (!popupOpen) return;
-    if (!awaitingDeparture) setPopupOpen(false);
-    return () => releaseAutoPopups(DEPART_HOLD);
-  }, [popupOpen, awaitingDeparture]);
-
-  useEffect(() => {
-    if (!returning || !active || mode === 'arrive') return;
-    if (mode === null) {
-      setMode('ride');
-      return;
-    }
-    const timer = window.setTimeout(() => setMode('arrive'), ARRIVE_DELAY_MS);
+    if (!ready || !day || status?.talk) return;
+    const boarding = phase === 'charging' && energy === 2;
+    const riding = away && !leaving && !departure && episode;
+    if (!boarding && !riding) return;
+    const key = boarding ? day : String(startedAt);
+    if (lastHint.current === key) return;
+    const line = boarding
+      ? (Number(day.slice(-2)) % 2 ? "One more! I can almost hear the whistle." : "Think I'll get a window seat?")
+      : episode?.hint;
+    if (!line) return;
+    const timer = window.setTimeout(() => {
+      if (document.hidden) return;
+      lastHint.current = key;
+      setSpeechCue({ text: line, at: Date.now() });
+    }, boarding ? 4200 : 18000);
     return () => window.clearTimeout(timer);
-  }, [returning, active, mode]);
-
-  const go = useCallback(() => {
-    setPopupOpen(false);
-    markStartSeen();
-    markFlyEarn();
-    void mutate(INVENTORY_SUMMARY_KEY);
-    void mutate(INVENTORY_KEY);
-    window.setTimeout(() => {
-      setSpeechCue({ text: pick(DEPART_LINES), at: Date.now() });
-    }, DEPART_LINE_DELAY_MS);
-  }, [markStartSeen]);
+  }, [ready, day, phase, energy, away, leaving, departure, episode, startedAt, status?.talk]);
 
   const arrived = useCallback(() => {
-    setMode(null);
-    setCarriage(false);
+    if (!returning || startedAt === null || statusRef.current?.startedAt !== startedAt) return;
     markReturnSeen();
-    frogRef.current?.fireEmote('hop');
-    if (!statusRef.current?.talk) setSpeechCue({ text: pick(RETURN_LINES), at: Date.now() });
-  }, [markReturnSeen, frogRef]);
+    setTransition(null);
+    setDeparture(null);
+    setCarriage(false);
+    if (lastReturn.current === startedAt) return;
+    lastReturn.current = startedAt;
+    if (!reduceMotion) frogRef.current?.fireEmote('hop');
+  }, [returning, startedAt, markReturnSeen, reduceMotion, frogRef]);
+
+  useEffect(() => {
+    if (!returning || !ready || startedAt === null) return;
+    if (reduceMotion || lastReturn.current === startedAt) {
+      const frame = requestAnimationFrame(arrived);
+      return () => cancelAnimationFrame(frame);
+    }
+    // A missing train file must not strand a finished trip.
+    const timer = mode === 'arrive'
+      ? window.setTimeout(arrived, 3500)
+      : window.setTimeout(() => setTransition({ trip: startedAt, mode: 'arrive' }), ARRIVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [returning, ready, mode, reduceMotion, startedAt, arrived]);
 
   const talkWaiting =
     enabled && !!status?.talk && status.returnSeen && phase !== 'away' && mode === null;
@@ -153,21 +161,20 @@ export function useHomeAdventure({
   const openTalk = useCallback(() => {
     const current = statusRef.current;
     if (!current?.talk) return;
-    setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay });
+    setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay, startedAt: current.startedAt });
   }, []);
 
   const answerTalk = useCallback((choice: StoryChoice) => {
-    void answerAdventureTalk(choice.id).catch(() => refreshAdventure());
-  }, []);
+    if (talkOpen) void answerAdventureTalk(choice.id, talkOpen.startedAt).catch(() => refreshAdventure());
+  }, [talkOpen]);
 
   const closeTalk = useCallback(() => setTalkOpen(null), []);
 
-  const who = frogName ?? 'Your frog';
   const talkBubble =
     talkWaiting && !talkOpen ? (
       <TalkBubble
-        text={storyLine(status?.tripDay ?? null)}
-        label={`${who} has something to share. Hear the story`}
+        text={episode?.teaser ?? "Guess what happened!"}
+        label={`Open the conversation with ${frogName ?? 'your frog'}`}
         onOpen={openTalk}
       />
     ) : null;
@@ -175,12 +182,13 @@ export function useHomeAdventure({
   const scene =
     enabled && mode !== null ? (
       <JourneyScene
+        key={startedAt}
         metrics={room}
         mode={mode}
         active={active}
         onCarriageChange={setCarriage}
         onArrived={arrived}
-        onShown={() => setJourneyShown(true)}
+        onShown={() => setShownTrip(startedAt)}
         className="pointer-events-none absolute inset-x-0 top-0 -z-10"
         style={{ height: room.sheetTop + 40 }}
       />
@@ -189,7 +197,9 @@ export function useHomeAdventure({
   const deck = (
     <FrogEnergyDeck
       status={status}
-      phase={awaitingDeparture && mode === null ? 'charging' : phase}
+      phase={phase}
+      frogName={frogName}
+      departing={away && departure !== null && departure === startedAt}
       now={now}
       onTalk={talkWaiting ? openTalk : undefined}
     />
@@ -197,17 +207,6 @@ export function useHomeAdventure({
 
   const popup = (
     <AnimatePresence>
-      {popupOpen && awaitingDeparture && status && (
-        <AdventureDepartPopup
-          key="adventure-depart"
-          frogName={frogName}
-          reward={status.reward}
-          tripLeftMs={Math.max(0, (status.endsAt ?? now) - Date.now())}
-          indices={indices}
-          onEntered={() => setMode('ride')}
-          onGo={go}
-        />
-      )}
       {talkOpen && (
         <AdventureTalk
           key="adventure-talk"
@@ -232,7 +231,7 @@ export function useHomeAdventure({
     popup,
     talkBubble,
     speechCue,
-    carriageVisible: enabled && carriage,
+    carriageVisible: mode !== null && journeyShown && carriage,
     opensOnTrain,
     heroReady,
   };

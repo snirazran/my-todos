@@ -2,9 +2,29 @@
 
 **Decision** — Build the conversation into the actual Today **+** flow. A person who types `Buy milk` and presses Send is finished. Someone who types `I want to read more` gets a small, editable suggestion.
 
-**Status** — Signed-in Today Quick Add now uses the chat sheet in the app source. Options offers chat examples and local history controls. History is device-local per account. The frog interprets messages locally. A list sent in one message saves at once, and the frog asks a question only when a reminder's hour is ambiguous. Chat also saves "every N days/weeks/months" repeats, asks "Which one?" when a change could apply to several goals, shows a live date preview above the input, and closes on a downward drag. The shared spending gate (section D) is in the source and the tag-suggestion and weekly-insight routes go through it; it has not been deployed or checked against the billing account. Chat's AI fallback is in the source but switched off (`NEXT_PUBLIC_CHAT_AI`). Classic Quick Add no longer asks for paid tag suggestions while typing. In chat, "weekend" and "weekdays" follow the device's region (Friday and Saturday in Israel and for Hebrew text). Deleting or completing from chat and cross-device chat history remain future work.
+**Current implementation**
 
-**Release check** — Verify that adding a real, dated task from chat saves once, survives refresh, and can be undone. Keep paid AI off for chat during this step.
+Today opens a compact “Add a goal” input over the list. The frog replies in the room. First-use examples fill an editable draft and stay available under the lightbulb with conversation history. Outside taps dismiss the input without activating the board. After a save the input closes automatically unless the person continues typing or needs to answer. A small Undo button stays on the board for about four seconds. Try the local practice board at `/dev/frog-chat` in development. Reloading resets the practice session.
+
+Short literal titles, explicit simple schedules, direct time corrections, undo and app-specific controls run locally. Conversational requests and dictated tasks use the server interpreter, with local parsing when the service is unavailable. A clear task saves immediately. Edit from the list or chat history, or undo from the confirmation. The editor and the reminder worker support at-start alerts and 5, 10, 15, 30 or 60 minutes of advance notice. Push delivery requires a registered device with notifications enabled and the scheduled reminder worker running.
+
+**Configuration**
+
+- Set `ANTHROPIC_API_KEY` on the server for Claude Haiku 5.5. Set `NEXT_PUBLIC_CHAT_AI=0` before building to turn off chat interpretation.
+- Set `GROQ_API_KEY` (or `GROQ`) on the server to enable Whisper Large V3 Turbo. Without it, supported browsers offer their own dictation. Browser dictation can use the browser provider’s speech service. Use HTTPS or localhost for microphone access. Rebuild the native apps for the Android and iOS permission changes.
+- Tap the microphone to start. Tap the square to review and edit the transcript, the arrow to send immediately, or the cross to cancel. Recordings stop for review at 30 seconds. The transcription route accepts only bounded 16 kHz mono PCM WAV and does not persist audio.
+- `AI_MONTHLY_CAP_USD` defaults to 20 across all metered features. `AI_PAID_DISABLED=1` turns off paid calls. Each account has separate 40-call rolling daily limits for chat and voice. Verify provider billing and existing spend before deployment.
+
+**Traffic limits**
+
+- Each account has a rolling allowance of 12 text interpretations and 6 transcriptions per minute. Each feature also has its own limit of 40 attempts in 24 hours. A reserved attempt counts even when the provider fails. Matching simultaneous interpretations on one server instance share the same call.
+- MongoDB checks the rolling windows and records the attempt in one conditional update per account and feature. A TTL index expires inactive windows. Only timestamps and the feature/account key are needed.
+- Task creation via POST is limited to 100 task documents per minute per account across entry points, including multiple dates. Chat edits and undo share 30 actions per minute. A chat batch holds at most 50 tasks. Replays with a completed request ID reuse the existing result.
+- In development, open `/dev/frog-chat/compare#today` to try the inline Today design and compare the other three concepts. It uses a practice board, local parsing and a sample voice transcript. It does not submit tasks or audio.
+
+**Release check**
+
+Run `scripts/check-chat-replies.ts` with a TypeScript runner that resolves tsconfig paths. Use `/dev/frog-chat` for an isolated preview with local interpretation and simulated task writes. Verify microphone permissions, real transcription, saved tasks, push delivery and undo on signed-in test devices before release. The remaining sections describe the original plan.
 
 ## 1. What the user sees
 
@@ -79,7 +99,7 @@ Each milestone should be independently testable in the real app.
 
 ### D. Introduce optional AI under one shared monthly budget
 
-**Approved ceiling: USD 20 per month across all users combined.** Use a single application allowance across chat and the existing paid routes for [tag suggestions](../src/app/api/tags/suggest/route.ts) and [weekly insights](../src/app/api/insights/weekly/route.ts). This is a proposed enforcement design. No spending cap has been deployed yet.
+**Approved ceiling: USD 20 per month across all users combined.** Use a single application allowance across chat and the existing paid routes for [tag suggestions](../src/app/api/tags/suggest/route.ts) and [weekly insights](../src/app/api/insights/weekly/route.ts). The source includes a shared budget gate. Deployment and provider billing require separate verification.
 
 - [ ] Inventory existing provider usage and current-month spend before enabling the gate. Include already incurred costs. Verify model pricing, billing period, token accounting, retries, and any provider-side controls against the billing account.
 - [ ] Route all paid requests through one server-only budget service. Use integer microdollars, an application-wide month key, and durable storage shared across server instances. Default to UTC calendar months unless the billing account requires another boundary.
@@ -106,4 +126,4 @@ Before expanding a cohort, test iOS, Android, desktop, slow connections, interru
 
 ## 5. Later work
 
-Voice messages, proactive check-ins, long-term coaching, full-day planning, and behavioral recommendations can wait until the core flow is reliable. A person who only uses chat to add tasks should never need to learn those features.
+Proactive check-ins, long-term coaching, full-day planning, and behavioral recommendations can wait until the core flow is reliable. A person who only uses chat to add tasks should never need to learn those features.

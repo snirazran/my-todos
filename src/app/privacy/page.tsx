@@ -23,6 +23,8 @@ const sections: LegalSection[] = [
     body: [
       'Account information may include your name, email address, phone number if provided, authentication identifiers, frog name, birthday or age range if provided, onboarding responses, profile preferences, and account status.',
       'Product content may include tasks, task notes, checklists, tags, reminders, repeat settings, completion history, focus timer activity, quest progress, rewards, wardrobe inventory, cosmetics, friend codes, friend requests, buddy tasks, and invite activity.',
+      'When you send a message to your frog, Frogress may provide Anthropic with the message, local date and time, and relevant recent context such as the last task title and schedule, clarification, or suggestions. The app keeps recent chat history on your device. Clearing that history leaves saved tasks on your account.',
+      'If you choose voice input, Frogress uses the microphone to record up to 30 seconds. Frogress sends the audio to Groq for transcription or uses browser dictation, which may process speech through your device or browser provider. Frogress does not save audio files. You can review the transcript before sending it or send the voice message directly.',
       'Support information may include messages you send to us and technical details that your email app includes when you contact support.',
     ],
   },

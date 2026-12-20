@@ -66,7 +66,7 @@ export const PLUS_PRICING = {
 } as const;
 
 export const LEGAL_LAST_UPDATED = {
-  privacy: 'August 2, 2026',
+  privacy: 'December 20, 2026',
   terms: 'November 12, 2026',
   refund: 'July 26, 2026',
   support: 'August 30, 2026',

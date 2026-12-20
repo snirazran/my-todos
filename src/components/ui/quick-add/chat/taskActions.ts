@@ -1,10 +1,15 @@
+import { reminderKey } from '@/lib/chatReminder';
 import { randomUUID } from '@/lib/uuid';
 import type { QuickAddSubmit, SavedTag } from '../types';
 import { matchSuggestionBuckets, nameMatchesBucket } from '../utils';
 import type { FrogAnswer, Goal, Turn } from './conversation';
 import type { WardrobeSlot } from '@/components/ui/frog';
 
+import type { BoardChat } from './useBoardChat';
+
 export type ChatContext = {
+  board?: BoardChat;
+  practice?: boolean;
   accountId: string;
   tags: SavedTag[];
   indices?: Partial<Record<WardrobeSlot, number>>;
@@ -45,9 +50,12 @@ function payload(goal: Goal): QuickAddSubmit {
     tags: goal.tagId ? [goal.tagId] : [],
     sectionId: goal.sectionId,
     startTime: goal.time || undefined,
-    reminder: goal.reminder && goal.time ? 'at_time' : undefined,
+    reminder: goal.time ? reminderKey(goal.reminder) : undefined,
+    notes: goal.notes,
   };
 }
+
+export class ChatRateLimit extends Error {}
 
 async function request(method: string, body: Record<string, unknown>) {
   const response = await fetch('/api/tasks?view=board', {
@@ -59,6 +67,7 @@ async function request(method: string, body: Record<string, unknown>) {
     }),
   });
   const data = await response.json();
+  if (response.status === 429) throw new ChatRateLimit(data.error);
   if (!response.ok || !data.ok)
     throw new Error(data.error || 'Task request failed');
   return data;
@@ -85,17 +94,24 @@ export function createAction(turn: Turn, accountId: string) {
   };
 }
 
-export const frogThinks = process.env.NEXT_PUBLIC_CHAT_AI === '1';
+export const frogThinks = process.env.NEXT_PUBLIC_CHAT_AI !== '0';
 
 export async function askFrog(body: {
   text: string;
+  dictated?: boolean;
   today: string;
   weekday: string;
   lastReply?: string;
-  lastGoal?: string;
+  localTime: string;
+  selectedDate?: string;
+  weekend: number[];
+  pending?: string;
+  lastGoal?: Pick<Goal, 'title' | 'date' | 'time' | 'days' | 'reminder'>;
+  multiple?: boolean;
   more?: boolean;
   offered?: string[];
-}): Promise<FrogAnswer | null> {
+}, retryAfter: { current: number }): Promise<FrogAnswer | null> {
+  if (Date.now() < retryAfter.current) return null;
   const control = new AbortController();
   const timer = setTimeout(() => control.abort(), 14000);
   try {
@@ -106,6 +122,8 @@ export async function askFrog(body: {
       signal: control.signal,
     });
     const data = await response.json();
+    if (response.status === 429 || ['off', 'unavailable', 'limit', 'ledger'].includes(data?.reason))
+      retryAfter.current = Date.now() + 60_000;
     return response.ok && data?.ok ? (data as FrogAnswer) : null;
   } catch {
     return null;

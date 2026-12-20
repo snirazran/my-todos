@@ -96,6 +96,7 @@ export default function RichNotesEditor({
       <div
         ref={ref}
         contentEditable
+        dir="auto"
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
@@ -212,6 +213,7 @@ export function NotesView({
         role="button"
         tabIndex={0}
         aria-label="Edit notes"
+        dir="auto"
         onClick={(e) => {
           const link = (e.target as HTMLElement).closest('a');
           if (link) {

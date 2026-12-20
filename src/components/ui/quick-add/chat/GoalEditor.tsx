@@ -1,5 +1,6 @@
 'use client';
 
+import { reminderKey, reminderKeys, reminderLabels } from '@/lib/chatReminder';
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -157,11 +158,12 @@ function TimePane({
   remove,
 }: {
   goal: Goal;
-  save: (time: string, reminder: boolean) => void;
+  save: (time: string, reminder: Goal['reminder']) => void;
   remove: () => void;
 }) {
   const [draft, setDraft] = useState(() => timeDraftFrom(goal.time));
   const [remind, setRemind] = useState(goal.time ? !!goal.reminder : true);
+  const [offset, setOffset] = useState(reminderKey(goal.reminder) ?? 'at_time');
   const time = pad(draft.hour) + ':' + pad(draft.minute);
   const Icon = remind ? Bell : Clock3;
   return (
@@ -197,14 +199,31 @@ function TimePane({
           />
         </span>
       </button>
+      {remind && (
+        <label className="mb-4 flex items-center justify-between gap-2 px-2 text-sm font-bold">
+          Alert
+          <select
+            className="rounded-xl bg-muted px-3 py-2 text-foreground"
+            value={offset}
+            onChange={(e) => {
+              const value = reminderKeys.find((key) => key === e.target.value);
+              if (value) setOffset(value);
+            }}
+          >
+            {reminderKeys.map((key) => (
+              <option key={key} value={key}>{reminderLabels[key]}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <button
         type="button"
-        onClick={() => save(time, remind)}
+        onClick={() => save(time, remind && offset)}
         className={PRIMARY_BUTTON}
       >
         <Icon className="h-[18px] w-[18px]" strokeWidth={3} />
         <span>
-          {remind ? 'Remind me at ' : 'Set time to '}
+          {remind && offset === 'at_time' ? 'Remind me at ' : 'Set time to '}
           <span className="tabular-nums">{time}</span>
         </span>
       </button>
@@ -317,7 +336,7 @@ export function GoalEditor({
           next.title !== goal.title ||
           next.date !== goal.date ||
           next.time !== goal.time ||
-          !!next.reminder !== !!goal.reminder ||
+          reminderKey(next.reminder) !== reminderKey(goal.reminder) ||
           next.tagId !== goal.tagId ||
           next.every?.freq !== goal.every?.freq ||
           next.every?.interval !== goal.every?.interval ||
@@ -358,6 +377,11 @@ export function GoalEditor({
                 className="min-w-0 flex-1 bg-transparent py-3 text-[17px] font-bold text-foreground caret-primary outline-none placeholder:font-semibold placeholder:text-muted-foreground/70"
               />
             </label>
+            {draft.notes && (
+              <p className="mb-3 whitespace-pre-wrap break-words px-2 text-sm text-muted-foreground" dir="auto">
+                {draft.notes}
+              </p>
+            )}
             <div className="mb-4 overflow-hidden rounded-2xl bg-muted/50">
               <WhenRow
                 tint="sky"
@@ -392,6 +416,9 @@ export function GoalEditor({
                         <Bell className="h-3.5 w-3.5" strokeWidth={3} />
                       )}
                       {draft.time}
+                      {draft.reminder && reminderKey(draft.reminder) !== 'at_time' && (
+                        <> · {reminderLabels[reminderKey(draft.reminder)!]}</>
+                      )}
                     </span>
                   ) : (
                     'None'

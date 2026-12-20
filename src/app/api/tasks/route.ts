@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
+import { allowChatEdit, allowTaskCreation, tooManyTasks } from '@/lib/chatLimits';
+import { reminderKeys } from '@/lib/chatReminder';
 import { ChatWrite } from '@/lib/models/ChatWrite';
 import { editChatTask } from '@/lib/chatTaskEdit';
 import { requireUserId } from '@/lib/auth';
@@ -989,8 +991,10 @@ export async function POST(req: NextRequest) {
   if (!uid) return unauth();
   await connectMongo();
   const body = await req.json();
-  const tz = body.timezone || 'UTC';
+  const tz = body?.timezone || 'UTC';
 
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   if (Object.prototype.hasOwnProperty.call(body, 'tasks')) {
     if (!Array.isArray(body.tasks) || body.tasks.length === 0) {
       return NextResponse.json(
@@ -1011,6 +1015,14 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
+      if (body.chatRequestId !== undefined && (
+        !Array.isArray(item.dates) || item.dates.length !== 1 ||
+        !Array.isArray(item.days) || item.days.length ||
+        (item.notes !== undefined && (typeof item.notes !== 'string' || item.notes.length > 3000)) ||
+        (item.startTime !== undefined && (typeof item.startTime !== 'string' ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.startTime))) ||
+        (item.reminder !== undefined && (!item.startTime || !reminderKeys.includes(item.reminder)))
+      )) return NextResponse.json({ error: 'Invalid chat schedule' }, { status: 400 });
       const taskText = typeof item.text === 'string' ? item.text.trim() : '';
       if (!taskText) {
         return NextResponse.json(
@@ -1048,6 +1060,10 @@ export async function POST(req: NextRequest) {
     const ids: string[] = [];
     const tasks: any[] = [];
     try {
+      if (!(await allowTaskCreation(uid, body.tasks))) {
+        if (operationKey) await ChatWrite.deleteOne({ _id: operationKey });
+        return tooManyTasks();
+      }
       for (const item of body.tasks) {
         const result = await createTasksForUser(uid, item, tz, {
           creationBatchId,
@@ -1094,6 +1110,8 @@ export async function POST(req: NextRequest) {
       tasks,
     });
   }
+
+  if (!(await allowTaskCreation(uid, [body]))) return tooManyTasks();
 
   // Duplicate an existing task onto a target date (used for completed tasks).
   if (body.duplicateFrom && body.date) {
@@ -2116,6 +2134,7 @@ export async function PUT(req: NextRequest) {
   const tz = body.timezone || 'UTC';
   if (body?.bulk) return handleBulkPut(uid, body.bulk as BulkBody, tz);
   if (body.chatEdit) {
+    if (!(await allowChatEdit(uid))) return tooManyTasks();
     const result = await editChatTask(uid,body.chatEdit);
     if (result.ok) {
       void syncGamification(uid,tz);
@@ -2787,6 +2806,7 @@ export async function DELETE(req: NextRequest) {
   const tz = body.timezone || 'UTC';
 
   if (typeof body.creationBatchId === 'string') {
+    if (!(await allowChatEdit(uid))) return tooManyTasks();
     const creationBatchId = body.creationBatchId.trim();
     if (!/^[0-9a-f-]{36}$/i.test(creationBatchId)) {
       return NextResponse.json({ error: 'Invalid batch id' }, { status: 400 });

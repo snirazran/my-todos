@@ -18,7 +18,6 @@ import {
   SkipForward,
   Tag,
   Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import { Icon as AppIcon } from '@/components/ui/Icon';
@@ -33,7 +32,9 @@ import {
   formatEndDateLabel,
 } from '@/components/ui/quick-add/utils';
 import { parseYmd, todayYmd } from '@/components/board/helpers';
-import { useBuddyState } from '@/hooks/useBuddyState';
+import { useBuddyState, type BuddyTaskState } from '@/hooks/useBuddyState';
+import { GoalArt } from '@/components/ui/buddy/GoalArt';
+import { REMINDER_OFFSET_OPTIONS } from '@/components/ui/quick-add/constants';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { BuddyTaskInvite } from '@/components/ui/buddy/BuddyTaskInvite';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
@@ -250,7 +251,6 @@ export default function TaskDetailSheet({
   const buddy = displayTask ? buddyByTaskId[displayTask.id] : undefined;
   const [showBuddyInvite, setShowBuddyInvite] = useState(false);
   nestedOpenRef.current = showRepeat || showBuddyInvite;
-  const [cancelling, setCancelling] = useState(false);
   const { data: leapView } = useLeapView(open);
   const router = useRouter();
 
@@ -360,8 +360,7 @@ export default function TaskDetailSheet({
     (isRepeating && streak > 0) ||
     (minimal &&
       (!!buddy || isRepeating || !!displayTask.startTime || taskTags.length > 0));
-  const buddyFirstName =
-    buddy?.partnerName?.trim().split(/\s+/)[0] || 'your buddy';
+  const reminderOffset = REMINDER_OFFSET_OPTIONS.find(option => option.value === displayTask.reminder);
   const buddyDoneToday =
     !!buddy &&
     buddy.status === 'active' &&
@@ -398,14 +397,17 @@ export default function TaskDetailSheet({
               ref={bindScroll}
               className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-3 pt-1 [scrollbar-width:thin] narrow:px-4 sm:pt-5"
             >
-              <div className="flex items-start">
-                <div className="min-w-0 flex-1 pr-1 text-[21px] font-bold leading-7 tracking-tight [overflow-wrap:anywhere] narrow:text-[19px] narrow:leading-6">
+              <div className="-mr-1.5 flex items-start">
+                <div dir="auto" className="flex min-w-0 flex-1 items-start gap-2.5 pr-0.5 text-[clamp(18px,4.6vw,20px)] font-bold leading-[1.3] tracking-tight text-[#1e3928] [overflow-wrap:anywhere] dark:text-foreground">
+                  {title.length <= 48 && (
+                    <span className="shrink-0 narrow:hidden"><GoalArt text={title} /></span>
+                  )}
                   {!minimal && onEdit ? (
                     <button
                       type="button"
                       aria-label={`Edit task name, ${displayTask.text}`}
                       onClick={onEdit}
-                      className="group block min-h-11 w-full rounded-lg py-2 text-balance text-left focus-visible:ring-2 focus-visible:ring-primary narrow:py-2.5"
+                      className="group min-h-11 min-w-0 flex-1 rounded-lg py-2 text-balance text-start focus-visible:ring-2 focus-visible:ring-primary narrow:py-2.5"
                     >
                       {title.slice(0, lastWord)}
                       <span className="inline-flex max-w-full items-center gap-1.5 align-bottom">
@@ -414,7 +416,7 @@ export default function TaskDetailSheet({
                       </span>
                     </button>
                   ) : (
-                    <h2 className="py-2 text-balance narrow:py-2.5">{title}</h2>
+                    <h2 className="min-w-0 py-2 text-balance narrow:py-2.5">{title}</h2>
                   )}
                 </div>
                 {onDelete && (
@@ -468,7 +470,7 @@ export default function TaskDetailSheet({
                     {minimal && buddy && (
                       <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1.5 rounded-full bg-[#447d3f]/10 pl-1 pr-2.5 text-[#3d7a38] dark:text-emerald-400">
                         <BuddyFrogFace indices={buddy.partnerIndices} size={20} />
-                        With {buddy.partnerName}
+                        {buddy.status === 'pending' ? (buddy.invitedByMe ? 'Waiting for' : 'Invite from') : 'With'} <bdi>{buddy.partnerName}</bdi>
                       </span>
                     )}
                     {minimal && isRepeating && (
@@ -576,7 +578,7 @@ export default function TaskDetailSheet({
                           {!stepsShown && (
                             <button
                               type="button"
-                              className={DETAIL_ACTION_CLASS}
+                              className={DETAIL_ACTION_CLASS + ' bg-teal-500/10 text-teal-900 dark:text-teal-100'}
                               onClick={() => setAddingSteps(true)}
                             >
                               <ListChecks className="size-5 shrink-0 text-teal-700 dark:text-teal-300" strokeWidth={2.5} />
@@ -586,7 +588,7 @@ export default function TaskDetailSheet({
                           {!notesShown && (
                             <button
                               type="button"
-                              className={DETAIL_ACTION_CLASS}
+                              className={DETAIL_ACTION_CLASS + ' bg-sky-500/10 text-sky-900 dark:text-sky-100'}
                               onClick={() => setEditingNotes(true)}
                             >
                               <FileText className="size-[18px] shrink-0 text-sky-700 dark:text-sky-300" strokeWidth={2.5} />
@@ -603,7 +605,7 @@ export default function TaskDetailSheet({
                                   requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ block: 'nearest' }));
                                 }
                               }}
-                              className={DETAIL_ACTION_CLASS + ' px-2 py-1'}
+                              className={DETAIL_ACTION_CLASS + ' bg-muted px-2 py-1'}
                             >
                               <SlidersHorizontal className="size-4 shrink-0 text-foreground/60" />
                               <span className="min-w-0 text-left">
@@ -620,12 +622,12 @@ export default function TaskDetailSheet({
                     </div>
 
                     {settingsVisible && (
-                      <div ref={detailsRef} className="mt-3 divide-y divide-border/60 short:mt-2">
+                      <div ref={detailsRef} className="mt-3 short:mt-2">
                         {onSetRepeat && (
                           <PropertyRow
                             dataHint="repeat-button"
                             label="Repeat"
-                            icon={<Repeat className="h-4 w-4" strokeWidth={2.5} />}
+                            icon={<AppIcon name="repeat" className="size-6" />}
                             placeholder={!isRepeating}
                             onClick={() => setShowRepeat(true)}
                           >
@@ -635,16 +637,19 @@ export default function TaskDetailSheet({
                         {onSchedule && (
                           <PropertyRow
                             label="Reminder"
-                            icon={<Bell className="h-4 w-4" strokeWidth={2.5} />}
+                            icon={<Bell className="size-5 fill-amber-300 text-amber-700 dark:text-amber-400" />}
                             placeholder={!displayTask.startTime}
                             onClick={onSchedule}
                           >
                             {displayTask.startTime ? (
-                              <span className="min-w-0 truncate tabular-nums">
+                              <span className="min-w-0 tabular-nums">
                                 {displayTask.endTime &&
                                 displayTask.endTime !== displayTask.startTime
                                   ? `${displayTask.startTime}–${displayTask.endTime}`
                                   : displayTask.startTime}
+                                {reminderOffset && reminderOffset.minutes !== 0 && (
+                                  <span className="block text-xs font-medium text-muted-foreground">{reminderOffset.label} {reminderOffset.minutes < 0 ? 'after' : 'before'}</span>
+                                )}
                               </span>
                             ) : (
                               'Set time'
@@ -656,7 +661,7 @@ export default function TaskDetailSheet({
                             dataHint="task-tags-button"
                             dataTagIds={taskTags.join(',') || undefined}
                             label="Tags"
-                            icon={<Tag className="h-4 w-4" strokeWidth={2.5} />}
+                            icon={<Tag className="size-5 fill-violet-200 text-violet-700 dark:fill-violet-900 dark:text-violet-300" />}
                             placeholder={shownTags.length === 0}
                             onClick={onAddTags}
                           >
@@ -678,59 +683,15 @@ export default function TaskDetailSheet({
                           </PropertyRow>
                         )}
                         {canShareWithBuddy && (
-                          <PropertyRow
-                            label="Goal buddy"
-                            icon={
-                              buddy ? (
-                                <BuddyFrogFace
-                                  indices={buddy.partnerIndices}
-                                  size={28}
-                                />
-                              ) : (
-                                <Users className="h-4 w-4" strokeWidth={2.5} />
-                              )
-                            }
-                            bareIcon={!!buddy}
-                            placeholder={!buddy}
-                            onClick={
-                              buddy ? undefined : () => setShowBuddyInvite(true)
-                            }
-                          >
-                            {buddy
-                              ? buddy.status === 'pending'
-                                ? `Waiting for ${buddyFirstName}`
-                                : buddyDoneToday
-                                  ? `${buddyFirstName} · done`
-                                  : `With ${buddyFirstName}`
-                              : 'Invite'}
-                          </PropertyRow>
+                          <TaskBuddyRow
+                            key={buddy?.bondId ?? displayTask.id}
+                            buddy={buddy}
+                            done={buddyDoneToday}
+                            onInvite={() => setShowBuddyInvite(true)}
+                          />
                         )}
                       </div>
                     )}
-
-                    {!keyboardActive &&
-                      buddy?.status === 'pending' &&
-                      buddy.invitedByMe && (
-                        <button
-                          type="button"
-                          disabled={cancelling}
-                          onClick={async () => {
-                            if (cancelling) return;
-                            setCancelling(true);
-                            try {
-                              await fetch(`/api/buddy/${buddy.bondId}/cancel`, {
-                                method: 'POST',
-                              });
-                              mutateFriendsCaches();
-                            } finally {
-                              setCancelling(false);
-                            }
-                          }}
-                          className="mx-auto mt-1.5 block rounded-full px-3 py-1.5 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
-                        >
-                          Cancel invite to {buddy.partnerName}
-                        </button>
-                      )}
                   </>
                 )}
               </div>
@@ -859,6 +820,7 @@ export default function TaskDetailSheet({
           open={showBuddyInvite}
           taskId={displayTask.id}
           taskText={displayTask.text}
+          schedule={isRepeating ? repeatLabel : 'Just once'}
           onClose={() => setShowBuddyInvite(false)}
         />
       )}
@@ -911,7 +873,7 @@ function SectionCard({
 }
 
 const DETAIL_ACTION_CLASS =
-  'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-muted/80 text-sm font-semibold transition-colors hover:bg-foreground/10 active:bg-foreground/15 narrow:gap-1.5 narrow:text-[13px]';
+  'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-semibold transition-colors hover:bg-foreground/10 active:bg-foreground/15 narrow:gap-1.5 narrow:text-[13px]';
 
 const SIDE_ACTION_CLASS =
   'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 text-[15px] font-semibold leading-none text-foreground transition-colors hover:bg-foreground/5 active:bg-foreground/10 short:min-h-11 short:text-sm';
@@ -921,6 +883,76 @@ const PROPERTY_TINT = {
   teal: 'bg-teal-500/15 text-teal-700 dark:text-teal-400',
 } as const;
 
+function TaskBuddyRow({ buddy, done, onInvite }: {
+  buddy?: BuddyTaskState;
+  done: boolean;
+  onInvite: () => void;
+}) {
+  const [cancel, setCancel] = useState<'idle' | 'confirm' | 'busy' | 'error'>('idle');
+  const surface = 'mt-2 rounded-2xl bg-[#edf5e9] px-3 text-[#25462c] dark:bg-emerald-400/10 dark:text-emerald-100';
+  if (!buddy) return (
+    <button type="button" onClick={onInvite}
+      className={surface + ' flex min-h-14 w-full items-center gap-2.5 text-sm font-bold transition-colors hover:bg-[#e2efd9] active:bg-[#d9eacd] dark:hover:bg-emerald-400/20'}>
+      <AppIcon name="inviteFriends" className="size-8" />
+      Goal buddy
+      <span className="ml-auto flex items-center gap-1 text-[#387332] dark:text-emerald-300">
+        Invite <ChevronRight aria-hidden className="size-4" strokeWidth={2.5} />
+      </span>
+    </button>
+  );
+  const pending = buddy.status === 'pending';
+  const name = buddy.partnerName.trim().split(/\s+/)[0] || 'your buddy';
+  const status = pending
+    ? buddy.invitedByMe ? 'Waiting for ' : 'Invite from '
+    : 'With ';
+  const cancelInvite = async () => {
+    if (cancel === 'busy') return;
+    setCancel('busy');
+    try {
+      const response = await fetch(`/api/buddy/${buddy.bondId}/cancel`, { method: 'POST' });
+      if (!response.ok) throw new Error();
+      mutateFriendsCaches();
+    } catch {
+      setCancel('error');
+    }
+  };
+  return (
+    <div className={surface + ' py-2'}>
+      <div className="flex min-h-11 items-center gap-2.5">
+        <BuddyFrogFace indices={buddy.partnerIndices} size={38} zoom={1.9} centerY={0.54}
+          className="shrink-0 bg-white/80 dark:bg-emerald-950" />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-bold">Goal buddy</div>
+          <div className="truncate text-[13px] font-medium" title={buddy.partnerName}>
+            {status}<bdi>{name}</bdi>
+          </div>
+        </div>
+        {done && <CheckCircle2 aria-label="Buddy completed this goal" className="size-6 shrink-0 text-primary" />}
+        {pending && buddy.invitedByMe && cancel === 'idle' && (
+          <button type="button" onClick={() => setCancel('confirm')}
+            aria-label={`Cancel invite to ${buddy.partnerName}`}
+            className="group -mr-1 flex min-h-11 shrink-0 items-center text-xs font-semibold">
+            <span className="rounded-full bg-popover px-3 py-2 text-foreground/80 group-hover:text-rose-600">Cancel invite</span>
+          </button>
+        )}
+      </div>
+      {pending && buddy.invitedByMe && cancel !== 'idle' && (
+        <div className="mt-2 border-t border-current/10 pt-2">
+          {cancel === 'error' && <p role="alert" className="mb-1 text-sm">Couldn’t cancel the invite. Try again.</p>}
+          <div className="flex gap-2 text-[13px] font-bold">
+            <button type="button" disabled={cancel === 'busy'} onClick={() => setCancel('idle')}
+              className="min-h-11 flex-1 rounded-xl bg-popover text-foreground">Keep invite</button>
+            <button type="button" disabled={cancel === 'busy'} onClick={cancelInvite}
+              className="min-h-11 flex-1 rounded-xl bg-rose-600 text-white disabled:opacity-70">
+              {cancel === 'busy' ? 'Cancelling…' : 'Cancel invite'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PropertyRow({
   label,
   icon,
@@ -928,7 +960,6 @@ function PropertyRow({
   dataHint,
   dataTagIds,
   placeholder = false,
-  bareIcon = false,
   children,
 }: {
   label: string;
@@ -937,7 +968,6 @@ function PropertyRow({
   dataHint?: string;
   dataTagIds?: string;
   placeholder?: boolean;
-  bareIcon?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -947,12 +977,12 @@ function PropertyRow({
       data-tag-ids={dataTagIds}
       onClick={onClick}
       disabled={!onClick}
-      className="flex min-h-12 w-full items-center gap-2.5 py-2 text-left text-sm transition-colors disabled:cursor-default enabled:hover:bg-muted/60 enabled:active:bg-muted narrow:gap-2 narrow:text-[13px] short:min-h-11"
+      className="flex min-h-12 w-full items-center gap-2.5 border-t border-border/60 py-2 text-left text-sm transition-colors first:border-0 disabled:cursor-default enabled:hover:bg-muted/60 enabled:active:bg-muted narrow:gap-2 narrow:text-[13px] short:min-h-11"
     >
-      <span className={`grid w-6 shrink-0 place-items-center text-foreground/60 ${bareIcon ? '' : '[&>svg]:size-[19px]'}`}>
+      <span className="grid w-6 shrink-0 place-items-center">
         {icon}
       </span>
-      <span className="shrink-0 font-medium">{label}</span>
+      <span className="shrink-0 font-semibold">{label}</span>
       <span className={`ml-auto flex min-w-0 items-center text-right tabular-nums ${placeholder ? 'font-medium text-foreground/60' : 'font-semibold text-foreground'}`}>
         {typeof children === 'string' ? <span className="break-words">{children}</span> : children}
       </span>

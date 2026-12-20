@@ -22,6 +22,7 @@ export function useChatSheet(
   full: boolean,
   setFull: (full: boolean) => void,
   dismiss: () => void,
+  inline = false,
 ) {
   const dialog = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -30,15 +31,17 @@ export function useChatSheet(
   const from = useRef<number | null>(null);
   const closing = useRef(false);
   const pull = useRef<(down: boolean) => void>(() => {});
-  pull.current = (down) => {
-    if (!down) return;
-    if (full) resize();
-    else close();
-  };
+  useLayoutEffect(() => {
+    pull.current = (down) => {
+      if (!down) return;
+      if (full) resize();
+      else close();
+    };
+  });
 
   useLayoutEffect(() => {
     const el = sheet.current;
-    if (!open || !el) return;
+    if (!open || inline || !el) return;
     let startX = 0;
     let startY = 0;
     let time = 0;
@@ -112,21 +115,24 @@ export function useChatSheet(
       el.removeEventListener('touchcancel', end);
       el.style.transform = '';
     };
-  }, [open]);
+  }, [open, inline]);
 
   useLayoutEffect(() => {
     const modal = dialog.current;
     if (!open || !modal) return;
     const trigger = document.activeElement;
     closing.current = false;
+    delete modal.dataset.closing;
     // Let the browser focus the composer once, instead of first scrolling
     // the drag handle into view and then activating the software keyboard.
     modal.querySelector('textarea')?.setAttribute('autofocus', '');
+    // The transparent part of the board is still modal. Keep background
+    // controls inert until the closing animation has finished.
     modal.showModal();
     if (!trigger?.matches(':focus-visible')) {
       animate(
         sheet.current,
-        [{ transform: 'translateY(22px)' }, { transform: 'translateY(0)' }],
+        [{ transform: inline ? 'translateY(8px) scale(.97)' : 'translateY(22px)' }, { transform: 'translateY(0)' }],
         190,
       );
       animate(modal, [{ opacity: 0 }, { opacity: 1 }], 145);
@@ -141,7 +147,7 @@ export function useChatSheet(
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, inline]);
   useLayoutEffect(() => {
     if (from.current === null || !sheet.current) return;
     const dy = from.current - sheet.current.getBoundingClientRect().top;
@@ -181,7 +187,7 @@ export function useChatSheet(
     panel.animate(
       [
         { transform: 'translateY(' + y + 'px)' },
-        { transform: 'translateY(' + (y + 30) + 'px)' },
+        { transform: 'translateY(' + (y + (inline ? 8 : 30)) + 'px)' },
       ],
       { duration, easing, fill: 'forwards' },
     );

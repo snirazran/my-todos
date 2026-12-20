@@ -5,7 +5,6 @@ export const ADVENTURE_ENERGY_MAX = 3;
 export const ADVENTURE_TRIP_MS = 4 * 60 * 60 * 1000;
 export const ADVENTURE_TASK_BOOST_MS = 30 * 60 * 1000;
 export const ADVENTURE_REWARD_FLIES = 3;
-export const ADVENTURE_TASK_TEXT_MAX = 32;
 
 export type AdventureJourney = 'train';
 
@@ -58,6 +57,7 @@ export type AdventureStatus = {
   startSeen: boolean;
   returnSeen: boolean;
   talk: AdventureTalk | null;
+  episode?: string;
   tickets: number;
 };
 
@@ -142,6 +142,7 @@ export function buildAdventureStatus(args: {
   timezone: string;
   now: number;
   talk?: AdventureTalk | null;
+  episode?: string;
   tickets?: number;
 }): AdventureStatus {
   const { record, charge, flyDaily, today, now } = args;
@@ -174,6 +175,7 @@ export function buildAdventureStatus(args: {
     startSeen: record ? !!record.startSeen : true,
     returnSeen: record ? !!record.returnSeen : true,
     talk: args.talk ?? null,
+    episode: args.episode,
     tickets: args.tickets ?? 0,
   };
 }

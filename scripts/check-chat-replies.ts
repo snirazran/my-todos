@@ -1,4 +1,10 @@
+import assert from 'node:assert/strict';
+import { encodeWave, sampleRate, waveDuration } from '../src/lib/voiceWave';
+import { reminderKey, taskReminderMinutes } from '../src/lib/chatReminder';
+import { boardReply, firstTaskDate } from '../src/components/ui/quick-add/chat/useBoardChat';
+import { needsModel } from '../src/components/ui/quick-add/chat/natural';
 import {
+  adopt,
   respond,
   wantsUndo,
   type ChatFriend,
@@ -541,6 +547,232 @@ const friendCases: [string[], string, ChatFriend[]][] = [
   [['דייט עם יוסי', 'תשתף עם dana'], 'SAY ask(Dana)', pals],
   [['Date with joshi', 'invite him'], 'SAY', undefined as unknown as ChatFriend[]],
 ];
+
+function checkNaturalChat() {
+  const facts = { now, weekend: [0, 6] };
+  const local = (text: string, history: Turn[] = []) => respond(history, text, undefined, facts);
+  for (const clause of [
+    'ב-5:00 ואז ב-2:00 מחר', 'בחמש ואז בשתיים מחר', 'בחמש ואז מחר בשתיים',
+    'ב־5:00, ואז ב־2:00 מחר,',
+  ]) {
+    const input = 'אני רוצה ללכת לבקר חברים ' + clause + ' אני רוצה לבנות סוכה';
+    const list = local(input);
+    assert.ok(needsModel(input, [], list, true));
+    assert.deepEqual(list[0].goals.map(g => [g.title, g.date, g.time]), [
+      ['ללכת לבקר חברים', '2026-12-16', '17:00'],
+      ['לבנות סוכה', '2026-12-17', '14:00'],
+    ]);
+    assert.deepEqual(list[0].ambiguousHours, [0, 1]);
+  }
+  const noisy = local('i want to go place i want to go play tennis today i wanna go jump around at around to');
+  assert.ok(noisy[0].proposal && noisy[0].unsure);
+  assert.deepEqual(noisy[0].goals.map(g => [g.title, g.time]), [
+    ['go place', ''], ['go play tennis', ''], ['go jump around', ''],
+  ]);
+  assert.match(noisy[0].goals[2].notes ?? '', /at around to/);
+  assert.deepEqual(local('I want to play tennis at five I wanna jump around at around two')[0].goals
+    .map(g => g.time), ['17:00', '14:00']);
+  const dictation = 'I want to play tennis today at 5 p.m. Then tomorrow at 2 p.m. I want to buy coffee.';
+  const clear = local(dictation);
+  assert.ok(needsModel(dictation, [], clear, true));
+  assert.deepEqual(clear[0].goals.map(g => [g.title, g.date, g.time]), [
+    ['play tennis', '2026-12-16', '17:00'], ['buy coffee', '2026-12-17', '14:00'],
+  ]);
+  const matched = clear[0].goals.map(g => ({ ...g, reminder: 'none' as const }));
+  const accepted = adopt(clear, { action: 'add', reply: '', goals: matched }, undefined, facts);
+  assert.ok(!accepted[0].proposal && accepted[0].goals.length === 2);
+  const omitted = adopt(clear, { action: 'add', reply: '', goals: [
+    matched[0], { ...matched[1], title: 'Buy coffee', time: '' },
+  ] }, undefined, facts);
+  assert.ok(!omitted[0].proposal);
+  assert.equal(omitted[0].goals[1].time, '14:00');
+  for (const change of [{ time: '15:00' }, { title: 'Call Bob', time: '' }]) {
+    assert.equal(adopt(clear, { action: 'add', reply: '', goals: [
+      matched[0], { ...matched[1], ...change },
+    ] }, undefined, facts), clear);
+  }
+  assert.equal(adopt(clear, { action: 'add', reply: '', goals: matched.slice(0, 1) }, undefined, facts), clear);
+  assert.equal(adopt(clear, { action: 'add', reply: '', goals: [
+    matched[0], { ...matched[1], date: matched[0].date },
+  ] }, undefined, facts), clear);
+  const recording = 'ללכת לקולנוע אני רוצה לפגוש את אייל באזור 8:00 ולשחק טניס בערך באזור 9:00 אני אשמח אם תזכיר לי חצי שעה לפני';
+  const drafts = local(recording);
+  assert.ok(needsModel(recording, [], drafts, true));
+  assert.ok(drafts[0].proposal);
+  assert.deepEqual(drafts[0].picks, [0, 1, 2]);
+  assert.deepEqual(drafts[0].goals.map(g => [g.title, g.time, g.reminder, g.notes]), [
+    ['ללכת לקולנוע', '', undefined, undefined],
+    ['לפגוש את אייל', '20:00', undefined, undefined],
+    ['לשחק טניס', '21:00', '30m', undefined],
+  ]);
+  assert.equal(adopt(drafts, { action: 'add', reply: '', goals: [
+    { title: recording, date: '', time: '17:00', reminder: '30m', days: [] },
+  ] }), drafts);
+  assert.equal(local('yes', drafts)[0].goals.length, 3);
+  // Speech recognition puts "after that" on either side of "I want" and
+  // can put the clock before the verb. Keep the reminder on the second action.
+  const tomorrow = ' ומחר אני רוצה לעשות קבלת קהל בשעה חמש';
+  for (const text of [
+    'אני רוצה לפגוש את אייל היום ב-8:00 אני רוצה אחר כך בשעה 9:00 לשחק טניס אני אשמח שתזכיר לי חצי שעה לפני',
+    'אני רוצה לפגוש היום את אייל בשמונה, ואחר כך אני רוצה לשחק טניס בשעה תשע, ותזכיר לי חצי שעה לפני',
+    'אני רוצה לפגוש היום את אייל בשמונה ואחר כך בשעה תשע לשחק טניס אני רוצה שתזכיר לי חצי שעה לפני',
+    'אני רוצה לפגוש היום את אייל בשמונה ואחר כך אני רוצה לשחק טניס בשעה תשע שהוא יזכיר לי חצי שעה לפני',
+  ]) {
+    for (const suffix of ['', tomorrow]) {
+      const [review] = local(text + suffix);
+      assert.ok(review.proposal);
+      assert.deepEqual(review.ambiguousHours, suffix ? [0, 1, 2] : [0, 1]);
+      assert.deepEqual(review.goals.map(g => [g.title, g.date, g.time, g.reminder]), [
+        ['לפגוש את אייל', '2026-12-16', '20:00', undefined],
+        ['לשחק טניס', '2026-12-16', '21:00', '30m'],
+        ...(suffix ? [['לעשות קבלת קהל', '2026-12-17', '17:00', undefined]] : []),
+      ]);
+      assert.equal(boardReply({ at: 0, text: '', goals: [review.goals[1]] }), 'Reminder set for 8:30 PM.');
+    }
+  }
+  const spoken = 'אני רוצה לפגוש את אל בשמונה, ואז אני רוצה לשחק טניס בתשע. אני אשמח שתזכיר לי חצי שעה אחרי ומחר אני רוצה לעשות קבלת קהל בשעה חמש.';
+  for (const transcript of [spoken, spoken.replace('בשמונה,', 'ב-8').replace('בתשע.', 'ב-9').replace('בשעה חמש', 'בשעה 5')]) {
+    const list = local(transcript);
+    assert.ok(list[0].proposal);
+    assert.deepEqual(list[0].ambiguousHours, [0, 1, 2]);
+    assert.deepEqual(list[0].goals.map(g => [g.title, g.date, g.time, g.reminder]), [
+      ['לפגוש את אל', '2026-12-16', '20:00', undefined],
+      ['לשחק טניס', '2026-12-16', '21:00', 'after_30m'],
+      ['לעשות קבלת קהל', '2026-12-17', '17:00', undefined],
+    ]);
+    assert.equal(adopt(list, { action: 'clarify', reply: 'Morning or evening?', goals: [] }), list);
+    assert.equal(boardReply({ at: 0, text: '', goals: [list[0].goals[1]] }), 'Reminder set for 9:30 PM.');
+  }
+  assert.equal(taskReminderMinutes('after_30m'), -30);
+  assert.equal(taskReminderMinutes('30m'), 30);
+  assert.deepEqual(local('אני רוצה לפגוש את אל בשמונה בבוקר ואז אני רוצה לשחק טניס בתשע בערב')[0].ambiguousHours, []);
+  assert.equal(local('לקנות חלב ולחם')[0].goals.length, 1);
+  assert.equal(local('לפגוש את דנה באזור 18:00 ולשחק טניס ב-19:00 ותזכירי לי רבע שעה לפני')[0].goals[1].reminder, '15m');
+  assert.equal(needsModel('Buy milk', [], local('Buy milk')), false);
+  assert.equal(needsModel('Buy milk', [], local('Buy milk'), true), true);
+  assert.equal(local('I want to run more')[0].proposal, true);
+  for (const text of ['I need some motivation', 'Hey, hype me up!', "I don’t feel like doing anything"]) {
+    const support = local(text);
+    assert.equal(support[0].goals.length, 0);
+    assert.ok(support[0].reply);
+    assert.equal(needsModel(text, [], support), false);
+    assert.equal(adopt(support, { action: 'add', reply: '', goals: [
+      { title: text, date: '', time: '', reminder: 'none', days: [] },
+    ] })[0].goals.length, 0);
+  }
+  const wishes = ['I want to read more', 'I want to sleep better', 'I want to be less stressed'];
+  const prompts = wishes.map(text => boardReply(local(text)[0], now));
+  assert.equal(new Set(prompts).size, wishes.length);
+  assert.match(boardReply(local('Buy coffee today, call mom tomorrow, walk the dog today')[0], now),
+    /2 today, 1 tomorrow/);
+  assert.match(boardReply(local('Buy coffee, call mom, walk the dog')[0], now), /All 3/);
+  assert.equal(boardReply(local('Wash the dishes')[0], now), 'Added. I’ll supervise from the sink.');
+  assert.match(boardReply(local('Call Mom tomorrow at 7pm')[0], now), /tomorrow at 7:00 PM/);
+  assert.match(boardReply(local('Run every Monday at 4pm')[0], now), /Dec 21 at 4:00 PM/);
+  const first = respond([], 'Hey, what should I do first?', undefined, { ...facts, tasks });
+  assert.match(boardReply(first[0], now), /Buy milk/);
+  assert.equal(firstTaskDate(local('Run every Monday at 4pm')[0].goals[0]), '2026-12-21');
+  const midnight = local('Water the plants tomorrow at 12:05am, remind me 15 minutes before')[0];
+  assert.match(boardReply(midnight), /11:50 PM the day before/i);
+  assert.equal(reminderKey(true), 'at_time');
+  assert.equal(reminderKey(false), undefined);
+  const requests = [
+    ['Team meeting tomorrow at 18:00, remind me 15 minutes before', 'Team meeting', '18:00', '15m'],
+    ['I have a team meeting at 6pm tomorrow. Give me a heads up 10 mins before.', 'Team meeting', '18:00', '10m'],
+    ['Can you put a dentist appointment on my list for Friday at 3pm and give me a heads up a quarter of an hour before?', 'Dentist appointment', '15:00', '15m'],
+    ['פגישה עם דנה מחר ב-18:00 ותזכיר לי רבע שעה לפני', 'פגישה עם דנה', '18:00', '15m'],
+    ['תזכיר לי עשר דקות לפני הפגישה עם דנה מחר בשעה 18:00', 'פגישה עם דנה', '18:00', '10m'],
+  ];
+  for (const [text, title, time, offset] of requests) {
+    const next = local(text);
+    assert.equal(needsModel(text, [], next), true);
+    assert.equal(!!next[0].proposal, false);
+    assert.deepEqual(next[0].goals.map(g => [g.title, g.time, g.reminder]), [[title, time, offset]]);
+  }
+  for (const text of ["I'd like to start working out more", 'הייתי רוצה להתחיל להתאמן יותר', 'Can you help me get in shape?']) {
+    const aspiration = local(text);
+    assert.equal(needsModel(text, [], aspiration), true);
+    assert.equal(aspiration[0].askingAbout, 'workout');
+    assert.equal(aspiration[0].goals.length, 0);
+    assert.equal(local('A walk', aspiration)[1].proposal, true);
+    const wrong = adopt(aspiration, { action: 'add', reply: '', goals: [
+      { title: 'Work out more', date: '', time: '', reminder: 'none', days: [] },
+    ] });
+    assert.equal(wrong[0].goals.length, 0);
+    const ideas = adopt(aspiration, { action: 'suggest', reply: '', goals: [
+      { title: 'Walk for 5 minutes', date: '', time: '', reminder: 'none', days: [] },
+    ] });
+    assert.equal(ideas[0].proposal, true);
+  }
+  assert.equal(local('Work out tomorrow at 6pm')[0].goals[0].time, '18:00');
+  assert.equal(local('I want to work out three times a week')[0].proposal, true);
+  const saved = local(requests[2][0]);
+  saved[0].batchId = 'batch';
+  saved[0].goals[0].id = 'dentist';
+  const followUp = local('Actually make that 4 and remind me 10 minutes beforehand', saved);
+  assert.equal(followUp[1].updated, true);
+  assert.deepEqual(followUp[1].goals[0], { ...saved[0].goals[0], time: '16:00', reminder: '10m' });
+  const modelUpdate = adopt(followUp, {
+    action: 'update', reply: '',
+    goals: [{ title: '', date: '', time: '16:00', reminder: 'keep', days: [] }],
+  });
+  assert.deepEqual(modelUpdate[1].goals[0], { ...saved[0].goals[0], time: '16:00' });
+  assert.equal(modelUpdate[1].previous?.reminder, '15m');
+  assert.equal(local('Oh and remind me ten minutes before that', saved)[1].goals[0].reminder, '10m');
+  assert.equal(local('Team sync at 4pm, remind me 20 minutes before')[0].goals.length, 0);
+  const untimed = local('Dentist tomorrow');
+  untimed[0].batchId = 'batch';
+  untimed[0].goals[0].id = 'dentist';
+  const needTime = local('Oh and could you give me a heads up a quarter of an hour before?', untimed);
+  const timed = local('3pm', needTime);
+  assert.equal(timed[2].goals[0].reminder, '15m');
+  assert.equal(needsModel('3pm', needTime, timed), false);
+  for (const text of ['Dentist tomorrow', 'Call Mom at 6pm', 'Buy milk tomorrow at 5pm'])
+    assert.equal(needsModel(text, [], local(text)), false);
+  const move = local('Actually make that 5pm', saved);
+  assert.equal(needsModel(move[1].text, saved, move), false);
+  assert.equal(move[1].goals[0].reminder, '15m');
+  const moved = adopt(move, { action: 'update', reply: '', goals: [
+    { title: '', date: '', time: '17:00', reminder: 'none', days: [] },
+  ] });
+  assert.equal(moved[1].goals[0].reminder, '15m');
+  assert.equal(local("Don't remind me 15 minutes before", saved)[1].goals[0].reminder, false);
+  assert.equal(local("I've got a dentist appointment at 3pm")[0].goals[0].title, 'Dentist appointment');
+  assert.equal(local("Can you put wash dishes on my list")[0].goals[0].title, 'Wash dishes');
+  const unsupported = local('Team sync at 4pm, remind me 20 minutes before');
+  assert.equal(needsModel(unsupported[0].text, [], unsupported), false);
+  const corrected = local('15 min', unsupported);
+  assert.equal(corrected[1].goals[0].title, 'Team sync');
+  assert.equal(corrected[1].goals[0].reminder, '15m');
+  const oversize = local(Array.from({ length: 51 }, (_, i) => 'Item ' + i).join('\n'));
+  assert.equal(oversize[0].tooMany, true);
+  assert.equal(oversize[0].goals.length, 0);
+  const long = 'Call the insurance company about the reimbursement request for the appointment with the specialist at the downtown clinic';
+  const goal = local(long)[0].goals[0];
+  assert.ok(goal.title.length <= 100);
+  assert.equal(goal.notes, long);
+  const ambiguous = local('Remind me to take my pills at 8');
+  assert.equal(ambiguous[0].timeQuestion?.title, 'Take my pills');
+  assert.equal(ambiguous[0].goals.length, 0);
+  assert.equal(local('Evening', ambiguous)[1].goals[0].time, '20:00');
+  const draft = local('I want to read more');
+  const interpreted = adopt(draft, { action: 'add', reply: '', goals: [
+    { title: 'Read', date: '', time: '12:00', days: [], reminder: 'at_time', notes: 'Chapter 3' },
+  ] }, undefined, facts);
+  assert.ok(!interpreted[0].proposal);
+  assert.equal(interpreted[0].goals[0].notes, 'Chapter 3');
+  const pending = adopt(draft, { action: 'clarify', reply: 'What time?', goals: [] });
+  assert.equal(pending[0].pending, draft[0].text);
+  assert.equal(needsModel('noon', pending, local('noon', pending)), true);
+  const bytes = encodeWave(new Float32Array(sampleRate * 35));
+  assert.equal(waveDuration(bytes), 30);
+  assert.equal(waveDuration(bytes.slice(1)), 0);
+  bytes[24] = 0;
+  assert.equal(waveDuration(bytes), 0);
+  assert.equal(waveDuration(encodeWave(new Float32Array(30))), 0);
+  console.log('Natural language, reminders, edits, long titles and audio checks passed');
+}
+checkNaturalChat();
 
 let failed = 0;
 const report = (messages: string[], expected: string, actual: string) => {

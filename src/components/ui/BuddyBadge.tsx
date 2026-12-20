@@ -219,7 +219,9 @@ export function BuddyLine({
       <b className="font-black">{firstName}</b> finished · your turn
     </>
   ) : isDone ? (
-    <>Waiting on {firstName}</>
+    <>Your part is done · With {firstName}</>
+  ) : !state.oneTime && state.streak > 0 ? (
+    <>With {firstName} · {state.streak} in a row</>
   ) : (
     <>
       With <b className="font-black text-foreground/80">{firstName}</b> · +

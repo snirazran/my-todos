@@ -41,25 +41,23 @@ type FrogLook = Partial<Record<WardrobeSlot, number>>;
 
 function useTyped(text: string) {
   const reduceMotion = useReducedMotion();
-  const [count, setCount] = useState(reduceMotion ? text.length : 0);
+  const [progress, setProgress] = useState({ text, count: 0 });
+  const count = reduceMotion ? text.length : progress.text === text ? progress.count : 0;
 
   useEffect(() => {
-    if (reduceMotion) {
-      setCount(text.length);
-      return;
-    }
-    setCount(0);
+    if (reduceMotion) return;
     const startAt = performance.now() + TYPE_DELAY_MS;
     const interval = window.setInterval(() => {
       const next = Math.floor((performance.now() - startAt) / TYPE_MS_PER_CHAR);
       if (next <= 0) return;
-      setCount((prev) => (prev >= text.length ? prev : Math.min(text.length, next)));
+      setProgress(prev => prev.text === text && prev.count >= text.length
+        ? prev : { text, count: Math.min(text.length, next) });
       if (next >= text.length) window.clearInterval(interval);
     }, TYPE_MS_PER_CHAR);
     return () => window.clearInterval(interval);
   }, [text, reduceMotion]);
 
-  const finish = useCallback(() => setCount(text.length), [text]);
+  const finish = useCallback(() => setProgress({ text, count: text.length }), [text]);
   return { count, done: count >= text.length, finish };
 }
 
@@ -73,6 +71,7 @@ const TalkRoom = React.memo(function TalkRoom({
   footGap: number;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [roomReady, setRoomReady] = useState(false);
   const markRoomReady = useCallback(() => setRoomReady(true), []);
@@ -145,7 +144,7 @@ const TalkRoom = React.memo(function TalkRoom({
                 visualOffsetY={0}
                 indices={indices}
                 arrive="pop"
-                greet="hop"
+                greet={reduceMotion ? null : 'hop'}
                 stage
               />
             </div>
@@ -213,7 +212,7 @@ export function AdventureTalk({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { entered, markEntered } = useEntrance(true);
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useLayoutEffect(() => { closeRef.current = onClose; }, [onClose]);
   useRegisterOpenSheet(true);
   useAutoPopupHold(HOLD_REASON, true);
 
@@ -288,7 +287,7 @@ export function AdventureTalk({
     hapticSuccess();
     setPicked(choice);
     onAnswer(choice);
-    frogRef.current?.fireEmote('celebrate');
+    if (!reduceMotion) frogRef.current?.fireEmote('celebrate');
     setIndex(steps.length - 1);
   };
 
@@ -322,7 +321,7 @@ export function AdventureTalk({
       className={cn('w-full', !typed.done && 'cursor-pointer')}
     >
       <span className="block text-[13px] font-black leading-none tracking-[0.01em] text-[#447d3f] dark:text-[#93cf8a]">
-        {who}
+        {who}{step.kind === 'line' && index > 0 ? ' · I remembered what you said' : ''}
       </span>
       <TypedText
         key={`${index}-${text}`}
@@ -382,7 +381,7 @@ export function AdventureTalk({
       onClick={next}
       className="flex w-full items-center justify-center rounded-2xl bg-[#447d3f] py-3.5 text-base font-black tracking-tight text-white shadow-[0_4px_0_#2c511a] transition-[transform,box-shadow] duration-150 ease-out active:translate-y-0.5 active:shadow-[0_2px_0_#2c511a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#447d3f] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
-      {step.kind === 'result' && typed.done ? 'Done' : 'Next'}
+      {step.kind === 'result' && typed.done ? 'Done' : typed.done ? 'Next' : 'Show full text'}
     </button>
   );
 

@@ -1545,8 +1545,9 @@ function SortableSectionHeader({
         {!section.collapsed && onAddTask && (
           <button
             type="button"
-            aria-label={`Add a task to ${section.name}`}
-            title="Add task"
+            data-board-add
+            aria-label={`Add a goal to ${section.name}`}
+            title="Add goal"
             {...stopDndActivation}
             onClick={(e) => {
               e.stopPropagation();
@@ -1633,7 +1634,6 @@ function DayClearedState({
   hideActions,
   onAddTask,
   onShowCompleted,
-  addDisabled,
 }: {
   doneCount: number;
   habitCount: number;
@@ -1642,7 +1642,6 @@ function DayClearedState({
   hideActions: boolean;
   onAddTask: () => void;
   onShowCompleted?: () => void;
-  addDisabled: boolean;
 }) {
   const oneOffs = doneCount - habitCount;
   const summary = [
@@ -1685,40 +1684,16 @@ function DayClearedState({
             <button
               type="button"
               onClick={onAddTask}
-              disabled={addDisabled}
+              data-board-add
               className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-[13px] font-bold text-primary hover:bg-primary/10 active:bg-primary/10 disabled:opacity-50 narrow:px-1"
             >
               <Plus aria-hidden className="h-4 w-4" strokeWidth={3} />
-              Add task
+              Add goal
             </button>
           )}
         </div>
       )}
     </div>
-  );
-}
-
-function EmptyAddRow({
-  label,
-  quickAddOpen,
-  onClick,
-}: {
-  label: string;
-  quickAddOpen: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: quickAddOpen ? 0 : 1 }}
-      transition={{ duration: quickAddOpen ? 0 : 0.5 }}
-    >
-      <AddTaskComposerRow
-        label={label}
-        disabled={quickAddOpen}
-        onClick={onClick}
-      />
-    </motion.div>
   );
 }
 
@@ -3094,9 +3069,8 @@ export default function TaskList({
         >
           {tasks.length === 0 && !exitAction ? (
             /* Empty State: No Tasks at all */
-            <EmptyAddRow
-              label="Add your first task"
-              quickAddOpen={quickAddOpen}
+            <AddTaskComposerRow
+              label="Add your first goal"
               onClick={() =>
                 onAddRequested('', null, { preselectToday: true })
               }
@@ -3106,9 +3080,8 @@ export default function TaskList({
             !exitAction ? (
             /* Empty State: Tasks exist but all filtered/completed */
             !(allTasksCompleted || filtersActive) ? (
-              <EmptyAddRow
-                label="Add another task"
-                quickAddOpen={quickAddOpen}
+              <AddTaskComposerRow
+                label="Add another goal"
                 onClick={() =>
                   onAddRequested('', null, { preselectToday: true })
                 }
@@ -3126,7 +3099,6 @@ export default function TaskList({
                   onAddRequested('', null, { preselectToday: true })
                 }
                 onShowCompleted={onShowCompleted}
-                addDisabled={quickAddOpen}
               />
             ) : (
               <FilteredEmptyState
@@ -3190,7 +3162,6 @@ export default function TaskList({
                             className={`relative ${rows.some((r) => r.kind === 'header') ? 'pt-2' : ''}`}
                           >
                             <AddTaskComposerRow
-                              disabled={quickAddOpen}
                               onClick={() =>
                                 onAddRequested('', null, { preselectToday: true })
                               }
@@ -3235,15 +3206,10 @@ export default function TaskList({
                               );
                               onSetSectionCollapsed?.(s.id, !s.collapsed);
                             }}
-                            onAddTask={
-                              quickAddOpen
-                                ? undefined
-                                : () =>
-                                    onAddRequested('', null, {
-                                      preselectToday: true,
-                                      sectionId: s.id,
-                                    })
-                            }
+                            onAddTask={() => onAddRequested('', null, {
+                              preselectToday: true,
+                              sectionId: s.id,
+                            })}
                           />
                         );
                       }

@@ -3,7 +3,8 @@
 import { useEffect, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { format, parseISO, subMinutes, subHours, isValid } from 'date-fns';
+import { format, subMinutes, isValid } from 'date-fns';
+import { taskReminderMinutes } from '@/lib/chatReminder';
 import { Task } from '@/hooks/useTaskData';
 
 /**
@@ -42,26 +43,7 @@ export function useReminderScheduler() {
       }
 
       // Apply reminder offset
-      switch (task.reminder) {
-        case '5m':
-          triggerDate = subMinutes(triggerDate, 5);
-          break;
-        case '10m':
-          triggerDate = subMinutes(triggerDate, 10);
-          break;
-        case '15m':
-          triggerDate = subMinutes(triggerDate, 15);
-          break;
-        case '30m':
-          triggerDate = subMinutes(triggerDate, 30);
-          break;
-        case '1h':
-          triggerDate = subHours(triggerDate, 1);
-          break;
-        case 'at_time':
-        default:
-          break;
-      }
+      triggerDate = subMinutes(triggerDate, taskReminderMinutes(task.reminder) ?? 0);
 
       // Don't schedule if in the past
       if (triggerDate.getTime() <= Date.now()) {

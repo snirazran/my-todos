@@ -56,7 +56,9 @@ export function FrogSpeechBubble({
   const lastTapAtRef = useRef(0);
 
   const factsRef = useRef({ done, total, readyQuests, facts });
-  factsRef.current = { done, total, readyQuests, facts };
+  useEffect(() => {
+    factsRef.current = { done, total, readyQuests, facts };
+  }, [done, total, readyQuests, facts]);
 
   const speak = (text: string, ms: number) => {
     if (!text) return;
@@ -67,13 +69,15 @@ export function FrogSpeechBubble({
   };
 
   const speakRef = useRef(speak);
-  speakRef.current = speak;
+  useEffect(() => { speakRef.current = speak; });
   const cueAtRef = useRef(0);
 
   useEffect(() => {
     if (!cue || cue.at === cueAtRef.current) return;
     cueAtRef.current = cue.at;
-    speakRef.current(cue.text, 8000);
+    // Returning from a story can remount this bubble with the previous ride's cue.
+    const remaining = 8000 - (Date.now() - cue.at);
+    if (remaining > 0) speakRef.current(cue.text, remaining);
   }, [cue]);
 
   useEffect(() => {
@@ -152,13 +156,13 @@ export function FrogSpeechBubble({
   const displayMessage = fixedMessage ?? message;
   const shouldShow = fixedMessage ? true : isVisible;
   const typing = typedChars !== undefined;
-  let typedSoFar = 0;
+  const lines = displayMessage.split('\n');
 
   return (
     <div
       className={`pointer-events-none absolute left-1/2 top-4 z-[100] h-0 w-0 ${className}`}
     >
-      <AnimatePresence>
+      <AnimatePresence mode={fixedMessage && !typing ? 'wait' : 'sync'}>
         {shouldShow && displayMessage && (
           <div
             key={typing ? 'typed' : displayMessage}
@@ -210,9 +214,8 @@ export function FrogSpeechBubble({
                 <p
                   className={`whitespace-pre-line text-balance ${side ? 'text-left' : 'text-center'} text-[15px] font-semibold leading-[1.35] tracking-[-0.005em] text-foreground ${messageClassName}`}
                 >
-                  {displayMessage.split('\n').map((line, index) => {
-                    const lineStart = typedSoFar;
-                    typedSoFar += line.length + 1;
+                  {lines.map((line, index) => {
+                    const lineStart = typing ? lines.slice(0, index).join('\n').length + (index ? 1 : 0) : 0;
                     return (
                       <React.Fragment key={`${index}-${line}`}>
                         {index > 0 ? '\n' : null}

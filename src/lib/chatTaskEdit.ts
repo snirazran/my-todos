@@ -1,3 +1,4 @@
+import { reminderKey, reminderKeys } from '@/lib/chatReminder';
 import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import TaskModel from '@/lib/models/Task';
@@ -23,7 +24,8 @@ const state = z.object({
     })
     .optional(),
   tagId: z.string().max(128).optional(),
-  reminder: z.boolean().optional(),
+  reminder: z.union([z.boolean(), z.enum(reminderKeys)]).optional(),
+  notes: z.string().max(3000).optional(),
 });
 const edit = z.object({
   batchId: z.uuid(),
@@ -67,7 +69,8 @@ export async function editChatTask(userId: string, input: unknown) {
     text: before.title,
     startTime: before.time || null,
     endTime: null,
-    reminder: before.reminder ? 'at_time' : null,
+    reminder: reminderKey(before.reminder) ?? null,
+    ...(before.notes !== after.notes ? { notes: before.notes ?? { $in: [null, ''] } } : {}),
     tags: before.tagId ? [before.tagId] : [],
     ...(before.every
       ? {
@@ -110,7 +113,8 @@ export async function editChatTask(userId: string, input: unknown) {
       text: after.title,
       tags: after.tagId ? [after.tagId] : [],
       ...(after.time ? { startTime: after.time } : {}),
-      ...(after.reminder ? { reminder: 'at_time' } : {}),
+      ...(after.reminder ? { reminder: reminderKey(after.reminder) } : {}),
+      ...(before.notes !== after.notes ? { notes: after.notes ?? '' } : {}),
       ...(rule
         ? {
             type: 'weekly',

@@ -149,7 +149,7 @@ export function BuddyNudgeCard() {
     fetcher,
     { revalidateOnFocus: false },
   );
-  const friends = data?.friends ?? [];
+  const friends = data?.friends;
 
   if (!user) return null;
 

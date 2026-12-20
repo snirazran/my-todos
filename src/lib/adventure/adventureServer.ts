@@ -7,7 +7,6 @@ import { getZonedToday } from '@/lib/utils';
 import {
   ADVENTURE_ENERGY_MAX,
   ADVENTURE_REWARD_FLIES,
-  ADVENTURE_TASK_TEXT_MAX,
   ADVENTURE_TRIP_MS,
   adventureBoostMinutes,
   adventureEndsAt,
@@ -26,6 +25,7 @@ import {
 import {
   STORY_TRAIT_GAIN,
   findStoryChoice,
+  shortTaskText,
   storyEpisodeAt,
   type StoryChoiceId,
 } from './story';
@@ -53,15 +53,6 @@ function storyIndex(book: AdventureBook | null | undefined) {
 
 function tripIsOver(record: AdventureRecord | null | undefined, now: number) {
   return !!record && now >= adventureEndsAt(record);
-}
-
-function shortTaskText(text: unknown) {
-  if (typeof text !== 'string') return null;
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (!clean) return null;
-  return clean.length > ADVENTURE_TASK_TEXT_MAX
-    ? `${clean.slice(0, ADVENTURE_TASK_TEXT_MAX - 1).trimEnd()}…`
-    : clean;
 }
 
 async function namedTask(
@@ -113,6 +104,7 @@ async function respond(user: AdventureUser, timezone: string): Promise<Adventure
     timezone,
     now,
     talk: await waitingTalk(user, now),
+    episode: storyEpisodeAt(storyIndex(user.adventureBook)).id,
     tickets: adventureTickets(user.adventureBook),
   });
 }
@@ -246,6 +238,7 @@ export async function applyAdventureAction(args: {
   timezone: string;
   action: AdventureAction;
   isAdmin: boolean;
+  startedAt?: number;
   choice?: StoryChoiceId | null;
 }): Promise<AdventureResponse> {
   const { userId, timezone, action, isAdmin, choice } = args;
@@ -253,13 +246,21 @@ export async function applyAdventureAction(args: {
   if (!user || !roomConceptFor(user.email)) return { enabled: false };
   const today = getZonedToday(timezone);
 
+  // A delayed acknowledgement must not dismiss the next day's journey.
+  if (args.startedAt !== undefined &&
+      (!user.adventure || new Date(user.adventure.startedAt).getTime() !== args.startedAt)) {
+    return respond(user, timezone);
+  }
   if (action === 'start-seen' && user.adventure) {
-    await UserModel.updateOne({ _id: userId }, { $set: { 'adventure.startSeen': true } });
+    await UserModel.updateOne(
+      { _id: userId, 'adventure.startedAt': user.adventure.startedAt },
+      { $set: { 'adventure.startSeen': true } },
+    );
   } else if (action === 'return-seen' && user.adventure) {
     const record = user.adventure;
     if (!isAdventureActive(record, Date.now())) {
       await UserModel.updateOne(
-        { _id: userId },
+        { _id: userId, 'adventure.startedAt': record.startedAt },
         { $set: { 'adventure.returnSeen': true, 'adventure.startSeen': true } },
       );
     }

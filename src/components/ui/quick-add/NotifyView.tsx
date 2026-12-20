@@ -34,7 +34,7 @@ function partForHour(hour: number): DayPart['id'] {
 const MINUTE_STEP = 5;
 
 const offsetLabel = (opt: (typeof REMINDER_OFFSET_OPTIONS)[number]) =>
-  opt.minutes === 0 ? opt.label : `${opt.label} early`;
+  opt.minutes === 0 ? opt.label : `${opt.label} ${opt.minutes < 0 ? 'after' : 'early'}`;
 
 export type TimeDraft = { hour: number; minute: number };
 

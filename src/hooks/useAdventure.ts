@@ -50,7 +50,9 @@ async function postAction(action: string, extra?: Record<string, unknown>) {
   });
   if (!res.ok) throw new Error('Adventure action failed');
   const next = (await res.json()) as AdventureResponse;
-  applyAdventureResponse(next);
+  // The acknowledgement is already optimistic. Its response may predate
+  // a boost (or even a return) that landed while the request was in flight.
+  if (action !== 'start-seen') applyAdventureResponse(next);
   return next;
 }
 
@@ -87,7 +89,7 @@ export function useAdventure(enabled: boolean): {
 
   useEffect(() => {
     if (!status || status.endsAt === null) return;
-    setNow(Date.now());
+    const initial = window.setTimeout(() => setNow(Date.now()), 0);
     const interval = window.setInterval(() => setNow(Date.now()), TICK_MS);
     const untilEnd = status.endsAt - Date.now();
     const flip =
@@ -99,31 +101,41 @@ export function useAdventure(enabled: boolean): {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      window.clearTimeout(initial);
       window.clearInterval(interval);
       window.clearTimeout(flip);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [status]);
 
+  const startedAt = status?.startedAt;
   const markStartSeen = useCallback(() => {
+    if (startedAt == null) return;
     void mutate(
       adventureKey(),
       (curr: AdventureResponse | undefined) =>
-        curr?.enabled ? { ...curr, startSeen: true } : curr,
+        curr?.enabled && curr.startedAt === startedAt ? { ...curr, startSeen: true } : curr,
       { revalidate: false },
     );
-    void postAction('start-seen').catch(() => {});
-  }, []);
+    void postAction('start-seen', { startedAt }).catch(() => {
+      // SWR revalidates on reconnect or focus. Don't loop on a failed POST.
+    });
+  }, [startedAt]);
 
   const markReturnSeen = useCallback(() => {
+    if (startedAt == null) return;
     void mutate(
       adventureKey(),
       (curr: AdventureResponse | undefined) =>
-        curr?.enabled ? { ...curr, returnSeen: true, startSeen: true } : curr,
+        curr?.enabled && curr.startedAt === startedAt
+          ? { ...curr, returnSeen: true, startSeen: true }
+          : curr,
       { revalidate: false },
     );
-    void postAction('return-seen').catch(() => {});
-  }, []);
+    void postAction('return-seen', { startedAt }).catch(() => {
+      // Reconcile on reconnect or focus, as with departure.
+    });
+  }, [startedAt]);
 
   return {
     status,
@@ -134,16 +146,16 @@ export function useAdventure(enabled: boolean): {
   };
 }
 
-export function answerAdventureTalk(choice: StoryChoiceId) {
+export function answerAdventureTalk(choice: StoryChoiceId, startedAt: number | null) {
   void mutate(
     adventureKey(),
     (curr: AdventureResponse | undefined) =>
-      curr?.enabled && curr.talk
+      curr?.enabled && curr.talk && curr.startedAt === startedAt
         ? { ...curr, talk: null, tickets: curr.tickets + 1, returnSeen: true, startSeen: true }
         : curr,
     { revalidate: false },
   );
-  return postAction('talk-answer', { choice });
+  return postAction('talk-answer', { choice, startedAt });
 }
 
 export function runAdventureDebug(action: 'debug-start' | 'debug-end' | 'debug-reset') {
