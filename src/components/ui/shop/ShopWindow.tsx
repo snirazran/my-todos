@@ -37,6 +37,7 @@ import {
   type Rarity,
 } from '@/lib/skins/catalog';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
+import { itemTileKey } from '@/lib/skins/fittingRoom';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { isEverydayItem, isShopBuyable, type DailyDeal } from '@/lib/skins/dailyDeal';
 import type { BackgroundItem } from '@/hooks/useBackgrounds';
@@ -68,12 +69,6 @@ const SEAT_ASPECT = 940 / 1939;
 const SEAT_SURFACE = 0.3;
 
 type PickRow = { deal: DailyDeal; item: ItemDef };
-
-function itemTileKey(item: ItemDef) {
-  return item.variantGroup
-    ? `family:${item.slot}|${item.variantGroup}|${item.rarity}`
-    : `item:${item.id}`;
-}
 
 function entryTileKey(entry: ShopEntry) {
   return entry.kind === 'item' ? itemTileKey(entry.item) : entry.key;

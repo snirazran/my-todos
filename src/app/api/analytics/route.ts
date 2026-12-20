@@ -86,6 +86,7 @@ const CLIENT_EVENTS = new Set([
   'friend_link_opened',
   'notification_opened',
   'wishlist_opened',
+  'shop_fitting_summary',
   'shield_sheet_opened',
   'shield_purchased',
   'buddy_flow_opened',

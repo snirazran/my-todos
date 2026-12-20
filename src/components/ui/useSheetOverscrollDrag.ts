@@ -19,12 +19,16 @@ export function useSheetOverscrollDrag() {
   const attach = useCallback((el: HTMLElement) => {
     if (cleanupsRef.current.has(el)) return;
 
+    let startX = 0;
     let startY = 0;
+    let horizontal = false;
     let handedOff = false;
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      horizontal = false;
       handedOff = false;
     };
 
@@ -35,6 +39,12 @@ export function useSheetOverscrollDrag() {
       }
       if (!enabledRef.current || e.touches.length !== 1) return;
       const deltaY = e.touches[0].clientY - startY;
+      // Don't hand a thumbnail swipe with a little downward drift to the sheet.
+      if (e.target instanceof Element && e.target.closest('[data-swipe-preview]')) {
+        const dx = Math.abs(e.touches[0].clientX - startX);
+        if (dx > 6 && dx > Math.abs(deltaY)) horizontal = true;
+        if (horizontal) return;
+      }
       if (deltaY <= 6) return;
       let node = e.target as HTMLElement | null;
       while (node) {

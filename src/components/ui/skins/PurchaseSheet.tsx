@@ -15,6 +15,8 @@ import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { BAR_TONE, CLOSET_TONE } from '@/components/ui/skins/DressingRoom';
 import { VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
+import { FittingRack, FittingStage, type FittingRoom } from './FittingRoom';
+import { ItemArt } from './ItemArt';
 import { hapticSelect } from '@/lib/haptics';
 import { PurchaseBurst } from '@/components/ui/skins/PurchaseBurst';
 import { cn } from '@/lib/utils';
@@ -64,6 +66,7 @@ export function PurchaseSheet({
   onClose,
   target,
   preview,
+  fitting,
   balance: liveBalance,
   ownedCount,
   isGuest,
@@ -85,6 +88,7 @@ export function PurchaseSheet({
   onClose: () => void;
   target: PurchaseTarget | null;
   preview: React.ReactNode;
+  fitting?: FittingRoom;
   balance: number;
   ownedCount: number;
   isGuest: boolean;
@@ -107,6 +111,8 @@ export function PurchaseSheet({
   const [buying, setBuying] = useState<{ balance: number; ownedCount: number } | null>(null);
   const [balanceRowAtBuy, setBalanceRowAtBuy] = useState(false);
   const [tradeInfoOpen, setTradeInfoOpen] = useState(false);
+  const [beforeId, setBeforeId] = useState<string | null>(null);
+  const comparing = !!fitting && !fitting.equipped && beforeId === target?.id;
   const primaryRef = useRef<HTMLButtonElement>(null);
   const tileRef = useRef<HTMLDivElement>(null);
   const openFlyShop = useUIStore((s) => s.openFlyShop);
@@ -160,6 +166,7 @@ export function PurchaseSheet({
   useEffect(() => {
     if (open) {
       setPhase('confirm');
+      setBeforeId(null);
       setBusy(false);
       setBuying(null);
       setTradeInfoOpen(false);
@@ -181,7 +188,7 @@ export function PurchaseSheet({
   const progress = price > 0 ? Math.min(100, (balance / price) * 100) : 0;
   const showFoil =
     !!target && (target.rarity === 'epic' || target.rarity === 'legendary');
-  const showBalance = phase === 'success' ? balanceRowAtBuy : owned;
+  const showBalance = !fitting && (phase === 'success' ? balanceRowAtBuy : owned);
   const showGoal =
     phase === 'confirm' && !owned && !tradeOnly && !canAfford && !isGuest && !plusLocked;
 
@@ -212,13 +219,14 @@ export function PurchaseSheet({
     setBusy(true);
     await onEquip();
     setBusy(false);
-    onClose();
+    if (fitting) setPhase('confirm');
+    else onClose();
   };
 
   const getFlies = () =>
     target && openFlyShop(shortBy, undefined, { name: target.name, price });
 
-  const wishlistButton = (label: string, pinnedLabel: string, trailing?: string) => !wishlist ? null : (
+  const wishlistButton = (label: string, pinnedLabel: string, trailing?: string) => !wishlist || fitting ? null : (
     <WishlistButton
       isPinned={isPinned}
       upsell={wishlistUpsell}
@@ -251,11 +259,16 @@ export function PurchaseSheet({
     >
       {({ entered, bindScroll, dragControls }) =>
         target ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-1 sm:px-1.5 sm:pb-3">
+          <div className={cn(
+            'flex min-h-0 flex-1 flex-col',
+            fitting
+              ? 'mx-2.5 mb-[calc(env(safe-area-inset-bottom)+10px)] mt-1 rounded-[28px] bg-popover pb-5 shadow-xl sm:m-1'
+              : 'gap-3 px-3 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-1 sm:px-1.5 sm:pb-3',
+          )}>
             <div
               className={cn(
                 'relative flex min-h-0 flex-col overflow-hidden rounded-[28px] sm:shadow-[0_3px_0_0_rgba(0,0,0,0.18),0_24px_56px_-18px_rgba(0,0,0,0.45)]',
-                CARD_SURFACE,
+                fitting ? 'rounded-b-none sm:shadow-none' : CARD_SURFACE,
               )}
             >
               <div
@@ -267,19 +280,20 @@ export function PurchaseSheet({
               <CloseButton
                 onClick={onClose}
                 ariaLabel="Close purchase"
-                className="hidden sm:flex"
+                className={cn('hidden sm:flex', fitting && 'right-5 top-5 bg-popover')}
               />
 
               <div
                 ref={bindScroll}
-                className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-4 pt-px sm:pt-3"
+                className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-4 pt-px sm:pt-3', fitting && 'min-[370px]:px-4')}
               >
                 <div className="relative">
                 <div
                   ref={tileRef}
                   className={cn(
                     'closet-tile relative z-[1] flex w-full shrink-0 items-center justify-center rounded-[22px]',
-                    previewWide ? 'aspect-[16/10] overflow-hidden' : 'h-[min(232px,27dvh)]',
+                    previewWide ? 'aspect-[16/10] overflow-hidden'
+                      : fitting ? 'h-[clamp(148px,min(55vw,26dvh),218px)]' : 'h-[min(232px,27dvh)]',
                   )}
                 >
                   <div
@@ -295,32 +309,47 @@ export function PurchaseSheet({
                       <PurchaseBurst rarity={target.rarity} size={320} />
                     )}
                   </div>
-                  <motion.div
-                    key={phase}
-                    initial={phase === 'success' ? { scale: 0.9 } : false}
-                    animate={
-                      phase === 'success' ? { scale: [0.9, 1.06, 1] } : { scale: 1 }
-                    }
-                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    className={cn(
-                      'relative flex h-full items-center justify-center',
-                      previewWide ? 'w-full' : 'aspect-square',
-                    )}
-                  >
-                    {entered && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.25 }}
-                        className={cn('flex h-full w-full items-center justify-center', !previewWide && 'translate-y-[2px]')}
-                      >
-                        {preview}
-                      </motion.div>
-                    )}
-                  </motion.div>
+                  {fitting ? (
+                    <FittingStage
+                      room={fitting}
+                      comparing={comparing}
+                      onCompare={() => {
+                        hapticSelect();
+                        setBeforeId(comparing ? null : target.id);
+                      }}
+                      disabled={busy || phase === 'success'}
+                      balance={isGuest ? undefined : balance}
+                    >
+                      {entered && (comparing ? fitting.before : preview)}
+                    </FittingStage>
+                  ) : (
+                    <motion.div
+                      key={phase}
+                      initial={phase === 'success' ? { scale: 0.9 } : false}
+                      animate={
+                        phase === 'success' ? { scale: [0.9, 1.06, 1] } : { scale: 1 }
+                      }
+                      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                      className={cn(
+                        'relative flex h-full items-center justify-center',
+                        previewWide ? 'w-full' : 'aspect-square',
+                      )}
+                    >
+                      {entered && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ duration: 0.25 }}
+                          className={cn('flex h-full w-full items-center justify-center', !previewWide && 'translate-y-[2px]')}
+                        >
+                          {preview}
+                        </motion.div>
+                      )}
+                    </motion.div>
+                  )}
 
                   <AnimatePresence>
-                    {phase === 'success' && (
+                    {!fitting && phase === 'success' && (
                       <motion.div
                         initial={{ scale: 0, rotate: -25 }}
                         animate={{ scale: 1, rotate: 0 }}
@@ -334,54 +363,82 @@ export function PurchaseSheet({
                 </div>
                 </div>
 
-                <div className="px-1.5 pt-3.5">
-                  <motion.h2
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.28, delay: 0.05 }}
-                    className="text-balance text-[22px] font-black leading-tight tracking-tight text-foreground"
-                  >
-                    {target.name}
-                  </motion.h2>
+                <div className={cn('pt-3.5', !fitting && 'px-1.5')}>
+                  <div className={cn(fitting && 'flex items-center gap-2.5 min-[370px]:gap-3')}>
+                    {fitting && (
+                      <span aria-hidden className={cn('relative h-14 w-14 shrink-0 rounded-2xl', CLOSET_TONE[target.rarity])}>
+                        <ItemArt key={target.id} item={fitting.item} />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1" aria-live="polite" aria-atomic>
+                      <motion.h2
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.28, delay: 0.05 }}
+                        className="text-balance text-[22px] font-black leading-tight tracking-tight text-foreground"
+                      >
+                        {target.name}
+                      </motion.h2>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-full pl-2 pr-2.5 text-[12.5px] font-black', rarity.chip)}>
-                      <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', BAR_TONE[target.rarity])} />
-                      {rarity.label}
-                    </span>
-                    {target.slotLabel && (
-                      <span className="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-[12.5px] font-bold text-muted-foreground">
-                        {target.slotLabel}
-                      </span>
-                    )}
-                    {plusLocked && (
-                      <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#f5c84c]/25 pl-1 pr-2.5 text-[12.5px] font-black text-[#7a5410] dark:bg-[#f5c84c]/15 dark:text-[#fde68a]">
-                        <Icon name="frogPlus" className="h-5 w-5" />
-                        Plus pick
-                      </span>
-                    )}
-                    {phase === 'success' && (
-                      <span className="yours-seal flex items-center gap-1 rounded-full bg-[#447d3f] px-2.5 py-0.5 text-[12px] font-black text-white">
-                        <Check className="h-3 w-3 stroke-[4]" />
-                        It&apos;s yours
-                      </span>
-                    )}
-                    {owned && phase === 'confirm' && (
-                      <span className="flex items-center gap-1 rounded-full bg-[#447d3f]/10 px-2.5 py-0.5 text-[12px] font-black text-[#3d7a38] dark:text-emerald-400">
-                        <Check className="h-3 w-3 stroke-[4]" />
-                        Owned{ownedCount > 1 ? ` ×${ownedCount}` : ''}
-                      </span>
-                    )}
-                    {!owned && onDeal && (
-                      <span className="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-black text-amber-700 dark:text-amber-300">
-                        −{savedPercent}%
-                        <span className="font-bold tabular-nums line-through decoration-2 opacity-70">
-                          {target.originalPrice?.toLocaleString()}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-full pl-2 pr-2.5 text-[12.5px] font-black', rarity.chip)}>
+                          <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', BAR_TONE[target.rarity])} />
+                          {rarity.label}
                         </span>
-                      </span>
+                        {target.slotLabel && (
+                          <span className="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-[12.5px] font-bold text-muted-foreground">
+                            {target.slotLabel}
+                          </span>
+                        )}
+                        {plusLocked && !fitting && (
+                          <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#f5c84c]/25 pl-1 pr-2.5 text-[12.5px] font-black text-[#7a5410] dark:bg-[#f5c84c]/15 dark:text-[#fde68a]">
+                            <Icon name="frogPlus" className="h-5 w-5" />
+                            Plus pick
+                          </span>
+                        )}
+                        {phase === 'success' && (
+                          <span className="yours-seal flex items-center gap-1 rounded-full bg-[#447d3f] px-2.5 py-0.5 text-[12px] font-black text-white">
+                            <Check className="h-3 w-3 stroke-[4]" />
+                            It&apos;s yours
+                          </span>
+                        )}
+                        {owned && phase === 'confirm' && (
+                          <span className="flex items-center gap-1 rounded-full bg-[#447d3f]/10 px-2.5 py-0.5 text-[12px] font-black text-[#3d7a38] dark:text-emerald-400">
+                            <Check className="h-3 w-3 stroke-[4]" />
+                            {fitting?.equipped ? 'Equipped' : 'Owned'}{ownedCount > 1 ? ` ×${ownedCount}` : ''}
+                          </span>
+                        )}
+                        {!owned && onDeal && (
+                          <span className="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-black text-amber-700 dark:text-amber-300">
+                            −{savedPercent}%
+                            <span className="font-bold tabular-nums line-through decoration-2 opacity-70">
+                              {target.originalPrice?.toLocaleString()}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                    </div>
+                    {fitting && wishlist && !owned && !isGuest && phase === 'confirm' && (
+                      <button
+                        type="button"
+                        aria-label={wishlistLabel(isPinned ? 'Remove from wishlist' : 'Save for later')}
+                        aria-pressed={isPinned}
+                        disabled={busy || wishlistBusy || (wishlistLocked && !wishlistUpsell)}
+                        onClick={toggleWishlist}
+                        className={cn(
+                          'grid h-11 w-11 shrink-0 place-items-center rounded-2xl border-2 border-border/80 shadow-[0_2px_0_hsl(var(--border))] transition-transform active:scale-95 disabled:opacity-60',
+                          isPinned && 'text-rose-500',
+                        )}
+                      >
+                        {wishlistBusy ? <Loader2 className="h-5 w-5 animate-spin" /> :
+                          <Heart className="h-[22px] w-[22px]" strokeWidth={2.6} fill={isPinned ? 'currentColor' : 'none'} />}
+                      </button>
                     )}
                   </div>
-
+                  {fitting && wishlistLocked && !isGuest && !owned && wishlist && (
+                    <p className="mt-2 text-xs font-bold text-muted-foreground">{wishlistLabel('')}</p>
+                  )}
                   {variants && variants.length > 1 && (
                     <div role="group" aria-label="Colors" className="mt-3 flex flex-wrap gap-2.5">
                       {variants.map((variant) => (
@@ -392,6 +449,7 @@ export function PurchaseSheet({
                           marked={variant.owned}
                           onSelect={() => {
                             if (busy || variant.item.id === target.id) return;
+                            setBeforeId(null);
                             hapticSelect();
                             onPickVariant?.(variant.item.id);
                           }}
@@ -437,6 +495,15 @@ export function PurchaseSheet({
                     </div>
                   )}
                 </div>
+
+                {fitting && phase === 'confirm' && (
+                  <FittingRack
+                    room={fitting}
+                    comparing={comparing}
+                    disabled={busy}
+                    onTryCurrent={() => setBeforeId(null)}
+                  />
+                )}
 
                 {(showBalance || showGoal) && (
                   <div className="mx-1.5 mt-3.5 h-px bg-border/60" />
@@ -487,9 +554,13 @@ export function PurchaseSheet({
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2.5">
+            <div className={cn('flex shrink-0 flex-col gap-2.5', fitting && 'px-3 min-[370px]:px-4')}>
               {hint(error)}
-              {phase === 'success' ? (
+              {comparing ? (
+                <PrimaryButton ref={primaryRef} onClick={() => setBeforeId(null)} busy={busy}>
+                  Try on {target.name}
+                </PrimaryButton>
+              ) : phase === 'success' ? (
                 <>
                   <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
                     {equipLabel}
@@ -498,6 +569,10 @@ export function PurchaseSheet({
                     Keep shopping
                   </SecondaryButton>
                 </>
+              ) : fitting?.equipped && fitting.pairsWith ? (
+                <PrimaryButton ref={primaryRef} onClick={onClose} busy={busy}>
+                  Keep shopping
+                </PrimaryButton>
               ) : owned && tradeOnly ? (
                 <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
                   {equipLabel}
@@ -511,18 +586,19 @@ export function PurchaseSheet({
                       onClose();
                       onUnlockPlus?.();
                     }}
-                    aria-label={`Unlock Plus to buy ${target.name}`}
-                    className="plus-upgrade-button plus-club relative flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[20px] focus-visible:outline-none short:h-12"
+                    aria-label={fitting ? `Explore Plus to buy ${target.name} for ${price} flies` : `Unlock Plus to buy ${target.name}`}
+                    className={cn('plus-upgrade-button plus-club relative flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[20px] focus-visible:outline-none short:h-12', fitting && 'pl-9 pr-1')}
                   >
                     <Icon
                       name="frogPlus"
-                      className="plus-cta-frog pointer-events-none absolute -top-6 left-3 h-16 w-16 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]"
+                      className={cn('plus-cta-frog pointer-events-none absolute drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]',
+                        fitting ? '-top-1 left-1 h-12 w-12 min-[370px]:left-2 min-[370px]:h-14 min-[370px]:w-14' : '-top-6 left-3 h-16 w-16')}
                     />
                     <span className="relative text-[16px] font-black leading-tight">
-                      Get it with Plus
+                      {fitting ? 'Explore Plus' : 'Get it with Plus'}
                     </span>
                     <span className="plus-club-sub relative mt-0.5 text-[11.5px] font-bold leading-tight">
-                      Every Special pick, every day
+                      {fitting ? `Members can buy for ${price.toLocaleString()} flies` : 'Every Special pick, every day'}
                     </span>
                   </button>
                   {wishlistButton('Save for later', 'On your wishlist')}
@@ -582,7 +658,7 @@ export function PurchaseSheet({
               ) : canAfford ? (
                 <>
                   <PrimaryButton ref={primaryRef} onClick={handleBuy} busy={busy}>
-                    Buy
+                    <span className="min-w-0 truncate">{fitting ? `Buy ${target.name}` : 'Buy'}</span>
                     <FlyPriceChip
                       amount={price}
                       size={22}
