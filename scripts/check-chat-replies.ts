@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { encodeWave, sampleRate, waveDuration } from '../src/lib/voiceWave';
 import { reminderKey, taskReminderMinutes } from '../src/lib/chatReminder';
 import { boardReply, firstTaskDate } from '../src/components/ui/quick-add/chat/useBoardChat';
+import { needsKeyboardDictation } from '../src/components/ui/quick-add/chat/voiceSupport';
 import { needsModel } from '../src/components/ui/quick-add/chat/natural';
 import {
   adopt,
@@ -751,6 +752,24 @@ function checkNaturalChat() {
   const goal = local(long)[0].goals[0];
   assert.ok(goal.title.length <= 100);
   assert.equal(goal.notes, long);
+  // A problem report in Add a goal is a task, including when an older
+  // interpreter mistakes it for a support request.
+  const issue = 'The input of the task is glitching when I close it';
+  const report = local(issue);
+  assert.ok(!report[0].proposal);
+  assert.equal(report[0].goals[0].title, issue);
+  const troubleshooting = 'Sorry the app is glitching. Does it still happen after a restart?';
+  for (const action of ['reply', 'clarify'] as const) {
+    const result = adopt(report, { action, reply: troubleshooting, goals: [] });
+    assert.equal(result, report);
+    assert.ok(!boardReply(result[0]).includes('restart'));
+  }
+  assert.equal(adopt(report, { action: 'clarify', question: 'goal', reply: '', goals: [] }), report);
+  for (const text of ['tell me a joke', 'how are you', 'thanks!', 'what is 2+2?']) {
+    const turn = local(text)[0];
+    assert.equal(turn.goals.length, 0);
+    assert.equal(boardReply(turn), 'What goal should I add?');
+  }
   const ambiguous = local('Remind me to take my pills at 8');
   assert.equal(ambiguous[0].timeQuestion?.title, 'Take my pills');
   assert.equal(ambiguous[0].goals.length, 0);
@@ -761,9 +780,20 @@ function checkNaturalChat() {
   ] }, undefined, facts);
   assert.ok(!interpreted[0].proposal);
   assert.equal(interpreted[0].goals[0].notes, 'Chapter 3');
-  const pending = adopt(draft, { action: 'clarify', reply: 'What time?', goals: [] });
+  const pending = adopt(draft, { action: 'clarify', question: 'time', reply: troubleshooting, goals: [] });
+  assert.equal(pending[0].reply, 'What time does it start?');
+  const suggested = adopt(draft, { action: 'suggest', reply: troubleshooting, goals: [
+    { title: 'Read one page', date: '', time: '', reminder: 'none', days: [] },
+  ] });
+  assert.ok(suggested[0].proposal && !boardReply(suggested[0]).includes('restart'));
   assert.equal(pending[0].pending, draft[0].text);
   assert.equal(needsModel('noon', pending, local('noon', pending)), true);
+  assert.equal(needsKeyboardDictation('ios', ''), true);
+  assert.equal(needsKeyboardDictation('web', 'iPhone FrogressApp'), true);
+  assert.equal(needsKeyboardDictation('web', 'Macintosh FrogressApp'), true);
+  assert.equal(needsKeyboardDictation('ios', 'iPhone FrogressApp', true), false);
+  assert.equal(needsKeyboardDictation('web', 'iPhone Safari'), false);
+  assert.equal(needsKeyboardDictation('android', 'Android FrogressApp'), false);
   const bytes = encodeWave(new Float32Array(sampleRate * 35));
   assert.equal(waveDuration(bytes), 30);
   assert.equal(waveDuration(bytes.slice(1)), 0);

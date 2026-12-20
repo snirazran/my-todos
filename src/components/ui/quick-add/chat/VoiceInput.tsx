@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Mic, Square, X } from 'lucide-react';
+import { ArrowUp, Keyboard, Mic, Square, X } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { needsKeyboardDictation } from './voiceSupport';
 import useSWR from 'swr';
 import { encodeWave, sampleRate, voiceSeconds } from '@/lib/voiceWave';
 import { hapticSelect } from '@/lib/haptics';
@@ -63,13 +65,37 @@ function dispose(session: Session | null) {
   session.cancel?.();
 }
 
-export function VoiceInput({ disabled, active, onActive, onText, onError }: {
+type VoiceProps = {
   disabled: boolean;
   active: boolean;
   onActive: (value: boolean) => void;
   onText: (text: string, send: boolean) => void;
   onError: (message: string) => void;
-}) {
+};
+
+export function VoiceInput({ onKeyboard, ...props }: VoiceProps & { onKeyboard: () => void }) {
+  // Avoid even mounting the recorder on older iOS builds. This covers both
+  // getUserMedia and the SpeechRecognition fallback.
+  if (typeof window !== 'undefined' && needsKeyboardDictation(
+    Capacitor.getPlatform(), navigator.userAgent,
+    (window as Window & { __frogressVoiceReady?: boolean }).__frogressVoiceReady,
+  )) {
+    return (
+      <button
+        type="button"
+        className={s.primary}
+        disabled={props.disabled}
+        aria-label="Use iPhone keyboard dictation"
+        onClick={onKeyboard}
+      >
+        <Keyboard size={21} />
+      </button>
+    );
+  }
+  return <Recorder {...props} />;
+}
+
+function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
   const { data, isLoading } = useSWR('/api/chat/transcribe', async (url: string) => {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) return { available: false };

@@ -1,3 +1,4 @@
+import { goalQuestion, type GoalQuestion } from '@/lib/goalQuestions';
 import type { Reminder } from '@/lib/chatReminder';
 import { editTarget, fitTitle, leadTime, normalizeReminderRequest, removeReminder, taskPhrase } from './natural';
 import {
@@ -88,6 +89,7 @@ export type Turn = {
 
 export type FrogAnswer = {
   action: 'add' | 'suggest' | 'reply' | 'update' | 'clarify';
+  question?: GoalQuestion;
   reply: string;
   goals: {
     title: string;
@@ -812,7 +814,12 @@ export function adopt(
   facts: ChatFacts = {},
 ): Turn[] {
   const local = fallback[fallback.length - 1];
-  if (local.timeQuestion && answer.action === 'clarify') return fallback;
+  // A cached server may still send an unrestricted chat reply. Keep the
+  // local goal in that case, even for dictated input.
+  if (answer.action === 'reply') return fallback;
+  if (answer.action === 'clarify' && (local.timeQuestion ||
+      (local.goals.length && !local.proposal && (!answer.question || answer.question === 'goal'))))
+    return fallback;
   // Keep editable drafts if a model collapses an entire recording into one
   // title, drops an event or asks for a time we can show for review.
   const today = ymdLocal(facts.now ?? new Date());
@@ -847,7 +854,8 @@ export function adopt(
   }
   if (answer.action === 'clarify') {
     const pending = history[history.length - 1]?.pending;
-    return [...history, { ...turn, reply: answer.reply,
+    if (answer.question === 'goal') return [...history, { ...turn, reply: goalQuestion('goal') }];
+    return [...history, { ...turn, reply: goalQuestion(answer.question),
       pending: [pending, local.text].filter(Boolean).join('\n').slice(-1500) }];
   }
   if (answer.action === 'update') {
@@ -883,8 +891,7 @@ export function adopt(
       done: false,
     };
   }).map(fitTitle);
-  if (answer.action === 'reply' || !goals.length)
-    return answer.reply ? [...history, { ...turn, reply: answer.reply }] : fallback;
+  if (!goals.length) return fallback;
   if (answer.action === 'suggest') {
     const taken = (title: string) => {
       const key = normalizeIdeaText(title);
@@ -906,8 +913,8 @@ export function adopt(
         wish: local.wish ?? local.text,
         topic: local.topic,
         picks: many ? [0] : undefined,
-        reply: answer.reply || (local.topic ? ideaPrompt(local.topic, local.text, ideas.length)
-          : many ? 'Which one sounds like you?' : 'How about this?'),
+        reply: local.topic ? ideaPrompt(local.topic, local.text, ideas.length)
+          : many ? 'Which goal should I add?' : 'Add this goal?',
         choices: [many ? 'More ideas' : 'Another idea'],
       },
     ];
@@ -1308,25 +1315,11 @@ function converse(
 
   const fresh = (value: string): Turn[] => {
     const words = plain(value);
-    if (!/[a-z0-9\u0590-\u05FF]/i.test(words)) {
-      if (/\?/.test(value)) return say(helpLine);
-      return say(pick(['Ribbit.', 'Right back at you.']));
-    }
-    if (greeting.test(words)) {
-      if (/night|gn|לילה/.test(words)) return say('Sleep well. The list will keep.');
-      if (/morning|gm|בוקר/.test(words)) return say('Morning! What’s first today?');
-      return say(
-        pick([
-          'Hey! What are we getting done?',
-          'Hi there. What’s on your mind?',
-          'Hey you. Got a goal for me?',
-        ]),
-      );
-    }
-    if (thanks.test(words))
-      return say(pick(['Anytime 💚', 'Always here for you 💚', 'That’s what frogs are for.']));
-    if (laugh.test(words)) return say(pick(['Ribbit.', 'I do my best.']));
-    if (bye.test(words)) return say('See you soon. I’ll keep the list warm.');
+    if (!/[a-z0-9\u0590-\u05FF]/i.test(words) || greeting.test(words) ||
+        thanks.test(words) || laugh.test(words) || bye.test(words) ||
+        howAreYou.test(words) || whoAreYou.test(words) || fond.test(words) ||
+        (rude.test(words) && wordCount(words) <= 6) || joke.test(words))
+      return say(goalQuestion('goal'));
     if (finished.test(words) || past.test(value))
       return say(
         pick([
@@ -1335,15 +1328,6 @@ function converse(
         ]),
       );
     if (helpWords.test(words)) return say(helpLine);
-    if (howAreYou.test(words))
-      return say('Damp and thriving, thanks. What are we getting done?');
-    if (whoAreYou.test(words))
-      return say('Your frog. I keep the list so your head doesn’t have to.');
-    if (fond.test(words)) return say('Aw. I’d blush, but I’m green.');
-    if (rude.test(words) && wordCount(words) <= 6)
-      return say('Ouch. Fair. Tell me what you wanted and I’ll try again.');
-    if (joke.test(words))
-      return say('Why are frogs so happy? They eat whatever bugs them.');
     if (softUndo.test(words)) return say('Nothing to undo. All good.');
     if (yes.test(words))
       return say(
@@ -1360,14 +1344,8 @@ function converse(
     if (filler.test(words))
       return offerIdea('No pressure. Maybe this?', 'easy');
     const request = withoutGreeting(words);
-    if (lowEnergy.test(request))
-      return say('We can sit here a minute. I’m good at that.');
-    if (encouragement.test(request))
-      return say(pick([
-        'Give it two minutes. You’re allowed to stop after that.',
-        'I’m rooting for you. Even the messy first try counts.',
-        'Pick the easiest part. I’ll be here for the victory lap.',
-      ]));
+    if (lowEnergy.test(request) || encouragement.test(request))
+      return say('What’s one small goal I can add for you?');
     if (listQuestion.test(request)) {
       if (!facts.tasks) return say('Your board has the full list. I can add to it.');
       const open = facts.tasks.filter((task) => !task.completed);
@@ -2372,8 +2350,7 @@ export function respond(
 
 const helpLine =
   'Tell me a goal and I’ll add it, like “call mom tomorrow at 5pm” or “gym every Monday”. Or tell me a habit you want and I’ll pitch a tiny version.';
-const unknownLine =
-  'That one’s beyond a frog. I can add goals, change them, or pitch you a small habit.';
+const unknownLine = goalQuestion('goal');
 
 export function isCurrent(history: Turn[], index: number) {
   const turn = history[index];

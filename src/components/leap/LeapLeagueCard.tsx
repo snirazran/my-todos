@@ -273,7 +273,8 @@ function boardItems(
   }
   lines
     .slice()
-    .sort((a, b) => a.at - b.at)
+    // Markers sharing a gap are inserted in order before the same lower score.
+    .sort((a, b) => b.at - a.at)
     .forEach((line) => {
       let index = items.findIndex((item) => (item.kind === 'row' || item.kind === 'ghost') && item.hops < line.at);
       if (index < 0) index = items.length;

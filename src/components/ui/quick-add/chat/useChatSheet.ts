@@ -175,19 +175,23 @@ export function useChatSheet(
     // painted position and pin the viewport while the keyboard retracts.
     const opacity = getComputedStyle(modal).opacity;
     const transform = getComputedStyle(panel).transform;
-    const y = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+    const dockBottom = inline ? getComputedStyle(panel).marginBottom : null;
     const rect = modal.getBoundingClientRect();
     modal.style.setProperty('--exit-top', rect.top + 'px');
     modal.style.setProperty('--exit-height', rect.height + 'px');
     modal.style.setProperty('--exit-pad', getComputedStyle(modal).paddingBottom);
+    // The visual viewport can lose its keyboard inset mid-fade. Freeze the
+    // panel's own margin too, including safe area and short-screen rules.
+    if (dockBottom) modal.style.setProperty('--exit-dock-bottom', dockBottom);
     modal.dataset.closing = 'true';
     panel.getAnimations().forEach((a) => a.cancel());
     modal.getAnimations().forEach((a) => a.cancel());
     const duration = 145;
     panel.animate(
       [
-        { transform: 'translateY(' + y + 'px)' },
-        { transform: 'translateY(' + (y + (inline ? 8 : 30)) + 'px)' },
+        { transform },
+        { transform: (inline ? 'translateY(8px)' : 'translateY(30px)') +
+            (transform === 'none' ? '' : ' ' + transform) },
       ],
       { duration, easing, fill: 'forwards' },
     );

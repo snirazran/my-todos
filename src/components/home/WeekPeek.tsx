@@ -6,6 +6,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { Check, CalendarDays } from 'lucide-react';
 import { animate, motion, useMotionValue } from 'framer-motion';
 import { useDaySwipe } from './useDaySwipe';
+import TaskDetailSheet from '@/components/board/TaskDetailSheet';
 import {
   addDays,
   cmpYmd,
@@ -508,6 +509,7 @@ type PeekFly = {
 
 function PeekCardBody({
   task,
+  onOpen,
   tags,
   lift,
   onToggle,
@@ -516,6 +518,7 @@ function PeekCardBody({
   task: Task;
   tags: TaskMetaTag[];
   lift?: boolean;
+  onOpen?: () => void;
   onToggle?: () => void;
   fly?: PeekFly;
 }) {
@@ -530,7 +533,16 @@ function PeekCardBody({
         TASK_CARD_SURFACE,
       )}
     >
-      <span className="min-w-0 flex-1">
+      {onOpen && (
+        <button
+          type="button"
+          aria-label={`Open task: ${task.text}`}
+          aria-haspopup="dialog"
+          className="absolute inset-0 rounded-[inherit] focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={onOpen}
+        />
+      )}
+      <span className="pointer-events-none min-w-0 flex-1">
         <span
           className={cn(
             'line-clamp-2 break-words text-[17px] font-semibold leading-snug md:text-[17.5px]',
@@ -592,7 +604,7 @@ function PeekCardBody({
       ) : done ? (
         <span
           aria-label="Done"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/[0.1] text-primary dark:bg-primary/[0.14] md:h-12 md:w-12"
+          className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/[0.1] text-primary dark:bg-primary/[0.14] md:h-12 md:w-12"
         >
           <Check className="h-5 w-5" strokeWidth={3.5} />
         </span>
@@ -614,6 +626,7 @@ function PeekCardBody({
 
 function PeekTaskCard({
   task,
+  onOpen,
   tags,
   shift,
   hole,
@@ -627,6 +640,7 @@ function PeekTaskCard({
   task: Task;
   tags: TaskMetaTag[];
   shift: number;
+  onOpen?: () => void;
   hole: boolean;
   moving: boolean;
   onGrab?: GrabHandler;
@@ -642,7 +656,13 @@ function PeekTaskCard({
       data-task-id={task.id}
       data-open={task.completed ? undefined : 'true'}
       data-source={hole ? 'true' : undefined}
-      onPointerDown={onGrab ? (e) => startPeekGrab(e, onGrab) : undefined}
+      onPointerDown={(e) => {
+        grabbedRef.current = false;
+        if (onGrab) startPeekGrab(e, (x, y, el) => {
+          grabbedRef.current = true;
+          onGrab(x, y, el);
+        }, { mouseNeedsMove: true });
+      }}
       onContextMenu={onGrab ? (e) => e.preventDefault() : undefined}
       onDragStart={(e) => e.preventDefault()}
       className={cn(
@@ -657,7 +677,8 @@ function PeekTaskCard({
       }}
     >
       <div className={cn('relative min-h-0 pb-3', collapsed && 'overflow-hidden')}>
-      <PeekCardBody task={task} tags={tags} onToggle={onToggle} fly={fly} />
+      <PeekCardBody task={task} tags={tags} onToggle={onToggle} fly={fly}
+        onOpen={onOpen && (() => { if (!grabbedRef.current) onOpen(); })} />
       <SelectRowOverlay
         task={task}
         radius={HOME_CARD_RADIUS}
@@ -718,6 +739,7 @@ export function DayDragGhost() {
 
 export function DayPeek({
   date,
+  onDuplicate,
   tags,
   onBackToToday,
   onAdd,
@@ -731,6 +753,7 @@ export function DayPeek({
   date: string;
   tags?: TaskMetaTag[];
   onBackToToday: () => void;
+  onDuplicate?: (id: string, when: 'today' | 'tomorrow') => Promise<void>;
   onAdd?: (date: string) => void;
   filters?: TaskFilters;
   onClearFilters?: () => void;
@@ -816,6 +839,9 @@ export function DayPeek({
   };
   const isTomorrow = date === addDays(today, 1);
   const allItems = byDate?.[date] ?? NO_TASKS;
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = allItems.find(item => item.id === detailId) ?? null;
+  const refreshBoard = () => window.dispatchEvent(new Event('board-refresh'));
   const lensOn =
     !!filters &&
     (filters.tags.length > 0 ||
@@ -933,6 +959,10 @@ export function DayPeek({
               <PeekTaskCard
                 key={task.id}
                 task={task}
+                onOpen={!session && !sel?.active ? () => {
+                  hapticSelect();
+                  setDetailId(task.id);
+                } : undefined}
                 tags={cardTags}
                 shift={shiftFor(i, task)}
                 hole={isSourceDay && !landed && task.id === session?.task.id}
@@ -995,6 +1025,35 @@ export function DayPeek({
         </ul>
       )}
 
+      <TaskDetailSheet
+          open={!!detail}
+          onOpenChange={open => { if (!open) setDetailId(null); }}
+          task={detail}
+          tags={tags?.map(tag => ({ ...tag, color: tag.color ?? 'currentColor' }))}
+          isCompleted={!!detail?.completed}
+          isWeekly={detail?.type === 'weekly'}
+          isPast={isPast}
+          monthlyAnchorYmd={date}
+          onComplete={isPast && detail ? () => void togglePast(detail) : undefined}
+          onDuplicate={onDuplicate && detailId ? when => void onDuplicate(detailId, when).then(refreshBoard) : undefined}
+          onUpdateDetails={async details => {
+            if (!detailId) return;
+            try {
+              const res = await fetch('/api/tasks', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  taskId: detailId, date, details,
+                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                }),
+              });
+              if (!res.ok) throw new Error();
+              refreshBoard();
+            } catch {
+              showNotification('Couldn’t save task details. Try again.');
+            }
+          }}
+      />
       {onAdd && !isPast && loaded && (
         <div className={cn(list.length === 0 && 'mt-3')}>
           <AddTaskComposerRow

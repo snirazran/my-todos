@@ -1050,6 +1050,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   renderDay={(d) => (
                     <DayPeek
                       date={d}
+                      onDuplicate={duplicateTask}
                       tags={tags || []}
                       onBackToToday={() => setPeekDate(null)}
                       onAdd={(day) => {

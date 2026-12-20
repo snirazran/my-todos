@@ -1081,6 +1081,7 @@
   .root[data-inline] { --dock-bottom: 12px; }
 }
 .root[data-inline][data-inset] { --dock-bottom: 12px; }
+.root[data-inline][data-closing] { --dock-bottom: var(--exit-dock-bottom); }
 @media (hover:hover) and (pointer:fine) {
   .root[data-inline] .ideas button:hover { background: var(--pond-glow); }
 }

@@ -1796,6 +1796,10 @@ export default function ChatSheet({
               disabled={!!job || !!thinking}
               active={recording}
               onActive={setRecording}
+              onKeyboard={() => {
+                input.current?.focus({ preventScroll: true });
+                setWarning('Tap the microphone on your iPhone keyboard to dictate a goal.');
+              }}
               onError={setWarning}
               onText={(text, submit) => {
                 if (submit && text.length <= 1500) send(text, undefined, true);

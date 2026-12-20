@@ -354,12 +354,13 @@ export default function TaskDetailSheet({
     shownTags[0]?.name,
   ].filter(Boolean).join(' · ');
   const showLeap = isRepeating && !!leapView?.enabled;
+  const showScheduleMeta = minimal || (!onSetRepeat && !onSchedule && !onAddTags);
   const hasMeta =
     isCompleted ||
     showLeap ||
     (isRepeating && streak > 0) ||
-    (minimal &&
-      (!!buddy || isRepeating || !!displayTask.startTime || taskTags.length > 0));
+    (minimal && !!buddy) ||
+    (showScheduleMeta && (isRepeating || !!displayTask.startTime || taskTags.length > 0));
   const reminderOffset = REMINDER_OFFSET_OPTIONS.find(option => option.value === displayTask.reminder);
   const buddyDoneToday =
     !!buddy &&
@@ -473,19 +474,19 @@ export default function TaskDetailSheet({
                         {buddy.status === 'pending' ? (buddy.invitedByMe ? 'Waiting for' : 'Invite from') : 'With'} <bdi>{buddy.partnerName}</bdi>
                       </span>
                     )}
-                    {minimal && isRepeating && (
+                    {showScheduleMeta && isRepeating && (
                       <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1 rounded-full bg-muted/70 px-2.5 text-muted-foreground">
                         <Repeat className="h-3.5 w-3.5" />
                         {repeatLabel}
                       </span>
                     )}
-                    {minimal && displayTask.startTime && (
+                    {showScheduleMeta && displayTask.startTime && (
                       <span className="inline-flex min-h-7 max-w-full items-center [overflow-wrap:anywhere] gap-1 rounded-full bg-muted/70 px-2.5 tabular-nums text-muted-foreground">
                         <Bell className="h-3.5 w-3.5" />
                         {displayTask.startTime}
                       </span>
                     )}
-                    {minimal &&
+                    {showScheduleMeta &&
                       taskTags.map((tagId) => {
                         const t = tagDetails(tagId);
                         if (!t) return null;
