@@ -12,7 +12,7 @@ import { useWardrobeTryOn, WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnSt
 import { pickEmote } from '@/lib/frogEmotes';
 import { byId as staticById, type WardrobeSlot } from '@/lib/skins/catalog';
 import { BackgroundCrossfade } from '@/components/ui/BackgroundCrossfade';
-import { RoomScene } from '@/components/room/RoomScene';
+import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
 import { useRoomMetrics } from '@/hooks/useRoom';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useFurniture } from '@/hooks/useFurniture';
@@ -225,6 +225,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
           </div>
           <PremiumFrogAura />
         </div>
+        <RoomLampButton metrics={room} safeTop className="pointer-events-auto z-10" />
       </div>
     </div>
   ) : (

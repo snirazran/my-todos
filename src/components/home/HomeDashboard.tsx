@@ -956,6 +956,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               mouthOpen={!!grab}
               mouthOffset={roomConcept ? roomMouthOffset : FROG_TONGUE_MOUTH_OFFSET}
               room={roomConcept ? frogRoom : null}
+              roomLit={adventure.carriageVisible}
               isCatching={
                 !!grab && !grab.silent && !grab.key.startsWith('home-focus')
               }
