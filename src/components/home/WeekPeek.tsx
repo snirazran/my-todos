@@ -51,6 +51,7 @@ import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { SelectRowOverlay, useHomeSelection } from '@/components/home/HomeBulk';
 import { HOME_CARD_RADIUS } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
+import { PeekTaskSheet } from '@/components/home/PeekTaskSheet';
 
 const PAST_BLOCKS = 6;
 const FUTURE_BLOCKS = 12;
@@ -618,6 +619,7 @@ function PeekTaskCard({
   onGroupGrab,
   collapsed,
   onToggle,
+  onOpen,
   fly,
 }: {
   task: Task;
@@ -629,20 +631,42 @@ function PeekTaskCard({
   onGroupGrab?: GrabHandler;
   collapsed?: boolean;
   onToggle?: () => void;
+  onOpen?: () => void;
   fly?: PeekFly;
 }) {
   const grabbedRef = useRef(false);
+  const cardGrabbedRef = useRef(false);
   return (
     <li
       data-peek-row
       data-open={task.completed ? undefined : 'true'}
       data-source={hole ? 'true' : undefined}
-      onPointerDown={onGrab ? (e) => startPeekGrab(e, onGrab) : undefined}
+      onPointerDown={(e) => {
+        cardGrabbedRef.current = false;
+        if (onGrab)
+          startPeekGrab(e, (x, y, el) => {
+            cardGrabbedRef.current = true;
+            onGrab(x, y, el);
+          });
+      }}
+      onClick={
+        onOpen
+          ? (e) => {
+              if (cardGrabbedRef.current) {
+                cardGrabbedRef.current = false;
+                return;
+              }
+              if ((e.target as HTMLElement).closest('button, a, input, textarea')) return;
+              onOpen();
+            }
+          : undefined
+      }
       onContextMenu={onGrab ? (e) => e.preventDefault() : undefined}
       onDragStart={(e) => e.preventDefault()}
       className={cn(
         'grid',
         collapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]',
+        onOpen && 'cursor-pointer',
         onGrab && 'cursor-grab select-none [-webkit-touch-callout:none]',
         hole && 'opacity-0',
       )}
@@ -743,6 +767,7 @@ export function DayPeek({
   const { mutate } = useSWRConfig();
   const { showNotification } = useNotification();
   const pendingRef = useRef(new Set<string>());
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const paysFlies = isPast && daysBetween(date, today) <= payableDays;
   const sel = useHomeSelection();
@@ -957,6 +982,7 @@ export function DayPeek({
                 }
                 moving={!!session && !landed}
                 onToggle={isPast && !session ? () => void togglePast(task) : undefined}
+                onOpen={!session && !sel?.active ? () => setOpenId(task.id) : undefined}
                 fly={
                   paysFlies && !session && catchFly && registerFly
                     ? {
@@ -989,6 +1015,16 @@ export function DayPeek({
           })}
         </ul>
       )}
+
+      <PeekTaskSheet
+        date={date}
+        task={openId ? allItems.find((t) => t.id === openId) ?? null : null}
+        tags={tags ?? []}
+        isPast={isPast}
+        dayLabel={dayName === 'Tomorrow' || dayName === 'Yesterday' ? dayName.toLowerCase() : `${dayName}, ${monthDay(date)}`}
+        onClose={() => setOpenId(null)}
+        onToggle={(t) => void togglePast(t)}
+      />
 
       {onAdd && !isPast && loaded && (
         <div className={cn(list.length === 0 && 'mt-3')}>
