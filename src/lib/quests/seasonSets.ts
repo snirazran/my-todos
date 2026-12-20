@@ -1,5 +1,12 @@
 import QuestSeasonModel, { type QuestSeasonDoc } from '@/lib/models/QuestSeason';
 import { normalizeSeasonSet } from '@/lib/quests/seasonLadder';
+import CatalogItemModel from '@/lib/models/CatalogItem';
+import { getZonedYMD } from '@/lib/utils';
+import { nextPreviewPrize, unclaimedPlusPrizes, type PrizeItem } from '@/lib/plus/rewards';
+import {
+  accrueSeasonSteps, findRunningSeason, getUserQuestSeasonState, readSeasonPassConfig,
+  readSeasonTierRewards, reachableSeasonTier, seasonTierFromSteps, tasksCompletedToday,
+} from '@/lib/quests/seasons';
 
 export type SeasonSetSummary = {
   seasonId: string;
@@ -39,29 +46,45 @@ export async function loadSeasonSetSummaries(now: Date = new Date()): Promise<Se
 
 export type SeasonSetProgress = { name: string; total: number; have: number };
 
-export async function loadRunningSeasonSetProgress(
-  inventory: Record<string, number> | null | undefined,
+export async function loadPreviewSeason(
+  user: { wardrobe?: { inventory?: Record<string, number> } } | null,
+  timezone: string,
   now: Date = new Date(),
-): Promise<SeasonSetProgress | null> {
+) {
+  let seasonSet: SeasonSetProgress | null = null;
   try {
-    const season = await QuestSeasonModel.findOne(
-      {
-        isActive: true,
-        startsAt: { $lte: now },
-        endsAt: { $gt: now },
-        'seasonSet.ids.1': { $exists: true },
-      },
-      { name: 1, seasonSet: 1 },
-    ).lean<QuestSeasonDoc>();
-    const set = normalizeSeasonSet(season?.seasonSet);
-    if (!season || !set) return null;
-    const owned = inventory ?? {};
-    return {
+    const season = await findRunningSeason(now);
+    if (!user || !season) return { seasonSet };
+    const set = normalizeSeasonSet(season.seasonSet);
+    const owned = user.wardrobe?.inventory ?? {};
+    if (set) seasonSet = {
       name: season.name,
       total: set.ids.length,
       have: set.ids.filter((id) => (owned[id] ?? 0) > 0).length,
     };
+    // Project today's progress without banking it or creating catalog entries.
+    const config = readSeasonPassConfig(season);
+    const todayKey = getZonedYMD(now, timezone);
+    const { state } = accrueSeasonSteps({
+      state: getUserQuestSeasonState(user, season.seasonId, config.tierCount),
+      config, todayKey, tasksToday: tasksCompletedToday(user, todayKey), seasonRunning: true,
+    });
+    const reachableTier = reachableSeasonTier(state, config, season.endsAt, now, timezone);
+    const pass = {
+      name: season.name, tier: seasonTierFromSteps(state.steps, config), tierCount: config.tierCount,
+      claimedPlusTiers: state.claimedPlusTiers, rewardsByTier: readSeasonTierRewards(season),
+      reachableTier, ended: false,
+    };
+    const ids = unclaimedPlusPrizes(pass, reachableTier)
+      .flatMap(({ reward }) => reward.itemId && !owned[reward.itemId] ? [reward.itemId] : []);
+    if (!ids.length) return { seasonSet };
+    const items = await CatalogItemModel.find(
+      { id: { $in: ids }, hidden: { $ne: true } },
+      { id: 1, name: 1, slot: 1, riveIndex: 1, _id: 0 },
+    ).lean<Array<PrizeItem & { id: string }>>();
+    const nextPrize = nextPreviewPrize(pass, Object.fromEntries(items.map((item) => [item.id, item])), owned);
+    return { seasonSet, nextPrize };
   } catch {
-    return null;
+    return { seasonSet };
   }
 }

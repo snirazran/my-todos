@@ -10,6 +10,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import type { QuestReward, SeasonLane } from '@/lib/quests/types';
 import { RewardTile, rewardLabel, type QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import { seasonFocusTier } from '@/lib/quests/seasonLadder';
+import { seasonFocus, unclaimedPlusPrizes } from '@/lib/plus/rewards';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ export default function SeasonTierPreview({ season, catalog, disabled }: {
   useEffect(() => {
     if (!preview) return;
     const close = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || useUIStore.getState().isPremiumModalOpen) return;
       event.stopPropagation();
       setPreview(null);
     };
@@ -36,18 +37,18 @@ export default function SeasonTierPreview({ season, catalog, disabled }: {
   if (!entry) return null;
 
   const claimedPlus = new Set(season.claimedPlusTiers);
-  const waiting = season.rewardsByTier.filter((row) =>
-    row.tier <= season.tier && !claimedPlus.has(row.tier) && row.premiumRewards.length > 0,
-  ).map((row) => ({ tier: row.tier, reward: row.premiumRewards[0] }));
+  const waiting = unclaimedPlusPrizes(season);
   const unlocked = waiting.length;
   const previewClaimed = !!preview && (preview.lane === 'plus' ? claimedPlus.has(preview.tier) : season.claimedFreeTiers.includes(preview.tier));
-  const upgrade = () => {
-    setPreview(null);
-    useUIStore.getState().setPremiumModalOpen(true, 'season_plus_track');
-  };
+  const reachable = season.reachableTier ?? (season.ended ? season.tier : season.tierCount);
   const offer = !season.isPremium && (unlocked > 0 || (
-    !season.ended && entry.premiumRewards.length > 0 && !claimedPlus.has(tier)
+    tier <= reachable && entry.premiumRewards.length > 0 && !claimedPlus.has(tier)
   ));
+  const upgrade = () => {
+    const selected = preview ?? (unlocked ? undefined : { tier, reward: entry.premiumRewards[0] });
+    const focus = seasonFocus(season, catalog, selected);
+    if (focus) useUIStore.getState().setPremiumModalOpen(true, 'season_plus_track', focus);
+  };
 
   return (
     <section className="border-t border-border/70 pt-4" aria-label={`Tier ${tier} rewards`}>
@@ -124,6 +125,7 @@ export default function SeasonTierPreview({ season, catalog, disabled }: {
               tier={preview.tier}
               reached={preview.tier <= season.tier}
               claimed={previewClaimed}
+              unreachable={preview.tier > reachable}
               rewards={[preview.reward]}
               rewardCatalog={catalog}
               wardrobeIndices={ownedIndices}
@@ -132,7 +134,7 @@ export default function SeasonTierPreview({ season, catalog, disabled }: {
               waiting={preview.lane === 'plus' && offer ? waiting : []}
               onPreview={({ tier, reward }) => setPreview({ tier, lane: 'plus', reward })}
               onClose={() => setPreview(null)}
-              onUpgrade={preview.lane === 'plus' && !previewClaimed && offer ? upgrade : undefined}
+              onUpgrade={preview.lane === 'plus' && !previewClaimed && offer && preview.tier <= reachable ? upgrade : undefined}
             />
           )}
         </AnimatePresence>,

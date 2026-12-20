@@ -1,5 +1,6 @@
 'use client';
 
+import { leapFocus } from '@/lib/plus/rewards';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -294,8 +295,8 @@ export function LeapLeaguesSheet({
     return () => window.clearTimeout(timer);
   }, [open, focus]);
 
-  const getPlus = () => {
-    setPremiumModalOpen(true, 'leap_leagues');
+  const getPlus = (index?: number) => {
+    setPremiumModalOpen(true, 'leap_leagues', leapFocus(view, index));
   };
 
   if (typeof document === 'undefined') return null;
@@ -356,7 +357,7 @@ export function LeapLeaguesSheet({
                     <SeasonLanePill
                       lane="plus"
                       isPremium={view.isPremium}
-                      onUpgrade={view.isPremium ? undefined : getPlus}
+                      onUpgrade={view.isPremium ? undefined : () => getPlus()}
                     />
                   </div>
                 </div>
@@ -456,7 +457,7 @@ export function LeapLeaguesSheet({
                           locked={!view.isPremium}
                           glow={plusGlow}
                           sparkle={!view.isPremium || plusGlow}
-                          onPlus={view.isPremium ? undefined : getPlus}
+                          onPlus={view.isPremium ? undefined : () => getPlus(index)}
                         />
                       </div>
                     </div>
@@ -469,9 +470,9 @@ export function LeapLeaguesSheet({
               <div className="shrink-0 border-t border-border/60 bg-background">
                 <div className="mx-auto w-full max-w-[36rem] px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-1 md:px-6 md:pb-6">
                   <LeapPlusButton
-                    title={plusWaiting ? 'Your Plus gift is waiting' : 'Open two gifts every week'}
+                    title={plusWaiting ? 'Your Plus gift is waiting' : 'Earn an extra weekly gift'}
                     subtitle={plusWaiting ? 'You already earned it this week' : 'One for your goal, one more with Plus'}
-                    onClick={getPlus}
+                    onClick={() => getPlus()}
                   />
                 </div>
               </div>

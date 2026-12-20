@@ -1,5 +1,6 @@
 'use client';
 
+import { leapFocus } from '@/lib/plus/rewards';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -177,7 +178,7 @@ export function LeapHost() {
   const onLandedChoice = async (choice: LandedChoice) => {
     if (choice === 'plus') {
       setPlusPeek(true);
-      setPremiumModalOpen(true, 'leap_leagues');
+      setPremiumModalOpen(true, 'leap_leagues', leapFocus(view));
       return;
     }
     if (chestWeek) markLandedSeen(chestWeek);
@@ -260,7 +261,7 @@ export function LeapHost() {
           open={pitchOpen}
           onClose={(unlock) => {
             setPitchOpen(false);
-            if (unlock) window.setTimeout(() => setPremiumModalOpen(true, 'leap_leagues'), REVEAL_AFTER_CLOSE_MS);
+            if (unlock) window.setTimeout(() => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view)), REVEAL_AFTER_CLOSE_MS);
           }}
         />
       )}

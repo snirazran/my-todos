@@ -25,7 +25,7 @@ import {
   setShieldStateOn,
 } from '@/lib/shields/engine';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
-import { countRareOutfits, recordPlusEarned } from '@/lib/plus/earned';
+import { rareOutfitIds, recordPlusEarned } from '@/lib/plus/earned';
 import type { QuestRewards, SeasonLane } from '@/lib/quests/types';
 
 export async function POST(req: NextRequest) {
@@ -133,25 +133,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: reason }, { status: 400 });
     }
 
-    const rewards: QuestRewards = [];
+    const freeRewards: QuestRewards = [];
     const plusRewards: QuestRewards = [];
     const rewardByTier = new Map(rewardsByTier.map((e) => [e.tier, e]));
     for (const entry of takeFree) {
-      rewards.push(...(rewardByTier.get(entry)?.freeRewards ?? []));
+      freeRewards.push(...(rewardByTier.get(entry)?.freeRewards ?? []));
     }
     for (const entry of takePlus) {
       plusRewards.push(...(rewardByTier.get(entry)?.premiumRewards ?? []));
     }
-    rewards.push(...plusRewards);
-
-    const rewardSummary = grantRewardsToUser(
-      user,
-      resolveSeasonGifts(
-        rewards,
-        readSeasonSet(season),
-        (user.wardrobe?.inventory ?? {}) as Record<string, number>,
-      ),
+    // Resolve both lanes together once so the recap uses the actual draw.
+    const resolvedRewards = resolveSeasonGifts(
+      [...freeRewards, ...plusRewards],
+      readSeasonSet(season),
+      (user.wardrobe?.inventory ?? {}) as Record<string, number>,
     );
+    const rewardSummary = grantRewardsToUser(user, resolvedRewards);
 
     let shieldsGranted = 0;
     let nextShieldState: ReturnType<typeof readShieldState> | null = null;
@@ -190,10 +187,10 @@ export async function POST(req: NextRequest) {
     user.markModified('wardrobe');
     await user.save();
     if (plusRewards.length) {
-      const plusShare = grantRewardsToUser({}, plusRewards);
+      const plusShare = grantRewardsToUser({}, resolvedRewards.slice(freeRewards.length));
       await recordPlusEarned(userId, {
         flies: plusShare.fliesGranted,
-        rareItems: await countRareOutfits(plusShare.grantedItemIds),
+        rareItemIds: await rareOutfitIds(plusShare.grantedItemIds),
       });
     }
 

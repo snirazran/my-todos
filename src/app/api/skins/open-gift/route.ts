@@ -14,7 +14,7 @@ import { ensureGiftRulesConfig } from '@/lib/models/GiftRulesConfig';
 import { giftLuckUpdate, readUserGiftLuck } from '@/lib/skins/giftLuck';
 import { readWishlistPins, wishlistPinKey } from '@/lib/skins/wishlist';
 import { dropFromWishlist } from '@/lib/skins/wishlistServer';
-import { isRareOutfit } from '@/lib/plus/earned';
+import { isRareOutfit, pushEarnedOutfits } from '@/lib/plus/earned';
 import { furnitureCounts } from '@/lib/room/furniture';
 import { furnitureGrant } from '@/lib/room/furnitureServer';
 
@@ -175,11 +175,14 @@ export async function POST(req: NextRequest) {
       }
     }
     set['wardrobe.unseenItems'] = nextUnseen;
-    if (premium && revealed[1] && isRareOutfit(revealed[1].roll.prize)) {
-      inc['plusEarned.rareItems'] = 1;
-    }
+    const bonus = premium ? revealed[1] ?? null : null;
+    const rareBonus = bonus && isRareOutfit(bonus.roll.prize) ? bonus.roll.prize.id : null;
+    if (rareBonus) inc['plusEarned.rareItems'] = 1;
 
-    await UserModel.updateOne({ _id: user._id }, { $inc: inc, $set: set });
+    await UserModel.updateOne(
+      { _id: user._id },
+      { $inc: inc, $set: set, ...pushEarnedOutfits(rareBonus ? [rareBonus] : []) },
+    );
 
     // A slot held by something they now own is a slot they can't use.
     for (const entry of revealed) {
@@ -188,7 +191,6 @@ export async function POST(req: NextRequest) {
       await dropFromWishlist(userId, user.wardrobe, id, kind);
     }
 
-    const bonus = premium ? revealed[1] ?? null : null;
     return json({
       ok: true,
       prize: roll.prize,

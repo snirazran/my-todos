@@ -29,6 +29,8 @@ import {
 } from '@/lib/questClaims';
 import { countClaimableRewards, questClaimRequest } from '@/lib/quests/claimables';
 import { seasonGoal } from '@/lib/quests/seasonGoal';
+import { seasonThumbnail, type Prize } from '@/lib/plus/rewards';
+import { PrizeArt } from '@/components/ui/plus/PrizeArt';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
@@ -47,8 +49,10 @@ type QuestSummary = {
   claimablesRewardCatalog?: RevealCatalog;
 };
 
-function ProgressButton({ icon, label, value, ready, cleared, compact, onClick }: {
+function ProgressButton({ icon, label, value, ready, cleared, compact, onClick, prize, showArrow }: {
   icon: string;
+  prize?: Prize;
+  showArrow?: boolean;
   label: string;
   value: string;
   ready: boolean;
@@ -65,23 +69,30 @@ function ProgressButton({ icon, label, value, ready, cleared, compact, onClick }
         ? 'hover:bg-muted active:bg-muted'
         : ['rounded-2xl', ready ? 'bg-primary/10 text-primary' : 'bg-card text-foreground ring-1 ring-border/60'],
     )}>
-      <motion.img
-        key={value}
-        initial={reduce || cleared ? false : { scale: 0.92, rotate: -8 }}
-        animate={{ scale: 1, rotate: 0 }}
-        transition={{ type: 'spring', duration: 0.5, bounce: 0.2 }}
-        src={icon} alt=""
-        className={cn('size-8 shrink-0 object-contain', compact && 'size-7 narrow:size-6')}
-      />
+      {prize ? (
+        <PrizeArt prize={prize} className={cn('size-8', compact && 'size-7 narrow:size-6')} />
+      ) : (
+        <motion.img
+          key={value}
+          initial={reduce || cleared ? false : { scale: 0.92, rotate: -8 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', duration: 0.5, bounce: 0.2 }}
+          src={icon} alt=""
+          className={cn('size-8 shrink-0 object-contain', compact && 'size-7 narrow:size-6')}
+        />
+      )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[11px] font-bold leading-4 text-muted-foreground">{label}</span>
+        <span className="flex items-center text-[11px] font-bold leading-4 text-muted-foreground">
+          {label}
+          {showArrow && compact && <ChevronRight aria-hidden size={13} strokeWidth={3} className="shrink-0 text-foreground" />}
+        </span>
         <span aria-live="polite" className={cn(
           'block truncate text-[13px] font-extrabold leading-[18px] tabular-nums',
           compact && 'narrow:text-xs',
           ready && 'text-primary',
         )}>{value}</span>
       </span>
-      <ChevronRight aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', compact ? 'hidden md:block' : 'narrow:hidden')} />
+      {!(compact && showArrow) && <ChevronRight aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', compact ? 'hidden md:block' : !showArrow && 'narrow:hidden')} />}
     </button>
   );
 }
@@ -284,6 +295,8 @@ export function TodayProgress({ quests, cleared = false }: { quests?: QuestSumma
           <ProgressButton
             icon="/gift1.webp"
             label="Season"
+            showArrow
+            prize={seasonThumbnail(season, quests?.claimablesRewardCatalog ?? {})}
             ready={seasonReady > 0}
             cleared={cleared}
             compact={compact}
@@ -343,6 +356,7 @@ export function TodayProgress({ quests, cleared = false }: { quests?: QuestSumma
             {seasonPanel && season && (
               <Suspense fallback={<div className="mb-4 h-44 rounded-2xl bg-muted" />}>
                 <SeasonTierPreview
+                  key={season.id}
                   season={season}
                   catalog={quests?.claimablesRewardCatalog ?? {}}
                   disabled={claimingId !== null || revealActive}

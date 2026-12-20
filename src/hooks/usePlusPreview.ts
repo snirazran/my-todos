@@ -5,13 +5,18 @@ import useSWR, { mutate } from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { PlusPreviewState } from '@/lib/plus/preview';
+import type { EarnedOutfit, PreviewPrize } from '@/lib/plus/rewards';
 
-export const PLUS_PREVIEW_KEY = '/api/plus/preview';
+const PLUS_PREVIEW_KEY = '/api/plus/preview';
+export const previewCacheKey = (uid: string, scope: 'active' | 'ended' | 'settings') =>
+  [PLUS_PREVIEW_KEY, uid, scope] as const;
+const previewUrl = () => `${PLUS_PREVIEW_KEY}?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
 
 export type PlusPreviewPayload = {
   preview: PlusPreviewState;
-  earned: { flies: number; rareItems: number };
+  earned: { flies: number; rareItems: number; outfits?: EarnedOutfit[] };
   seasonSet?: { name: string; total: number; have: number } | null;
+  nextPrize?: PreviewPrize;
 };
 
 export function usePlusPreview(): PlusPreviewState | null {
@@ -44,24 +49,25 @@ export function usePlusPreview(): PlusPreviewState | null {
 
 export async function postPlusPreview(
   action: 'start' | 'end_seen',
+  uid: string,
 ): Promise<PlusPreviewPayload | null> {
   try {
-    const res = await fetch(PLUS_PREVIEW_KEY, {
+    const res = await fetch(previewUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action }),
     });
     if (!res.ok) return null;
     const payload = (await res.json()) as PlusPreviewPayload;
-    void mutate(PLUS_PREVIEW_KEY, payload, { revalidate: false });
+    void mutate(previewCacheKey(uid, action === 'start' ? 'active' : 'ended'), payload, { revalidate: false });
     return payload;
   } catch {
     return null;
   }
 }
 
-export async function fetchPlusPreview(url: string): Promise<PlusPreviewPayload> {
-  const res = await fetch(url, { cache: 'no-store' });
+export async function fetchPlusPreview(): Promise<PlusPreviewPayload> {
+  const res = await fetch(previewUrl(), { cache: 'no-store' });
   if (!res.ok) throw new Error(`Plus preview failed (${res.status})`);
   return res.json();
 }

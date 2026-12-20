@@ -21,6 +21,7 @@ import {
   normalizeSeasonSkinIds,
   normalizeSeasonSkinPool,
   normalizeSeasonSlotRarities,
+  reachableSeasonTier,
   seasonSetFromSkinIds,
   SEASON_LADDER_VERSION,
   SEASON_PASS_DEFAULTS,
@@ -61,6 +62,7 @@ export type QuestSeasonView = {
   ended: boolean;
   tierCount: number;
   tier: number;
+  reachableTier?: number;
   steps: number;
   stepsPerTier: number;
   stepsIntoTier: number;
@@ -325,6 +327,7 @@ export function unclaimedSeasonTiers(
 }
 
 export function buildSeasonView(args: {
+  timezone: string;
   season: QuestSeasonDoc;
   state: UserQuestSeasonState;
   config: SeasonPassConfig;
@@ -373,6 +376,7 @@ export function buildSeasonView(args: {
     ended: season.endsAt.getTime() <= args.now.getTime(),
     tierCount: config.tierCount,
     tier,
+    reachableTier: reachableSeasonTier(state, config, season.endsAt, args.now, args.timezone),
     steps: state.steps,
     stepsPerTier: config.stepsPerTier,
     stepsIntoTier: Math.max(0, state.steps - tier * config.stepsPerTier),
@@ -472,6 +476,7 @@ export async function getQuestSeasonViews(args: {
       ).catch(() => {});
     }
     graceView = buildSeasonView({
+      timezone: args.timezone,
       season: graceSeason.season,
       state: graceState,
       config: graceSeason.config,
@@ -512,6 +517,7 @@ export async function getQuestSeasonViews(args: {
 
   return {
     active: buildSeasonView({
+      timezone: args.timezone,
       season,
       state,
       config,

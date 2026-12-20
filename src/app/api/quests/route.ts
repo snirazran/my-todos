@@ -606,7 +606,7 @@ export async function GET(req: Request) {
           row.tier <= previewSeason.tier && row.premiumRewards.length &&
           !previewSeason.claimedPlusTiers.includes(row.tier),
         );
-        for (const row of waiting.slice(0, 6)) claimableRewards.push(row.premiumRewards[0]);
+        for (const row of waiting.slice(0, 6)) claimableRewards.push(...row.premiumRewards);
       }
     }
     const seasonArt = [activeSeason, graceSeason]

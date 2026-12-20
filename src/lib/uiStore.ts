@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { HintGuideContext } from '@/lib/hints/guides';
+import type { PlusFocus } from '@/lib/plus/rewards';
 import { normalizeWeekStart, type WeekStartDay } from '@/lib/weekStart';
 
 interface UIState {
@@ -32,7 +33,8 @@ interface UIState {
 
   isPremiumModalOpen: boolean;
   premiumModalPlacement: string;
-  setPremiumModalOpen: (open: boolean, placement?: string) => void;
+  premiumModalFocus?: PlusFocus;
+  setPremiumModalOpen: (open: boolean, placement?: string, focus?: PlusFocus) => void;
 
   isFlyShopOpen: boolean;
   /** Flies the user is short by, when the shop is opened from a blocked
@@ -97,8 +99,8 @@ export const useUIStore = create<UIState>()(
 
       isPremiumModalOpen: false,
       premiumModalPlacement: 'unknown',
-      setPremiumModalOpen: (open: boolean, placement = 'unknown') =>
-        set({ isPremiumModalOpen: open, ...(open ? { premiumModalPlacement: placement } : {}) }),
+      setPremiumModalOpen: (open: boolean, placement = 'unknown', focus?: PlusFocus) =>
+        set({ isPremiumModalOpen: open, ...(open ? { premiumModalPlacement: placement, premiumModalFocus: focus } : {}) }),
 
       isFlyShopOpen: false,
       flyShopNeed: null,

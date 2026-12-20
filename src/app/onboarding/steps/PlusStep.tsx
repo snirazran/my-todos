@@ -6,7 +6,7 @@ import { Bell, Check, Crown } from 'lucide-react';
 import Frog, { type FrogEmote, type FrogHandle } from '@/components/ui/frog';
 import { Icon } from '@/components/ui/Icon';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
-import { PlusAccountPrompt, usePlusPaywall } from '@/components/ui/PlusUpgradeModal';
+import { PlanSwitch, PlusAccountPrompt, usePlusPaywall } from '@/components/ui/PlusUpgradeModal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import type { PlusPriceInfo } from '@/lib/purchases';
@@ -40,7 +40,7 @@ const PAGE_EMOTE: Record<Page, FrogEmote> = {
 };
 
 const PAGE_LOOK: Record<Page, string[]> = {
-  free: [],
+  free: ['3023', '2014', '4001'],
   reminder: ['4019'],
   discount: ['3023', '2014', '4001'],
   checkout: ['3026'],
@@ -49,14 +49,7 @@ const PAGE_LOOK: Record<Page, string[]> = {
 type OfferProp = { emoji: string; place: string; size: string; loop: string; waves?: boolean };
 
 const PAGE_PROPS: Record<Page, OfferProp[]> = {
-  free: [
-    {
-      emoji: '💚',
-      place: 'bottom-[calc(100%+14px)] left-[calc(50%-124px)] short:left-[calc(50%-108px)] lg:bottom-[calc(100%+40px)] lg:left-[calc(50%-184px)]',
-      size: 'text-[46px] short:text-[38px] lg:text-[62px]',
-      loop: 'motion-safe:animate-[offer-heartbeat_1.9s_ease-in-out_infinite]',
-    },
-  ],
+  free: [],
   reminder: [
     {
       emoji: '🔔',
@@ -107,7 +100,7 @@ function pageLook(
 ) {
   const look: Partial<Record<WardrobeSlot, number>> = { ...base };
   if (!catalog.length) return look;
-  LOOK_SLOTS.forEach((slot) => {
+  if (page !== 'free') LOOK_SLOTS.forEach((slot) => {
     look[slot] = 0;
   });
   PAGE_LOOK[page].forEach((id) => {
@@ -229,7 +222,7 @@ function OfferProps({ page, still }: { page: Page; still: boolean }) {
   );
 }
 
-function OfferTicket({ percent }: { percent: number }) {
+function OfferTicket({ percent, plan }: { percent: number; plan: string }) {
   return (
     <span className="relative inline-flex drop-shadow-[0_5px_0_#c47a0a]">
       <span className="relative flex items-center gap-3 overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#fef3c7_0%,#fcd34d_42%,#f59e0b_100%)] px-9 py-3.5 [-webkit-mask:radial-gradient(circle_12px_at_0_50%,transparent_96%,#000),radial-gradient(circle_12px_at_100%_50%,transparent_96%,#000)] [-webkit-mask-composite:source-in] [mask-composite:intersect] [mask:radial-gradient(circle_12px_at_0_50%,transparent_96%,#000),radial-gradient(circle_12px_at_100%_50%,transparent_96%,#000)] short:py-3">
@@ -240,7 +233,7 @@ function OfferTicket({ percent }: { percent: number }) {
         <span className="flex flex-col items-start">
           <span className="text-[26px] font-black leading-none text-amber-950 short:text-[22px]">OFF</span>
           <span className="mt-1.5 text-[10.5px] font-black uppercase tracking-[0.14em] text-amber-900/75">
-            Plus yearly
+            Plus {plan}
           </span>
         </span>
         <span
@@ -289,7 +282,7 @@ function OfferTimeline({
       key: 'today',
       icon: <LockOpenSolid />,
       title: 'Today',
-      body: 'Get instant access and see how it changes your life.',
+      body: 'Earn double quest flies and get two prizes per gift.',
     },
   ];
   if (hasReminder) {
@@ -359,6 +352,8 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
   const {
     mounted,
     plan,
+    pricing,
+    selectPlan,
     purchasing,
     purchaseError,
     needsAccount,
@@ -389,10 +384,10 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
   const frogRef = useRef<FrogHandle>(null);
   const shortScreen = useMediaQuery('(max-width: 767px) and (max-height: 700px)');
   const desktop = useMediaQuery('(min-width: 1024px)');
-  const frogHeight = desktop ? 315 : shortScreen ? 176 : 216;
-  const frogWidth = Math.round((frogHeight * 128) / 144);
   const [start] = useState(() => new Date());
   const [page, setPage] = useState<Page>('free');
+  const frogHeight = desktop ? 315 : shortScreen ? 176 : 216;
+  const frogWidth = Math.round((frogHeight * 128) / 144);
   const [direction, setDirection] = useState(1);
   const [swapping, setSwapping] = useState(false);
   const firstPage = useRef(true);
@@ -443,7 +438,6 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
   const period = plan === 'yearly' ? 'year' : 'month';
   const trialDuration = formatTrialPeriod(trial);
   const pricesReady = !pricingLoading && !pricesPending;
-  const canContinueFree = page === 'free' && pricesReady;
   const frogHidden = checkout && !desktop;
   const lookPage = frogHidden ? pages[Math.max(0, index - 1)] : page;
   const look = useMemo(() => pageLook(lookPage, catalog, indices), [lookPage, catalog, indices]);
@@ -476,10 +470,10 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
     }, SWAP_OUT_MS);
   };
   const advance = () => {
-    if (!checkout) {
-      go(pages[Math.min(pages.length - 1, index + 1)], 1);
-    } else if (!selected) {
+    if (!selected) {
       setPricingAttempt((attempt) => attempt + 1);
+    } else if (!checkout) {
+      go(pages[Math.min(pages.length - 1, index + 1)], 1);
     } else {
       void startPurchase();
     }
@@ -503,12 +497,8 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
 
   const copy: Record<Page, { eyebrow: ReactNode; title: ReactNode; eyebrowClass?: string }> = {
     free: {
-      eyebrow: 'Frogress is free to use',
-      title: trialDuration ? (
-        <>But we’d love for you to try Plus for {accent(`${trialDuration} free`)} too!</>
-      ) : (
-        <>But we’d love for you to try {accent('Frogress Plus')} too!</>
-      ),
+      eyebrow: null,
+      title: <>{paywallContext.headline} {accent(paywallContext.accent)}</>,
     },
     reminder: {
       eyebrow: 'Free to cancel anytime',
@@ -525,19 +515,19 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
       ),
     },
     discount: {
-      eyebrow: 'One-time offer!',
+      eyebrow: 'Welcome price',
       eyebrowClass: 'font-black text-amber-600 dark:text-amber-400',
       title: trialDuration ? (
-        <>{accent(`${save}% off`, 'text-amber-600 dark:text-amber-400')} when you start your free trial now</>
+        <>{accent(`${save}% off`, 'text-amber-600 dark:text-amber-400')} after your free trial</>
       ) : (
-        <>{accent(`${save}% off`, 'text-amber-600 dark:text-amber-400')} Frogress Plus when you join now</>
+        <>{accent(`${save}% off`, 'text-amber-600 dark:text-amber-400')} Frogress Plus</>
       ),
     },
     checkout: {
       eyebrow: save ? (
         <span className="inline-flex items-center gap-1.5">
           <Check className="h-4 w-4" strokeWidth={3.5} />
-          One-time offer applied
+          Welcome price applied
         </span>
       ) : trialDuration ? (
         'No charge today'
@@ -564,11 +554,11 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
         : 'Get Plus'
     : page === 'discount'
       ? trialDuration
-        ? 'See FREE offer details'
+        ? 'Review trial details'
         : 'See offer details'
       : trialDuration
-        ? 'See my FREE offer'
-        : 'See my offer';
+        ? `Explore ${trialDuration} free`
+        : 'Explore Plus';
 
   const slide = reduceMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
@@ -580,6 +570,12 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
 
   const checkoutDetails = (
     <div className="w-full px-1">
+      {pricing?.monthly && pricing.yearly && (
+        <div className="mb-5 short:mb-3">
+          <PlanSwitch plan={plan} onSelect={selectPlan} pricing={pricing} pricingFailed={pricingFailed}
+            busy={purchasing} onRetry={() => setPricingAttempt((attempt) => attempt + 1)} />
+        </div>
+      )}
       {trial && selected ? (
         <OfferTimeline
           trial={trial}
@@ -615,7 +611,7 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
         className="relative -top-2 block h-4 w-[168px] rounded-[50%] bg-zinc-900/10 dark:bg-black/45 short:w-[136px]"
       />
     ) : page === 'discount' ? (
-      <OfferTicket percent={save} />
+      <OfferTicket percent={save} plan={plan} />
     ) : (
       <PlusBar />
     );
@@ -643,11 +639,12 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
         className={cn(
           'flex w-full flex-col pt-[calc(4.5rem+env(safe-area-inset-top))] short:pt-[calc(3rem+env(safe-area-inset-top))] md:mx-auto md:max-w-md md:pt-24 lg:pt-0',
           !checkout && 'min-h-[calc(12.5rem+env(safe-area-inset-top))] short:min-h-[calc(10.25rem+env(safe-area-inset-top))] md:min-h-[14rem] lg:min-h-0',
+          page === 'free' && 'short:min-h-0 short:pt-[calc(1.25rem+env(safe-area-inset-top))]',
           swapFade,
         )}
       >
         <AnimatePresence key={checkout ? 'checkout' : 'offer'} mode="wait" initial={false}>
-          {pricesReady ? (
+          {pricesReady || page === 'free' ? (
             <motion.div
               key={page}
               initial={{ opacity: 0, y: 10 }}
@@ -656,22 +653,27 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
               transition={{ duration: 0.24, ease: EASE }}
               className="text-center"
             >
-              <p
+              {heading.eyebrow && <p
                 className={cn(
                   'text-[16px] font-bold leading-snug text-muted-foreground short:text-[15px] lg:text-[18px]',
                   heading.eyebrowClass,
                 )}
               >
                 {heading.eyebrow}
-              </p>
+              </p>}
               <h1
                 className={cn(
-                  'mx-auto mt-1 max-w-[21rem] text-balance text-[27px] font-black leading-[1.16] tracking-tight text-foreground short:text-[24px] lg:mt-2 lg:max-w-[27rem] lg:text-[36px] lg:leading-[1.12] lg:short-screen:max-w-[30rem] lg:short-screen:text-[30px]',
+                  'mx-auto mt-1 max-w-[21rem] break-words text-balance text-[27px] font-black leading-[1.16] tracking-tight text-foreground short:text-[24px] lg:mt-2 lg:max-w-[27rem] lg:text-[36px] lg:leading-[1.12] lg:short-screen:max-w-[30rem] lg:short-screen:text-[30px]',
                   checkout && 'max-w-none text-[25px] short:text-[23px] lg:max-w-[30rem] lg:text-[32px]',
                 )}
               >
                 {heading.title}
               </h1>
+              {page === 'free' && (
+                <p className="mx-auto mt-2 max-w-xs text-balance text-[15px] font-semibold leading-snug text-muted-foreground">
+                  {paywallContext.sub}
+                </p>
+              )}
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -688,6 +690,7 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
         className={cn(
           'relative w-full flex-1 md:mx-auto md:max-w-md lg:static lg:min-h-0 lg:flex-none',
           !checkout && 'min-h-[15rem] short:min-h-[13rem]',
+          page === 'free' && 'short:min-h-[11rem]',
           !desktop && swapFade,
         )}
       >
@@ -699,7 +702,7 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
                 ? Math.round(viewportHeight / 2) + 31
                 : 'calc(50vh + 31px)'
               : bodyHeight
-                ? Math.max(Math.round(frogHeight * 0.45), Math.round(bodyHeight / 2 + SEAT_DROP))
+                ? Math.max(page === 'free' ? frogHeight - 12 : Math.round(frogHeight * 0.45), Math.round(bodyHeight / 2 + SEAT_DROP))
                 : `calc(50% + ${SEAT_DROP}px)`,
           }}
         >
@@ -747,6 +750,19 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
         </div>
       </div>
 
+      {page === 'free' && (
+        <ul className="mx-auto grid w-full max-w-sm gap-3 px-1 short:gap-2 lg:mt-8">
+          {paywallContext.benefits.slice(1).map(({ icon, title, body }) => (
+            <li key={icon} className="flex items-center gap-3">
+              <Icon name={icon} className="size-10 shrink-0" />
+              <div>
+                <p className="text-[15px] font-black leading-tight">{title}</p>
+                <p className="mt-0.5 text-[13px] font-semibold leading-snug text-muted-foreground short:hidden">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       <OnboardingFooter
         className={cn(
           'gap-1.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] short:gap-1 short:pb-3 md:bg-transparent md:pb-10 lg:static lg:mt-8 lg:pb-0 lg:short-screen:mt-3 md:[&>span:first-child]:hidden',
@@ -763,14 +779,9 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
             The offer couldn’t load. You can continue for free.
           </p>
         ) : null}
-        {!checkout ? (
-          <p
-            className={cn(
-              'mb-1 text-center text-[14px] font-bold text-muted-foreground',
-              page !== 'discount' && 'invisible',
-            )}
-          >
-            A welcome gift for you & {frogName}
+        {page === 'discount' ? (
+          <p className="mb-1 text-center text-[14px] font-bold text-muted-foreground">
+            Your {plan} Plus offer
           </p>
         ) : null}
         {checkout ? (
@@ -806,35 +817,11 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
             aria-hidden
             className="pointer-events-none absolute inset-y-0 -left-[40%] -z-10 w-[35%] bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-0 motion-safe:animate-[plus-cta-shine_4.2s_ease-in-out_1.2s_infinite]"
           />
-          {ctaLabel}
+          {pricingFailed && !selected ? 'Retry prices' : ctaLabel}
         </OnboardingButton>
-        {!checkout ? (
-          <OnboardingButton
-            variant="ghost"
-            onClick={skip}
-            disabled={!canContinueFree}
-            className={cn('mt-1.5 h-10 short:mt-0.5 short:h-8', !canContinueFree && 'invisible')}
-          >
-            Continue for free
-          </OnboardingButton>
-        ) : null}
-        {checkout ? (
-          <>
-            <OnboardingButton
-              variant="ghost"
-              onClick={skip}
-              disabled={purchasing}
-              className="mt-2.5 h-10 short:mt-1 short:h-8 lg:mt-1 lg:short-screen:mt-0 lg:short-screen:h-8"
-            >
-              {save ? 'Skip this one-time offer' : 'Not now'}
-            </OnboardingButton>
-            {save ? (
-              <p className="mt-1 text-center text-[13px] font-black text-amber-600 short:mt-0 dark:text-amber-400 lg:short-screen:mt-0">
-                Offer expires when you leave this screen
-              </p>
-            ) : null}
-          </>
-        ) : null}
+        <OnboardingButton variant="ghost" onClick={skip} disabled={purchasing} className="mt-1.5 h-11 short:mt-0.5">
+          Continue for free
+        </OnboardingButton>
       </OnboardingFooter>
 
       <PlusAccountPrompt

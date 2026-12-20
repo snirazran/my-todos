@@ -2,6 +2,8 @@ import type { IconName } from '@/components/ui/Icon';
 import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
+import type { PlusFocus, PreviewPrize, Prize } from '@/lib/plus/rewards';
+import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
 
 export type PlusBenefit = { icon: IconName; title: string; body: string };
 export type PlusPerk = { label: string; free: string; plus: string };
@@ -31,17 +33,6 @@ export function skipAdsPlacement(placement: string): string {
 export function afterAdPlacement(placement: string): string {
   return `after_ad_${placement}`;
 }
-
-const COACH: PlusBenefit = {
-  icon: 'patterns',
-  title: 'Know what keeps you going',
-  body: 'A weekly coach read, with one thing to try.',
-};
-const SUPPORT: PlusBenefit = {
-  icon: 'community',
-  title: 'Support a small indie team',
-  body: 'Help us keep making Frogress better.',
-};
 
 const SHOP_TOTAL = DEFAULT_SHOP_SALES.freeSlots + DEFAULT_SHOP_SALES.plusSlots;
 export const INCLUDED = 'Included';
@@ -98,19 +89,26 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
   const context: PaywallContext = {
     headline: `Spoil ${name}.`,
     accent: 'Twice the goodies.',
-    sub: 'Double flies from quests, two prizes per gift and every Special outfit.',
+    sub: 'Double quest flies, two prizes per gift and more Special shop picks.',
     benefits: [],
     perks: perksLed(),
   };
   if (placement === 'onboarding') return {
     ...context,
-    benefits: [COACH, { icon: 'x2', title: 'More for every win', body: 'Double flies from quests, two prizes per gift.' }, SUPPORT],
+    headline: `Dress up ${name}`,
+    accent: 'as you finish tasks',
+    sub: 'Climb season tiers to unlock extra rewards with Plus.',
+    benefits: [
+      { icon: 'wardrobe', title: 'Season rewards', body: `Finish tasks to unlock extra prizes for ${name} as you climb.` },
+      { icon: 'x2', title: 'Double quest flies', body: 'Spend them on outfits and furniture in the shop.' },
+      { icon: 'closetGifts', title: 'Two prizes per gift', body: 'Hit your weekly Leap goal for an extra gift, too.' },
+    ],
   };
   if (placement === 'plus_preview_ended') return {
     ...context,
-    headline: 'Your 3 days are up.',
-    accent: `Keep Plus for ${name}?`,
-    sub: 'Nothing was charged. Join to keep earning double.',
+    headline: `Your ${PLUS_PREVIEW_DAYS}-day preview ended`,
+    accent: 'Nothing was charged',
+    sub: `You keep what you earned for ${name}.`,
   };
   if (placement.startsWith('plus_preview')) return {
     ...context,
@@ -140,14 +138,14 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
   if (placement === 'season_plus_track') return {
     ...context,
     headline: 'Same progress.',
-    accent: 'Twice the rewards.',
-    sub: `A second reward for ${name} at every tier you reach.`,
+    accent: 'More season rewards.',
+    sub: `Open the Plus track for ${name} at the tiers you reach.`,
     perks: perksLed('season'),
   };
   if (placement === 'leap_leagues') return {
     ...context,
-    headline: 'Same habits.',
-    accent: 'Two gifts a week.',
+    headline: 'Meet your weekly goal',
+    accent: 'for an extra gift',
     sub: `A second gift for ${name} every week you hit your goal.`,
     perks: perksLed('league', 'flies', 'lilyPad'),
   };
@@ -194,6 +192,68 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
     perks: perksLed('coach'),
   };
   return context;
+}
+
+export function prizeName({ reward, item }: Prize): string {
+  const amount = reward.amount ?? 1;
+  if (reward.type === 'FLIES') {
+    if (reward.amountMode === 'random') return `${reward.minAmount ?? 1}–${reward.maxAmount ?? reward.minAmount ?? 1} flies`;
+    return amount === 1 ? '1 fly' : `${amount} flies`;
+  }
+  if (reward.type === 'SHIELD') return amount === 1 ? 'Lily Pad' : `${amount} Lily Pads`;
+  if (reward.type === 'RARITY_ITEM') return `${amount} ${reward.rarity} ${amount === 1 ? 'item' : 'items'}`;
+  const name = item?.name || (reward.type === 'BOX' ? 'Gift' : reward.type === 'BACKGROUND' ? 'Background' : 'Item');
+  return amount > 1 ? `${amount} × ${name}` : name;
+}
+
+export function focusedOffer(
+  base: PaywallContext, placement: string, focus?: PlusFocus, shopItem?: string, next?: PreviewPrize,
+): PaywallContext {
+  if (placement === 'season_plus_track' && focus?.kind === 'season') {
+    const { ready, reached, tier, name } = focus;
+    const count = `${ready} ${ready === 1 ? 'reward' : 'rewards'}`;
+    return {
+      ...base,
+      headline: reached ? `Unlock ${count}` : `Reach tier ${tier}`,
+      accent: reached ? 'with Plus' : 'on the Plus track',
+      sub: reached
+        ? `Collect from ${name} as soon as you upgrade.`
+        : ready ? `${count} from earlier tiers will unlock as soon as you upgrade.` : `Finish tasks to climb the ${name} pass.`,
+    };
+  }
+  if (placement === 'leap_leagues' && focus?.kind === 'leap') {
+    const { current, league, landed, target, days } = focus;
+    return {
+      ...base, headline: landed ? 'Weekly goal met!' : league || 'Weekly Leap',
+      accent: landed ? 'Unlock your Plus gift' : 'An extra weekly gift',
+      sub: !current ? 'Meet the weekly goal in this league with Plus.'
+        : landed ? 'Upgrade to collect this week’s extra gift.'
+        : target ? `Complete ${target} habits across ${days} or more days this week with Plus.`
+        : 'Meet your weekly Leap goal with Plus to earn this gift.',
+    };
+  }
+  if (placement === 'shop_plus_slot' && focus?.kind === 'room') {
+    return {
+      ...base, headline: focus.name, accent: 'in your room',
+      sub: 'Plus opens this Special pick. Buy it with flies in the shop.',
+    };
+  }
+  if (shopItem && (placement === 'shop_plus_slot' || placement === 'shop_plus_sale')) {
+    return {
+      ...base, headline: shopItem,
+      sub: placement === 'shop_plus_sale' ? 'Use Plus to buy this look with flies at the sale price.'
+        : 'Buy this look with flies once you unlock Plus.',
+    };
+  }
+  if (placement === 'settings_menu' && next) {
+    return {
+      ...base, headline: next.season, accent: 'Season rewards',
+      sub: next.reached ? `Tier ${next.tier} reached. Collect this prize with Plus.`
+        : `Reach tier ${next.tier} with Plus to collect this prize.`,
+      perks: perksLed('season'),
+    };
+  }
+  return base;
 }
 
 export type TrialPeriod = { unit: 'D' | 'W' | 'M' | 'Y'; count: number };

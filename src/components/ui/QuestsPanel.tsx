@@ -11,6 +11,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronRight,
   Clock,
   Gift,
   Lock,
@@ -31,6 +32,8 @@ import type {
 } from '@/lib/quests/types';
 import { SEASON_GIFT_ID, seasonFocusTier } from '@/lib/quests/seasonLadder';
 import { seasonGoal } from '@/lib/quests/seasonGoal';
+import type { QuestSeasonView } from '@/lib/quests/seasons';
+import { seasonFocus, unclaimedPlusPrizes, type PlusFocus } from '@/lib/plus/rewards';
 import {
   DailyChecklistCard,
   getRewardQuantityLabel,
@@ -90,49 +93,7 @@ type QuestsResponse = {
   rewardCatalog: Record<string, ItemDef>;
 };
 
-type SeasonImages = {
-  mobile: string;
-  tablet: string;
-  web: string;
-  webLarge: string;
-};
-
-type QuestSeasonView = {
-  id: string;
-  name: string;
-  images: SeasonImages;
-  palette?: SeasonPalette | null;
-  startsAt: string;
-  endsAt: string;
-  graceEndsAt: string;
-  ended: boolean;
-  tierCount: number;
-  tier: number;
-  steps: number;
-  stepsPerTier: number;
-  stepsIntoTier: number;
-  tasksPerStep: number;
-  maxStepsPerDay: number;
-  tasksToday: number;
-  stepsToday: number;
-  dailyTaskGoal: number;
-  tierSkipCost: number;
-  flyBalance: number;
-  purchasedTiers: number;
-  isPremium: boolean;
-  claimedFreeTiers: number[];
-  claimedPlusTiers: number[];
-  claimableFreeTiers: number[];
-  claimablePlusTiers: number[];
-  claimableCount: number;
-  claimable: boolean;
-  set?: { ids: string[]; heroId: string | null; ownedIds: string[] } | null;
-  rewardsByTier: Array<{
-    tier: number;
-    freeRewards: QuestReward[];
-    premiumRewards: QuestReward[];
-  }>;
-};
+type SeasonImages = QuestSeasonView['images'];
 
 function seasonCoverSrc(images?: SeasonImages | null) {
   return images?.mobile || images?.tablet || images?.web || images?.webLarge || null;
@@ -260,9 +221,9 @@ export function QuestsPanel({
     block: FrogPromptBlock;
   } | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
-  const [plusPlacement, setPlusPlacement] = useState('quests');
-  const openPlus = (placement: string) => {
-    setPlusPlacement(placement);
+  const [plusFocus, setPlusFocus] = useState<PlusFocus>();
+  const openPlus = (focus: PlusFocus) => {
+    setPlusFocus(focus);
     setPlusOpen(true);
   };
   const [claimingSeason, setClaimingSeason] = useState(false);
@@ -500,6 +461,7 @@ export function QuestsPanel({
   };
 
   const renderContent = () => {
+    const selectedSeason = openSeasonKind === 'grace' ? data?.graceSeason : data?.activeSeason;
     return (
       <>
               <div className="relative z-10 flex-1 overflow-hidden md:flex-none md:overflow-visible">
@@ -575,13 +537,24 @@ export function QuestsPanel({
                             <QuestSeasonBanner
                               season={data.activeSeason}
                               onView={() => setOpenSeasonKind('active')}
-                            />
+                            >
+                              <SeasonPassCard
+                                season={data.activeSeason}
+                                palette={pagePalette}
+                                rewardCatalog={data.rewardCatalog}
+                                claiming={claimingSeason}
+                                onOpen={() => setOpenSeasonKind('active')}
+                                onClaimAll={() =>
+                                  void handleClaimSeason(data.activeSeason?.id, undefined, undefined, 'active')
+                                }
+                              />
+                            </QuestSeasonBanner>
                           )}
                           <div
                             className={cn(
                               'mx-auto flex w-full max-w-3xl flex-col gap-7 md:gap-9',
                               data.activeSeason &&
-                                'relative z-10 -mt-6 bg-[hsl(var(--board-list))] px-3 pt-4 dark:bg-background md:-mt-8 md:bg-transparent md:px-6 md:pt-8 md:dark:bg-transparent',
+                                'relative z-10 -mt-6 min-h-6 bg-[hsl(var(--board-list))] px-3 pt-4 dark:bg-background md:-mt-8 md:bg-transparent md:px-6 md:pt-8 md:dark:bg-transparent',
                             )}
                           >
                             {data.activeSeason && (
@@ -602,23 +575,6 @@ export function QuestsPanel({
                                   </span>
                                 )}
                               </div>
-                            )}
-                            {data.activeSeason && (
-                              <SeasonPassCard
-                                season={data.activeSeason}
-                                palette={pagePalette}
-                                rewardCatalog={data.rewardCatalog as Record<string, ItemDef>}
-                                claiming={claimingSeason}
-                                onOpen={() => setOpenSeasonKind('active')}
-                                onClaimAll={() =>
-                                  void handleClaimSeason(
-                                    data.activeSeason?.id,
-                                    undefined,
-                                    undefined,
-                                    'active',
-                                  )
-                                }
-                              />
                             )}
                             {data.graceSeason && (
                               <SeasonGraceCard
@@ -663,29 +619,26 @@ export function QuestsPanel({
                 )}
               </div>
               <QuestSeasonEventOverlay
-                season={
-                  openSeasonKind === 'grace'
-                    ? data?.graceSeason ?? null
-                    : data?.activeSeason ?? null
-                }
+                key={`${openSeasonKind}:${selectedSeason?.id}:${data?.isPremium}`}
+                season={selectedSeason ?? null}
                 open={openSeasonKind !== null}
                 rewardCatalog={data?.rewardCatalog ?? {}}
                 isPremium={data?.isPremium ?? false}
                 claiming={claimingSeason}
                 onClose={() => setOpenSeasonKind(null)}
                 onClaim={(tier, lane) =>
-                  void handleClaimSeason(
-                    openSeasonKind === 'grace'
-                      ? data?.graceSeason?.id
-                      : data?.activeSeason?.id,
-                    tier,
-                    lane,
-                  )
+                  void handleClaimSeason(selectedSeason?.id, tier, lane)
                 }
-                onUpgrade={() => openPlus('season_plus_track')}
+                onUpgrade={openPlus}
+                plusOpen={plusOpen}
                 paused={revealActive}
               />
-              <PlusUpgradeModal open={plusOpen} placement={plusPlacement} onClose={() => setPlusOpen(false)} />
+              <PlusUpgradeModal
+                open={plusOpen}
+                placement="season_plus_track"
+                focus={plusFocus}
+                onClose={() => setPlusOpen(false)}
+              />
               <FrogPromptSheet
                 open={!!promptTarget}
                 questId={promptTarget?.questId ?? null}
@@ -848,33 +801,33 @@ function PondWaveEdge() {
 
 function QuestSeasonBanner({
   season,
+  children,
   onView,
 }: {
   season: QuestSeasonView;
+  children: React.ReactNode;
   onView: () => void;
 }) {
   const timeLeft = useSeasonCountdown(season.endsAt);
 
   return (
-    <section className="relative">
+    <section className="relative isolate overflow-hidden pb-14 md:pb-[72px]">
+      {hasSeasonCover(season.images) ? (
+        <SeasonCoverImage images={season.images} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+      ) : (
+        <span className="absolute inset-0 -z-10 bg-[linear-gradient(135deg,#f59e0b_0%,#10b981_55%,#0f766e_100%)]" />
+      )}
       <button
         type="button"
         onClick={onView}
-        aria-label={`Open ${season.name}`}
-        className="relative block h-[calc(318px+env(safe-area-inset-top))] w-full touch-manipulation overflow-hidden text-left focus-visible:outline-none md:h-[460px]"
+        aria-label={`View season rewards for ${season.name}, tier ${season.tier} of ${season.tierCount}`}
+        className="group relative flex min-h-[calc(226px+env(safe-area-inset-top))] w-full touch-manipulation flex-col items-center justify-between gap-10 pb-4 pt-[calc(0.5rem+env(safe-area-inset-top))] focus-visible:outline-none md:min-h-[324px] md:pt-24"
       >
-        {hasSeasonCover(season.images) ? (
-          <SeasonCoverImage
-            images={season.images}
-            alt={season.name}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <span className="absolute inset-0 block h-full w-full bg-[linear-gradient(135deg,#f59e0b_0%,#10b981_55%,#0f766e_100%)]" />
-        )}
         <span className="pointer-events-none absolute inset-x-0 top-0 block h-[calc(5.5rem+env(safe-area-inset-top))] bg-[linear-gradient(to_bottom,rgba(15,23,42,0.28),transparent)]" />
-        <span className="absolute inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] flex flex-col items-center gap-1.5 px-6 md:top-24 md:gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/40 py-1 pl-1.5 pr-2.5 text-[12px] font-black tabular-nums leading-none text-white backdrop-blur-sm md:text-[13px]">
+        <span className="relative flex max-w-full flex-col items-center gap-1.5 px-6 md:gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/70 px-2.5 py-1 text-[12px] font-black tabular-nums leading-none text-white md:text-[13px]">
+            Tier {season.tier} of {season.tierCount}
+            <span aria-hidden className="mx-0.5 h-3 w-px bg-white/50" />
             <Clock className="h-3.5 w-3.5" strokeWidth={2.75} />
             {timeLeft}
           </span>
@@ -889,7 +842,12 @@ function QuestSeasonBanner({
             {season.name}
           </span>
         </span>
+        <span className="inline-flex min-h-11 items-center gap-1 rounded-2xl bg-white pl-4 pr-2.5 text-[15px] font-black text-slate-950 shadow-[0_4px_0_rgba(15,23,42,0.35),0_8px_18px_rgba(15,23,42,0.22)] group-hover:bg-amber-50 group-focus-visible:outline group-focus-visible:outline-[3px] group-focus-visible:outline-offset-4 group-focus-visible:outline-white group-active:translate-y-0.5">
+          View season rewards
+          <ChevronRight aria-hidden size={20} strokeWidth={3} />
+        </span>
       </button>
+      {children}
     </section>
   );
 }
@@ -984,12 +942,13 @@ function SeasonPassCard({
   const ready = season.claimableCount;
   const focus = seasonFocusTier(season);
   const entry = season.rewardsByTier.find((row) => row.tier === focus);
-  const freeReward = entry?.freeRewards[0] ?? null;
-  const reward = freeReward ?? entry?.premiumRewards[0] ?? null;
+  const freeReward = season.claimedFreeTiers.includes(focus) ? null : entry?.freeRewards[0] ?? null;
+  const availablePlus = !season.claimedPlusTiers.includes(focus) ? entry?.premiumRewards[0] : null;
+  const reward = freeReward ?? availablePlus ?? null;
   const lane: 'free' | 'plus' = freeReward ? 'free' : 'plus';
   const plusReward =
     !season.isPremium && freeReward && ready === 0
-      ? entry?.premiumRewards[0] ?? null
+      ? availablePlus
       : null;
   const goal = seasonGoal(season);
   const title = ready > 0
@@ -1005,7 +964,7 @@ function SeasonPassCard({
   return (
     <section
       aria-label={`${season.name} season pass, tier ${season.tier} of ${season.tierCount}`}
-      className="absolute inset-x-3 bottom-[calc(100%+24px)] z-10 md:inset-x-6 md:bottom-[calc(100%+32px)]"
+      className="relative mx-auto w-full max-w-3xl px-3 md:px-6"
       style={seasonPaletteVars(palette)}
     >
       <div className="flex items-center gap-3 rounded-[18px] bg-[var(--season-band)] py-2 pl-2 pr-2.5 text-white shadow-[0_4px_0_var(--season-band-lip),0_14px_28px_-14px_rgba(15,23,42,0.6)] ring-1 ring-white/10">
@@ -1013,7 +972,7 @@ function SeasonPassCard({
           type="button"
           onClick={onOpen}
           aria-label={`Open ${season.name}. ${title}. ${detail}`}
-          className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 text-left focus-visible:outline-none narrow:gap-2"
+          className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white narrow:gap-2"
         >
           {reward ? (
             <span className="w-12 shrink-0">
@@ -1430,6 +1389,7 @@ function SeasonSetRow({
 
 function QuestSeasonEventOverlay({
   season,
+  plusOpen,
   open,
   rewardCatalog,
   isPremium,
@@ -1446,7 +1406,8 @@ function QuestSeasonEventOverlay({
   claiming: boolean;
   onClose: () => void;
   onClaim: (tier?: number, lane?: 'free' | 'plus') => void;
-  onUpgrade?: () => void;
+  onUpgrade: (focus: PlusFocus) => void;
+  plusOpen: boolean;
   paused?: boolean;
 }) {
   const timeLeft = useSeasonCountdown(
@@ -1549,7 +1510,7 @@ function QuestSeasonEventOverlay({
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !plusOpen) {
         if (lockedPreview) setLockedPreview(null);
         else onClose();
       }
@@ -1560,7 +1521,7 @@ function QuestSeasonEventOverlay({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [lockedPreview, onClose, open]);
+  }, [lockedPreview, onClose, open, plusOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -1588,17 +1549,10 @@ function QuestSeasonEventOverlay({
   const seasonComplete =
     season.tier >= season.tierCount && season.claimableCount === 0;
   const previewTier = Math.min(season.tierCount, focusTier + 10);
-  const waitingPlusRewards = season.rewardsByTier
-    .filter((entry) =>
-      entry.tier <= season.tier &&
-      entry.premiumRewards.length > 0 &&
-      !season.claimedPlusTiers.includes(entry.tier)
-    )
-    .map((entry) => ({
-      tier: entry.tier,
-      reward: sortStreakPrizes(entry.premiumRewards, rewardCatalog)[0],
-    }));
-  const waitingPlusTiers = waitingPlusRewards.length;
+  const waitingPlusRewards = unclaimedPlusPrizes(season);
+  const readyPlus = waitingPlusRewards.length;
+  const focus = !isPremium ? seasonFocus(season, rewardCatalog) : undefined;
+  const upgrade = focus ? () => onUpgrade(focus) : undefined;
   const seasonMonth = new Date(season.startsAt)
     .toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
     .toUpperCase();
@@ -1705,10 +1659,10 @@ function QuestSeasonEventOverlay({
           </h2>
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 md:bottom-5 md:max-w-[36rem] [@media(min-width:400px)]:gap-3 [@media(min-width:400px)]:px-5">
-          <div className="pointer-events-auto inline-flex h-10 items-center gap-2.5 rounded-[14px] border border-white/20 bg-black/50 py-1 pl-1.5 pr-4 text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md">
+          <div className="pointer-events-auto inline-flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[14px] border border-white/20 bg-black/60 py-1 pl-1.5 pr-4 text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md narrow:px-2">
             <span
               className={cn(
-                'flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px]',
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] narrow:hidden',
                 endsSoon ? 'bg-amber-400 text-amber-950' : 'bg-white/15 text-white/90',
               )}
             >
@@ -1723,12 +1677,11 @@ function QuestSeasonEventOverlay({
               </span>
             </span>
           </div>
-          {!isPremium && onUpgrade && (
+          {upgrade && (
             <span className="plus-cta-sway shrink-0">
             <button
               type="button"
-              onClick={onUpgrade}
-              aria-label={`Unlock the season Plus reward track. ${waitingPlusTiers > 0 ? `Plus rewards at ${waitingPlusTiers} reached tiers are ready to claim after upgrading.` : 'Get an extra reward at every tier.'}`}
+              onClick={upgrade}
               className="plus-upgrade-button plus-club pointer-events-auto relative h-12 min-w-0 shrink-0 touch-manipulation rounded-[16px] pl-[3.4rem] pr-4 text-left focus-visible:outline-none"
             >
               <Icon
@@ -1736,12 +1689,12 @@ function QuestSeasonEventOverlay({
                 className="plus-cta-frog pointer-events-none absolute -left-1 -top-5 h-14 w-14 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]"
               />
               <span className="relative block text-[15px] font-black leading-tight">
-                {waitingPlusTiers > 0 ? 'Claim your Plus rewards' : 'Double your season'}
+                Unlock with Plus
               </span>
               <span className="plus-club-sub relative mt-0.5 block truncate text-[11px] font-bold leading-tight">
-                {waitingPlusTiers > 0
-                  ? `${waitingPlusTiers} already earned`
-                  : 'A second reward at every tier'}
+                {readyPlus > 0
+                  ? `${readyPlus} ${readyPlus === 1 ? 'reward' : 'rewards'} waiting`
+                  : 'Extra season rewards'}
               </span>
             </button>
             </span>
@@ -1833,7 +1786,7 @@ function QuestSeasonEventOverlay({
                     </div>
                     <div />
                     <div className="flex justify-center">
-                      <SeasonLanePill lane="plus" isPremium={isPremium} onUpgrade={onUpgrade} />
+                      <SeasonLanePill lane="plus" isPremium={isPremium} onUpgrade={upgrade} />
                     </div>
                   </div>
 
@@ -2099,10 +2052,13 @@ function QuestSeasonEventOverlay({
             waiting={waitingPlusRewards}
             onPreview={({ tier, reward }) => setLockedPreview({ tier, rewards: [reward] })}
             onClose={() => setLockedPreview(null)}
-            onUpgrade={() => {
-              setLockedPreview(null);
-              onUpgrade?.();
-            }}
+            unreachable={lockedPreview.tier > (season.reachableTier ?? season.tierCount)}
+            onUpgrade={upgrade && lockedPreview.tier <= (season.reachableTier ?? season.tierCount) ? () => {
+              const selected = seasonFocus(season, rewardCatalog, {
+                tier: lockedPreview.tier, reward: lockedPreview.rewards[0],
+              });
+              if (selected) onUpgrade(selected);
+            } : undefined}
           />
         )}
       </AnimatePresence>
@@ -2113,6 +2069,7 @@ function QuestSeasonEventOverlay({
 
 export function SeasonRewardDialog({
   lane = 'plus',
+  unreachable,
   claimed = false,
   palette,
   tier,
@@ -2127,6 +2084,7 @@ export function SeasonRewardDialog({
   onUpgrade,
 }: {
   lane?: 'free' | 'plus';
+  unreachable?: boolean;
   claimed?: boolean;
   palette?: SeasonPalette | null;
   tier: number;
@@ -2165,7 +2123,7 @@ export function SeasonRewardDialog({
   const itemName = rewards.length
     ? rewards.map(rewardDetailName).join(' + ')
     : 'Plus Reward';
-  const others = waiting.filter((entry) => entry.tier !== tier);
+  const others = waiting.filter((entry) => entry.tier !== tier || !rewards.includes(entry.reward));
   const readyCount = waiting.length;
   const tiersToGo = Math.max(0, tier - currentTier);
   const strip = others.slice(0, others.length > 5 ? 4 : 5);
@@ -2345,6 +2303,7 @@ export function SeasonRewardDialog({
           )}
           <p className="mt-1 max-w-[19rem] text-balance text-[14px] font-semibold leading-snug text-muted-foreground">
             {claimed ? 'You’ve already collected this reward.'
+              : unreachable ? 'There isn’t enough time left to reach this tier.'
               : onUpgrade
                 ? reached ? 'Unlock Plus to claim this reward now.' : `Reach tier ${tier} with Plus to claim this reward.`
                 : reached ? 'This reward is ready to claim.' : `Reach tier ${tier} to claim this reward.`}
@@ -2362,10 +2321,10 @@ export function SeasonRewardDialog({
               </span>
             </div>
             <div className="mt-3 flex items-center gap-2.5">
-              {strip.map((entry) => (
+              {strip.map((entry, index) => (
                 <button
                   type="button"
-                  key={entry.tier}
+                  key={`${entry.tier}-${index}`}
                   aria-label={`Preview tier ${entry.tier} · ${rewardDetailName(entry.reward)}`}
                   className="min-w-0 max-w-[4rem] flex-1 rounded-xl active:opacity-80 focus-visible:ring-2 focus-visible:ring-primary"
                   onClick={() => onPreview(entry)}
@@ -2419,7 +2378,7 @@ export function SeasonPlusButton({ count, onUpgrade, disabled }: {
       <Icon name="frogPlus" className="plus-cta-frog pointer-events-none absolute -top-5 left-1 size-14 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)] roomy:left-3 roomy:size-16" />
       <span className="text-base font-black leading-tight">Unlock with Plus</span>
       <span className="plus-club-sub mt-0.5 text-xs font-bold leading-tight">
-        {count ? `Claim ${count} extra ${count === 1 ? 'reward' : 'rewards'} now` : 'Get an extra reward at every tier'}
+        {count ? `${count} ${count === 1 ? 'reward' : 'rewards'} ready after upgrading` : 'Extra rewards as you climb'}
       </span>
     </button>
   );

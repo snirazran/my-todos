@@ -4,12 +4,14 @@ import React from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import Frog from '@/components/ui/frog';
 import { FlyAmount } from '@/components/ui/FlyAmount';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { Icon } from '@/components/ui/Icon';
 import type { FrogEmote } from '@/lib/frogEmotes';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import { INCLUDED, NOT_INCLUDED, type PlusPerk } from '@/lib/plusPaywall';
+import type { EarnedOutfit } from '@/lib/plus/rewards';
 import { cn } from '@/lib/utils';
 
 export function PlusGoldButton({
@@ -239,31 +241,23 @@ export function PlusStage({
 
 export function PlusSetStrip({
   set,
-  ended,
   className,
 }: {
   set: { name: string; total: number; have: number };
-  ended: boolean;
   className?: string;
 }) {
-  const missing = Math.max(0, set.total - set.have);
-  if (missing === 0) return null;
-  const pieces = missing === 1 ? 'piece is' : 'pieces are';
+  if (!set.total) return null;
   return (
-    <div
-      className={cn(
-        'plus-benefit-rise flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 text-center text-[13.5px] font-bold text-muted-foreground',
-        className,
-      )}
-    >
-      <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 font-black tabular-nums text-foreground">
-        {set.name} set · {set.have} of {set.total}
-      </span>
-      <span>
-        {ended
-          ? `${missing} more ${pieces} on the Plus lane.`
-          : `${missing} more ${pieces} on the Plus lane. Claim them while Plus is on.`}
-      </span>
+    <div className={cn('mx-auto w-full max-w-sm text-left', className)}>
+      <div className="flex items-baseline justify-between gap-2 text-[13px] font-extrabold">
+        <span className="break-words">{set.name} set</span>
+        <span className="shrink-0 tabular-nums text-primary">
+          {set.have >= set.total ? 'Complete · ' : ''}{set.have} of {set.total}
+        </span>
+      </div>
+      <div aria-hidden className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/15">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, 100 * set.have / set.total)}%` }} />
+      </div>
     </div>
   );
 }
@@ -273,10 +267,43 @@ export function PlusEarnedStrip({
   label,
   className,
 }: {
-  earned: { flies: number; rareItems: number };
+  earned: { flies: number; rareItems: number; outfits?: EarnedOutfit[] };
   label: string;
   className?: string;
 }) {
+  const count = `${earned.rareItems} rare+ ${earned.rareItems === 1 ? 'outfit' : 'outfits'}`;
+  if (earned.rareItems && earned.outfits?.length) {
+    return (
+      <div className={cn('plus-benefit-rise mx-auto flex w-full max-w-sm items-center justify-center gap-3 text-center narrow:gap-2', className)}>
+        <div className="flex shrink-0 flex-col items-center gap-1 text-[13px] font-extrabold narrow:text-xs">
+          <span className="sr-only">{label}</span>
+          {earned.flies > 0 && (
+            <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-foreground short:py-0.5">
+              <FlyAmount amount={`+${earned.flies.toLocaleString('en-US')}`} size={16} />
+              <span className="sr-only"> flies</span>
+            </span>
+          )}
+          <span className="text-muted-foreground">{count}</span>
+        </div>
+        <ul
+          aria-label="Outfits earned with Plus"
+          className={cn(
+            'flex min-w-0 snap-x gap-1 overflow-x-auto overscroll-x-contain',
+            earned.outfits.length > 2 && 'w-full scroll-px-2 px-2 [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-1rem),transparent)] [&>li]:basis-[40%]',
+          )}
+        >
+          {earned.outfits.map((item) => (
+            <li key={item.id} className="flex w-[104px] shrink-0 snap-start flex-col items-center narrow:w-[84px]">
+              <span aria-hidden className="relative block size-16 drop-shadow-[0_3px_2px_rgba(29,9,59,0.35)] short:size-10 md:size-20">
+                <ItemArt item={item} frogScale="100%" />
+              </span>
+              <span title={item.name} className="max-w-full break-words text-xs font-extrabold leading-tight short:truncate">{item.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -292,7 +319,7 @@ export function PlusEarnedStrip({
       ) : null}
       {earned.rareItems > 0 ? (
         <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 font-black text-foreground">
-          {earned.rareItems} rare+ {earned.rareItems === 1 ? 'outfit' : 'outfits'}
+          {count}
         </span>
       ) : null}
     </div>

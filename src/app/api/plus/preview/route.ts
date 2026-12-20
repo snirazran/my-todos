@@ -5,8 +5,8 @@ import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
-import { readPlusEarned } from '@/lib/plus/earned';
-import { loadRunningSeasonSetProgress } from '@/lib/quests/seasonSets';
+import { loadPreviewOutfits, readPlusEarned } from '@/lib/plus/earned';
+import { loadPreviewSeason } from '@/lib/quests/seasonSets';
 import {
   PLUS_PREVIEW_DAYS,
   PLUS_PREVIEW_OFFER_MS,
@@ -16,7 +16,7 @@ import {
 
 const DAY_MS = 86_400_000;
 const FIELDS =
-  'createdAt onboardingCompleted premiumUntil plusSubscription plusPreview plusEarned wardrobe.inventory';
+  'createdAt onboardingCompleted premiumUntil plusSubscription plusPreview plusEarned wardrobe.inventory wardrobe.flyDaily quests.seasons';
 
 type LeanUser = {
   createdAt?: Date;
@@ -25,26 +25,35 @@ type LeanUser = {
   plusSubscription?: unknown;
   plusPreview?: unknown;
   plusEarned?: unknown;
-  wardrobe?: { inventory?: Record<string, number> };
+  quests?: { seasons?: Record<string, unknown> };
+  wardrobe?: {
+    inventory?: Record<string, number>;
+    flyDaily?: { date?: string; taskIds?: string[]; earned?: number };
+  };
 };
 
 async function load(userId: string) {
   return UserModel.findById(userId).select(FIELDS).lean<LeanUser | null>();
 }
 
-async function respond(user: LeanUser | null) {
+async function respond(user: LeanUser | null, req: NextRequest) {
   const earned = readPlusEarned(user?.plusEarned);
+  const preview = plusPreviewState(user);
+  const [season, outfits] = await Promise.all([
+    loadPreviewSeason(user, req.nextUrl.searchParams.get('timezone') || 'UTC'),
+    preview.offer ? loadPreviewOutfits(earned, preview.startedAt, user?.wardrobe?.inventory) : [],
+  ]);
   return NextResponse.json(
     {
-      preview: plusPreviewState(user),
-      earned: { flies: earned.flies, rareItems: earned.rareItems },
-      seasonSet: await loadRunningSeasonSetProgress(user?.wardrobe?.inventory),
+      preview,
+      earned: { flies: earned.flies, rareItems: earned.rareItems, outfits },
+      ...season,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   let userId: string;
   try {
     userId = await requireUserId();
@@ -52,7 +61,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   await connectMongo();
-  return respond(await load(userId));
+  return respond(await load(userId), req);
 }
 
 export async function POST(req: NextRequest) {
@@ -71,7 +80,7 @@ export async function POST(req: NextRequest) {
   const now = Date.now();
 
   if (action === 'start') {
-    if (state.phase !== 'eligible') return respond(user);
+    if (state.phase !== 'eligible') return respond(user, req);
     const startedAt = new Date(now);
     const endsAt = new Date(now + PLUS_PREVIEW_DAYS * DAY_MS);
     const result = await UserModel.updateOne(
@@ -96,12 +105,12 @@ export async function POST(req: NextRequest) {
         properties: { days: Math.floor((now - created) / DAY_MS) },
       });
     }
-    return respond(await load(userId));
+    return respond(await load(userId), req);
   }
 
   if (action === 'end_seen') {
     const record = readPlusPreview(user.plusPreview);
-    if (state.phase !== 'ended' || !record) return respond(user);
+    if (state.phase !== 'ended' || !record) return respond(user, req);
     await UserModel.updateOne(
       { _id: userId, 'plusPreview.endSeenAt': null },
       {
@@ -111,7 +120,7 @@ export async function POST(req: NextRequest) {
         },
       },
     );
-    return respond(await load(userId));
+    return respond(await load(userId), req);
   }
 
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });

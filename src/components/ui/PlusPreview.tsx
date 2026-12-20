@@ -66,7 +66,7 @@ function PlusPreviewTriggers({ onStarted }: { onStarted: (endsAt: string) => voi
         if (started.current) return;
         started.current = true;
         holdAutoPopups(START_HOLD);
-        void postPlusPreview('start').then((payload) => {
+        void postPlusPreview('start', user.uid).then((payload) => {
           releaseAutoPopups(START_HOLD, 0);
           const next = payload?.preview;
           if (next?.phase !== 'active' || !next.endsAt) return;
@@ -91,7 +91,7 @@ function PlusPreviewTriggers({ onStarted }: { onStarted: (endsAt: string) => voi
         if (endShown.current) return;
         endShown.current = true;
         useUIStore.getState().setPremiumModalOpen(true, 'plus_preview_ended');
-        void postPlusPreview('end_seen').then(() => mutate('/api/user'));
+        void postPlusPreview('end_seen', user.uid).then(() => mutate('/api/user'));
       },
       { initialDelayMs: SHOW_DELAY_MS },
     );

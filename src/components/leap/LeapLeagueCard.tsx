@@ -1,5 +1,6 @@
 'use client';
 
+import { leapFocus } from '@/lib/plus/rewards';
 import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import useSWR from 'swr';
 import {
@@ -183,7 +184,7 @@ function PromotionZone({ view, label }: { view: LeapView; label: string }) {
       {plusWaiting && (
         <button
           type="button"
-          onClick={() => setPremiumModalOpen(true, 'leap_leagues')}
+          onClick={() => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view))}
           className={cn(
             'mt-2.5 inline-flex h-8 touch-manipulation items-center gap-1 rounded-full pl-1 pr-2.5 text-[12.5px] font-black leading-none transition-transform duration-150 ease-out active:scale-[0.97]',
             'plus-club',

@@ -18,6 +18,7 @@ import { useUIStore } from '@/lib/uiStore';
 export function PremiumModalHost() {
   const open = useUIStore((s) => s.isPremiumModalOpen);
   const placement = useUIStore((s) => s.premiumModalPlacement);
+  const focus = useUIStore((s) => s.premiumModalFocus);
   const setOpen = useUIStore((s) => s.setPremiumModalOpen);
 
   return (
@@ -25,6 +26,7 @@ export function PremiumModalHost() {
       <PlusUpgradeModal
         open={open}
         placement={placement}
+        focus={focus}
         onClose={() => setOpen(false)}
       />
       <PlusWelcomeHost />

@@ -1,4 +1,5 @@
 import type { QuestReward, QuestRewards } from '@/lib/quests/types';
+import { getZonedYMD } from '@/lib/utils';
 import {
   RARITY_ORDER,
   type Rarity,
@@ -102,6 +103,21 @@ export type SeasonPassNumbers = {
 export type SeasonPassConfig = SeasonPassNumbers & {
   graceMode: SeasonGraceMode;
 };
+
+// The step cap resets at local midnight, including on short and long DST days.
+export function reachableSeasonTier(
+  state: { steps: number; stepsToday: number },
+  config: SeasonPassConfig,
+  endsAt: Date,
+  now: Date,
+  timezone: string,
+) {
+  const deadline = endsAt.getTime() + (config.graceMode === 'climb' ? config.graceHours * 3_600_000 : 0);
+  const day = (date: Date) => Date.parse(getZonedYMD(date, timezone)) / 86_400_000;
+  const days = deadline > now.getTime() ? 1 + day(new Date(deadline - 1)) - day(now) : 0;
+  const remaining = Math.max(0, days * config.maxStepsPerDay - state.stepsToday);
+  return Math.min(config.tierCount, Math.floor((state.steps + remaining) / config.stepsPerTier));
+}
 
 export const SEASON_PASS_DEFAULTS: SeasonPassConfig = {
   tierCount: 20,

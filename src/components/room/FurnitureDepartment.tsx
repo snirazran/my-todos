@@ -697,7 +697,11 @@ export function FurniturePurchaseSheet({
       ownedCount={item && owned.has(item.id) ? 1 : 0}
       isGuest={isGuest}
       isPremium={isPlus}
-      onUnlockPlus={() => useUIStore.getState().setPremiumModalOpen(true, 'shop_plus_slot')}
+      onUnlockPlus={() => {
+        if (item && previewLook) useUIStore.getState().setPremiumModalOpen(true, 'shop_plus_slot', {
+          kind: 'room', name: item.name, spot: item.spot, look: previewLook, frogIndices, night,
+        });
+      }}
       wishlist={false}
       repeatable={false}
       error={error}

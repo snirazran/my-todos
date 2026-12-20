@@ -2,6 +2,7 @@
 
 import { notePlusTrialOffered } from '@/lib/plus/trialOffer';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import * as Dialog from '@radix-ui/react-dialog';
 import { animate, motion, AnimatePresence, useMotionValue, useReducedMotion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
@@ -30,16 +31,20 @@ import { auth } from '@/lib/firebase';
 import {
   ONBOARDING_PLUS_OFFERING,
   getPlusContext,
+  focusedOffer,
+  prizeName,
   trialDays,
   type PaywallContext,
   type TrialPeriod,
 } from '@/lib/plusPaywall';
+import type { PlusFocus, Prize } from '@/lib/plus/rewards';
+import { PrizeArt } from './plus/PrizeArt';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { PerkLedger, PlusEarnedStrip, PlusGoldButton, PlusSetStrip, PlusStage } from '@/components/ui/plus/PlusKit';
 import {
-  PLUS_PREVIEW_KEY,
+  previewCacheKey,
   fetchPlusPreview,
   usePlusPreview,
   type PlusPreviewPayload,
@@ -55,6 +60,8 @@ import { GoogleIcon } from '@/components/ui/GoogleIcon';
 import { AppleIcon } from '@/components/ui/AppleIcon';
 import { HOME_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
+
+const RoomPreview = dynamic(() => import('@/components/room/RoomPreview').then((mod) => mod.RoomPreview), { ssr: false });
 
 type View = 'offer' | 'compare';
 type Step = 'offer' | 'checkout';
@@ -149,6 +156,7 @@ export type PlusPaywallArgs = {
   offering?: string;
   variant?: string;
   previewItem?: PaywallPreviewItem | null;
+  focus?: PlusFocus;
 };
 
 export function usePlusPaywall({
@@ -570,7 +578,7 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
     startPurchase,
     restorePurchases,
     selected,
-    paywallContext,
+    paywallContext: baseContext,
     changeView,
     pricesPending,
   } = usePlusPaywall({
@@ -579,8 +587,12 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
     offering: props.offering ?? (preview?.offer ? ONBOARDING_PLUS_OFFERING : undefined),
   });
   const fromPreview = placement.startsWith('plus_preview');
+  const settings = placement === 'settings_menu';
+  const ended = placement === 'plus_preview_ended' || (fromPreview && preview?.phase === 'offer');
   const { data: previewData } = useSWR<PlusPreviewPayload>(
-    open && fromPreview ? PLUS_PREVIEW_KEY : null,
+    user && open && (fromPreview || settings)
+      ? previewCacheKey(user.uid, settings ? 'settings' : ended ? 'ended' : 'active')
+      : null,
     fetchPlusPreview,
     { revalidateOnFocus: false },
   );
@@ -632,15 +644,32 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
     </>
   );
   const yearlyDeal = !!pricing?.yearly?.regular && pricing.yearly.regular.amount > pricing.yearly.amount;
-  const deadline = !yearlyDeal
-    ? null
-    : preview?.phase === 'offer' && preview.offerUntil
-      ? `Welcome price until ${new Date(preview.offerUntil).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
-      : preview?.phase === 'ended'
-        ? 'Welcome price for the next 2 days'
-        : null;
-  const earned = fromPreview ? previewData?.earned : undefined;
-  const previewSet = fromPreview ? previewData?.seasonSet : undefined;
+  const deadline = plan === 'yearly' && yearlyDeal && preview?.phase === 'offer' && preview.offerUntil
+    ? `Welcome price until ${new Date(preview.offerUntil).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
+    : null;
+  const data = fromPreview && preview?.startedAt && previewData?.preview.startedAt !== preview.startedAt
+    ? undefined : previewData;
+  const recap = fromPreview && (ended || preview?.phase === 'active') ? data : undefined;
+  const focus = props.focus;
+  const offer = focusedOffer(
+    ended ? getPlusContext('plus_preview_ended', frogName) : baseContext,
+    placement, focus, props.previewItem?.name, settings ? data?.nextPrize : undefined,
+  );
+  const paywallContext = ended && recap?.earned?.flies === 0 && recap.earned.rareItems === 0
+    ? { ...offer, sub: 'You’re back on Free. Your progress is saved.' }
+    : offer;
+  const hero = (
+    <OfferHero
+      key={placement}
+      context={paywallContext}
+      desktop={isDesktop}
+      look={props.previewItem ? look : undefined}
+      focus={focus}
+      settingsPrize={settings ? data?.nextPrize : undefined}
+      ended={ended}
+      recap={recap}
+    />
+  );
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
@@ -682,9 +711,7 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
                   <SheetEnteredContext.Provider value={entered}>
                   <div inert={needsAccount || undefined} className="flex min-h-0 flex-1 flex-col">
                     <div className="flex min-h-0 flex-1">
-                      {isDesktop ? (
-                        <DesktopHero context={paywallContext} pass={props.previewItem ? { look } : null} />
-                      ) : null}
+                      {isDesktop && hero}
                       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                         <header className="relative flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] short:pb-1 md:px-6 md:pt-4">
                           {view === 'compare' ? (
@@ -706,26 +733,12 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
                         <div ref={bindScroll} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-4 md:px-6">
                           {view === 'compare' ? <CompareView /> : (
                             <div className={cn('flex min-h-full flex-col', isDesktop && 'justify-center')}>
-                              {!isDesktop ? <CoverHero context={paywallContext} pass={props.previewItem ? { look } : null} /> : null}
-                              {earned && (earned.flies > 0 || earned.rareItems > 0) ? (
-                                <PlusEarnedStrip
-                                  earned={earned}
-                                  label={preview?.phase === 'active' ? 'So far, Plus got you' : 'In 3 days, Plus got you'}
-                                  className="mt-3.5 md:mb-4 md:mt-0"
-                                />
-                              ) : null}
-                              {previewSet ? (
-                                <PlusSetStrip
-                                  set={previewSet}
-                                  ended={preview?.phase !== 'active'}
-                                  className="mt-2.5 md:mb-4 md:mt-0"
-                                />
-                              ) : null}
+                              {!isDesktop && hero}
                               <PerkLedger perks={paywallContext.perks} onSeeAll={() => changeView('compare')} className="mt-3.5 short:mt-3 md:mt-0" />
                             </div>
                           )}
                         </div>
-                        <footer data-more={moreBelow || undefined} className="plus-dock relative shrink-0 px-5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-3.5 md:px-6 md:pb-4">
+                        <footer data-more={moreBelow || undefined} className="plus-dock relative max-h-[58dvh] shrink-0 overflow-y-auto px-5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-3.5 narrow:px-3 md:px-6 md:pb-4">
                           {deadline ? (
                             <p className="mb-2 text-center text-[12.5px] font-black text-primary">{deadline}</p>
                           ) : null}
@@ -772,7 +785,7 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
 }
 
 
-export type PaywallPreviewItem ={ slot: WardrobeSlot; riveIndex: number };
+export type PaywallPreviewItem = { slot: WardrobeSlot; riveIndex: number; name?: string };
 
 function usePaywallLook(open: boolean, preview?: PaywallPreviewItem | null) {
   const { ownedIndices } = useWardrobeIndices(open);
@@ -786,8 +799,6 @@ function usePaywallLook(open: boolean, preview?: PaywallPreviewItem | null) {
 }
 
 const COVER_SRC = '/premium-cover.webp';
-
-type HeroPass = { look: FrogStampIndices } | null;
 
 function PlusCover({ className, imageClassName }: { className?: string; imageClassName?: string }) {
   const reduceMotion = useReducedMotion();
@@ -819,51 +830,98 @@ function PlusCover({ className, imageClassName }: { className?: string; imageCla
 
 function HeroTitle({ context, className }: { context: PaywallContext; className?: string }) {
   return (
-    <h2 className={cn('text-balance font-black leading-[1.08] tracking-tight', className)}>
+    <h2 className={cn('break-words text-balance font-black leading-[1.08] tracking-tight', className)}>
       {context.headline}<br /><span className="text-primary">{context.accent}</span>
     </h2>
   );
 }
 
-function CoverHero({ context, pass }: { context: PaywallContext; pass: HeroPass }) {
+function PrizeLineup({ prizes, futureTier }: { prizes: Prize[]; futureTier?: number }) {
   return (
-    <section className="flex flex-col items-center text-center">
-      {pass ? (
-        <div className="-mx-5 self-stretch">
-          <PlusStage look={pass.look} greet="loveShy" fly={false} />
-        </div>
-      ) : (
-        <div className="plus-stage-arc relative -mx-5 self-stretch">
-          <span aria-hidden className="absolute inset-x-0 top-0 z-10 h-[2px] bg-[#f5c84c]/60" />
-          <PlusCover className="plus-stage-cover aspect-[9/4] short:aspect-[11/4]" imageClassName="object-[50%_46%]" />
-        </div>
-      )}
-      <HeroTitle context={context} className="relative mt-3 text-[26px] short:mt-2.5 short:text-[22px]" />
-    </section>
+    <div className="plus-stage relative isolate flex shrink-0 justify-center overflow-hidden px-3 pb-3 pt-4 md:pb-6 md:pt-12">
+      <span aria-hidden className="plus-stage-rays absolute left-1/2 top-[70%] -z-10 size-[640px]" />
+      <ul className="flex w-full max-w-[28rem] flex-wrap items-end justify-center gap-x-2 gap-y-4 text-center">
+        {prizes.map((prize, index) => (
+          <li key={index} className={cn(
+            'flex min-w-0 flex-col items-center',
+            prizes.length > 1 ? 'w-[30%]' : 'w-full',
+            prizes.length === 3 && index === 0 && 'order-1',
+            index === 2 && 'order-2',
+          )}>
+            <PrizeArt prize={prize} className={cn(
+              'drop-shadow-[0_5px_4px_rgba(29,9,59,0.35)]',
+              index === 0 ? 'size-24 short:size-[78px] md:size-36' : 'size-16 short:size-14 md:size-24',
+            )} />
+            <span className="mt-2 max-w-full break-words text-[13px] font-black leading-tight md:text-base">{prizeName(prize)}</span>
+            {futureTier && (
+              <span className="mt-0.5 text-xs font-bold text-primary">{index ? 'After upgrade' : `Tier ${futureTier}`}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-function DesktopHero({ context, pass }: { context: PaywallContext; pass: HeroPass }) {
+function OfferHero({ context, desktop, look, focus, settingsPrize, ended, recap }: {
+  context: PaywallContext;
+  desktop: boolean;
+  look?: FrogStampIndices;
+  focus?: PlusFocus;
+  settingsPrize?: Prize;
+  ended: boolean;
+  recap?: PlusPreviewPayload;
+}) {
+  const [night, setNight] = useState(focus?.kind === 'room' && focus.night);
+  const prizes = focus?.kind === 'season' || focus?.kind === 'leap' ? focus.prizes : settingsPrize ? [settingsPrize] : [];
+  const earned = recap?.earned;
+  const next = ended && recap?.nextPrize;
   return (
-    <section className="relative flex w-[58%] max-w-[600px] shrink-0 flex-col overflow-hidden bg-[hsl(var(--plus-band))]">
-      {pass ? (
-        <PlusStage look={pass.look} greet="loveShy" fly={false} className="aspect-video h-auto w-full" />
+    <section className={cn('relative flex flex-col', desktop
+      ? 'w-[54%] max-w-[600px] shrink-0 overflow-y-auto bg-[hsl(var(--plus-band))]'
+      : '-mx-5 text-center')}>
+      {ended ? null : focus?.kind === 'room' ? (
+        <div className="relative aspect-[2/1] shrink-0 overflow-hidden md:aspect-video">
+          <RoomPreview look={focus.look} spot={focus.spot} frogIndices={focus.frogIndices}
+            night={night} onNightChange={setNight} />
+        </div>
+      ) : prizes.length ? (
+        <PrizeLineup prizes={prizes} futureTier={focus?.kind === 'season' && !focus.reached ? focus.tier : undefined} />
+      ) : look ? (
+        <PlusStage look={look} greet="loveShy" fly={false} size={desktop ? 'lg' : 'sm'} className="md:aspect-video md:h-auto md:w-full" />
       ) : (
-        <div className="plus-stage-arc shrink-0">
-          <PlusCover className="plus-stage-cover aspect-video w-full" />
+        <div className="plus-stage-arc relative shrink-0">
+          <span aria-hidden className="absolute inset-x-0 top-0 z-10 h-[2px] bg-[#f5c84c]/60" />
+          <PlusCover className="plus-stage-cover aspect-[9/4] w-full short:aspect-[11/4] md:aspect-video" imageClassName="object-[50%_46%]" />
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col justify-center px-9 pb-7 pt-4">
-        <HeroTitle context={context} className="text-[32px]" />
-        <p className="mt-3 max-w-[27rem] text-pretty text-[15px] font-semibold leading-snug text-muted-foreground">
+      <div className={cn('flex grow flex-col justify-center px-5 pt-3 short:pt-2 md:px-8 md:pb-6 md:pt-4', ended && 'text-center')}>
+        <HeroTitle context={context} className="text-[25px] short:text-[21px] md:text-[32px]" />
+        <p className={cn('mt-1.5 break-words text-balance text-sm font-semibold leading-snug text-muted-foreground md:mt-3 md:text-[15px]', ended && 'short:mt-0.5 short:text-xs')}>
           {context.sub}
         </p>
+        {earned && (earned.flies > 0 || earned.rareItems > 0) && (
+          <PlusEarnedStrip earned={earned} label={ended ? 'You earned' : 'Earned so far'} className="mt-3 short:mt-1 short:gap-x-1 short:text-xs short:[&>span]:px-1" />
+        )}
+        {recap?.seasonSet && <PlusSetStrip set={recap.seasonSet} className="mt-3 short:mt-1.5" />}
+        {next && (
+          <div className="mx-auto mt-3 flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white/[0.08] p-3 text-left short:mt-1.5 short:gap-2 short:p-1.5">
+            <PrizeArt prize={next} className="size-16 short:size-10 md:size-20" />
+            <div className="min-w-0 break-words">
+              <p className="text-base font-black leading-tight text-primary">{prizeName(next)}</p>
+              <p className="mt-1 text-[13px] font-bold leading-snug short:mt-0.5 short:text-xs">
+                {next.reached ? `Tier ${next.tier} ready with Plus.`
+                  : `Collect at tier ${next.tier} with Plus.`}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function PlanSwitch({ plan, onSelect, pricing, pricingFailed, busy, onRetry }: {
+export function PlanSwitch({ plan, onSelect, pricing, pricingFailed, busy, onRetry }: {
   plan: PlanId;
   onSelect: (plan: PlanId) => void;
   pricing: Partial<Record<PlanId, PlusPriceInfo>> | null;
@@ -888,18 +946,18 @@ function PlanSwitch({ plan, onSelect, pricing, pricingFailed, busy, onRetry }: {
           const badge = id !== 'yearly' ? null : off >= 5 ? `${off}% off` : savings >= 5 ? `Save ${savings}%` : null;
           return (
             <label key={id} className={cn(
-              'relative flex min-h-[62px] cursor-pointer flex-col justify-center rounded-[18px] px-3 py-2 transition-[box-shadow,background-color,transform] duration-150 ease-out active:scale-[0.985]',
+              'relative flex min-h-[62px] cursor-pointer flex-col justify-center rounded-[18px] px-3 py-2 transition-[box-shadow,background-color,transform] duration-150 ease-out active:scale-[0.985] narrow:px-2',
               on
                 ? 'bg-card shadow-[inset_0_0_0_2px_hsl(var(--primary)),0_3px_0_0_rgba(26,8,56,0.35)]'
-                : 'bg-white/[0.06] shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.14)] hover:bg-white/10',
+                : 'bg-foreground/[0.06] shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.14)] hover:bg-foreground/10',
               (unavailable || busy) && 'cursor-default opacity-60',
             )}>
               <input type="radio" name="plus-plan" value={id} checked={on} disabled={busy || unavailable} onChange={() => onSelect(id)} className="peer sr-only" />
               <span className="pointer-events-none absolute inset-0 rounded-[18px] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary" />
-              <span className="flex items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-1.5">
                 <span aria-hidden className={cn(
                   'grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full transition-[background-color,box-shadow] duration-150',
-                  on ? 'bg-primary text-primary-foreground' : 'shadow-[inset_0_0_0_2px_rgba(255,255,255,0.3)]',
+                  on ? 'bg-primary text-primary-foreground' : 'shadow-[inset_0_0_0_2px_hsl(var(--foreground)/0.3)]',
                 )}>
                   {on ? <Check className="h-3 w-3 motion-safe:animate-[plus-chip-in_200ms_ease-out]" strokeWidth={3.5} /> : null}
                 </span>
@@ -910,7 +968,7 @@ function PlanSwitch({ plan, onSelect, pricing, pricingFailed, busy, onRetry }: {
                   </span>
                 ) : null}
               </span>
-              <span className="mt-1.5 flex items-baseline gap-0.5 tabular-nums">
+              <span className="mt-1.5 flex flex-wrap items-baseline gap-0.5 tabular-nums">
                 <span className={cn('font-black leading-none', price ? 'text-[17px]' : 'text-[14px] text-muted-foreground')}>
                   {price ? price.priceString : unavailable ? 'Unavailable' : '—'}
                 </span>
