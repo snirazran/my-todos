@@ -6,8 +6,11 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet';
 import { cn } from '@/lib/utils';
 import Frog from '@/components/ui/frog';
+import { StarterFrogFrame } from '@/components/ui/StarterFrogFrame';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { useSheetEntered } from '@/lib/sheetEntered';
+import { warmFrogStamps } from '@/lib/frogStampEngine';
+import { riveDevicePixelRatio } from '@/lib/riveLoader';
+import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { GoalArt } from './GoalArt';
 
@@ -27,7 +30,33 @@ type Props = {
   partner?: Partial<FrogIndices>;
 };
 
+const inviteBuddy: Partial<FrogIndices> = { skin: 2 };
+
+function starterImage(look: Partial<FrogIndices>) {
+  if (look.hat || look.body || look.hand_item) return;
+  return STARTER_SKINS.find((skin) => skin.riveIndex === (look.skin ?? 0))?.image;
+}
+
+function useBuddyPreview(look: Partial<FrogIndices> | undefined, open: boolean) {
+  const { skin, hat, body, hand_item } = look ?? {};
+  const resolved = !!look;
+  useEffect(() => {
+    if (!resolved || open) return;
+    const outfit = { skin, hat, body, hand_item };
+    const src = starterImage(outfit);
+    if (src) {
+      const image = new Image();
+      image.src = src;
+      return;
+    }
+    // Render the equipped outfit before the sheet opens, while the launcher is visible.
+    return warmFrogStamps([outfit], Math.ceil(192 * riveDevicePixelRatio()));
+  }, [resolved, open, skin, hat, body, hand_item]);
+}
+
 export function BuddySheet(props: Props) {
+  useBuddyPreview(props.indices, props.open);
+  useBuddyPreview(props.partner ?? inviteBuddy, props.open);
   return (
     <BaseSheet
       open={props.open}
@@ -44,27 +73,16 @@ export function BuddySheet(props: Props) {
 }
 
 function PondBuddy({ look, paused }: { look: Partial<FrogIndices>; paused?: boolean }) {
-  const entered = useSheetEntered();
   const reduced = useReducedMotion();
-  const [dressed, setDressed] = React.useState(false);
-  const [live, setLive] = React.useState(false);
-  useEffect(() => {
-    if (!dressed) return;
-    // Keep the matching frame behind the live canvas during Frog's 150ms fade.
-    const timer = window.setTimeout(() => setLive(true), 160);
-    return () => window.clearTimeout(timer);
-  }, [dressed]);
+  const src = starterImage(look);
+  const frame = src ? <StarterFrogFrame src={src} /> : (
+    <div className="absolute inset-0">
+      <FrogSnapshot width="100%" height="100%" indices={look} visualOffsetY={0} />
+    </div>
+  );
+  if (reduced) return frame;
   return (
-    <>
-      {(!live || reduced || !entered) && (
-        <div className="absolute inset-0">
-          <FrogSnapshot width="100%" height="100%" indices={look} visualOffsetY={0} />
-        </div>
-      )}
-      {entered && !reduced && (
-        <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} onDressed={() => setDressed(true)} />
-      )}
-    </>
+    <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame} />
   );
 }
 
@@ -126,7 +144,7 @@ function Content({
         {/* Anchor the feet to the two middle lily pads, even when the top is cropped. */}
         <div className="absolute bottom-0 left-1/2 aspect-[1170/2089] w-[83%] -translate-x-1/2 translate-y-[41%]">
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
-          {[indices, partner ?? { skin: 2 }].map((look, i) => look && (
+          {[indices, partner ?? inviteBuddy].map((look, i) => look && (
             <div key={i} className={cn('absolute top-[56%] aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', i ? 'left-[78%] -scale-x-100' : 'left-[22.8%]')}>
               <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
               <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} />

@@ -551,7 +551,7 @@ function DailyBonusStrip({
         <BonusFly />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[15px] font-bold leading-tight">{title}</span>
-          <span className="text-xs font-semibold leading-snug text-foreground/65">{detail}</span>
+          <span className="text-[13px] font-bold leading-snug text-foreground/75">{detail}</span>
           {!ready && !resting && total > 0 && (
             <span className="mt-1"><QuestTrack progress={done} target={total} /></span>
           )}
@@ -642,7 +642,7 @@ export function DailyChecklistCard({
         count={total > 0 ? openCount === 0 ? 'All done' : `${done}/${total} done` : undefined}
         right={
           timeLeft ? (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-xs font-semibold tabular-nums text-foreground/65">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-[13px] font-bold tabular-nums text-foreground/75">
               <RotateCw aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} />
               <span className="sr-only">Resets in </span>
               {timeLeft}
@@ -880,7 +880,7 @@ export function QuestSectionHeader({
           {title}
         </span>
         {count && (
-          <span className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground/65 narrow:text-xs">
+          <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground/75 narrow:text-xs">
             {count}
           </span>
         )}
@@ -1343,11 +1343,11 @@ export function QuestObjectiveRow({
         {...(rowAction ? { type: 'button' as const, onClick: rowAction } : {})}
         className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <span className={cn('break-words text-[15px] font-bold leading-tight', done && 'text-sm font-semibold text-foreground/65')}>
+        <span className="break-words text-[15px] font-bold leading-snug text-foreground">
           {title}
         </span>
         {done || claimable ? (
-          <span className="flex items-center gap-1 text-xs font-extrabold text-primary">
+          <span className="flex items-center gap-1 text-[13px] font-bold leading-4 text-primary">
             <Check aria-hidden size={15} strokeWidth={3.5} />
             {done ? 'Completed' : 'Reward ready'}
           </span>
@@ -1676,6 +1676,7 @@ export const RewardTile = memo(function RewardTile({
         chunky
           ? 'border-[#bcd9a9] bg-gradient-to-b from-[#f3faee] to-[#dcedcf] shadow-[0_3px_0_#a9cb93] dark:border-white/15 dark:from-white/[0.09] dark:to-white/[0.04] dark:shadow-[0_3px_0_rgba(0,0,0,0.4)]'
           : cn('shadow-sm', tone.border, tone.bg, tone.shadow),
+        chunky && reward.type === 'FLIES' && 'dark:border-[#8eb386] dark:from-[#d6eaca] dark:to-[#b5d4ac]',
         compact ? 'h-16 w-16 rounded-[20px]' : 'h-12 w-12 rounded-xl',
         onClick &&
           'cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',

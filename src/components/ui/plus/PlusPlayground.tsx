@@ -354,7 +354,8 @@ export function PlusPlayground({
             ) : (
               <>
                 <Pond />
-                <div className={styles.actors} data-unwrapping={opening || !!pair || undefined}>
+                <div className={styles.actors} data-unwrapping={opening || !!pair || undefined}
+                  data-loop={scene === 'companion' && trick?.emote === 'dizzy' ? true : undefined}>
                   {!!effect && !frozen && scene !== 'companion' && scene !== 'quests' && (
                     <div key={`burst-${effect}`} className={styles.rays}><PurchaseBurst rarity="legendary" size={450} /></div>
                   )}

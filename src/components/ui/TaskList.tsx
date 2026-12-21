@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   Filter,
   ListChecks,
+  Plus,
   EyeOff,
 } from 'lucide-react';
 import Fly from '@/components/ui/fly';
@@ -57,7 +58,7 @@ import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
 import { SelectRowOverlay, useHomeSelection, useSelectModeActive } from '@/components/home/HomeBulk';
-import { AddGoalMark, AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
+import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import {
   startPeekGrab,
   useDayDrag,
@@ -1583,7 +1584,7 @@ function SortableSectionHeader({
             }}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition-[transform,background-color,color] active:scale-90 [@media(hover:hover)]:hover:bg-primary/10 [@media(hover:hover)]:hover:text-primary"
           >
-            <AddGoalMark size="compact" />
+            <Plus aria-hidden className="size-[18px]" strokeWidth={2.75} />
           </button>
         )}
 
@@ -1715,7 +1716,7 @@ function DayClearedState({
               data-board-add
               className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-[13px] font-bold text-primary hover:bg-primary/10 active:bg-primary/10 disabled:opacity-50 narrow:px-1"
             >
-              <AddGoalMark size="compact" />
+              <span aria-hidden>+</span>
               Add goal
             </button>
           )}

@@ -46,25 +46,25 @@ export const tricks = [
     title: 'A heart for you!', emote: 'loveHeartbeat', seconds: 1.75,
     icon: <Heart size={19} fill="#fc8293" color="#973f5c" aria-hidden />,
     ink: '#fff9ca', shadow: '#d47725',
-    path: 'M374 60 C374 -27 279 -54 220 13 C161 -54 66 -27 66 60 C66 139 169 177 220 216 C271 177 374 139 374 60Z',
+    path: 'M374 60 C374 -27 279 -54 220 13 C161 -54 66 -27 66 60 C66 156 136 176 220 211 C304 176 374 156 374 60Z',
   },
   {
     title: 'Loop the loop!', emote: 'dizzy', seconds: 1.95,
     icon: <Loop size={22} color="#087d88" strokeWidth={2.6} aria-hidden />,
     ink: '#d4fffb', shadow: '#19888b',
-    path: 'M374 60 C335 -14 260 46 220 91 C158 162 109 198 66 138 C11 61 98 -48 220 91 C342 230 429 137 374 60Z',
+    path: 'M374 60 C412 -8 337 -73 220 27 C103 127 28 62 66 -6 C90 -49 153 -30 220 27 C287 84 350 103 374 60Z',
   },
   {
     title: 'Butterfly wings!', emote: 'hop', seconds: 2.15,
     icon: <Wings />,
     ink: '#ffe3ed', shadow: '#b64b76',
-    path: 'M374 60 C406 -64 293 -28 220 91 C141 -37 21 -53 66 60 Q76 88 111 107 C39 147 115 236 189 158 L220 118 L251 158 C325 236 401 147 329 107 Q364 88 374 60Z',
+    path: 'M374 60 C406 -40 298 -55 220 37 C142 -55 34 -40 66 60 Q76 88 100 100 C10 148 99 248 191 189 L220 173 L249 189 C341 248 430 148 340 100 Q364 88 374 60Z',
   },
   {
     title: 'Make a wish!', emote: 'celebrate', seconds: 2.1,
     icon: <Star size={20} color="#975309" fill="#ffcf46" aria-hidden />,
     ink: '#fff7a9', shadow: '#b76412',
-    path: 'M374 60 Q390 44 366 41 L279 33 L232 -40 Q220 -58 208 -40 L161 33 L74 41 Q50 44 66 60 L128 121 L109 201 Q104 224 126 214 L220 175 L314 214 Q336 224 331 201 L312 121Z',
+    path: 'M374 60 Q390 44 366 41 L278 35 L232 -21 Q220 -37 208 -21 L162 35 L74 41 Q50 44 66 60 L114 118 L96 194 Q91 217 113 208 L220 173 L327 208 Q349 217 344 194 L326 118Z',
   },
 ] as const;
 
@@ -79,6 +79,7 @@ export function GoldenBuddy({ trick, playId, onPlay, hat }: {
     const target = fly.current;
     if (!path || !target || !trick || frozen) return;
     const length = path.getTotalLength();
+    target.dataset.flying = 'true';
     const flight = animate(0, length, {
       duration: trick.seconds,
       ease: [.22, .06, .54, 1],
@@ -87,9 +88,11 @@ export function GoldenBuddy({ trick, playId, onPlay, hat }: {
         path.style.strokeDashoffset = String(1 - distance / length);
         target.style.transform = `translate(${(x - 374) / 4.4}cqw, ${(y - 60) / 4.4}cqw)`;
       },
+      onComplete() { delete target.dataset.flying; },
     });
     return () => {
       flight.stop();
+      delete target.dataset.flying;
       target.style.transform = '';
     };
   }, [trick, playId, frozen]);
@@ -97,7 +100,7 @@ export function GoldenBuddy({ trick, playId, onPlay, hat }: {
     <>
       {!trick && <Talk line="Want to see a trick?" hat={hat} />}
       {trick && (
-        <svg key={playId} className={styles.flight} viewBox="0 0 440 255" aria-hidden
+        <svg key={playId} className={styles.flight} viewBox="0 -48 440 303" aria-hidden
           style={{ color: trick.shadow, animationDelay: `${trick.seconds}s` }}>
           <path ref={trail} pathLength="1" strokeDasharray="1" strokeDashoffset={frozen ? 0 : 1}
             d={trick.path} fill="none" stroke={trick.ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />

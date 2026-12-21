@@ -188,6 +188,8 @@
   top: -31%;
   filter: drop-shadow(0 4px 0 rgb(12 50 23 / 16%));
 }
+.play[data-scene="companion"] .pet { transform-origin: 50% 78%; }
+.actors[data-loop] .pet { scale: .8; }
 .companion {
   position: absolute;
   top: 36%;
@@ -369,6 +371,7 @@
   to { transform: translateY(3px) rotate(3deg); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .play[data-scene="companion"] .pet { transition: scale .24s ease-out; }
   .actors[data-unwrapping] .pet {
     transform-origin: 50% 77%;
     animation: hopIn .45s .08s ease-out both;
@@ -405,6 +408,8 @@
     margin-top: clamp(38px, min(16cqw, 22cqh - 45px), 54px);
   }
   .controls { padding-block: 5px 21px; }
+  /* Reserve space for the fly's wings at the top and bottom of each trick. */
+  .play[data-scene="companion"] .scene { margin-top: 56px; margin-bottom: 5px; }
   .sampleAction { min-height: 44px; font-size: 14px; }
   .switcher { padding: 6px 6px 0; }
   .switcher button { min-height: 52px; font-size: 12px; }

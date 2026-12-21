@@ -23,6 +23,7 @@ import {
   type RiveFile,
 } from '@rive-app/react-canvas-lite';
 import { useReducedMotion } from 'framer-motion';
+import { FROG_ARTBOARD, StarterFrogFrame } from './StarterFrogFrame';
 import { useRiveAsset } from '@/hooks/useRiveAsset';
 import { useSharedFrogFile } from '@/hooks/useSharedFrogFile';
 import { useSheetEntered } from '@/lib/sheetEntered';
@@ -116,16 +117,11 @@ const FIDGET_QUIET_MS = 15000;
 type EmoteMode = 'queue' | 'force' | 'ambient';
 
 /** Artboard pixel dimensions + anchor (artboard coords) */
-const ARTBOARD_WIDTH = 128;
-const ARTBOARD_HEIGHT = 144;
+const { width: ARTBOARD_WIDTH, height: ARTBOARD_HEIGHT } = FROG_ARTBOARD;
 const DEFAULT_FROG_WIDTH = 240;
 const DEFAULT_FROG_HEIGHT = Math.round(
   (DEFAULT_FROG_WIDTH * ARTBOARD_HEIGHT) / ARTBOARD_WIDTH,
 );
-const PLACEHOLDER_SRC = '/skins/common/skin0.webp';
-const PLACEHOLDER_LEFT = 17.1;
-const PLACEHOLDER_TOP = 50.1;
-const PLACEHOLDER_WIDTH = 94.6;
 const MOUTH_TARGET_X = 75;
 const MOUTH_TARGET_Y = 75;
 const HUNGRY_MOOD_INDEX = 1;
@@ -140,10 +136,7 @@ const MOUTH_OPEN_STATE = 'open_mouth';
 const MOUTH_CLOSED_STATE = 'close_mouth';
 const HIT_TEST_TOLERANCE_PX = 10;
 const HIT_TEST_MIN_ALPHA = 8;
-export const FROG_ARTBOARD = {
-  width: ARTBOARD_WIDTH,
-  height: ARTBOARD_HEIGHT,
-} as const;
+export { FROG_ARTBOARD };
 export const FROG_TONGUE_MOUTH_OFFSET = { x: -18, y: 12 } as const;
 export const FROG_TONGUE_MOUTH_OFFSET_TABLET = { x: -19, y: 18 } as const;
 export const FROG_TONGUE_MOUTH_OFFSET_SPLIT = { x: -20, y: 13 } as const;
@@ -212,7 +205,8 @@ interface FrogProps {
    *  applied) — lets a static placeholder crossfade out instead of
    *  unmounting while the live canvas is still transparent. */
   onDressed?: () => void;
-  placeholder?: boolean;
+  /** A matching first frame, or true for the default green starter. */
+  placeholder?: boolean | React.ReactElement;
   arrive?: FrogArrival;
   arriveDelay?: number;
   holdArrival?: boolean;
@@ -1117,8 +1111,9 @@ const Frog = memo(
       ? `${Math.round((height - ARTBOARD_HEIGHT * boxScale) / 2 + FEET_Y * boxScale + resolvedVisualOffsetY)}px`
       : '86%';
 
-    const placeholderScale = placeholder ? boxScale : 0;
-    const arrivalReady = dressed || placeholderScale > 0;
+    const placeholderScale = placeholder === true ? boxScale : 0;
+    const hasFrame = placeholderScale > 0 || React.isValidElement(placeholder);
+    const arrivalReady = dressed || hasFrame;
 
     useEffect(() => {
       if (!arrivalReady || !arrive || holdArrival) return;
@@ -1136,30 +1131,19 @@ const Frog = memo(
 
     const content = (
       <>
-        {placeholderScale > 0 && (
-          <img
-            src={PLACEHOLDER_SRC}
-            alt=""
-            aria-hidden
-            draggable={false}
+        {!dressed && (placeholderScale > 0 ? (
+          <div
             style={{
               position: 'absolute',
-              left:
-                ((width as number) - ARTBOARD_WIDTH * placeholderScale) / 2 +
-                PLACEHOLDER_LEFT * placeholderScale,
-              top:
-                ((height as number) - ARTBOARD_HEIGHT * placeholderScale) / 2 +
-                PLACEHOLDER_TOP * placeholderScale +
-                resolvedVisualOffsetY,
-              width: PLACEHOLDER_WIDTH * placeholderScale,
-              maxWidth: 'none',
-              height: 'auto',
-              pointerEvents: 'none',
-              opacity: dressed ? 0 : 1,
-              transition: 'opacity 150ms ease-out',
+              left: ((width as number) - ARTBOARD_WIDTH * placeholderScale) / 2,
+              top: ((height as number) - ARTBOARD_HEIGHT * placeholderScale) / 2 + resolvedVisualOffsetY,
+              width: ARTBOARD_WIDTH * placeholderScale,
+              height: ARTBOARD_HEIGHT * placeholderScale,
             }}
-          />
-        )}
+          >
+            <StarterFrogFrame />
+          </div>
+        ) : placeholder)}
         {(frogFile || fallbackSrc) && live && (
           <RiveComponent
             style={{
@@ -1168,7 +1152,8 @@ const Frog = memo(
               display: 'block',
               transform: `translateY(${resolvedVisualOffsetY}px)`,
               opacity: dressed ? 1 : 0,
-              transition: 'opacity 150ms ease-out',
+              // Swap matching frames in one paint. Two opposing fades expose the background.
+              transition: hasFrame ? 'none' : 'opacity 150ms ease-out',
             }}
           />
         )}

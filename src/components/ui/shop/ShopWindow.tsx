@@ -763,9 +763,10 @@ export function ShopWindow({
         )}
       </div>
 
+      {/* Keep the toolbar's safe-area fill inside the sheet while it sticks to the page scroller. */}
       <div ref={sheetRef} className={cn('relative z-10 -mx-4 flex-1 bg-background px-4 pb-10 md:-mx-6 md:px-6 md:pb-16',
         trying ? 'lg:mx-[max(calc(50%-46vw),calc(50%-560px))] lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8 lg:pt-6'
-          : 'rounded-t-[24px] pt-5 md:pt-6')}>
+          : 'overflow-clip rounded-t-[24px] pt-5 md:overflow-visible md:pt-6')}>
         <div
           aria-hidden
           className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block"

@@ -11,6 +11,7 @@ import {
   CalendarClock,
   EllipsisVertical,
   Layers,
+  Plus,
   Sparkles,
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
@@ -79,7 +80,6 @@ import { TodayProgress } from './TodayProgress';
 import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
 import { PondMeter } from '@/components/ui/PondMeter';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
-import { AddGoalMark } from '@/components/ui/AddTaskComposerRow';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -812,10 +812,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const todaySheet = useFirstTaskEntrance(showingSkeleton || !!peekDate, emptyToday, showQuickAdd && !webLayout);
   const showListHeader =
     !((dayCleared || data.length === 0) && !filtersActive);
-  const showSummary = dayCleared && !filtersActive;
-  const progress = user && lensFilterCount === 0 && !emptyToday ? (
-    <TodayProgress quests={questsData} cleared={dayCleared} />
-  ) : null;
+  const showRecap = dayCleared && !filtersActive && user && lensFilterCount === 0 && !emptyToday;
 
   const renderListHeader = (inList: boolean) => (
     <>
@@ -1110,7 +1107,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     </div>
                   )}
                   tasks={data}
-                  recap={showSummary ? progress : null}
+                  recap={showRecap ? <TodayProgress quests={questsData} cleared /> : null}
                   header={
                     <div className="hidden md:block">
                       {renderListHeader(true)}
@@ -1288,7 +1285,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   }
                 >
                   <HomeActivities cleared={!peekDate && dayCleared}>
-                    {!peekDate && !showSummary && progress}
                     {!peekDate && !emptyToday && <TodayFlyCatch paused={cinematic} />}
                     <BuddyNudgeCard />
                   </HomeActivities>
@@ -1589,7 +1585,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       <div
         data-home-add
         aria-hidden={fabHidden || undefined}
-        className={`fixed right-4 z-[40] motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
+        className={`fixed right-4 z-[40] rounded-full bg-card/95 p-1 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.3),0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-border/60 backdrop-blur-xl motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
           fabHidden ? 'pointer-events-none translate-y-3 scale-90 opacity-0' : 'translate-y-0 opacity-100'
         }`}
         style={
@@ -1619,9 +1615,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
-          className="group grid size-[52px] touch-manipulation place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="relative grid size-12 touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          <AddGoalMark size="floating" />
+          <Plus aria-hidden className="size-6" strokeWidth={3} />
         </button>
       </div>
 
