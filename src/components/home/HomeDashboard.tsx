@@ -76,7 +76,6 @@ import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { useFirstTaskEntrance } from './useFirstTaskEntrance';
-import { TodayProgress } from './TodayProgress';
 import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
 import { PondMeter } from '@/components/ui/PondMeter';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
@@ -812,7 +811,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const todaySheet = useFirstTaskEntrance(showingSkeleton || !!peekDate, emptyToday, showQuickAdd && !webLayout);
   const showListHeader =
     !((dayCleared || data.length === 0) && !filtersActive);
-  const showRecap = dayCleared && !filtersActive && user && lensFilterCount === 0 && !emptyToday;
 
   const renderListHeader = (inList: boolean) => (
     <>
@@ -1107,7 +1105,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     </div>
                   )}
                   tasks={data}
-                  recap={showRecap ? <TodayProgress quests={questsData} cleared /> : null}
                   header={
                     <div className="hidden md:block">
                       {renderListHeader(true)}

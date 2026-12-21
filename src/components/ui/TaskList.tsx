@@ -1659,7 +1659,6 @@ function DayClearedState({
   doneCount,
   habitCount,
   focusMinutes,
-  recap,
   hideActions,
   onAddTask,
   onShowCompleted,
@@ -1667,7 +1666,6 @@ function DayClearedState({
   doneCount: number;
   habitCount: number;
   focusMinutes: number;
-  recap?: React.ReactNode;
   hideActions: boolean;
   onAddTask: () => void;
   onShowCompleted?: () => void;
@@ -1696,7 +1694,6 @@ function DayClearedState({
           </p>
         </div>
       </div>
-      {recap}
       {(onShowCompleted || !hideActions) && (
         <div className="flex flex-wrap items-center justify-between border-t border-border/70 px-2 py-1">
           {onShowCompleted && (
@@ -1728,7 +1725,6 @@ function DayClearedState({
 
 export default function TaskList({
   tasks,
-  recap,
   firstGoalFooter,
   toggle,
   showConfetti,
@@ -1772,7 +1768,6 @@ export default function TaskList({
   onReorderSections,
 }: {
   tasks: Task[];
-  recap?: React.ReactNode;
   firstGoalFooter?: React.ReactNode;
   toggle: (id: string, completed?: boolean, onComplete?: () => void) => void;
   showConfetti: boolean;
@@ -3158,7 +3153,6 @@ export default function TaskList({
                 doneCount={tasks.length}
                 habitCount={tasks.filter((t) => taskKind(t) === 'weekly').length}
                 focusMinutes={Math.floor(tasks.reduce((sum, t) => sum + (t.frogodoroSession?.focusTime ?? 0), 0) / 60)}
-                recap={recap}
                 hideActions={hideAddControls}
                 onAddTask={() =>
                   onAddRequested('', null, { preselectToday: true })

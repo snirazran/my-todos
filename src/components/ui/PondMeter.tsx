@@ -17,13 +17,14 @@ export function TrainMarker() {
   );
 }
 
-/** The marker travels between inset endpoints so it never covers the count. */
+/** Keep the train centered on the fill, clamping only when its edges would clip. */
 export function PondMeter({ fraction, journey = false, boosted = false }: {
   fraction: number;
   journey?: boolean;
   boosted?: boolean;
 }) {
   const progress = Math.max(0, Math.min(1, fraction));
+  const position = `${progress * 100}%`;
   return (
     <span aria-hidden className="relative flex h-6 w-full items-center overflow-clip">
       <span className={cn('relative w-full overflow-hidden rounded-full',
@@ -33,9 +34,9 @@ export function PondMeter({ fraction, journey = false, boosted = false }: {
           style={{ transform: `scaleX(${progress})` }} />
         {journey && <span className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_10px,#0a363c40_10px_12px)]" />}
       </span>
-      <span className={cn('absolute', journey ? 'inset-x-4' : 'inset-x-3.5')}>
+      <span className={cn('absolute', journey ? 'inset-x-0' : 'inset-x-3.5')}>
         <span className="relative block motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out"
-          style={{ transform: `translateX(${progress * 100}%)` }}>
+          style={{ transform: `translateX(${journey ? `clamp(14px, ${position}, 100% - 14px)` : position})` }}>
           <span className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
             {journey ? <TrainMarker /> : <Icon name="home" className="size-8 drop-shadow-sm" />}
           </span>
