@@ -3,14 +3,16 @@ import { cn } from '@/lib/utils';
 
 export function TrainMarker() {
   return (
-    <svg aria-hidden viewBox="0 0 36 30" className="h-6 w-8 drop-shadow-sm" stroke="#123431" strokeWidth="1.8" strokeLinejoin="round">
-      <path d="M23 12V6h-1V3h8v3h-1v6" fill="#ffca51" />
-      <path d="M5 21V6h12v5h10a5 5 0 0 1 5 5v5Z" fill="#70c16a" />
-      <path d="M8 8h6v6H8Z" fill="#e2f9ff" />
-      <path d="M3 6V3h16v3Zm0 14h29l2 4H3Z" fill="#ffbb40" />
-      <circle cx="11" cy="23" r="5" fill="#fff3c2" />
-      <circle cx="25" cy="23" r="4" fill="#fff3c2" />
-      <path d="M11 23h14" strokeLinecap="round" />
+    <svg aria-hidden viewBox="0 0 36 30" className="h-6 w-8" fill="white" stroke="#6C6C6C" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M23 12V6H29V12" />
+      <path d="M5 21V6H17V11H26Q32 11 32 17V21Z" />
+      <rect x="8" y="9" width="6" height="6" rx="1.5" fill="#70B548" stroke="none" />
+      <path d="M3 6V4Q3 2 5 2H17Q19 2 19 4V6ZM22 6V3H30V6Z" fill="#70B548" stroke="#1F621C" />
+      <path d="M3 21H33" />
+      <g stroke="#1F621C" fill="#70B548">
+        <circle cx="11" cy="23" r="5" />
+        <circle cx="25" cy="23" r="4" />
+      </g>
     </svg>
   );
 }

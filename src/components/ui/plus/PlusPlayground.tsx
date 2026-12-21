@@ -201,7 +201,6 @@ export function PlusPlayground({
   React.useEffect(() => () => clearTimeout(reveal.current), []);
 
   const free = season?.track?.free.map(prizeName).join(' + ');
-  const bonus = season && (season.track?.plus.map(prizeName).join(' + ') || prizeName(season));
   const tier = season?.reached ? `You reached Tier ${season.tier}!` : `Finish tasks to reach Tier ${season?.tier}.`;
   const trick = demo.trick === null ? undefined : tricks[demo.trick];
   const nextTrick = ((demo.trick ?? -1) + 1) % tricks.length;
@@ -231,7 +230,7 @@ export function PlusPlayground({
     },
     feature: season ? {
       title: prizeName(season),
-      text: `${tier} ${free ? `With Plus, you get ${free} and ${bonus}.` : `This is a Plus reward in ${season.season}.`}`,
+      text: `${tier} ${free ? `Keep your ${free} and get this bonus with Plus.` : `This is a Plus reward in ${season.season}.`}`,
     } : seasonTab ? {
       title: 'Unlock the Plus track',
       text: 'Finish tasks to climb the season tiers. Plus adds bonus prizes to your free rewards.',
@@ -255,7 +254,7 @@ export function PlusPlayground({
     onChange({ ...demo, scene, ...patch });
     setEffect(n => n + 1);
     hapticSuccess();
-    if (!frozen && scene !== 'quests' && scene !== 'gifts') frog.current?.fireEmote(
+    if (!frozen && scene !== 'quests' && scene !== 'gifts' && !seasonVisible) frog.current?.fireEmote(
       scene === 'companion' ? tricks[patch.trick ?? 0].emote
         : scene === 'rest' ? 'celebrate' : 'tada',
     );
@@ -373,9 +372,9 @@ export function PlusPlayground({
                       ))}
                     </ul>
                   ) : (
-                    !showTicket && (scene !== 'gifts' || opening || !!pair) &&
+                    (scene !== 'gifts' || opening || !!pair) &&
                       <Pet look={dressed} frog={frog} frozen={frozen}
-                        showFly={scene !== 'companion' && (scene !== 'gifts' || !!pair)} />
+                        showFly={!showTicket && scene !== 'companion' && (scene !== 'gifts' || !!pair)} />
                   )}
                   {scene === 'companion' && <GoldenBuddy trick={trick} playId={effect} onPlay={() => showTrick(nextTrick)} hat={!!dressed.hat} />}
                   {scene === 'gifts' && <GiftExample choice={demo.gift ?? sample} phase={giftPhase} complete={!!pair} onOpen={openGift} onLid={lidOpened} />}

@@ -86,15 +86,23 @@
   position: relative;
   overflow-x: auto;
   overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
   scrollbar-width: none;
   height: 100%;
-  max-width: 100%;
+  width: min(100%, 320px);
 }
 .stops button {
-  width: clamp(48px, 14cqw, 64px);
+  scroll-snap-align: center;
+  width: 20%;
   font-size: clamp(14px, 4cqw, 17px);
   font-weight: 800;
   color: #526b5c;
+}
+.stops button:first-child { margin-left: auto; }
+.stops button:last-child { margin-right: auto; }
+@container (max-width: 345px) {
+  .stops { max-width: 190px; }
+  .stops button { width: calc(100% / 3); }
 }
 .stops button::before {
   content: "";
@@ -266,6 +274,13 @@
   container-type: size;
 }
 .artwork .rewardArt { width: min(95cqw, 94cqh); height: 94%; }
+.gift {
+  flex: none;
+  width: min(186cqh, 154cqw);
+  aspect-ratio: 1;
+  transform: translateY(-21.5%);
+}
+.artwork[data-slot="hat"] .rewardArt { scale: 1.22; }
 .currency > span { width: min(98cqw, 124cqh) !important; height: min(98cqw, 124cqh) !important; translate: 0 -9%; }
 .prizes[data-stack="true"] > * {
   flex-direction: row;
@@ -296,8 +311,11 @@
   .details h3 { font-size: 18px; }
   .details p { font-size: 12px; }
   .prizes strong { font-size: 13px; }
-  .prizes:not([data-stack="true"]) > * { flex-direction: row; gap: 1cqw; padding-inline: 1.2cqw; }
-  .prizes strong { flex: 1.4; }
+  .prizes[data-stack="true"] strong { font-size: 12px; }
+  .lane { padding-block: 2px 5px; }
+  .lane > span:first-child { height: 18px; }
+  .cover { height: 30%; }
+  .lanes { margin-top: 6px; }
   .ticket[data-browse="false"] .cover { height: 38%; }
 }
 @keyframes settle {

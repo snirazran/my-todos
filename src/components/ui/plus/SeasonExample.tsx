@@ -5,6 +5,7 @@ import { useReducedMotion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { SeasonLanePill } from '@/components/quests/SeasonTrackParts';
 import Fly from '@/components/ui/fly';
+import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { Icon } from '@/components/ui/Icon';
 import { hasItemArt } from '@/components/ui/skins/ItemArt';
 import { prizeName } from '@/lib/plusPaywall';
@@ -33,13 +34,17 @@ export function PhoneArt({ held = false }: { held?: boolean }) {
 }
 
 function RewardArt({ prize }: { prize: Prize }) {
+  const reduced = useReducedMotion();
   const item = prize.item;
   if (needsPhoneArt(item)) return <PhoneArt />;
   if (prize.reward.type === 'FLIES') return <span className={styles.currency}><Fly interactive={false} size={110} paused /></span>;
+  if (item?.slot === 'container') {
+    return <span className={styles.gift} aria-hidden><GiftRive color={item.riveIndex} paused={!!reduced} /></span>;
+  }
   if (prize.reward.type === 'BOX' && !item) {
     return <Icon name="closetGifts" className={styles.rewardArt} />;
   }
-  if (item && item.slot !== 'container' && item.slot !== 'background' && !hasItemArt(item)) {
+  if (item && item.slot !== 'background' && !hasItemArt(item)) {
     return <Icon name={item.slot === 'hand_item' ? 'closetHeld' : item.slot === 'hat' ? 'closetHats' : 'wardrobe'} className={styles.rewardArt} />;
   }
   return <PrizeArt prize={prize} className={styles.rewardArt} />;
@@ -110,7 +115,7 @@ function SeasonLane({ prizes, onTry }: { prizes: Prize[]; onTry?: (index: number
         {prizes.map((prize, index) => {
           const name = prizeName(prize);
           const content = <>
-            <span className={styles.artwork}><RewardArt prize={prize} /></span>
+            <span className={styles.artwork} data-slot={prize.item?.slot}><RewardArt prize={prize} /></span>
             <strong data-long={name.length > 14}>{name}</strong>
           </>;
           return onTry ? (
@@ -137,15 +142,24 @@ export function SeasonExample({ prize, onTry, onSelect }: {
   const steps = tiers[selected]?.stepsLeft;
   const browse = tiers.length > 1 && selected !== -1;
   const start = useRef<number | null>(null);
+  const swiped = useRef(false);
   const message = reached ? `Tier ${tier} reached!` : steps
     ? `${steps} ${steps === 1 ? 'step' : 'steps'} to Tier ${tier}` : `Reach Tier ${tier}`;
-  const rewards = !free.length ? 'the Plus reward' : free.length + plus.length === 2 ? 'both rewards' : 'all these rewards';
+  const rewards = !free.length ? (plus.length === 1 ? 'this prize' : 'these prizes')
+    : free.length + plus.length === 2 ? 'both rewards' : 'all ' + (free.length + plus.length) + ' rewards';
   return (
     <section className={styles.pass} aria-label="Season pass">
       <div className={styles.ticket} data-browse={browse}
         onPointerDown={(event) => {
-          if (!browse || !event.isPrimary || event.button !== 0 || event.target instanceof Element && event.target.closest('[role="group"]')) return;
+          swiped.current = false;
+          start.current = null;
+          if (!browse || !event.isPrimary || event.button !== 0) return;
+          if (event.target instanceof Element && event.target.closest('[role="group"]')) return;
           start.current = event.clientX;
+        }}
+        onClickCapture={(event) => {
+          // Touch browsers can synthesize a click on the new prize after a swipe.
+          if (swiped.current && event.detail) event.stopPropagation();
         }}
         onPointerCancel={() => { start.current = null; }}
         onPointerUp={(event) => {
@@ -153,6 +167,7 @@ export function SeasonExample({ prize, onTry, onSelect }: {
           const distance = event.clientX - start.current;
           start.current = null;
           if (Math.abs(distance) < 44) return;
+          swiped.current = true;
           const target = tiers[selected + (distance > 0 ? -1 : 1)];
           if (target) onSelect(target.tier);
         }}>
@@ -166,7 +181,7 @@ export function SeasonExample({ prize, onTry, onSelect }: {
         {browse && track && <TierRail tiers={tiers} current={track.currentTier} selected={tier} onSelect={onSelect} />}
         <div className={styles.details} aria-live="polite" aria-atomic>
           <h3>{message}</h3>
-          <p>{reached ? `With Plus, you can collect ${rewards}.` : `Finish tasks to earn ${rewards} with Plus.`}</p>
+          <p>{reached ? `With Plus, you can collect ${rewards}.` : `Finish tasks for ${rewards} with Plus.`}</p>
           <div key={tier} className={styles.lanes}>
             {free.length > 0 && (
               <>

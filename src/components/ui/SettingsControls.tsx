@@ -83,15 +83,15 @@ export function ProfileButton({
 }
 
 // Match the green fills and grey outlines of the app's illustrated shortcut icons.
-export function SettingsIcon({ name }: { name: 'bell' | 'integrations' | 'preferences' }) {
+export function SettingsIcon({ name }: { name: 'bell' | 'integrations' | 'preferences' | 'moon' | 'eye' | 'streak' }) {
   return (
-    <svg aria-hidden viewBox="0 0 36 36" className="size-full" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" stroke="#6c6c6c" fill="white">
+    <svg aria-hidden viewBox="0 0 36 36" className="size-full" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" stroke="#6C6C6C" fill="white">
       {name === 'bell' && (
         <>
-          <circle cx="18" cy="26" r="4.5" fill="#75b94a" stroke="#245d23" />
+          <circle cx="18" cy="26" r="4.5" fill="#70B548" stroke="#1F621C" />
           <path d="M16 8V6a2 2 0 0 1 4 0v2" />
           <path d="M6 23c3-3 3-5 3.5-9a8.6 8.6 0 0 1 17 0c.5 4 .5 6 3.5 9 1 1.2.4 3-1.5 3h-21C5.6 26 5 24.2 6 23Z" />
-          <path d="M13.5 16q.2-4 4-5" fill="none" stroke="#75b94a" strokeWidth="2.6" />
+          <path d="M13.5 16q.2-4 4-5" fill="none" stroke="#70B548" strokeWidth="2.4" />
         </>
       )}
       {name === 'integrations' && (
@@ -99,15 +99,34 @@ export function SettingsIcon({ name }: { name: 'bell' | 'integrations' | 'prefer
           <rect x="5" y="7" width="10" height="10" rx="3" />
           <rect x="5" y="20" width="10" height="10" rx="3" />
           <rect x="18" y="20" width="10" height="10" rx="3" />
-          <rect x="20" y="5" width="10" height="10" rx="3" transform="rotate(16 25 10)" fill="#75b94a" stroke="#245d23" />
+          <rect x="20" y="5" width="10" height="10" rx="3" transform="rotate(16 25 10)" fill="#70B548" stroke="#1F621C" />
         </>
       )}
       {name === 'preferences' && (
         <>
           <path d="M5 10h26M5 18h26M5 26h26" />
           <circle cx="13" cy="10" r="3.6" />
-          <circle cx="24" cy="18" r="3.6" fill="#75b94a" stroke="#245d23" />
+          <circle cx="24" cy="18" r="3.6" fill="#70B548" stroke="#1F621C" />
           <circle cx="15" cy="26" r="3.6" />
+        </>
+      )}
+      {name === 'moon' && (
+        <>
+          <path d="M15 5C8 6.5 4 12 4 18.5a13.5 13.5 0 0 0 26 5C18 26 10 16 15 5Z" />
+          <path d="M25 4Q26 9 31 10Q26 11 25 16Q24 11 19 10Q24 9 25 4Z" fill="#70B548" stroke="#1F621C" strokeWidth="1.2" />
+        </>
+      )}
+      {name === 'eye' && (
+        <>
+          <path d="M3 18C10 5 26 5 33 18C26 31 10 31 3 18Z" />
+          <circle cx="18" cy="18" r="6" fill="#70B548" stroke="none" />
+          <circle cx="18" cy="18" r="2.7" fill="#1F621C" stroke="none" />
+        </>
+      )}
+      {name === 'streak' && (
+        <>
+          <path d="M17 3C17 10 10 13 13 19Q9 18 9 13C2 22 8 32 18 32C30 32 33 20 26 12Q26 15 23 16C24 10 21 6 17 3Z" />
+          <path d="M18 17C18 20 13 21 13 24.5a5 5 0 0 0 10 0Q23 21 18 17Z" fill="#F59A42" stroke="none" />
         </>
       )}
     </svg>

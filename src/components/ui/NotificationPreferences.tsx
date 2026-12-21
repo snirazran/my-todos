@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronDown, Eye, Flame, Moon, Play } from 'lucide-react';
+import { ChevronDown, Play } from 'lucide-react';
 import { switches, type publicPreferences } from '@/lib/notifications/preferences';
 import { cn } from '@/lib/utils';
 import { Icon } from './Icon';
 import { TrainMarker } from './PondMeter';
-import { MenuRow, MenuSection } from './SettingsControls';
+import { MenuRow, MenuSection, SettingsIcon } from './SettingsControls';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 import Fly from './fly';
 
@@ -136,7 +136,7 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
   return (
     <>
       <MenuSection title={`Notes from ${frogName}`} hint="Up to one a day">
-        {toggle('streaks', <Flame className="size-7 fill-orange-400 text-orange-500" />)}
+        {toggle('streaks', <SettingsIcon name="streak" />)}
         {toggle('trainStories', <TrainMarker />)}
         {toggle('progressNotes', <Icon name="closetGifts" className="size-10" />)}
         {toggle('savedDeals', <Icon name="store" className="size-10" />)}
@@ -159,7 +159,7 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
       <MenuSection title="Reminders">
         <div>
           <TimeRow
-            icon={<Moon className="size-7 fill-indigo-100 text-indigo-500" />}
+            icon={<SettingsIcon name="moon" />}
             label="Quiet from"
             value={prefs.quietFrom}
             onChange={hour => void save('quietFrom', hour)}
@@ -183,7 +183,7 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
           </TimeRow>
           {error('eveningMinutes')}
         </div>
-        {toggle('taskPreviews', <Eye className="size-7 text-primary" />)}
+        {toggle('taskPreviews', <SettingsIcon name="eye" />)}
         <p className="px-4 py-3 text-[12.5px] font-semibold leading-snug text-muted-foreground">
           Quiet hours end at {time(540)}. Alarms and timers keep their own times.
         </p>

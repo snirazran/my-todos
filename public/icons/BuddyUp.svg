@@ -1,16 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 54" fill="none">
-  <path d="M32 20C29 18 20 12 20 7.5C20 1 28 0 32 5C36 0 44 1 44 7.5C44 12 35 18 32 20Z" fill="#ff8187" stroke="#763f44" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M24 8Q24 6 26 6" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
-  <g stroke="#283729" stroke-width="2.7" stroke-linejoin="round">
-    <path d="M31 31C28 22 38 16 43 23L49 22C54 14 64 20 60 29C66 39 59 48 46 48C30 48 25 41 31 31Z" fill="#8edbe0"/>
-    <path d="M4 31C0 22 10 16 16 24L22 25C27 18 37 24 34 33C40 44 33 51 18 51C6 51 -2 43 4 31Z" fill="#92da58"/>
+<svg width="136" height="116" viewBox="0 0 136 116" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M68 22C61 11 46 15 46 26C46 33 53 38 68 50C83 38 90 33 90 26C90 15 75 11 68 22Z" fill="#70B548" stroke="#1F621C" stroke-width="5" stroke-linejoin="round"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-6 95 77)" stroke="#6C6C6C">
+      <path d="M68 70C62 56 77 48 86 58Q95 56 104 58C113 48 128 56 122 70C132 89 118 101 95 101C72 101 58 89 68 70Z" fill="white" stroke-width="5.6"/>
+      <circle cx="78" cy="65" r="4.2" fill="#6C6C6C" stroke="none"/>
+      <circle cx="112" cy="65" r="4.2" fill="#6C6C6C" stroke="none"/>
+      <path d="M89 76Q95 83 101 76" stroke-width="4"/>
+    </g>
+    <g transform="rotate(6 41 80)" stroke="#1F621C">
+      <path d="M13 73C7 59 22 51 31 61Q41 59 51 61C60 51 75 59 69 73C79 92 65 104 41 104C17 104 3 92 13 73Z" fill="#70B548" stroke-width="5.6"/>
+      <circle cx="23" cy="68" r="4.2" fill="#1F621C" stroke="none"/>
+      <circle cx="59" cy="68" r="4.2" fill="#1F621C" stroke="none"/>
+      <path d="M35 79Q41 86 47 79" stroke-width="4"/>
+    </g>
   </g>
-  <path d="M4 39Q13 51 35 40C34 52 5 53 4 39Z" fill="#69b440"/>
-  <path d="M37 41Q55 43 61 34Q61 48 39 46Z" fill="#5bbcc7"/>
-  <g fill="#202c23">
-    <circle cx="10" cy="28" r="3.1"/><circle cx="28" cy="30" r="3.1"/>
-    <circle cx="37" cy="28" r="3.1"/><circle cx="54" cy="26" r="3.1"/>
-  </g>
-  <path d="M14 35Q18 40 23 36M42 34Q46 38 50 33" stroke="#202c23" stroke-width="2.7" stroke-linecap="round"/>
-  <path d="M7 35H9M28 37H30M55 33H57" stroke="#ff9392" stroke-width="3.5" stroke-linecap="round"/>
 </svg>

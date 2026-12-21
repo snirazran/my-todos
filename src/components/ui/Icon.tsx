@@ -34,6 +34,7 @@ import Planner from '../../../public/icons/Planner.svg';
 import Quests from '../../../public/icons/Quests.svg';
 import Repeat from '../../../public/icons/Repeat.svg';
 import Saved from '../../../public/icons/saved.svg';
+import SeasonPass from '../../../public/icons/SeasonPass.svg';
 import Shuffle from '../../../public/icons/Shuffle.svg';
 import Store from '../../../public/icons/Store.svg';
 import Trade from '../../../public/icons/Trade.svg';
@@ -72,6 +73,7 @@ const ICONS = {
   quests: Quests,
   repeat: Repeat,
   saved: Saved,
+  seasonPass: SeasonPass,
   shuffle: Shuffle,
   store: Store,
   trade: Trade,

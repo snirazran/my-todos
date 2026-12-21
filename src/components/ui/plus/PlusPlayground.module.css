@@ -146,6 +146,8 @@
 .bonusPreview { position: absolute; inset: 1% 30% 38%; display: grid; place-items: center; }
 .bonusPreview .prize { width: 100%; }
 .play[data-pass="true"] .bank svg { opacity: 0; }
+/* Keep the frog ready for try-on so its Rive canvas doesn't remount on tap. */
+.play[data-pass="true"] .pet { visibility: hidden; }
 .play[data-pass="true"] .stage {
   flex: 1 0 auto;
   min-height: 288px;

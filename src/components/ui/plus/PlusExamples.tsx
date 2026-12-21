@@ -16,19 +16,7 @@ import { Sparkles, WateringCan, WaterLily } from './PondArt';
 import styles from './PlusExamples.module.css';
 
 export function SeasonIcon() {
-  return (
-    <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden>
-      <g stroke="#354d3a" strokeWidth="1.55" strokeLinejoin="round">
-        <rect x="5" y="5" width="23" height="26" rx="4" transform="rotate(-15 16 18)" fill="#82c660" />
-        <g transform="rotate(10 19 18)">
-          <path d="M11 4h17a3 3 0 0 1 3 3v11a3.2 3.2 0 0 0 0 6v5a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3v-5a3.2 3.2 0 0 0 0-6V7a3 3 0 0 1 3-3Z" fill="#ffd04b" />
-          <path d="M11 15V9q0-2 2-2h11" fill="none" stroke="#fff7bd" strokeLinecap="round" strokeWidth="2.2"/>
-          <path d="m19.5 9 2 4.2 4.8.7-3.4 3.4.8 4.8-4.2-2.3-4.3 2.3.8-4.8-3.3-3.4 4.6-.7Z" fill="#fff9da" stroke="#a6641e" />
-          <path d="M12 26h15" stroke="#9d6923" strokeDasharray="2 2" />
-        </g>
-      </g>
-    </svg>
-  );
+  return <Icon name="seasonPass" size={32} />;
 }
 
 export function Talk({ line, hat }: { line: string; hat: boolean }) {
