@@ -55,7 +55,8 @@ const undo = readLeapWeek({ ...base, tasks: [task('0', { completed: false })], b
 assert.equal(undo.hops, 60);
 assert.equal(undo.openToday, 0);
 
-[2, 3, 3, 3, 3].forEach((goal, league) => {
+LEAP_DEFAULTS.leagues.forEach((_, league) => {
+  const goal = 10;
   const targets = markTargets(LEAP_DEFAULTS, league);
   const [hold, gift] = targets;
   assert.equal(gift.target, goal);

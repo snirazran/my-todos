@@ -1,4 +1,5 @@
 import type { StoryEpisode } from '@/lib/adventure/story';
+import type { RecapArt } from '@/lib/insights/rotation';
 
 export const PUSH_VOICE_VARIANT = 'warm_wry_v1';
 
@@ -55,6 +56,40 @@ export function trainNote(name: string, episode: StoryEpisode, minutes: number):
 
 export function storyContinuation(episode: StoryEpisode) {
   return trainLines[episode.id]?.[1] ?? episode.story;
+}
+
+const recapLines: Record<RecapArt['name'], string> = {
+  astronaut: 'I took a little trip around the moon. Your weekly recap just landed.',
+  skater: 'Your weekly recap is ready. I rolled out the red carpet. Then I skated on it.',
+  baker: 'Your weekly recap is ready. I flipped a pancake in your honor.',
+  guitar: 'Last week’s highlights are ready. I wrote you a song. It has one chord.',
+  kayak: 'I paddled over with your weekly recap. Saved you the dry seat.',
+  dj: 'I mixed last week’s highlights. You’re on every track.',
+  hiker: 'Your weekly recap is ready. Come see the view from up here.',
+  reader: 'I saved your place. Last week’s chapter is ready to read.',
+  bicycle: 'Special delivery! Your weekly recap is in my basket, right by the flowers.',
+  sailboat: 'Your weekly recap just sailed in. I’m waving from the little boat.',
+  airplane: 'I folded your weekly recap into a plane. Catch!',
+  painter: 'Your weekly recap is ready. I got paint on all four feet.',
+  gardener: 'Last week’s highlights just sprouted. I’ve been checking every morning.',
+  laptop: 'I typed up your weekly recap. Tiny keyboard. Very proud frog.',
+  rain: 'I kept your weekly recap dry. There’s room under my umbrella.',
+  pilot: 'Your weekly recap is cleared for takeoff. I can almost reach the pedals.',
+  snorkel: 'I went diving for last week’s highlights. Found them. Also a spoon.',
+  wizard: 'Your weekly recap is ready. The wand helped. You did the work.',
+  snowboard: 'I brought your weekly recap down the mountain. Only fell over twice.',
+  camera: 'Last week’s highlights just developed. I got your good side.',
+  pottery: 'I made you a little bowl for last week’s wins. Come see what’s inside.',
+  tennis: 'Your weekly recap is ready. I’m serving it underhand. Short arms.',
+  popcorn: 'Your weekly recap is ready. I brought popcorn. And one emergency fly.',
+  train: 'Your weekly recap just pulled in. I saved you the window seat.',
+  float: 'Your weekly recap is ready. Hop in. The flamingo can fit us both.',
+  meditation: 'I found a quiet spot to look back at our week. Your recap is ready.',
+  kite: 'Last week’s highlights are ready. Look up! I tied them to my kite.',
+};
+
+export function recapNote(name: string, cover: RecapArt): Note {
+  return { title: frogTitle(name), body: recapLines[cover.name], template: 'recap_' + cover.name };
 }
 
 const notes = {

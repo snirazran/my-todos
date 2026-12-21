@@ -5,7 +5,8 @@ import { ChevronRight } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { POND_PILL, POND_ROW, POND_ROW_PRESS } from './PondSocial';
+import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
+import { POND_BANNER } from './PondStage';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 
@@ -16,7 +17,7 @@ const fetcher = async (url: string) => { const response = await fetch(url); if (
 
 function RewardArt({ item, paused }: { item?: RewardItem | null; paused: boolean }) {
   return (
-    <span aria-hidden className="relative -mb-1 -mt-9 h-[84px] w-[84px] shrink-0 self-end">
+    <span aria-hidden className="relative -mx-1 size-14 shrink-0">
       {item && item.slot !== 'container' ? (
         <ItemArt item={item} frogScale="118%" />
       ) : (
@@ -34,10 +35,10 @@ function InviteTrack({ progress, target }: { progress: number; target: number })
   const pct = Math.min(100, Math.max(0, (progress / Math.max(1, target)) * 100));
   return (
     <span className="mt-2 flex items-center gap-2">
-      <span className="relative h-3.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted shadow-[inset_0_1px_2px_rgba(15,23,42,0.12)] dark:bg-white/10">
+      <span className="relative h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
         <span
           className="absolute inset-y-0 left-0 rounded-full bg-[#f5b93a] shadow-[inset_0_-2px_0_rgba(168,104,14,0.35),inset_0_2px_0_rgba(255,255,255,0.45)] transition-[width] duration-500 ease-out"
-          style={{ width: `max(14px, ${pct}%)` }}
+          style={{ width: `${pct}%` }}
         />
       </span>
       <span className="shrink-0 text-[13px] font-black tabular-nums text-foreground">
@@ -63,12 +64,12 @@ export function GrowPondCard({ onInvite, enabled, emphasize = false, paused = fa
       type="button"
       data-hint="invite-friend"
       onClick={onInvite}
-      className={cn('flex w-full items-center gap-3 py-3 pl-3 pr-3 md:pr-3.5', POND_ROW, POND_ROW_PRESS)}
+      className={cn(POND_BANNER, POND_ROW_PRESS)}
     >
       <RewardArt item={next?.item} paused={paused || !!reduceMotion} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-black leading-tight text-foreground">{title}</span>
-        <span className="mt-0.5 truncate text-[12.5px] font-semibold leading-tight text-muted-foreground">
+        <span className="text-[15px] font-black leading-tight text-foreground">{title}</span>
+        <span className="mt-0.5 line-clamp-2 break-words text-[12.5px] font-semibold leading-tight text-[#456044] dark:text-[#b9d4b4]">
           {prize ? 'Unlock the ' + prize : 'You both get a gift'}
         </span>
         {next && status ? <InviteTrack progress={claimed} target={next.tier} /> : null}

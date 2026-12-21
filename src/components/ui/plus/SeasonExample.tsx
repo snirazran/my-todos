@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { SeasonLanePill } from '@/components/quests/SeasonTrackParts';
 import Fly from '@/components/ui/fly';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
@@ -95,7 +95,7 @@ function TierRail({ tiers, current, selected, onSelect }: {
             aria-label={`Tier ${tier}, ${tier <= current ? 'reached' : 'upcoming'}`}
             tabIndex={selected === tier ? 0 : -1} data-reached={tier <= current}
             onClick={() => go(i)}>
-            <span>{tier}{tier <= current && <Check size={14} strokeWidth={4} aria-hidden />}</span>
+            <span>{tier}</span>
           </button>
         ))}
       </div>

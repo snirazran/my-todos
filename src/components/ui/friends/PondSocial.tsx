@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, Loader2 } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
-import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { StreakPill } from '@/components/ui/TaskAdornments';
 import { QuestTrack } from '@/components/ui/QuestTrack';
@@ -54,44 +53,6 @@ export function PondSectionHeader({
       </div>
       {right}
     </div>
-  );
-}
-
-export function FrogTile({
-  indices,
-  background,
-  size = 52,
-  className,
-}: {
-  indices?: Partial<FrogIndices>;
-  background?: string | null;
-  size?: number;
-  className?: string;
-}) {
-  const frog = Math.round(size * 1.3);
-  return (
-    <span
-      className={cn(
-        'relative block shrink-0 overflow-hidden rounded-[14px] bg-gradient-to-b from-primary/[0.16] to-primary/[0.05]',
-        className,
-      )}
-      style={{ width: size, height: size }}
-    >
-      {background ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={background}
-          alt=""
-          width={size}
-          height={size}
-          loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover object-top"
-        />
-      ) : null}
-      <span className="absolute bottom-0 left-1/2 -translate-x-1/2">
-        <FrogSnapshot width={frog} height={frog} indices={indices} visualOffsetY={0} />
-      </span>
-    </span>
   );
 }
 
@@ -395,7 +356,7 @@ export function TogetherSection({
     <section data-hint="buddy-habits" aria-labelledby="pond-together">
       <PondSectionHeader
         id="pond-together"
-        title="Together"
+        title="Today"
         count={!data ? null : due.length ? due.length + ' left' : doneToday ? 'All done' : null}
       />
       {!data ? (

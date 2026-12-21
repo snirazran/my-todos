@@ -15,6 +15,7 @@ import { FilterBar } from '@/components/ui/skins/FilterBar';
 import { RoomPreview } from '@/components/room/RoomPreview';
 import { isRoomNight } from '@/lib/room/roomStore';
 import { PurchaseSheet } from '@/components/ui/skins/PurchaseSheet';
+import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { useFurniture } from '@/hooks/useFurniture';
@@ -255,7 +256,7 @@ export function FurnitureShopShelves({
 }) {
   const {
     catalog,
-    owned,
+    owned: myFurniture,
     specialFamilies,
     plusFamilies,
     endsAt,
@@ -268,6 +269,7 @@ export function FurnitureShopShelves({
     rerolling,
     reroll,
   } = furniture;
+  const owned = useGiftMode() ? new Set<string>() : myFurniture;
   const countdown = useCountdown(endsAt);
   const { cols, gridClass } = useShelfGrid();
 
@@ -457,13 +459,12 @@ export function FurnitureClosetGrid({
 
   const items = useMemo(() => {
     const mine = catalog.filter(
-      (item) => owned.has(item.id) && (filter === 'all' || item.spot === filter),
+      (item) => !isFreeFurniture(item) && owned.has(item.id) && (filter === 'all' || item.spot === filter),
     );
     return mine.sort(
       (a, b) =>
         FURNITURE_SPOTS.indexOf(a.spot) - FURNITURE_SPOTS.indexOf(b.spot) ||
         rarityRank[b.rarity] - rarityRank[a.rarity] ||
-        Number(!isFreeFurniture(b)) - Number(!isFreeFurniture(a)) ||
         a.name.localeCompare(b.name),
     );
   }, [catalog, owned, filter]);
@@ -471,8 +472,6 @@ export function FurnitureClosetGrid({
   if (isLoading && !data) {
     return <GridSkeleton gridClass={gridClass} count={8} />;
   }
-
-  const boughtAny = items.some((item) => !isFreeFurniture(item));
 
   return (
     <div className="pb-4">
@@ -512,7 +511,7 @@ export function FurnitureClosetGrid({
           );
         })}
       </div>
-      {!boughtAny && (
+      {!items.length && (
         <ClosetEmptyPrompt
           icon={<Icon name="closetRoom" className="h-12 w-12" />}
           line={
@@ -628,7 +627,7 @@ export function FurniturePurchaseSheet({
     )[0]?.items ?? [];
   }, [item, catalog, owned, shelf, isPlus]);
 
-  const sale = item && !owned.has(item.id) ? furniture.data?.saleById?.[item.id] : undefined;
+  const sale = item ? furniture.data?.saleById?.[item.id] : undefined;
   const placed = item ? isPlaced(item) : false;
   const plusLocked = !!item && !isPlus && isPlusFurnitureFamily(item, shelf);
 
@@ -649,6 +648,7 @@ export function FurniturePurchaseSheet({
               originalPrice: isPlus && sale ? item.priceFlies : undefined,
               plusSale: !isPlus ? sale : undefined,
               slotLabel: FURNITURE_SPOT_LABEL[item.spot],
+              giftKind: isFurnitureBuyable(item, shelf, isPlus) ? 'furniture' : undefined,
               plusLocked,
             }
           : null

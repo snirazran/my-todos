@@ -11,6 +11,9 @@ import {
   Repeat,
 } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
+import { SendGift } from '@/components/ui/friends/SendGift';
+import { giftButton } from '@/components/ui/friends/GiftKit';
+import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -59,6 +62,7 @@ export type PurchaseTarget = {
   slotLabel?: string;
   kind?: WishlistKind;
   inShopToday?: boolean;
+  giftKind?: 'item' | 'furniture';
   plusLocked?: boolean;
   plusSale?: { price: number; percent: number };
 };
@@ -110,6 +114,8 @@ export function PurchaseSheet({
 }) {
   const [phase, setPhase] = useState<'confirm' | 'success'>('confirm');
   const [busy, setBusy] = useState(false);
+  const [gifting, setGifting] = useState(false);
+  const giftMode = useGiftMode();
   const [buying, setBuying] = useState<{ balance: number; ownedCount: number } | null>(null);
   const [balanceRowAtBuy, setBalanceRowAtBuy] = useState(false);
   const [tradeInfoOpen, setTradeInfoOpen] = useState(false);
@@ -168,6 +174,7 @@ export function PurchaseSheet({
   useEffect(() => {
     if (open) {
       setPhase('confirm');
+      setGifting(false);
       setBeforeId(null);
       setBusy(false);
       setBuying(null);
@@ -178,12 +185,23 @@ export function PurchaseSheet({
   const rarity = target ? RARITY[target.rarity] : RARITY.common;
   const price = target?.price ?? 0;
   const balance = buying ? buying.balance : liveBalance;
-  const owned = (buying ? buying.ownedCount : ownedCount) > 0;
+  const owned = !giftMode && (buying ? buying.ownedCount : ownedCount) > 0;
+  const giftable = !isGuest && !!target?.giftKind && !target.plusLocked && price > 0;
   const tradeOnly = !!target && isTradeOnlyRarity(target.rarity) && !target.inShopToday;
   const canAfford = !isGuest && balance >= price;
   const plusLocked = !!target?.plusLocked && !isPremium && !owned && !!onUnlockPlus;
   const plusSale = !owned && !isGuest && !isPremium && onUnlockPlus ? target?.plusSale : undefined;
   const compactOffer = !!fitting || !!plusSale;
+  const showGift = phase === 'confirm' && !giftMode && !comparing && giftable;
+  const pairActions = showGift && canAfford && !owned && !tradeOnly && !plusSale && !plusLocked &&
+    !(fitting?.equipped && fitting.pairsWith);
+  const giftAction = showGift && (
+    <button type="button" className={cn(giftButton, 'w-full')} disabled={busy}
+      aria-label="Buy as a gift" onClick={() => setGifting(true)}>
+      <Icon name="closetGifts" className="size-9 shrink-0 rotate-6" />
+      {pairActions ? 'Gift' : 'Buy as a gift'}
+    </button>
+  );
   const shortBy = Math.max(0, price - balance);
   const onDeal = !!target?.originalPrice && target.originalPrice > price;
   const savedPercent = onDeal
@@ -289,7 +307,7 @@ export function PurchaseSheet({
 
               <div
                 ref={bindScroll}
-                className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-4 pt-px sm:pt-3', fitting && 'min-[370px]:px-4')}
+                className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-4 pt-px sm:pt-3', fitting && 'px-4 narrow:px-3')}
               >
                 <div className="relative">
                 <div
@@ -423,7 +441,7 @@ export function PurchaseSheet({
                       </div>
 
                     </div>
-                    {fitting && wishlist && !owned && !isGuest && phase === 'confirm' && (
+                    {!giftMode && fitting && wishlist && !owned && !isGuest && phase === 'confirm' && (
                       <button
                         type="button"
                         aria-label={wishlistLabel(isPinned ? 'Remove from wishlist' : 'Save for later')}
@@ -440,7 +458,7 @@ export function PurchaseSheet({
                       </button>
                     )}
                   </div>
-                  {fitting && wishlistLocked && !isGuest && !owned && wishlist && (
+                  {!giftMode && fitting && wishlistLocked && !isGuest && !owned && wishlist && (
                     <p className="mt-2 text-xs font-bold text-muted-foreground">{wishlistLabel('')}</p>
                   )}
                   {variants && variants.length > 1 && (
@@ -450,7 +468,7 @@ export function PurchaseSheet({
                           key={variant.item.id}
                           item={variant.item}
                           selected={variant.item.id === target.id}
-                          marked={variant.owned}
+                          marked={!giftMode && variant.owned}
                           onSelect={() => {
                             if (busy || variant.item.id === target.id) return;
                             setBeforeId(null);
@@ -558,9 +576,16 @@ export function PurchaseSheet({
               </div>
             </div>
 
-            <div className={cn('flex shrink-0 flex-col gap-2.5', fitting && 'px-3 min-[370px]:px-4')}>
+            <div className={cn('flex shrink-0 flex-col gap-3.5', fitting && 'px-4 pt-1 narrow:px-3')}>
               {hint(error)}
-              {comparing ? (
+              {giftMode && !plusLocked && !comparing ? (
+                <PrimaryButton onClick={() => setGifting(true)} busy={busy} disabled={!giftMode.friend || !giftable}>
+                  <Icon name="closetGifts" className="size-8 shrink-0" />
+                  <span className="truncate">{!giftable ? 'Unavailable as a gift' : !giftMode.friend ? 'Friend unavailable' :
+                    'Gift to ' + (giftMode.friend.name || giftMode.friend.frogName)}</span>
+                  <FlyPriceChip amount={price} />
+                </PrimaryButton>
+              ) : comparing ? (
                 <PrimaryButton ref={primaryRef} onClick={() => setBeforeId(null)} busy={busy}>
                   Try on {target.name}
                 </PrimaryButton>
@@ -688,14 +713,12 @@ export function PurchaseSheet({
                 </>
               ) : canAfford ? (
                 <>
-                  <PrimaryButton ref={primaryRef} onClick={handleBuy} busy={busy}>
-                    <span className="min-w-0 truncate">{fitting ? `Buy ${target.name}` : 'Buy'}</span>
-                    <FlyPriceChip
-                      amount={price}
-                      size={22}
-                      className="py-[3px] pl-2 bg-white text-[#24451f] shadow-[inset_0_-2px_0_rgba(36,69,31,0.14),0_1px_0_rgba(0,0,0,0.16)] [text-shadow:none]"
-                    />
-                  </PrimaryButton>
+                  <div className={cn(pairActions && 'grid grid-cols-[1.35fr_1fr] gap-3')}>
+                    <PrimaryButton ref={primaryRef} onClick={handleBuy} busy={busy}>
+                      Buy <FlyPriceChip amount={price} size={16} className="px-2.5 py-1 shadow-none" />
+                    </PrimaryButton>
+                    {pairActions && giftAction}
+                  </div>
                   {wishlistButton('Save for later', 'On your wishlist')}
                   {hint(wishlistHint)}
                 </>
@@ -728,6 +751,13 @@ export function PurchaseSheet({
                           ? 'Pinned to your wishlist — we’ll count it down as you earn.'
                           : 'Pin it and we’ll count it down as you earn.'),
                     )}
+                </>
+              )}
+              {phase === 'confirm' && !comparing && giftable && target.giftKind && (
+                <>
+                  {!pairActions && giftAction}
+                  {gifting && <SendGift friend={giftMode?.friend} target={{ id: target.id, kind: target.giftKind }}
+                    onClose={() => setGifting(false)} onDone={() => { setGifting(false); onClose(); giftMode?.exit(); }} />}
                 </>
               )}
             </div>
@@ -794,16 +824,17 @@ const PrimaryButton = React.forwardRef<
   {
     onClick: () => void;
     busy?: boolean;
+    disabled?: boolean;
     children: React.ReactNode;
   }
->(function PrimaryButton({ onClick, busy, children }, ref) {
+>(function PrimaryButton({ onClick, busy, disabled, children }, ref) {
   return (
     <button
       ref={ref}
       type="button"
       onClick={onClick}
-      disabled={busy}
-      className="flex h-14 w-full items-center justify-center gap-3 rounded-[20px] bg-gradient-to-b from-[#5ea857] to-[#4a8b44] px-4 text-[17px] font-black tracking-tight text-white shadow-[inset_0_1.5px_0_rgba(255,255,255,0.35),0_4px_0_0_#2f5e2a,0_10px_20px_-10px_rgba(47,94,42,0.55)] transition-[transform,box-shadow,filter] duration-150 ease-out [text-shadow:0_1px_0_rgba(0,0,0,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f9149]/45 focus-visible:ring-offset-2 active:translate-y-1 active:shadow-[inset_0_1.5px_0_rgba(255,255,255,0.35),0_0_0_0_#2f5e2a,0_4px_10px_-6px_rgba(47,94,42,0.5)] disabled:pointer-events-none disabled:opacity-80 short:h-12 short:text-[15px] [@media(hover:hover)]:hover:brightness-105"
+      disabled={busy || disabled}
+      className="flex h-[52px] w-full min-w-0 touch-manipulation items-center justify-center gap-2.5 rounded-2xl bg-[#447d3f] px-3 text-[17px] font-black tracking-tight text-white shadow-[0_4px_0_#294e24] transition-[transform,box-shadow,filter] duration-150 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:translate-y-[3px] active:shadow-[0_1px_0_#294e24] disabled:pointer-events-none disabled:opacity-75 motion-reduce:transition-none short:h-12 narrow:gap-1.5 narrow:px-2 narrow:text-[15px]"
     >
       {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
     </button>
@@ -827,7 +858,7 @@ function SecondaryButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'relative flex h-12 w-full items-center justify-center gap-2 rounded-[20px] bg-card text-[15px] font-black text-foreground shadow-[0_3px_0_0_rgba(15,23,42,0.08)] ring-1 ring-border/70 transition-[transform,box-shadow] duration-150 ease-out active:translate-y-[3px] active:shadow-none disabled:pointer-events-none disabled:opacity-60 short:h-11 short:text-[14px]',
+        'relative flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-card text-[15px] font-black text-foreground shadow-[0_3px_0_0_rgba(15,23,42,0.08)] ring-1 ring-border/70 transition-[transform,box-shadow] duration-150 ease-out active:translate-y-[3px] active:shadow-none disabled:pointer-events-none disabled:opacity-60 short:h-11 short:text-[14px]',
         className,
       )}
     >

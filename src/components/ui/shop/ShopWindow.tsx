@@ -1,4 +1,5 @@
 'use client';
+import { GiftModeBanner, useGiftMode } from '@/components/ui/friends/GiftMode';
 
 import { ShopTryOn, type ShopLook } from './ShopTryOn';
 import { EverydayShelf, PICK_GRID, PlusShelf, ShopCard } from './ShopShelves';
@@ -368,7 +369,8 @@ export function ShopWindow({
   onOpenCatalog: () => void;
   onGetFlies: (lookTotal?: number) => void;
 }) {
-  const trying = look.active && !furniture;
+  const giftMode = useGiftMode();
+  const trying = look.active && !furniture && !giftMode;
   const byId = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog]);
   const backgroundsHidden = useBackgroundsHidden();
   const isMd = useMediaQuery('(min-width: 768px)');
@@ -525,7 +527,7 @@ export function ShopWindow({
         price: item.priceFlies ?? 0,
       });
     }
-    for (const bg of backgroundsHidden ? [] : backgrounds) {
+    for (const bg of backgroundsHidden || giftMode ? [] : backgrounds) {
       const rarity = bg.rarity as Rarity;
       if (rarity === 'legendary' || isTradeOnlyRarity(rarity) || !((bg.priceFlies ?? 0) > 0)) continue;
       entries.push({ kind: 'bg', key: `bg:${bg.id}`, bg, rarity, price: bg.priceFlies ?? 0 });
@@ -542,12 +544,12 @@ export function ShopWindow({
     }
     const keep = frozenEveryday.current;
     return tiles
-      .filter((tile) => keep.has(entryTileKey(tile[0])))
+      .filter((tile) => giftMode || keep.has(entryTileKey(tile[0])))
       .sort(
         (a, b) =>
           stableRank(entryTileKey(a[0]), shuffleSeed) - stableRank(entryTileKey(b[0]), shuffleSeed),
       );
-  }, [loading, everydayIds, catalog, backgrounds, backgroundsHidden, inventory, bgInventory, shuffleSeed]);
+  }, [loading, everydayIds, catalog, backgrounds, backgroundsHidden, inventory, bgInventory, shuffleSeed, giftMode]);
 
   const pickWarmList = useMemo<FrogStampIndices[]>(
     () => special.map(({ item }) => ({ [item.slot]: item.riveIndex })),
@@ -577,12 +579,12 @@ export function ShopWindow({
     };
   }, [pickWarmList, everydayWarmList, pickCols, cols]);
 
-  const owns = (item: ItemDef) => (inventory[item.id] ?? 0) > 0;
+  const owns = (item: ItemDef) => !giftMode && (inventory[item.id] ?? 0) > 0;
   const canAfford = (price: number) => balance === undefined || balance >= price;
   const featured = !loading && !furniture && sale && saleItem && !owns(saleItem) && sale.discountPercent > 0
     ? { item: saleItem, deal: sale }
     : null;
-  const sellerLine = furniture ? 'Let’s cozy up your pond!' : 'Fresh picks for your closet!';
+  const sellerLine = giftMode ? 'Pick a surprise and I’ll wrap it!' : furniture ? 'Let’s cozy up your pond!' : 'Fresh picks for your closet!';
 
   const gated = (deal: DailyDeal) => !isPremium && deal.plusOnly;
   const pickDealPrice = (deal: DailyDeal) => (deal.onSale ? deal.dealPrice : null);
@@ -734,7 +736,7 @@ export function ShopWindow({
                     onReady={() => setSellerLive(true)}
                   />
                 }
-                bubble={({ left, top }) => offer ? (
+                bubble={({ left, top }) => offer && !giftMode ? (
                   <SellerPick
                     pick={offer}
                     left={left}
@@ -789,7 +791,7 @@ export function ShopWindow({
                 </button>
               </>
             )}
-            {!furniture && (
+            {!furniture && !giftMode && (
               <button type="button" aria-label={trying ? 'Done trying on clothes' : 'Try on clothes'}
                 onClick={toggleFitting}
                 className={cn('flex shrink-0 items-center justify-center gap-1 rounded-[14px] px-3 text-sm font-black active:scale-95 narrow:px-2 narrow:text-[13px]',
@@ -799,18 +801,19 @@ export function ShopWindow({
               </button>
             )}
           </div>
+          <GiftModeBanner />
           {trying && <ShopTryOn look={look} onView={viewPreviewItem} inventory={inventory}
             deals={deals} isPremium={isPremium} balance={balance} isGuest={isGuest}
             onGetFlies={onGetFlies} onPlus={(item) => onPlus('shop_plus_slot', item)} />}
         </div>
         <div className={trying ? 'min-w-0 lg:col-start-1 lg:row-start-1' : undefined}>
-        {!isGuest && shopGift?.available && (
+        {!giftMode && !isGuest && shopGift?.available && (
           <div className="mb-5">
             <ShopGiftTile gift={shopGift} onClaim={onClaimGift} />
           </div>
         )}
 
-        {!isGuest && !trying && !furniture && <LilyPadCard source="shop" />}
+        {!giftMode && !isGuest && !trying && !furniture && <LilyPadCard source="shop" />}
         {furniture ? furniture : (<>
         <section aria-label="Special Collection" data-hint="shop-deals">
           <ShelfHeader

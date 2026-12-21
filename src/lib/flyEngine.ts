@@ -59,6 +59,7 @@ interface Entry {
   ctx: CanvasRenderingContext2D;
   playing: boolean;
   hasFrame: boolean;
+  onFirstFrame?: () => void;
   ignoreInteractionPause: boolean;
   ignoreIdlePause: boolean;
 }
@@ -284,6 +285,10 @@ function blit(master: Master, e: Entry) {
   e.ctx.imageSmoothingQuality = 'high';
   e.ctx.drawImage(src, 0, 0, e.canvas.width, e.canvas.height);
   e.hasFrame = true;
+  if (e.onFirstFrame) {
+    e.onFirstFrame();
+    e.onFirstFrame = undefined;
+  }
 }
 
 function onAdvance(master: Master) {
@@ -393,6 +398,7 @@ export function attachFlyCanvas(
     ignoreInteractionPause?: boolean;
     ignoreIdlePause?: boolean;
     variant?: FlyVariant;
+    onFirstFrame?: () => void;
   },
 ): FlyCanvasHandle | null {
   const ctx = canvas.getContext('2d');
@@ -403,6 +409,7 @@ export function attachFlyCanvas(
     ctx,
     playing: false,
     hasFrame: false,
+    onFirstFrame: opts?.onFirstFrame,
     ignoreInteractionPause: opts?.ignoreInteractionPause ?? false,
     ignoreIdlePause: opts?.ignoreIdlePause ?? false,
   };

@@ -26,6 +26,7 @@ import {
   type LeapConfigView,
   type LeapLeague,
 } from '@/lib/leap/types';
+import { DEFAULT_LEAP_TASK_GOAL } from '@/lib/leap/defaults';
 import { cn } from '@/lib/utils';
 
 const RARITIES: BonusRarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -217,7 +218,7 @@ export function AdminLeapManager() {
                           : entry),
                         {
                           label: 'New Lily',
-                          taskGoal: 3,
+                          taskGoal: DEFAULT_LEAP_TASK_GOAL,
                           weeksToAdvance: 0,
                           weekRewards: last?.weekRewards ?? [],
                           plusWeekRewards: last?.plusWeekRewards ?? [],

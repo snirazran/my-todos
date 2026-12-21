@@ -80,7 +80,8 @@ export function useHomeAdventure({
   // foreground, and it never claims the screen or holds up another sheet.
   useEffect(() => {
     if (!leaving || !ready || startedAt === null) return;
-    return whenScreenIsFree(() => {
+    let frame = 0;
+    const depart = () => {
       const current = statusRef.current;
       if (!current || current.startedAt !== startedAt || (current.endsAt ?? 0) <= Date.now()) return;
       markStartSeen();
@@ -93,7 +94,30 @@ export function useHomeAdventure({
       markFlyEarn();
       void mutate(INVENTORY_SUMMARY_KEY);
       void mutate(INVENTORY_KEY);
+    };
+    const cancel = whenScreenIsFree(() => {
+      const main = document.getElementById('main-scroll');
+      if (!main || main.scrollTop <= 0) return depart();
+      if (reduceMotion) {
+        main.scrollTop = 0;
+        return depart();
+      }
+      // Finish framing the room before the train animation starts, even
+      // when the third task was far down the list.
+      const from = main.scrollTop;
+      const start = performance.now();
+      const scrollHome = (now: number) => {
+        const progress = Math.min(1, Math.max(0, (now - start) / 340));
+        main.scrollTop = from * (1 - progress) ** 3;
+        if (progress < 1) frame = requestAnimationFrame(scrollHome);
+        else depart();
+      };
+      frame = requestAnimationFrame(scrollHome);
     }, { initialDelayMs: 0 });
+    return () => {
+      cancel();
+      cancelAnimationFrame(frame);
+    };
   }, [leaving, ready, startedAt, reduceMotion, frogRef, markStartSeen]);
 
   useEffect(() => {

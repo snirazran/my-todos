@@ -147,7 +147,7 @@ test('Leap distinguishes a goal, a landed gift, another league, and a collected 
   assert.equal(focus.target, current.week.leap.target);
   assert.equal(focus.days, current.week.leap.minDays);
   assert.equal(focus.prizes.length, current.week.chest.plusRewards.length);
-  assert.match(copy('leap_leagues', focus).sub, /Finish 2 tasks this week/);
+  assert.ok(copy('leap_leagues', focus).sub.includes(`Finish ${current.week.leap.target} tasks this week`));
   assert.doesNotMatch(copy('leap_leagues', focus).sub, /habits|across|days/);
   const landed = leapFocus(view('chest-opened-free'));
   assert.equal(landed.landed, true);

@@ -7,10 +7,15 @@ import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
 import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
 import { Icon } from '@/components/ui/Icon';
 import { LeapPlusButton } from '@/components/leap/LeapPlusButton';
+import type { EarnedOutfit } from '@/lib/plus/rewards';
+import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
 import type { PlusStatus } from '@/lib/plusStatus';
+import { dailyStickers } from '@/lib/friends/gifts';
 
 const PLACEMENTS = [
   'settings_menu',
+  'insights_weekly',
+  'friend_stickers',
   'first_gift',
   'season_plus_track',
   'shop_plus_slot',
@@ -56,8 +61,37 @@ function mockStatus(kind: 'trial' | 'active' | 'preview'): PlusStatus {
   };
 }
 
+function samplePreview(ended: boolean, empty: boolean): PlusPreviewPayload {
+  return {
+    preview: {
+      phase: ended ? 'offer' : 'active', startedAt: at(ended ? -3 : -1),
+      endsAt: at(ended ? 0 : 2), offerUntil: ended ? at(2) : null, offer: true,
+    },
+    earned: empty ? { flies: 0, rareItems: 0 } : {
+      flies: ended ? 48 : 16,
+      rareItems: ended ? 2 : 1,
+      outfits: ([
+        { id: 'crown', name: 'Aurora Crown', slot: 'hat', riveIndex: 44 },
+        { id: 'staff', name: 'Aurora Staff', slot: 'hand_item', riveIndex: 44 },
+      ] satisfies EarnedOutfit[]).slice(0, ended ? 2 : 1),
+    },
+    seasonSet: { name: 'Starry Night', have: 2, total: 5 },
+    nextPrize: {
+      season: 'Starry Night', tier: 6, reached: false,
+      reward: { type: 'ITEM', itemId: 'wizard' },
+      item: { name: 'Wizard Hat', slot: 'hat', riveIndex: 2 },
+    },
+  };
+}
+
 export default function PlusPreview() {
   const [open, setOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState<PlusPreviewPayload>();
+  const showPreview = (ended: boolean, empty = false) => {
+    setPlacement(ended ? 'plus_preview_ended' : 'plus_preview_active');
+    setSnapshot(samplePreview(ended, empty));
+    setOpen(true);
+  };
   const [intro, setIntro] = useState(false);
   const [membership, setMembership] = useState<PlusStatus | null>(null);
   const [welcome, setWelcome] = useState<PlusStatus | null>(null);
@@ -67,6 +101,13 @@ export default function PlusPreview() {
   const openMembership = (kind: 'trial' | 'active' | 'preview') => setMembership(mockStatus(kind));
   return (
     <main className="relative z-10 flex flex-wrap items-center gap-3 p-10">
+      <section className="flex w-full flex-wrap gap-2 text-sm font-bold">
+        <h1 className="w-full text-lg">3 days of Plus · Sample data</h1>
+        <button className="rounded-xl bg-muted p-3" id="dev-open-intro" onClick={() => setIntro(true)}>Day 1 · Gift</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-active" onClick={() => showPreview(false)}>Day 2 · Progress</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-ended" onClick={() => showPreview(true)}>Day 4 · Recap</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-empty" onClick={() => showPreview(true, true)}>No bonuses</button>
+      </section>
       <select aria-label="Placement" value={placement} onChange={(e) => setPlacement(e.target.value)}>
         {PLACEMENTS.map((p) => <option key={p}>{p}</option>)}
       </select>
@@ -74,7 +115,6 @@ export default function PlusPreview() {
         <input type="checkbox" checked={wearing} onChange={(e) => setWearing(e.target.checked)} /> wearing an item
       </label>
       <button id="dev-open-paywall" onClick={() => setOpen(true)}>Preview Plus</button>
-      <button id="dev-open-intro" onClick={() => setIntro(true)}>Preview intro</button>
       <button id="dev-open-trial" onClick={() => openMembership('trial')}>Membership: trial</button>
       <button id="dev-open-active" onClick={() => openMembership('active')}>Membership: member</button>
       <button id="dev-open-preview" onClick={() => openMembership('preview')}>Membership: preview</button>
@@ -106,12 +146,14 @@ export default function PlusPreview() {
       </div>
       <PlusUpgradeModal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => { setOpen(false); setSnapshot(undefined); }}
+        previewSnapshot={snapshot}
         placement={placement}
+        focus={placement === 'friend_stickers' ? { kind: 'stickers', stickers: dailyStickers().stickers.filter(s => s.plus) } : undefined}
         frogName="Pebble"
         previewItem={wearing ? { slot: 'hat', riveIndex: 2 } : null}
       />
-      <PlusPreviewIntro open={intro} endsAt={endsAt} onClose={() => setIntro(false)} />
+      <PlusPreviewIntro frogName="Pebble" open={intro} endsAt={endsAt} onClose={() => setIntro(false)} />
       <PlusMembershipSheet open={!!membership} previewStatus={membership} onClose={() => setMembership(null)} />
       <PlusWelcomeCelebration open={!!welcome} status={welcome} onDone={() => setWelcome(null)} />
     </main>

@@ -406,11 +406,11 @@ export default function TaskDetailSheet({
                   {title.length <= 48 && (
                     <span className="shrink-0 narrow:hidden"><GoalArt text={title} /></span>
                   )}
-                  {!minimal && onEdit ? (
+                  {onEdit ? (
                     <button
                       type="button"
                       aria-label={`Edit task name, ${displayTask.text}`}
-                      onClick={onEdit}
+                      onClick={runAndClose(onEdit)}
                       className="group min-h-11 min-w-0 flex-1 rounded-lg py-2 text-balance text-start focus-visible:ring-2 focus-visible:ring-primary narrow:py-2.5"
                     >
                       {title.slice(0, lastWord)}

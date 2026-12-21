@@ -15,6 +15,7 @@ export async function sendNote(userId: string, tokens: string[], note: Note, des
   const id = randomUUID();
   const { title, body } = note;
   const { type, path } = destination;
+  const recap = type === 'weekly_recap';
   const properties = { notification_type: type, variant: PUSH_VOICE_VARIANT, template_id: note.template, slot };
   try {
     const messaging = getAdminMessaging();
@@ -28,13 +29,14 @@ export async function sendNote(userId: string, tokens: string[], note: Note, des
           token, notification: { title, body },
           data: { type, path, visit: id, slot, variant: PUSH_VOICE_VARIANT },
           android: { priority: 'high', ttl, notification: {
-            channelId: 'task_reminders', icon: 'ic_notification', color: '#4CAF50',
+            ...(recap ? { channelId: 'weekly_recap', sound: 'alarm_frog' } : { channelId: 'task_reminders' }),
+            icon: 'ic_notification', color: '#4CAF50',
           } },
           webpush: { headers: { TTL: String(Math.floor(ttl / 1000)) },
             notification: { icon: '/192x192.png', badge: '/192x192.png' } },
           apns: {
             headers: { 'apns-expiration': String(Math.floor((Date.now() + ttl) / 1000)) },
-            payload: { aps: { alert: { title, body }, sound: 'default' } },
+            payload: { aps: { alert: { title, body }, sound: recap ? 'frog.caf' : 'default' } },
           },
         });
         return true;

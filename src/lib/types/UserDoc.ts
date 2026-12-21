@@ -152,6 +152,12 @@ export type AdIdentity = {
 };
 
 export type UserDoc = {
+  pondParcels?: import('@/lib/friends/gifts').Parcel[];
+  pondOrders?: string[];
+  pondReceipts?: string[];
+  pondReplies?: { id: string; to: string }[];
+  pondStickers?: import('@/lib/friends/gifts').ReceivedSticker[];
+  pondPin?: import('@/lib/friends/gifts').StickerPins;
   _id: string;
   name: string;
   frogName?: string;
@@ -215,6 +221,14 @@ export type UserDoc = {
     zone?: string;
     windowStartedAt?: Date | string;
     changesInWindow?: number;
+  };
+  countdownGala?: import('@/lib/quests/puzzle').PuzzleState;
+  journalRewards?: {
+    dayKey: string;
+    paid: number;
+    words: number;
+    checkedIn: boolean;
+    counted: string[];
   };
   /** Duo Week gifts collected this week, and from which bonds. */
   duoWeekGift?: {
@@ -360,6 +374,8 @@ export type NotificationPrefs = {
   streaks?: boolean;
   trainStories?: boolean;
   progressNotes?: boolean;
+  weeklyRecap?: boolean;
+  lastRecapDay?: string;
   savedDeals?: boolean;
   buddyUpdates?: boolean;
   buddyQueue?: { id: string; date: string; at: Date }[];

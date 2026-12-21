@@ -5,7 +5,8 @@ import type {
 } from './types';
 
 export const LEAP_CONFIG_ID = 'leap';
-export const LEAP_CONFIG_VERSION = 8;
+export const LEAP_CONFIG_VERSION = 9;
+export const DEFAULT_LEAP_TASK_GOAL = 10;
 
 export const RETIRED_LEAGUE_LABELS = [
   'Bronze Lily',
@@ -31,35 +32,35 @@ const box = (itemId: string) => ({ type: 'BOX' as const, itemId });
 export const DEFAULT_LEAP_LEAGUES: LeapLeague[] = [
   {
     label: 'Lily Leaf',
-    taskGoal: 2,
+    taskGoal: DEFAULT_LEAP_TASK_GOAL,
     weeksToAdvance: 1,
     weekRewards: [flies(0), box(SIMPLE_GIFT)],
     plusWeekRewards: [flies(0), box(FANCY_GIFT)],
   },
   {
     label: 'Lily Bud',
-    taskGoal: 3,
+    taskGoal: DEFAULT_LEAP_TASK_GOAL,
     weeksToAdvance: 2,
     weekRewards: [flies(1), box(FANCY_GIFT)],
     plusWeekRewards: [flies(1), box(FANCY_GIFT)],
   },
   {
     label: 'Lily Bloom',
-    taskGoal: 3,
+    taskGoal: DEFAULT_LEAP_TASK_GOAL,
     weeksToAdvance: 3,
     weekRewards: [flies(2), box(FANCY_GIFT), box(SIMPLE_GIFT)],
     plusWeekRewards: [flies(2), box(AMAZING_GIFT)],
   },
   {
     label: 'Lily Bouquet',
-    taskGoal: 3,
+    taskGoal: DEFAULT_LEAP_TASK_GOAL,
     weeksToAdvance: 4,
     weekRewards: [flies(3), box(AMAZING_GIFT)],
     plusWeekRewards: [flies(3), box(AMAZING_GIFT)],
   },
   {
     label: 'Lily Garden',
-    taskGoal: 3,
+    taskGoal: DEFAULT_LEAP_TASK_GOAL,
     weeksToAdvance: 0,
     weekRewards: [flies(4), box(AMAZING_GIFT), box(FANCY_GIFT)],
     plusWeekRewards: [flies(4), box(AMAZING_GIFT), box(FANCY_GIFT)],

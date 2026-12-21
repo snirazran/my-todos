@@ -1,0 +1,38 @@
+.button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.button:focus-visible { outline: 3px solid #693f9d; box-shadow: 0 0 0 5px #fff9df; }
+.art {
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  pointer-events: none;
+  filter: var(--lighting, brightness(1)) drop-shadow(0 2px 1px #4122334d);
+}
+:global([data-room-night]) .button {
+  --lighting: brightness(.96) saturate(.93);
+}
+:global([data-room-dark]) .button, [data-light="dark"] .button {
+  --lighting: brightness(.98) saturate(.85) drop-shadow(0 0 4px #cbd6ff55);
+}
+[data-light="day"] .button { --lighting: brightness(1); }
+[data-light="lamp"] .button { --lighting: brightness(.96) saturate(.93); }
+[data-icons="flat"] .depth { display: none; }
+[data-icons="flat"] .art { filter: var(--lighting, brightness(1)); }
+.button:active > .art { translate: 0 2px; scale: .9; }
+@media (prefers-reduced-motion: no-preference) {
+  .art { transition: filter .32s ease-out, scale .14s ease-out, translate .12s ease-out; }
+}
+@media (hover: hover) {
+  .button:hover:not(:active) > .art { scale: 1.06; }
+}

@@ -1,4 +1,5 @@
 import connectMongo from '@/lib/mongoose';
+import { DEFAULT_LEAP_TASK_GOAL } from './defaults';
 import LeapConfigModel, {
   LEAP_CONFIG_ID,
   LEAP_CONFIG_VERSION,
@@ -113,8 +114,6 @@ function sanitizeList<T>(
   return out;
 }
 
-const V7_GOALS = [7, 12, 18, 25, 35];
-
 export function normalizeLeapConfig(
   doc: Partial<LeapConfigDoc> | null | undefined,
 ): LeapConfigView {
@@ -127,12 +126,9 @@ export function normalizeLeapConfig(
         typeof entry.label === 'string' && entry.label.trim()
           ? entry.label.trim().slice(0, 40)
           : 'Lily',
-      taskGoal: whole(
-        source.configVersion === 7 && entry.taskGoal === V7_GOALS[index]
-          ? undefined
-          : entry.taskGoal,
-        LEAP_DEFAULTS.leagues[index]?.taskGoal ?? 3, 2, 500,
-      ),
+      taskGoal: typeof source.configVersion === 'number' && source.configVersion < 9
+        ? DEFAULT_LEAP_TASK_GOAL
+        : whole(entry.taskGoal, DEFAULT_LEAP_TASK_GOAL, 2, 500),
       weeksToAdvance: whole(entry.weeksToAdvance || undefined, Math.min(index + 1, 52), 1, 52),
       weekRewards: sanitizeBonusRewards(entry.weekRewards),
       plusWeekRewards:
@@ -201,8 +197,8 @@ async function upgradeLeapConfig(doc: LeapConfigDoc) {
   const leagues = (doc as unknown as { leagues?: unknown }).leagues;
   if (!Array.isArray(leagues)) {
     set.leagues = LEAP_DEFAULTS.leagues;
-  } else if (doc.configVersion === 6 || doc.configVersion === 7) {
-    // Update scoring only. Keep customized names, rewards and task goals.
+  } else if ((doc.configVersion ?? 0) >= 6) {
+    // Apply the same weekly target across leagues, preserving names and rewards.
     const normalized = normalizeLeapConfig(doc).leagues;
     leagues.forEach((_, index) => {
       set[`leagues.${index}.taskGoal`] = normalized[index].taskGoal;
@@ -221,7 +217,7 @@ async function upgradeLeapConfig(doc: LeapConfigDoc) {
           fallback && raw.label === RETIRED_LEAGUE_LABELS[index]
             ? fallback.label
             : raw.label,
-        taskGoal: whole(raw.taskGoal, fallback?.taskGoal ?? 3, 2, 500),
+        taskGoal: DEFAULT_LEAP_TASK_GOAL,
         weeksToAdvance: index === leagues.length - 1 ? 0 : index + 1,
         weekRewards: withChestFlies(raw.weekRewards, chestFlies),
         plusWeekRewards: withChestFlies(
@@ -238,7 +234,7 @@ async function upgradeLeapConfig(doc: LeapConfigDoc) {
     { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
     { strict: false },
   );
-  if (doc.configVersion !== 7) await refreshLeapOnboardingCopy().catch(() => {});
+  if ((doc.configVersion ?? 0) < 7) await refreshLeapOnboardingCopy().catch(() => {});
 }
 
 let cached: { at: number; value: LeapConfigView } | null = null;

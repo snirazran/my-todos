@@ -40,6 +40,7 @@ export type FriendSummary = {
   /** Small preview of the friend's own pond, already resolved by the API. */
   backgroundPreview?: string | null;
   pinnedKeepsakeId?: string | null;
+  stickerPin?: import('./gifts').StickerPin;
   roomLook?: RoomLook | null;
   /** Lifetime flies this friend has contributed to you (claimed). */
   sharedTotal?: number;

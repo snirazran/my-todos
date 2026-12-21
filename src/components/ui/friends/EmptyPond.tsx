@@ -14,8 +14,8 @@ const PERKS = [
   },
   {
     icon: <PartyPopper className="h-5 w-5" strokeWidth={2.5} />,
-    title: 'Cheer their streak',
-    body: 'A tap tells them you saw it — and pays you both.',
+    title: 'Send a sticker',
+    body: 'Pick a little surprise they can show beside their frog.',
   },
   {
     icon: <Icon name="buddyUp" className="h-6 w-7 shrink-0" />,

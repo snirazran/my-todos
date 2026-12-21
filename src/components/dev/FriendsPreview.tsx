@@ -2,17 +2,19 @@
 
 import React from 'react';
 import { SWRConfig } from 'swr';
-import { PondScene, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
-import { FriendRow } from '@/components/ui/friends/FriendRow';
-import { TogetherSection, KeepsakeShelf, PondSectionHeader } from '@/components/ui/friends/PondSocial';
-import { FriendSuggestionsRow } from '@/components/ui/FriendSuggestionsRow';
+import { PondSheet, type PondView } from '@/components/ui/friends/PondSheet';
+import { POND_OVERLAY_BOTTOM } from '@/components/ui/friends/PondStage';
+import { PondScene, PondHeader, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
+import { TogetherSection, KeepsakeShelf } from '@/components/ui/friends/PondSocial';
 import { FriendsPageSkeleton } from '@/components/ui/Skeleton';
 import { BuddyPickerSheet, KeepsakeSheet, FocusRoomSheet } from '@/components/ui/friends/PondSheets';
-import { GrowPondCard } from '@/components/ui/friends/GrowPondCard';
 import { FriendDetailModal } from '@/components/ui/FriendDetailModal';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
 import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
 import { CATALOG } from '@/lib/skins/catalog';
+import { STICKERS, dailyStickers } from '@/lib/friends/gifts';
+import { PondSticker } from '@/components/ui/friends/PondSticker';
+import { OpenGift } from '@/components/ui/friends/GiftInbox';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { KEEPSAKES, partyKeepsake, type Keepsake, type PondData } from '@/lib/friends/social';
 
@@ -31,6 +33,8 @@ const KEEPSAKE_ITEMS: Keepsake[] = [...KEEPSAKES.map((item, index) => ({ ...item
 
 export function FriendsPreview() {
   const [detail, setDetail] = React.useState<FriendSummary | null>(null);
+  const [unwrap, setUnwrap] = React.useState<'sticker' | 'gift'>();
+  const [gallery, setGallery] = React.useState(false);
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const [goalOpen, setGoalOpen] = React.useState(false);
   const [state, setState] = React.useState('active');
@@ -43,7 +47,24 @@ export function FriendsPreview() {
   const [selectedRoom, setSelectedRoom] = React.useState<string | null>(null);
   const [joined, setJoined] = React.useState(false);
   const [claimed, setClaimed] = React.useState(false);
-  const friends = state === 'empty' ? [] : FRIENDS.map((friend) => ({ ...friend, focusing: state !== 'quiet' && friend.focusing, tasksToday: state === 'quiet' ? 0 : friend.tasksToday }));
+  const [view, setView] = React.useState<PondView | null>(null);
+  const [now] = React.useState(Date.now);
+  const sticker = { id: 'preview', sticker: STICKERS[3].id, from: 'Maya', expiresAt: now + 3600000 };
+  const busy = state === 'busy';
+  const inbox = {
+    stickers: busy ? [sticker] : [],
+    incoming: busy ? [{ id: 'preview-gift', from: 'Maya', createdAt: now }] : [],
+    links: [],
+  };
+  const requests = busy ? [{ id: 'request', name: 'Robin from the reading club', frogName: 'Pip' }] : [];
+  const alerts = inbox.incoming.length + requests.length;
+  const sample = state === 'quiet' ? [...FRIENDS, { ...FRIENDS[0], userId: 'maya2', frogName: 'Clover' }]
+    : busy ? [...FRIENDS, ...FRIENDS.map(f => ({ ...f, userId: f.userId + '2', name: f.frogName }))] : FRIENDS;
+  const friends = state === 'empty' ? [] : sample.map(friend => ({
+    ...friend,
+    stickerPin: busy ? sticker : undefined,
+    ...(state === 'quiet' && { focusing: false, tasksToday: 0, streak: 0, premium: false, pinnedKeepsakeId: null }),
+  }));
   const endsAt = React.useMemo(() => new Date(Date.now() + 25 * 60_000).toISOString(), []);
   const data: PondData = {
     today: TODAY, serverNow: Date.now(), pinnedKeepsakeId: pinned as PondData['pinnedKeepsakeId'], keepsakes: KEEPSAKE_ITEMS,
@@ -61,7 +82,9 @@ export function FriendsPreview() {
       ],
       today: [{ id: 'milk', text: 'Buy milk', schedule: 'Today' }],
     },
-    ['/api/friends/reactions?tz=' + encodeURIComponent(timezone)]: { reactions: [], unseenCount: 0, sentToday: {}, cheerFlies: 0, cheerPaidLeft: 0 },
+    '/api/friends/request': { incoming: requests },
+    '/api/friends/reactions': dailyStickers(),
+    '/api/skins/inventory?view=summary': { isPremium: false, wardrobe: { flies: 100 } },
     '/api/buddy/state': { byTaskId: {}, bonusFlies: 5 },
     '/api/invite/config': PREVIEW_CONFIG,
     '/api/buddy/invite': { incoming: [], outgoing: [] },
@@ -74,7 +97,16 @@ export function FriendsPreview() {
     const original = window.fetch;
     window.fetch = async (input, init) => {
       const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
-      if (path.startsWith('/api/friends/reactions') && init?.method === 'POST') return Response.json({ earned: 0 });
+      if (path === '/api/friends/gifts' && init?.method === 'POST') {
+        const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+        if (body.action === 'thanks') return Response.json({ sent: true });
+        if (body.action === 'pin') return Response.json({ pinned: true });
+        if (body.id === 'preview-gift') {
+          return Response.json({ from: 'Maya', note: 'So proud of you', attachedSticker: dailyStickers().stickers[3],
+            contents: { ...GIFTS[2].item, kind: 'item' } });
+        }
+        return Response.json({ from: 'Maya', contents: { ...STICKERS[3], kind: 'sticker', price: 0 } });
+      }
       if (path.startsWith('/api/') && init?.method && init.method !== 'GET') return Response.json({ error: 'This is a design preview.' }, { status: 400 });
       return original(input, init);
     };
@@ -84,18 +116,39 @@ export function FriendsPreview() {
   return <SWRConfig value={{ provider: previewCache, fallback, isPaused: () => true }}>
     <main className="relative min-h-screen overflow-x-hidden pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-gradient-to-b from-emerald-100/70 via-primary/5 to-transparent dark:from-emerald-950/60 dark:via-primary/5" />
-      <nav aria-label="Preview states" className="relative z-40 mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-3 py-3 text-[11px] text-muted-foreground"><span>Design preview</span><button type="button" onClick={() => setGoalOpen(true)} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Buddy invite</button>{['active', 'gated', 'quiet', 'empty', 'skeleton'].map((variant) => <button key={variant} type="button" onClick={() => setState(variant)} aria-pressed={state === variant} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{variant}</button>)}<button type="button" onClick={() => document.documentElement.classList.toggle('dark')} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Theme</button></nav>
-      <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-3 md:px-6">
-      </div>
-      <div className="fixed inset-0 z-0">
-        <PondScene indices={indices} friends={friends} paused={buddyPicker || !!buddy || roomOpen || !!keepsake || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
-          <div className="absolute inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom)+14px)] z-30 mx-auto flex w-full max-w-[440px] flex-col items-center gap-3.5 px-4 md:bottom-7">
+      <details className="relative z-40 mx-auto mt-16 w-fit max-w-full rounded-xl bg-card">
+        <summary className="cursor-pointer px-3 py-1 text-center text-xs">Preview</summary>
+        <nav aria-label="Preview states" className="relative z-40 mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-3 py-3 text-[11px] text-muted-foreground"><span>Design preview</span><button type="button" onClick={() => setGoalOpen(true)} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Buddy invite</button>{['active', 'gated', 'quiet', 'busy', 'empty', 'error', 'skeleton'].map((variant) => <button key={variant} type="button" onClick={() => { setClaimed(false); setState(variant); }} aria-pressed={state === variant} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{variant}</button>)}<button type="button" onClick={() => document.documentElement.classList.toggle('dark')} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Theme</button></nav>
+        <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-3 md:px-6">
+          <div className="relative z-40 flex flex-wrap justify-center gap-3 rounded-xl bg-card p-2 text-xs font-bold">
+            <button type="button" onClick={() => setDetail(FRIENDS[0])}>Visit Maya</button>
+            <button type="button" onClick={() => setUnwrap('gift')}>Open gift</button>
+            <button type="button" onClick={() => setUnwrap('sticker')}>Open sticker</button>
+            <button type="button" onClick={() => setGallery(!gallery)}>Sticker gallery</button>
+          </div>
+          {gallery && <div className="relative z-40 grid grid-cols-4 gap-2 rounded-xl bg-card p-3 md:grid-cols-6">
+            {STICKERS.map(s => <PondSticker key={s.id} id={s.id} size={82} />)}
+          </div>}
+        </div>
+      </details>
+      {unwrap && <OpenGift gift={{ id: 'preview-' + unwrap, createdAt: Date.now(), from: 'Maya',
+        sticker: unwrap === 'sticker' ? STICKERS[3] : undefined }} onClose={() => setUnwrap(undefined)} />}
+      <div className="fixed inset-0 z-0 overflow-y-auto">
+        <PondScene indices={indices} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || !!keepsake || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
+          <PondHeader count={friends.length} alerts={alerts} onOpen={() => setView(busy ? 'inbox' : 'friends')} />
+          <div data-fly-sheet className={POND_OVERLAY_BOTTOM}>
             <PondFriendActions onAdd={() => setInviteOpen(true)} onBuddy={() => setGoalOpen(true)} />
-            <PondBanner friends={friends} claimable={claimed || !friends.length || state === 'quiet' ? 0 : 8} claiming={false} gate={state === 'gated' ? { required: 3, done: 1, open: false } : { required: 2, done: 2, open: true }} alertsWaiting={0} alertLabel="" error={null} onClaim={() => setClaimed(true)} onRetry={() => {}} onReview={() => {}} onInvite={() => setInviteOpen(true)} paused={false} />
+            <PondBanner friends={friends} claimable={claimed || busy || !friends.length || state === 'quiet' ? 0 : 8} claiming={false} gate={state === 'gated' ? { required: 3, done: 1, open: false } : { required: 2, done: 2, open: true }} alertsWaiting={alerts} giftWaiting={busy} alertLabel="A gift from Maya" error={state === 'error' ? 'Some of your pond could not load.' : null} onClaim={() => setClaimed(true)} onRetry={() => setState('active')} onReview={() => setView('inbox')} onInvite={() => setInviteOpen(true)} paused={false} />
           </div>
         </PondScene>
       </div>
-      <FriendDetailModal entry={detail} allFriends={FRIENDS} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
+      <PondSheet view={view} onClose={() => setView(null)} friends={friends} invites={new Map()} onOpenFriend={setDetail}
+        onAdd={() => setInviteOpen(true)} inbox={inbox} alerts={alerts}>
+        <TogetherSection data={data} completedById={{}} onComplete={async () => setDone(true)} onStartBuddy={() => setGoalOpen(true)}
+          onOpenRoom={id => { setSelectedRoom(id ?? null); setRoomOpen(true); }} hasFriends={!!friends.length} paused={roomOpen} />
+        <KeepsakeShelf keepsakes={data.keepsakes} pinnedId={pinned} onSelect={setKeepsake} />
+      </PondSheet>
+      <FriendDetailModal entry={detail} allFriends={friends} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <BuddyStartFlow open={goalOpen || !!buddy} friends={friends} indices={indices} presetFriend={buddy} source="friends_pond" onClose={() => { setGoalOpen(false); setBuddy(null); }} />
       <BuddyPickerSheet open={buddyPicker} friends={FRIENDS} onClose={() => setBuddyPicker(false)} onSelect={(friend) => { setBuddyPicker(false); setBuddy(friend); }} />

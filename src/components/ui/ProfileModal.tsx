@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, ChevronRight, X } from 'lucide-react';
+import { ProfileOverview, type ProfileAchievement } from './ProfileOverview';
+import { HOME_CARD_SURFACE } from './taskSurfaces';
 
 export type ProfileField = 'petName' | 'yourName' | 'birthday';
 
@@ -11,6 +13,9 @@ export type ProfileData = {
   petName?: string | null;
   yourName?: string | null;
   birthday?: string | null;
+  createdAt?: string;
+  isPremium?: boolean;
+  achievements?: ProfileAchievement[] | null;
   isGuest?: boolean;
 };
 
@@ -31,11 +36,15 @@ function formatBirthday(value?: string | null) {
 
 export function ProfilePanel({
   data,
+  onRetry,
+  onOpenQuests,
   onSave,
   onCreateAccount,
   onDeleteData,
 }: {
   data: ProfileData;
+  onRetry: () => void;
+  onOpenQuests: () => void;
   onSave?: (field: ProfileField, value: string) => void | Promise<void>;
   onCreateAccount?: () => void;
   onDeleteData?: () => void | Promise<void>;
@@ -49,12 +58,9 @@ export function ProfilePanel({
 
   if (!mounted) return null;
 
-  const petRows: { key: ProfileField; label: string; value: string }[] = [
-    { key: 'petName', label: 'Pet name', value: data.petName || 'Not set' },
-  ];
-
-  const youRows: { key: ProfileField; label: string; value: string }[] = [
+  const rows: { key: ProfileField; label: string; value: string }[] = [
     { key: 'yourName', label: 'Your name', value: data.yourName || 'Not set' },
+    { key: 'petName', label: 'Pet name', value: data.petName || 'Not set' },
     { key: 'birthday', label: 'Your birthday', value: formatBirthday(data.birthday) },
   ];
 
@@ -65,8 +71,8 @@ export function ProfilePanel({
 
   return (
     <div className="space-y-6">
-      <ProfileSection title="Your pet" rows={petRows} onEdit={setEditing} />
-      <ProfileSection title="You" rows={youRows} onEdit={setEditing} />
+      <ProfileOverview data={data} onRetry={onRetry} onOpenQuests={onOpenQuests} />
+      <ProfileSection title="Edit profile" rows={rows} onEdit={setEditing} />
 
       <div className="space-y-3 pt-2 text-center">
         {data.isGuest && (
@@ -89,7 +95,7 @@ export function ProfilePanel({
         <button
           type="button"
           onClick={() => setConfirmingDelete(true)}
-          className="h-12 w-full rounded-2xl border border-border/50 bg-card text-sm font-black tracking-tight text-rose-500 transition-colors hover:bg-rose-500/10 active:scale-[0.99] dark:text-rose-400"
+          className="min-h-11 px-4 text-sm font-bold text-rose-700 hover:underline dark:text-rose-400"
         >
           Delete Account
         </button>
@@ -155,10 +161,10 @@ function ProfileSection({
 }) {
   return (
     <div className="space-y-2">
-      <p className="px-1 text-[13px] font-black text-muted-foreground">
+      <h3 className="px-1 text-[17px] font-black tracking-tight">
         {title}
-      </p>
-      <div className="overflow-hidden divide-y divide-border/50 rounded-2xl border border-border/50 bg-card">
+      </h3>
+      <div className={`${HOME_CARD_SURFACE} overflow-hidden divide-y divide-border/50`}>
         {rows.map((row) => (
           <button
             key={row.key}
@@ -167,8 +173,8 @@ function ProfileSection({
             className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/50"
           >
             <span className="flex-1 text-sm font-bold text-foreground">{row.label}</span>
-            <span className="text-sm font-bold text-muted-foreground">{row.value}</span>
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            <span className="max-w-[55%] truncate text-sm font-bold text-muted-foreground">{row.value}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
           </button>
         ))}
       </div>

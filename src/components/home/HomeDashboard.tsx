@@ -16,8 +16,12 @@ import {
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
 import { ReminderArrival } from './ReminderArrival';
+import { HomeReview } from '@/components/insights/HomeReview';
 import { TASK_SAVED_EVENT } from '@/lib/hints/guides';
 import { syncQuestProgress } from '@/lib/questClaims';
+import { GalaPuzzle } from '@/components/quests/GalaPuzzle';
+import { puzzleOrigin, type PuzzleOrigin } from '@/components/quests/PuzzleFlight';
+import type { PuzzleView } from '@/lib/quests/puzzle';
 import { taskFlyWorthNow } from '@/lib/flyValue';
 import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { useIntros } from '@/hooks/useIntros';
@@ -75,6 +79,7 @@ import { randomUUID } from '@/lib/uuid';
 import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
+import { MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { useFirstTaskEntrance } from './useFirstTaskEntrance';
 import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
 import { PondMeter } from '@/components/ui/PondMeter';
@@ -144,6 +149,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     isWardrobeOpen,
     setWardrobeOpen,
     setIsCinematicActive,
+    isLoadingScreenVisible,
     setPremiumModalOpen,
   } = useUIStore();
 
@@ -595,6 +601,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     mutate: mutateQuests,
   } = useSWR<{
     isPremium?: boolean;
+    puzzle?: PuzzleView | null;
     claimableCount?: number;
     activeCount?: number;
     frogName?: string | null;
@@ -620,6 +627,14 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     { revalidateOnFocus: false },
   );
   const questOnboarding = questsData?.onboarding;
+  const [puzzleLaunch, setPuzzleLaunch] = useState<PuzzleOrigin | null>(null);
+  const puzzleAwarded = !!puzzleLaunch && !!questsData?.puzzle?.earnedToday;
+
+  useEffect(() => {
+    if (!puzzleLaunch) return;
+    const timer = window.setTimeout(() => setPuzzleLaunch(null), puzzleAwarded ? 6500 : 10000);
+    return () => window.clearTimeout(timer);
+  }, [puzzleLaunch, puzzleAwarded]);
 
   useEffect(() => {
     if (questOnboarding?.complete) {
@@ -716,6 +731,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       await waitForSheetsClosed();
     }
 
+    const puzzle = questsData?.puzzle;
+    const launch = !task.isStarter && puzzle?.daysLeft && !puzzle.earnedToday && !puzzle.complete
+      ? puzzleOrigin(flyRefs.current[taskId], puzzle.pending.length) : null;
     await triggerTongue({
       key: taskId,
       completed,
@@ -724,6 +742,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       onPersist: async () => {
         onComplete?.();
         if (user) {
+          if (launch) setPuzzleLaunch(current => current ?? launch);
           await toggleTask(taskId, true);
           await mutateQuests();
           void swrMutate(getQuestsUrl(timezone));
@@ -809,8 +828,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     ) : null;
 
   const todaySheet = useFirstTaskEntrance(showingSkeleton || !!peekDate, emptyToday, showQuickAdd && !webLayout);
-  const showListHeader =
-    !((dayCleared || data.length === 0) && !filtersActive);
+  const showListHeader = !emptyToday || filtersActive;
 
   const renderListHeader = (inList: boolean) => (
     <>
@@ -922,7 +940,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       filters={filters}
       sections={sections}
     >
-    <main className="relative min-h-screen pb-20 overflow-x-hidden md:pb-8">
+    <main className="relative min-h-full overflow-x-hidden md:min-h-screen md:pb-8">
       {roomConcept ? (
         <>
           <RoomScene
@@ -948,11 +966,21 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         />
       )}
       <MobileMenuCluster position="absolute" />
+      {user && questsData?.puzzle && (
+        <MobileHeaderActions position={puzzleAwarded ? 'fixed' : 'absolute'} visibleOnDesktop disabled={isLoadingScreenVisible}
+          className="right-16 md:right-[max(1.5rem,calc(50%-28rem))] md:top-20">
+          <GalaPuzzle key={user.uid} puzzle={questsData.puzzle} shortcut={{
+            owner: user.uid,
+            origin: puzzleLaunch,
+            paused: isLoadingScreenVisible || isAnyPanelOpen || taskCinematic || !frogDressed,
+          }} />
+        </MobileHeaderActions>
+      )}
       {user && <FlyGainPopup />}
       {adventure.popup}
       <div
         className={cn(
-          'px-3 pb-4 mx-auto max-w-4xl md:px-6',
+          'mx-auto max-w-4xl px-3 md:px-6 md:pb-4',
           !roomConcept && 'pt-[calc(3rem+env(safe-area-inset-top))] md:pt-40',
         )}
       >
@@ -1037,6 +1065,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             />
             <div className="flex w-full flex-col">
               <GuestAccountBanner />
+              {user && !peekDate && <HomeReview uid={user.uid} />}
               {user && <ReminderArrival tasks={data} onDate={setPeekDate} onDone={handleToggle} refresh={mutateToday} />}
               <HomeWeekStrip
                 enabled={!!user}
@@ -1096,8 +1125,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     />
                   )}
                   todayContent={
-                    <>
-                <div className="md:hidden">{renderListHeader(false)}</div>
                 <TaskList
                   firstGoalFooter={emptyToday && (
                     <div className="border-t border-border/60 empty:hidden">
@@ -1106,9 +1133,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   )}
                   tasks={data}
                   header={
-                    <div className="hidden md:block">
-                      {renderListHeader(true)}
-                    </div>
+                    <>
+                      <div className="-mx-1.5 md:hidden">{renderListHeader(false)}</div>
+                      <div className="hidden md:block">{renderListHeader(true)}</div>
+                    </>
                   }
                   toggle={handleToggle}
                   showConfetti={rate === 100}
@@ -1278,7 +1306,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   quickAddOpen={showQuickAdd}
                   paused={isAnyPanelOpen}
                 />
-                    </>
                   }
                 >
                   <HomeActivities cleared={!peekDate && dayCleared}>

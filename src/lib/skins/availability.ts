@@ -1,4 +1,9 @@
+import { GALA } from '@/lib/quests/puzzle';
+
+const exclusiveItems = new Set<string>(Object.values(GALA.outfit));
+
 export type AvailabilityWindow = {
+  id?: string;
   availableFrom?: string | Date | null;
   availableUntil?: string | Date | null;
 };
@@ -15,6 +20,7 @@ export function availabilityStateAt(
   item: AvailabilityWindow,
   now: Date = new Date(),
 ): AvailabilityState {
+  if (item.id && exclusiveItems.has(item.id)) return 'expired';
   const from = toDate(item.availableFrom);
   if (from && now.getTime() < from.getTime()) return 'scheduled';
 

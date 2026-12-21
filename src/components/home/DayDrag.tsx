@@ -158,7 +158,10 @@ function todayPlacement(list: Task[], task: Task, anchor: string | undefined) {
 }
 
 function insertInto(list: Task[], task: Task, index: number | null) {
-  const rest = list.filter((t) => t.id !== task.id);
+  // The range response interleaves completed and open tasks. The visible
+  // insertion index counts only open rows, with completed rows at the end.
+  const rest = list.filter((t) => t.id !== task.id)
+    .sort((a, b) => Number(!!a.completed) - Number(!!b.completed));
   const opens = rest.filter((t) => !t.completed);
   const anchor = index === null ? undefined : opens[index];
   let pos = anchor ? rest.indexOf(anchor) : rest.findIndex((t) => t.completed);
@@ -436,8 +439,30 @@ export function DayDragProvider({
       }
       const { task, from } = session;
       const today = todayYmd();
-      if (cmpYmd(to, today) < 0 || task.completed) return;
-      if (to === from && (index === null || index === session.fromIndex)) return;
+      if (task.completed) return;
+      if (to === from) {
+        if (index === null || index === session.fromIndex || to === today) return;
+        const items = listFor(to);
+        if (!items.some(item => item.id === task.id)) return;
+        const next = insertInto(items, task, index).map((item, i) => ({ ...item, order: i + 1 }));
+        patchDay(to, () => next);
+        // Reordering is allowed in history. Never reschedule an occurrence
+        // just to change its position, even when it is part of a series.
+        void fetch('/api/tasks', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dateKey: to, reorderOnly: true, tasks: next.map(({ id }) => ({ id })), timezone: tz,
+          }),
+        }).then(async res => {
+          if (!res.ok || !(await res.json()).ok) throw new Error();
+        }).catch(() => {
+          showNotification('Couldn’t save that order. Try again.');
+          window.dispatchEvent(new Event('board-refresh'));
+        });
+        return;
+      }
+      if (cmpYmd(to, today) < 0) return;
       const repeating = task.type === 'weekly';
       if (
         repeating &&
@@ -520,7 +545,7 @@ export function DayDragProvider({
         },
       });
     },
-    [alreadyHas, commitGroup, groupDaysOf, listFor, patchDay, sendFutureMove, sendMove, showNotification],
+    [alreadyHas, commitGroup, groupDaysOf, listFor, patchDay, sendFutureMove, sendMove, showNotification, tz],
   );
 
   const stopLoop = useCallback(() => {
@@ -653,7 +678,7 @@ export function DayDragProvider({
           if (!local || anchor) target = { date: today, index, anchor };
           if (st.target && st.target.date === today && st.target.anchor !== anchor) hapticTick();
         }
-      } else if (cmpYmd(view, today) >= 0 && !(s.group && view === s.from)) {
+      } else if (view === s.from ? !s.group : cmpYmd(view, today) >= 0) {
         const ul = document.querySelector<HTMLElement>(`[data-day-list="${view}"]`);
         if (!ul) {
           target = { date: view, index: 0 };
@@ -664,7 +689,7 @@ export function DayDragProvider({
           }
         } else {
           const ur = ul.getBoundingClientRect();
-          const probe = py - r.dy + s.height / 2;
+          const probe = py - r.dy + (view === s.from ? 0 : s.height / 2);
           const rows = ul.querySelectorAll<HTMLElement>('[data-peek-row]');
           const tops: number[] = [];
           let after = false;
@@ -777,7 +802,7 @@ export function DayDragProvider({
         if (peek && 'touches' in e && e.cancelable) e.preventDefault();
       };
       const onUp = (event: PointerEvent | TouchEvent) => {
-        if (args.onReorderToday) {
+        if (peek) {
           const point = 'changedTouches' in event ? event.changedTouches[0] : event;
           if (point) {
             r.px = point.clientX;
@@ -838,7 +863,7 @@ export function DayDragProvider({
     const s = store.get().session;
     if (!s || r.settling) return false;
     // A fast release can arrive before the next frame reads the last move.
-    if (s.onReorderToday) tickRef.current('release');
+    if (s.source === 'peek') tickRef.current('release');
     const st = store.get();
     stopLoop();
     const today = todayYmd();

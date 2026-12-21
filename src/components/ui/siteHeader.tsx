@@ -1,10 +1,12 @@
 ﻿// components/SiteHeader.tsx
 'use client';
 
+import { PondWordmark } from '@/components/ui/PondWordmark';
 import { plusTrialOffered } from '@/lib/plus/trialOffer';
 import { NotificationPreferences } from './NotificationPreferences';
 import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthContext';
+import { useReport, useWeek } from '@/components/insights/useReport';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LogIn,
@@ -62,7 +64,11 @@ import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
 import Fly from '@/components/ui/fly';
 import { FlyCounter } from '@/components/ui/FlyCounter';
-import { HEADER_CONTROL_ICON_BUTTON } from '@/components/ui/MobileHeaderActions';
+import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
+import { JournalComposer } from '@/components/journal/JournalComposer';
+import { JournalIcon } from '@/components/journal/JournalIcons';
+import { roomButton, RoomJournalIcon, RoomMenuIcon } from '@/components/room/RoomControls';
+import { JournalPanel } from '@/components/journal/JournalPanel';
 import { StreakChip } from '@/components/ui/streak/StreakChip';
 import { CurrencyShop } from './shop/CurrencyShop';
 import { HelpCenterPanel, ContactPanel } from '@/components/ui/HelpCenter';
@@ -180,9 +186,7 @@ export default function SiteHeader() {
           href="/"
           className="relative inline-flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
         >
-          <span className="text-2xl font-black tracking-tighter text-primary transition-opacity group-hover:opacity-90">
-            Frogress
-          </span>
+          <PondWordmark curved className="w-[108px] text-primary transition-opacity group-hover:opacity-90" />
         </Link>
 
         <CurrencyShop />
@@ -349,7 +353,7 @@ import { useIsAdmin } from '@/hooks/useIsAdmin';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
 import { CommunityPanel } from '@/components/ui/CommunityModal';
-import { ProfilePanel } from '@/components/ui/ProfileModal';
+import { ProfilePanel, type ProfileData } from '@/components/ui/ProfileModal';
 import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
 import { fetchPlusPreview, previewCacheKey, usePlusPreview } from '@/hooks/usePlusPreview';
 import { previewDaysLeft } from '@/lib/plus/preview';
@@ -365,24 +369,38 @@ export function MobileMenuCluster({
   const { user, loading } = useAuth();
   const router = useRouter();
   const { isLoadingScreenVisible } = useUIStore();
+  const isHome = usePathname() === '/';
   return (
-    <div
-      data-fly-fade
-      className={cn(
-        'left-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[90] flex items-center md:hidden',
-        position === 'absolute' ? 'absolute' : 'fixed',
-        isLoadingScreenVisible && 'pointer-events-none',
+    <>
+      {isHome && user && (
+        <MobileHeaderActions position={position} disabled={isLoadingScreenVisible} className="right-3">
+          <JournalComposer key={user.uid} mode="mood">
+            <button type="button" aria-label="Check in with your mood" disabled={isLoadingScreenVisible}
+              className={roomButton}>
+              <RoomJournalIcon />
+            </button>
+          </JournalComposer>
+        </MobileHeaderActions>
       )}
-      aria-disabled={isLoadingScreenVisible}
-    >
-      <RightActions
-        user={user}
-        loading={loading}
-        onSignIn={() => router.push('/login')}
-        onSignOut={() => window.location.replace('/login')}
-        compactMobileHome
-      />
-    </div>
+      <div
+        data-fly-fade
+        className={cn(
+          'left-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[90] flex items-center md:hidden',
+          isHome && 'left-3',
+          position === 'absolute' ? 'absolute' : 'fixed',
+          isLoadingScreenVisible && 'pointer-events-none',
+        )}
+        aria-disabled={isLoadingScreenVisible}
+      >
+        <RightActions
+          user={user}
+          loading={loading}
+          onSignIn={() => router.push('/login')}
+          onSignOut={() => window.location.replace('/login')}
+          compactMobileHome
+        />
+      </div>
+    </>
   );
 }
 
@@ -460,7 +478,7 @@ function RightActions({
         )}
         {/* Mobile: Hamburger for Theme (since Sign In is visible) */}
         <div className="md:hidden">
-          <MobileMenuButton isOpen={isOpen} setIsOpen={setIsOpen} />
+          <MobileMenuButton room={compactMobileHome && pathname === '/'} isOpen={isOpen} setIsOpen={setIsOpen} />
           <MobileSheet
             isOpen={isOpen}
             onClose={() => setIsOpen(false)}
@@ -503,7 +521,7 @@ function RightActions({
 
       {/* Mobile Trigger */}
       <div className="md:hidden">
-        <MobileMenuButton isOpen={isOpen} setIsOpen={setIsOpen} />
+        <MobileMenuButton room={compactMobileHome && pathname === '/'} isOpen={isOpen} setIsOpen={setIsOpen} />
       </div>
 
       {/* Settings Sheet (mobile + desktop) */}
@@ -525,25 +543,28 @@ function RightActions({
 function MobileMenuButton({
   isOpen,
   setIsOpen,
+  room,
 }: {
   isOpen: boolean;
   setIsOpen: (v: boolean) => void;
+  room: boolean;
 }) {
   return (
     <button
       onClick={() => setIsOpen(!isOpen)}
       aria-label={isOpen ? 'Close menu' : 'Open menu'}
-      className={cn(
+      className={room && !isOpen ? roomButton : cn(
         HEADER_CONTROL_ICON_BUTTON,
         'text-muted-foreground hover:text-foreground',
       )}
     >
-      {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+      {isOpen ? <X className="w-6 h-6" /> : room ? <RoomMenuIcon /> : <Menu className="w-6 h-6" />}
     </button>
   );
 }
 
 type UserInfo = {
+  createdAt?: string;
   name?: string | null;
   frogName?: string | null;
   birthday?: string | null;
@@ -670,7 +691,7 @@ function MobileSheet({
   // above the menu, instead of behind it).
   useRegisterOpenSheet(isOpen);
   const [view, setView] = useState<
-    'main' | 'preferences' | 'notifications' | 'community' | 'profile' | 'helpCenter' | 'contact' | 'integrations'
+    'main' | 'preferences' | 'notifications' | 'community' | 'profile' | 'helpCenter' | 'contact' | 'integrations' | 'journal'
   >('main');
   const [contactTopic, setContactTopic] = useState<'question' | 'bug'>('question');
   const [contactBack, setContactBack] = useState<'main' | 'helpCenter'>('main');
@@ -696,7 +717,7 @@ function MobileSheet({
   useEffect(() => {
     if (cover && isOpen) new Image().src = cover;
   }, [cover, isOpen]);
-  const { data: questsData, mutate: mutateQuests } = useSWR<QuestAreasInfo>(
+  const { data: questsData, error: questsError, mutate: mutateQuests } = useSWR<QuestAreasInfo>(
     isOpen && showAuth && user
       ? `/api/quests?view=home&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`
       : null,
@@ -793,6 +814,7 @@ function MobileSheet({
 
   const viewTitles: Record<string, string> = {
     main: 'Overview',
+    journal: 'My journal',
     preferences: 'Preferences',
     notifications: 'Notifications',
     community: 'Community',
@@ -819,8 +841,13 @@ function MobileSheet({
         onEnableNotifs={handleEnableNotifs}
         onOpenNotifications={() => setView('notifications')}
         onOpenPreferences={() => setView('preferences')}
+        onOpenJournal={() => setView('journal')}
         onOpenIntegrations={() => setView('integrations')}
         onOpenFocusTimer={openFocusLauncher}
+        onOpenPatterns={() => {
+          router.push('/insights');
+          onClose();
+        }}
         onOpenQuestFocus={() => setAreasOpen(true)}
         onInviteFriends={() => setInviteOpen(true)}
         onOpenCommunity={() => setView('community')}
@@ -853,7 +880,9 @@ function MobileSheet({
     );
 
   const subviewContent =
-    view === 'preferences' ? (
+    view === 'journal' ? (
+      user && <JournalPanel key={user.uid} userId={user.uid} />
+    ) : view === 'preferences' ? (
       <PreferencesView
         theme={theme}
         setTheme={setTheme}
@@ -894,7 +923,15 @@ function MobileSheet({
           petName: userInfo?.frogName ?? null,
           yourName: userInfo?.name ?? user?.displayName ?? null,
           birthday: userInfo?.birthday ?? null,
+          createdAt: userInfo?.createdAt,
+          isPremium: userInfo?.isPremium,
+          achievements: questsData?.achievements ?? (questsData || questsError ? null : undefined),
           isGuest: !user || !!user?.isAnonymous,
+        }}
+        onRetry={() => void mutateQuests()}
+        onOpenQuests={() => {
+          router.push('/quests#achievements');
+          onClose();
         }}
         onCreateAccount={() => {
           router.push('/login?upgrade=1');
@@ -1016,6 +1053,12 @@ function MobileSheet({
             active: view === 'main' || view === 'community',
             onSelect: () => setView('main'),
           },
+          ...(showAuth && user ? [{
+            key: 'journal',
+            label: 'My journal',
+            icon: <JournalIcon className="size-7" />,
+            ...railItem('journal'),
+          }] : []),
         ],
       },
       {
@@ -1338,6 +1381,7 @@ function SettingsHeader({ title, onClose, onBack }: {
 }
 
 type QuestAreasInfo = {
+  achievements?: ProfileData['achievements'];
   isPremium?: boolean;
   onboarding?: {
     complete: boolean;
@@ -1361,8 +1405,10 @@ function MainView({
   onEnableNotifs,
   onOpenNotifications,
   onOpenPreferences,
+  onOpenJournal,
   onOpenIntegrations,
   onOpenFocusTimer,
+  onOpenPatterns,
   onOpenQuestFocus,
   onInviteFriends,
   onOpenCommunity,
@@ -1394,8 +1440,10 @@ function MainView({
   onEnableNotifs: () => void;
   onOpenNotifications: () => void;
   onOpenPreferences: () => void;
+  onOpenJournal: () => void;
   onOpenIntegrations: () => void;
   onOpenFocusTimer: () => void;
+  onOpenPatterns: () => void;
   onOpenQuestFocus: () => void;
   onInviteFriends: () => void;
   onOpenCommunity: () => void;
@@ -1410,6 +1458,7 @@ function MainView({
 }) {
   const [plusInfoOpen, setPlusInfoOpen] = useState(false);
   const plusPreview = usePlusPreview();
+  const hasPreviewRecap = plusPreview?.phase === 'offer';
   const previewLeft =
     plusPreview?.phase === 'active' ? previewDaysLeft(plusPreview.endsAt) : null;
   const [confirmGuestSignOut, setConfirmGuestSignOut] = useState(false);
@@ -1484,13 +1533,20 @@ function MainView({
         </div>
       )}
 
-      <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenQuestFocus={onOpenQuestFocus} />
+      <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenQuestFocus={onOpenQuestFocus} onOpenPatterns={onOpenPatterns} />
+
+      {!isDesktop && (
+        <div className={cn(HOME_CARD_SURFACE, 'overflow-hidden')}>
+          <MenuRow icon={<JournalIcon className="size-10" />} label="My journal"
+            description="Moods, notes and quest answers" onClick={onOpenJournal} />
+        </div>
+      )}
 
       {!isPremium && (
         <button
           type="button"
           onClick={onOpenPlus}
-          aria-label="Unlock Frogress Plus"
+          aria-label={hasPreviewRecap ? 'Your Plus recap and plans' : 'Unlock Frogress Plus'}
           className="plus-upgrade-button plus-club-soft group flex min-h-16 w-full items-center gap-2.5 rounded-[18px] py-2 pl-2 pr-3 text-left"
         >
           <span className="-my-2 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-6">
@@ -1498,10 +1554,10 @@ function MainView({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[16px] font-black leading-tight tracking-tight">
-              {plusTrialOffered() === false ? 'Get Frogress Plus' : 'Try Plus free'}
+              {hasPreviewRecap ? 'Your Plus recap' : plusTrialOffered() === false ? 'Get Frogress Plus' : 'Try Plus free'}
             </span>
             <span className="mt-0.5 block break-words text-[12.5px] font-semibold leading-snug">
-              Twice the goodies for {frogName}
+              {hasPreviewRecap ? 'See your rewards and Plus plans' : `Twice the goodies for ${frogName}`}
             </span>
           </span>
           <ChevronRight aria-hidden className="h-5 w-5 shrink-0 opacity-70" strokeWidth={3} />
@@ -1551,7 +1607,7 @@ function MainView({
                     : `Preview · ${previewLeft} days left`}
               </MenuValue>
             }
-            onClick={() => setPlusInfoOpen(true)}
+            onClick={previewLeft === null ? () => setPlusInfoOpen(true) : onOpenPlus}
           />
         </MenuSection>
       )}
@@ -1579,6 +1635,7 @@ function MainView({
 
       <PlusMembershipSheet
         open={plusInfoOpen}
+        frogName={frogName}
         onClose={() => setPlusInfoOpen(false)}
         fallbackUntil={premiumUntil}
       />
@@ -2056,15 +2113,23 @@ function WidgetPromoIcon() {
 
 function ShortcutGrid({
   onOpenFocusTimer,
+  onOpenPatterns,
   onOpenQuestFocus,
 }: {
   onOpenFocusTimer: () => void;
+  onOpenPatterns: () => void;
   onOpenQuestFocus: () => void;
 }) {
   const [rotationOpen, setRotationOpen] = useState(false);
+  const { user } = useAuth();
+  const router = useRouter();
+  // Share one in-flight request with Today and Patterns while the menu is visible.
+  const week = useWeek();
+  useReport(user?.uid, 7, week);
+  useEffect(() => { router.prefetch('/insights'); }, [router]);
   const shortcuts: { icon: Parameters<typeof Icon>[0]['name']; label: string; onClick: () => void }[] = [
     { icon: 'clock', label: 'Focus timer', onClick: onOpenFocusTimer },
-    { icon: 'patterns', label: 'Your patterns', onClick: () => window.location.assign('/insights') },
+    { icon: 'patterns', label: 'Your patterns', onClick: onOpenPatterns },
     { icon: 'shuffle', label: 'Style Shuffle', onClick: () => setRotationOpen(true) },
     { icon: 'compass', label: 'Areas', onClick: onOpenQuestFocus },
   ];

@@ -6,19 +6,17 @@ import useSWR from 'swr';
 import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/seo';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { BookHeart, Lock, X } from 'lucide-react';
+import { BookHeart, Check, HeartPulse, Lock, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
-import Frog, { type WardrobeSlot } from '@/components/ui/frog';
+import type { WardrobeSlot } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { readCachedBackground } from '@/hooks/useBackgrounds';
-import { DEFAULT_BACKGROUND_IMAGES } from '@/lib/backgrounds/constants';
 import { CommunityQuestion, type PromptResults } from './CommunityQuestion';
 import { nextQuestionInvite } from './questionInvites';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
@@ -55,80 +53,6 @@ function todayLabel() {
   }).format(new Date());
 }
 
-function PondScene({
-  look,
-  frogWidth,
-  seat,
-  image,
-  className,
-  children,
-  showFrog = true,
-}: {
-  look: FrogLook;
-  frogWidth: number;
-  seat: string;
-  image: 'mobile' | 'tablet';
-  className?: string;
-  children?: React.ReactNode;
-  showFrog?: boolean;
-}) {
-  const [failed, setFailed] = useState(false);
-  const src = useMemo(() => {
-    const cached = readCachedBackground()?.images;
-    return cached?.[image] || cached?.mobile || DEFAULT_BACKGROUND_IMAGES[image];
-  }, [image]);
-  const frogHeight = Math.round(frogWidth * 1.125);
-  return (
-    <div className={cn('relative overflow-hidden', className)}>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-sky-300 via-emerald-200 to-emerald-300 dark:from-sky-950 dark:via-emerald-950 dark:to-emerald-900"
-      >
-        {!failed && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={src}
-            alt=""
-            draggable={false}
-            onError={() => setFailed(true)}
-            className="h-full w-full object-cover object-bottom"
-          />
-        )}
-        <div className="absolute inset-0 dark:bg-black/25" />
-      </div>
-      {children}
-      {showFrog && (
-      <div
-        className="pointer-events-none absolute inset-x-0 flex justify-center"
-        style={{ bottom: seat }}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute bottom-0 left-1/2 h-3.5 w-[46%] max-w-[9rem] -translate-x-1/2 rounded-[50%] bg-black/20 blur-[6px]"
-        />
-        <div style={{ marginBottom: -Math.round(frogHeight * 0.045) }}>
-          <Frog
-            width={frogWidth}
-            height={frogHeight}
-            indices={look}
-            arrive="rise"
-            greet="hop"
-          />
-        </div>
-      </div>
-      )}
-    </div>
-  );
-}
-
-function AskEyebrow({ name }: { name: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[12px] font-black uppercase tracking-[0.1em] text-primary dark:bg-primary/20">
-      {name} asks
-    </span>
-  );
-}
-
 function CheckinOptions({
   options,
   picked,
@@ -141,8 +65,8 @@ function CheckinOptions({
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-5 gap-2">
-      {options.map((option) => {
+    <div role="group" aria-labelledby="frog-prompt-question" className="grid gap-2.5 px-5 pb-2 narrow:px-3 short:gap-2">
+      {options.map((option, index) => {
         const active = picked === option.id;
         return (
           <button
@@ -152,27 +76,20 @@ function CheckinOptions({
             onClick={() => onPick(option.id)}
             aria-pressed={active}
             className={cn(
-              'flex flex-col items-center gap-1.5 rounded-[18px] border-2 px-1 pb-2.5 pt-3 transition-[transform,border-color,background-color] duration-150 active:scale-95',
+              'flex min-h-14 items-center gap-3 rounded-[17px] border-2 py-1.5 pl-2 pr-4 text-left font-bold short:min-h-12 short:py-1',
+              'motion-safe:transition-[transform,border-color,background-color] enabled:active:translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary',
               active
-                ? 'border-primary bg-primary/10'
-                : 'border-border/70 bg-card hover:border-primary/30',
+                ? 'border-primary bg-primary/10 text-primary shadow-[0_3px_0_hsl(var(--primary)/0.35)]'
+                : 'border-border bg-card text-foreground enabled:hover:border-primary/55',
             )}
           >
-            <span
-              className={cn(
-                'text-[30px] leading-none transition-transform duration-200',
-                active ? 'scale-[1.18]' : picked ? 'opacity-55 grayscale-[0.4]' : '',
-              )}
-            >
-              {option.emoji}
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-[25px] leading-none short:size-9">
+              {option.emoji || index + 1}
             </span>
-            <span
-              className={cn(
-                'text-[12px] font-black',
-                active ? 'text-primary' : 'text-foreground/75',
-              )}
-            >
-              {option.label}
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.label}</span>
+            <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center rounded-full',
+              active ? 'bg-primary text-primary-foreground' : 'border-2 border-foreground/20')}>
+              {active && <Check size={16} strokeWidth={3.5} />}
             </span>
           </button>
         );
@@ -250,21 +167,24 @@ export function FrogPromptSheet({
     setTyping(false);
     pendingReward.current = null;
     submitted.current = false;
-    if (answered && block?.promptId && isCommunity(block.promptKind)) {
+    if (answered && block?.promptId && kind !== 'journal') {
       const controller = new AbortController();
       void fetch(`/api/quests/prompt/results?promptId=${encodeURIComponent(block.promptId)}`, { signal: controller.signal })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!data) throw new Error();
           if (!controller.signal.aborted) {
-            setResults(data);
+            if (isCommunity(kind)) setResults(data);
+            else if (!data.mine) throw new Error();
             setPicked(data.mine ?? null);
           }
         })
-        .catch(() => { if (!controller.signal.aborted) setError("Couldn’t load the votes. Reopen this question to try again."); });
+        .catch(() => { if (!controller.signal.aborted) setError(kind === 'checkin'
+          ? 'Couldn’t load your answer. Reopen this check-in to try again.'
+          : 'Couldn’t load the votes. Reopen this question to try again.'); });
       return () => controller.abort();
     }
-  }, [open, block?.promptId]);
+  }, [open, block?.promptId, answered, kind]);
 
   useEffect(() => {
     if (!open || kind !== 'journal' || answered) return;
@@ -366,21 +286,16 @@ export function FrogPromptSheet({
       onClick={() => void submit()}
       className="h-[52px] w-full rounded-[16px] bg-primary text-[16.5px] font-black text-primary-foreground shadow-[0_4px_0_hsl(var(--primary)/0.55)] transition-[transform,opacity,box-shadow] active:translate-y-[3px] active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
     >
-      {saving ? 'Saving…' : isCommunity(kind) ? 'Cast my vote' : kind === 'journal' ? 'Save entry' : 'Done'}
+      {saving ? 'Saving…' : isCommunity(kind) ? 'Cast my vote' : kind === 'journal' ? 'Save entry' : 'Save check-in'}
     </button>
   );
 
-  const roundClose = (tone: 'light' | 'dark') => (
+  const roundClose = (
     <button
       type="button"
       onClick={close}
       aria-label="Close question"
-      className={cn(
-        'grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors active:scale-95',
-        tone === 'light'
-          ? 'bg-white/20 text-white hover:bg-white/30'
-          : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
-      )}
+      className="grid size-10 shrink-0 place-items-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
     >
       <X className="h-5 w-5" strokeWidth={2.75} />
     </button>
@@ -394,85 +309,69 @@ export function FrogPromptSheet({
   );
 
   const compactJournal = inset > 0;
-  const journalBody = (
-    <div className={cn('relative mx-auto flex min-h-0 w-full max-w-[38rem] flex-1 flex-col', compactJournal ? 'gap-2' : 'gap-5 short:gap-3')}>
+  const checkin = kind === 'checkin';
+  const privatePromptBody = (
+    <div className={cn('relative mx-auto flex min-h-0 w-full flex-col', checkin ? 'my-auto max-w-[32rem]' : 'max-w-[38rem] flex-1', compactJournal ? 'gap-2' : 'gap-5 short:gap-3')}>
       <div className="flex shrink-0 items-center justify-between">
         <span className="inline-flex items-center gap-2 pl-1 font-black tracking-tight text-[#315128] dark:text-emerald-100">
-          <BookHeart aria-hidden size={22} strokeWidth={2.5} /> My journal
+          {checkin
+            ? <><HeartPulse aria-hidden size={22} strokeWidth={2.5} /> Daily check-in</>
+            : <><BookHeart aria-hidden size={22} strokeWidth={2.5} /> My journal</>}
         </span>
-        <div className="rounded-full bg-card">{roundClose('dark')}</div>
+        <div className="rounded-full bg-card">{roundClose}</div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-[24px] border border-black/5 bg-card shadow-[0_3px_0_#cdddc4,0_6px_0_#fff,0_8px_0_#42643733] dark:shadow-[0_4px_0_#101d14]">
+      <div className={cn(!checkin && 'flex-1', 'flex min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[24px] border border-black/5 bg-card shadow-[0_3px_0_#cdddc4,0_6px_0_#fff,0_8px_0_#42643733] dark:shadow-[0_4px_0_#101d14]')}>
         <div className={cn('relative shrink-0 px-6 narrow:px-4', compactJournal ? 'pt-3' : 'pt-5')}>
-          <div className={cn('flex items-center gap-2', !compactJournal && 'min-h-[70px]')}>
+          <div dir="ltr" className="flex items-center gap-3">
+            <div aria-hidden className={cn('relative shrink-0', compactJournal ? 'h-11 w-14' : '-ml-1 h-[68px] w-[88px]')}>
+              <div className="absolute inset-x-2 bottom-[10%] h-[15%] rounded-[50%] bg-primary/15" />
+              <FrogSnapshot indices={look} width={compactJournal ? 56 : 88} height={compactJournal ? 63 : 99}
+                visualOffsetY={compactJournal ? -19 : -30} />
+            </div>
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
               <span className="max-w-full truncate text-sm font-black text-primary">{askName} asks</span>
               <time dir="auto" className="text-[13px] font-bold text-muted-foreground">{todayLabel()}</time>
             </div>
-            {!compactJournal && (
-              <div className="relative -my-3 h-[88px] w-[106px] shrink-0">
-                <div aria-hidden className="absolute inset-x-3 bottom-0 h-3 rounded-[50%] bg-primary/15" />
-                <FrogSnapshot indices={look} width={114} height={128} visualOffsetY={0} className="absolute -top-[19px]" />
-              </div>
-            )}
           </div>
           <h2 id="frog-prompt-question" className={cn('text-balance font-black leading-[1.18] tracking-tight text-foreground',
             compactJournal ? 'my-2 text-lg' : 'mb-4 mt-3 text-[25px] narrow:text-[21px] lg:text-[30px]')}>
             {question}
           </h2>
         </div>
-        <div className="relative mx-5 flex min-h-24 flex-1 border-l-2 border-rose-200/70 pl-3 dark:border-rose-300/20 narrow:mx-4">
-          <textarea
-            aria-labelledby="frog-prompt-question"
-            dir="auto"
-            ref={textRef}
-            value={text}
-            disabled={answered}
-            maxLength={TEXT_MAX}
-            onChange={(event) => setText(event.target.value)}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
-            placeholder={answered ? 'Answered today' : block?.promptPlaceholder || 'Write anything…'}
-            className="absolute inset-0 size-full resize-none bg-transparent bg-local px-3 text-[17px] font-medium leading-8 text-foreground caret-primary outline-none placeholder:text-muted-foreground/70 focus-visible:decoration-primary"
-            style={{ backgroundImage: 'repeating-linear-gradient(transparent 0 31px, hsl(var(--primary) / 0.15) 31px 32px)' }}
-          />
-        </div>
-        <div className="flex shrink-0 items-center justify-between px-5 py-3">
+        {checkin ? (
+          <CheckinOptions options={options} picked={picked} disabled={answered || saving} onPick={pick} />
+        ) : (
+          <div className="relative mx-5 flex min-h-24 flex-1 border-l-2 border-rose-200/70 pl-3 dark:border-rose-300/20 narrow:mx-4">
+            <textarea
+              aria-labelledby="frog-prompt-question"
+              dir="auto"
+              ref={textRef}
+              value={text}
+              disabled={answered}
+              maxLength={TEXT_MAX}
+              onChange={(event) => setText(event.target.value)}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
+              placeholder={answered ? 'Answered today' : block?.promptPlaceholder || 'Write anything…'}
+              className="absolute inset-0 size-full resize-none bg-transparent bg-local px-3 text-[17px] font-medium leading-8 text-foreground caret-primary outline-none placeholder:text-muted-foreground/70 focus-visible:decoration-primary"
+              style={{ backgroundImage: 'repeating-linear-gradient(transparent 0 31px, hsl(var(--primary) / 0.15) 31px 32px)' }}
+            />
+          </div>
+        )}
+        <div className="flex shrink-0 items-center justify-between gap-2 px-5 py-4">
           {privacyNote}
-          <span className="text-xs font-bold tabular-nums text-muted-foreground">{text.length} / {TEXT_MAX}</span>
+          {checkin ? (
+            answered && !error && <span role="status" className="text-xs font-bold text-primary">{picked ? 'Saved' : 'Loading…'}</span>
+          ) : <span className="text-xs font-bold tabular-nums text-muted-foreground">{text.length} / {TEXT_MAX}</span>}
         </div>
       </div>
       {errorLine}
-      <div className="shrink-0 pt-1">{submitButton}</div>
-    </div>
-  );
-
-  const choiceOptions = (
-    <>
-      <CheckinOptions
-          options={options}
-          picked={picked}
-          disabled={answered || saving}
-          onPick={pick}
-        />
-      {kind === 'checkin' && <div className="mt-3 flex justify-center">{privacyNote}</div>}
-      {errorLine}
-    </>
-  );
-
-  const choiceBody = (
-    <>
-      <div className="flex flex-col items-center text-center">
-        <AskEyebrow name={askName} />
-        <h2
-          id="frog-prompt-question"
-          className="mt-3 max-w-[24rem] text-balance text-[23px] font-black leading-[1.18] text-foreground lg:text-[30px]"
-        >
-          {question}
-        </h2>
+      <div className="shrink-0 pt-1">
+        {answered ? (
+          <button type="button" onClick={close} className="h-[52px] w-full rounded-2xl bg-primary font-black text-primary-foreground">Done</button>
+        ) : submitButton}
       </div>
-      <div className="mt-5">{choiceOptions}</div>
-    </>
+    </div>
   );
 
   const doneButton = (
@@ -493,74 +392,19 @@ export function FrogPromptSheet({
         exit: { opacity: 0, y: -12 },
       };
 
-  const journal = (
+  const privatePrompt = (
     <motion.div
-      key="journal"
+      key={kind}
       {...phaseMotion}
       transition={{ duration: 0.32, ease: EASE }}
-      className="relative flex min-h-0 flex-1 flex-col bg-[#e9f2de] px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] dark:bg-[#213224] narrow:px-3 lg:py-8"
+      className={cn('relative flex min-h-0 flex-1 flex-col px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] narrow:px-3 lg:py-8',
+        checkin ? 'bg-[#def3ed] dark:bg-[#14312d]' : 'bg-[#e9f2de] dark:bg-[#213224]')}
       style={{ paddingBottom: `calc(${inset}px + 1rem + ${inset ? '0px' : 'env(safe-area-inset-bottom)'})` }}
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 text-[#65924a]/[0.065] dark:text-white/[0.03]"
         style={{ backgroundImage: 'linear-gradient(90deg,currentColor 50%,transparent 50%),linear-gradient(currentColor 50%,transparent 50%)', backgroundSize: '36px 36px' }} />
-      {journalBody}
+      {privatePromptBody}
     </motion.div>
-  );
-
-  const mobileChoice = (
-    <motion.div
-      key="ask"
-      {...phaseMotion}
-      transition={{ duration: 0.32, ease: EASE }}
-      className="flex min-h-0 flex-1 flex-col"
-    >
-      <PondScene
-        look={look}
-        frogWidth={200}
-        image="mobile"
-        seat="0px"
-        showFrog={false}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="absolute right-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-20">
-          {roundClose('light')}
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+4rem)] [justify-content:safe_center]">
-          <div className="relative z-20 mx-auto w-full max-w-[22rem] shrink-0 px-2">
-            <div className="rounded-[26px] bg-white px-5 py-4 shadow-[0_12px_28px_-14px_rgba(0,0,0,0.45)] dark:bg-card">
-              <h2
-                id="frog-prompt-question"
-                className="text-balance text-center text-[21px] font-black leading-[1.2] text-foreground"
-              >
-                {question}
-              </h2>
-            </div>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 44 30"
-              className="absolute -bottom-[22px] left-1/2 h-6 w-9 -translate-x-1/2 fill-white dark:fill-card"
-            >
-              <path d="M2 0 H42 C32 5 26 14 22 30 C18 14 12 5 2 0 Z" />
-            </svg>
-          </div>
-          <div className="pointer-events-none relative z-10 flex shrink-0 justify-center" style={{ marginTop: -109 }}>
-            <Frog width={196} height={221} indices={look} arrive="rise" greet="hop" />
-          </div>
-          <div className="relative flex min-h-0 shrink flex-col rounded-[30px] bg-[hsl(var(--board-list))] shadow-[0_14px_34px_-14px_rgba(0,0,0,0.45)] dark:bg-background" style={{ marginTop: -10 }}>
-            <div className="no-scrollbar min-h-0 overflow-y-auto px-5 pb-2 pt-6">{choiceOptions}</div>
-            {submitButton && <div className="shrink-0 px-5 pb-5 pt-3">{submitButton}</div>}
-            {!submitButton && <div className="h-5 shrink-0" />}
-          </div>
-        </div>
-      </PondScene>
-    </motion.div>
-  );
-
-  const desktopContent = (
-    <div className="flex w-full flex-col">
-      {choiceBody}
-      {submitButton && <div className="mt-6">{submitButton}</div>}
-    </div>
   );
 
   return createPortal(
@@ -583,29 +427,9 @@ export function FrogPromptSheet({
               <CommunityQuestion question={question} options={options} look={lookReady ? look : undefined}
                 loading={answered && !results} invitation={invitation}
                 picked={picked} onPick={pick} results={results} disabled={answered || saving}
-                shared={shared} onShare={() => void share()} close={roundClose('dark')}
+                shared={shared} onShare={() => void share()} close={roundClose}
                 action={results || answered ? doneButton : submitButton} error={errorLine} />
-            ) : kind === 'journal' ? journal : isDesktop ? (
-              <div className="flex min-h-0 flex-1">
-                <PondScene
-                  look={look}
-                  frogWidth={300}
-                  image="tablet"
-                  seat="2.5rem"
-                  className="m-5 w-[44%] max-w-[38rem] rounded-[36px]"
-                />
-                <div className="relative flex min-h-0 flex-1 flex-col">
-                  <div className="absolute right-6 top-6 z-10">{roundClose('dark')}</div>
-                  <div className="no-scrollbar flex min-h-0 flex-1 overflow-y-auto px-10 py-16">
-                    <div className="m-auto flex w-full max-w-[30rem]">{desktopContent}</div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <AnimatePresence mode="wait" initial={false}>
-                {mobileChoice}
-              </AnimatePresence>
-            )}
+            ) : privatePrompt}
           </SheetEnteredContext.Provider>
         </motion.div>
       )}

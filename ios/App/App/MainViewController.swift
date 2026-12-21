@@ -2,6 +2,27 @@ import UIKit
 import WebKit
 import Capacitor
 
+@objc(RecapCachePlugin)
+public class RecapCachePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "RecapCachePlugin"
+    public let jsName = "RecapCache"
+    public let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+
+    @objc func save(_ call: CAPPluginCall) {
+        guard let png = call.getString("png"), png.utf8.count <= 12000000,
+              png.hasPrefix("iVBORw0KGgo"), let bytes = Data(base64Encoded: png),
+              let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        else { return call.reject("Invalid recap") }
+        let image = dir.appendingPathComponent("Frogress-week.png")
+        do {
+            try bytes.write(to: image, options: .atomic)
+            call.resolve(["uri": image.absoluteString])
+        } catch {
+            call.reject("Could not save recap")
+        }
+    }
+}
+
 // App-local Capacitor plugins aren't auto-discovered the way pod plugins are,
 // so the FrogLiveActivity plugin is registered explicitly here (the iOS
 // equivalent of Android's registerPlugin(FrogTimerPlugin.class) in MainActivity).
@@ -12,6 +33,7 @@ class MainViewController: CAPBridgeViewController, UIScrollViewDelegate {
         bridge?.registerPluginInstance(FrogLiveActivityPlugin())
         bridge?.registerPluginInstance(FrogWidgetPlugin())
         bridge?.registerPluginInstance(FrogMetaPlugin())
+        bridge?.registerPluginInstance(RecapCachePlugin())
 
         // The hosted UI can update independently of the installed app.
         // Only advertise recording when this binary declares both privacy strings.

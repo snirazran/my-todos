@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import styles from './PlusExamples.module.css';
 
 /** A water lily is the running visual cue, from the quest bud to Friday's saved day. */
-export function WaterLily({ open = true, className }: { open?: boolean; className?: string }) {
+export function WaterLily({ open, className }: { open?: boolean; className?: string }) {
   return (
     <svg viewBox="0 0 128 100" className={className} aria-hidden>
       <ellipse cx="64" cy="81" rx="61" ry="16" fill="none" stroke="#f0fff2" strokeWidth="2.5" opacity=".58" />
@@ -11,7 +11,16 @@ export function WaterLily({ open = true, className }: { open?: boolean; classNam
       <path fill="#aada5b" d="M9 70a55 15 0 1 1 110 0c0 8-17 14-41 15l-16-9-10 9C27 84 9 78 9 70Z" />
       <path d="M21 66q8-5 21-5" stroke="#dafa87" strokeWidth="4" strokeLinecap="round" fill="none" />
       <ellipse cx="64" cy="70" rx="26" ry="6" fill="#639b39" opacity=".64" />
-      {open ? (
+      {open !== undefined && (
+        <g className={styles.bud}>
+          <path d="M64 69Q51 59 63 33" fill="none" stroke="#4d8e3d" strokeWidth="7" />
+          <path fill="#ff87a5" d="M64 6Q24 50 64 54 97 42 64 6" />
+          <path fill="#ffe1dd" d="M64 6Q38 30 57 43q-2-19 7-37" />
+          <path fill="#80bc48" d="M62 56Q43 50 40 31q16 4 22 16 7-13 24-16-5 22-24 25" />
+          <path fill="#66ae4d" d="M62 71q7-20 27-19-5 17-27 19" />
+        </g>
+      )}
+      {open !== false && (
         <g className={styles.petals}>
           <path fill="#ed6494" d="M64 70Q25 66 18 40q23 0 36 14L64 24l10 30q13-14 36-14-7 26-46 30" />
           <path fill="#ff90b6" d="M62 66Q34 56 34 20q20 6 30 24 10-18 30-24 1 36-28 46" />
@@ -21,14 +30,6 @@ export function WaterLily({ open = true, className }: { open?: boolean; classNam
           <path fill="#ff9db3" d="M64 71Q27 71 18 43q25 0 46 16 21-16 46-16Q101 71 64 71" />
           <path fill="#fff0e8" d="M64 69Q41 58 36 39q16 1 28 15 12-14 28-15-5 19-28 30" />
           <path fill="#ffacc5" d="M64 70Q47 64 64 43q17 21 0 27" />
-        </g>
-      ) : (
-        <g>
-          <path d="M64 69Q51 59 63 33" fill="none" stroke="#4d8e3d" strokeWidth="7" />
-          <path fill="#ff87a5" d="M64 6Q24 50 64 54 97 42 64 6" />
-          <path fill="#ffe1dd" d="M64 6Q38 30 57 43q-2-19 7-37" />
-          <path fill="#80bc48" d="M62 56Q43 50 40 31q16 4 22 16 7-13 24-16-5 22-24 25" />
-          <path fill="#66ae4d" d="M62 71q7-20 27-19-5 17-27 19" />
         </g>
       )}
     </svg>

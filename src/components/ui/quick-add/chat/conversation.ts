@@ -1834,6 +1834,12 @@ function converse(
   if (recent && last?.askingAbout === 'step' && filler.test(lower))
     return offerIdea('No pressure. Maybe this?', 'easy');
 
+  // Only treat short confirmations as titles after resolving pending prompts.
+  if (text.length <= 2 && text.toLowerCase() === lower && yes.test(lower)) {
+    turn.goals = [ideaGoal(text, [])];
+    return [...history, turn];
+  }
+
   let target: Turn | undefined;
   for (let i = history.length - 1, skipped = 0; i >= 0; i -= 1) {
     const item = history[i];

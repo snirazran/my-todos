@@ -6,8 +6,8 @@ import { UserPlus, X, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import {
-  FrogTile,
   PondSectionHeader,
   POND_PILL,
   POND_ROW,
@@ -159,7 +159,7 @@ export function FriendSuggestionsRow({
                   POND_ROW,
                 )}
               >
-                <FrogTile indices={s.indices} />
+                <LeagueFrogFace indices={s.indices} />
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span

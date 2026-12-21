@@ -123,12 +123,18 @@ export function revealBoardGoals(
   if (!ids.length || signal.aborted || !form || !dialog) return Promise.resolve();
 
   const origin = form.getBoundingClientRect();
+  // The layout viewport can stay fixed while iOS retracts the keyboard.
+  // Capture the inset now, before React unmounts the successful composer.
+  const viewport = window.visualViewport;
+  const keyboardDeadline = created && dialog.hasAttribute('data-inset') && viewport
+    ? performance.now() + 450 : 0;
   return new Promise<void>(resolve => {
     let group: Arrival[] = [];
     let frame = 0;
     let lastLeft = Infinity;
     let lastTop = Infinity;
     let stableSince = 0;
+    let lastViewportBottom = 0;
     let destination = -Infinity;
     let gapLimit = 132;
     let replyAboveCard = 0;
@@ -187,6 +193,17 @@ export function revealBoardGoals(
       if (!group.length) return;
       const inChat = form?.isConnected && dialog?.open && !dialog.dataset.closing;
       if (!inChat && !created) return cancel();
+      if (!inChat && keyboardDeadline && viewport) {
+        const visibleBottom = viewport.height + viewport.offsetTop;
+        // Avoid retargeting a smooth scroll on every keyboard resize.
+        // A floating keyboard or zoomed page may never reach full height.
+        if (now < keyboardDeadline && window.innerHeight - visibleBottom > 80) {
+          frame = requestAnimationFrame(place);
+          return;
+        }
+        if (Math.abs(visibleBottom - lastViewportBottom) > 1) stableSince = 0;
+        lastViewportBottom = visibleBottom;
+      }
       // The keyboard and fixed composer retract as soon as creation succeeds.
       // Use the newly available view above the nav and Undo toast for the batch.
       const bounds = main.getBoundingClientRect();
@@ -229,7 +246,7 @@ export function revealBoardGoals(
       lastLeft = rect.left;
       lastTop = rect.top;
       if (ready && !stableSince) stableSince = now;
-      const settle = group.length < ids.length ? 180 : 80;
+      const settle = group.length < ids.length ? 180 : keyboardDeadline && !inChat ? 40 : 80;
       if (ready && (reduced || now - stableSince >= settle)) {
         release();
         // Keep one shared timeline. Later cards start below the earlier

@@ -4,7 +4,7 @@ import {
   ACHIEVEMENT_GRID, BADGE_SIZE, PondWaveEdge, QUEST_SECTIONS,
   SEASON_BANNER, SEASON_REWARD_ART, SEASON_REWARD_ROW, SEASON_SECTIONS, SEASON_TITLE,
 } from '@/components/quests/QuestLayout';
-import { POND_OVERLAY_BOTTOM, PondStage } from '@/components/ui/friends/PondStage';
+import { POND_BANNER, POND_OVERLAY_BOTTOM, PondStage } from '@/components/ui/friends/PondStage';
 import {
   HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
@@ -367,12 +367,12 @@ export function FriendsPageSkeleton() {
     <SkeletonShell label="Loading your pond" className="fixed inset-0 z-0 overflow-hidden">
       <PondStage>
         <div aria-hidden className={POND_OVERLAY_BOTTOM}>
-          <div className="flex h-12 items-center gap-2.5 rounded-full bg-white pl-2.5 pr-5 shadow-[0_4px_0_rgba(17,52,14,0.28),0_10px_24px_-8px_rgba(17,52,14,0.45)]">
-            <Skeleton className="h-8 w-8 rounded-full" />
-            <Skeleton className="h-4 w-[92px] rounded-md" />
+          <div className="flex h-[52px] items-center justify-around">
+            <Skeleton className="h-5 w-1/3 rounded-full" />
+            <Skeleton className="h-5 w-1/3 rounded-full" />
           </div>
-          <div className={cn('flex w-full items-center gap-3 py-2.5 pl-2.5 pr-3', HOME_CARD_SURFACE)}>
-            <Skeleton className="h-[58px] w-[58px] shrink-0 rounded-2xl" />
+          <div className={POND_BANNER}>
+            <Skeleton className="size-12 shrink-0 rounded-2xl" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Skeleton className="h-4 w-1/2 rounded-md" />
               <Skeleton className="h-3 w-2/3 rounded-md" />

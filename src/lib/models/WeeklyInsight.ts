@@ -1,11 +1,10 @@
 import mongoose, { Schema, type Model } from 'mongoose';
 
-/** One generated coaching note per user per ISO week. The week key is unique
- *  per user, so a second request in the same week reads the cached row instead
- *  of paying for another model call. */
+/** One generated coaching note per user per completed week. The week key is unique
+ *  per user, so ordinary reads reuse it. Only an explicit refresh can replace it. */
 export type WeeklyInsightDoc = {
   userId: string;
-  /** `YYYY-Www` for the week the note covers (the last full week). */
+  /** `YYYY-MM-DD + prompt version` for the week the note covers (the last full week). */
   weekKey: string;
   headline: string;
   takeaway: string;

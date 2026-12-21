@@ -11,6 +11,7 @@ import {
 } from '@/lib/flyValue';
 
 export type FlyEconomyConfig = {
+  journal: { wordsPerFly: number; writingCap: number; moodBonus: number };
   taskIncome: {
     /** Ceiling on everything a day of task completions can pay. */
     dailyCapFree: number;
@@ -80,10 +81,6 @@ export type FlyEconomyConfig = {
     /** ...on this many days in a week, and the gift lands. */
     weeklyBonusDays: number;
     weeklyBonusGiftItemId: string;
-    /** Flies the sender earns per friend cheered, first time each day. */
-    cheerFlies: number;
-    /** Cheers a day that pay the sender; extras still send, just unpaid. */
-    cheerPaidPerDay: number;
   };
   invites: {
     monthlyCap: number;
@@ -128,6 +125,7 @@ export type FlyEconomyConfig = {
 };
 
 export const FLY_ECONOMY_DEFAULTS: FlyEconomyConfig = {
+  journal: { wordsPerFly: 20, writingCap: 2, moodBonus: 1 },
   taskIncome: {
     dailyCapFree: 15,
     dailyCapPlus: 15,
@@ -177,8 +175,6 @@ export const FLY_ECONOMY_DEFAULTS: FlyEconomyConfig = {
     weeklyBonusFriends: 3,
     weeklyBonusDays: 5,
     weeklyBonusGiftItemId: 'gift_box_rare',
-    cheerFlies: 1,
-    cheerPaidPerDay: 3,
   },
   invites: {
     monthlyCap: 10,
@@ -222,6 +218,11 @@ export const FLY_ECONOMY_LIMITS: Record<
   keyof FlyEconomyConfig,
   Record<string, Bound>
 > = {
+  journal: {
+    wordsPerFly: { min: 1, max: 100 },
+    writingCap: { min: 0, max: 10 },
+    moodBonus: { min: 0, max: 5 },
+  },
   taskIncome: {
     dailyCapFree: { min: 0, max: 1000 },
     dailyCapPlus: { min: 0, max: 1000 },
@@ -258,8 +259,6 @@ export const FLY_ECONOMY_LIMITS: Record<
     expiryHours: { min: 1, max: 24 * 14 },
     weeklyBonusFriends: { min: 0, max: 50 },
     weeklyBonusDays: { min: 0, max: 7 },
-    cheerFlies: { min: 0, max: 50 },
-    cheerPaidPerDay: { min: 0, max: 50 },
   },
   invites: {
     monthlyCap: { min: 0, max: 1000 },

@@ -1,0 +1,383 @@
+/* Pivots use the 100 × 100 SVG viewBox, including when pinned at 30px.
+   The short gestures settle back to the original drawing between beats. */
+@media (prefers-reduced-motion: no-preference) {
+  .live [data-motion] {
+    animation-duration: 4.5s;
+    animation-timing-function: cubic-bezier(.77, 0, .175, 1);
+    animation-iteration-count: infinite;
+    animation-delay: var(--sticker-delay, 0s);
+    transform-box: view-box;
+  }
+
+  .live[data-paused] [data-motion] { animation-play-state: paused; }
+
+  .live [data-motion="twinkle"] { animation-name: twinkle; transform-origin: 0 0; }
+  .live [data-motion="crown"] { animation-name: crown; transform-origin: 50px 30px; }
+  .live [data-motion="cosmic"] { animation-name: cosmic; transform-origin: 50px 52px; }
+  .live [data-motion="arc"] { animation-name: arc; transform-origin: 50px 67px; }
+  .live [data-motion="toque"] { animation-name: toque; transform-origin: 50px 31px; }
+  .live [data-motion="drops"] { animation-name: drops; transform-origin: 50px 30px; }
+  .live [data-motion="bunny"] { animation-name: bunny; transform-origin: 50px 88px; }
+  .live [data-motion="left-ear"] { animation-name: left-ear; transform-origin: 40px 30px; }
+  .live [data-motion="right-ear"] { animation-name: right-ear; transform-origin: 60px 30px; }
+  .live [data-motion="bee"] { animation-name: bee; transform-origin: 50px 60px; }
+  .live [data-motion="antennae"] { animation-name: antennae; transform-origin: 50px 31px; }
+  .live [data-motion="candle"] { animation-name: candle; transform-origin: 0 4px; }
+  .live [data-motion="pompom"] { animation-name: pompom; transform-origin: 50px 13px; }
+  .live [data-motion="scarf-end"] { animation-name: scarf-end; transform-origin: 68px 69px; }
+  .live [data-motion="wand"] { animation-name: wand; transform-origin: 68px 87px; }
+  .live [data-motion="halo"] { animation-name: halo; transform-origin: 50px 15px; }
+  .live [data-motion="wings"] { animation-name: wings; transform-origin: 50px 75px; }
+  .live [data-motion="rocket"] { animation-name: rocket; transform-origin: 50px 80px; }
+  .live [data-motion="jets"] { animation-name: jets; transform-origin: 50px 83px; }
+  .live [data-motion="disco"] { animation-name: disco; transform-origin: 50px 86px; }
+  .live [data-motion="shades"] { animation-name: shades; transform-origin: 50px 42px; }
+  .live [data-motion="flame"] { animation-name: flame; transform-origin: 48px 58px; }
+  .live [data-motion="jewel"] { animation-name: jewel; transform-origin: 50px 20px; }
+  .live [data-motion="magic-dust"] { animation-name: magic-dust; transform-origin: 50px 12px; }
+  .live [data-motion="ghost"] { animation-name: ghost; transform-origin: 50px 50px; }
+  .live [data-motion="pirate"] { animation-name: pirate; transform-origin: 50px 78px; }
+  .live [data-motion="earring"] { animation-name: earring; transform-origin: 84px 55px; }
+  .live [data-motion="ninja"] { animation-name: ninja; transform-origin: 50px 80px; }
+  .live [data-motion="ties"] { animation-name: ties; transform-origin: 17px 33px; }
+  .live [data-motion="tail"] { animation-name: tail; transform-origin: 42px 72px; }
+  .live [data-motion="eruption"] { animation-name: eruption; transform-origin: 50px 31px; }
+  .live [data-motion="embers"] { animation-name: embers; transform-origin: 50px 22px; }
+  .live [data-motion="nigiri"] { animation-name: nigiri; transform-origin: 50px 30px; }
+  .live [data-motion="alien"] { animation-name: alien; transform-origin: 50px 70px; }
+  .live [data-motion="lights"] { animation-name: lights; transform-origin: 50px 75px; }
+  .live [data-motion="lens"] { animation-name: lens; transform-origin: 92px 75px; }
+  .live [data-motion="flower"] { animation-name: flower; transform-origin: 48px 55px; }
+  .live [data-motion="shield"] { animation-name: shield; transform-origin: 50px 82px; }
+  .live [data-motion="wing"] { animation-name: wing; transform-origin: 26px 62px; }
+  .live [data-motion="snowflake"] { animation-name: snowflake; transform-origin: 50px 21px; }
+  .live [data-motion="rockstar"] { animation-name: rockstar; transform-origin: 50px 82px; }
+  .live [data-motion="bolt"] { animation-name: bolt; transform-origin: 72px 47px; }
+  .live [data-motion="champion"] { animation-name: champion; transform-origin: 50px 61px; }
+  .live [data-motion="orb"] { animation-name: orb; transform-origin: 50px 74px; }
+  .live [data-motion="pixels"] { animation-name: pixels; transform-origin: 50px 42px; }
+  .live [data-motion="signal"] { animation-name: signal; transform-origin: 50px 9px; }
+  .live [data-motion="cone"] { animation-name: cone; transform-origin: 74px 87px; }
+  .live [data-motion="cherry-top"] { animation-name: cherry-top; transform-origin: 76px 44px; }
+  .live [data-motion="chomp"] { animation-name: chomp; transform-origin: 50px 51px; }
+  .live [data-motion="pearl-rise"] { animation-name: pearl-rise; transform-origin: 50px 75px; }
+  .live [data-motion="heart"] { animation-name: heart; transform-origin: 0 0; }
+  .live [data-motion="rays"] { animation-name: rays; transform-origin: 50px 40px; }
+}
+
+@keyframes twinkle {
+  8% { transform: scale(.52) rotate(-22deg); opacity: .42; }
+  18% { transform: scale(1.2) rotate(12deg); opacity: 1; }
+  30% { transform: none; }
+}
+
+@keyframes crown {
+  9% { transform: translateY(-6px) rotate(-12deg); }
+  16% { transform: rotate(4deg); }
+  25% { transform: none; }
+}
+
+@keyframes cosmic {
+  28% { transform: rotate(-8deg); }
+  62% { transform: rotate(5deg); }
+  100% { transform: none; }
+}
+
+@keyframes arc {
+  16% { transform: scale(1.045,1.11); }
+  30% { transform: scale(.99,.96); }
+  44% { transform: none; }
+}
+
+@keyframes toque {
+  8% { transform: scale(1.1,.82); }
+  15% { transform: translateY(-5px) rotate(-7deg); }
+  23% { transform: scale(1.04,.92); }
+  30% { transform: none; }
+}
+
+@keyframes drops {
+  12% { transform: translate(-5px,14px); opacity: 0; }
+  13% { transform: translate(3px,-9px); opacity: 0; }
+  18% { transform: none; opacity: 1; }
+}
+
+@keyframes bunny {
+  7% { transform: scale(1.04,.95); }
+  15% { transform: translateY(-6px); }
+  22% { transform: scale(1.04,.96); }
+  28% { transform: none; }
+}
+
+@keyframes left-ear {
+  14% { transform: rotate(-16deg); }
+  21% { transform: rotate(10deg); }
+  31% { transform: none; }
+}
+
+@keyframes right-ear {
+  16% { transform: rotate(15deg); }
+  24% { transform: rotate(-8deg); }
+  34% { transform: none; }
+}
+
+@keyframes bee {
+  17% { transform: translate(4px,-5px) rotate(5deg); }
+  40% { transform: translate(-4px,-1px) rotate(-6deg); }
+  57% { transform: none; }
+}
+
+@keyframes antennae {
+  7%, 21% { transform: skewX(-11deg); }
+  14%, 28% { transform: skewX(12deg); }
+  35% { transform: none; }
+}
+
+@keyframes candle {
+  5%, 19% { transform: rotate(-17deg) scale(.96,1.35); }
+  12%, 25% { transform: rotate(14deg) scale(1.08,.84); }
+  32% { transform: none; }
+}
+
+@keyframes pompom {
+  11% { transform: translate(-6px,-2px); }
+  24% { transform: translateX(4px); }
+  35% { transform: none; }
+}
+
+@keyframes scarf-end {
+  12% { transform: rotate(-34deg); }
+  20% { transform: rotate(-17deg); }
+  27% { transform: rotate(-25deg); }
+  40% { transform: none; }
+}
+
+@keyframes wand {
+  10% { transform: rotate(10deg); }
+  18% { transform: rotate(-24deg); }
+  24% { transform: rotate(-19deg); }
+  36% { transform: none; }
+}
+
+@keyframes halo {
+  25% { transform: translateY(-5px) rotate(-6deg); }
+  54% { transform: rotate(5deg); }
+  80% { transform: none; }
+}
+
+@keyframes wings {
+  9%, 26% { transform: scale(.9,.58); }
+  17%, 34% { transform: scale(1.04,1.06); }
+  43% { transform: none; }
+}
+
+@keyframes rocket {
+  8% { transform: translateY(2px); }
+  21% { transform: translateY(-7px) rotate(5deg); }
+  44% { transform: none; }
+}
+
+@keyframes jets {
+  6%, 18% { transform: scaleY(.5); opacity: .65; }
+  12%, 24% { transform: scaleY(1.2); opacity: 1; }
+  33% { transform: none; }
+}
+
+@keyframes disco {
+  9%, 30% { transform: rotate(-6deg); }
+  20% { transform: rotate(6deg); }
+  40% { transform: none; }
+}
+
+@keyframes shades {
+  10%, 30% { transform: translateY(4px); }
+  20%, 40% { transform: none; }
+}
+
+@keyframes flame {
+  7%, 22% { transform: scale(.52,.65) rotate(-9deg); }
+  14% { transform: scale(1.03,1.04) rotate(-5deg); }
+  31% { transform: none; }
+}
+
+@keyframes jewel {
+  15% { transform: scaleX(.37) translateY(-4px); }
+  29% { transform: scaleX(1.1) translateY(-2px); }
+  40% { transform: none; }
+}
+
+@keyframes magic-dust {
+  14% { transform: scale(1.45) translateY(-4px); opacity: 0; }
+  16% { transform: scale(.92); opacity: 0; }
+  27% { transform: none; opacity: 1; }
+}
+
+@keyframes ghost {
+  23% { transform: translate(2px,-6px) rotate(4deg); opacity: .7; }
+  50% { transform: translate(-3px,1px) rotate(-3deg); opacity: 1; }
+  80% { transform: none; }
+}
+
+@keyframes pirate {
+  12% { transform: rotate(-5deg); }
+  24% { transform: none; }
+}
+
+@keyframes earring {
+  11% { transform: rotate(35deg); }
+  21% { transform: rotate(-30deg); }
+  30% { transform: rotate(15deg); }
+  40% { transform: none; }
+}
+
+@keyframes ninja {
+  9% { transform: translateX(-3px) skewX(6deg); }
+  15% { transform: translateX(5px) skewX(-5deg); }
+  22% { transform: none; }
+}
+
+@keyframes ties {
+  10% { transform: rotate(-24deg); }
+  16% { transform: rotate(18deg); }
+  26% { transform: none; }
+}
+
+@keyframes tail {
+  13% { transform: rotate(-13deg); }
+  26% { transform: rotate(14deg); }
+  37% { transform: rotate(-6deg); }
+  50% { transform: none; }
+}
+
+@keyframes eruption {
+  6%, 23% { transform: scale(1.06,.7); }
+  15%, 29% { transform: skewX(-6deg) scaleY(1.1); }
+  39% { transform: none; }
+}
+
+@keyframes embers {
+  7% { transform: translateY(5px); }
+  20% { transform: translateY(-8px); opacity: 0; }
+  24% { transform: translateY(5px); opacity: 0; }
+  34% { transform: none; opacity: 1; }
+}
+
+@keyframes nigiri {
+  9% { transform: rotate(14deg); }
+  19% { transform: rotate(-6deg); }
+  28% { transform: rotate(9deg); }
+  42% { transform: none; }
+}
+
+@keyframes alien {
+  21% { transform: translate(-4px,-4px) rotate(-5deg); }
+  46% { transform: translate(4px,-1px) rotate(4deg); }
+  67% { transform: none; }
+}
+
+@keyframes lights {
+  10%, 31% { transform: none; opacity: .32; }
+  20%, 41% { transform: none; opacity: 1; }
+}
+
+@keyframes lens {
+  17% { transform: rotate(-16deg); }
+  29% { transform: rotate(5deg); }
+  45% { transform: none; }
+}
+
+@keyframes flower {
+  17% { transform: rotate(-22deg); }
+  27% { transform: rotate(-14deg); }
+  37% { transform: rotate(-18deg); }
+  52% { transform: none; }
+}
+
+@keyframes shield {
+  12% { transform: translateY(-9px) scale(1.07); }
+  24% { transform: translateY(-7px); }
+  35% { transform: none; }
+}
+
+@keyframes wing {
+  10%, 29% { transform: scaleX(.47) rotate(-12deg); }
+  19%, 38% { transform: scaleX(1.09); }
+  48% { transform: none; }
+}
+
+@keyframes snowflake {
+  44% { transform: rotate(120deg); }
+  100% { transform: rotate(120deg); }
+}
+
+@keyframes rockstar {
+  9%, 26% { transform: rotate(5deg) scaleY(.93); }
+  17% { transform: rotate(-6deg); }
+  36% { transform: none; }
+}
+
+@keyframes bolt {
+  8% { transform: scale(1.17); }
+  16% { transform: scale(.85); opacity: .5; }
+  23% { transform: scale(1.08); opacity: 1; }
+  32% { transform: none; }
+}
+
+@keyframes champion {
+  12% { transform: rotate(21deg); }
+  23% { transform: rotate(-18deg); }
+  32% { transform: rotate(9deg); }
+  43% { transform: none; }
+}
+
+@keyframes orb {
+  22% { transform: translateY(-8px) rotate(-10deg); }
+  42% { transform: translateY(-6px) rotate(6deg); }
+  66% { transform: none; }
+}
+
+@keyframes pixels {
+  12%, 24% { transform: scaleY(.18); }
+  18%, 30% { transform: none; }
+}
+
+@keyframes signal {
+  10% { transform: scale(1.4); }
+  23% { transform: scale(.9); opacity: .4; }
+  34% { transform: none; opacity: 1; }
+}
+
+@keyframes cone {
+  16% { transform: rotate(-16deg); }
+  24% { transform: rotate(-11deg); }
+  39% { transform: none; }
+}
+
+@keyframes cherry-top {
+  13% { transform: translateY(-7px); }
+  20% { transform: translateY(1px); }
+  29% { transform: none; }
+}
+
+@keyframes chomp {
+  8%, 26% { transform: scaleY(.25); }
+  16% { transform: scaleY(1.12); }
+  34% { transform: none; }
+}
+
+@keyframes pearl-rise {
+  18% { transform: translateY(-10px); }
+  34% { transform: translateY(2px); }
+  44% { transform: none; }
+}
+
+@keyframes heart {
+  7%, 23% { transform: scale(1.18); }
+  15% { transform: scale(.97); }
+  32% { transform: none; }
+}
+
+@keyframes rays {
+  9%, 24% { transform: scale(1.15); opacity: .3; }
+  16%, 35% { transform: none; opacity: 1; }
+}

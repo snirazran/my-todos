@@ -6,6 +6,8 @@ import { requireUserId, requireAuth } from '@/lib/auth';
 import UserModel, { type UserDoc } from '@/lib/models/User';
 import TaskModel from '@/lib/models/Task';
 import QuestModel from '@/lib/models/Quest';
+import JournalNoteModel from '@/lib/models/JournalNote';
+import PromptAnswerModel from '@/lib/models/PromptAnswer';
 import ReferralModel from '@/lib/models/Referral';
 import { getAdminAuth } from '@/lib/firebaseAdmin';
 import connectMongo from '@/lib/mongoose';
@@ -20,6 +22,7 @@ import FlyPurchaseModel from '@/lib/models/FlyPurchase';
 import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { adOffersFrom } from '@/lib/adOffers';
 import { plusPreviewState } from '@/lib/plus/preview';
+import { activeStickerPin } from '@/lib/friends/gifts';
 
 export async function GET(req: NextRequest) {
   let uid: string;
@@ -41,7 +44,7 @@ export async function GET(req: NextRequest) {
     await connectMongo();
     
     const user = await UserModel.findById(uid)
-      .select('createdAt premiumUntil plusSubscription plusPreview calendarSyncEnabled calendarAccessToken name frogName birthday onboardingCompleted weekStartsOn')
+      .select('createdAt premiumUntil plusSubscription plusPreview calendarSyncEnabled calendarAccessToken name frogName birthday onboardingCompleted weekStartsOn pondPin')
       .lean();
 
     if (!user) {
@@ -65,6 +68,7 @@ export async function GET(req: NextRequest) {
       hasCalendarToken: !!user.calendarAccessToken,
       name: user.name ?? null,
       frogName: user.frogName ?? null,
+      stickerPin: activeStickerPin(user.pondPin, 'home'),
       birthday: user.birthday ?? null,
       onboardingCompleted: user.onboardingCompleted ?? null,
       weekStartsOn: normalizeWeekStart((user as { weekStartsOn?: unknown }).weekStartsOn),
@@ -313,6 +317,8 @@ export async function DELETE(req: NextRequest) {
       TaskModel.deleteMany({ userId: uid }),
       ChatWrite.deleteMany({ userId: uid }),
       QuestModel.deleteMany({ userId: uid }),
+      JournalNoteModel.deleteMany({ userId: uid }),
+      PromptAnswerModel.deleteMany({ userId: uid }),
       ReferralModel.deleteMany({ inviterId: uid }),
       ReferralModel.updateMany({ claimedByUserId: uid }, { $set: { claimedByUserId: null } }),
       AnalyticsEventModel.deleteMany({

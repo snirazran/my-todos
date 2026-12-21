@@ -6,6 +6,8 @@ import Frog, { type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import Fly from '@/components/ui/fly';
 import { FrogSpeechBubble } from './FrogSpeechBubble';
 import { PremiumFrogAura } from './PremiumFrogAura';
+import { PinnedSticker } from './friends/PondSticker';
+import type { StickerPin } from '@/lib/friends/gifts';
 import { useInventory } from '@/hooks/useInventory';
 import { useLoginStreak } from '@/hooks/useLoginStreak';
 import { useIntros } from '@/hooks/useIntros';
@@ -151,9 +153,10 @@ export function FrogDisplay({
   const speechEnabled = showSpeechBubble && !isGuest;
   const { view: streakView } = useLoginStreak(speechEnabled);
   const { data: profile, isLoading: loadingProfile } = useSWR<{
+    stickerPin?: StickerPin;
     name?: string | null;
     frogName?: string | null;
-  }>(speechEnabled ? '/api/user' : null, bootstrapFetcher, {
+  }>(!isGuest ? '/api/user' : null, bootstrapFetcher, {
     revalidateOnFocus: false,
   });
   const { data: leapView } = useLeapView(speechEnabled);
@@ -354,6 +357,7 @@ export function FrogDisplay({
         >
           {tapArea}
           {!isGuest && <PremiumFrogAura />}
+          <PinnedSticker mine pin={profile?.stickerPin} size={Math.min(62, room.frogWidth * .3)} />
           <div
             className="absolute inset-x-0 h-0"
             style={{ top: room.bubbleTop - hatClearance }}
@@ -384,6 +388,7 @@ export function FrogDisplay({
         {tapArea}
 
         {!isGuest && <PremiumFrogAura />}
+        <PinnedSticker mine pin={profile?.stickerPin} size={60} />
 
         {bubble}
       </div>

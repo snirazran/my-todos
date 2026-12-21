@@ -3,7 +3,7 @@ import QuestRecipeModel, {
   type QuestRecipeDoc,
   type RecipePoolEntry,
 } from '@/lib/models/QuestRecipe';
-import PromptAnswerModel, { type PromptAnswerDoc } from '@/lib/models/PromptAnswer';
+import PromptAnswerModel from '@/lib/models/PromptAnswer';
 import PromptTallyModel from '@/lib/models/PromptTally';
 import FriendshipModel from '@/lib/models/Friendship';
 import QuestCategoryModel from '@/lib/models/QuestCategory';
@@ -295,40 +295,4 @@ export async function answerDailyPrompt(args: {
     ? await loadPromptResults(args.userId, block.promptId)
     : null;
   return { rewardSummary, results, kind, promptId: block.promptId };
-}
-
-export type JournalEntry = Pick<
-  PromptAnswerDoc,
-  | 'promptId'
-  | 'dayKey'
-  | 'kind'
-  | 'category'
-  | 'question'
-  | 'text'
-  | 'optionId'
-  | 'optionLabel'
-  | 'optionEmoji'
-> & { id: string };
-
-export async function loadJournal(userId: string, limit = 60): Promise<JournalEntry[]> {
-  await connectMongo();
-  const rows = await PromptAnswerModel.find({
-    userId,
-    kind: { $in: ['journal', 'checkin'] },
-  })
-    .sort({ dayKey: -1, createdAt: -1 })
-    .limit(Math.min(200, Math.max(1, limit)))
-    .lean<Array<PromptAnswerDoc & { _id: unknown }>>();
-  return rows.map((row) => ({
-    id: String(row._id),
-    promptId: row.promptId,
-    dayKey: row.dayKey,
-    kind: row.kind,
-    category: row.category,
-    question: row.question,
-    text: row.text,
-    optionId: row.optionId,
-    optionLabel: row.optionLabel,
-    optionEmoji: row.optionEmoji,
-  }));
 }

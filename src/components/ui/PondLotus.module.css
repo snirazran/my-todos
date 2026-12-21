@@ -1,0 +1,11 @@
+.leftPetal, .rightPetal, .rear { transform-origin: 0 0; }
+[data-open="false"] .rear { transform: scale(.34, .75); opacity: 0; }
+[data-open="false"] .leftPetal { transform: rotate(44deg) scale(.84); }
+[data-open="false"] .rightPetal { transform: rotate(-44deg) scale(.84); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .leftPetal, .rightPetal, .rear {
+    transition: transform var(--bloom-time, 650ms) var(--bloom-ease, cubic-bezier(.22, .76, .18, 1)),
+                opacity var(--bloom-time, 300ms) ease;
+  }
+}

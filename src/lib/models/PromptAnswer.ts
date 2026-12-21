@@ -38,6 +38,7 @@ const PromptAnswerSchema = new Schema<PromptAnswerDoc>(
 
 PromptAnswerSchema.index({ userId: 1, promptId: 1, dayKey: 1 }, { unique: true });
 PromptAnswerSchema.index({ userId: 1, dayKey: -1 });
+PromptAnswerSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 PromptAnswerSchema.index({ promptId: 1, userId: 1 });
 
 if (process.env.NODE_ENV === 'development') {

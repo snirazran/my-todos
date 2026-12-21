@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import useSWR from 'swr';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { LookReactionRow } from '@/components/ui/LookReactions';
+import { FriendActions } from '@/components/ui/friends/SendGift';
+import { PinnedSticker } from '@/components/ui/friends/PondSticker';
 import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { hapticImpact } from '@/lib/haptics';
 import Fly from '@/components/ui/fly';
@@ -373,7 +374,6 @@ export function FriendDetailModal({
                   </button>
 
                   <div className="relative flex items-center gap-2">
-                    <LookReactionRow toUserId={entry.userId} variant="bar" />
                     <button
                       type="button"
                       aria-label="Friend options"
@@ -457,6 +457,7 @@ export function FriendDetailModal({
                         )
                       )}
                       {landed && !reduceMotion && <PremiumFrogAura show={!!entry.premium} alwaysPlay />}
+                      <PinnedSticker pin={entry.stickerPin} size={62} />
                     </div>
                   )
                 ) : (
@@ -484,16 +485,21 @@ export function FriendDetailModal({
                       </div>
                     )}
                     {landed && !reduceMotion && <PremiumFrogAura show={!!entry.premium} alwaysPlay />}
+                    <PinnedSticker pin={entry.stickerPin} size={62} />
                   </div>
                 </div>
                 )}
               </div>
 
-              {/* White content sheet overlapping the banner */}
-              <div className={cn("relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-background px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5 lg:gap-5 lg:px-8 lg:pb-8", roomConcept ? "-mt-7 rounded-t-[28px] pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px] lg:pt-7" : "-mt-5 rounded-t-[24px] lg:pt-12")}>
+              <div className={cn(
+                'relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-background px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4 narrow:px-4 lg:gap-3 lg:px-8 lg:pb-4 [&>*]:shrink-0',
+                roomConcept
+                  ? '-mt-7 rounded-t-[28px] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px]'
+                  : '-mt-5 rounded-t-[24px] lg:pt-10',
+              )}>
                 <div className="text-center">
                   <h2 className="flex items-center justify-center gap-1.5 text-xl font-black tracking-tight text-foreground">
-                    <span className={cn(entry.premium && 'plus-name-shimmer')}>
+                    <span className={cn('line-clamp-2 min-w-0 break-words leading-tight', entry.premium && 'plus-name-shimmer')}>
                       {entry.name || entry.frogName}
                     </span>
                     {entry.premium && (
@@ -504,39 +510,21 @@ export function FriendDetailModal({
                       />
                     )}
                   </h2>
-                  {entry.name &&
-                    entry.frogName &&
-                    entry.name !== entry.frogName && (
-                      <p className="text-sm font-semibold text-muted-foreground">
-                        {entry.frogName}
-                      </p>
+                  <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 text-sm font-semibold text-muted-foreground">
+                    {entry.name && entry.frogName && entry.name !== entry.frogName && (
+                      <span className="min-w-0 break-words">{entry.frogName}</span>
                     )}
+                    {entry.focusing && (
+                      <span className="inline-flex items-center gap-1.5 font-bold text-primary">
+                        <span className="size-2 rounded-full bg-primary" />Focusing now
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {keepsakeEmoji(entry.pinnedKeepsakeId) && <p className="flex items-center justify-center gap-2 text-[12px] font-bold text-muted-foreground"><span className="text-xl" aria-hidden>{keepsakeEmoji(entry.pinnedKeepsakeId)}</span>A little memory from showing up with friends</p>}
-                <BuddyNudgeCardView
-                  indices={myIndices}
-                  friendIndices={entry.indices}
-                  friendName={entry.name || entry.frogName}
-                  bonusFlies={buddyBonusFlies}
-                  onOpen={() => onBuddyUp(entry)}
-                  className="mt-[84px]"
-                />
+                <FriendActions key={entry.userId} friend={entry} />
 
-                {/* Live focus presence — indicator only for now */}
-                {entry.focusing && (
-                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-primary/10 px-4 py-3">
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
-                    </span>
-                    <span className="text-sm font-black text-primary">
-                      Focusing right now
-                    </span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-3 divide-x divide-border/50 rounded-2xl border border-border/50 bg-card py-3 shadow-sm">
+                <div className="grid grid-cols-3 divide-x divide-border/70 py-1">
                   <ProfileStat
                     label="Streak"
                     value={entry.streak ?? 0}
@@ -555,11 +543,81 @@ export function FriendDetailModal({
                   />
                 </div>
 
+                <BuddyNudgeCardView
+                  indices={myIndices}
+                  friendIndices={entry.indices}
+                  bonusFlies={buddyBonusFlies}
+                  onOpen={() => onBuddyUp(entry)}
+                />
+
+                {/* Pending buddy invitations with this friend */}
+                {(incoming.length > 0 || outgoing.length > 0) && (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-base font-black tracking-tight text-foreground">
+                      Buddy invitations
+                    </p>
+                    {incoming.map((inv) => (
+                      <div
+                        key={inv.bondId}
+                        className="rounded-[18px] border border-[#447d3f]/30 bg-[#447d3f]/8 p-3"
+                      >
+                        <p className="text-sm font-black text-foreground">
+                          {inv.withName} invited you
+                        </p>
+                        <p className="break-words text-[13px] font-semibold text-muted-foreground">
+                          {inv.text}
+                          {inv.scheduleLabel ? ` — ${inv.scheduleLabel}` : ''}
+                        </p>
+                        <div className="mt-2.5 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => respondInvite(inv.bondId, 'accept')}
+                            disabled={busyBond === inv.bondId}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#447d3f] py-2.5 text-sm font-black text-white transition-colors hover:bg-[#3b6d37] disabled:opacity-60"
+                          >
+                            {busyBond === inv.bondId ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Check className="h-4 w-4" strokeWidth={3} />
+                            )}
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => respondInvite(inv.bondId, 'decline')}
+                            disabled={busyBond === inv.bondId}
+                            className="min-h-11 rounded-xl bg-muted px-4 py-2.5 text-sm font-black text-muted-foreground transition-colors hover:bg-muted/70 disabled:opacity-60"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {outgoing.map((inv) => (
+                      <div
+                        key={inv.bondId}
+                        className="flex items-center gap-2.5 rounded-[18px] border border-border/60 bg-card/60 p-3"
+                      >
+                        <Clock className="h-5 w-5 shrink-0 text-amber-500" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-black text-foreground">
+                            Invitation pending
+                          </p>
+                          <p className="break-words text-[13px] font-semibold text-muted-foreground">
+                            {inv.text}
+                            {inv.scheduleLabel ? ` — ${inv.scheduleLabel}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Friend's equipped look */}
                 {((entry.equippedItems?.length ?? 0) > 0 ||
                   (friendBackground && !roomConcept)) && (
                   <div className="flex flex-col gap-2">
-                    <p className="px-1 text-[13px] font-black text-muted-foreground">
+                    <p className="text-base font-black tracking-tight text-foreground">
                       Their look
                     </p>
                     <DragScrollRow className="gap-2 px-1 pt-1">
@@ -614,70 +672,12 @@ export function FriendDetailModal({
                   </div>
                 )}
 
-                {/* Pending buddy invitations with this friend */}
-                {(incoming.length > 0 || outgoing.length > 0) && (
-                  <div className="flex flex-col gap-2">
-                    <p className="px-1 text-[13px] font-black text-muted-foreground">
-                      Buddy invitations
-                    </p>
-                    {incoming.map((inv) => (
-                      <div
-                        key={inv.bondId}
-                        className="rounded-[18px] border border-[#447d3f]/30 bg-[#447d3f]/8 p-3"
-                      >
-                        <p className="text-sm font-black text-foreground">
-                          {inv.withName} invited you
-                        </p>
-                        <p className="truncate text-[13px] font-semibold text-muted-foreground">
-                          {inv.text}
-                          {inv.scheduleLabel ? ` — ${inv.scheduleLabel}` : ''}
-                        </p>
-                        <div className="mt-2.5 flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => respondInvite(inv.bondId, 'accept')}
-                            disabled={busyBond === inv.bondId}
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#447d3f] py-2.5 text-sm font-black text-white transition-colors hover:bg-[#3b6d37] disabled:opacity-60"
-                          >
-                            {busyBond === inv.bondId ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Check className="h-4 w-4" strokeWidth={3} />
-                            )}
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => respondInvite(inv.bondId, 'decline')}
-                            disabled={busyBond === inv.bondId}
-                            className="rounded-xl bg-muted px-4 py-2.5 text-sm font-black text-muted-foreground transition-colors hover:bg-muted/70 disabled:opacity-60"
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {outgoing.map((inv) => (
-                      <div
-                        key={inv.bondId}
-                        className="flex items-center gap-2.5 rounded-[18px] border border-border/60 bg-card/60 p-3"
-                      >
-                        <Clock className="h-5 w-5 shrink-0 text-amber-500" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-black text-foreground">
-                            Invitation pending
-                          </p>
-                          <p className="truncate text-[13px] font-semibold text-muted-foreground">
-                            {inv.text}
-                            {inv.scheduleLabel ? ` — ${inv.scheduleLabel}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                {keepsakeEmoji(entry.pinnedKeepsakeId) && (
+                  <p className="flex items-center justify-center gap-2 text-xs font-bold text-muted-foreground">
+                    <span className="text-xl" aria-hidden>{keepsakeEmoji(entry.pinnedKeepsakeId)}</span>
+                    A little memory from showing up with friends
+                  </p>
                 )}
-
-
               </div>
             </motion.div>
           </div>
@@ -917,14 +917,14 @@ function ProfileStat({
   hint?: string;
 }) {
   return (
-    <div className="flex flex-col items-center gap-1 px-2">
-      <div className="flex items-center gap-1">
+    <div className="flex min-w-0 flex-col items-center gap-1 px-1">
+      <div className="flex min-h-6 max-w-full items-center justify-center gap-1">
         {icon}
-        <span className="text-xl font-black tabular-nums leading-none text-foreground">
+        <span className={cn("font-black tabular-nums leading-none text-foreground", value > 9999 ? "text-sm" : "text-xl narrow:text-lg")}>
           {value.toLocaleString()}
         </span>
       </div>
-      <span className="text-center text-[11px] font-bold leading-tight text-muted-foreground">
+      <span className="text-center text-xs font-bold leading-tight text-muted-foreground">
         {label}
       </span>
       {hint && (

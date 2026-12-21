@@ -7,6 +7,9 @@ import { Check, CalendarDays } from 'lucide-react';
 import { animate, motion, useMotionValue } from 'framer-motion';
 import { useDaySwipe } from './useDaySwipe';
 import TaskDetailSheet from '@/components/board/TaskDetailSheet';
+import { EditScopeDialog } from '@/components/board/EditScopeDialog';
+import { DeleteDialog } from '@/components/ui/DeleteDialog';
+import { EditTaskDialog } from '@/components/ui/EditTaskDialog';
 import {
   addDays,
   cmpYmd,
@@ -228,7 +231,7 @@ export function DaySlider({
   return (
     <div
       {...swipe}
-      className="relative -mx-1.5 min-h-[360px] px-1.5 pb-16 pt-2 md:mx-0 md:px-0 md:pb-4 md:pt-5"
+      className="relative -mx-1.5 px-1.5 pb-16 pt-2 md:mx-0 md:min-h-[360px] md:px-0 md:pb-4 md:pt-5"
       style={onNavigate ? { touchAction: 'pan-y pinch-zoom' } : undefined}
     >
       <div className={cn(side && 'overflow-x-clip')}>
@@ -778,6 +781,18 @@ export function DayPeek({
   const { byDate, payableDays, loaded } = useBlock(today, blockOf(today, date), true);
   const dayDrag = useDayDrag();
   const session = useDayDragValue((s) => s.session);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || !dayDrag) return;
+    // Register before the finger lands. Adding a listener only after the
+    // long press can let native scrolling cancel the first vertical move.
+    const holdScroll = (event: TouchEvent) => {
+      if (event.cancelable && dayDrag.store.get().session?.source === 'peek') event.preventDefault();
+    };
+    section.addEventListener('touchmove', holdScroll, { passive: false });
+    return () => section.removeEventListener('touchmove', holdScroll);
+  }, [dayDrag]);
   const targetIndex = useDayDragValue((s) => (s.target?.date === date ? s.target.index : null));
   const isPast = cmpYmd(date, today) < 0;
   const { mutate } = useSWRConfig();
@@ -854,6 +869,47 @@ export function DayPeek({
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = allItems.find(item => item.id === detailId) ?? null;
   const refreshBoard = () => window.dispatchEvent(new Event('board-refresh'));
+  const [action, setAction] = useState<{ kind: 'edit' | 'delete'; task: Task } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [pendingName, setPendingName] = useState<string | null>(null);
+  const closeAction = () => {
+    if (saving) return;
+    setPendingName(null);
+    setAction(null);
+  };
+  const saveAction = async (update: { text: string; scope?: 'one' | 'all' } | { deleteSeries: boolean }) => {
+    if (!action || saving) return;
+    const { task } = action;
+    const editing = 'text' in update;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/tasks', {
+        method: editing ? 'PUT' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          taskId: task.id, date,
+          ...update,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      });
+      if (!res.ok || !(await res.json()).ok) throw new Error();
+      void mutate(blockKey(today, blockOf(today, date)), (cur?: RangeResponse) => {
+        if (!cur?.byDate?.[date]) return cur;
+        const items = cur.byDate[date];
+        const next = editing
+          ? items.map(item => item.id === task.id ? { ...item, text: update.text } : item)
+          : items.filter(item => item.id !== task.id);
+        return { ...cur, byDate: { ...cur.byDate, [date]: next } };
+      }, { revalidate: false });
+      setPendingName(null);
+      setAction(null);
+      refreshBoard();
+    } catch {
+      showNotification(editing ? 'Couldn’t rename that task. Try again.' : 'Couldn’t delete that task. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
   const lensOn =
     !!filters &&
     (filters.tags.length > 0 ||
@@ -904,6 +960,7 @@ export function DayPeek({
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`${dayName} tasks`}
       className={cn(
         'px-1.5 md:px-4',
@@ -971,7 +1028,10 @@ export function DayPeek({
               <PeekTaskCard
                 key={task.id}
                 task={task}
-                onOpen={!session && !sel?.active ? () => {
+                // Keep the pressed button mounted so the browser continues
+                // delivering touch moves to this list after a long press.
+                onOpen={!sel?.active ? () => {
+                  if (dayDrag?.store.get().session) return;
                   hapticSelect();
                   setDetailId(task.id);
                 } : undefined}
@@ -1046,6 +1106,8 @@ export function DayPeek({
           isWeekly={detail?.type === 'weekly'}
           isPast={isPast}
           monthlyAnchorYmd={date}
+          onEdit={detail ? () => setAction({ kind: 'edit', task: detail }) : undefined}
+          onDelete={detail ? () => setAction({ kind: 'delete', task: detail }) : undefined}
           onComplete={isPast && detail ? () => void togglePast(detail) : undefined}
           onDuplicate={onDuplicate && detailId ? when => void onDuplicate(detailId, when).then(refreshBoard) : undefined}
           onUpdateDetails={async details => {
@@ -1065,6 +1127,30 @@ export function DayPeek({
               showNotification('Couldn’t save task details. Try again.');
             }
           }}
+      />
+      <EditTaskDialog
+        open={action?.kind === 'edit' && pendingName === null}
+        initialText={action?.task.text ?? ''}
+        title={action?.task.type === 'weekly' ? 'Rename repeating task' : 'Edit task'}
+        busy={saving}
+        onClose={closeAction}
+        onSave={text => action?.task.repeatGroupId ? setPendingName(text) : saveAction({ text })}
+      />
+      <EditScopeDialog
+        open={pendingName !== null}
+        onClose={closeAction}
+        onChoose={scope => { if (pendingName) void saveAction({ text: pendingName, scope }); }}
+      />
+      <DeleteDialog
+        open={action?.kind === 'delete'}
+        variant={action?.task.type === 'weekly' && !isPast ? 'weekly' : 'regular'}
+        itemLabel={action?.task.text}
+        dayLabel={monthDay(date)}
+        repeatMode={action?.task.repeatMode}
+        busy={saving}
+        onClose={closeAction}
+        onDeleteToday={() => void saveAction({ deleteSeries: false })}
+        onDeleteAll={() => void saveAction({ deleteSeries: true })}
       />
       {onAdd && !sel?.active && !isPast && loaded && (
         <div className={cn(list.length === 0 && 'mt-3')}>

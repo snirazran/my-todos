@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { RepeatView } from '@/components/ui/quick-add/RepeatView';
 import { EndDateCalendarSheet } from '@/components/ui/quick-add/EndDateCalendarSheet';
@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/quick-add/utils';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { todayYmd } from '@/components/board/helpers';
+import { useUIStore } from '@/lib/uiStore';
+import { weekOrder } from '@/lib/weekStart';
 
 interface TaskRepeatPopupProps {
   open: boolean;
@@ -52,6 +54,7 @@ export function TaskRepeatPopup({
   doneLabel = 'Done',
   onChange,
 }: TaskRepeatPopupProps) {
+  const weekStartsOn = useUIStore(s => s.weekStartsOn);
   // Stage the mode + end date + rule locally; commit on "Done".
   const [mode, setMode] = useState<RepeatMode>(currentMode);
   const [needsChoice, setNeedsChoice] = useState(mixed);
@@ -60,7 +63,12 @@ export function TaskRepeatPopup({
   const [showCalendar, setShowCalendar] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
 
-  useEffect(() => {
+  // Reset before painting the first frame of a new edit. Leave the old draft
+  // visible during the sheet's exit animation.
+  const source = open ? JSON.stringify([anchorYmd, mixed, currentMode, currentEndDate, currentRule]) : '';
+  const [editing, setEditing] = useState(source);
+  if (editing !== source) {
+    setEditing(source);
     if (open) {
       setMode(currentMode);
       setNeedsChoice(mixed);
@@ -69,7 +77,7 @@ export function TaskRepeatPopup({
       setShowCalendar(false);
       setShowCustom(false);
     }
-  }, [open, mixed, currentMode, currentEndDate, currentRule]);
+  }
 
   const setRepeatMode = (next: RepeatMode) => {
     setNeedsChoice(false);
@@ -107,6 +115,7 @@ export function TaskRepeatPopup({
               </p>
 
               <RepeatView
+                weekOrder={weekOrder(weekStartsOn)}
                 currentMode={mode}
                 mixed={needsChoice}
                 setRepeatMode={setRepeatMode}

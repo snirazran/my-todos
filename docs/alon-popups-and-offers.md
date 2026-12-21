@@ -57,7 +57,7 @@ Each 1PO or 2PO option needs one registered **one-time consumable** containing a
 | Calendar | Target accounts missing a calendar. Use **Connect a calendar** or a matching provider-specific action and filter. |
 | Claude | Target accounts missing Claude and use **Connect Claude**. Stagger this reminder with Calendar. |
 | Trade-Up | Use **Trade-Up available** and **Go to a page** with `/wardrobe?tab=trade`. Set spare skins to 5 only if you want five of one rarity in addition to a valid trade. |
-| Weekly Recap | Use **Weekly recap ready** alone, Plus audience, and `/insights?days=7`. For an ongoing reminder, set lifetime max and dismissal cutoff to 0. Preparing a missing summary can incur AI usage. |
+| Weekly Recap | Use **Weekly recap ready** as the only trigger, select Plus, and link to `/insights?days=7`. Set **Lifetime max** and **Give up after** to 0 for ongoing reminders. The trigger checks the last completed local week for a cached Plus summary or at least three planned tasks and one active day. The check itself does not generate AI text. The Today invitation and push have separate rules. |
 | Rating | Choose **Native rating request** and set the streak milestone. The app store controls whether a dialog appears. There is no custom rating popup. |
 | Gift | Add a Button → **Give the user something**. Choose the grants and claim frequency. Verify delivery on a test account. |
 

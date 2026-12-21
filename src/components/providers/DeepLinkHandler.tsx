@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { isQuickAddLink, requestQuickAdd } from '@/lib/widget/quickAdd';
+import { GIFT_LINK_KEY, validGiftId } from '@/lib/friends/gifts';
 
 const APP_HOSTS = ['frogress.com', 'www.frogress.com'];
 const configuredLinkHost = process.env.NEXT_PUBLIC_FIREBASE_AUTH_LINK_DOMAIN
@@ -19,6 +20,8 @@ const FRIEND_STORAGE_KEY = 'frogress_friend_code';
 
 function persistInviteParams(url: URL) {
   try {
+    const gift = new URLSearchParams(url.hash.slice(1)).get('gift');
+    if (validGiftId(gift)) localStorage.setItem(GIFT_LINK_KEY, gift);
     const ref = url.searchParams.get('ref')?.trim();
     if (ref) localStorage.setItem(REFERRAL_STORAGE_KEY, ref);
     const friend = url.searchParams.get('friend')?.trim();

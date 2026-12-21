@@ -1,203 +1,176 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Wrench } from 'lucide-react';
-import { AdminCard, AdminPage, IconTile, SectionLabel } from '@/components/admin/kit';
-import { ADMIN_NAV } from '@/components/admin/AdminShell';
-import {
-  PROMPT_KIND_EMOJI,
-  entryMeta,
-  rewardLabel,
-  slotHeadline,
-  type AdminRecipe,
-} from '@/components/admin/quests/types';
-import type { QuestPromptKind } from '@/lib/quests/types';
+import useSWR from 'swr';
+import { ArrowRight, ChevronRight, RefreshCw } from 'lucide-react';
+import { ActivityTrend, formatDay, integer } from '@/components/admin/ActivityTrend';
+import type { UsageOverview } from '@/lib/analytics/overview';
+import { cn } from '@/lib/utils';
 
-type PromptLite = {
-  promptId: string;
-  kind: QuestPromptKind;
-  question: string;
-  isActive: boolean;
-  dateKey: string | null;
-};
+type Period = UsageOverview['periods'][number];
 
-const GROUP_BLURBS: Record<string, string> = {
-  Players: 'Who is playing, how they are doing, and handing someone a reward.',
-  'Quests page': 'The daily lineup, the question your frog asks, and the monthly pass.',
-  'New players': 'What someone sees in their first days: focus areas, the starter plan and the nudge to try the web.',
-  'Habits & streaks': 'The daily streak, the weekly Leap, and what a long task streak pays.',
-  'Closet & shop': 'What players can collect, and how the shop and trade-ups work.',
-  Flies: 'How many flies a day can pay, from where, and when an ad pays instead.',
-  Growth: 'Popups, offers and invites that bring players in and back.',
-  Testing: 'Tools for your own account. Nothing here touches players.',
-};
-
-function todayKey() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
+async function fetchOverview(url: string): Promise<UsageOverview> {
+  const response = await fetch(url, { credentials: 'include', cache: 'no-store' });
+  if (!response.ok) throw new Error('Could not load usage');
+  return response.json();
 }
 
 export default function AdminOverviewPage() {
-  const [recipe, setRecipe] = useState<AdminRecipe | null>(null);
-  const [prompts, setPrompts] = useState<PromptLite[] | null>(null);
-
-  useEffect(() => {
-    fetch('/api/admin/quest-recipes', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setRecipe((data?.recipes?.[0] as AdminRecipe | undefined) ?? null))
-      .catch(() => {});
-    fetch('/api/admin/quest-prompts', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setPrompts((data?.prompts as PromptLite[] | undefined) ?? []))
-      .catch(() => {});
-  }, []);
-
-  const today = todayKey();
-  const activePrompts = (prompts ?? []).filter((prompt) => prompt.isActive);
-  const nextPinned = activePrompts
-    .filter((prompt) => prompt.dateKey && prompt.dateKey >= today)
-    .sort((a, b) => (a.dateKey ?? '').localeCompare(b.dateKey ?? ''))[0];
+  const { data, error, isValidating, mutate } = useSWR('/api/admin/overview', fetchOverview, {
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
+    focusThrottleInterval: 60_000,
+    shouldRetryOnError: false,
+  });
+  const [selected, select] = useState(0);
+  const period = data?.periods[selected];
 
   return (
-    <AdminPage
-      title={`${greeting()}, pond keeper`}
-      subtitle="Everything that shapes a player's day, grouped by where they meet it."
-      icon={<span className="text-[24px]">🐸</span>}
-    >
-      <div className="space-y-8">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <AdminCard
-            title="Today's daily quests"
-            subtitle={
-              recipe
-                ? recipe.isActive
-                  ? `${recipe.slots.length} quests, live for everyone`
-                  : 'Switched off. Players see no daily quests.'
-                : 'Loading the lineup…'
-            }
-            icon={<span className="text-[20px]">✅</span>}
-            actions={<OpenLink href="/admin/quests?tab=daily" label="Edit" />}
-            bodyClassName="pt-3"
-          >
-            <ol className="space-y-2">
-              {(recipe?.slots ?? []).map((slot, index) => (
-                <li key={slot.id} className="flex items-center gap-3 rounded-2xl bg-muted/50 px-3 py-2.5">
-                  <span className="text-[18px]">{entryMeta(slot.pool[0]?.type ?? 'count').emoji}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-black uppercase tracking-[0.08em] text-muted-foreground">
-                      Quest {index + 1}
-                      {slot.pool.length > 1 ? ` · 1 of ${slot.pool.length}` : ''}
-                    </span>
-                    <span className="block truncate text-[14px] font-black">{slotHeadline(slot)}</span>
-                  </span>
-                  <span className="shrink-0 rounded-full bg-card px-2.5 py-1 text-[11px] font-black text-muted-foreground shadow-[0_2px_0_0_hsl(var(--border))]">
-                    {[...slot.pool].sort((a, b) => b.weight - a.weight)[0]?.type === 'season_step'
-                      ? 'Tier prize'
-                      : slot.rewards[0]
-                        ? rewardLabel(slot.rewards[0])
-                        : 'No reward'}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </AdminCard>
-
-          <AdminCard
-            title="Frog asks"
-            subtitle={prompts ? `${activePrompts.length} questions in rotation` : 'Counting questions…'}
-            icon={<span className="text-[20px]">🐸</span>}
-            tone="grape"
-            actions={<OpenLink href="/admin/quests?tab=asks" label="Library" />}
-            bodyClassName="space-y-3 pt-3"
-          >
-            <div className="grid grid-cols-4 gap-2">
-              {(['journal', 'poll', 'this_or_that', 'checkin'] as QuestPromptKind[]).map((kind) => (
-                <div key={kind} className="rounded-2xl bg-muted/50 py-2 text-center">
-                  <p className="text-[18px] leading-none">{PROMPT_KIND_EMOJI[kind]}</p>
-                  <p className="mt-1 text-[16px] font-black tabular-nums">
-                    {activePrompts.filter((prompt) => prompt.kind === kind).length}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5">
-              <p className="text-[11px] font-black uppercase tracking-[0.08em] text-amber-700 dark:text-amber-400">
-                {nextPinned ? (nextPinned.dateKey === today ? 'Pinned for today' : `Next pinned · ${nextPinned.dateKey}`) : 'Nothing pinned'}
-              </p>
-              <p className="mt-0.5 text-[13px] font-black">
-                {nextPinned ? nextPinned.question : 'Pin a question to a date for holidays and events.'}
-              </p>
-            </div>
-          </AdminCard>
+    <div className="mx-auto max-w-[1220px] px-4 pb-12 pt-2 tabular-nums sm:px-7 sm:pt-7 xl:px-10 xl:pt-10">
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-x-2 sm:mb-4">
+        <h1 className="text-xl font-bold tracking-tight sm:text-3xl">Active users</h1>
+        <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground sm:gap-3 sm:text-sm">
+          {data && <time dateTime={data.generatedAt}>{formatDay(data.generatedAt)} · {data.generatedAt.slice(11, 16)} UTC</time>}
+          <button className="grid size-11 place-items-center rounded-xl text-foreground hover:bg-muted disabled:opacity-60"
+            aria-label="Refresh usage" title="Refresh usage" disabled={isValidating} onClick={() => void mutate()}>
+            <RefreshCw className={cn('size-[18px]', isValidating && 'motion-safe:animate-spin')} />
+          </button>
         </div>
-
-        <div className="space-y-3">
-          <SectionLabel>Everything in the pond</SectionLabel>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {ADMIN_NAV.filter((group) => group.title).map((group) => (
-              <AdminCard
-                key={group.title}
-                title={group.title}
-                subtitle={GROUP_BLURBS[group.title ?? ''] ?? undefined}
-                bodyClassName="pt-2"
-              >
-                <ul className="-mx-2">
-                  {group.items.map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="group flex items-center gap-3 rounded-xl px-2 py-2 text-[14px] font-bold text-foreground transition hover:bg-muted/60"
-                      >
-                        <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-muted-foreground group-hover:text-primary [&>svg]:h-[19px] [&>svg]:w-[19px]">
-                          {item.icon}
-                        </span>
-                        <span className="flex-1">{item.label}</span>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground/50 transition group-hover:translate-x-0.5 group-hover:text-primary" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </AdminCard>
+      </header>
+      {error && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-muted px-4 py-2 text-sm">
+          {data ? 'Refresh failed. Showing the last update.' : 'Could not load usage.'}
+          <button className="min-h-11 font-bold text-primary" disabled={isValidating} onClick={() => void mutate()}>Try again</button>
+        </div>
+      )}
+      {!data && !error && (
+        <div role="status" className="space-y-6 motion-safe:animate-pulse">
+          <span className="sr-only">Loading usage…</span>
+          <div className="h-32 rounded-2xl bg-muted" />
+          <div className="h-80 rounded-2xl bg-muted" />
+        </div>
+      )}
+      {data && period && (
+        <>
+          <div role="group" aria-label="Activity period" className="grid grid-cols-3 overflow-hidden rounded-2xl border border-border bg-card">
+            {data.periods.map((item, index) => (
+              <button key={item.length} type="button" aria-pressed={index === selected} onClick={() => select(index)}
+                className={cn('min-w-0 px-1 py-3 text-center transition-colors focus-visible:outline-offset-[-3px] sm:px-6 sm:py-5 sm:text-left',
+                  selected === index ? 'bg-primary/10 text-primary shadow-[inset_0_-3px_0_currentColor]' : 'hover:bg-muted/70')}>
+                <span className="block text-[13px] font-semibold sm:text-base">{item.length === 1 ? 'Today' : item.length + ' days'}</span>
+                <strong className={cn('my-1 block tracking-tight sm:text-4xl', item.active > 99999 ? 'text-lg' : 'text-2xl')}>
+                  {integer.format(item.active)}
+                </strong>
+                <Delta period={item} />
+              </button>
             ))}
           </div>
-        </div>
-
-        <Link
-          href="/admin/tools"
-          className="flex items-center gap-4 rounded-[24px] border border-dashed border-border bg-card/50 p-5 transition hover:border-primary/40 hover:bg-card"
-        >
-          <IconTile tone="stone">
-            <Wrench />
-          </IconTile>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-black">My test account</p>
-            <p className="text-[13px] font-medium text-muted-foreground">
-              Add flies, toggle Plus, send a test push, or reset your own quests, Leaps and tasks.
+          <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground sm:text-[13px]">
+            Today vs. yesterday at the same time. Longer periods end yesterday and compare full days.
+          </p>
+          {!data.firstDate || data.periods.some(item => item.previous == null) ? (
+            <p className="mt-3 rounded-xl bg-muted px-3 py-2 text-[13px]">
+              {data.firstDate
+                ? 'Activity starts on ' + data.firstDate + '. Partial counts only include tracked days.'
+                : 'No account activity recorded yet. Trends will appear as people use the app.'}
             </p>
+          ) : null}
+          <div className="mt-3 grid gap-5 md:mt-8 md:grid-cols-[minmax(275px,0.85fr)_minmax(0,1.4fr)] md:gap-x-8 md:gap-y-0 xl:gap-x-10">
+            <Engagement period={period} />
+            <ActivityTrend key={period.length} data={data} initialLength={period.length === 30 ? 30 : 7} />
+            <PeriodLinks period={period} />
           </div>
-          <ArrowRight className="h-5 w-5 text-muted-foreground" />
-        </Link>
-      </div>
-    </AdminPage>
+          <footer className="mt-7 flex flex-wrap items-start justify-between gap-x-6 border-t border-border pt-3 text-sm">
+            <details className="max-w-xl">
+              <summary className="cursor-pointer py-3 font-semibold text-muted-foreground hover:text-foreground">How usage is counted</summary>
+              <div className="space-y-2 pb-3 text-[13px] leading-relaxed text-muted-foreground">
+                <p>Each account counts once per period. Anonymous visits, passive events and accounts excluded from Statistics are left out. Dates use UTC.</p>
+                <p>Returns count people active in both periods. Today’s return rate uses everyone active yesterday. Daily trends compare each day with the day before it.</p>
+                <p>One person can finish several tasks. Task totals count completion events, including a task completed again after reopening.</p>
+              </div>
+            </details>
+            <Link href="/admin/statistics" className="inline-flex min-h-11 items-center gap-2 font-bold text-primary hover:underline">
+              All statistics <ArrowRight className="size-4" />
+            </Link>
+          </footer>
+        </>
+      )}
+    </div>
   );
 }
 
-function OpenLink({ href, label }: { href: string; label: string }) {
+function Delta({ period }: { period: Period }) {
+  const { active, previous, partial } = period;
+  if (previous === null) return <span className="text-xs font-medium">{partial ? 'Partial' : 'No baseline'}</span>;
+  const delta = active - previous;
+  const change = previous ? new Intl.NumberFormat('en-US', {
+    style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1,
+  }).format(delta / previous) : delta ? '+' + integer.format(delta) : 'No change';
   return (
-    <Link
-      href={href}
-      className="inline-flex h-8 items-center gap-1 rounded-xl border border-border bg-card px-3 text-[12px] font-black shadow-[0_2px_0_0_hsl(var(--border))] transition hover:bg-muted/50"
-    >
-      {label}
-      <ArrowRight className="h-3.5 w-3.5" />
-    </Link>
+    <span className={cn('block text-xs font-semibold sm:text-sm',
+      delta < 0 ? 'text-rose-700 dark:text-rose-300' : delta > 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-muted-foreground')}>
+      {change}<span className="hidden font-medium text-muted-foreground sm:inline"> · was {integer.format(previous)}</span>
+    </span>
+  );
+}
+
+function Engagement({ period }: { period: Period }) {
+  const { length, start, end, returned, baseline, finishers, active } = period;
+  const today = length === 1;
+  const range = '&start=' + start + '&end=' + end;
+  const prior = today ? 'yesterday' : 'the prior ' + length + ' days';
+  return (
+    <section aria-live="polite">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h2 className="text-lg font-bold tracking-tight sm:text-xl">{today ? 'Today so far' : formatDay(start) + ' – ' + formatDay(end)}</h2>
+        <Link href={'/admin/statistics?view=growth' + range} className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary hover:underline">
+          Retention <ChevronRight className="size-4" />
+        </Link>
+      </div>
+      <div className="mt-1 space-y-3 sm:mt-4 sm:space-y-6">
+        <Share label={'Back from ' + prior} value={returned} total={baseline} />
+        <Share label="Completed a task" value={finishers} total={active} />
+      </div>
+    </section>
+  );
+}
+
+function PeriodLinks({ period }: { period: Period }) {
+  const { length, start, end, tasks, signups } = period;
+  const range = '&start=' + start + '&end=' + end;
+  return (
+    <section className="md:mt-5">
+      <h2 className="mb-2 font-bold md:sr-only">{length === 1 ? 'Today' : formatDay(start) + ' – ' + formatDay(end)}</h2>
+      <div className="divide-y divide-border border-y border-border">
+        {([['tasks', 'Tasks completed', tasks], ['acquisition', 'New accounts', signups]] as const).map(([view, label, value]) => (
+          <Link key={view} href={'/admin/statistics?view=' + view + range}
+            className="flex min-h-12 items-center gap-2 text-sm font-medium hover:text-primary">
+            {label}<strong className="ml-auto text-base">{integer.format(value)}</strong>
+            <ChevronRight className="size-4 text-muted-foreground" />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Share({ label, value, total }: { label: string; value: number | null; total: number | null }) {
+  const percent = total && value !== null ? Math.round(value / total * 1000) / 10 : null;
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+        <h3 className="font-semibold">{label}</h3>
+        {percent !== null && <strong className="text-lg">{percent}%</strong>}
+      </div>
+      <div className="my-2 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-full rounded-full bg-primary" style={{ width: (percent ?? 0) + '%' }} />
+      </div>
+      <p className="text-[13px] font-medium text-muted-foreground">
+        {value === null || total === null ? 'Waiting for a full prior period' : (
+          <><strong className="text-foreground">{integer.format(value)}</strong> of {integer.format(total)} active users</>
+        )}
+      </p>
+    </div>
   );
 }

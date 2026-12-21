@@ -1,10 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ChevronRight, Pencil } from 'lucide-react';
-import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { FrogSnapshot } from './FrogSnapshot';
+import { ProfileFrog } from './ProfileFrog';
 import { SwitchThumb } from './switch';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 
@@ -23,61 +22,39 @@ export function ProfileButton({
   compact?: boolean;
   active?: boolean;
 }) {
-  const { indices } = useWardrobeIndices(true);
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Edit profile"
+      aria-label={`View profile for ${displayName} & ${frogName}`}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex w-full items-center overflow-hidden bg-[#e3f6df] text-left text-[#193c27] dark:bg-[#193c32] dark:text-foreground',
+        'group flex w-full items-center bg-card text-left text-foreground transition-colors hover:bg-primary/5 active:bg-primary/10',
         'focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary',
-        compact ? 'min-h-24 rounded-2xl pl-3' : 'min-h-[108px] pl-4',
-        active && 'ring-2 ring-inset ring-primary',
+        compact ? 'gap-2 rounded-2xl p-2' : 'gap-3 py-2.5 pl-3 pr-4 narrow:gap-2 narrow:px-2.5',
+        active && 'bg-primary/10 ring-2 ring-inset ring-primary',
       )}
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 w-[72%] max-w-[300px] bg-[url('/pond/pond-scene.webp')] bg-cover bg-[center_31%] [mask-image:linear-gradient(to_right,transparent_6%,black_80%)] dark:brightness-[0.55]"
-      />
-      <span className="relative min-w-0 flex-1 py-3">
+      <ProfileFrog size={compact ? 'compact' : 'menu'} />
+      <span className="min-w-0 flex-1">
         <span className={cn(
           'flex items-baseline font-black leading-tight tracking-tight',
-          compact ? 'gap-1 text-base' : 'gap-1.5 text-[22px] narrow:text-lg',
+          compact ? 'gap-1 text-base' : 'gap-1.5 text-xl narrow:text-lg',
         )}>
           <span className="truncate">{displayName}</span>
           <span className="text-primary">&amp;</span>
           <span className="truncate">{frogName}</span>
         </span>
-        <span className="mt-2 flex items-center gap-1.5">
-          <span className={cn(
-            'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-card font-bold text-primary shadow-[0_2px_0_hsl(var(--primary)/0.25)]',
-            'transition-[transform,box-shadow] group-hover:shadow-[0_3px_0_hsl(var(--primary)/0.35)] group-active:translate-y-0.5 group-active:shadow-none motion-reduce:transition-none',
-            compact ? 'h-8 px-2 text-xs' : 'h-9 px-3 text-[13px] narrow:px-2',
-          )}>
-            <Pencil aria-hidden size={14} strokeWidth={2.5} className={compact && isPremium ? 'hidden' : undefined} />
-            Edit profile
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          <span className={cn('font-bold text-primary', compact ? 'text-xs' : 'text-[13px]')}>
+            View profile
           </span>
           {isPremium && (
             <span className="plus-club-chip rounded-lg px-1.5 py-1 text-[11px] leading-none">Plus</span>
           )}
         </span>
       </span>
-      <span
-        aria-hidden
-        className={cn(
-          'pointer-events-none relative shrink-0 select-none',
-          compact ? 'mr-1 h-[92px] w-[94px]' : 'mr-2.5 h-[108px] w-[156px] narrow:mr-1 narrow:w-32',
-        )}
-      >
-        <span className="absolute inset-x-0 -bottom-1.5 aspect-[3/2] narrow:bottom-0 md:bottom-0 bg-[url('/pond/first-lily.webp')] bg-contain bg-no-repeat">
-          <span className="absolute inset-x-1/4 top-[60%] h-[7%] rounded-full bg-[#345719]/50 blur-[2px]" />
-          <span className="absolute bottom-[36%] left-1/2 -translate-x-1/2">
-            <FrogSnapshot indices={indices} width={compact ? 80 : 96} height={compact ? 90 : 108} />
-          </span>
-        </span>
-      </span>
+      {!compact && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground group-hover:text-primary" strokeWidth={2.5} />}
     </button>
   );
 }

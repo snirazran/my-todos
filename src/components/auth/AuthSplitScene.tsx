@@ -1,19 +1,19 @@
 'use client';
 
-import { createContext, useContext, useRef, useState, useLayoutEffect, type RefCallback, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useLayoutEffect, type ReactNode } from 'react';
+import { preload } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useFrogTongue } from '@/hooks/useFrogTongue';
 import { CatchOverlay } from './CatchOverlay';
 import pond from './FirstPond.module.css';
 import { cn } from '@/lib/utils';
-import dynamic from 'next/dynamic';
+import Fly from '@/components/ui/fly';
+import { FLY_RIVE_ASSET_URL, preloadGiftFile } from '@/lib/riveLoader';
 import Frog, {
   type FrogHandle,
 } from '@/components/ui/frog';
 import { FirstPond, PondWordmark } from './FirstPond';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-
-const Fly = dynamic(() => import('@/components/ui/fly'), { ssr: false });
 
 type SceneControls = {
   frogReady: boolean;
@@ -29,32 +29,16 @@ export function useAuthPond() {
   return scene;
 }
 
-function PondFly({ flyRef }: { flyRef: RefCallback<HTMLDivElement> }) {
-  const [arrived, setArrived] = useState(false);
-  return (
-    <div
-      aria-hidden
-      data-pond-fly
-      className={`absolute left-1/2 top-[36%] z-10 -translate-x-1/2 short:top-[33%] ${arrived ? 'auth-fly-drift' : 'auth-fly-arrive'}`}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && event.animationName === 'auth-fly-arrive') setArrived(true);
-      }}
-    >
-      <div ref={flyRef}>
-        <Fly size={52} interactive={false} />
-      </div>
-    </div>
-  );
-}
-
 // The layout owns the Rive canvas and its catch animation across both routes.
 export function AuthSplitScene({ children }: { children: ReactNode }) {
+  preload(FLY_RIVE_ASSET_URL, { as: 'fetch', crossOrigin: 'anonymous' });
   const pathname = usePathname();
   const main = useRef<HTMLElement>(null);
   const frogRef = useRef<FrogHandle>(null);
   const frogBoxRef = useRef<HTMLDivElement>(null);
   const flyRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [frogReady, setFrogReady] = useState(false);
+  const [flyReady, setFlyReady] = useState(false);
   const [departing, setDeparting] = useState<string | null>(null);
   const catchState = useFrogTongue({
     frogRef, frogBoxRef, flyRefs, trackMovingTarget: true,
@@ -76,7 +60,7 @@ export function AuthSplitScene({ children }: { children: ReactNode }) {
         throw error;
       }
     };
-    if (!flyRefs.current[FLY_KEY] || catchState.grab) {
+    if (!frogReady || !flyReady || !flyRefs.current[FLY_KEY] || catchState.grab) {
       await finish();
       return;
     }
@@ -84,25 +68,45 @@ export function AuthSplitScene({ children }: { children: ReactNode }) {
   };
   const isTablet = useMediaQuery('(min-width: 768px)');
   const short = useMediaQuery('(max-width: 767px) and (max-height: 700px)');
-  const frogWidth = isTablet ? 350 : short ? 210 : 284;
+  const narrow = useMediaQuery('(max-width: 374px)');
+  const compact = useMediaQuery('(max-width: 1023px) and (max-height: 810px), (max-height: 640px)');
+  const frogWidth = short ? 198 : narrow ? 224 : compact ? 244 : isTablet ? 350 : 266;
+  const flySize = short ? 56 : compact ? 68 : isTablet ? 90 : 78;
+  const returning = pathname !== '/welcome';
+  useEffect(() => {
+    if (!returning) void preloadGiftFile();
+  }, [returning]);
+  useEffect(() => {
+    if (!returning || !frogReady || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const greeting = window.setTimeout(() => frogRef.current?.fireEmote('loveShy', { soft: true }), 500);
+    return () => window.clearTimeout(greeting);
+  }, [returning, frogReady]);
   return (
-    <main ref={main} className={cn(pond.pond, pond.welcome, pathname === '/login' && pond.login, 'fixed inset-0 isolate overflow-x-hidden overflow-y-auto')}>
-      <div className={pond.light} />
-      <div className="absolute inset-x-0 top-[calc(5svh+env(safe-area-inset-top))] z-10 flex justify-center short:top-[calc(3svh+env(safe-area-inset-top))] lg:right-1/2 lg:top-[14svh]">
+    <main ref={main} className={cn(pond.pond, pond.welcome, returning && pond.login, 'no-scrollbar fixed inset-0 isolate overflow-x-hidden overflow-y-auto')}>
+      <FirstPond scene={returning ? 'login' : 'welcome'} />
+      <div className={pond.brand}>
         <PondWordmark />
       </div>
       <div className={pond.cast}>
-        <FirstPond />
-        <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--seat)_-_var(--hero-height))] flex justify-center lg:right-1/2">
-          {departing !== pathname && !catchState.visuallyDone.has(FLY_KEY) && <PondFly flyRef={(el) => { flyRefs.current[FLY_KEY] = el; }} />}
+        {departing !== pathname && !catchState.visuallyDone.has(FLY_KEY) && (
+          <div aria-hidden data-pond-fly className={pond.flight}>
+            <div className={pond.hover}>
+              <div ref={el => { flyRefs.current[FLY_KEY] = el; }} className={pond.fly} data-ready={flyReady}>
+                <div className={pond.wings}>
+                  <Fly size={flySize} interactive={false} onFirstFrame={() => setFlyReady(true)} />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="absolute inset-x-0 top-[var(--seat)] flex -translate-y-[97%] justify-center">
           <div data-pond-frog ref={frogBoxRef} className="translate-y-[13px] short:translate-y-[8px]">
             <Frog
               ref={frogRef}
               mouthOpen={!!catchState.grab}
               mouthOffset="auto"
               indices={{ skin: 0, hat: 0, body: 0, hand_item: 0 }}
-              placeholder
-              ambientBreathing={false}
+              ambientBreathing
               pokeable={false}
               onDressed={() => setFrogReady(true)}
               width={frogWidth}
@@ -114,7 +118,7 @@ export function AuthSplitScene({ children }: { children: ReactNode }) {
       <div className="relative flex min-h-full flex-col items-center lg:pl-[50%]">
         <Scene.Provider value={{ frogReady, catchFly }}>{children}</Scene.Provider>
       </div>
-      <CatchOverlay catchState={catchState} flySize={52} />
+      <CatchOverlay catchState={catchState} flySize={flySize} mirror={returning} />
     </main>
   );
 }

@@ -148,6 +148,13 @@ function BadgeCollection({ row, rewardCatalog, isPremium, claimingTrackId, onCla
 }
 
 export function MilestonesCard({ rows, ...props }: Props) {
+  useEffect(() => {
+    if (window.location.hash !== '#achievements') return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('achievements')?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [active, setActive] = useState<string | null>(null);
   const [collected, setCollected] = useState<MilestoneRowView>();
   useEffect(() => {
@@ -164,7 +171,7 @@ export function MilestonesCard({ rows, ...props }: Props) {
   const selected = rows.find((row) => row.trackId === active);
   const count = rows.reduce((sum, row) => sum + row.claimedLevel, 0);
   return (
-    <section aria-label="Achievements" className="[container-type:inline-size]">
+    <section id="achievements" aria-label="Achievements" className="scroll-mt-20 [container-type:inline-size]">
       <QuestSectionHeader title="Achievements" right={
         <span className="inline-flex items-center gap-1.5 text-xs font-black text-muted-foreground">
           <Sparkles size={15} className="text-amber-600 dark:text-amber-300" />

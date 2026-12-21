@@ -4,6 +4,7 @@ import connectMongo from '@/lib/mongoose';
 import CampaignUserStateModel from '@/lib/models/CampaignUserState';
 import CampaignModel from '@/lib/models/Campaign';
 import { nextRound } from '@/lib/campaigns/eligibility';
+import { recapWeek } from '@/lib/campaigns/recapWeek';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 
 const EVENTS = ['impression', 'click', 'dismiss', 'convert'] as const;
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
     if (event === 'impression') {
       inc.impressions = 1;
       set.lastShownAt = now;
-      if (typeof body.week === 'string' && /^\d{4}-W\d{2}-v\d+$/.test(body.week)) set.lastWeek = body.week;
+      if (recapWeek(body.week)) set.lastWeek = body.week;
       const existing = await CampaignUserStateModel.findOne(
         { userId: decoded.uid, campaignId },
       ).lean();

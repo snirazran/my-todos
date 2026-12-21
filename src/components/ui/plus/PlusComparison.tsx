@@ -1,6 +1,7 @@
 'use client';
 
 import { useReducedMotion } from 'framer-motion';
+import { PondSticker } from '@/components/ui/friends/PondSticker';
 import Fly from '@/components/ui/fly';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { PLUS_PERKS as perks } from '@/lib/plusPaywall';
@@ -17,6 +18,7 @@ const rows: Comparison[] = [
   { label: 'Saved outfits', icon: 'closetSaved', free: `${perks.looks.free} looks`, plus: `${perks.looks.plus} looks` },
   { label: 'Wishlist', icon: 'saved', free: `${perks.wishlist.free} items`, plus: `${perks.wishlist.plus} items` },
   { label: 'Daily shop picks', icon: 'store', free: `${perks.special.free} items`, plus: `${perks.special.plus} items` },
+  { ...perks.stickers, icon: 'buddyUp' },
   { label: 'Daily refreshes', icon: 'shuffle', free: `${shop.freeRerolls} free\n+${shop.adRerolls} with ad`, plus: `${rerollsAllowed(shop, true)} free` },
   { label: 'Trade rerolls', icon: 'trade', free: 'With ads', plus: 'No ads' },
   { label: 'Task tags', icon: 'planner', free: `${perks.tags.free} tags`, plus: `${perks.tags.plus} tags` },
@@ -30,25 +32,27 @@ const extras: { icon: IconName; text: string }[] = [
   { icon: 'planner', text: 'Personal coaching based on your week' },
 ];
 
-export function PlusComparison({ frogName }: { frogName?: string }) {
+export function PlusComparison({ frogName, leaving = false }: { frogName?: string; leaving?: boolean }) {
   const reduced = useReducedMotion();
   return (
     <section className={styles.comparison}>
-      <h2>Free vs Plus</h2>
+      {!leaving && <h2>Free vs Plus</h2>}
       <div className={styles.buddy}>
         <div className={styles.art} aria-hidden>
           <Fly premium interactive={false} alwaysPlay size={118} paused={!!reduced} />
         </div>
         <div>
           <h3>Golden fly companion</h3>
-          <p>Only with Plus, a little friend flutters beside {frogName?.trim() || 'your frog'} at home and in the wardrobe.</p>
+          <p>{leaving
+            ? `When Plus ends, the golden fly will stop following ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`
+            : `Only with Plus, a little friend flutters beside ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`}</p>
         </div>
       </div>
       <table className={styles.table}>
         <caption className="sr-only">Rewards and limits for Free and Plus</caption>
         <colgroup><col /><col /><col /></colgroup>
         <thead>
-          <tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">Plus</th></tr>
+          <tr><th scope="col">{leaving ? 'What changes' : 'What you get'}</th><th scope="col">{leaving ? 'After Plus' : 'Free'}</th><th scope="col">{leaving ? 'Today' : 'Plus'}</th></tr>
         </thead>
         <tbody>
           {rows.map(({ label, icon, free, plus }) => (
@@ -62,6 +66,7 @@ export function PlusComparison({ frogName }: { frogName?: string }) {
       </table>
       <h3 className={styles.extrasTitle}>More Plus exclusives</h3>
       <ul className={styles.extras}>
+        <li><PondSticker id="royal" size={30} />Send 3 exclusive animated stickers that change daily. Friends can pin one beside their frog for 24 hours.</li>
         {extras.map(({ icon, text }) => (
           <li key={icon}><Icon name={icon} size={28} />{text}</li>
         ))}

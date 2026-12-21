@@ -15,10 +15,14 @@ import { storyEpisodeAt } from '@/lib/adventure/story';
 import { flyDay } from '@/lib/flyChallenge';
 import FlyGameRun from '@/lib/models/FlyGameRun';
 import { dailyRunId } from '@/lib/flyChallengeServer';
-import { buddyNote, companionNote, trainNote } from '@/lib/notifications/frogVoice';
+import { buddyNote, companionNote, recapNote, trainNote } from '@/lib/notifications/frogVoice';
+import { weeklyArt } from '@/lib/insights/rotation';
 import { canInterrupt, clockFor, freshTrip, HOUR, inEvening, routinePaused } from '@/lib/notifications/policy';
 import { boardingTasks, giftTasks, readyTasks } from '@/lib/notifications/goals';
 import { sendOptional } from '@/lib/notifications/optional';
+import { recapDue } from '@/lib/notifications/recap';
+import { buildReport, reportRange } from '@/lib/insights/report';
+import { normalizeWeekStart } from '@/lib/weekStart';
 
 const CRON_SECRET = process.env.CRON_SECRET;
 
@@ -29,6 +33,26 @@ async function chooseNote(user: UserDoc, config: Awaited<ReturnType<typeof loadL
   const clock = clockFor(prefs);
   const { day, timezone, now, minute } = clock;
   if (!canInterrupt(prefs, clock, user.activeFrogodoroTimer)) return;
+  const startsOn = normalizeWeekStart(user.weekStartsOn);
+  if (recapDue(prefs, clock, startsOn)) {
+    const range = reportRange(day, startsOn, 7);
+    const dates = { $gte: range.from, $lte: range.to };
+    // Only fetch potential wins. Apply the same occurrence rules as the recap.
+    const tasks = await TaskModel.find({ userId, isTutorial: { $ne: true }, $or: [
+      { completedDates: { $elemMatch: dates } }, { type: 'regular', date: dates, completed: true },
+      { frogodoroSessions: { $elemMatch: { date: dates, focusTime: { $gt: 0 } } } },
+    ] }).lean<TaskDoc[]>();
+    if (tasks.length && buildReport(tasks, [], range, timezone).summary.activeDays) {
+      const sent = await sendOptional({
+        userId, day, category: 'weeklyRecap',
+        note: recapNote(frogName, weeklyArt(userId, range.from).cover),
+        destination: { type: 'weekly_recap', path: '/insights?recap=' + range.from, day },
+        filter: { 'notificationPrefs.lastRecapDay': { $ne: day } },
+        writes: { 'notificationPrefs.lastRecapDay': day },
+      });
+      if (sent) return 'weekly_recap';
+    }
+  }
   const room = roomConceptFor(user.email);
   const status = buildAdventureStatus({
     record, charge: user.adventureCharge, flyDaily: user.wardrobe?.flyDaily,
@@ -131,7 +155,7 @@ export async function GET(req: NextRequest) {
   const users = await UserModel.find({
     'notificationPrefs.enabled': true,
     'notificationPrefs.fcmTokens.0': { $exists: true },
-  }).select('_id email notificationPrefs frogName adventure adventureBook adventureCharge wardrobe.flyDaily quests.loginStreak activeFrogodoroTimer')
+  }).select('_id email weekStartsOn notificationPrefs frogName adventure adventureBook adventureCharge wardrobe.flyDaily quests.loginStreak activeFrogodoroTimer')
     .lean<UserDoc[]>();
   const counts: Record<string, number> = {};
   let failed = 0;

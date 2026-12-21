@@ -1,0 +1,179 @@
+.shade { position: fixed; inset: 0; z-index: 10000; background: #090923df; backdrop-filter: blur(8px); }
+.frame {
+  --ink: #fff9e9;
+  --accent: #ffda66;
+  --scene: #23235b;
+  --curve: cubic-bezier(.23,1,.32,1);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 10001;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+    calc(18px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  background: var(--scene);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  outline: none;
+}
+.frame[data-step="3"] { --scene: #171938; }
+.frame button, .frame a { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; gap: 8px; font-weight: 700; font-size: 14px; }
+.frame button:focus-visible, .frame a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.progress, .top, .bottom, .week, .options, .export { display: flex; gap: 6px; align-items: center; }
+.progress span { flex: 1; height: 4px; background: color-mix(in srgb, currentColor 25%, transparent); overflow: hidden; border-radius: 5px; }
+.progress [data-on=true] { background: currentColor; }
+.progress b { display: block; height: 100%; background: currentColor; transform-origin: left; animation: advance linear both; }
+@keyframes advance { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.top span { margin-right: auto; }
+.quip { display: block; font-size: 1.14em; margin-bottom: 4px; }
+.role { display: block; order: -2; font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+.frame[data-step="1"] h2 { font-size: clamp(36px, min(13vw, 8dvh), 70px); }
+.top { justify-content: space-between; font-size: 13px; font-weight: 600; margin-block: 4px; }
+.top button { width: 44px; margin-right: -8px; border-radius: 50%; }
+.scene { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin-inline: -20px; display: flex; }
+.content { width: 100%; min-height: min-content; margin-block: auto; display: flex; flex-direction: column; padding: 10px 23px; text-align: center; overflow-wrap: anywhere; }
+.copy { display: contents; }
+.content > * { flex-shrink: 0; }
+.content h2 {
+  order: -1;
+  color: var(--accent);
+  font: 400 clamp(46px, min(16vw, 9dvh), 84px)/.98 var(--font-display), sans-serif;
+  text-wrap: balance;
+}
+.content p { margin: 14px auto; max-width: 32ch; font-size: clamp(16px, 2.2dvh, 19px); font-weight: 600; line-height: 1.45; text-wrap: pretty; }
+.stage {
+  position: relative;
+  height: min(32dvh, 295px);
+  margin: 24px -23px 32px;
+  overflow: clip;
+}
+.art, .back, .front { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.art { inset: 3% 8%; background-size: contain; }
+.week { margin-top: 22px; justify-content: center; }
+.week span { font-size: 11px; font-weight: 700; width: 13%; }
+.week b { display: grid; place-items: center; min-height: 34px; padding-block: 7px; background: #ffffff30; border-radius: 12px; margin-bottom: 3px; }
+.week span[data-on=true] b { color: var(--ink); background: #00000012; outline: 1.5px solid currentColor; }
+.frame[data-step="2"] .stage { height: min(23dvh, 200px); margin-block: 15px; }
+.content strong { display: block; font-size: 18px; margin: 16px auto; max-width: 32ch; }
+.frame[data-step="2"] .content button { align-self: center; background: var(--ink); color: var(--button-text); }
+.frame[data-step="2"] .content .ask { background: transparent; color: var(--accent); margin-top: 4px; }
+.bottom { padding-top: 12px; gap: 12px; }
+.bottom button { border-radius: 16px; height: 51px; min-width: 51px; border: 2px solid currentColor; }
+.bottom button:last-child { background: var(--ink); color: var(--button-text, #171938); flex: 1; border: none; font-size: 16px; }
+.frame[data-step="3"] h2 { font-size: clamp(25px, 4dvh, 36px); }
+.preview {
+  height: clamp(192px, calc(100dvh - 440px), 428px);
+  max-width: 100%;
+  align-self: center;
+  margin: 14px auto 7px;
+  display: grid;
+  place-items: center;
+}
+.preview a { width: 100%; height: 100%; background: center / contain no-repeat; border-radius: 13px; }
+.gallery { width: min(100%, 410px); display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 20px auto 14px; }
+@media (max-height: 650px) {
+  .gallery { margin-block: 8px; gap: 6px; max-width: 308px; }
+  .gallery ~ small, .gallery ~ .export { display: none; }
+}
+@media (max-width: 359px) {
+  .gallery { grid-template-columns: repeat(5, 1fr); max-width: 246px; }
+}
+.gallery button { aspect-ratio: 1; background: center / contain no-repeat; border-radius: 12px; padding: 4px; background-origin: content-box; }
+.gallery button[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.options, .export { justify-content: center; gap: 6px; }
+.options button { font-size: 13px; padding-inline: 10px; border-radius: 11px; }
+.options button[aria-pressed=true] { background: #424878; }
+.content small { display: block; margin: 10px auto 12px; font-size: 13px; }
+.export { gap: 18px; min-height: 44px; }
+.export button, .export a { color: var(--accent); }
+@media (max-height: 710px) {
+  .content { padding-block: 4px; }
+  .content h2 { font-size: clamp(31px, 6.7dvh, 45px); }
+  .frame[data-step="2"] .stage { height: 15dvh; margin-block: 6px; }
+  .content p, .content strong { margin-block: 9px; font-size: 15px; line-height: 1.4; }
+  .stage { margin-block: 12px; height: 25dvh; }
+  .week { margin-top: 7px; }
+  .frame[data-step="1"] .stage { height: 22dvh; margin-block: 6px; }
+  .role { margin-bottom: 4px; font-size: 14px; }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .frame[data-step="2"] .stage { height: 13dvh; margin-block: 3px; }
+  .frame[data-step="2"] .copy :is(p, strong) { margin-block: 5px; }
+}
+/* A phone always owns the viewport. Wide screens put the artwork beside
+   the reading column, with the same placement across all four chapters. */
+@media (min-width: 760px) and (orientation: landscape), (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  .frame { --gutter: clamp(20px, 3vw, 44px); }
+  .content {
+    display: grid;
+    grid-template-columns: 52% minmax(0, 1fr);
+    align-items: center;
+    padding-inline: 0 var(--gutter);
+    gap: var(--gutter);
+  }
+  .copy { display: flex; flex-direction: column; align-items: center; }
+  .content h2 { font-size: clamp(38px, min(6.4vw, 10dvh), 84px); }
+  .frame .stage, .frame[data-step="1"] .stage, .frame[data-step="2"] .stage {
+    height: min(51dvh, 36vw, 450px);
+    margin: 0;
+  }
+  .back { border-radius: 0 50% 50% 0; }
+  .front { right: 3%; }
+  .week { width: 100%; max-width: 400px; }
+  .frame[data-step="3"] h2 { font-size: clamp(31px, 4.7vw, 62px); margin-bottom: 20px; }
+  .preview { height: min(100dvh - 200px, 514px, 42vw); margin-block: 0; }
+  .gallery { width: 90%; max-width: min(445px, 100dvh - 130px); margin-block: 0; }
+  .bottom { margin-left: 52%; margin-right: calc(var(--gutter) - 20px); }
+}
+@media (min-width: 1024px) and (min-height: 620px) and (orientation: landscape) and (hover: hover) and (pointer: fine) {
+  .frame { width: min(92vw, 1140px); height: min(91dvh, 780px); border-radius: 28px; padding: 24px 28px 28px; }
+  .scene { margin-inline: -28px; }
+  .bottom { margin-right: calc(var(--gutter) - 28px); }
+  .top { margin-block: 8px; font-size: 15px; }
+  .preview { height: min(91dvh - 202px, 550px, 42vw); }
+  .gallery { max-width: 452px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .frame { padding-block: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); }
+  .top { margin-block: 0; }
+  .bottom { padding-top: 6px; }
+  .bottom button { height: 44px; }
+  .content h2, .frame[data-step="1"] h2, .frame[data-step="3"] h2 { margin-bottom: 3px; font-size: clamp(24px, 7.8dvh, 38px); }
+  .content p, .content strong { margin-block: 5px; font-size: 14px; }
+  .week { margin-top: 3px; }
+  .preview { height: min(100dvh - 140px, 41vw); }
+  .options { flex-wrap: wrap; gap: 0; }
+  .options button { padding-inline: 6px; }
+  .gallery { max-width: 308px; gap: 5px; }
+  .gallery ~ .copy .export { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene { animation: arrive 250ms var(--curve) both; }
+  .back { animation: unfold 680ms var(--curve) both; }
+  .art { animation: lift 520ms 60ms var(--curve) both; }
+  .front { animation: glint 850ms 175ms var(--curve) both; }
+  .stage[data-motif="trail"] .art, .stage[data-motif="cloud"] .art { animation-name: glide; }
+  .stage[data-motif="swell"] .back { animation: tide 3200ms ease-in-out both; }
+  .stage[data-motif="swell"] .front { animation: bubbles 2400ms var(--curve) both; }
+  .stage[data-motif="rain"] .back { animation-name: shower; }
+  .stage[data-motif="tempo"] .back { animation: beat 1180ms ease-in-out both; }
+  .stage[data-motif="orbit"] .back, .stage[data-motif="flash"] .back { animation: spin 1650ms var(--curve) both; }
+  .stage[data-motif="bloom"] .front { animation: spin 1100ms 120ms var(--curve) both; }
+  .preview a { animation: arrive 250ms var(--curve) both; }
+  .week span { animation: arrive 250ms 120ms var(--curve) both; }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+@keyframes lift { from { opacity: 0; transform: translate(-15px, 22px) rotate(-8deg) scale(.92); } }
+@keyframes unfold { from { transform: scale(.76,.45); opacity: 0; } }
+@keyframes glint { from { opacity: 0; transform: scale(.82); } 55% { transform: scale(1.04); } }
+@keyframes spin { from { opacity: 0; transform: scale(.74) rotate(-26deg); } }
+@keyframes glide { from { opacity: 0; transform: translate(-33%,14%) rotate(-8deg); } }
+@keyframes tide { 0%,100% { transform: scale(1); } 48% { transform: scale(1.16,1.05) translateX(6%); } }
+@keyframes bubbles { from { opacity: 0; transform: translateY(26%); } }
+@keyframes shower { from { opacity: 0; transform: translate(6%,-28%); } }
+@keyframes beat { 0%,42%,78% { transform: scaleY(.67); } 22%,60% { transform: scaleY(1.1); } }

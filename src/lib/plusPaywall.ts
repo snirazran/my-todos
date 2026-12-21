@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/ui/Icon';
+import { DAILY_PER_TIER } from '@/lib/friends/gifts';
 import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
@@ -41,6 +42,7 @@ export const NOT_INCLUDED = '—';
 export const PLUS_PERKS = {
   flies: { label: 'Flies from quests', free: '1×', plus: '2×' },
   gifts: { label: 'Prizes in every gift', free: '1', plus: '2' },
+  stickers: { label: 'Daily stickers', free: String(DAILY_PER_TIER), plus: String(2 * DAILY_PER_TIER) },
   special: {
     label: 'Special items a day',
     free: String(DEFAULT_SHOP_SALES.freeSlots),
@@ -80,6 +82,7 @@ const CORE: PerkId[] = ['flies', 'gifts', 'special', 'season'];
 const BENEFITS: Record<PerkId, PlusBenefit> = {
   flies: { icon: 'x2', title: 'Double flies on daily quests', body: 'Save up for outfits and furniture faster.' },
   gifts: { icon: 'closetGifts', title: 'Two prizes in every gift', body: 'Open one gift and get two surprises.' },
+  stickers: { icon: 'buddyUp', title: 'Animated stickers', body: 'Send friends a new selection of animated stickers every day.' },
   special: { icon: 'store', title: `${SHOP_TOTAL} Special picks a day`, body: `Get ${DEFAULT_SHOP_SALES.saleDiscountPercent}% off one shop pick every day.` },
   season: { icon: 'wardrobe', title: 'Extra season rewards', body: 'Unlock the Plus track as you finish tasks.' },
   sale: { icon: 'discount', title: `${DEFAULT_SHOP_SALES.saleDiscountPercent}% off a daily pick`, body: 'Spend fewer flies on today’s deal.' },
@@ -142,6 +145,13 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
     headline: 'Miss the extras?',
     accent: `Bring Plus back for ${name}.`,
   };
+  if (placement === 'friend_stickers') return {
+    ...context,
+    headline: 'Send any',
+    accent: 'sticker',
+    sub: `Plus adds ${DAILY_PER_TIER} animated stickers each day. Friends can pin one beside their frog for 24 hours.`,
+    ...perksLed('stickers'),
+  };
   if (placement === 'first_gift') return {
     ...context,
     headline: 'One gift.',
@@ -200,8 +210,9 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
   };
   if (placement === 'insights_weekly') return {
     ...context,
-    headline: 'See what',
-    accent: 'keeps you going',
+    headline: 'Your weekly',
+    accent: 'AI coach',
+    sub: 'Turn your patterns into a plan that fits even on busy days.',
     ...perksLed('coach'),
   };
   if (placement === 'membership' || placement === 'plus_ending') return context;

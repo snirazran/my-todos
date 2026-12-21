@@ -60,7 +60,7 @@
   font-weight: 750;
   z-index: 2;
 }
-.loot > svg { align-self: center; }
+.loot > svg { place-self: center; }
 .prizeLabel { display: grid; gap: 2px; justify-items: start; }
 .prizeKind {
   display: flex;
@@ -199,6 +199,7 @@
   border: 1px solid #3b97bf;
 }
 .petals { transform-origin: 64px 70px; }
+.fountain[data-bloom="true"] .bud { opacity: 0; }
 .payout {
   position: absolute;
   bottom: 103%;
@@ -417,7 +418,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .splash i { animation: skyJump 850ms ease-out both; }
-  .buddy:not([data-flying]) { animation: hoverFly 1.65s ease-in-out infinite alternate; }
+  .buddy:not([data-flying]) .flyArt { animation: hoverFly 1.65s ease-in-out infinite alternate; }
   .flight { animation: settle 1.2s ease-out both; }
   .present[data-phase="move"] { animation: scoot ease-out both; }
   .present[data-phase="bonus"] { animation: foldBox .32s .24s ease-in both; pointer-events: none; }
@@ -433,6 +434,8 @@
   .present:active { transform: scale(.91); }
   .saved, .petals { animation: sprout 500ms ease-out both; }
   .fountain .petals { animation-delay: .4s; }
+  /* Keep the bud on the pad until the opening petals cover it. */
+  .fountain[data-bloom="true"] .bud { transition: opacity .12s .54s ease-out; }
   .fountain .petals path { transform-origin: 64px 67px; animation: unfurl .56s .38s both; }
   .fountain .petals path:nth-child(n+4) { animation-delay: .48s; }
   .fountain[data-bloom="true"] .pour { animation: pour 550ms ease-in-out both; }

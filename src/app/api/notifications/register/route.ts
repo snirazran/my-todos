@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
   }, { $set: {
     'notificationPrefs.streaks': body.companion === true,
     'notificationPrefs.progressNotes': body.companion === true,
+    'notificationPrefs.weeklyRecap': body.companion === true,
     'notificationPrefs.trainStories': body.companion === true,
     'notificationPrefs.buddyUpdates': false,
   } });

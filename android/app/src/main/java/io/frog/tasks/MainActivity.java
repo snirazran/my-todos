@@ -2,6 +2,8 @@ package io.frog.tasks;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 
@@ -15,6 +17,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FrogTimerPlugin.class);
         registerPlugin(FrogWidgetPlugin.class);
+        registerPlugin(RecapCachePlugin.class);
         super.onCreate(savedInstanceState);
         createBadgelessChannels();
     }
@@ -44,6 +47,14 @@ public class MainActivity extends BridgeActivity {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm == null) {
             return;
+        }
+        if (nm.getNotificationChannel("weekly_recap") == null) {
+            NotificationChannel recap = new NotificationChannel(
+                    "weekly_recap", "Weekly recap", NotificationManager.IMPORTANCE_DEFAULT);
+            recap.setShowBadge(false);
+            recap.setSound(Uri.parse("android.resource://" + getPackageName() + "/raw/alarm_frog"),
+                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+            nm.createNotificationChannel(recap);
         }
         if (nm.getNotificationChannel("default") == null) {
             NotificationChannel ch = new NotificationChannel(

@@ -41,7 +41,7 @@ export function AdminPage({
             </p>
           ) : null}
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div> : null}
         {tabs ? <div className="w-full">{tabs}</div> : null}
       </header>
       {children}
@@ -147,13 +147,13 @@ export function AdminCard({
           {icon ? <IconTile tone={tone}>{icon}</IconTile> : null}
           <div className="min-w-0 flex-1">
             {title ? (
-              <h2 className="text-[17px] font-black leading-tight tracking-tight text-foreground">{title}</h2>
+              <h2 data-admin-target tabIndex={-1} className="text-[17px] font-black leading-tight tracking-tight text-foreground">{title}</h2>
             ) : null}
             {subtitle ? (
               <p className="mt-0.5 text-[13px] font-medium leading-snug text-muted-foreground">{subtitle}</p>
             ) : null}
           </div>
-          {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+          {actions ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div> : null}
         </div>
       ) : null}
       {children ? <div className={cn('p-5', bodyClassName)}>{children}</div> : null}
@@ -189,7 +189,7 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50',
+        'relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-y-2 after:inset-x-0 disabled:opacity-50',
         checked ? 'bg-primary shadow-[inset_0_-2px_0_0_rgba(0,0,0,0.15)]' : 'bg-muted shadow-[inset_0_2px_0_0_rgba(0,0,0,0.06)]',
       )}
     >
@@ -217,7 +217,7 @@ export function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-[14px] font-black text-foreground">{title}</p>
+        <p data-admin-target tabIndex={-1} className="text-[14px] font-black text-foreground">{title}</p>
         {description ? <p className="mt-0.5 text-[12px] font-medium leading-snug text-muted-foreground">{description}</p> : null}
       </div>
       <Toggle checked={checked} onChange={onChange} label={typeof title === 'string' ? title : undefined} />
@@ -237,8 +237,8 @@ export function Field({
   className?: string;
 }) {
   return (
-    <label className={cn('grid content-start gap-1.5', className)}>
-      <span className="text-[12px] font-black text-muted-foreground">{label}</span>
+    <label className={cn('grid min-w-0 content-start gap-1.5', className)}>
+      <span data-admin-target tabIndex={-1} className="text-[12px] font-black text-muted-foreground">{label}</span>
       {children}
       {hint ? <span className="text-[11px] font-medium leading-snug text-muted-foreground/90">{hint}</span> : null}
     </label>
@@ -246,7 +246,7 @@ export function Field({
 }
 
 export const inputClass =
-  'h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/15';
+  'h-11 min-w-0 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/15 lg:h-10';
 
 export function NumberInput({
   value,
@@ -307,9 +307,10 @@ export function Segmented<T extends string>({
           <button
             key={option.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded-xl font-black transition',
+              'min-h-11 rounded-xl font-black transition lg:min-h-0',
               size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3.5 py-1.5 text-[13px]',
               active
                 ? 'bg-card text-foreground shadow-[0_2px_0_0_hsl(var(--border))]'
@@ -376,7 +377,7 @@ export function PondButton({
       disabled={disabled || loading}
       className={cn(
         'inline-flex items-center justify-center gap-1.5 rounded-xl font-black transition active:translate-y-[2px] disabled:pointer-events-none disabled:opacity-50',
-        size === 'sm' ? 'h-8 px-3 text-[12px]' : 'h-10 px-4 text-[13px]',
+        size === 'sm' ? 'min-h-11 px-3 text-[12px] lg:min-h-8' : 'min-h-11 px-4 text-[13px] lg:min-h-10',
         variant === 'primary' &&
           'bg-primary text-primary-foreground shadow-[0_3px_0_0_#2c511a] hover:brightness-105 active:shadow-[0_1px_0_0_#2c511a]',
         variant === 'secondary' &&
@@ -445,9 +446,10 @@ export function SaveBar({
           transition={{ type: 'spring', damping: 26, stiffness: 340 }}
           className="pointer-events-none fixed inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-6 lg:pl-[var(--admin-sidebar-w,0px)]"
         >
-          <div className="pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-[20px] border border-border bg-card/95 px-4 py-2.5 shadow-[0_4px_0_0_hsl(var(--border)),0_18px_40px_-12px_rgba(0,0,0,0.25)] backdrop-blur">
-            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-amber-500" />
-            <p className="min-w-0 flex-1 truncate text-[13px] font-black text-foreground">{label}</p>
+          <div className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-2xl bg-card px-3 py-2 shadow-[0_6px_28px_rgba(0,0,0,0.20)]">
+            <p className="flex w-full items-center gap-2 px-1 text-[13px] font-bold text-foreground sm:w-auto sm:flex-1">
+              <span className="size-2.5 shrink-0 rounded-full bg-amber-500" />{label}
+            </p>
             {onDiscard ? (
               <PondButton variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
                 Discard

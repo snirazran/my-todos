@@ -8,6 +8,7 @@ import FriendRequestModel from '@/lib/models/FriendRequest';
 import UserModel from '@/lib/models/User';
 import BackgroundModel from '@/lib/models/Background';
 import { friendshipKey } from '@/lib/friends/code';
+import { activeStickerPin, type StickerPins } from '@/lib/friends/gifts';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import type { Rarity } from '@/lib/skins/catalog';
@@ -69,18 +70,19 @@ export async function GET(req: NextRequest) {
 
     const friendIds = edges.map((e) => (e.userA === userId ? e.userB : e.userA));
 
-    const [users, me, catalog] = await Promise.all([
+    const [users, me, catalog, waitingGift] = await Promise.all([
       UserModel.find({ _id: { $in: friendIds } })
         .select(
-          'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId',
+          'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId pondPin',
         )
         .lean(),
       UserModel.findById(userId)
         .select(
-          'name frogName premiumUntil quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.friendFlyDaily wardrobe.friendFlyTotals wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId',
+          'name frogName premiumUntil quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.friendFlyDaily wardrobe.friendFlyTotals wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId pondPin',
         )
         .lean(),
       getCachedCatalog(),
+      UserModel.exists({ 'pondParcels.to': userId }),
     ]);
     const byId = buildById(catalog);
 
@@ -122,6 +124,7 @@ export async function GET(req: NextRequest) {
       name?: string;
       frogName?: string;
       premiumUntil?: Date | string | null;
+      pondPin?: StickerPins;
       social?: { pinnedKeepsakeId?: string | null };
       room?: { look?: unknown };
       statistics?: { daily?: { date?: string; dailyTasksCount?: number } };
@@ -167,6 +170,7 @@ export async function GET(req: NextRequest) {
         givesYou: pondFliesFrom(tasksToday, economyConfig),
         backgroundId,
         backgroundPreview: backgroundId ? backgroundPreviewById.get(backgroundId) ?? null : null,
+        stickerPin: activeStickerPin(u.pondPin, 'friends'),
         pinnedKeepsakeId: u.social?.pinnedKeepsakeId ?? null,
         roomLook: u.room?.look ? normalizeRoomLook(u.room.look) : null,
         streak: streak.count,
@@ -224,6 +228,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       friends,
+      giftWaiting: !!waitingGift,
       me: me ? toSummary(me) : null,
       claimable,
       gate,

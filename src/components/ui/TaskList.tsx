@@ -40,6 +40,8 @@ import {
   AnimatePresence,
   motion,
   PanInfo,
+  useIsPresent,
+  usePresence,
   useMotionValue,
   useTransform,
   animate,
@@ -356,6 +358,7 @@ function SectionDragPreview({ name }: { name: string }) {
 }
 
 interface SortableTaskItemProps {
+  completionHeight?: number;
   lastOpenGoal?: boolean;
   dropGapOff?: boolean;
   task: Task;
@@ -414,6 +417,8 @@ type SlotPreviewProps = {
 };
 
 const SORT_TRANSITION_CSS = `transform ${SORT_TRANSITION.duration}ms ${SORT_TRANSITION.easing}`;
+const COMPLETION_GRACE_MS = 3000;
+const COMPLETION_SLIDE = { duration: 280, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' };
 const COMPLETED_COLLAPSE_MS = 300;
 const COMPLETED_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
@@ -436,6 +441,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
     {
       task,
       isDone,
+      completionHeight,
       lastOpenGoal,
       isMenuOpen,
       isExitingLater,
@@ -928,7 +934,6 @@ const TaskRowBody = React.memo(function TaskRowBody(
         className={`relative w-full ${isDragging ? `${HOME_CARD_RADIUS} bg-muted/60` : isDone ? TASK_CARD_SURFACE : OPEN_GOAL_SURFACE} ${lastOpenGoal && !isDragging ? 'ring-2 ring-primary/55' : ''} ${hintRowGlow ? 'hint-row-glow' : ''}`}
         initial={skipMountFade ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={isExitingLater ? { opacity: 1 } : { opacity: 0 }}
         transition={{ opacity: { duration: 0.2, ease: 'easeOut' } }}
       >
         <motion.div
@@ -1039,6 +1044,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
             }
             style={{
               x: x,
+              minHeight: completionHeight,
               cursor: 'pointer',
               willChange: isExitingLater ? 'transform' : 'auto',
             }}
@@ -1321,6 +1327,35 @@ const SortableTaskItem = React.forwardRef<
     animateLayoutChanges: selectMode ? () => false : animateLayoutChanges,
     transition: SORT_TRANSITION,
   });
+  // Keep the node attached through popLayout's insertion effect. An inline
+  // ref is cleared during the exit commit, leaving the row in normal flow.
+  const setRowRef = useCallback((node: HTMLDivElement | null) => {
+    rowRef.current = node;
+    setNodeRef(node);
+    if (typeof ref === 'function') ref(node);
+    else if (ref) ref.current = node;
+  }, [ref, setNodeRef]);
+  const [present, safeToRemove] = usePresence();
+  useEffect(() => {
+    if (present || !safeToRemove) return;
+    const row = rowRef.current;
+    if (isExitingLater || !row?.animate || prefersReducedMotion()) {
+      safeToRemove();
+      return;
+    }
+    // Keep the final frame until React actually removes the row, including
+    // when AnimatePresence is waiting for a second simultaneous exit.
+    const fade = row.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: isDone ? 130 : 200, easing: 'ease-out', fill: 'forwards',
+    });
+    fade.onfinish = safeToRemove;
+    return () => {
+      fade.onfinish = null;
+      fade.cancel();
+    };
+    // Presence recreates its callback on parent renders. Keep this exit running.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [present, isDone, isExitingLater]);
   const rawGap = useTodayDropGap(task.id);
   const dropGap = dropGapOff ? 0 : rawGap;
   const draggingFromDay = useDraggingFromDay() && !dropGapOff;
@@ -1348,12 +1383,7 @@ const SortableTaskItem = React.forwardRef<
       data-row
       data-lifted={lifted || undefined}
       data-task-id={task.id}
-      ref={(node: HTMLDivElement | null) => {
-        rowRef.current = node;
-        setNodeRef(node);
-        if (typeof ref === 'function') ref(node);
-        else if (ref) ref.current = node;
-      }}
+      ref={setRowRef}
       style={{
         transform: selectMode ? undefined : previewTransform(transform, previewShift),
         transition: liftActive
@@ -1370,8 +1400,8 @@ const SortableTaskItem = React.forwardRef<
         display: 'grid',
         gridTemplateRows: lifted ? '0fr' : '1fr',
         paddingBottom: lifted ? 0 : undefined,
-        opacity: lifted ? 0 : undefined,
-        pointerEvents: lifted ? 'none' : undefined,
+        opacity: lifted || (!present && prefersReducedMotion()) ? 0 : undefined,
+        pointerEvents: lifted || !present ? 'none' : undefined,
         zIndex: swipeOpen ? 20 : isMenuOpen ? 50 : isExitingLater ? 0 : 1,
       }}
       {...(!selectMode && attributes)}
@@ -1508,6 +1538,7 @@ function SortableSectionHeader({
   };
 
   const remaining = count - doneCount;
+  const present = useIsPresent();
   const selecting = useSelectModeActive();
   const gap = useTodayDropGap(sectionSortableId(section.id));
   const draggingGroup = useDayDragValue((s) => !!s.session?.onReorderToday);
@@ -1516,6 +1547,7 @@ function SortableSectionHeader({
     <div
       ref={setNodeRef}
       style={{
+        display: present ? undefined : 'none',
         transform: selecting ? undefined : previewTransform(transform, previewShift),
         marginTop: gap > 0 ? gap : undefined,
         marginBottom: gap < 0 ? -gap : undefined,
@@ -1636,7 +1668,7 @@ function CompletedTodayBar({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-foreground/5 active:bg-foreground/5"
+      className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-foreground/5 active:bg-foreground/5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150 motion-safe:[animation-delay:140ms] motion-safe:[animation-fill-mode:backwards]"
     >
       <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
         <Check className="size-3.5" strokeWidth={3.5} />
@@ -1945,9 +1977,9 @@ export default function TaskList({
     taskId: string | null;
   }>({ open: false, taskId: null });
 
-  const [delayedCompleted, setDelayedCompleted] = useState<Set<string>>(
-    new Set(),
-  );
+  const [delayedCompleted, setDelayedCompleted] = useState<
+    Map<string, { deadline: number; height?: number }>
+  >(() => new Map());
   const { showNotification } = useNotification();
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
@@ -1978,11 +2010,7 @@ export default function TaskList({
       <TaskDoneToast moment={moment} frogEnabled={!isGuest} />,
       () => {
         hapticTick();
-        setDelayedCompleted((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        });
+        // Keep the row in place while undo waits for the frog to finish.
         return toggleRef.current(id, false);
       },
       {
@@ -2040,6 +2068,7 @@ export default function TaskList({
     snap: FlipSnapshot;
     reveal: string[];
     exclude?: string;
+    settling?: Set<string>;
   } | null>(null);
   const flipReleaseRef = React.useRef<number | null>(null);
   const [dropSectionId, setDropSectionId] = useState<string | null | undefined>(
@@ -2050,11 +2079,11 @@ export default function TaskList({
     hole: number;
     slot: number;
   } | null>(null);
-  const flipNext = (reveal: string[] = [], exclude?: string) => {
+  const flipNext = (reveal: string[] = [], options?: { exclude?: string; settling?: Set<string> }) => {
     pendingFlipRef.current = {
       snap: captureListFlip(listRootRef.current),
       reveal,
-      exclude,
+      ...options,
     };
     reveal.forEach((id) => revealingRowIds.add(id));
     flipOwnsLayout = true;
@@ -2326,21 +2355,40 @@ export default function TaskList({
 
     hapticTick();
 
-    if (isCompleting) {
-      if (!skipDelay) {
-        setDelayedCompleted((prev) => new Set(prev).add(task.id));
-        setTimeout(() => {
-          setDelayedCompleted((prev) => {
-            const next = new Set(prev);
-            next.delete(task.id);
-            return next;
-          });
-        }, 3000);
-      }
+    if (isCompleting && !skipDelay) {
+      // Streaks and other metadata can disappear on check. Reserve the
+      // original card height until the gap closes in a single movement.
+      const height = listRootRef.current?.querySelector<HTMLElement>(
+        `[data-row][data-task-id="${CSS.escape(task.id)}"] [data-task-card]`,
+      )?.getBoundingClientRect().height;
+      const deadline = Date.now() + COMPLETION_GRACE_MS;
+      setDelayedCompleted((prev) => new Map(prev).set(task.id, { deadline, height }));
     }
 
     toggle(task.id, forceState, isCompleting ? () => showCompletion(task) : undefined);
   };
+
+  // One deadline per task. Rechecking after undo replaces the old deadline,
+  // and a catch or a drag can finish before the list moves underneath it.
+  const settleCompletions = React.useEffectEvent(() => {
+    const now = Date.now();
+    const remaining = new Map(delayedCompleted);
+    const settling = new Set<string>();
+    delayedCompleted.forEach(({ deadline }, id) => {
+      if (deadline > now) return;
+      remaining.delete(id);
+      if (tasks.some((t) => t.id === id && t.completed)) settling.add(id);
+    });
+    if (settling.size) flipNext([], { settling });
+    setDelayedCompleted(remaining);
+  });
+  const dragInProgress = useDayDragValue((s) => !!s.session);
+  useEffect(() => {
+    if (!delayedCompleted.size || isFrozen || isAnyDragging || dragInProgress) return;
+    const deadline = Math.min(...Array.from(delayedCompleted.values(), (item) => item.deadline));
+    const timer = window.setTimeout(() => settleCompletions(), Math.max(0, deadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [delayedCompleted, isFrozen, isAnyDragging, dragInProgress]);
 
   const [nowMinutes, setNowMinutes] = useState<number | null>(null);
   useEffect(() => {
@@ -2586,7 +2634,7 @@ export default function TaskList({
     .map((s) => `${s.id}:${s.collapsed ? 1 : 0}`)
     .join('|');
   const rowSignature = tasks
-    .map((t) => `${t.id}:${t.sectionId ?? ''}`)
+    .map((t) => `${t.id}:${t.sectionId ?? ''}:${Number(isTaskSettledCompleted(t))}`)
     .join('|');
   useLayoutEffect(() => {
     const pending = pendingFlipRef.current;
@@ -2597,7 +2645,20 @@ export default function TaskList({
         if (el.dataset.taskId === pending.exclude) pending.snap.delete(el);
       });
     }
-    playListFlip(pending.snap);
+    const { settling } = pending;
+    if (settling && listShowsCompleted) {
+      // When Completed is open, reveal the checked card at its destination
+      // instead of flying it across the other tasks.
+      pending.snap.forEach((_, el) => {
+        if (!el.dataset.taskId || !settling.has(el.dataset.taskId)) return;
+        pending.snap.delete(el);
+        if (!el.isConnected || prefersReducedMotion()) return;
+        el.animate([{ opacity: 0 }, { opacity: 1 }], {
+          delay: 140, duration: 160, fill: 'backwards',
+        });
+      });
+    }
+    playListFlip(pending.snap, settling ? COMPLETION_SLIDE : undefined, settling);
     if (pending.reveal.length) {
       const root = listRootRef.current;
       const revealed = pending.reveal
@@ -2613,7 +2674,7 @@ export default function TaskList({
       window.clearTimeout(flipReleaseRef.current);
       flipReleaseRef.current = null;
     }
-  }, [collapseSignature, rowSignature]);
+  }, [collapseSignature, rowSignature, listShowsCompleted]);
   const hasSections = sectionsSorted.length > 0;
   const sectionTaskCounts: Record<string, number> = {};
   for (const t of tasks)
@@ -2745,6 +2806,7 @@ export default function TaskList({
       : rowIds;
   const allTasksCompleted =
     tasks.length > 0 && tasks.every((task) => task.completed);
+  const showCleared = allTasksCompleted && !filtersActive && !sortedVisibleTasks.length && !exitAction;
 
   // We no longer need a separate completedTasks array for rendering elsewhere.
   const completedCount = tasks.filter(
@@ -3025,7 +3087,7 @@ export default function TaskList({
     // Dragging a task: recompute its position AND its section from where it
     // landed — every task belongs to the header above it (none = unsectioned).
     const movedRows = arrayMove(rows, oldIndex, newIndex);
-    if (slotSectionId) flipNext([], String(active.id));
+    if (slotSectionId) flipNext([], { exclude: String(active.id) });
     persistRowOrder(movedRows);
   };
 
@@ -3120,7 +3182,8 @@ export default function TaskList({
         className="w-full px-1.5 pt-0 pb-3 overflow-visible md:px-4"
       >
         <div className="w-full" data-hint="task-list">
-        {header}
+        {/* Keep the meter above the last checked row until the recap replaces it. */}
+        {!showCleared && header}
         <div
           className={`-mx-1.5 -mb-1 -mt-0.5 space-y-0 overflow-y-visible px-1.5 pb-1 pt-0.5 md:-mx-4 md:px-4 ${exitAction ? 'overflow-x-visible' : 'overflow-x-clip'}`}
           ref={scrollContainerRef}
@@ -3147,8 +3210,8 @@ export default function TaskList({
                 }
               />
             ) : (
-            <div className={`overflow-hidden ${HOME_CARD_SURFACE}`}>
-            {allTasksCompleted && !filtersActive ? (
+            <div className={`overflow-hidden ${HOME_CARD_SURFACE} ${showCleared ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200' : ''}`}>
+            {showCleared ? (
               <DayClearedState
                 doneCount={tasks.length}
                 habitCount={tasks.filter((t) => taskKind(t) === 'weekly').length}
@@ -3289,6 +3352,7 @@ export default function TaskList({
                             !!slotPreview && task.id === dragActiveId
                           }
                           isDone={isCompleted}
+                          completionHeight={isCompleted ? delayedCompleted.get(task.id)?.height : undefined}
                           lastOpenGoal={!isCompleted && !selection?.active && tasks.length - doneTodayCount === 1}
                           isMenuOpen={isMenuOpen}
                           isExitingLater={isExitingLater}

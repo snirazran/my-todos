@@ -1159,62 +1159,10 @@ body.dragging {
   animation-name: auth-frog-hop;
   animation-duration: 900ms;
 }
-@keyframes auth-fly-arrive {
-  0% {
-    opacity: 0;
-    transform: translate3d(var(--auth-fly-from, 62vw), -30px, 0);
-  }
-  14% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(-58px, -2px, 0);
-  }
-}
-@keyframes auth-fly-drift {
-  0% {
-    transform: translate3d(-58px, -2px, 0);
-  }
-  20% {
-    transform: translate3d(26px, -16px, 0);
-  }
-  40% {
-    transform: translate3d(78px, 10px, 0);
-  }
-  60% {
-    transform: translate3d(6px, 38px, 0);
-  }
-  80% {
-    transform: translate3d(-74px, 8px, 0);
-  }
-  100% {
-    transform: translate3d(-58px, -2px, 0);
-  }
-}
-.auth-fly-arrive {
-  animation: auth-fly-arrive 900ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
-  animation-delay: calc(var(--auth-i, 0) * 70ms);
-}
-.auth-fly-drift {
-  animation: auth-fly-drift 14s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
-}
-@media (min-width: 1024px) {
-  .auth-fly-arrive {
-    --auth-fly-from: -32vw;
-  }
-}
-
-.app-idle .auth-fly-drift {
-  animation-play-state: paused !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .auth-enter,
   .auth-enter-brand,
-  .auth-enter-frog,
-  .auth-fly-arrive,
-  .auth-fly-drift {
+  .auth-enter-frog {
     animation: none;
   }
 }
@@ -4010,11 +3958,36 @@ body.dragging {
 }
 
 .launch-wordmark {
-  top: calc(100% + 2px);
-  width: calc(var(--launch-size) * 2.35);
+  bottom: 110%;
+  width: calc(var(--launch-size) * 1.45);
   transform: translateX(-50%);
-  opacity: 0;
-  animation: launch-wordmark 520ms cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
+  animation: launch-wordmark 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* The wink and fade share the existing 420ms exit. */
+@media (prefers-reduced-motion: no-preference) {
+  .launch-screen[data-leaving] {
+    transition-duration: 220ms;
+    transition-delay: 200ms;
+  }
+  .launch-screen[data-leaving] .launch-wordmark { animation: none; }
+  .launch-screen[data-leaving] [data-right-eye] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: launch-blink 230ms ease-in-out;
+  }
+  .launch-screen[data-leaving] [data-wink] {
+    animation: launch-wink 230ms ease-in-out;
+  }
+}
+
+@keyframes launch-blink {
+  0%, 100% { transform: scaleY(1); opacity: 1; }
+  26%, 66% { transform: scaleY(.12); opacity: 0; }
+}
+@keyframes launch-wink {
+  0%, 12%, 88%, 100% { opacity: 0; }
+  26%, 66% { opacity: 1; }
 }
 
 @keyframes launch-hop {
@@ -4043,7 +4016,7 @@ body.dragging {
     animation: none;
   }
   .launch-wordmark {
-    animation-duration: 1ms;
+    animation: none;
   }
   .launch-stage,
   .launch-screen[data-leaving] .launch-stage {

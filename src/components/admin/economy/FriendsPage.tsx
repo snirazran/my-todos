@@ -104,22 +104,6 @@ export function FriendsPage() {
                   </Field>
                 </FieldGrid>
               </AdminCard>
-
-              <AdminCard
-                title="Cheers"
-                subtitle="Cheering a friend pays the one cheering, once per friend each day."
-                icon={<span className="text-[20px]">👏</span>}
-                tone="berry"
-              >
-                <FieldGrid cols={2}>
-                  <Field label="Flies per cheer">
-                    <NumberInput value={pond.cheerFlies} max={50} suffix="flies" onChange={(cheerFlies) => economy.patchGroup('friendsPond', { cheerFlies })} />
-                  </Field>
-                  <Field label="Paid cheers a day" hint="More still send, they just don't pay.">
-                    <NumberInput value={pond.cheerPaidPerDay} max={50} onChange={(cheerPaidPerDay) => economy.patchGroup('friendsPond', { cheerPaidPerDay })} />
-                  </Field>
-                </FieldGrid>
-              </AdminCard>
             </div>
 
             <AdminCard

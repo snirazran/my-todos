@@ -7,6 +7,7 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { TASK_SYNC_EVENT } from '@/lib/taskSyncClient';
 
 type FriendsBadgeData = {
+  giftWaiting?: boolean;
   claimable?: number;
   gate?: { required: number; done: number; open: boolean };
 };
@@ -35,5 +36,5 @@ export function useFriendPondBadge() {
     return () => window.removeEventListener(TASK_SYNC_EVENT, onTaskSync);
   }, [gated, mutate]);
 
-  return gated ? 0 : owed;
+  return (gated ? 0 : owed) + (data?.giftWaiting ? 1 : 0);
 }

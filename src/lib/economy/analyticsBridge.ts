@@ -8,6 +8,7 @@ import { logFlyGrant, type FlySource } from './ledger';
  * stays out of the way rather than counting the same flies twice.
  */
 const ALREADY_LEDGERED = new Set([
+  'journal',
   'task',
   'task_streak_milestone',
   'buddy_task',

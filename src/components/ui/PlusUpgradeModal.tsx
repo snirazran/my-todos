@@ -7,6 +7,7 @@ import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-
 import useSWR, { mutate } from 'swr';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { Capacitor } from '@capacitor/core';
+import { PondWordmark } from './PondWordmark';
 import { Icon } from '@/components/ui/Icon';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import Fly from './fly';
@@ -59,6 +60,7 @@ import { AppleIcon } from '@/components/ui/AppleIcon';
 import { cn } from '@/lib/utils';
 import { randomUUID } from '@/lib/uuid';
 import styles from './plus/UpgradeOffer.module.css';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 type View = 'offer' | 'compare';
 type Step = 'offer' | 'checkout';
@@ -137,6 +139,8 @@ export type PlusPaywallArgs = {
   offering?: string;
   variant?: string;
   previewItem?: PaywallPreviewItem | null;
+  introEndsAt?: string | null;
+  previewSnapshot?: PlusPreviewPayload;
   focus?: PlusFocus;
 };
 
@@ -164,6 +168,7 @@ export function usePlusPaywall({
   const [linking, setLinking] = useState<'google' | 'apple' | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   useRegisterOpenSheet(open);
+  const selling = open && placement !== 'plus_preview_intro';
   const reduceMotion = useReducedMotion();
   const [pricingAttempt, setPricingAttempt] = useState(0);
   const { user } = useAuth();
@@ -195,6 +200,7 @@ export function usePlusPaywall({
     if (sessionRef.current) sessionRef.current.closeMethod = method;
   };
   const markStep = (next: string) => {
+    if (!selling) return;
     if (sessionRef.current) sessionRef.current.step = next;
     trackAnalyticsEvent('paywall_step_viewed', { ...paywallProps(), step: next });
   };
@@ -223,7 +229,7 @@ export function usePlusPaywall({
   }, [scrollNode, view, step, open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!selling) return;
     let cancelled = false;
     const request = { attempt: pricingAttempt, uid, offering };
     getPlusPricing(offering)
@@ -257,10 +263,10 @@ export function usePlusPaywall({
     return () => {
       cancelled = true;
     };
-  }, [open, pricingAttempt, uid, offering, paywallProps]);
+  }, [selling, pricingAttempt, uid, offering, paywallProps]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!selling) return;
     const session: PaywallSession = {
       id: randomUUID(),
       openedAt: Date.now(),
@@ -291,7 +297,7 @@ export function usePlusPaywall({
         prices_loaded: pricesLoadedRef.current,
       });
     };
-  }, [open, placement, variant]);
+  }, [selling, placement, variant]);
 
   const selectPlan = (next: PlanId) => {
     if (next === plan) return;
@@ -528,7 +534,9 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const open = useIsPresent();
   const { onClose, placement = 'unknown' } = props;
   const { user } = useAuth();
-  const preview = usePlusPreview();
+  const livePreview = usePlusPreview();
+  const preview = livePreview ?? props.previewSnapshot?.preview;
+  const intro = placement === 'plus_preview_intro';
   const { data: me } = useSWR<{ frogName?: string | null }>(
     user && open ? '/api/user' : null,
     bootstrapFetcher,
@@ -573,18 +581,21 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     frogName,
     offering: props.offering ?? (preview?.offer ? ONBOARDING_PLUS_OFFERING : undefined),
   });
-  const fromPreview = placement.startsWith('plus_preview');
   const settings = placement === 'settings_menu';
-  const showSeason = settings || (placement === 'season_plus_track' && !props.focus);
-  const ended = placement === 'plus_preview_ended' || (fromPreview && preview?.phase === 'offer');
+  const fromPreview = placement.startsWith('plus_preview') ||
+    (settings && (preview?.phase === 'offer' || preview?.phase === 'active'));
+  const showSeason = !fromPreview && (settings || (placement === 'season_plus_track' && !props.focus));
+  const ended = placement === 'plus_preview_ended' ||
+    (fromPreview && (preview?.phase === 'offer' || preview?.phase === 'ended'));
   const { data: previewData, isLoading: loadingPreview } = useSWR<PlusPreviewPayload>(
-    user && open && (fromPreview || showSeason)
+    user && open && !intro && (fromPreview || showSeason)
       ? previewCacheKey(user.uid, showSeason ? 'settings' : ended ? 'ended' : 'active')
       : null,
     fetchPlusPreview,
     { revalidateOnFocus: false },
   );
   const [demo, setDemo] = useState(EMPTY_DEMO);
+  const wideCheckout = useMediaQuery('(min-width: 820px) and (min-height: 620px)');
   const [entered, setEntered] = useState(false);
   const transition = { duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' } as const;
   if (!mounted) return null;
@@ -599,6 +610,14 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const freeFor = days ? `${days} ${days === 1 ? 'day' : 'days'}` : selected?.trialDuration;
   const cta = freeFor ? `Try ${freeFor} free` : 'Get Frogress Plus';
   const unavailable = pricingFailed && !pricingLoading;
+  const benefits = !unavailable && (
+    <ul className={styles.promise} aria-label="Included with either plan">
+      <li><span aria-hidden><Fly premium interactive={false} paused size={44} y={-4} /></span>Golden fly buddy</li>
+      <li><SeasonIcon />Season rewards</li>
+      <li><Icon name="closetGifts" size={29} />2 prizes per gift</li>
+      <li><Icon name="quests" size={29} />2× quest flies</li>
+    </ul>
+  );
   const terms = !selected || pricingLoading ? null : (
     <>
       {freeFor && `${freeFor} free, then `}
@@ -607,21 +626,27 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
       <span className="block">Renews automatically. Cancel anytime.</span>
     </>
   );
-  const yearlyDeal = !!pricing?.yearly?.regular && pricing.yearly.regular.amount > pricing.yearly.amount;
+  const yearly = pricing?.yearly;
+  const discount = fromPreview && yearly?.regular && yearly.regular.amount > yearly.amount
+    ? Math.round(100 * (1 - yearly.amount / yearly.regular.amount)) : 0;
+  const yearlyDeal = discount > 0 && discount < 100;
   const deadline = plan === 'yearly' && yearlyDeal && preview?.phase === 'offer' && preview.offerUntil
     ? `Welcome price until ${new Date(preview.offerUntil).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
     : null;
-  const data = fromPreview && preview?.startedAt && previewData?.preview.startedAt !== preview.startedAt
-    ? undefined : previewData;
-  const recap = fromPreview && (ended || preview?.phase === 'active') ? data : undefined;
+  const snapshot = previewData ?? props.previewSnapshot;
+  const data = fromPreview && preview?.startedAt && snapshot?.preview.startedAt !== preview.startedAt
+    ? undefined : snapshot;
+  const recap = fromPreview && !intro && data?.preview.offer && preview?.phase !== 'closed' ? data : undefined;
+  const endsAt = intro ? props.introEndsAt : preview?.endsAt ?? recap?.preview.endsAt;
+  const endDate = endsAt ? new Date(endsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  const reward = recap?.earned.outfits?.[demo.rewardIndex ?? 0];
+  const planLook = reward && reward.slot !== 'container' ? { ...look, [reward.slot]: reward.riveIndex } : look;
   const focus = props.focus;
-  const offer = focusedOffer(
+  const planSticker = focus?.kind === 'stickers' ? focus.stickers[demo.stickerIndex ?? 0] : undefined;
+  const paywallContext = focusedOffer(
     ended ? getPlusContext('plus_preview_ended', frogName) : baseContext,
-    placement, focus, props.previewItem?.name, settings ? data?.nextPrize : undefined,
+    placement, focus, props.previewItem?.name, settings && showSeason ? data?.nextPrize : undefined,
   );
-  const paywallContext = ended && recap?.earned?.flies === 0 && recap.earned.rareItems === 0
-    ? { ...offer, sub: 'You’re back on Free. Your progress is saved.' }
-    : offer;
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
@@ -663,7 +688,8 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
           >
             <Dialog.Title className="sr-only">Frogress Plus</Dialog.Title>
             <Dialog.Description className="sr-only">
-              Explore Plus with sample rewards. Review the price and trial details before subscribing.
+              {intro ? 'Your free Plus preview is active. Try the sample rewards.'
+                : 'Explore Plus with sample rewards. Review the price and trial details before subscribing.'}
             </Dialog.Description>
             <SheetEnteredContext.Provider value={entered}>
               <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
@@ -675,9 +701,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                       <ChevronLeft aria-hidden />
                     </button>
                   )}
-                  <div className={styles.brand} aria-hidden>
-                    <Icon name="frogPlus" size={38} />Frogress <span>Plus</span>
-                  </div>
+                  <PondWordmark plus className={styles.brand} />
                   <Dialog.Close asChild>
                     <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
                       aria-label="Close Plus" className={styles.close}>
@@ -685,12 +709,18 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     </button>
                   </Dialog.Close>
                 </header>
+                {wideCheckout && onPlans && view === 'offer' && (
+                  <div className={styles.planOverview}>
+                    <PlanPond look={planLook} sticker={planSticker} />
+                    {benefits}
+                  </div>
+                )}
                 <div ref={bindScroll} className={styles.scroll} tabIndex={0} role="region"
                   aria-label={view === 'compare' ? 'Free and Plus comparison' : onPlans ? 'Choose a plan' : 'Explore Frogress Plus'}>
                   {view === 'compare' ? <PlusComparison frogName={frogName} /> : onPlans ? (
                     <section className={styles.checkout}>
-                      <PlanPond look={look} />
-                      <h2>{unavailable ? 'Plans unavailable' : 'Choose your plan'}</h2>
+                      {!wideCheckout && <PlanPond look={planLook} sticker={planSticker} />}
+                      <h2>{unavailable ? 'Plans unavailable' : fromPreview ? ended ? 'Bring Plus back' : 'Keep Plus going' : 'Choose your plan'}</h2>
                       {unavailable ? (
                         <div className="text-center">
                           <p role="status" className="mb-5 text-sm font-semibold">We couldn’t load your store’s prices.</p>
@@ -700,14 +730,9 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                         </div>
                       ) : (
                         <>
-                          <ul className={styles.promise} aria-label="Included with either plan">
-                            <li><span aria-hidden><Fly premium interactive={false} paused size={44} y={-4} /></span>Golden fly buddy</li>
-                            <li><SeasonIcon />Season rewards</li>
-                            <li><Icon name="closetGifts" size={29} />2 prizes per gift</li>
-                            <li><Icon name="quests" size={29} />2× quest flies</li>
-                          </ul>
+                          {!wideCheckout && benefits}
                           {deadline && <p className="mb-2 text-center text-[13px] font-bold text-primary">{deadline}</p>}
-                          <OfferPlans plan={plan} onSelect={selectPlan} pricing={pricing} busy={purchasing || pricingLoading} />
+                          <OfferPlans discount={yearlyDeal ? discount : 0} plan={plan} onSelect={selectPlan} pricing={pricing} busy={purchasing || pricingLoading} />
                           {selected && !pricingLoading && (
                             <div aria-live="polite" className={styles.billing}>
                               <div>
@@ -730,14 +755,22 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
                       demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={showSeason ? data?.nextPrize : undefined}
                       loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
-                      recap={recap} fromPreview={fromPreview} ended={ended} placement={placement} />
+                      recap={recap} fromPreview={fromPreview} ended={ended} placement={placement}
+                      endDate={endDate} loadingRecap={!intro && loadingPreview && !recap} />
                   )}
                 </div>
                 <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined}>
-                  {view === 'compare' || !onPlans ? (
+                  {intro ? (
+                    <>
+                      <PlusGoldButton onClick={onClose} className={styles.action}>Let’s go</PlusGoldButton>
+                      <p className={styles.terms}>Free{endDate && ` until ${endDate}`}. No card, nothing to cancel.</p>
+                    </>
+                  ) : view === 'compare' || !onPlans ? (
                     <>
                       <PlusGoldButton onClick={showPlans} className={styles.action}>
-                        {onPlans ? 'Back to plans' : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
+                        {onPlans ? 'Back to plans'
+                          : yearlyDeal ? `See plans · ${discount}% off yearly`
+                          : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
                       </PlusGoldButton>
                       {view !== 'compare' && (
                         <button type="button" className={styles.compare} onClick={() => changeView('compare')}>
@@ -810,7 +843,7 @@ function annualSavings({ yearly, monthly }: NonNullable<PlanSwitchProps['pricing
     ? Math.round((1 - yearly.amount / (monthly.amount * 12)) * 100) : 0;
 }
 
-function OfferPlans({ plan, onSelect, pricing, busy }: Omit<PlanSwitchProps, 'pricingFailed' | 'onRetry'>) {
+function OfferPlans({ plan, onSelect, pricing, busy, discount }: Omit<PlanSwitchProps, 'pricingFailed' | 'onRetry'> & { discount: number }) {
   const savings = annualSavings(pricing ?? {});
   return (
     <fieldset disabled={busy} className="min-w-0">
@@ -834,9 +867,9 @@ function OfferPlans({ plan, onSelect, pricing, busy }: Omit<PlanSwitchProps, 'pr
               </span>
               <span className={styles.frequency}>
                 {yearly ? 'Yearly' : 'Monthly'}
-                {yearly && savings >= 5 && savings < 100 && (
+                {yearly && (discount > 0 || (savings >= 5 && savings < 100)) && (
                   <span className={styles.saving}>
-                    Save {savings}%<span className="sr-only"> compared with 12 monthly payments</span>
+                    {discount > 0 ? `${discount}% off` : <>Save {savings}%<span className="sr-only"> compared with 12 monthly payments</span></>}
                   </span>
                 )}
               </span>

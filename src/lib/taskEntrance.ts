@@ -420,11 +420,15 @@ export function captureListFlip(root: HTMLElement | null): FlipSnapshot {
 export function playListFlip(
   snap: FlipSnapshot,
   curve: Curve = SMOOTH_SPRING,
+  exitingTasks?: ReadonlySet<string>,
 ) {
   if (snap.size === 0 || prefersReducedMotion()) return;
   const moves: [HTMLElement, number][] = [];
   snap.forEach((before, el) => {
-    if (!el.isConnected || !isInFlow(el)) return;
+    if (!el.isConnected) return;
+    // At the bottom of the page a shorter list can clamp scrollTop. Include
+    // the popped cards in that correction so they fade where they were tapped.
+    if (!exitingTasks?.has(el.dataset.taskId ?? '') && !isInFlow(el)) return;
     const delta = before - el.getBoundingClientRect().top;
     if (Math.abs(delta) >= 0.5) moves.push([el, delta]);
   });

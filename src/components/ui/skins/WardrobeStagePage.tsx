@@ -6,6 +6,7 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { WardrobePageContent, type WardrobeSection } from '@/components/ui/skins/WardrobePanel';
 import { useInventory } from '@/hooks/useInventory';
+import { GiftModeProvider } from '@/components/ui/friends/GiftMode';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { DEFAULT_BACKGROUND_IMAGES, useBackgrounds } from '@/hooks/useBackgrounds';
 import { useWardrobeTryOn, WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
@@ -289,6 +290,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
     <main className="relative min-h-[100dvh] md:min-h-[calc(100vh-4rem)] flex flex-col overflow-x-clip">
       <div className="relative z-10 flex flex-1 flex-col w-full min-h-[100dvh] md:min-h-[calc(100vh-4rem)] mx-auto px-4 md:px-6 max-w-3xl">
         <section data-fly-sheet className="relative z-10 flex flex-col flex-1 px-4 -mx-4 md:-mx-6 md:px-6">
+          <GiftModeProvider to={section === 'shop' ? searchParams.get('giftTo') : null}>
           <WardrobePageContent
             section={section}
             defaultTab={defaultTab}
@@ -309,6 +311,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
             onSelect={setFurnitureTarget}
             onClose={() => setFurnitureTarget(null)}
           />
+          </GiftModeProvider>
         </section>
       </div>
     </main>

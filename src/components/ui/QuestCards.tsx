@@ -1307,7 +1307,8 @@ export function QuestObjectiveRow({
     !isPrompt && onGo !== null && !done && !claimable && !dimmed && (onGo || !isSeason)
       ? onGo ?? (() => startHintGuide(guideIdForBlock(block), guideContextForBlock(block)))
       : null;
-  const rowAction = isPrompt ? (!done && !dimmed ? onAnswer ?? null : null) : goAction;
+  const savedCheckin = done && block.promptKind === 'checkin' && !!block.promptAnswered;
+  const rowAction = isPrompt ? ((!done || savedCheckin) && !dimmed ? onAnswer ?? null : null) : goAction;
   const Body = rowAction ? 'button' : 'div';
   const optionEmojis =
     isPrompt && !done && block.promptOptions?.length && block.promptOptions.every((option) => option.emoji)
@@ -1371,14 +1372,14 @@ export function QuestObjectiveRow({
         >
           {claiming ? 'Claiming…' : 'Claim'}
         </button>
-      ) : isPrompt && !dimmed && onAnswer && (!done || communityPrompt) ? (
+      ) : isPrompt && !dimmed && onAnswer && (!done || communityPrompt || savedCheckin) ? (
         <button
           type="button"
           onClick={onAnswer}
           className={cn(DAILY_BUTTON, done ? 'bg-muted text-foreground'
             : 'border-2 border-[#afd59c] bg-[#e2f5d6] text-[#285c32] shadow-[0_3px_0_#94bd80] hover:bg-[#d6efc6] active:shadow-none')}
         >
-          {done ? 'Results' : 'Answer'}
+          {savedCheckin ? 'View' : done ? 'Results' : 'Answer'}
         </button>
       ) : goAction ? (
         <QuestGoButton onPress={goAction} label={isSeason ? 'View rewards' : 'Show me how'} />

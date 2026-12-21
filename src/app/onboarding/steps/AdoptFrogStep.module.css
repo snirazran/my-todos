@@ -1,57 +1,44 @@
-.sunrise {
+.stage {
+  --gift-floor: min(54svh, 65svh - 68px);
+  --gift-center: calc(var(--gift-floor) - var(--gift-half));
+}
+.clearing {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 78% 52% at 50% 38%, #ffed96, #fff9ce 46%, transparent 85%),
-    linear-gradient(#cfefda, #eff9dd 47%, hsl(var(--background)) 78%);
-  transition: opacity 600ms ease-out;
-}
-
-:global(.dark) .sunrise {
-  background: radial-gradient(ellipse 80% 60% at 50% 38%, #427464, #12362e 65%, hsl(var(--background)));
-}
-
-.sunrise::before,
-.sunrise::after {
-  content: '';
   pointer-events: none;
+  background: hsl(var(--background));
+  transition: opacity 360ms ease;
+}
+.clearing[data-opening="true"] { opacity: 0; }
+.grass {
   position: absolute;
   left: 50%;
-  top: 37%;
-  translate: -50% -50%;
-  width: min(92vw, 56svh);
-  aspect-ratio: 1;
-  border-radius: 50%;
+  top: var(--gift-floor);
+  width: min(98vw, calc(var(--gift-half) * 2.6));
+  /* Align y=0 of the illustration with the box's contact point. */
+  translate: -50% -84.375%;
 }
-
-.sunrise::before {
-  background: radial-gradient(closest-side, #fffef7, #fffebc99 44%, transparent);
-  animation: heartbeat 3.6s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .shadow { animation: touchdown 450ms ease-in-out both; }
+  .stars > * {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: twinkle 2.8s ease-in-out infinite alternate;
+  }
+  .stars > :nth-child(even) { animation-delay: -2s; }
 }
-
-.sunrise::after {
-  background: repeating-conic-gradient(from 0deg, #ffffffba 0deg, #fffef163 6deg, transparent 11deg, transparent 22.5deg);
-  mask-image: radial-gradient(closest-side, black 18%, transparent);
-  width: min(170vw, 115svh);
-  animation: revolve 66s linear infinite;
+@keyframes touchdown {
+  from { opacity: 0; transform: scale(.6); }
 }
-:global(.dark) .sunrise::after { opacity: .28; }
-
-.star {
-  position: absolute;
-  z-index: 2;
-  color: #ffac22;
-  filter: drop-shadow(0 0 4px #fff6b6);
-  animation: glow 3.6s ease-in-out infinite;
+@keyframes twinkle {
+  to { transform: translateY(-6px) scale(.68); opacity: .48; }
 }
-.star:nth-child(3n) { color: #fff; }
-:global(.dark) .star { color: #ffeb9e; }
-.star:nth-child(2n) { animation-duration: 4.4s; }
 
 .delivery {
   position: absolute;
-  inset: 0 0 21%;
+  inset: var(--gift-center) 0 auto;
+  height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -84,17 +71,6 @@
   transition: transform .16s ease-out;
 }
 .touch:active { transform: translateY(3px); }
-@keyframes heartbeat {
-  0%, 50%, 100% { opacity: .75; transform: scale(.95); }
-  24%, 37% { opacity: 1; transform: scale(1.09); }
-  31% { transform: scale(1); }
-}
-@keyframes revolve { to { transform: rotate(360deg); } }
-@keyframes glow {
-  0%, 100% { opacity: .24; transform: translateY(3px) scale(.74); }
-  48% { opacity: 1; transform: translateY(-6px); }
-}
-
 .customize {
   position: absolute;
   inset-inline: 0;
@@ -127,7 +103,6 @@
 }
 
 @media (max-height: 700px) {
-  .delivery { bottom: 32%; }
   .deliveryText { bottom: calc(23% + env(safe-area-inset-bottom)); }
   .confirm { padding-block: 10px calc(1rem + env(safe-area-inset-bottom)); }
 }
@@ -139,13 +114,11 @@
 }
 
 @media (max-height: 500px) {
+  .stage { --gift-floor: 60svh; }
   .deliveryText { display: none; }
   .touch { bottom: 6%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sunrise, .sunrise::before, .sunrise::after, .star, .touch {
-    animation: none;
-    transition: none;
-  }
+  .clearing, .touch { transition: none; }
 }

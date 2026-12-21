@@ -118,7 +118,7 @@ export const LEAP_LAB_SCENARIOS: LeapLabScenario[] = [
   {
     id: 'crammed',
     label: 'Gift earned in one day',
-    view: makeView({ league: 0, scheduled: 7, hops: 7, days: 1, activeDays: 1 }),
+    view: makeView({ league: 0, scheduled: 10, hops: 10, days: 1, activeDays: 1 }),
   },
   {
     id: 'bud-early',
@@ -179,10 +179,10 @@ const RESULT_BASE: Omit<LeapWeekResult, 'outcome' | 'leagueBefore' | 'leagueAfte
 export const LEAP_LAB_RESULTS: Array<{ label: string; result: LeapWeekResult }> = (
   [
     ['Advanced', 'up', 1, 2, { newBest: true }],
-    ['First week, advanced', 'up', 0, 1, { newBest: true, firstWeek: true, hops: 9, scheduled: 12, newItemIds: ['gift_box_1'], newFlies: 20 }],
+    ['First week, advanced', 'up', 0, 1, { newBest: true, firstWeek: true, hops: 10, scheduled: 12, newItemIds: ['gift_box_1'], newFlies: 20 }],
     ['First week, stayed', 'stay', 0, 0, { firstWeek: true, hops: 1, scheduled: 12, fliesGranted: 0, grantedItemIds: [] }],
     ['Stayed on top', 'top', 4, 4, { hops: 36, scheduled: 40 }],
-    ['Week earned', 'stay', 2, 2, { hops: 3, goalMet: true, leagueWeeks: 2 }],
+    ['Week earned', 'stay', 2, 2, { hops: 10, goalMet: true, leagueWeeks: 2 }],
     ['Partial week', 'stay', 3, 3, { hops: 2, leagueWeeks: 1, fliesGranted: 0, grantedItemIds: [] }],
   ] as Array<[string, LeapWeekOutcome, number, number, Partial<LeapWeekResult>]>
 ).map(([label, outcome, leagueBefore, leagueAfter, extra]) => ({

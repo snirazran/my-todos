@@ -1,3 +1,4 @@
+import type { Sticker } from '@/lib/friends/gifts';
 import type { BonusReward, LeapView } from '@/lib/leap/types';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
 import type { QuestReward } from '@/lib/quests/types';
@@ -32,6 +33,7 @@ type Season = Pick<QuestSeasonView,
 > & Partial<Pick<QuestSeasonView, 'images' | 'steps' | 'stepsPerTier'>>;
 
 export type PlusFocus =
+  | { kind: 'stickers'; stickers: Sticker[] }
   | { kind: 'season'; name: string; tier: number; reached: boolean; ready: number; prizes: Prize[]; track?: SeasonTrackPreview }
   | { kind: 'leap'; league: string; current: boolean; landed: boolean; target: number; days: number; prizes: Prize[] }
   | { kind: 'room'; name: string; look: RoomLook; spot: FurnitureSpot; night: boolean; frogIndices?: Partial<Record<WardrobeSlot, number>> };

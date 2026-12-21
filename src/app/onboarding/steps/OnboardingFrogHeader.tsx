@@ -74,7 +74,7 @@ export function OnboardingProgressDock({
   return (
     <div
       className={cn(
-        'pointer-events-none absolute inset-x-16 top-[calc(1.65rem+env(safe-area-inset-top))] mx-auto h-2 max-w-[18rem] lg:left-1/2 lg:right-0 lg:top-[2.625rem] lg:w-[28%]',
+        'pointer-events-none absolute inset-x-[5.5rem] top-[calc(1.65rem+env(safe-area-inset-top))] mx-auto h-2 max-w-[18rem] lg:left-1/2 lg:right-0 lg:top-[2.625rem] lg:w-[28%]',
         className,
       )}
       style={style}
@@ -217,7 +217,6 @@ export function OnboardingFrogStage({
             height={frogHeight}
             indices={indices}
             paused={hidden || pose?.motion === 'hidden'}
-            placeholder={indices === DEFAULT_FROG_INDICES}
             emote={emote}
           />
         </div>

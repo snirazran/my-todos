@@ -1,6 +1,11 @@
 import { TONGUE_STROKE, type useFrogTongue } from '@/hooks/useFrogTongue';
+import Fly from '@/components/ui/fly';
 
-export function CatchOverlay({ catchState, flySize = 40 }: { catchState: ReturnType<typeof useFrogTongue>; flySize?: number }) {
+export function CatchOverlay({ catchState, flySize = 40, mirror = false }: {
+  catchState: ReturnType<typeof useFrogTongue>;
+  flySize?: number;
+  mirror?: boolean;
+}) {
   const { grab, vp, worldGroupEl, tonguePathEl, fxGroupEl, tipGroupEl } = catchState;
   if (!grab) return null;
   return (
@@ -38,13 +43,15 @@ export function CatchOverlay({ catchState, flySize = 40 }: { catchState: ReturnT
         <g ref={fxGroupEl} />
         <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
           <circle r={10} fill="transparent" />
-          <image
-            href="/fly.svg"
+          <foreignObject
+            transform={mirror ? 'scale(-1 1)' : undefined}
             x={-flySize / 2}
             y={-flySize / 2}
             width={flySize}
             height={flySize}
-          />
+          >
+            <Fly size={flySize} interactive={false} alwaysPlay />
+          </foreignObject>
         </g>
       </g>
     </svg>

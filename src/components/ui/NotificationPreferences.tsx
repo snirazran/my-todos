@@ -139,6 +139,7 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
         {toggle('streaks', <SettingsIcon name="streak" />)}
         {toggle('trainStories', <TrainMarker />)}
         {toggle('progressNotes', <Icon name="closetGifts" className="size-10" />)}
+        {toggle('weeklyRecap', <Play aria-hidden className="size-6 fill-current text-primary" />)}
         {toggle('savedDeals', <Icon name="store" className="size-10" />)}
         {prefs.paused && (
           <div className="p-3">

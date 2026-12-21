@@ -27,7 +27,6 @@ import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { skipAdsPlacement } from '@/lib/plusPaywall';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { TradePouch } from './TradePouch';
-import { LeapPondArt } from '@/components/leap/LeapPondArt';
 import { useTradeConfig } from '@/hooks/useTradeConfig';
 import { Icon } from '@/components/ui/Icon';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
@@ -693,7 +692,13 @@ export function TradePanel({
       <div className="md:grid md:grid-cols-[300px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8">
         <div className="md:sticky md:top-[188px]">
           <section aria-label="Trade preview" className="relative isolate -mx-4 -mt-2 flex flex-col items-center overflow-hidden rounded-b-[28px] px-3 pb-4 pt-2 md:mx-0 md:mt-0 md:rounded-[28px]">
-            <LeapPondArt shade="marsh" className="-z-10" />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 -z-10 bg-[#14493f] bg-cover bg-center"
+              style={{
+                backgroundImage: 'linear-gradient(180deg, transparent 20%, #103c3570 38%, #0c3832eb 52%, #0d423ae6), url(/pond/pond-wide.webp)',
+              }}
+            />
             <PrizeTile
               rarity={recipe.to}
               outcome={outcome}
@@ -736,7 +741,7 @@ export function TradePanel({
                   <span
                     key={index}
                     aria-hidden
-                    className="grid aspect-square w-[60px] min-w-0 place-items-center rounded-2xl border-2 border-dashed border-white/55 bg-white/10 text-white/80"
+                    className="grid aspect-square w-[60px] min-w-0 place-items-center rounded-2xl border-2 border-dashed border-[#b9eac6]/80 bg-[#082f2b]/50 text-[#d4ffdf]"
                   >
                     <Plus className="size-5" strokeWidth={3} />
                   </span>

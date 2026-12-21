@@ -5,14 +5,8 @@ import useSWR, { mutate as globalMutate } from 'swr';
 import { Check, X, Loader2, Users } from 'lucide-react';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { FriendSuggestionsRow } from '@/components/ui/FriendSuggestionsRow';
-import { LookLikesList } from '@/components/ui/LookReactions';
-import { useLookReactions } from '@/hooks/useLookReactions';
 import { PondSectionHeader, POND_ROW } from '@/components/ui/friends/PondSocial';
 import { cn } from '@/lib/utils';
-import {
-  LOOK_WINDOW_MS,
-  type ReceivedReaction,
-} from '@/lib/friends/lookReactions';
 
 type IncomingRequest = {
   id: string;
@@ -46,16 +40,16 @@ function AlertRow({ avatar, title, detail, busy, onAccept, onDecline, acceptLabe
   acceptLabel: string;
 }) {
   return (
-    <li className={cn('flex items-center gap-3 py-2 pl-2 pr-2', POND_ROW)}>
+    <li className={cn('grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 p-2 narrow:grid-cols-[auto_1fr_auto] narrow:p-3', POND_ROW)}>
       {avatar}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold leading-tight text-foreground">{title}</p>
-        <p className="mt-0.5 truncate text-[12.5px] font-semibold text-muted-foreground">{detail}</p>
+      <div className="min-w-0 narrow:col-span-2">
+        <p className="line-clamp-2 break-words text-[15px] font-bold leading-tight text-foreground">{title}</p>
+        <p className="mt-0.5 break-words text-[12.5px] font-semibold text-muted-foreground">{detail}</p>
       </div>
-      <button type="button" onClick={onDecline} disabled={busy} aria-label={'Decline: ' + title} className={DECLINE}>
+      <button type="button" onClick={onDecline} disabled={busy} aria-label={'Decline: ' + title} className={cn(DECLINE, 'size-11')}>
         <X className="h-4 w-4" strokeWidth={3} />
       </button>
-      <button type="button" onClick={onAccept} disabled={busy} className={ACCEPT}>
+      <button type="button" onClick={onAccept} disabled={busy} className={cn(ACCEPT, 'h-11 narrow:col-span-2 narrow:justify-center')}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" strokeWidth={3.5} aria-hidden />}
         {acceptLabel}
       </button>
@@ -63,7 +57,7 @@ function AlertRow({ avatar, title, detail, busy, onAccept, onDecline, acceptLabe
   );
 }
 
-export function FriendAlertsSection({ active, entered }: { active: boolean; entered: boolean }) {
+export function FriendAlertsSection({ active }: { active: boolean }) {
   const { data, mutate } = useSWR<{ incoming: IncomingRequest[] }>(
     active ? '/api/friends/request' : null,
     fetcher,
@@ -73,28 +67,12 @@ export function FriendAlertsSection({ active, entered }: { active: boolean; ente
     incoming: BuddyInvite[];
   }>(active ? '/api/buddy/invite' : null, fetcher, { revalidateOnFocus: false });
 
-  const { reactions, unseenCount: unseenLooks, markSeen } = useLookReactions();
-  const [likesBatch, setLikesBatch] = useState<ReceivedReaction[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [justAccepted, setJustAccepted] = useState(false);
 
   useEffect(() => {
-    if (!active) {
-      setLikesBatch(null);
-      setJustAccepted(false);
-      return;
-    }
-    if (likesBatch !== null || unseenLooks === 0) return;
-    const cutoff = Date.now() - LOOK_WINDOW_MS;
-    setLikesBatch(
-      reactions.filter(
-        (r) => !r.seen && new Date(r.createdAt).getTime() >= cutoff,
-      ),
-    );
-    void markSeen();
-  }, [active, likesBatch, unseenLooks, reactions, markSeen]);
-
-  const likesCount = likesBatch?.length ?? unseenLooks;
+    if (!active) setJustAccepted(false);
+  }, [active]);
 
   const respond = async (requestId: string, action: 'accept' | 'decline') => {
     setBusyId(requestId);
@@ -143,7 +121,7 @@ export function FriendAlertsSection({ active, entered }: { active: boolean; ente
   );
   const waiting = incoming.length + buddyInvites.length;
 
-  if (!waiting && !likesCount && !justAccepted) return null;
+  if (!waiting && !justAccepted) return null;
 
   return (
     <>
@@ -157,7 +135,7 @@ export function FriendAlertsSection({ active, entered }: { active: boolean; ente
                 <AlertRow
                   key={req.id}
                   avatar={
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#447d3f] text-[17px] font-black text-white">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#447d3f] text-[17px] font-black text-white">
                       {name.charAt(0).toUpperCase()}
                     </span>
                   }
@@ -174,7 +152,7 @@ export function FriendAlertsSection({ active, entered }: { active: boolean; ente
               <AlertRow
                 key={inv.bondId}
                 avatar={
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/[0.14] text-primary">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/[0.14] text-primary">
                     <Users className="h-5 w-5" strokeWidth={2.5} aria-hidden />
                   </span>
                 }
@@ -187,12 +165,6 @@ export function FriendAlertsSection({ active, entered }: { active: boolean; ente
               />
             ))}
           </ul>
-        </section>
-      )}
-      {likesCount > 0 && (
-        <section aria-labelledby="pond-likes">
-          <PondSectionHeader id="pond-likes" title="Likes on your look" count={String(likesCount)} />
-          <LookLikesList showFrogs={entered} reactions={likesBatch ?? []} />
         </section>
       )}
       {justAccepted && (

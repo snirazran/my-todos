@@ -68,7 +68,8 @@ export const tricks = [
   },
 ] as const;
 
-export function GoldenBuddy({ trick, playId, onPlay, hat }: {
+export function GoldenBuddy({ trick, playId, onPlay, hat, welcome }: {
+  welcome?: boolean;
   trick?: typeof tricks[number]; playId: number; onPlay: () => void; hat: boolean;
 }) {
   const frozen = useReducedMotion();
@@ -98,7 +99,7 @@ export function GoldenBuddy({ trick, playId, onPlay, hat }: {
   }, [trick, playId, frozen]);
   return (
     <>
-      {!trick && <Talk line="Want to see a trick?" hat={hat} />}
+      {!welcome && !trick && <Talk line="Want to see a trick?" hat={hat} />}
       {trick && (
         <svg key={playId} className={styles.flight} viewBox="0 -48 440 303" aria-hidden
           style={{ color: trick.shadow, animationDelay: `${trick.seconds}s` }}>
@@ -106,7 +107,7 @@ export function GoldenBuddy({ trick, playId, onPlay, hat }: {
             d={trick.path} fill="none" stroke={trick.ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
-      <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} aria-label="Ask the golden fly for a trick">
+      <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} aria-label={welcome ? "Say hello to your golden buddy" : "Ask the golden fly for a trick"}>
         <span className={styles.flyArt}><BuddyFly /></span>
       </button>
     </>

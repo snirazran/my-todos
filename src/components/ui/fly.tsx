@@ -28,6 +28,8 @@ type FlyProps = {
    * stay alive while the user is AFK watching the timer). */
   ignoreIdlePause?: boolean;
   onLoad?: () => void;
+  /** Unlike onLoad (canvas attached), fires once a visible frame has been drawn. */
+  onFirstFrame?: () => void;
   interactive?: boolean;
   /** Extra backing-store resolution for flies rendered inside scale
    * transforms (pulse/pop animations) — without it the compositor stretches
@@ -51,6 +53,7 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
       alwaysPlay = false,
       ignoreIdlePause = false,
       onLoad,
+      onFirstFrame,
       interactive = true,
       oversample = 1,
       premium = false,
@@ -62,11 +65,13 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const handleRef = useRef<FlyCanvasHandle | null>(null);
     const onLoadRef = useRef(onLoad);
+    const onFirstFrameRef = useRef(onFirstFrame);
     const [visible, setVisible] = useState(false);
 
     useEffect(() => {
       onLoadRef.current = onLoad;
-    }, [onLoad]);
+      onFirstFrameRef.current = onFirstFrame;
+    }, [onLoad, onFirstFrame]);
 
     useEffect(() => {
       const canvas = canvasRef.current;
@@ -75,6 +80,7 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
         ignoreInteractionPause: alwaysPlay,
         ignoreIdlePause,
         variant: premium ? 'premium' : 'default',
+        onFirstFrame: onFirstFrameRef.current ? () => onFirstFrameRef.current?.() : undefined,
       });
       handleRef.current = handle;
       onLoadRef.current?.();

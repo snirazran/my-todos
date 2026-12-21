@@ -470,8 +470,8 @@ async function currentFlyStatus(
   };
 }
 
-function syncGamification(userId: string, timezone: string) {
-  return syncQuestState({ userId, timezone }).catch((error) => {
+function syncGamification(userId: string, timezone: string, includePuzzle = false) {
+  return syncQuestState({ userId, timezone, includePuzzle }).catch((error) => {
     console.error('Quest sync failed:', error);
   });
 }
@@ -2821,7 +2821,7 @@ export async function PUT(req: NextRequest) {
       },
     );
   }
-  void syncGamification(uid, tz);
+  void syncGamification(uid, tz, completed && isTodayCompletion);
   await notifyTaskChanged(uid, {
     eventKind: completed ? 'task-completed' : 'task-uncompleted',
     taskId,

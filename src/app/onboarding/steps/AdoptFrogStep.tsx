@@ -91,14 +91,14 @@ const GIFT_FLOOR = 360;
 const GIFT_RIM_LEFT = { x: 67.5, y: 272.5 };
 const GIFT_RIM_CORNER = { x: 161.25, y: 288.75 };
 const GIFT_RIM_RIGHT = { x: 215, y: 267.5 };
-const GIFT_PLACEHOLDER = { left: 44.8, top: 177, width: 194.7 };
 const GIFT_WIDTH_PER_FROG = 1.45;
 const FROG_SEAT = 1.085;
 const FROG_CENTER = 0.86;
 const FROG_RISE = 0.46;
 const FROG_APEX = 0.24;
 
-const ENTER_DELAY_MS = 380;
+const ENTER_DELAY_MS = 150;
+const GIFT_LOAD_LIMIT_MS = 5000;
 const DROP_MS = 900;
 const DROP_IMPACT_MS = 450;
 const OPEN_FALLBACK_MS = 2600;
@@ -113,11 +113,6 @@ const SETTLE_MS = 1300;
 const HANDOFF_MS = 300;
 const SKIN_LINE_MS = 2600;
 export const KEYBOARD_EASE = 'transform 280ms cubic-bezier(0.32, 0.72, 0, 1)';
-const STARS = Array.from({ length: 52 }, (_, i) => ({
-  x: (i * 37.8 + 5) % 100,
-  y: 4 + (i * 61.77 + 7) % 89,
-  size: i % 6 === 0 ? 14 : 2 + (i % 4),
-}));
 
 const NAME_IN: Keyframe[] = [
   { transform: 'translate3d(0, 60%, 0)', opacity: 0 },
@@ -164,7 +159,35 @@ function Sparkle({ className }: { className?: string }) {
   );
 }
 
-type FrogBox = { left: number; top: number; width: number; layoutWidth: number };
+function GiftClearing({ opening, landed }: { opening: boolean; landed: boolean }) {
+  return (
+    <div className={styles.clearing} data-opening={opening} aria-hidden>
+      <svg viewBox="-190 -270 380 320" className={styles.grass} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path fill="#c7eba0" d="M-151-14Q-142-39-68-36Q-2-53 77-36Q132-37 148-20Q196-14 171 6Q176 25 109 25Q68 44-8 35Q-92 44-113 26Q-182 24-168 6Q-198-9-151-14Z" />
+        <path stroke="#8fc867" strokeWidth="5" d="M-159 2h13m17 14h27m11 0h3m183 4h17m31-19h12M-12 29h28" />
+        <path fill="#87cc57" stroke="#224735" strokeWidth="3.5" d="M-140-8Q-142-29-171-39Q-168-13-140-8Q-125-41-110-36Q-116-14-140-8ZM127-10Q103-26 110-45Q126-42 127-10Q128-43 159-46Q154-20 127-10Z" />
+        <path stroke="#224735" strokeWidth="4" d="M-139-8q-1-23-10-42M153-5q7-10 9-17" />
+        {[-1, 1].map(side => (
+          <g key={side} transform={side < 0 ? 'translate(-149 -50)' : 'translate(162 -24) scale(.78)'}>
+            <path fill={side < 0 ? '#ffb4cb' : '#fffef2'} stroke="#48353d" strokeWidth="3"
+              d="M-6-8a7 7 0 0 1 13 0 7 7 0 0 1 5 13 7 7 0 0 1-12 8 7 7 0 0 1-11-8 7 7 0 0 1 5-13Z" />
+            <circle cy="2" r="6" fill="#ffcc49" stroke="#7f542a" strokeWidth="2" />
+          </g>
+        ))}
+        {landed && <ellipse className={styles.shadow} rx="112" ry="16" fill="#528c38" opacity=".39" />}
+        <g fill="#ffdc52" stroke="#a8631e" strokeWidth="2.5" className={styles.stars}>
+          <path d="M-120-185q3 15 14 17-11 2-14 17-3-15-14-17 11-2 14-17Z" />
+          <path d="M125-134q2 12 11 14-9 2-11 14-2-12-11-14 9-2 11-14Z" />
+          <path d="M95-229q2 10 9 11-7 2-9 11-2-9-9-11 7-1 9-11Z" />
+          <circle cx="-146" cy="-140" r="3" />
+          <circle cx="143" cy="-152" r="3" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+type FrogBox = { left: number; top: number; width: number; layoutWidth: number; availableHeight: number };
 
 const layoutOffset = (el: HTMLElement, root: HTMLElement) => {
   let left = 0;
@@ -275,12 +298,14 @@ export default function AdoptFrogStep({
         top: rect.top - appliedY.current,
         width: rect.width,
         layoutWidth: anchor.offsetWidth,
+        availableHeight: window.innerHeight,
       };
       setFrogBox((prev) =>
         prev &&
         Math.abs(prev.left - next.left) < 0.5 &&
         Math.abs(prev.top - next.top) < 0.5 &&
-        prev.width === next.width
+        prev.width === next.width &&
+        prev.availableHeight === next.availableHeight
           ? prev
           : next,
       );
@@ -301,7 +326,10 @@ export default function AdoptFrogStep({
   const geometry = useMemo(() => {
     if (!frogBox) return null;
     const fw = frogBox.width;
-    const g = (fw * GIFT_WIDTH_PER_FROG) / GIFT_ARTBOARD_W;
+    const g = Math.min(
+      (fw * GIFT_WIDTH_PER_FROG) / GIFT_ARTBOARD_W,
+      (frogBox.availableHeight * .48) / (GIFT_FLOOR - GIFT_JUMP_TOP),
+    );
     const stageWidth = Math.round(GIFT_ARTBOARD_W * g);
     const stageHeight = Math.round((GIFT_FLOOR - GIFT_JUMP_TOP) * g);
     const stageY = (artboardY: number) => stageHeight - (GIFT_FLOOR - artboardY) * g;
@@ -314,11 +342,6 @@ export default function AdoptFrogStep({
       canvasHeight: Math.round(GIFT_ARTBOARD_H * g),
       canvasTop: Math.round(stageHeight - GIFT_FLOOR * g),
       boxOrigin: `50% ${Math.round(GIFT_FLOOR * g)}px`,
-      placeholder: {
-        left: GIFT_PLACEHOLDER.left * g,
-        top: GIFT_PLACEHOLDER.top * g,
-        width: GIFT_PLACEHOLDER.width * g,
-      },
       mouthY: stageY(GIFT_RIM) - 0.02 * fw,
       frogTop: stageY(GIFT_SEAT) - FROG_SEAT * fw,
     };
@@ -372,10 +395,17 @@ export default function AdoptFrogStep({
   }, [frogBox, geometry, lift, frogMotion, clipped, cue, bump, onFrogPose]);
 
   useEffect(() => {
-    if (phase !== 'loading' || !geometry) return;
+    if (phase !== 'loading' || !geometry || !giftReady) return;
     const t = window.setTimeout(() => setPhase('arriving'), ENTER_DELAY_MS);
     return () => window.clearTimeout(t);
-  }, [phase, geometry]);
+  }, [phase, geometry, giftReady]);
+
+  // Keep the flow usable even if the animation file never arrives.
+  useEffect(() => {
+    if (phase !== 'loading' || giftReady) return;
+    const t = window.setTimeout(() => setPhase('idle'), GIFT_LOAD_LIMIT_MS);
+    return () => window.clearTimeout(t);
+  }, [phase, giftReady]);
 
   useEffect(() => {
     if (phase !== 'arriving') return;
@@ -421,7 +451,8 @@ export default function AdoptFrogStep({
     setPressed(false);
     setPhase('opening');
     hapticImpact();
-    later(OPEN_FALLBACK_MS, beginReveal);
+    if (giftReady) later(OPEN_FALLBACK_MS, beginReveal);
+    else beginReveal();
   };
 
   const pickSkin = (key: StarterSkinKey) => {
@@ -497,8 +528,9 @@ export default function AdoptFrogStep({
   return (
     <div
       ref={rootRef}
+      style={{ '--gift-half': `${(geometry?.stageHeight ?? 0) / 2}px` } as CSSProperties}
       className={cn(
-        'adopt-scene fixed inset-0 z-[29] overflow-hidden',
+        styles.stage, 'adopt-scene fixed inset-0 z-[29] overflow-hidden',
         !returning && 'lg:[--adopt-split-delay:250ms]',
       )}
     >
@@ -514,14 +546,15 @@ export default function AdoptFrogStep({
         />
       )}
 
-      {canGoBack && (phase === 'idle' || phase === 'naming') && (
+      {canGoBack && (phase === 'loading' || phase === 'idle' || phase === 'naming') && (
         <button
           type="button"
           onClick={onBack}
           aria-label="Back"
           className={cn(
             'absolute left-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-40 grid size-11 place-items-center rounded-full lg:top-6',
-            named ? 'text-foreground/80 hover:bg-primary/10 lg:left-[calc(50%_+_max(3rem,calc((50%_-_30rem)/2)))]' : 'text-foreground/80 hover:bg-primary/10',
+            'bg-card/90 text-foreground shadow-sm hover:bg-card',
+            named && 'lg:left-[calc(50%_+_max(3rem,calc((50%_-_30rem)/2)))] lg:bg-transparent lg:shadow-none lg:hover:bg-primary/10',
           )}
         >
           <ChevronLeft className="size-6" strokeWidth={2.5} />
@@ -529,20 +562,7 @@ export default function AdoptFrogStep({
       )}
 
       {!returning && !boxCleared && (
-        <div aria-hidden className={cn(styles.sunrise, burst && 'opacity-0')}>
-          {STARS.map(({ x, y, size }, i) => (
-            <span
-              key={i}
-              className={cn(styles.star, size < 10 && 'rounded-full bg-current')}
-              style={{
-                width: size, height: size, top: `${y}%`, left: `${x}%`,
-                animationDelay: `-${(i * .73) % 4}s`,
-              }}
-            >
-              {size >= 10 && <Sparkle className="size-full" />}
-            </span>
-          ))}
-        </div>
+        <GiftClearing opening={burst} landed={phase !== 'loading' && giftReady} />
       )}
 
       {!boxCleared && geometry && (
@@ -592,19 +612,6 @@ export default function AdoptFrogStep({
                     : 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                 }}
               >
-                <img
-                  src="/gift1.webp"
-                  alt=""
-                  draggable={false}
-                  className="absolute max-w-none select-none"
-                  style={{
-                    left: geometry.placeholder.left,
-                    top: geometry.placeholder.top,
-                    width: geometry.placeholder.width,
-                    opacity: giftReady ? 0 : 1,
-                    transition: 'opacity 160ms ease-out 90ms',
-                  }}
-                />
                 <GiftRive
                   className="relative"
                   width={geometry.stageWidth}
@@ -664,9 +671,9 @@ export default function AdoptFrogStep({
             style={{ '--adopt-delay': '180ms' } as CSSProperties}
           >
             <h1 className="text-balance text-[30px] font-bold leading-tight tracking-tight short:text-2xl md:text-4xl">
-              Did that box just hop?
+              {giftReady ? 'Did that box just hop?' : 'Your frog is waiting!'}
             </h1>
-            <p className="mt-2 text-[16px] font-medium text-muted-foreground short:text-sm">There’s a tiny ribbit coming from inside.</p>
+            {giftReady && <p className="mt-2 text-[16px] font-medium text-muted-foreground short:text-sm">There’s a tiny ribbit coming from inside.</p>}
           </div>
           <button
             type="button"
@@ -675,7 +682,7 @@ export default function AdoptFrogStep({
             className={cn(styles.touch, 'z-[35]', phase === 'loading' ? 'opacity-0' : canTapGift ? 'adopt-rise' : 'adopt-fade-out')}
             style={{ '--adopt-delay': '380ms' } as CSSProperties}
           >
-            Open my gift
+            {giftReady ? 'Open my gift' : 'Meet my frog'}
           </button>
         </>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { PondWordmark } from '@/components/ui/PondWordmark';
 import { useEffect, useState } from 'react';
 import { finishLaunch, isLaunchDone, onLaunchDone } from '@/lib/launchGate';
 import { holdAutoPopups, releaseAutoPopups } from '@/lib/popupGate';
@@ -52,27 +53,7 @@ export function LaunchScreen() {
           fetchPriority="high"
           className="launch-tile block h-full w-full select-none"
         />
-        <svg
-          aria-hidden
-          viewBox="0 0 220 34"
-          className="launch-wordmark absolute left-1/2 text-[#447d3f] dark:text-[#9bd17a]"
-        >
-          <path id="launch-wordmark-arc" d="M 36 22 Q 110 6 184 22" fill="none" />
-          <text
-            fill="currentColor"
-            fontSize="20"
-            fontWeight="800"
-            textAnchor="middle"
-            style={{
-              fontFamily:
-                '"Arial Rounded MT Bold", "Avenir Next Rounded", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            }}
-          >
-            <textPath href="#launch-wordmark-arc" startOffset="50%">
-              Frogress
-            </textPath>
-          </text>
-        </svg>
+        <PondWordmark curved className="launch-wordmark absolute left-1/2 text-[#447d3f] dark:text-[#9bd17a]" />
       </div>
     </div>
   );

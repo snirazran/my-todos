@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Download, RefreshCw } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Download, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import {
   METRIC_BY_KEY,
   statusForBand,
@@ -21,40 +22,11 @@ import {
 import { UsersExplorer } from '@/components/admin/statistics/UsersExplorer';
 import { SummaryView } from '@/components/admin/statistics/SummaryView';
 import { AcquisitionView } from '@/components/admin/statistics/AcquisitionView';
-import { JourneyDrawer } from '@/components/admin/statistics/JourneyDrawer';
+import { useAdminPlayers } from '@/components/admin/AdminShell';
+
+import { NAV_GROUPS } from '@/components/admin/statistics/navigation';
 
 const QUICK_RANGES = [7, 14, 30, 90, 365];
-
-const NAV_GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
-  { title: 'Start here', items: [{ id: 'summary', label: 'Summary' }] },
-  {
-    title: 'Users',
-    items: [
-      { id: 'acquisition', label: 'Acquisition' },
-      { id: 'people', label: 'People' },
-      { id: 'growth', label: 'Retention & growth' },
-      { id: 'money', label: 'Money' },
-    ],
-  },
-  {
-    title: 'Product',
-    items: [
-      { id: 'tasks', label: 'Tasks & planner' },
-      { id: 'quests', label: 'Quests & Leaps' },
-      { id: 'frog', label: 'Frog & streaks' },
-      { id: 'wardrobe', label: 'Wardrobe & shop' },
-      { id: 'social', label: 'Friends & buddies' },
-      { id: 'economy', label: 'Fly economy' },
-    ],
-  },
-  {
-    title: 'Data',
-    items: [
-      { id: 'tracking', label: 'Data health' },
-      { id: 'reference', label: 'Export & dictionary' },
-    ],
-  },
-];
 
 const VIEW_IDS = new Set(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id)));
 
@@ -84,17 +56,16 @@ function spanDays(start: string, end: string) {
 }
 
 function readUrlState() {
-  if (typeof window === 'undefined') return { view: 'summary', quick: 30, range: quickRange(30) };
+  if (typeof window === 'undefined') return { quick: 30, range: quickRange(30) };
   const params = new URLSearchParams(window.location.search);
-  const view = params.get('view') ?? 'summary';
   const start = params.get('start');
   const end = params.get('end');
   const days = Number(params.get('days') ?? 30);
   if (start && end && /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
-    return { view: VIEW_IDS.has(view) ? view : 'summary', quick: 0, range: { start, end } };
+    return { quick: 0, range: { start, end } };
   }
   const quick = QUICK_RANGES.includes(days) ? days : 30;
-  return { view: VIEW_IDS.has(view) ? view : 'summary', quick, range: quickRange(quick) };
+  return { quick, range: quickRange(quick) };
 }
 
 function levelFor(entry: StatKpi): SignalLevel {
@@ -106,7 +77,7 @@ function levelFor(entry: StatKpi): SignalLevel {
 
 export default function StatisticsPage() {
   return (
-    <StatisticsPageContent />
+    <Suspense fallback={<Skeleton />}><StatisticsPageContent /></Suspense>
   );
 }
 
@@ -115,12 +86,21 @@ function StatisticsPageContent() {
   const [quick, setQuick] = useState(initial.quick);
   const [range, setRange] = useState(initial.range);
   const [compare, setCompare] = useState(true);
-  const [view, setView] = useState(initial.view);
-  const [data, setData] = useState<StatisticsSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [journeyUser, setJourneyUser] = useState<string | null>(null);
+  const [options, setOptions] = useState(false);
+  const requested = useSearchParams()?.get('view') ?? 'summary';
+  const view = VIEW_IDS.has(requested) ? requested : 'summary';
+  const { openPlayer, exclusionsVersion } = useAdminPlayers();
+  const [refresh, setRefresh] = useState(0);
+  const reloadKey = refresh + exclusionsVersion;
+  const [result, setResult] = useState<{ request: string; data: StatisticsSnapshot | null }>();
+  const exportBase = `start=${range.start}&end=${range.end}${compare ? '&compare=1' : ''}`;
+  const days = spanDays(range.start, range.end);
+  const valid = days >= 1 && days <= 400;
+  const request = exportBase + ':' + reloadKey;
+  const loading = valid && result?.request !== request;
+  const data = result?.data;
+  const error = !valid ? 'Pick a range of 1 to 400 days, with From on or before To.'
+    : !loading && !data ? 'Statistics could not be loaded' : null;
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -134,39 +114,25 @@ function StatisticsPageContent() {
   }, [view, quick, range]);
 
   useEffect(() => {
+    if (!valid) return;
     const controller = new AbortController();
-    const days = spanDays(range.start, range.end);
-    if (days < 1 || days > 400) {
-      setLoading(false);
-      setError('Pick a range of 1 to 400 days, with From on or before To.');
-      return () => controller.abort();
-    }
-
-    setLoading(true);
-    setError(null);
-    fetch(
-      `/api/admin/statistics?start=${range.start}&end=${range.end}${compare ? '&compare=1' : ''}`,
-      { credentials: 'include', signal: controller.signal },
-    )
+    fetch('/api/admin/statistics?' + exportBase, { credentials: 'include', signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error('Statistics could not be loaded');
         return response.json() as Promise<StatisticsSnapshot>;
       })
-      .then(setData)
-      .catch((reason) => {
-        if (reason instanceof DOMException && reason.name === 'AbortError') return;
-        setError(reason instanceof Error ? reason.message : 'Statistics could not be loaded');
-      })
-      .finally(() => setLoading(false));
+      .then(data => { if (!controller.signal.aborted) setResult({ request, data }); })
+      .catch(() => { if (!controller.signal.aborted) setResult({ request, data: null }); });
 
     return () => controller.abort();
-  }, [range, compare, reloadKey]);
+  }, [valid, exportBase, request]);
 
-  const exportBase = `start=${range.start}&end=${range.end}${compare ? '&compare=1' : ''}`;
-  const reload = useCallback(() => setReloadKey((value) => value + 1), []);
+  const reload = useCallback(() => setRefresh((value) => value + 1), []);
   const open = useCallback((next: string) => {
-    setView(VIEW_IDS.has(next) ? next : 'summary');
-    window.scrollTo({ top: 0 });
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', VIEW_IDS.has(next) ? next : 'summary');
+    window.history.replaceState(null, '', url);
+    document.getElementById('main-scroll')?.scrollTo({ top: 0 });
   }, []);
 
   const levels = useMemo(() => {
@@ -189,28 +155,32 @@ function StatisticsPageContent() {
 
   return (
     <div className="min-h-screen bg-background pb-20 text-foreground">
-      <header className="z-30 border-b lg:sticky lg:top-0 border-border bg-card/95 backdrop-blur">
+      <header className="relative z-30 border-b lg:sticky lg:top-0 border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 md:px-6">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-black tracking-tight md:text-2xl">Statistics</h1>
-            <p className="truncate text-[12px] text-muted-foreground">
-              {data
+          <div className="min-w-0 flex-1 lg:basis-52">
+            <h1 className="sr-only text-xl font-black tracking-tight lg:not-sr-only lg:text-2xl">Statistics</h1>
+            <p className="text-[12px] text-muted-foreground">
+              {loading ? 'Loading…' : data && valid
                 ? `${data.meta.range.start} → ${data.meta.range.end} · ${data.meta.range.days} days · ${integer.format(data.meta.coverage.eventsInRange)} events · UTC`
-                : 'Loading…'}
+                : error ? 'Statistics unavailable' : 'Loading…'}
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border border-border bg-muted/40 p-0.5">
+          <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold lg:hidden"
+            aria-expanded={options} aria-controls="statistics-options" onClick={() => setOptions(!options)}>
+            <SlidersHorizontal className="size-4" /> Options
+          </button>
+          <div id="statistics-options" className={`${options ? 'flex' : 'hidden'} w-full min-w-0 flex-wrap items-center gap-2 lg:flex lg:w-auto`}>
+            <div className="flex w-full rounded-md border border-border bg-muted/40 p-0.5 lg:w-auto">
               {QUICK_RANGES.map((days) => (
                 <button
                   key={days}
                   type="button"
+                  aria-pressed={quick === days}
                   onClick={() => {
                     setQuick(days);
                     setRange(quickRange(days));
                   }}
-                  className={`h-7 min-w-10 rounded px-2 text-[12px] font-bold transition-colors ${
+                  className={`h-11 flex-1 min-w-10 rounded lg:h-7 px-2 text-[12px] font-bold transition-colors ${
                     quick === days ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -218,6 +188,7 @@ function StatisticsPageContent() {
                 </button>
               ))}
             </div>
+            <div className="grid w-full grid-cols-2 gap-2 lg:w-auto">
             <input
               type="date"
               value={range.start}
@@ -227,7 +198,7 @@ function StatisticsPageContent() {
                 setRange((current) => ({ ...current, start: event.target.value }));
               }}
               aria-label="Range start"
-              className="h-8 rounded-md border border-border bg-background px-2 text-[12px] font-semibold outline-none focus:border-foreground"
+              className="h-11 min-w-0 w-full rounded-md border border-border bg-background px-1 text-[12px] lg:h-8 font-semibold outline-none focus:border-foreground"
             />
             <input
               type="date"
@@ -238,12 +209,14 @@ function StatisticsPageContent() {
                 setRange((current) => ({ ...current, end: event.target.value }));
               }}
               aria-label="Range end"
-              className="h-8 rounded-md border border-border bg-background px-2 text-[12px] font-semibold outline-none focus:border-foreground"
+              className="h-11 min-w-0 w-full rounded-md border border-border bg-background px-1 text-[12px] lg:h-8 font-semibold outline-none focus:border-foreground"
             />
+            </div>
             <button
               type="button"
+              aria-pressed={compare}
               onClick={() => setCompare((value) => !value)}
-              className={`h-8 rounded-md border px-2.5 text-[12px] font-bold transition-colors ${
+              className={`h-11 lg:h-8 rounded-md border px-2.5 text-[12px] font-bold transition-colors ${
                 compare
                   ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                   : 'border-border text-muted-foreground hover:bg-muted'
@@ -259,33 +232,28 @@ function StatisticsPageContent() {
               title="Refresh"
               onClick={reload}
               disabled={loading}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className="flex size-11 lg:size-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden" aria-label="Statistics sections">
-          {NAV_GROUPS.flatMap((group) => group.items).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={view === item.id ? 'page' : undefined}
-              onClick={() => open(item.id)}
-              className={`h-8 shrink-0 rounded-md px-2.5 text-[12px] font-bold transition-colors ${
-                view === item.id ? 'bg-primary text-primary-foreground shadow-[0_2px_0_0_#2c511a]' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        <div className="px-4 pb-3 md:px-6 lg:hidden">
+          <select className="h-11 w-full rounded-xl border border-border bg-background px-3 font-semibold" aria-label="Statistics section"
+            value={view} onChange={event => open(event.target.value)}>
+            {NAV_GROUPS.map(group => (
+              <optgroup key={group.title} label={group.title}>
+                {group.items.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
       </header>
 
       <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-5 md:px-6">
         <aside className="hidden w-52 shrink-0 lg:block">
-          <nav className="sticky top-24 space-y-5" aria-label="Statistics sections">
+          <nav className="sticky top-32 max-h-[calc(100dvh-9rem)] space-y-5 overflow-y-auto" aria-label="Statistics sections">
             {NAV_GROUPS.map((group) => (
               <div key={group.title}>
                 <p className="px-2.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground/80">{group.title}</p>
@@ -324,10 +292,10 @@ function StatisticsPageContent() {
           ) : loading && !data ? (
             <Skeleton />
           ) : data ? (
-            <div className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+            <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
               {view === 'summary' ? <SummaryView data={data} onOpen={open} /> : null}
               {view === 'acquisition' ? (
-                <AcquisitionView data={data} range={range} onReload={reload} onOpenUser={setJourneyUser} />
+                <AcquisitionView data={data} range={range} onReload={reload} onOpenUser={openPlayer} />
               ) : null}
               {view === 'people' ? (
                 <div className="space-y-4">
@@ -337,7 +305,7 @@ function StatisticsPageContent() {
                       Search, filter, and sort individual accounts. Click anyone to see where they came from and every step they took.
                     </p>
                   </header>
-                  <UsersExplorer range={range} onOpenUser={setJourneyUser} reloadKey={reloadKey} />
+                  <UsersExplorer range={range} onOpenUser={openPlayer} reloadKey={reloadKey} />
                 </div>
               ) : null}
               {view === 'reference' ? <Reference data={data} base={exportBase} /> : null}
@@ -362,11 +330,6 @@ function StatisticsPageContent() {
         </main>
       </div>
 
-      <JourneyDrawer
-        userId={journeyUser}
-        onClose={() => setJourneyUser(null)}
-        onExclusionChange={reload}
-      />
     </div>
   );
 }
@@ -500,7 +463,7 @@ function CopyForAi({ base }: { base: string }) {
       onClick={copy}
       disabled={state === 'busy'}
       title="Copy the AI brief (Markdown) to the clipboard, ready to paste into Claude or ChatGPT"
-      className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[12px] font-bold text-primary-foreground shadow-[0_2px_0_0_#2c511a] transition hover:brightness-105 disabled:opacity-60"
+      className="flex h-11 lg:h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[12px] font-bold text-primary-foreground shadow-[0_2px_0_0_#2c511a] transition hover:brightness-105 disabled:opacity-60"
     >
       {state === 'done' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       {state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : state === 'busy' ? 'Preparing…' : 'Copy for AI'}
@@ -511,12 +474,12 @@ function CopyForAi({ base }: { base: string }) {
 function ExportMenu({ base }: { base: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative">
+    <div className="lg:relative">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="flex h-11 lg:h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <Download className="h-3.5 w-3.5" />
         Export
@@ -524,7 +487,7 @@ function ExportMenu({ base }: { base: string }) {
       {open ? (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} aria-hidden />
-          <div className="absolute right-0 top-10 z-40 w-80 rounded-lg border border-border bg-card p-1.5 shadow-lg">
+          <div className="absolute right-4 z-40 w-80 max-w-[90vw] lg:right-0 lg:top-10 rounded-lg border border-border bg-card p-1.5 shadow-lg">
             {EXPORTS.map((item) => (
               <a
                 key={item.format}

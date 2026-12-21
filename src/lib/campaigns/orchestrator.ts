@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { holdAutoPopups, isScreenBusy, releaseAutoPopups } from '@/lib/popupGate';
+import { recapWeek } from '@/lib/campaigns/recapWeek';
 import {
   TIER_BUDGET,
   TIER_WEIGHT,
@@ -108,7 +109,10 @@ const matchesTrigger = (
   campaign.triggers.some((rule) => {
     if (rule.event !== trigger) return false;
     if (rule.minSpares != null && (context.spares ?? 0) < rule.minSpares) return false;
-    if (trigger === 'weekly_ready' && (!context.week || campaign.lastWeek === context.week)) return false;
+    if (trigger === 'weekly_ready') {
+      const week = recapWeek(context.week);
+      if (!week || recapWeek(campaign.lastWeek) === week) return false;
+    }
     if (rule.minGap != null && (context.gap ?? 0) < rule.minGap) return false;
     if (rule.minDays != null && (context.days ?? 0) < rule.minDays) return false;
     if (rule.minMinutes != null && (context.minutes ?? 0) < rule.minMinutes) return false;
@@ -209,7 +213,8 @@ export const useCampaignStore = create<Store>((set, get) => ({
       .filter((campaign) => hasBudget(state, campaign))
       .sort(rank)[0];
     if (!best) return;
-    const candidate = context.week ? { ...best, lastWeek: context.week } : best;
+    // Only a weekly impression should write the week back to the server.
+    const candidate = { ...best, lastWeek: trigger === 'weekly_ready' ? context.week : undefined };
 
     const waiting = state.pending && state.pendingUntil > now ? state.pending : null;
     if (waiting && (waiting.id === best.id || rank(best, waiting) >= 0)) return;

@@ -1,159 +1,43 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import { createContext, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  ArrowLeft,
-  BarChart3,
-  Clapperboard,
-  Coins,
-  FlaskConical,
-  Monitor,
-  HandHeart,
-  ListChecks,
-  Medal,
-  Menu,
-  MessageCircleQuestionMark,
-  MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Paintbrush,
-  Trophy,
-  Wrench,
-  X,
-} from 'lucide-react';
-import { Icon } from '@/components/ui/Icon';
+import { ArrowDownToLine, ArrowLeft, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
+import { useSWRConfig } from 'swr';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
-
-type NavItem = {
-  href: string;
-  label: string;
-  icon: React.ReactNode;
-};
-
-type NavGroup = { title: string | null; items: NavItem[] };
-
-const appIcon = (name: React.ComponentProps<typeof Icon>['name']) => (
-  <Icon name={name} className="h-[22px] w-[22px]" />
-);
-
-export const ADMIN_NAV: NavGroup[] = [
-  {
-    title: null,
-    items: [{ href: '/admin', label: 'Overview', icon: appIcon('home') }],
-  },
-  {
-    title: 'Players',
-    items: [
-      { href: '/admin/statistics', label: 'Statistics', icon: <BarChart3 /> },
-      { href: '/admin/grants', label: 'Give rewards', icon: <HandHeart /> },
-    ],
-  },
-  {
-    title: 'Quests page',
-    items: [
-      { href: '/admin/quests?tab=daily', label: 'Daily quests', icon: appIcon('quests') },
-      { href: '/admin/quests?tab=asks', label: 'Frog asks', icon: <MessageCircleQuestionMark /> },
-      { href: '/admin/quests?tab=milestones', label: 'Milestones', icon: <Medal /> },
-      { href: '/admin/quests?tab=season', label: 'Season pass', icon: <Trophy /> },
-    ],
-  },
-  {
-    title: 'New players',
-    items: [
-      { href: '/admin/quests?tab=web', label: 'Try it on the web', icon: <Monitor /> },
-      { href: '/admin/quests?tab=areas', label: 'Focus areas', icon: appIcon('compass') },
-    ],
-  },
-  {
-    title: 'Habits & streaks',
-    items: [
-      { href: '/admin/quests?tab=streaks', label: 'Daily streak', icon: appIcon('lilyPad') },
-      { href: '/admin/quests?tab=leap', label: 'Leap', icon: appIcon('leap') },
-      { href: '/admin/modifiers?view=streak', label: 'Task streaks', icon: appIcon('repeat') },
-    ],
-  },
-  {
-    title: 'Closet & shop',
-    items: [
-      { href: '/admin/cosmetics', label: 'Cosmetics', icon: <Paintbrush /> },
-      { href: '/admin/gifts', label: 'Gifts', icon: appIcon('closetGifts') },
-      { href: '/admin/backgrounds', label: 'Backgrounds', icon: appIcon('closetBackgrounds') },
-      { href: '/admin/modifiers?view=shop', label: 'Shop', icon: appIcon('store') },
-      { href: '/admin/modifiers?view=trade', label: 'Trade-ups', icon: appIcon('trade') },
-    ],
-  },
-  {
-    title: 'Flies',
-    items: [
-      { href: '/admin/economy', label: 'Fly budget', icon: <Coins /> },
-      { href: '/admin/modifiers?view=checklist', label: 'Checklists', icon: <ListChecks /> },
-      { href: '/admin/modifiers?view=social', label: 'Friends & buddies', icon: appIcon('community') },
-      { href: '/admin/ads', label: 'Ads & Plus', icon: <Clapperboard /> },
-    ],
-  },
-  {
-    title: 'Growth',
-    items: [
-      { href: '/admin/popups', label: 'Popups & offers', icon: <MessageSquare /> },
-      { href: '/admin/invites', label: 'Invites', icon: appIcon('inviteFriends') },
-    ],
-  },
-  {
-    title: 'Testing',
-    items: [
-      { href: '/admin/tools', label: 'My test account', icon: <Wrench /> },
-      { href: '/admin/leap-lab', label: 'Leap Lab', icon: <FlaskConical /> },
-    ],
-  },
-];
-
-const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
-  '/admin/quests': { tab: 'daily' },
-  '/admin/modifiers': { view: 'trade' },
-};
-
-function isActive(href: string, pathname: string, params: URLSearchParams | null) {
-  const [path, query] = href.split('?');
-  if (path !== pathname) return false;
-  if (!query) return true;
-  const wanted = new URLSearchParams(query);
-  let match = true;
-  wanted.forEach((value, key) => {
-    const current = params?.get(key) ?? DEFAULT_PARAMS[path]?.[key] ?? null;
-    if (current !== value) match = false;
-  });
-  return match;
-}
-
-export function findAdminNavItem(pathname: string, params: URLSearchParams | null) {
-  for (const group of ADMIN_NAV) {
-    for (const item of group.items) {
-      if (isActive(item.href, pathname, params)) return { group, item };
-    }
-  }
-  return null;
-}
+import { ADMIN_NAV, findAdminNavItem, isActive, searchSections, type NavGroup } from './navigation';
+import { JourneyDrawer } from './statistics/JourneyDrawer';
+import { PlayerSearch } from './PlayerSearch';
 
 const COLLAPSE_KEY = 'admin-sidebar-collapsed';
+
+const PlayerContext = createContext<{ openPlayer: (id: string) => void; exclusionsVersion: number } | null>(null);
+
+export function useAdminPlayers() {
+  const players = useContext(PlayerContext);
+  if (!players) throw new Error('Admin players require AdminShell');
+  return players;
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/admin';
   const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [collapsedPref, setCollapsedPref] = useState<boolean | null>(null);
-
-  useEffect(() => {
+  const [panel, setPanel] = useState<'menu' | 'search' | null>(null);
+  const [player, setPlayer] = useState<string | null>(null);
+  const [exclusionsVersion, setExclusionsVersion] = useState(0);
+  const { mutate } = useSWRConfig();
+  const [collapsedPref, setCollapsedPref] = useState<boolean | null>(() => {
+    if (typeof window === 'undefined') return null;
     try {
       const stored = window.localStorage.getItem(COLLAPSE_KEY);
-      if (stored !== null) setCollapsedPref(stored === '1');
+      return stored === null ? null : stored === '1';
     } catch {
-      /* storage unavailable */
+      return null;
     }
-  }, []);
+  });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -162,12 +46,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setDrawerOpen(false);
-  }, [pathname]);
+    const close = () => { setPanel(null); setPlayer(null); };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, []);
 
   useEffect(() => {
-    if (isDesktop) setDrawerOpen(false);
-  }, [isDesktop]);
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !player) {
+        event.preventDefault();
+        setPanel('search');
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [player]);
 
   const collapsed = collapsedPref ?? pathname.startsWith('/admin/statistics');
   const toggleCollapsed = () => {
@@ -183,74 +76,56 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const sidebarWidth = isDesktop ? (collapsed ? 76 : 260) : 0;
 
   return (
-    <div
-      className="min-h-screen bg-background text-foreground lg:flex"
-      style={{ ['--admin-sidebar-w' as string]: `${sidebarWidth}px` }}
-    >
-      {isDesktop ? (
-        <aside
-          className="sticky top-0 h-screen shrink-0 border-r border-border/70 bg-[hsl(var(--primary)/0.05)] transition-[width] duration-200"
-          style={{ width: sidebarWidth }}
-        >
-          <Suspense fallback={null}>
-            <SidebarContent collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
-          </Suspense>
+    <div className="min-h-dvh bg-background text-foreground lg:flex" style={{ ['--admin-sidebar-w' as string]: sidebarWidth + 'px' }}>
+      {isDesktop && (
+        <aside className="sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-primary/5 motion-safe:transition-[width]" style={{ width: sidebarWidth }}>
+          <Link href="/admin" className={cn('flex items-center gap-3 px-4 py-5', collapsed && 'justify-center px-0')} title="Admin overview">
+            <span className="text-2xl" aria-hidden>🐸</span>
+            {!collapsed && <span className="text-lg font-bold tracking-tight">Pond Control</span>}
+          </Link>
+          <button onClick={() => setPanel('search')} aria-label="Search admin" title="Search admin (Ctrl or ⌘ K)"
+            className="mx-3 mb-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium text-muted-foreground hover:border-primary hover:text-foreground">
+            <Search className="size-[18px] shrink-0" />
+            {!collapsed && <><span className="mr-auto">Search admin</span><kbd className="font-sans text-xs">{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></>}
+          </button>
+          <Suspense fallback={null}><Sections groups={ADMIN_NAV} collapsed={collapsed} /></Suspense>
+          <div className={cn('flex items-center justify-between border-t border-border p-3', collapsed && 'flex-col')}>
+            <BackLink collapsed={collapsed} />
+            <button type="button" onClick={toggleCollapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="grid size-11 place-items-center rounded-xl text-muted-foreground hover:bg-card hover:text-foreground">
+              {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+            </button>
+          </div>
         </aside>
-      ) : null}
+      )}
 
       <div className="min-w-0 flex-1 overflow-x-clip">
-        <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-border/70 bg-background/95 px-4 pb-2.5 pt-[calc(10px+env(safe-area-inset-top))] backdrop-blur lg:hidden">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open admin menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card shadow-[0_2px_0_0_hsl(var(--border))]"
-          >
-            <Menu className="h-5 w-5" />
+        <div className="sticky top-0 z-40 flex items-center gap-2 border-b border-border bg-background px-3 pb-2 pt-[calc(8px+env(safe-area-inset-top))] lg:hidden">
+          <button type="button" onClick={() => setPanel('menu')} aria-label="Open admin menu" className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted">
+            <Menu className="size-5" />
           </button>
-          <Suspense fallback={<span className="text-[15px] font-black">Admin</span>}>
-            <MobileTitle />
-          </Suspense>
+          <Suspense fallback={null}><MobileTitle /></Suspense>
+          <button type="button" onClick={() => setPanel('search')} aria-label="Search admin" className="ml-auto grid size-11 shrink-0 place-items-center rounded-xl bg-muted">
+            <Search className="size-5" />
+          </button>
         </div>
-        {children}
+        <PlayerContext.Provider value={{ openPlayer: setPlayer, exclusionsVersion }}>
+          {children}
+        </PlayerContext.Provider>
       </div>
-
-      <AnimatePresence>
-        {!isDesktop && drawerOpen ? (
-          <>
-            <motion.div
-              key="admin-drawer-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 z-[150] bg-black/40 backdrop-blur-[2px]"
-            />
-            <motion.aside
-              key="admin-drawer"
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-              className="fixed inset-y-0 left-0 z-[160] w-[290px] max-w-[85vw] border-r border-border bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl"
-            >
-              <div className="h-full bg-[hsl(var(--primary)/0.05)]">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  aria-label="Close admin menu"
-                  className="absolute right-3 top-[calc(12px+env(safe-area-inset-top))] z-10 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-                <Suspense fallback={null}>
-                  <SidebarContent collapsed={false} />
-                </Suspense>
-              </div>
-            </motion.aside>
-          </>
-        ) : null}
-      </AnimatePresence>
+      <Dialog open={panel !== null} onOpenChange={open => { if (!open) setPanel(null); }}>
+        {panel && (
+          <SearchPanel focusSearch={panel === 'search'} close={() => setPanel(null)} openPlayer={id => { setPanel(null); setPlayer(id); }} />
+        )}
+      </Dialog>
+      {player && (
+        <div className="fixed inset-0 z-[180] [&_aside]:pb-[env(safe-area-inset-bottom)] [&_aside]:pt-[env(safe-area-inset-top)]">
+          <JourneyDrawer key={player} userId={player} onClose={() => setPlayer(null)} onExclusionChange={() => {
+            setExclusionsVersion(version => version + 1);
+            void mutate('/api/admin/overview');
+          }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -259,107 +134,147 @@ function MobileTitle() {
   const pathname = usePathname() ?? '/admin';
   const params = useSearchParams();
   const found = findAdminNavItem(pathname, params);
+  return <p className="truncate font-bold">{found?.item.label ?? 'Admin'}</p>;
+}
+
+function BackLink({ collapsed = false }: { collapsed?: boolean }) {
   return (
-    <div className="min-w-0">
-      {found?.group.title ? (
-        <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">{found.group.title}</p>
-      ) : null}
-      <p className="truncate text-[15px] font-black leading-tight">{found?.item.label ?? 'Admin'}</p>
-    </div>
+    <Link href="/" aria-label="Back to the app" title="Back to the app" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-[13px] font-semibold text-muted-foreground hover:bg-card hover:text-foreground">
+      <ArrowLeft className="size-4" />{!collapsed && 'Back to the app'}
+    </Link>
   );
 }
 
-function SidebarContent({
-  collapsed,
-  onToggleCollapse,
-}: {
-  collapsed: boolean;
-  onToggleCollapse?: () => void;
-}) {
-  const pathname = usePathname() ?? '/admin';
-  const params = useSearchParams();
+function pageTargets() {
+  const targets = new Map<string, HTMLElement>();
+  document.querySelectorAll<HTMLElement>('#main-scroll [data-admin-target]').forEach(node => {
+    const label = node.textContent?.trim();
+    if (!label || !node.getClientRects().length) return;
+    const section = node.closest('section')?.querySelector('h2')?.textContent?.trim();
+    const name = section && section !== label ? section + ' · ' + label : label;
+    if (!targets.has(name)) targets.set(name, node);
+  });
+  return Array.from(targets);
+}
+
+function SearchPanel({ focusSearch, close, openPlayer }: { focusSearch: boolean; close: () => void; openPlayer: (id: string) => void }) {
+  const [query, setQuery] = useState('');
+  const [players, setPlayers] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const groups = searchSections(query);
+  const [targets] = useState(pageTargets);
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const matches = query.trim() ? targets.filter(([name]) => words.every(word => name.toLowerCase().includes(word))) : [];
+  const [availableHeight, setAvailableHeight] = useState<number>();
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const resize = () => setAvailableHeight(viewport.height);
+    resize();
+    viewport.addEventListener('resize', resize);
+    return () => viewport.removeEventListener('resize', resize);
+  }, []);
+  useEffect(() => {
+    if (focusSearch) input.current?.focus();
+  }, [focusSearch]);
+  useEffect(() => {
+    results.current?.querySelector('nav')?.scrollTo({ top: 0 });
+  }, [query]);
 
   return (
-    <div className="flex h-full flex-col">
-      <div className={cn('flex items-center gap-3 px-4 pb-3 pt-5', collapsed && 'justify-center px-0')}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-[20px] shadow-[0_3px_0_0_#2c511a]">
-          🐸
-        </span>
-        {!collapsed ? (
-          <div className="min-w-0">
-            <p className="text-[16px] font-black leading-tight tracking-tight">Pond Control</p>
-            <p className="text-[11px] font-bold text-muted-foreground">Frogress admin</p>
-          </div>
-        ) : null}
+    <DialogContent style={{ maxHeight: availableHeight }} aria-describedby={undefined} onOpenAutoFocus={event => {
+      event.preventDefault();
+      if (focusSearch) input.current?.focus();
+      else results.current?.focus();
+    }} className="top-0 flex h-dvh max-h-dvh w-full max-w-none translate-y-0 flex-col gap-3 rounded-none border-0 px-4 pb-[max(8px,env(safe-area-inset-bottom))] pt-[calc(8px+env(safe-area-inset-top))] sm:top-[8dvh] sm:h-[min(680px,84dvh)] sm:max-w-xl sm:rounded-2xl sm:p-5">
+      <div className="flex items-center justify-between">
+        <DialogTitle>Pond Control</DialogTitle>
+        <button onClick={close} aria-label="Close admin menu" className="grid size-11 place-items-center rounded-xl hover:bg-muted"><X className="size-5" /></button>
       </div>
-
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Admin sections">
-        {ADMIN_NAV.map((group, groupIndex) => (
-          <div key={group.title ?? groupIndex} className={cn(groupIndex > 0 && 'mt-4')}>
-            {group.title && !collapsed ? (
-              <p className="mb-1 px-3 text-[10.5px] font-black uppercase tracking-[0.14em] text-muted-foreground/75">
-                {group.title}
-              </p>
-            ) : null}
-            {group.title && collapsed ? <div className="mx-3 mb-2 h-px bg-border/80" /> : null}
-            <ul className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = isActive(item.href, pathname, params);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      title={collapsed ? item.label : undefined}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'group flex items-center gap-3 rounded-xl border px-3 py-[7px] text-[14px] font-bold transition',
-                        collapsed && 'justify-center px-0',
-                        active
-                          ? 'border-primary/25 bg-card text-foreground shadow-[0_2px_0_0_hsl(var(--primary)/0.3)]'
-                          : 'border-transparent text-muted-foreground hover:bg-card/70 hover:text-foreground',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'flex h-[22px] w-[22px] shrink-0 items-center justify-center [&>svg]:h-[19px] [&>svg]:w-[19px]',
-                          active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground',
-                        )}
-                      >
-                        {item.icon}
-                      </span>
-                      {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+      <div role="group" aria-label="Search in" className="flex rounded-xl bg-muted p-1 text-sm font-semibold">
+        {['Admin sections', 'Players'].map((label, i) => (
+          <button key={label} aria-pressed={players === Boolean(i)} onClick={() => {
+            if (players !== Boolean(i)) setQuery('');
+            setPlayers(Boolean(i));
+            input.current?.focus();
+          }} className={cn('min-h-11 flex-1 rounded-lg', players === Boolean(i) ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{label}</button>
         ))}
-      </nav>
-
-      <div className={cn('flex items-center gap-1 border-t border-border/70 px-3 py-3', collapsed && 'flex-col')}>
-        <Link
-          href="/"
-          title="Back to the app"
-          className={cn(
-            'flex flex-1 items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-bold text-muted-foreground transition hover:bg-card hover:text-foreground',
-            collapsed && 'flex-none justify-center px-2',
-          )}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {!collapsed ? 'Back to the app' : null}
-        </Link>
-        {onToggleCollapse ? (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-card hover:text-foreground"
-          >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          </button>
-        ) : null}
       </div>
-    </div>
+      <div className="flex shrink-0 items-center gap-2 rounded-xl border border-border px-3 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+        <Search className="size-[18px] shrink-0 text-muted-foreground" />
+        <input type="search" dir="auto" ref={input} value={query} autoComplete="off" maxLength={120}
+          aria-label={players ? 'Search players' : 'Search admin sections'}
+          placeholder={players ? 'Name, email, friend code or ID' : 'Search settings and reports'}
+          className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing) return;
+            const first = results.current?.querySelector<HTMLElement>('a, button');
+            if (event.key === 'ArrowDown') { event.preventDefault(); first?.focus(); }
+            if (event.key === 'Enter' && query.trim()) { event.preventDefault(); first?.click(); }
+          }} />
+      </div>
+      <div ref={results} tabIndex={-1} className="-mx-2 flex min-h-0 flex-1 flex-col outline-none" onKeyDown={event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const links = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a, button'));
+        const index = links.indexOf(event.target as HTMLElement) + (event.key === 'ArrowUp' ? -1 : 1);
+        if (index < 0) input.current?.focus();
+        else links[index]?.focus();
+      }}>
+        {players ? <PlayerSearch query={query.trim()} open={openPlayer} /> : groups.length || matches.length ? (
+          <Suspense fallback={null}>
+            <Sections groups={groups} onSelect={close}>
+              {matches.length > 0 && (
+                <div className="mb-4">
+                  <h2 className="mb-1 px-3 text-xs font-bold text-muted-foreground">On this page</h2>
+                  {matches.map(([name, node]) => (
+                    <button key={name} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted" onClick={() => {
+                      close();
+                      requestAnimationFrame(() => {
+                        node.focus({ preventScroll: true });
+                        node.scrollIntoView({ block: 'center' });
+                      });
+                    }}>
+                      <ArrowDownToLine className="size-4 shrink-0 text-primary" />{name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Sections>
+          </Suspense>
+        ) : <p role="status" className="p-4 text-sm">No matching section. Try “streak” or “rewards”.</p>}
+      </div>
+      {!players && !query && <div className="border-t border-border"><BackLink /></div>}
+    </DialogContent>
+  );
+}
+
+function Sections({ groups, collapsed, onSelect, children }: { groups: NavGroup[]; collapsed?: boolean; onSelect?: () => void; children?: React.ReactNode }) {
+  const pathname = usePathname() ?? '/admin';
+  const params = useSearchParams();
+  return (
+    <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4 lg:px-3" aria-label="Admin sections">
+      {children}
+      {groups.map((group, i) => (
+        <div key={group.title ?? 'home'} className={i > 0 ? 'mt-4' : undefined}>
+          {group.title && (collapsed ? <div className="mx-3 mb-2 h-px bg-border" /> :
+            <h2 className="mb-1 px-3 text-xs font-bold text-muted-foreground">{group.title}</h2>)}
+          {group.items.map(item => {
+            const active = isActive(item.href, pathname, params);
+            return (
+              <Link key={item.href} href={item.href} prefetch={false} onClick={onSelect}
+                title={collapsed ? item.label : undefined} aria-label={item.label} aria-current={active ? 'page' : undefined}
+                className={cn('flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold focus-visible:outline-offset-[-2px] lg:min-h-10',
+                  collapsed && 'justify-center px-0', active ? 'bg-primary/10 text-primary' : 'hover:bg-muted')}>
+                <span className="grid size-[22px] shrink-0 place-items-center [&>svg]:size-[19px]">{item.icon}</span>
+                {!collapsed && item.label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
   );
 }

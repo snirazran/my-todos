@@ -1148,6 +1148,7 @@ function WardrobeManagerContent({
         slotLabel: SLOT_LABEL[purchaseItem.slot],
         kind: 'item',
         inShopToday: buyableToday.has(purchaseItem.id),
+        giftKind: buyableToday.has(purchaseItem.id) && purchaseItem.slot !== 'container' ? 'item' : undefined,
         plusLocked: !data?.isPremium && !!today?.plusOnly,
         plusSale: !data?.isPremium && today?.sale && today.dealPrice < today.priceFlies
           ? { price: today.dealPrice, percent: today.discountPercent }

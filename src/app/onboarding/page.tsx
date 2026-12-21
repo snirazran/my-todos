@@ -495,6 +495,7 @@ export default function OnboardingPage() {
   const canGoBack = !catching && !saving && !saveError && !planResult && !accountBusy;
   const nameLift = currentId === 'name' && !celebrating ? (frogPose?.lift ?? 0) : 0;
   const backdropLift: CSSProperties = {
+    right: split ? undefined : 0,
     transform: nameLift ? `translate3d(0, ${-nameLift}px, 0)` : undefined,
     transition: `${KEYBOARD_EASE}, ${SCENE_GLIDE_TRANSITION}`,
   };
@@ -503,12 +504,11 @@ export default function OnboardingPage() {
     <main
       ref={mainRef}
       inert={!!dayOne}
-      className={cn(pond.pond, 'fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden px-5 lg:px-0')}
+      className={cn(pond.pond, 'no-scrollbar fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden px-5 lg:px-0')}
     >
-      <div className={pond.light} />
       {!paywallOpen && !dayOne && (
         <>
-          <FirstPond style={backdropLift} />
+          <FirstPond scene="onboarding" style={backdropLift} progress={celebrating ? 1 : doneUnits / totalUnits} />
           {currentId !== 'name' && <OnboardingProgressDock
             label={celebrating ? 'All set' : STEP_LABELS[currentId]}
             done={celebrating ? totalUnits : doneUnits}

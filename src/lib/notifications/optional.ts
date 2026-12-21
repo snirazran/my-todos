@@ -21,7 +21,7 @@ export async function nearAlarm(userId: string, now: Date, timezone: string) {
 
 type Request = {
   userId: string;
-  category: 'streaks' | 'trainStories' | 'progressNotes' | 'savedDeals' | 'buddyUpdates' | 'flyCatch';
+  category: 'streaks' | 'trainStories' | 'progressNotes' | 'savedDeals' | 'buddyUpdates' | 'flyCatch' | 'weeklyRecap';
   day: string;
   note: Note;
   destination: Destination;

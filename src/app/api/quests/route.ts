@@ -367,6 +367,7 @@ export async function GET(req: Request) {
           userId,
           timezone,
           includeCatalog: !isSummary,
+          includePuzzle: !isSummary || view === 'home',
           includeCategories,
         }),
         getQuestSeasonViews({ userId, timezone }),
@@ -665,8 +666,14 @@ export async function GET(req: Request) {
           claimables,
           trackables,
           claimablesRewardCatalog,
+          ...(view === 'home' && {
+            achievements: milestones?.rows.map(({ trackId, metric, name, claimedLevel, progress, target, readyLevels, complete }) =>
+              ({ trackId, metric, name, claimedLevel, progress, target, readyLevels, complete })
+            ) ?? null,
+          }),
           activeCount,
           activeProgress,
+          puzzle: dashboard.puzzle,
           dailySweep,
           onboarding: {
             complete: !!dashboard.focusProfile.completedAt,
@@ -725,6 +732,7 @@ export async function GET(req: Request) {
         claimableCount,
         activeCount,
         activeProgress,
+        puzzle: dashboard.puzzle,
         frogName: (dashboard.user as { frogName?: string }).frogName ?? null,
         dailySweep,
         moveToWeb,

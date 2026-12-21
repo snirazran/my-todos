@@ -6,6 +6,7 @@ import { loadFlyEconomyConfig } from './config';
 export const FLY_SOURCES = [
   'task',
   'task_streak',
+  'journal',
   'buddy',
   'friend_pond',
   'friend_pond_double',

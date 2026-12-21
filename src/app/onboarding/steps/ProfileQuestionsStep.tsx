@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
-import { TaskFrog } from '@/components/ui/buddy/TaskFrog';
+import { PreferenceFrog } from './PreferenceFrog';
 import useSWR, { preload } from 'swr';
 import { cn } from '@/lib/utils';
 import type { OnboardingStepProps } from './types';
@@ -24,10 +24,10 @@ type ProfileQuestion = {
 };
 
 const PREFERENCES = [
-  { key: 'goalLoad', value: 'light', title: 'Keep it simple', detail: 'Start with just one goal selected', look: 'sprout', reply: 'One little win is plenty for today.' },
-  { key: 'eveningGoal', value: 'wind-down', title: 'Help me wind down', detail: 'Suggest a bedtime habit', look: 'wizard', reply: 'I’ll look for a little evening ritual.' },
-  { key: 'movementStyle', value: 'gentle', title: 'Keep movement gentle', detail: 'Try a minute of easy movement', look: 'bubble', reply: 'You set the pace. I’ll keep it gentle.' },
-  { key: 'goalCompany', value: 'solo', title: 'Just the two of us', detail: 'Choose goals I can do solo', look: 'shades', reply: 'Just us. No group plans needed.' },
+  { key: 'goalLoad', value: 'light', title: 'Keep it simple', detail: 'Start with just one goal selected', reply: 'One little win is plenty for today.' },
+  { key: 'eveningGoal', value: 'wind-down', title: 'Help me wind down', detail: 'Suggest a bedtime habit', reply: 'I’ll look for a little evening ritual.' },
+  { key: 'movementStyle', value: 'gentle', title: 'Keep movement gentle', detail: 'Try a minute of easy movement', reply: 'You set the pace. I’ll keep it gentle.' },
+  { key: 'goalCompany', value: 'solo', title: 'Just the two of us', detail: 'Choose goals I can do solo', reply: 'Just us. No group plans needed.' },
 ] as const;
 
 const preferences: ProfileQuestion = {
@@ -134,7 +134,7 @@ export default function ProfileQuestionsStep({
                   active ? 'border-primary bg-primary/10' : 'border-border/70 bg-card hover:border-primary/50',
                 )}
               >
-                <span aria-hidden className="shrink-0 text-[35px] narrow:text-[28px]"><TaskFrog look={pref.look} /></span>
+                <PreferenceFrog preference={pref.key} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-bold leading-tight">{pref.title}</span>
                   <span className="mt-1 block text-[13px] font-medium leading-tight text-muted-foreground">{pref.detail}</span>

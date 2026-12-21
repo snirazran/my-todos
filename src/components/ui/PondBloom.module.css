@@ -2,40 +2,21 @@
   display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
-  --pace: 4500ms;
+  --bloom-time: 4500ms;
+  --bloom-ease: cubic-bezier(.37, 0, .4, 1);
 }
-.flower[data-phase="inhale"] { --pace: 3500ms; }
-.flower[data-phase="caught"] { --pace: 500ms; }
-.petals, .ripples, .glint { transform-origin: 0 0; }
+.flower[data-phase="inhale"] { --bloom-time: 3500ms; }
+.flower[data-phase="caught"] { --bloom-time: 500ms; }
+.ripples { transform-origin: 150px 124px; }
+.bud, .heart { transform-origin: 0 0; }
+.flower[data-expanded="true"] .bud { transform: scale(1.58); }
+.flower[data-phase="caught"] .bud { transform: scale(1.27); }
+.flower[data-expanded="false"] .ripples { transform: scale(.8, .76); }
+
 @media (prefers-reduced-motion: no-preference) {
-  .flower .petals, .flower .ripples {
-    transition: transform var(--pace) cubic-bezier(.37, 0, .4, 1);
-  }
-  .flower:is([data-phase="ready"],[data-phase="exhale"],[data-phase="rest"]) .petals {
-    transform: rotate(-18deg) scale(.56);
-  }
-  .flower:is([data-phase="ready"],[data-phase="exhale"],[data-phase="rest"]) .petals[data-layer="1"] {
-    transform: rotate(18deg) scale(.66);
-  }
-  .flower:is([data-phase="ready"],[data-phase="exhale"],[data-phase="rest"]) .ripples {
-    transform: scale(.68);
-  }
-  .flower[data-phase="caught"] .petals {
-    transition-timing-function: cubic-bezier(.23, 1, .32, 1);
-    transform: rotate(18deg);
-  }
-  .glint { animation: sparkle 2400ms calc(var(--i) * -340ms) ease-in-out infinite; }
-  .flower[data-phase="caught"] .glint {
-    animation: shine 720ms calc(var(--i) * 45ms) cubic-bezier(.23, 1, .32, 1) both;
-  }
+  .bud, .ripples { transition: transform var(--bloom-time) var(--bloom-ease); }
+  .heart { animation: rise 550ms ease-out both; }
 }
-@keyframes sparkle {
-  0%, 100% { opacity: .28; transform: scale(.68); }
-  50% { opacity: 1; transform: scale(1); }
-}
-@keyframes shine {
-  0% { opacity: 0; transform: scale(.9); }
-  50% { opacity: 1; transform: scale(1.55) rotate(30deg); }
-  100% { transform: rotate(90deg); }
+@keyframes rise {
+  from { transform: translateY(28px) scale(.72); opacity: 0; }
 }

@@ -8,6 +8,7 @@ import connectMongo from '@/lib/mongoose';
 import type { UserDoc } from '@/lib/types/UserDoc';
 import { TRADE_MIN_ITEM_COUNT, type ItemDef } from '@/lib/skins/catalog';
 import { getFullCatalog } from '@/lib/skins/getCatalog';
+import { syncPuzzle } from './puzzleServer';
 import { loadBackgroundPrizes } from '@/lib/skins/gifts';
 import { getZonedToday, getZonedYMD } from '@/lib/utils';
 import { plusFlyBonus, recordPlusEarned } from '@/lib/plus/earned';
@@ -1570,13 +1571,14 @@ export async function syncQuestState(args: {
   includeCategories?: boolean;
   refreshDaily?: boolean;
   dailySelectionSeed?: string;
+  includePuzzle?: boolean;
 }) {
   const { userId, timezone } = args;
   await ensureDefaultDailyRecipe();
   const includeCatalog = args.includeCatalog ?? true;
   const includeCategories = args.includeCategories ?? true;
   const [user, tasks, catalog, categories, loadedDocs, recipes] = await Promise.all([
-    UserModel.findById(userId).lean<UserDoc | null>(),
+    UserModel.findById(userId).select(args.includePuzzle ? '+countdownGala' : '').lean<UserDoc | null>(),
     TaskModel.find(
       { userId, deletedAt: { $exists: false } },
       {
@@ -1821,10 +1823,19 @@ export async function syncQuestState(args: {
       ? 0
       : Math.max(0, DAILY_QUEST_REROLLS_PER_DAY - rerollsUsedToday);
 
+  const puzzle = args.includePuzzle
+    ? await syncPuzzle({ userId, timezone, user, tasks, quests: dailyQuests })
+        .then(result => result.puzzle)
+        .catch(error => {
+          console.error('Puzzle sync failed:', error);
+          return null;
+        })
+    : null;
   return {
     user,
     tasks,
     catalog,
+    puzzle,
     isPremium: premium,
     focusProfile: profile,
     macroCategories: categories.map(categoryDocToDefinition),

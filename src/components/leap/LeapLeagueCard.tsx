@@ -12,7 +12,7 @@ import {
   Clock,
 } from 'lucide-react';
 import type { LeapBoardView } from '@/lib/leap/board';
-import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
+import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadGiftFile } from '@/lib/riveLoader';
 import { useUIStore } from '@/lib/uiStore';
@@ -187,7 +187,7 @@ function LeagueRow({
           </span>
         )}
       </span>
-      <BuddyFrogFace indices={indices} size={44} zoom={1.9} centerY={0.54} className="bg-[radial-gradient(circle_at_50%_30%,#eaf6e4,#c9e3c0)] ring-2 ring-background dark:bg-[radial-gradient(circle_at_50%_30%,#2f4a33,#1f3324)]" />
+      <LeagueFrogFace indices={indices} />
       <span
         className={cn(
           'min-w-0 flex-1 truncate text-[15.5px] font-bold',

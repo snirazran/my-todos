@@ -68,9 +68,12 @@ import Fly from './fly';
 import { PlusUpgradeModal } from './PlusUpgradeModal';
 import { FrogPromptSheet, type FrogPromptBlock } from '@/components/quests/FrogPromptSheet';
 import { MilestonesCard } from '@/components/quests/MilestonesCard';
+import { GalaPuzzle } from '@/components/quests/GalaPuzzle';
+import type { PuzzleView } from '@/lib/quests/puzzle';
 import type { MilestoneBoardView, MilestoneRowView } from '@/lib/quests/milestones';
 
 type QuestsResponse = {
+  puzzle?: PuzzleView | null;
   isPremium: boolean;
   claimableCount: number;
   todoCount?: number;
@@ -563,6 +566,7 @@ export function QuestsPanel({
                               </div>
                             )}
                             {dailyCard}
+                            {data.puzzle && <GalaPuzzle puzzle={data.puzzle} />}
                             {data.graceSeason && (
                               <SeasonGraceCard
                                 season={data.graceSeason}

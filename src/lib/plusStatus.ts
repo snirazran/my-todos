@@ -37,6 +37,8 @@ export type PlusPhase =
 
 export const PLUS_STATUS_KEY = '/api/plus/status';
 const ANDROID_PACKAGE = 'io.frog.tasks';
+export const APPLE_SUBSCRIPTIONS = 'https://account.apple.com/account/manage/section/subscriptions';
+export const PLAY_SUBSCRIPTIONS = 'https://play.google.com/store/account/subscriptions';
 const DAY_MS = 86_400_000;
 
 async function fetchStatus(url: string): Promise<PlusStatus> {
@@ -104,28 +106,21 @@ export function manageTarget(status: PlusStatus | undefined): ManageTarget | nul
   const sub = status?.subscription;
   if (!sub) return null;
   if (sub.store === 'app_store') {
-    if (Capacitor.getPlatform() === 'ios') {
-      return {
-        kind: 'url',
-        url: 'https://apps.apple.com/account/subscriptions',
-        label: 'Manage in App Store',
-      };
-    }
     return {
-      kind: 'steps',
-      steps:
-        'You subscribed with Apple. On your iPhone or iPad, open Settings → your name → Subscriptions → Frogress.',
+      kind: 'url',
+      url: Capacitor.getPlatform() === 'ios' ? 'https://apps.apple.com/account/subscriptions' : APPLE_SUBSCRIPTIONS,
+      label: 'Manage with Apple',
     };
   }
   if (sub.store === 'play_store') {
     const sku = sub.productId?.split(':')[0];
     return {
       kind: 'url',
-      url: `https://play.google.com/store/account/subscriptions?package=${ANDROID_PACKAGE}${sku ? `&sku=${encodeURIComponent(sku)}` : ''}`,
+      url: sku ? `${PLAY_SUBSCRIPTIONS}?package=${ANDROID_PACKAGE}&sku=${encodeURIComponent(sku)}` : PLAY_SUBSCRIPTIONS,
       label: 'Manage in Google Play',
     };
   }
-  if (sub.managementUrl) {
+  if (sub.managementUrl?.startsWith('https://')) {
     return { kind: 'url', url: sub.managementUrl, label: 'Manage subscription' };
   }
   return {

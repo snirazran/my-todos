@@ -27,7 +27,8 @@ export function usePlusPreview(): PlusPreviewState | null {
     { revalidateOnFocus: true, focusThrottleInterval: 60_000 },
   );
   const preview = data?.plusPreview ?? null;
-  const endsAt = preview?.phase === 'active' ? preview.endsAt : null;
+  const endsAt = preview?.phase === 'active' ? preview.endsAt
+    : preview?.phase === 'offer' ? preview.offerUntil : null;
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -42,7 +43,9 @@ export function usePlusPreview(): PlusPreviewState | null {
   }, [endsAt]);
 
   if (preview && endsAt && Date.now() >= new Date(endsAt).getTime()) {
-    return { ...preview, phase: 'ended' };
+    return preview.phase === 'offer'
+      ? { ...preview, phase: 'closed', offerUntil: null, offer: false }
+      : { ...preview, phase: 'ended' };
   }
   return preview;
 }

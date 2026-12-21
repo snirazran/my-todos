@@ -9,9 +9,9 @@ export const metadata = {
 export default async function InsightsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; recap?: string }>;
 }) {
   const params = await searchParams;
   const days = params.days === '30' ? 30 : params.days === '90' ? 90 : 7;
-  return <InsightsView days={days} />;
+  return <InsightsView days={days} recap={params.recap} />;
 }

@@ -274,56 +274,42 @@ export const HOMEPAGE_FAQ: readonly FaqItem[] = [
   {
     question: 'Is Frogress free?',
     answer:
-      'Yes. The to-do list, focus timer, daily quests, streaks and your frog are all free on the web, iPhone and Android. No card needed. Frogress Plus is an optional subscription that adds unlimited quests and tags, double rewards, and Plus-only outfits and backgrounds.',
+      'Yes. Tasks, habits, the focus timer, daily quests and your frog are free. Frogress Plus is optional and includes extra rewards and exclusive outfits.',
   },
   {
-    question: 'What makes Frogress different from a normal to-do list app?',
+    question: 'Do I need an account to start?',
     answer:
-      'Underneath, Frogress is a real task manager, with due dates, repeats, tags, notes, subtasks, reminders and calendar sync. On top of that, every task you finish earns a fly, and flies feed and dress a pet frog who lives in the app. The list does the work. The frog is why you keep opening it.',
+      'You can try the demo here or start as a guest. The demo is just for practice. To keep your own list across devices, sign in with Apple, Google or an email link.',
   },
   {
-    question: 'What if plain to-do lists never stick for me?',
+    question: 'How do I plan a task or a habit?',
     answer:
-      'Then Frogress was built for you. A plain checklist gives you nothing back when you tick something off, so it slowly stops being worth opening. In Frogress every finish pays out something small you can see: a fly caught, a quest filling up, a hungry frog fed. That’s what brings you back tomorrow.',
+      'Add a task to Today, give it a time or choose a day later in the week. Add a reminder or split it into steps. For a habit, choose which days it repeats.',
   },
   {
-    question: 'Do I need an account to try it?',
+    question: 'What can I do with the flies I earn?',
     answer:
-      'No. Start adding tasks and feeding your frog right away. When you’re ready, sign in with Apple, Google or an email link to save your tasks, flies and frog and sync them across your devices.',
+      'Visit the shop for outfits, hats, accessories and backgrounds. You can earn flies by finishing tasks, spending time in focus sessions and completing daily quests.',
   },
   {
-    question: 'Does Frogress work on iPhone, Android and the web?',
+    question: 'What if I miss a day?',
     answer:
-      'Yes. Frogress runs in any modern browser and has apps for iPhone and Android. Sign in with one account and your tasks, flies, streaks and frog stay in sync everywhere.',
+      'Your frog and wardrobe will be there when you come back. A missed day can break a daily streak, but it won’t knock you down a league in Weekly Leap.',
   },
   {
-    question: 'Can Frogress sync with my calendar?',
-    answer:
-      'Yes. Google Calendar and Apple Calendar sync both ways. Your events show up as tasks on the right day, and changes you make in Frogress show up in your calendar.',
+    question: 'Can I use Frogress on my phone and computer?',
+    answer: PLAY_STORE_LINK
+      ? 'Yes. Sign in with the same account on the web, iPhone or Android to sync your tasks and your frog.'
+      : 'Yes. Use the iPhone app or open Frogress in a browser on Android or your computer. Sign in with the same account to sync your tasks and your frog.',
   },
   {
-    question: 'How does the focus timer work?',
+    question: 'Can I connect my calendar?',
     answer:
-      'Pick one task and start a session. On iPhone the timer shows on your Lock Screen and in the Dynamic Island, and the alarm rings even on silent. Finished sessions pay out flies, so focus time feeds your frog too.',
+      'Yes. Connect Google Calendar or Apple Calendar to see your events alongside your tasks.',
   },
   {
-    question: 'What are flies, and what do I spend them on?',
+    question: 'How do I delete my account?',
     answer:
-      'Flies are your pay for getting things done. You earn them by finishing tasks and focus sessions, keeping streaks and completing daily quests. Spend them on hats, outfits, held items, gift boxes and whole new ponds for your frog.',
-  },
-  {
-    question: 'What happens to my frog if I take a break?',
-    answer:
-      'Nothing bad. Your frog gets hungry when tasks pile up and perks up the moment you feed it, and nothing is ever deleted or lost. Come back after a month away and your frog, flies and wardrobe are right where you left them.',
-  },
-  {
-    question: 'Can I use Frogress with a friend?',
-    answer:
-      'Yes. Add friends with a code and share a buddy task you both need to finish. When it’s done, you each earn bonus flies. You can also see your friends’ streaks and react to their frogs.',
-  },
-  {
-    question: 'Where is my data stored, and can I delete it?',
-    answer:
-      'Your tasks and account data are stored on our servers so they can sync between your devices, and are covered by our Privacy Policy. You can permanently delete your account and everything in it from the profile panel in the app, or by emailing help@frogress.com.',
+      'You can permanently delete your account and its data from the profile panel in the app or by emailing help@frogress.com.',
   },
 ];

@@ -46,6 +46,13 @@ const UserSchema = new Schema<UserDoc>(
     friendCode: { type: String, required: false, unique: true, index: true, sparse: true },
     suggestionsDismissed: { type: [String], default: [] },
     social: { type: Schema.Types.Mixed, default: undefined },
+    // Unclaimed invitation links are bearer secrets. Never include these in ordinary user reads.
+    pondParcels: { type: [Schema.Types.Mixed], default: undefined, select: false },
+    pondOrders: { type: [String], default: undefined, select: false },
+    pondReceipts: { type: [String], default: undefined, select: false },
+    pondReplies: { type: [Schema.Types.Mixed], default: undefined, select: false },
+    pondStickers: { type: [Schema.Types.Mixed], default: undefined, select: false },
+    pondPin: { type: Schema.Types.Mixed, default: undefined },
     suggestionSnoozes: {
       type: [
         {
@@ -106,6 +113,8 @@ const UserSchema = new Schema<UserDoc>(
     adDoubleClaim: { type: Schema.Types.Mixed, default: undefined },
     adBudget: { type: Schema.Types.Mixed, default: undefined },
     timezoneGuard: { type: Schema.Types.Mixed, default: undefined },
+    journalRewards: { type: Schema.Types.Mixed, default: undefined, select: false },
+    countdownGala: { type: Schema.Types.Mixed, default: undefined, select: false },
     taskStreakQueue: { type: [Schema.Types.Mixed], default: undefined },
     duoWeekGift: { type: Schema.Types.Mixed, default: undefined },
     dailyQuestReroll: { type: Schema.Types.Mixed, default: undefined },
@@ -181,6 +190,9 @@ const UserSchema = new Schema<UserDoc>(
   },
   { collection: 'users' },
 );
+
+UserSchema.index({ 'pondParcels.to': 1 }, { sparse: true });
+UserSchema.index({ 'pondParcels.id': 1 }, { sparse: true });
 
 // FIX: Delete the model if it exists to force a recompile with new fields
 if (mongoose.models.User) {

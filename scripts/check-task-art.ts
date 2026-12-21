@@ -28,6 +28,46 @@ const examples = [
   ['Run errands', '🛍️'],
   ['Go for a run', '🏃'],
   ['Read emails', '📧'],
+  ['Run all the failing unit tests', '💻'],
+  ['Run the weekly team meeting', '🤝'],
+  ['Run the dishwasher', '🧽'],
+  ['Take a walk and pay the bills', '👟'],
+  ['Train to work', '🚆'],
+  ['Run for 20 minutes before work', '🏃'],
+  ['Buy new running shoes', '👟'],
+  ['Train a language model', '💻'],
+  ['Take the morning train to work', '🚆'],
+  ['Train legs at the gym', '🏋️'],
+  ['Book a quiet table for two', '🍽️'],
+  ['Book a hotel room near the airport', '🏨'],
+  ['Read a book about running', '📖'],
+  ['After my workout call the dentist', '📞'],
+  ['Pay the water bill before dinner', '💳'],
+  ['Water the little plants before my run', '🪴'],
+  ['Drink a glass of cold water after training', '💧'],
+  ['Work out the monthly budget', '🏦'],
+  ['Turn on Do Not Disturb', '🔕'],
+  ["Don’t forget to walk the dog", '🐕'],
+  ['לשלם את חשבון המים לפני העבודה', '💳'],
+  ['להריץ את כל הבדיקות', '💻'],
+  ['לקבוע תור לרופא השיניים', '🦷'],
+  ['ללכת לבדיקת דם', '🩸'],
+  ['לשטוף את האוטו אחרי האימון', '🚗'],
+  ['לשטוף את כל הכלים', '🧽'],
+  ['לסדר את ארגז הכלים', '🛠️'],
+  ['להתקשר לאמא אחרי האימון', '📞'],
+  ['אחרי האימון לשתות שתי כוסות מים', '💧'],
+  ['לא לשכוח להוציא את הכלב', '🐕'],
+  ['ללכת לבית הספר', '🎓'],
+  ['להכין מצגת על כדורגל', '📊'],
+  ['לקרוא ספר לפני שינה', '📖'],
+  ['להזמין לנו שולחן במסעדה', '🍽️'],
+  ['לא לרוץ אלא לשחות', '🏊'],
+  ['לכתוב מייל בנושא טיסה', '📧'],
+  ['לשלוח הודעה לרופא שיניים', '💬'],
+  ['לנסוע לעבודה', '🚗'],
+  ['לקנות מתנה ליום הולדת', '🎁'],
+  ['להטעין את הטלפון לפני השינה', '🔌'],
   ['👩🏽‍💻 Finish a report', '👩🏽‍💻'],
   ['Flight to 🇮🇹', '🇮🇹'],
 ] as const;
@@ -37,10 +77,17 @@ for (const [name, expected] of examples) {
   assert.equal('emoji' in art && art.emoji, expected, name);
 }
 
-for (const text of ['as', 'asdasd', 'ניסוי', 'מספריים', 'watermelon', 'brunch', '']) {
+for (const text of ['as', 'asdasd', 'ניסוי', 'מספריים', 'watermelon', 'brunch', 'לא לרוץ', 'מספר', 'do not call', '']) {
   const art = taskArt(text);
   assert.ok('frog' in art && frogLooks.includes(art.frog), text);
   assert.deepEqual(taskArt('  ' + text.toUpperCase() + '  '), art);
 }
 assert.notDeepEqual(taskArt('as'), taskArt('asdasd'));
+const seen = new Set<string>();
+for (let i = 0; i < 1000; i++) {
+  const art = taskArt('Milo ' + i);
+  if ('frog' in art) seen.add(art.frog);
+}
+assert.equal(seen.size, frogLooks.length);
+assert.ok(seen.size >= 36);
 console.log('Task icon checks passed for all ' + HABIT_IDEAS.length + ' habits, English, Hebrew and custom frogs.');

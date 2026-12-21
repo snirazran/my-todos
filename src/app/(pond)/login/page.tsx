@@ -352,11 +352,11 @@ function LoginPageInner() {
     <>
       <div className={cn(pond.enter, 'flex w-full max-w-[448px] flex-1 flex-col items-center justify-center px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[var(--shore)] short:pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:py-12')}>
         {step === 'enter' && (
-          <div className="mb-6 mt-3 text-center short:mb-4 short:mt-1">
+          <div className={cn(pond.loginIntro, 'mb-6 mt-3 text-center')}>
             <h1 className="text-balance text-[30px] font-bold leading-tight tracking-tight short:text-[26px] lg:text-[36px]">
               {isUpgrade ? 'Save your frog' : <>Welcome <span className="text-primary">back!</span></>}
             </h1>
-            <p className="mx-auto mt-2 max-w-[22rem] text-balance text-[15px] font-medium leading-snug text-muted-foreground short:text-sm">
+            <p className={cn(!isUpgrade && pond.loginHint, 'mx-auto mt-2 max-w-[22rem] text-balance text-[15px] font-medium leading-snug text-muted-foreground short:text-sm')}>
               {isUpgrade
                 ? 'Keep your frog and goals when you change devices.'
                 : 'Sign in to see your frog and today’s goals.'}
@@ -530,7 +530,7 @@ function LoginPageInner() {
             href="/welcome"
             aria-disabled={loading}
             onClick={(event) => { if (loading) event.preventDefault(); }}
-            className="mt-5 flex min-h-12 items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground short:mt-2"
+            className={cn(pond.newAccount, 'mt-5 flex min-h-12 items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground')}
           >
             No frog yet? <span className="font-bold text-primary hover:underline">Meet your frog</span>
           </Link>

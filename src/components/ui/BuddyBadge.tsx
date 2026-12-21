@@ -54,6 +54,19 @@ export function BuddyFrogFace({
   );
 }
 
+/** Shared portrait for the Leap standings and gift recipient list. */
+export function LeagueFrogFace({ indices }: { indices?: FrogIndices }) {
+  return (
+    <BuddyFrogFace
+      indices={indices}
+      size={44}
+      zoom={1.9}
+      centerY={0.54}
+      className="shrink-0 bg-[radial-gradient(circle_at_50%_30%,#eaf6e4,#c9e3c0)] ring-2 ring-background dark:bg-[radial-gradient(circle_at_50%_30%,#2f4a33,#1f3324)]"
+    />
+  );
+}
+
 /**
  * Small circle showing the buddy partner's frog face on a shared task. When
  * `date` is provided and the partner has completed that occurrence, it gets a
