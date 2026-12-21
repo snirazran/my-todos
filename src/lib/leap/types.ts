@@ -16,15 +16,10 @@ export type BonusRewards = BonusReward[];
 export const LEAP_MARK_IDS = ['hold', 'leap'] as const;
 export type LeapMarkId = (typeof LEAP_MARK_IDS)[number];
 
-export type LeapMarkConfig = {
-  percent: number;
-  minDays: number;
-  minScheduled: number;
-};
-
 export type LeapLeague = {
   label: string;
-  leapPercent: number;
+  taskGoal: number;
+  weeksToAdvance: number;
   weekRewards: BonusRewards;
   plusWeekRewards: BonusRewards;
 };
@@ -32,19 +27,7 @@ export type LeapLeague = {
 export type LeapConfigView = {
   isActive: boolean;
   firstHopRewards: BonusRewards;
-  marks: Record<LeapMarkId, LeapMarkConfig>;
   leagues: LeapLeague[];
-};
-
-export type LeapDayState = 'none' | 'done' | 'open' | 'missed' | 'skipped';
-
-export type LeapHabitView = {
-  key: string;
-  taskId: string;
-  text: string;
-  scheduled: number;
-  done: number;
-  days: Array<{ date: string; state: LeapDayState }>;
 };
 
 export type LeapMarkView = {
@@ -57,6 +40,8 @@ export type LeapMarkView = {
 
 export type LeapLeagueView = {
   index: number;
+  taskGoal: number;
+  weeksToAdvance: number;
   label: string;
   weekRewards: BonusRewards;
   plusWeekRewards: BonusRewards;
@@ -85,7 +70,6 @@ export type LeapWeekView = {
   hold: LeapMarkView;
   leap: LeapMarkView;
   chest: LeapChestView;
-  habits: number;
 };
 
 export type LeapWeekOutcome =
@@ -111,6 +95,9 @@ export type LeapWeekResult = {
   firstWeek?: boolean;
   moveUpAt?: number;
   stayAt?: number;
+  goalMet?: boolean;
+  leagueWeeks?: number;
+  weeksToAdvance?: number;
   newItemIds?: string[];
   newBackgroundIds?: string[];
   newFlies?: number;
@@ -124,10 +111,11 @@ export type LeapView = {
   enabled: boolean;
   isPremium: boolean;
   league: number;
+  /** Completed qualifying weeks in this league, excluding the current week. */
+  leagueWeeks: number;
   bestLeague: number;
   leagues: LeapLeagueView[];
   week: LeapWeekView;
-  repeating: number;
   join: LeapJoin | null;
   shields: { count: number; cap: number };
   weekResult: LeapWeekResult | null;

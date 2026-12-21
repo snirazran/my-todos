@@ -18,6 +18,10 @@ import { useLeapView } from '@/components/leap/useLeapView';
 import { leapChestState } from '@/components/leap/leapCopy';
 
 const NAV_STUCK_MS = 5000;
+const badge = 'absolute -top-2 -right-3 flex min-w-5 h-5 items-center justify-center rounded-full border-2 border-background px-1 text-[10px] font-bold text-white shadow-sm animate-in zoom-in duration-300';
+const alertBadge = `${badge} bg-rose-500 dark:bg-rose-400 dark:text-rose-950`;
+const rewardBadge = `${badge} bg-amber-500 dark:bg-amber-300 dark:text-amber-950`;
+
 export default function MobileNav() {
   const pathname = usePathname();
   const { user } = useAuth();
@@ -140,7 +144,7 @@ export default function MobileNav() {
     <>
       <nav
         data-app-bottom-nav
-        className="fixed bottom-0 left-0 z-50 w-full bg-background md:hidden pb-[env(safe-area-inset-bottom)]"
+        className="fixed bottom-0 left-0 z-50 w-full bg-background dark:shadow-[0_-1px_0_hsl(var(--border)/0.65)] md:hidden pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-6 h-[76px] py-2.5">
           {navItems.map((item) => {
@@ -160,29 +164,29 @@ export default function MobileNav() {
                     className={cn('w-9 h-9', item.label === 'Friends' && 'scale-125')}
                   />
                   {item.href === '/wardrobe' && inventoryBadge > 0 ? (
-                    <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-rose-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
+                    <span className={alertBadge}>
                       {inventoryBadge > 9 ? '9+' : inventoryBadge}
                     </span>
                   ) : null}
                   {item.href === '/shop' && shopGiftReady ? (
-                    <GiftBadge className="absolute -top-3 -right-3.5 animate-in zoom-in duration-300" />
+                    <GiftBadge className="absolute -top-1.5 -right-2 animate-in zoom-in duration-300" />
                   ) : null}
                   {item.label === 'Quests' && questClaimableCount > 0 ? (
-                    <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-amber-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
+                    <span className={rewardBadge}>
                       {questClaimableCount > 99 ? '99+' : questClaimableCount}
                     </span>
                   ) : null}
                   {item.href === '/leap' && leapGiftReady ? (
-                    <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-amber-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
+                    <span className={rewardBadge}>
                       1
                     </span>
                   ) : null}
                   {item.label === 'Friends' && friendClaimable > 0 ? (
-                    <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-amber-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
+                    <span className={rewardBadge}>
                       {friendClaimable > 9 ? '9+' : friendClaimable}
                     </span>
                   ) : item.label === 'Friends' && friendRequestCount > 0 ? (
-                    <span className="absolute -top-2 -right-3 flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-[10px] font-bold text-white bg-rose-500 rounded-full border-2 border-background animate-in zoom-in duration-300 shadow-sm">
+                    <span className={alertBadge}>
                       {friendRequestCount > 9 ? '9+' : friendRequestCount}
                     </span>
                   ) : null}

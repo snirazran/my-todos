@@ -69,7 +69,7 @@ export async function scheduleTimerNotifications(opts: {
         sound: notifSound,
         smallIcon: 'ic_notification',
         iconColor: '#4CAF50',
-        extra: { type: first.type, path: '/timer' },
+        extra: { type: first.type, path: '/' },
       },
     ];
 
@@ -89,7 +89,7 @@ export async function scheduleTimerNotifications(opts: {
         sound: notifSound,
         smallIcon: 'ic_notification',
         iconColor: '#4CAF50',
-        extra: { type: 'break_complete', path: '/timer' },
+        extra: { type: 'break_complete', path: '/' },
       });
     }
 

@@ -38,8 +38,8 @@ export default function TrackingStep({ onNext, saving, direction }: OnboardingSt
         className={cn('relative z-20 flex flex-col items-center', ONBOARDING_FLOW_TOP_CLASS)}
       >
         <OnboardingHeading
-          title="Help Frogress find more people like you"
-          subtitle="Tracking shows us which ads bring people here, so we only pay for the ones that work. Frogress works the same either way."
+          title="Your privacy, your choice"
+          subtitle="Tracking helps us learn which ads bring people to Frogress. Your frog and goals work the same either way."
         />
       </motion.div>
 

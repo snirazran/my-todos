@@ -16,6 +16,7 @@ import {
   backgroundsRefundLine,
   type FrogSpeechContext,
 } from '@/lib/frogSpeech';
+import { useScreenBusy } from '@/lib/popupGate';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import {
   takePushGreeting,
@@ -29,8 +30,7 @@ import {
   leagueTitle,
   leapCompeting,
   leapLeft,
-  leapRepeating,
-  nextLeagueName,
+  promotionName,
 } from '@/components/leap/leapCopy';
 
 import { FrogBellyDeck } from './FrogBellyDeck';
@@ -70,6 +70,7 @@ type Props = {
   speechCue?: { text: string; at: number } | null;
   speechOverride?: React.ReactNode;
   onFrogDressed?: () => void;
+  homeReady?: boolean;
 };
 
 export function FrogDisplay({
@@ -104,6 +105,7 @@ export function FrogDisplay({
   speechCue = null,
   speechOverride = null,
   onFrogDressed,
+  homeReady,
 }: Props) {
   const router = useRouter();
   const { unseenCount, unseenContainerCount } = useInventory(
@@ -148,7 +150,7 @@ export function FrogDisplay({
 
   const speechEnabled = showSpeechBubble && !isGuest;
   const { view: streakView } = useLoginStreak(speechEnabled);
-  const { data: profile } = useSWR<{
+  const { data: profile, isLoading: loadingProfile } = useSWR<{
     name?: string | null;
     frogName?: string | null;
   }>(speechEnabled ? '/api/user' : null, bootstrapFetcher, {
@@ -173,11 +175,11 @@ export function FrogDisplay({
           ? firstName
           : null,
       frogName: frogName && frogName.length <= 12 ? frogName : null,
-      ...(leapView?.enabled && leapRepeating(leapView)
+      ...(leapView?.enabled
         ? {
             leapLeft:
               leapCompeting(leapView) && !leapView.week.leap.reached ? leapLeft(leapView) : 0,
-            leapNext: nextLeagueName(leapView),
+            leapNext: promotionName(leapView),
             leapLeague: leagueTitle(leagueName(leapView)),
             leapWeekStart: leapView.week.todayKey === leapView.week.weekKey,
           }
@@ -186,25 +188,72 @@ export function FrogDisplay({
   }, [profile, streakView, hunger, maxHunger, leapView]);
 
   const pendingGreeting = usePushGreeting((s) => s.greeting);
+  const [greetingAt, setGreetingAt] = React.useState(0);
   const [cue, setCue] = React.useState<{ text: string; at: number } | null>(
     null,
   );
 
   React.useEffect(() => {
-    if (!pendingGreeting || !speechEnabled || fixedSpeech) return;
-    const greeting = takePushGreeting();
-    if (!greeting) return;
-    setCue({ text: greeting.text, at: greeting.at });
-    frogRef.current?.fireEmote(greeting.emote);
-  }, [pendingGreeting, speechEnabled, fixedSpeech, frogRef]);
+    if (!pendingGreeting || !speechEnabled || fixedSpeech || paused) return;
+    const confirmed = !!pendingGreeting.nextCount && streakView?.checkedInToday &&
+      streakView.lastDayKey === pendingGreeting.day && streakView.count === pendingGreeting.nextCount;
+    const show = () => {
+      const greeting = takePushGreeting();
+      if (!greeting) return;
+      const text = confirmed ? greeting.nextCount === 8
+        ? 'Eight! That’s both hands. Tomorrow I start on toes.'
+        : `${greeting.nextCount} days together. My tally’s getting quite long.` : greeting.text;
+      const at = Date.now();
+      setCue({ text, at });
+      setGreetingAt(at);
+      frogRef.current?.fireEmote(confirmed ? 'celebrate' : greeting.emote);
+    };
+    const delay = pendingGreeting.nextCount && !confirmed
+      ? Math.max(0, pendingGreeting.at + 5000 - Date.now()) : 250;
+    const timer = window.setTimeout(show, delay);
+    return () => window.clearTimeout(timer);
+  }, [pendingGreeting, speechEnabled, fixedSpeech, paused, frogRef, streakView?.count, streakView?.checkedInToday, streakView?.lastDayKey]);
 
-  const { seenIntros, backgroundRefundFlies, markIntroSeen } = useIntros(speechEnabled);
+  const { seenIntros, backgroundRefundFlies, markIntroSeen, isLoading: loadingIntros } = useIntros(speechEnabled);
+  const screenBusy = useScreenBusy();
+  const firstHome = homeReady !== undefined && seenIntros?.firstHome === false;
+  const canGreet = firstHome && homeReady && !loadingProfile && !paused && !screenBusy &&
+    !isCatching && !timerLive && !fixedSpeech && !speechOverride && !pendingGreeting && !greetingAt;
   const fliesRescalePending = seenIntros?.fliesRescale === false;
   const backgroundsRefundPending =
     seenIntros?.backgroundsRefund === false && backgroundRefundFlies > 0;
   const introLineShownRef = React.useRef(false);
   const markIntroSeenRef = React.useRef(markIntroSeen);
-  markIntroSeenRef.current = markIntroSeen;
+  React.useEffect(() => { markIntroSeenRef.current = markIntroSeen; });
+
+  // A new frog gets the first word, even if another account on this device
+  // used the normal welcome recently. Wait for the room to be uncovered.
+  React.useEffect(() => {
+    if (!canGreet) return;
+    let timer: number;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        document.removeEventListener('visibilitychange', schedule);
+        const name = speechFacts.name?.replaceAll('*', '');
+        const at = Date.now();
+        const next = total ? 'I’m here to cheer you on.' : 'Let’s pick a tiny goal together.';
+        setCue({ text: `We’re home${name ? `, ${name}` : ''}!\n${next}`, at });
+        setGreetingAt(at);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          frogRef.current?.fireEmote('love');
+        }
+        markIntroSeenRef.current('firstHome');
+      }, 500);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [canGreet, frogRef, speechFacts.name, total]);
 
   React.useEffect(() => {
     if (!speechCue || !speechEnabled || fixedSpeech) return;
@@ -262,36 +311,33 @@ export function FrogDisplay({
   );
 
   const bubbleClassName = room ? '!top-0' : '!top-[150px]';
-  const bubble = speechOverride ? (
+  React.useEffect(() => {
+    if (!greetingAt) return;
+    const timer = window.setTimeout(() => setGreetingAt(0), 8000);
+    return () => window.clearTimeout(timer);
+  }, [greetingAt]);
+  const canSpeak = showSpeechBubble && typeof rate === 'number' &&
+    typeof done === 'number' && typeof total === 'number';
+  const bubble = speechOverride && !greetingAt ? (
     speechOverride
-  ) : fixedSpeech ? (
+  ) : (fixedSpeech || canSpeak) && (
     <FrogSpeechBubble
-      rate={0}
-      done={0}
-      total={0}
-      fixedMessage={fixedSpeech}
+      rate={rate ?? 0}
+      done={done ?? 0}
+      total={total ?? 0}
+      fixedMessage={fixedSpeech || undefined}
+      readyQuests={questClaimableCount}
+      isCatching={isCatching}
+      clickedAt={clickedAt}
+      facts={speechFacts}
+      cue={cue}
+      deferWelcome={homeReady !== undefined && (!homeReady || loadingIntros || firstHome)}
       className={bubbleClassName}
     />
-  ) : (
-    showSpeechBubble &&
-    typeof rate === 'number' &&
-    typeof done === 'number' &&
-    typeof total === 'number' && (
-      <FrogSpeechBubble
-        rate={rate}
-        done={done}
-        total={total}
-        readyQuests={questClaimableCount}
-        isCatching={isCatching}
-        clickedAt={clickedAt}
-        facts={speechFacts}
-        cue={cue}
-        className={bubbleClassName}
-      />
-    )
   );
 
   if (room) {
+    const hatClearance = indices?.hat ? Math.round(room.frogHeight / 9) : 0;
     return (
       <div
         data-fly-hero
@@ -310,7 +356,7 @@ export function FrogDisplay({
           {!isGuest && <PremiumFrogAura />}
           <div
             className="absolute inset-x-0 h-0"
-            style={{ top: room.bubbleTop }}
+            style={{ top: room.bubbleTop - hatClearance }}
           >
             {bubble}
           </div>

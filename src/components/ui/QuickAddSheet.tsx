@@ -44,7 +44,6 @@ import {
 } from '@/components/board/helpers';
 import Fly from '@/components/ui/fly';
 import { LilyInk } from '@/components/ui/TaskAdornments';
-import { useLeapView } from '@/components/leap/useLeapView';
 import { useIntros } from '@/hooks/useIntros';
 import { useUIStore } from '@/lib/uiStore';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -729,9 +728,7 @@ function ClassicQuickAddSheet({
     isLater || anchorDisplayDay === 7 ? todayIndex : anchorDisplayDay
   ) as DisplayDay;
   const repeatsOn = repeat !== 'this-week';
-  const { data: leapView } = useLeapView(open);
   const reduceMotion = useReducedMotion();
-  const leapLily = repeatsOn && !!leapView?.enabled;
   const { data: savedBacklog } = useSWR<SavedIdeaTask[]>(
     open ? SAVED_TASKS_KEY : null,
     fetcher,
@@ -1641,7 +1638,7 @@ function ClassicQuickAddSheet({
                             <span
                               aria-hidden="true"
                               className={`pointer-events-none absolute bottom-1 right-1 text-[11px] font-bold tabular-nums ${
-                                text.length >= 100 ? 'text-rose-500' : 'text-rose-400'
+                                text.length >= 100 ? 'text-rose-500 dark:text-destructive' : 'text-rose-400'
                               }`}
                             >
                               {text.length}/100
@@ -1768,11 +1765,7 @@ function ClassicQuickAddSheet({
                             tint="green"
                             icon={<Repeat className="h-4 w-4" strokeWidth={2.5} />}
                             label={repeatsOn ? repeatShortLabel : 'Repeat'}
-                            ariaLabel={
-                              repeatsOn
-                                ? `Repeats ${repeatShortLabel}${leapLily ? ', counts toward your weekly league' : ''}`
-                                : 'Repeat'
-                            }
+                            ariaLabel={repeatsOn ? `Repeats ${repeatShortLabel}` : 'Repeat'}
                             active={repeatsOn}
                             hint="quickadd-repeat"
                             onClick={() => setActivePicker('repeat')}

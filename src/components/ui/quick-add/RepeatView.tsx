@@ -52,7 +52,7 @@ const sameDays = (a: number[], b: number[]) =>
   a.length === b.length && b.every((d) => a.indexOf(d) >= 0);
 
 const ROW =
-  'flex h-14 w-full items-center gap-3 pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50';
+  'flex h-14 w-full items-center gap-3 pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 /**
  * The repeat picker body used by both QuickAddSheet's PickerSheet and the task
@@ -63,6 +63,7 @@ const ROW =
  */
 export function RepeatView({
   currentMode,
+  mixed = false,
   setRepeatMode,
   repeatDayLabel,
   monthlyLabel,
@@ -77,6 +78,7 @@ export function RepeatView({
   weeklyOnly = false,
 }: {
   currentMode: RepeatMode;
+  mixed?: boolean;
   setRepeatMode: (mode: RepeatMode) => void;
   repeatDayLabel: string;
   /** Label for the monthly option, e.g. "Every month on the 11th". */
@@ -140,7 +142,7 @@ export function RepeatView({
 
   const repeating = currentMode !== 'none';
   const customActive = currentMode === 'custom' && !weeklyRule;
-  const summary =
+  const summary = mixed ? 'Different schedules' :
     currentMode === 'none'
       ? "Doesn't repeat"
       : currentMode === 'daily'
@@ -167,7 +169,7 @@ export function RepeatView({
         className="mb-3 grid grid-cols-4 gap-2"
       >
         {PRESETS.map((preset) => {
-          const selected = preset.mode === currentMode;
+          const selected = !mixed && preset.mode === currentMode;
           return (
             <button
               key={preset.mode}
@@ -180,7 +182,7 @@ export function RepeatView({
               }}
               className={`flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl text-[12.5px] font-extrabold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] ${
                 selected
-                  ? 'bg-primary/10 text-primary ring-2 ring-inset ring-primary/40'
+                  ? 'bg-primary/10 text-primary ring-2 ring-inset ring-primary/40 dark:ring-primary'
                   : 'bg-muted/50 text-foreground/70 [@media(hover:hover)]:hover:bg-muted'
               }`}
             >
@@ -248,7 +250,7 @@ export function RepeatView({
               {monthlyLabel}
             </span>
             {currentMode === 'monthly' && (
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white">
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground">
                 <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
               </span>
             )}

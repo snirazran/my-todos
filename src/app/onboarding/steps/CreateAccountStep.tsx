@@ -2,8 +2,6 @@
 
 import {
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -11,7 +9,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import { Capacitor } from '@capacitor/core';
-import { Check, Loader2, Mail, MailCheck } from 'lucide-react';
+import { ChevronRight, Loader2, Mail, MailCheck } from 'lucide-react';
 import { sendSignInLinkToEmail, signOut, type AuthCredential } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { clearSessionCookie, establishSessionCookie } from '@/lib/authCookie';
@@ -40,7 +38,7 @@ import { describeSignInMethod, lookupAccountByEmail } from '@/lib/accountLookup'
 import { clearOnboardingDraft, keepOnboardingDraftForReturn } from '@/lib/onboardingDraft';
 import { hapticSuccess } from '@/lib/haptics';
 import { playSuccess } from '@/lib/catchSounds';
-import { findStarterSkin } from '@/lib/skins/starterSkins';
+import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { GoogleIcon } from '@/components/ui/GoogleIcon';
@@ -52,7 +50,6 @@ import {
   OnboardingSpeechBubble,
   ONBOARDING_FLOW_TOP_CLASS,
   ONBOARDING_SPLIT_STEP_CLASS,
-  useTypewriter,
 } from './OnboardingFrogHeader';
 import { OnboardingButton, OnboardingFooter } from './OnboardingFooter';
 
@@ -65,31 +62,28 @@ type ReturningAccount = {
 
 const EMAIL_LINK_STORAGE_KEY = 'emailForSignIn';
 
-const SAVE_ME_LINE = '*Ribbit!* Save me so I remember everything you told me!';
-
-const SAVED_HOLD_MS = 650;
-const CARD_FULL_PX = 96;
-const CARD_COMPACT_PX = 76;
-
-type CardSize = 'full' | 'compact' | 'none';
+function goalPreview(raw?: string): string[] {
+  try {
+    const pair = JSON.parse(raw || '[]');
+    return Array.isArray(pair) && pair.every((value) => typeof value === 'string') ? pair : [];
+  } catch {
+    return [];
+  }
+}
 
 const LEGAL_LINK_CLASS =
   'font-semibold text-foreground/80 underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground/70';
 
-const variants = {
-  enter: { opacity: 0, y: 8 },
-  center: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-};
-
-export default function CreateAccountStep({ selections, onNext, saving }: OnboardingStepProps) {
+export default function CreateAccountStep({
+  selections, onNext, onBack, saving, onBusyChange, onAccountReady,
+}: OnboardingStepProps & {
+  onBusyChange: (busy: boolean) => void;
+  onAccountReady: (uid: string) => void;
+}) {
   const frogName = selections.frogName?.[0]?.trim() || 'Cookie';
   const humanName = selections.humanName?.[0]?.trim() || null;
-  const skin = findStarterSkin(selections.frogSkin?.[0]);
-  const [saved, setSaved] = useState(false);
-  const [skipAsk, setSkipAsk] = useState(false);
-  const roomRef = useRef<HTMLDivElement>(null);
-  const [cardSize, setCardSize] = useState<CardSize>('none');
+  const [firstGoal, cadence] = goalPreview(selections.starterGoalPreview?.[0]);
+  const goalCount = selections.starterPlan?.length ?? 0;
   const [step, setStep] = useState<Step>('enter');
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +103,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
     'new-account',
   );
   const [switching, setSwitching] = useState(false);
-  const typedSaveLine = useTypewriter(SAVE_ME_LINE);
+  const greeting = humanName && humanName.length <= 18 ? `${humanName}, we’re a team now!` : 'We’re a team now!';
 
   useEffect(() => {
     setAppleFirst(Capacitor.getPlatform() === 'ios');
@@ -135,14 +129,15 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    if (!res.ok) throw new Error('Could not load your account. Please try again.');
+    const data = (await res.json()) as {
       isNewUser?: boolean;
       alreadyOnboarded?: boolean;
       name?: string | null;
       frogName?: string | null;
     };
     if (data.isNewUser && !user.isAnonymous) trackRegistration(user.uid);
-    return data;
+    return { ...data, uid: user.uid };
   };
 
   // Signing in landed on an account that already exists and already has a frog.
@@ -160,11 +155,10 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
     setSwitching(false);
   };
 
-  const finishSaved = () => {
-    setSaved(true);
+  const finishSaved = (uid: string) => {
     hapticSuccess();
     playSuccess();
-    window.setTimeout(onNext, SAVED_HOLD_MS);
+    onAccountReady(uid);
   };
 
   const handleGoogle = async () => {
@@ -178,7 +172,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
         showReturning(data);
         return;
       }
-      finishSaved();
+      finishSaved(data.uid);
     } catch (signInError: any) {
       if (signInError instanceof GoogleAccountExistsError) {
         setConflict({ credential: signInError.credential, provider: 'google' });
@@ -200,7 +194,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
         showReturning(data);
         return;
       }
-      finishSaved();
+      finishSaved(data.uid);
     } catch (signInError: any) {
       if (signInError instanceof AppleAccountExistsError) {
         setConflict({ credential: signInError.credential, provider: 'apple' });
@@ -228,7 +222,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
       }
       setConflict(null);
       setSwitching(false);
-      finishSaved();
+      finishSaved(data.uid);
     } catch (switchError: any) {
       setConflict(null);
       setError(
@@ -313,7 +307,11 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
 
   const returningFrogName = returning?.frogName?.trim() || 'your frog';
 
-  const busy = pending !== null || saving || saved;
+  const busy = pending !== null || saving || switching;
+  useEffect(() => {
+    onBusyChange(busy || !!returning || emailOpen);
+    return () => onBusyChange(false);
+  }, [busy, returning, emailOpen, onBusyChange]);
 
   const google = (primary: boolean) => (
     <ProviderButton
@@ -337,22 +335,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
       <AppleIcon className="h-[18px] w-[18px] shrink-0" /> Continue with Apple
     </ProviderButton>
   );
-  const providerButtons = appleFirst ? [apple(true), google(false)] : [google(true), apple(false)];
-
-  useLayoutEffect(() => {
-    const room = roomRef.current;
-    if (!room) return;
-    const measure = () => {
-      const height = room.clientHeight;
-      setCardSize(
-        height >= CARD_FULL_PX ? 'full' : height >= CARD_COMPACT_PX ? 'compact' : 'none',
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(room);
-    return () => observer.disconnect();
-  }, [step]);
+  const providerButtons = appleFirst ? [apple(true), google(false)] : [google(false), apple(true)];
 
   const swap = {
     initial: { opacity: 0, y: 8 },
@@ -363,45 +346,38 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
 
   return (
     <div className={cn('relative flex w-full flex-1 flex-col', ONBOARDING_SPLIT_STEP_CLASS)}>
-      {step === 'enter' && !emailOpen ? (
-        <button
-          type="button"
-          onClick={() => setSkipAsk(true)}
-          disabled={busy}
-          className="absolute right-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-40 flex h-10 items-center lg:right-[max(3rem,calc((50%_-_30rem)/2))] lg:top-6 rounded-full bg-background/90 px-4 text-[14px] font-black text-muted-foreground shadow-md ring-1 ring-border/40 backdrop-blur transition animate-in fade-in duration-300 hover:bg-background disabled:opacity-60"
-        >
-          Skip
-        </button>
-      ) : null}
       {step === 'enter' ? (
-        <OnboardingSpeechBubble message={SAVE_ME_LINE} typedChars={typedSaveLine} />
+        <OnboardingSpeechBubble message={greeting} />
       ) : null}
       <div className={cn('relative z-20 flex w-full flex-1 flex-col items-center lg:flex-none', ONBOARDING_FLOW_TOP_CLASS)}>
         <OnboardingHeading
-          title={step === 'enter' ? `Don't lose ${frogName}!` : 'Check your inbox'}
+          title={step === 'enter' ? `Save your progress with ${frogName}` : 'Check your inbox'}
           subtitle={
             step === 'enter'
-              ? 'Save your progress with a free account.'
+              ? 'Create a free account to pick up where you left off on any device.'
               : sentIntent === 'existing-account'
                 ? 'Tap the link to sign back into your account.'
-                : 'Tap the link to finish. You can keep going meanwhile.'
+                : 'Open the link on this device to finish signing in.'
           }
         />
-        {step === 'enter' ? (
-          <div ref={roomRef} className="relative mt-6 w-full flex-1 md:w-80 lg:h-28 lg:flex-none">
-            {cardSize !== 'none' ? (
-              <div className="absolute inset-x-0 top-0">
-                <SaveCard
-                  frogName={frogName}
-                  humanName={humanName}
-                  skin={skin}
-                  saved={saved}
-                  compact={cardSize === 'compact'}
-                />
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        {step === 'enter' && !emailOpen && firstGoal && (
+          <button
+            type="button"
+            onClick={onBack}
+            disabled={busy}
+            aria-label={`Review your goals. ${firstGoal}, ${cadence}`}
+            className="mt-5 flex w-full max-w-[400px] items-center gap-3 rounded-[20px] bg-primary/[0.075] px-4 py-3 text-left transition-colors hover:bg-primary/10 disabled:pointer-events-none narrow:px-3"
+          >
+            <GoalArt text={firstGoal} taskRow />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-bold text-primary">
+                {goalCount > 1 ? `First of ${goalCount} goals` : 'Our first goal'} · {cadence}
+              </span>
+              <span className="mt-0.5 line-clamp-2 break-words text-[15px] font-semibold leading-snug">{firstGoal}</span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-primary" />
+          </button>
+        )}
         {step === 'email-sent' ? (
           <motion.div
             {...swap}
@@ -432,7 +408,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
       >
         <AnimatePresence mode="wait" initial={false}>
           {step === 'enter' && !emailOpen ? (
-            <motion.div key="providers" {...swap} className="flex w-full flex-col gap-3 md:w-80">
+            <motion.div key="providers" {...swap} className="flex w-full max-w-[400px] flex-col gap-3">
               {providerButtons}
               <ProviderButton
                 onClick={() => {
@@ -482,7 +458,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
           ) : sentIntent === 'new-account' ? (
             <motion.div key="sent" {...swap} className="flex w-full justify-center">
               <OnboardingButton onClick={onNext} loading={saving}>
-                Continue
+                Continue as a guest for now
               </OnboardingButton>
             </motion.div>
           ) : null}
@@ -491,7 +467,7 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
         {error ? <ErrorMsg>{error}</ErrorMsg> : null}
 
         {step === 'enter' ? (
-          <p className="mt-1 max-w-[23rem] text-balance text-center text-[11px] leading-snug text-muted-foreground">
+          <p className="mt-1 max-w-[23rem] text-balance text-center text-xs leading-snug text-muted-foreground">
             By continuing, you agree to our{' '}
             <Link href="/terms" className={LEGAL_LINK_CLASS}>
               Terms
@@ -516,30 +492,17 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
             >
               Back
             </OnboardingButton>
-          ) : null
+          ) : (
+            <OnboardingButton variant="ghost" disabled={busy} onClick={onNext}>
+              Continue as a guest on this device
+            </OnboardingButton>
+          )
         ) : (
-          <OnboardingButton variant="ghost" onClick={() => setStep('enter')} disabled={saving}>
+          <OnboardingButton variant="ghost" onClick={() => { setStep('enter'); setEmailOpen(true); }} disabled={saving}>
             Use a different email
           </OnboardingButton>
         )}
       </OnboardingFooter>
-
-      <AccountConflictDialog
-        open={skipAsk}
-        title={`Skip saving ${frogName}?`}
-        message={`Without an account, ${frogName} only lives on this device. Delete the app or switch phones and ${frogName} is gone.`}
-        confirmLabel={`Save ${frogName}`}
-        cancelLabel="Skip anyway"
-        dismissOnBackdrop={false}
-        onConfirm={() => {
-          setSkipAsk(false);
-          void (appleFirst ? handleApple() : handleGoogle());
-        }}
-        onCancel={() => {
-          setSkipAsk(false);
-          onNext();
-        }}
-      />
 
       <AccountConflictDialog
         open={!!existingEmail}
@@ -585,77 +548,6 @@ export default function CreateAccountStep({ selections, onNext, saving }: Onboar
   );
 }
 
-function SaveCard({
-  frogName,
-  humanName,
-  skin,
-  saved,
-  compact,
-}: {
-  frogName: string;
-  humanName: string | null;
-  skin: ReturnType<typeof findStarterSkin>;
-  saved: boolean;
-  compact: boolean;
-}) {
-  const owner = humanName ? `${humanName}’s` : 'Your';
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full overflow-hidden rounded-[22px] border-2 border-border/60 bg-card shadow-[0_3px_0_0_rgba(0,0,0,0.05)]"
-    >
-      <div className={cn('flex items-center gap-3 px-3.5', compact ? 'py-2' : 'py-3')}>
-        <span
-          aria-hidden
-          className={cn(
-            'flex shrink-0 items-end justify-center overflow-hidden rounded-2xl',
-            compact ? 'h-11 w-11' : 'h-[52px] w-[52px]',
-          )}
-          style={{ backgroundColor: `${skin.color}38` }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={skin.image} alt="" className="w-[86%] translate-y-[8%]" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-black leading-tight text-foreground">
-            {frogName}
-          </span>
-          <span className="mt-0.5 block truncate text-[13px] font-semibold text-muted-foreground">
-            {owner} {skin.label.toLowerCase()} frog
-          </span>
-        </span>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={saved ? 'saved' : 'unsaved'}
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.7 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 26 }}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-black',
-              saved
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
-            )}
-          >
-            {saved ? (
-              <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
-            ) : (
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inset-0 rounded-full bg-amber-500 motion-safe:animate-ping" />
-                <span className="relative h-2 w-2 rounded-full bg-amber-500" />
-              </span>
-            )}
-            {saved ? 'Saved' : 'Not saved'}
-          </motion.span>
-        </AnimatePresence>
-      </div>
-    </motion.div>
-  );
-}
-
 function ProviderButton({
   children,
   onClick,
@@ -677,7 +569,7 @@ function ProviderButton({
       className={cn(
         'flex h-[50px] w-full items-center justify-center gap-2.5 rounded-2xl text-[15px] font-black transition-[transform,box-shadow,opacity] [-webkit-tap-highlight-color:transparent] active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-60',
         primary
-          ? 'bg-foreground text-background shadow-[0_3px_0_0_rgba(0,0,0,0.35)] dark:shadow-[0_3px_0_0_rgba(255,255,255,0.25)]'
+          ? 'bg-black text-white shadow-[0_3px_0_0_#3f3f46] dark:bg-white dark:text-black dark:shadow-[0_3px_0_0_#a1a1aa]'
           : 'bg-card text-foreground shadow-[0_3px_0_0_hsl(var(--border))] ring-1 ring-border',
       )}
     >
@@ -688,7 +580,7 @@ function ProviderButton({
 
 function ErrorMsg({ children }: { children: ReactNode }) {
   return (
-    <p className="w-full rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-center text-[13px] font-black text-destructive">
+    <p role="alert" className="w-full rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-center text-[13px] font-black text-destructive">
       {children}
     </p>
   );

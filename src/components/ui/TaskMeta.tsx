@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarDays,
   Clock,
+  Coffee,
   Flame,
   ListChecks,
   StickyNote,
@@ -92,7 +93,7 @@ export function TaskMeta({
       key: 'streak',
       node: (
         <span
-          className="inline-flex flex-shrink-0 items-center gap-0.5 text-orange-500"
+          className="inline-flex flex-shrink-0 items-center gap-0.5 text-orange-500 dark:text-orange-400"
           title={`${streak} in a row`}
         >
           <Flame className={flagSize} fill="currentColor" />
@@ -183,128 +184,83 @@ export function TaskMetaLine({
   trailing?: React.ReactNode;
   className?: string;
 }) {
-  const parts: { key: string; node: React.ReactNode; fill?: boolean }[] = [];
   const tag = tags?.[0];
+  const more = (tags?.length ?? 0) - 1;
+  const hasTime = !!(startTime || activePhase);
+  const streakOnly = !tag && !hasTime && !fromCalendar && !focusSeconds && !trailing;
+  if (streakOnly && streak <= 0) return null;
 
-  if (tag) {
-    const more = (tags?.length ?? 0) - 1;
-    parts.push({
-      key: 'tag',
-      fill: true,
-      node: (
-        <span className="flex min-w-0 items-center font-medium text-foreground/65">
-          {tag.color && (
-            <span aria-hidden className="mr-1.5 size-2 shrink-0 rounded-full ring-1 ring-inset ring-foreground/10" style={{ backgroundColor: tag.color }} />
-          )}
-          <span className="truncate">{tag.name}</span>
-          {more > 0 && <span className="ml-1 shrink-0 tabular-nums">+{more}</span>}
-        </span>
-      ),
-    });
-  }
-
-  if (activePhase) {
-    parts.push({
-      key: 'phase',
-      node: (
-        <span
-          className={cn(
-            'inline-flex items-center gap-1 font-bold',
-            activePhase === 'break' ? 'text-sky-600 dark:text-sky-400' : 'text-primary',
-          )}
-        >
-          <span
-            className={cn(
-              'h-1.5 w-1.5 shrink-0 animate-pulse rounded-full motion-reduce:animate-none',
-              activePhase === 'break' ? 'bg-sky-500' : 'bg-primary',
-            )}
-          />
-          {activePhase === 'break' ? 'Break' : 'Focus'}
-        </span>
-      ),
-    });
-  } else if (startTime) {
-    const highlight = isNext && !isDone;
-    parts.push({
-      key: 'time',
-      node: (
-        <span
-          className={cn(
-            'tabular-nums',
-            highlight ? 'font-bold text-primary' : 'font-semibold text-muted-foreground',
-          )}
-        >
-          {endTime && endTime !== startTime ? `${startTime}–${endTime}` : startTime}
-        </span>
-      ),
-    });
-  }
-
-  if (streak > 0) {
-    parts.push({
-      key: 'streak',
-      node: (
-        <span
-          aria-label={`${streak} in a row`}
-          title={`${streak} in a row`}
-          className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-foreground/70"
-        >
-          <Flame
-            aria-hidden
-            className="h-3.5 w-3.5 text-orange-500 dark:text-orange-400"
-            fill="currentColor"
-            strokeWidth={0}
-          />
-          {streak}{!tag && !startTime && !activePhase && !fromCalendar && !focusSeconds && !trailing && ' in a row'}
-        </span>
-      ),
-    });
-  }
-
-  if (fromCalendar) {
-    parts.push({
-      key: 'calendar',
-      node: (
-        <CalendarDays
-          aria-label="From your calendar"
-          className="h-3 w-3 text-blue-500/80 dark:text-blue-400/80"
-          strokeWidth={2.5}
-        />
-      ),
-    });
-  }
-
-  if (focusSeconds > 0) {
-    parts.push({
-      key: 'focus',
-      node: (
-        <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-primary/80">
-          <Timer className="h-3 w-3" strokeWidth={2.5} />
-          {formatFocusSpan(focusSeconds)}
-        </span>
-      ),
-    });
-  }
-
-  if (!parts.length && !trailing) return null;
+  const TimeIcon = fromCalendar ? CalendarDays : Clock;
+  const PhaseIcon = activePhase === 'break' ? Coffee : Timer;
+  const streakLabel = `${streak} in a row`;
 
   return (
     <span
       className={cn(
-        'mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-[12px] leading-4',
+        'mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold leading-[18px] tabular-nums text-foreground/65 narrow:gap-x-2',
         className,
       )}
     >
-      {parts.map((part) => (
-        <span key={part.key} className={cn('flex items-center', part.fill ? 'min-w-0 max-w-full' : 'shrink-0')}>
-          {part.node}
+      {activePhase ? (
+        <span className={cn(
+          'inline-flex items-center gap-1 font-bold',
+          activePhase === 'break' ? 'text-sky-700 dark:text-sky-400' : 'text-primary',
+        )}>
+          <PhaseIcon aria-hidden className="size-3.5" strokeWidth={2.5} />
+          {activePhase === 'break' ? 'Break' : 'Focus'}
         </span>
-      ))}
-      {trailing && (
-        <span className="flex shrink-0 items-center">
-          {trailing}
+      ) : startTime ? (
+        <span
+          dir="ltr"
+          className={cn('inline-flex items-center gap-1 whitespace-nowrap', isNext && !isDone && 'font-bold text-primary')}
+        >
+          <TimeIcon
+            aria-label={fromCalendar ? 'From your calendar' : undefined}
+            aria-hidden={!fromCalendar}
+            className="size-3.5"
+            strokeWidth={2.25}
+          />
+          {endTime && endTime !== startTime ? `${startTime}–${endTime}` : startTime}
+        </span>
+      ) : null}
+      {fromCalendar && (!startTime || activePhase) && (
+        <CalendarDays aria-label="From your calendar" className="size-3.5" strokeWidth={2.25} />
+      )}
+
+      {(tag || streak > 0) && (
+        <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+          {tag && (
+            <span
+              title={tags?.map(({ name }) => name).join(', ')}
+              className={cn('inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-muted px-1.5', tag.color && 'tag-chip')}
+              style={tag.color ? {
+                backgroundColor: `color-mix(in srgb, ${tag.color} 13%, transparent)`,
+                ['--tag-color' as string]: tag.color,
+              } : undefined}
+            >
+              <bdi className="truncate">{tag.name}</bdi>
+              {more > 0 && <span className="shrink-0">+{more}</span>}
+            </span>
+          )}
+          {streak > 0 && (
+            <span
+              aria-label={streakLabel}
+              title={streakLabel}
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap"
+            >
+              <Flame aria-hidden className="size-3.5 fill-current text-orange-500 dark:text-orange-400" />
+              {streakOnly ? streakLabel : streak}
+            </span>
+          )}
         </span>
       )}
+      {focusSeconds > 0 && (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-primary">
+          <Clock aria-label="Time focused" className="size-3.5" strokeWidth={2.25} />
+          {formatFocusSpan(focusSeconds)}
+        </span>
+      )}
+      {trailing}
     </span>
   );
 }

@@ -1,52 +1,41 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
-import { Icon } from '@/components/ui/Icon';
 import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leapPlusChestWaiting } from './leapCopy';
-import { LeapPrizeTile } from './LeapPrizeTile';
+import { CompactPlusPrizes, LeapBundle } from './LeapBundle';
+import { Icon } from '@/components/ui/Icon';
 
-export function LeapPlusRow({
-  view,
-  onClick,
-  className,
-}: {
-  view: LeapView;
-  onClick: () => void;
-  className?: string;
-}) {
+export function LeapPlusRow({ view, onClick, compact }: { view: LeapView; onClick: () => void; compact?: boolean }) {
   const waiting = leapPlusChestWaiting(view);
-  const rewards = view.week.chest.plusRewards;
-  const tiles = [
-    ...rewards.filter((reward) => reward.type !== 'FLIES'),
-    ...rewards.filter((reward) => reward.type === 'FLIES'),
-  ].slice(0, 2);
+  if (compact) {
+    return (
+      <button type="button" onClick={onClick}
+        className={cn('group flex min-h-12 w-full touch-manipulation items-center gap-2 rounded-2xl px-3 py-1.5 text-left narrow:gap-1 narrow:px-2',
+          waiting ? 'plus-upgrade-button plus-club' : 'bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-400/10 dark:text-amber-200')}>
+        <Icon name="frogPlus" className="size-8 shrink-0" />
+        <span className="min-w-0 flex-1 text-sm font-bold leading-tight tracking-tight narrow:text-[13px]">
+          {waiting ? 'Unlock Plus gift' : 'Extra gift with Plus'}
+        </span>
+        <CompactPlusPrizes view={view} />
+        <span className="grid size-6 shrink-0 place-items-center">
+          <ChevronRight aria-hidden className="size-4" strokeWidth={3.5} />
+        </span>
+      </button>
+    );
+  }
   return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-      className={cn(
-        'plus-upgrade-button relative flex min-h-[76px] w-full touch-manipulation items-center gap-2 rounded-[18px] px-2.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground narrow:gap-1.5',
-        waiting ? 'plus-club' : 'plus-club-soft',
-        className,
-      )}
-    >
-      <span className="shrink-0">
-        <Icon name="frogPlus" label="Plus" className="plus-cta-frog h-11 w-11 narrow:h-9 narrow:w-9" />
-      </span>
-      <span className="min-w-0 flex-1 text-[15px] font-black leading-tight tracking-tight narrow:text-[13px]">
-        {waiting ? 'Your Plus gift is waiting' : 'Open a second gift with Plus'}
-      </span>
-      <span className="flex shrink-0 items-center gap-1.5 rounded-[14px] bg-black/[0.07] p-1.5 dark:bg-black/20">
-        {tiles.map((reward, index) => (
-          <LeapPrizeTile key={index} reward={reward} view={view} size="sm" offset={index + 2} lane="plus" compact className="w-10 narrow:w-8" />
-        ))}
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden />
+    <button type="button" onClick={onClick} className={cn(
+      'plus-upgrade-button flex w-full touch-manipulation items-center rounded-2xl px-4 pb-2 pt-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground narrow:px-3 [@media(max-height:620px)]:py-1.5',
+      waiting ? 'plus-club group border border-[#e7ad29] bg-gradient-to-b from-white/20 to-transparent' : 'plus-club-soft',
+    )}>
+      <LeapBundle view={view} rewards={view.week.chest.plusRewards} plus
+        title={waiting ? 'Unlock your Plus gift' : 'Extra gift with Plus'}
+        action={<span className={cn('grid size-8 shrink-0 place-items-center rounded-full [@container(max-width:379px)]:size-6',
+          waiting ? 'bg-[#fff5cc] text-[#865409] shadow-[0_2px_0_#c58b15] group-active:translate-y-0.5 group-active:shadow-none' : 'bg-white/40 dark:bg-black/10')}>
+          <ChevronRight className="size-[18px]" strokeWidth={3} aria-hidden />
+        </span>} />
     </button>
   );
 }

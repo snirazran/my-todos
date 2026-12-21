@@ -1,217 +1,95 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import {
-  CalendarDays,
-  CopyPlus,
-  ListChecks,
-  MoreHorizontal,
-  Repeat,
-  Tag,
-  Trash2,
-  X,
+  Bell, CalendarDays, Ellipsis, LoaderCircle, Repeat, Tag, X,
 } from 'lucide-react';
-import { Icon } from '@/components/ui/Icon';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { Squircle } from '@/components/ui/quick-add/kit';
 
-export type BulkAction =
-  | 'move'
-  | 'tags'
-  | 'repeat'
-  | 'duplicate'
-  | 'backlog'
-  | 'delete'
-  | 'selectAll';
+const actions = [
+  { id: 'move', label: 'Move', icon: CalendarDays, tint: 'sky' },
+  { id: 'tags', label: 'Tags', icon: Tag, tint: 'teal' },
+  { id: 'reminder', label: 'Remind', icon: Bell, tint: 'amber' },
+  { id: 'repeat', label: 'Repeat', icon: Repeat, tint: 'violet' },
+  { id: 'more', label: 'More', icon: Ellipsis, tint: 'neutral' },
+] as const;
 
-const PRIMARY: { id: BulkAction; label: string; icon: React.ReactNode }[] = [
-  { id: 'move', label: 'Move', icon: <CalendarDays className="h-5 w-5" /> },
-  { id: 'tags', label: 'Tags', icon: <Tag className="h-5 w-5" /> },
-  { id: 'repeat', label: 'Repeat', icon: <Repeat className="h-5 w-5" /> },
-];
+export type BulkAction = (typeof actions)[number]['id'] | 'duplicate' | 'section' | 'delete';
 
 export default function BulkActionBar({
-  count,
-  bottomOffset,
-  onAction,
-  onClear,
+  count, total, busy, obscured, onAction, onSelectAll, onExit,
 }: {
   count: number;
-  /** Extra px to lift the bar above the notification stack. */
-  bottomOffset: number;
+  total: number;
+  busy: boolean;
+  obscured: boolean;
   onAction: (action: BulkAction) => void;
-  onClear: () => void;
+  onSelectAll: () => void;
+  onExit: () => void;
 }) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
-  // Labels are dropped only on genuinely narrow phones — the icon row alone is
-  // ambiguous, so it stays the exception rather than the mobile default.
-  const iconOnly = useMediaQuery('(max-width: 389px)');
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const close = (e: PointerEvent) => {
-      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
-    };
-    window.addEventListener('pointerdown', close);
-    return () => window.removeEventListener('pointerdown', close);
-  }, [moreOpen]);
-
-  useEffect(() => {
-    if (count === 0) setMoreOpen(false);
-  }, [count]);
-
-  const run = (action: BulkAction) => {
-    setMoreOpen(false);
-    onAction(action);
-  };
-
-  const disabled = count === 0;
+  const reduceMotion = useReducedMotion();
+  const isPresent = useIsPresent();
+  const all = count > 0 && count === total;
 
   return (
-    <div
-      style={{ ['--stack' as string]: `${bottomOffset}px` }}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-[70] px-3 pb-[calc(env(safe-area-inset-bottom)+84px+var(--stack))] md:px-4 md:pb-[calc(env(safe-area-inset-bottom)+32px+var(--stack))]"
+    <motion.div
+      data-bulk-bar={isPresent ? 'open' : 'closing'}
+      inert={obscured || !isPresent}
+      data-has-selection={count > 0 ? '' : undefined}
+      role="region"
+      aria-label="Bulk edit"
+      initial={reduceMotion ? false : { y: '125%' }}
+      animate={{ y: '0%' }}
+      exit={{ y: '125%' }}
+      transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 0.75, 0.25, 1] }}
+      className="fixed inset-x-0 bottom-0 z-[70] mx-auto select-none rounded-t-[24px] bg-card px-2 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2 text-card-foreground shadow-[0_-4px_24px_rgba(20,45,24,0.13)] dark:ring-1 dark:ring-border md:bottom-6 md:max-w-[500px] md:rounded-[24px] md:pb-2 md:shadow-xl"
     >
-      <motion.div
-        initial={{ y: 24, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 24, opacity: 0 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-        className="pointer-events-auto relative mx-auto flex w-full max-w-[420px] items-center gap-1 rounded-[28px] border border-border/50 bg-card px-2 py-2 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.35)] md:max-w-[520px]"
-      >
-        <button
-          type="button"
-          onClick={onClear}
-          aria-label="Clear selection"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors active:scale-90 [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground"
-        >
-          <X className="h-5 w-5" strokeWidth={2.5} />
-        </button>
-
-        <span
-          aria-live="polite"
-          className="shrink-0 whitespace-nowrap rounded-full bg-primary/12 px-2.5 py-1.5 text-[13px] font-black tabular-nums text-primary"
-        >
-          {count}
-          {!iconOnly && ' selected'}
-        </span>
-
-        <div className="ml-auto flex min-w-0 items-center gap-0.5">
-          {PRIMARY.map((a) => {
-            return (
-              <button
-                key={a.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => run(a.id)}
-                aria-label={a.label}
-                title={a.label}
-                className={`flex h-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 disabled:pointer-events-none disabled:opacity-35 ${
-                  iconOnly ? 'w-11' : 'w-[54px]'
-                } text-muted-foreground [@media(hover:hover)]:hover:bg-primary/10 [@media(hover:hover)]:hover:text-primary`}
-              >
-                {a.icon}
-                {!iconOnly && (
-                  <span className="text-[11px] font-black tracking-wide">
-                    {a.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          <div ref={moreRef} className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setMoreOpen((v) => !v)}
-              aria-label="More actions"
-              aria-expanded={moreOpen}
-              className={`flex h-11 flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 ${
-                iconOnly ? 'w-11' : 'w-[54px]'
-              } ${
-                moreOpen
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground [@media(hover:hover)]:hover:bg-primary/10 [@media(hover:hover)]:hover:text-primary'
-              }`}
-            >
-              <MoreHorizontal className="h-5 w-5" />
-              {!iconOnly && (
-                <span className="text-[11px] font-black tracking-wide">
-                  More
-                </span>
-              )}
-            </button>
-
-            <AnimatePresence>
-              {moreOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                  transition={{ duration: 0.15, ease: 'easeOut' }}
-                  className="absolute bottom-[calc(100%+10px)] right-0 z-10 w-[212px] overflow-hidden rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
-                >
-                  <MoreItem
-                    icon={<ListChecks className="h-[18px] w-[18px]" />}
-                    label="Select all this day"
-                    onClick={() => run('selectAll')}
-                  />
-                  <MoreItem
-                    icon={<CopyPlus className="h-[18px] w-[18px]" />}
-                    label="Duplicate to…"
-                    disabled={disabled}
-                    onClick={() => run('duplicate')}
-                  />
-                  <MoreItem
-                    icon={<Icon name="saved" className="h-[18px] w-[18px]" />}
-                    label="Save for later"
-                    disabled={disabled}
-                    onClick={() => run('backlog')}
-                  />
-                  <MoreItem
-                    icon={<Trash2 className="h-[18px] w-[18px] text-red-500" />}
-                    label="Delete"
-                    danger
-                    disabled={disabled}
-                    onClick={() => run('delete')}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+      <div className="mx-auto max-w-[500px]">
+        <div className="flex min-h-[56px] items-center gap-1 px-1">
+          <button
+            type="button"
+            onClick={onExit}
+            disabled={busy}
+            aria-label="Exit bulk edit"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground active:scale-95 disabled:opacity-40 [@media(hover:hover)]:hover:bg-muted"
+          >
+            <X size={21} strokeWidth={2.5} />
+          </button>
+          <span role="status" className="flex flex-1 items-center gap-2 text-[16px] font-bold tracking-tight tabular-nums">
+            {busy ? (
+              <><LoaderCircle className="size-5 text-primary motion-safe:animate-spin" />Saving…</>
+            ) : count ? (
+              <><span className="grid min-w-7 place-items-center rounded-[10px] bg-primary px-1.5 py-0.5 text-primary-foreground">{count}</span>selected</>
+            ) : 'Select tasks'}
+          </span>
+          <button
+            type="button"
+            disabled={busy || !total}
+            onClick={onSelectAll}
+            className="flex min-h-11 shrink-0 items-center rounded-2xl px-1 text-[13px] font-bold text-primary active:scale-95 disabled:opacity-40"
+          >
+            <span className="rounded-xl bg-primary/10 px-3 py-2">
+              {all ? 'Clear all' : `Select all (${total})`}
+            </span>
+          </button>
         </div>
-      </motion.div>
-    </div>
-  );
-}
-
-function MoreItem({
-  icon,
-  label,
-  onClick,
-  danger = false,
-  disabled = false,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-[14px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-40 ${
-        danger
-          ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
-          : 'text-foreground hover:bg-accent'
-      }`}
-    >
-      <span className="shrink-0 text-muted-foreground">{icon}</span>
-      {label}
-    </button>
+        {count > 0 && (
+          <div className="grid grid-cols-5 border-t border-border/60 pt-1.5">
+            {actions.map(({ id, label, icon: Icon, tint }) => (
+              <button
+                key={id}
+                type="button"
+                disabled={busy}
+                onClick={() => onAction(id)}
+                className="flex min-h-16 touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl text-[12px] font-bold transition-colors active:bg-muted disabled:opacity-45 motion-safe:active:scale-95 [@media(hover:hover)]:hover:bg-muted"
+              >
+                <Squircle tint={tint} size="lg"><Icon size={20} strokeWidth={2.4} /></Squircle>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
 }

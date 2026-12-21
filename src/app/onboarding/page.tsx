@@ -1,29 +1,29 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { mutate, preload } from 'swr';
 import { format } from 'date-fns';
 import type { OnboardingStepProps } from './steps/types';
 import AdoptFrogStep, { KEYBOARD_EASE } from './steps/AdoptFrogStep';
 import HumanNameStep from './steps/HumanNameStep';
-import NotificationStep from './steps/NotificationStep';
+import NotificationStep, { canOfferNotifications } from './steps/NotificationStep';
 import TrackingStep from './steps/TrackingStep';
 import AboutIntroStep from './steps/AboutIntroStep';
 import TraitStep from './steps/TraitStep';
-import ProfileQuestionsStep, {
-  PROFILE_PROGRESS_UNITS,
-  preloadFocusAreas,
-  useProfileQuestions,
-} from './steps/ProfileQuestionsStep';
+import ProfileQuestionsStep, { preloadFocusAreas, useProfileQuestions } from './steps/ProfileQuestionsStep';
 import CreateAccountStep from './steps/CreateAccountStep';
 import StarterPlanStep, {
   preloadStarterPlan,
+  readStarterEdits,
   starterPlanParams,
   starterPlanUrl,
 } from './steps/StarterPlanStep';
 import CelebrationStep from './steps/CelebrationStep';
 import PlusStep from './steps/PlusStep';
+import SavingStep, { type SavePhase } from './steps/SavingStep';
+import { StreakSheet } from '@/components/ui/streak/StreakSheet';
+import type { CheckInResult } from '@/lib/streak/types';
 import { OnboardingTopBar } from './steps/OnboardingTopBar';
 import {
   OnboardingFrogStage,
@@ -39,13 +39,14 @@ import type { FrogEmote, FrogHandle } from '@/components/ui/frog';
 import { pickEmote } from '@/lib/frogEmotes';
 import { signInAnonymously } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { clearSessionCookie, establishSessionCookie } from '@/lib/authCookie';
-import { OnboardingBackground } from '@/components/ui/OnboardingBackground';
+import { establishSessionCookie } from '@/lib/authCookie';
+import { FirstPond } from '@/components/auth/FirstPond';
+import pond from '@/components/auth/FirstPond.module.css';
 import { resetBootstrapCache } from '@/lib/bootstrapFetcher';
 import { useAuth } from '@/components/auth/AuthContext';
 import { primeWardrobeIndicesCache, useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { findStarterSkin } from '@/lib/skins/starterSkins';
-import { prewarmStreakCheckIn } from '@/hooks/useLoginStreak';
+import { prepareFirstStreak } from '@/hooks/useLoginStreak';
 import { todayTasksKey } from '@/hooks/useTaskData';
 import { preloadBackgrounds } from '@/hooks/useBackgrounds';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
@@ -57,74 +58,83 @@ import { appTrackingStatus } from '@/lib/adpixels/appTracking';
 // dropped the moment the flow lands on an account that already finished onboarding.
 import {
   clearOnboardingDraft,
+  keepOnboardingDraftForReturn,
   saveOnboardingDraft,
   takeOnboardingDraft,
+  takeNewEmailUser,
 } from '@/lib/onboardingDraft';
 
 const STEP_IDS = [
-  'name',
-  'trait',
-  'humanName',
-  'aboutIntro',
-  'age',
-  'notifications',
-  'createAccount',
-  'tracking',
-  'plan',
+  'name', 'trait', 'humanName', 'aboutIntro', 'focusAreas', 'plan', 'createAccount', 'notifications', 'tracking',
 ] as const;
 
 type StepId = (typeof STEP_IDS)[number];
 
-const STEP_UNITS: Record<StepId, number> = {
-  name: 2,
-  trait: 2,
-  humanName: 1,
-  aboutIntro: 1,
-  age: PROFILE_PROGRESS_UNITS,
-  notifications: 1,
-  createAccount: 1,
-  tracking: 1,
-  plan: 1,
-};
-
 const STEP_ANALYTICS_INDEX: Record<StepId, number> = {
-  name: 0,
-  trait: 0.5,
-  humanName: 1,
-  aboutIntro: 2,
-  age: 3,
-  notifications: 4,
-  createAccount: 5,
-  tracking: 5.5,
-  plan: 6,
+  name: 0, trait: 0.5, humanName: 1, aboutIntro: 2, focusAreas: 3,
+  plan: 4, createAccount: 5, notifications: 6, tracking: 7,
 };
 
-const CELEBRATION_MS = 3000;
+const STEP_LABELS: Record<StepId, string> = {
+  name: 'Your frog',
+  trait: 'Personality',
+  humanName: 'Meet each other',
+  aboutIntro: 'First catch',
+  focusAreas: 'Your goals',
+  plan: 'Your plan',
+  createAccount: 'Save progress',
+  notifications: 'Reminders',
+  tracking: 'Privacy',
+};
 
 const STEP_ENTRY_EMOTES: Partial<Record<StepId, FrogEmote>> = {
   trait: 'question',
-  humanName: 'loveShy',
-  aboutIntro: 'hop',
   notifications: 'question',
   createAccount: 'loveHeartbeat',
   tracking: 'question',
   plan: 'hop',
 };
-const STEP_ENTRY_DELAY_MS = 380;
-const FREE_TEXT_ANSWERS = new Set(['humanName', 'frogName', 'frogSkin', 'starterPlan', 'starterPlanChoice']);
+const FREE_TEXT_ANSWERS = new Set(['humanName', 'frogName', 'frogSkin', 'starterPlan', 'starterPlanChoice', 'starterGoalPreview', 'starterGoalEdits', 'firstCatch']);
+
+type PlanResult = {
+  created: number;
+  firstGoal?: string;
+  alreadyApplied?: boolean;
+  categoryTagMap?: Array<{ categoryId: string; tagIds: string[] }>;
+};
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(url);
+  return res.json();
+}
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { user: authUser, loading: authLoading } = useAuth();
   const hasAccount = !!authUser && !authUser.isAnonymous;
   const { indices: wardrobeIndices } = useWardrobeIndices(hasAccount);
-  const [step, setStep] = useState(0);
+  const [currentId, setStep] = useState<StepId>('name');
+  const [catching, setCatching] = useState(false);
+  const frogRef = useRef<FrogHandle>(null);
+  const frogBoxRef = useRef<HTMLDivElement>(null);
+  const [saveError, setSaveError] = useState(false);
+  const [planResult, setPlanResult] = useState<PlanResult | null>(null);
+  const saveLock = useRef(false);
+  const [askNotifications, setAskNotifications] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
   const [selections, setSelections] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
+  const [savePhase, setSavePhase] = useState<SavePhase>('account');
+  const [dayOne, setDayOne] = useState<CheckInResult | null>(null);
   const [direction, setDirection] = useState(1);
   const [subStep, setSubStep] = useState(0);
   const [celebrating, setCelebrating] = useState(false);
-  const [celebrationReady, setCelebrationReady] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [frogPose, setFrogPose] = useState<FrogPose | null>(null);
   const [giftOpened, setGiftOpened] = useState(false);
@@ -139,9 +149,10 @@ export default function OnboardingPage() {
       : undefined;
   }, [hasAccount, wardrobeIndices, starterSkinIndex]);
   const mainRef = useRef<HTMLElement | null>(null);
-  const savePromiseRef = useRef<Promise<void> | null>(null);
-  useAutoPopupHold('onboarding-celebration', celebrating);
+  useAutoPopupHold('onboarding-celebration', celebrating || saving || !!dayOne);
   const arrivalCheckedRef = useRef(false);
+  const draftRead = useRef(false);
+  const [resumeUid, setResumeUid] = useState<string | null>(null);
   const [arrivedWithAccount, setArrivedWithAccount] = useState(
     () => !!auth?.currentUser && !auth.currentUser.isAnonymous,
   );
@@ -149,6 +160,9 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     let cancelled = false;
+    void canOfferNotifications().then((canAsk) => {
+      if (!cancelled) setAskNotifications(canAsk);
+    });
     void appTrackingStatus().then((status) => {
       if (!cancelled && status === 'notDetermined') setAskTracking(true);
     });
@@ -157,19 +171,29 @@ export default function OnboardingPage() {
     };
   }, []);
 
-  useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 });
-  }, [step, subStep]);
-
   useLayoutEffect(() => {
+    if (draftRead.current) return;
+    draftRead.current = true;
+    const emailUid = takeNewEmailUser();
     const draft = takeOnboardingDraft();
-    if (Object.keys(draft).length) setSelections((prev) => ({ ...draft, ...prev }));
+    if (Object.keys(draft).length) {
+      setSelections(draft);
+      if (draft.frogName?.[0] && draft.starterPlanChoice?.length) {
+        setGiftOpened(true);
+        setStep('plan');
+        if (emailUid && emailUid === auth.currentUser?.uid && draft.humanName?.[0] && draft.firstCatch?.[0] === 'done') {
+          arrivalCheckedRef.current = true;
+          setArrivedWithAccount(true);
+          setSaving(true);
+          setResumeUid(emailUid);
+        }
+      }
+    }
   }, []);
 
-  // Keep the local copy in sync so it can be restored after the magic-link reload.
   useEffect(() => {
-    saveOnboardingDraft(selections);
-  }, [selections]);
+    if (!planResult && Object.keys(selections).length) saveOnboardingDraft(selections);
+  }, [selections, planResult]);
 
   // Arriving on /onboarding with an account that already finished the flow must
   // bounce home — replaying the draft would overwrite its real name and frog
@@ -178,8 +202,8 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (authLoading || arrivalCheckedRef.current) return;
     arrivalCheckedRef.current = true;
-    if (!authUser || authUser.isAnonymous) return;
-    setArrivedWithAccount(true);
+    if (!authUser) return;
+    if (!authUser.isAnonymous) setArrivedWithAccount(true);
     let cancelled = false;
     void (async () => {
       try {
@@ -217,78 +241,52 @@ export default function OnboardingPage() {
         // account exists — e.g. a magic-link returnee. With no account yet
         // (deferred creation) or an anonymous one, keep offering it.
         if (id === 'createAccount' && arrivedWithAccount) return false;
+        if (id === 'notifications' && !askNotifications) return false;
         if (id === 'tracking' && !askTracking) return false;
         return true;
       }),
-    [arrivedWithAccount, askTracking],
+    [arrivedWithAccount, askTracking, askNotifications],
   );
 
-  const currentId = stepIds[step] ?? stepIds[stepIds.length - 1];
-  const frogRef = useRef<FrogHandle>(null);
+  const profile = useProfileQuestions(selections, currentId !== 'name');
+  const step = stepIds.indexOf(currentId);
+  const totalUnits = stepIds.length + 1;
+  // Follow-ups share the focus-area segment so choosing more never moves progress backwards.
+  const doneUnits = step + (currentId === 'focusAreas' ? subStep / profile.questions.length : 0);
 
   useEffect(() => {
-    const emote = STEP_ENTRY_EMOTES[currentId];
-    if (!emote || celebrating) return;
-    const t = window.setTimeout(() => frogRef.current?.fireEmote(emote), STEP_ENTRY_DELAY_MS);
+    const emote = celebrating ? 'tada' : STEP_ENTRY_EMOTES[currentId];
+    if (!emote || paywallOpen) return;
+    const t = window.setTimeout(() => frogRef.current?.fireEmote(emote), 320);
     return () => window.clearTimeout(t);
-  }, [currentId, celebrating]);
+  }, [currentId, celebrating, paywallOpen]);
 
-  useEffect(() => {
-    if (celebrating) frogRef.current?.fireEmote('tada');
-  }, [celebrating]);
+  useLayoutEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+    mainRef.current?.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
+  }, [currentId, subStep, celebrating, paywallOpen, saving, saveError]);
 
+  const tailoring = currentId === 'focusAreas' && profile.questions[subStep]?.id === 'preferences';
   useEffect(() => {
+    if (currentId === 'name') preloadFocusAreas();
+    const barrier = currentId === 'focusAreas' && subStep > 0;
+    const screen = celebrating ? 'ready' : paywallOpen ? 'plus' : tailoring ? 'preferences' : barrier ? `focusAreas/barrier-${subStep}` : currentId;
     trackAnalyticsEvent('onboarding_step_viewed', {
-      step: currentId,
-      step_index: STEP_ANALYTICS_INDEX[currentId],
+      step: screen,
+      step_index: celebrating ? 9 : paywallOpen ? 8 : STEP_ANALYTICS_INDEX[currentId] + subStep / 100,
     });
-  }, [currentId]);
-
-  useEffect(() => {
-    if (currentId === 'humanName') preloadFocusAreas();
-  }, [currentId]);
+  }, [currentId, subStep, celebrating, paywallOpen, tailoring]);
 
   const starterPlanKey = starterPlanUrl(selections);
   useEffect(() => {
-    if (currentId === 'notifications' || currentId === 'createAccount' || currentId === 'tracking') {
-      preloadStarterPlan(starterPlanKey);
-    }
-  }, [currentId, starterPlanKey]);
+    if (currentId !== 'focusAreas' || subStep !== profile.questions.length - 1) return;
+    const timer = window.setTimeout(() => preloadStarterPlan(starterPlanKey), 350);
+    return () => window.clearTimeout(timer);
+  }, [currentId, starterPlanKey, subStep, profile.questions.length]);
 
-  const { questions: profileQuestions } = useProfileQuestions(selections, currentId !== 'name');
-  const profileQuestion = currentId === 'age' ? profileQuestions[subStep] : undefined;
-  const subScreenName = useMemo(() => {
-    if (currentId === 'trait') return subStep > 0 ? 'gained' : null;
-    if (currentId !== 'age' || subStep === 0 || !profileQuestion) return null;
-    if (!profileQuestion.id.startsWith(BARRIER_QUESTION_PREFIX)) return profileQuestion.id;
-    const barrierNumber = profileQuestions
-      .slice(0, subStep + 1)
-      .filter((q) => q.id.startsWith(BARRIER_QUESTION_PREFIX)).length;
-    return `barrier-${barrierNumber}`;
-  }, [currentId, subStep, profileQuestion, profileQuestions]);
-
-  useEffect(() => {
-    if (!subScreenName) return;
-    trackAnalyticsEvent('onboarding_step_viewed', {
-      step: `${currentId}/${subScreenName}`,
-      step_index: STEP_ANALYTICS_INDEX[currentId] + (currentId === 'trait' ? 0.25 : subStep / 100),
-    });
-  }, [currentId, subScreenName, subStep]);
-
-  useEffect(() => {
-    if (currentId !== 'trait' || subStep === 0) return;
-    const t = window.setTimeout(() => frogRef.current?.fireEmote('celebrate'), 200);
-    return () => window.clearTimeout(t);
-  }, [currentId, subStep]);
-
-  const unitsAt = (index: number) =>
-    stepIds.slice(0, index).reduce((sum, id) => sum + STEP_UNITS[id], 0);
-  const totalUnits = unitsAt(stepIds.length);
-  const doneUnits =
-    unitsAt(step) + (currentId === 'age' || currentId === 'trait' ? subStep : 0);
-  const goToStep = (next: number, dir: number) => {
+  const goToStep = (next: StepId, dir: number) => {
     setDirection(dir);
-    setSubStep(stepIds[next] === 'age' && dir < 0 ? profileQuestions.length - 1 : 0);
+    setSubStep(next === 'focusAreas' && dir < 0 ? profile.questions.length - 1 : 0);
     setStep(next);
   };
 
@@ -305,9 +303,21 @@ export default function OnboardingPage() {
     if (answering) frogRef.current?.fireEmote(pickEmote('pick'), { soft: multiSelect });
     setSelections((prev) => {
       const existing = prev[stepId] ?? [];
+      if (currentId === 'focusAreas') {
+        // Changing a preference invalidates the old plan and any removed area's answers.
+        prev = { ...prev };
+        delete prev.starterPlan;
+        delete prev.starterPlanChoice;
+        delete prev.starterGoalPreview;
+        delete prev.starterGoalEdits;
+        if (stepId === 'focusAreas' && existing.includes(optionId)) {
+          delete prev[BARRIER_QUESTION_PREFIX + optionId];
+        }
+      }
       if (optionId === '__clear__') {
         if (!(stepId in prev)) return prev;
-        const { [stepId]: _removed, ...rest } = prev;
+        const rest = { ...prev };
+        delete rest[stepId];
         return rest;
       }
       if (multiSelect) {
@@ -322,125 +332,122 @@ export default function OnboardingPage() {
     });
   };
 
-  const handleNext = async () => {
-    if (step < stepIds.length - 1) {
-      goToStep(step + 1, 1);
-    } else {
-      setSaving(true);
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      let offerPlus = true;
-      try {
-        // Account creation is deferred until onboarding actually completes, so
-        // abandoning the flow never leaves a stranded account. If the user
-        // hasn't attached an email mid-flow, create the anonymous account now.
-        if (!auth?.currentUser) {
-          const cred = await signInAnonymously(auth);
-          await establishSessionCookie(cred.user);
-          await fetch('/api/user', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ timezone }),
-          });
-        } else if (!auth.currentUser.isAnonymous) {
-          // The session may have switched to a pre-existing account mid-flow (a
-          // magic link or Google sign-in resolved in another tab). Saving here
-          // would rename that account and its frog, so bail out instead.
-          const res = await fetch('/api/user', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ timezone }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (data?.alreadyOnboarded) {
-            clearOnboardingDraft();
-            await finishOnboarding(Promise.resolve());
-            return;
-          }
+  const moveForward = () => {
+    const next = stepIds[step + 1];
+    if (next) goToStep(next, 1);
+    else setPaywallOpen(true);
+  };
+
+  const saveOnboarding = async (syncedUid?: string) => {
+    if (saveLock.current || authLoading) return;
+    saveLock.current = true;
+    setSavePhase('account');
+    setSaving(true);
+    setSaveError(false);
+    keepOnboardingDraftForReturn();
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const { areas, barriers, profile: answers } = starterPlanParams(selections);
+    try {
+      // Guest accounts are only created once the user confirms their plan.
+      if (syncedUid && syncedUid !== auth.currentUser?.uid) throw new Error('Account changed');
+      const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
+      // Google, Apple and the email callback have just synced this same account.
+      if (!syncedUid) {
+        await establishSessionCookie(user);
+        const account = await post<{ alreadyOnboarded?: boolean }>('/api/user', { timezone });
+        if (account.alreadyOnboarded) {
+          clearOnboardingDraft();
+          resetBootstrapCache();
+          window.location.replace('/');
+          return;
         }
-      } catch {
-        offerPlus = false;
       }
 
-      savePromiseRef.current = saveOnboarding(timezone);
-      if (offerPlus) {
-        setPaywallOpen(true);
+      setSavePhase('plan');
+      // A failed profile save must not reapply a successful plan on retry.
+      const result = planResult ?? await post<PlanResult>('/api/onboarding/starter-plan', {
+        itemIds: selections.starterPlan ?? [],
+        edits: readStarterEdits(selections),
+        selectedCategoryIds: areas,
+        barriers,
+        profile: answers,
+        timezone,
+      });
+      setPlanResult(result);
+      if (areas.length) {
+        await post('/api/quests/onboarding', {
+          selectedCategoryIds: areas,
+          categoryTagMap: result.categoryTagMap ?? [],
+          createSuggestions: false,
+          timezone,
+        });
+      }
+
+      // The preview and any user-written task text belong to the plan only.
+      const responses = { ...selections };
+      delete responses.starterGoalPreview;
+      delete responses.starterGoalEdits;
+      const saved = await post<{ ok: boolean; alreadyOnboarded?: boolean }>('/api/onboarding', {
+        frogName: selections.frogName?.[0]?.trim() || 'Cookie',
+        humanName: selections.humanName?.[0]?.trim() || null,
+        ageRange: selections.age?.[0] ?? null,
+        aboutGender: selections.aboutGender?.[0] ?? null,
+        usedBefore: selections.usedBefore?.[0] ?? null,
+        onboardingResponses: responses,
+        starterSkin: starterSkin.key,
+        frogTrait: selections.frogTrait?.[0] ?? null,
+        skippedFocusAreas: !areas.length,
+      });
+      if (!saved.ok) throw new Error('Could not save frog');
+      clearOnboardingDraft();
+      resetBootstrapCache();
+      if (saved.alreadyOnboarded) {
+        window.location.replace('/');
         return;
       }
-      await finishOnboarding(savePromiseRef.current);
+      if (starterSkinIndex) {
+        primeWardrobeIndicesCache({ skin: starterSkinIndex, hat: 0, body: 0, hand_item: 0 });
+      }
+      setSavePhase('streak');
+      const firstStreak = prepareFirstStreak(user.uid);
+      await mutate('/api/user', undefined, { revalidate: false });
+      await mutate(
+        (key) => typeof key === 'string' && key.startsWith('/api/quests'),
+        undefined,
+        { revalidate: false },
+      );
+      const stamp = await firstStreak;
+      if (stamp) setDayOne(stamp);
+      else moveForward();
+    } catch {
+      setSaveError(true);
+      saveLock.current = false;
+    } finally {
+      setSaving(false);
     }
   };
 
-  const saveOnboarding = async (timezone: string) => {
-    const { areas: focusAreaIds, barriers, profile } = starterPlanParams(selections);
-    try {
-      const starterPlanIds = selections.starterPlan ?? [];
-      let starterCategoryTagMap: Array<{ categoryId: string; tagIds: string[] }> = [];
-      if (starterPlanIds.length > 0) {
-        try {
-          const planRes = await fetch('/api/onboarding/starter-plan', {
-            signal: AbortSignal.timeout(15000),
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              itemIds: starterPlanIds,
-              selectedCategoryIds: focusAreaIds,
-              barriers,
-              profile,
-              timezone,
-            }),
-          });
-          const planData = await planRes.json().catch(() => null);
-          if (Array.isArray(planData?.categoryTagMap)) {
-            starterCategoryTagMap = planData.categoryTagMap;
-          }
-        } catch {}
-      }
-      const [onboardingRes] = await Promise.all([
-        fetch('/api/onboarding', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            frogName: selections.frogName?.[0]?.trim() || 'Cookie',
-            humanName: selections.humanName?.[0]?.trim() || null,
-            ageRange: selections.age?.[0] ?? null,
-            aboutGender: selections.aboutGender?.[0] ?? null,
-            usedBefore: selections.usedBefore?.[0] ?? null,
-            onboardingResponses: selections,
-            starterSkin: starterSkin.key,
-            frogTrait: selections.frogTrait?.[0] ?? null,
-          }),
-        }),
-        focusAreaIds.length > 0
-          ? fetch('/api/quests/onboarding', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                selectedCategoryIds: focusAreaIds,
-                categoryTagMap: starterCategoryTagMap,
-                createSuggestions: false,
-                timezone,
-              }),
-            })
-          : Promise.resolve(),
-      ]);
-      // Only drop the local copy once the names are safely persisted; if the
-      // save failed (e.g. not yet authenticated), keep them for the retry after
-      // the magic-link sign-in.
-      if (onboardingRes.ok) {
-        clearOnboardingDraft();
-        resetBootstrapCache();
-        if (starterSkinIndex && !hasAccount) {
-          primeWardrobeIndicesCache({ skin: starterSkinIndex, hat: 0, body: 0, hand_item: 0 });
-        }
-        await mutate(
-          '/api/user',
-          (cur: Record<string, unknown> | undefined) =>
-            cur ? { ...cur, onboardingCompleted: true } : cur,
-          { revalidate: false },
-        );
-      }
-    } catch {
-      // best-effort
+  const finishEmailSignup = useEffectEvent((uid: string) => {
+    setResumeUid(null);
+    void saveOnboarding(uid);
+  });
+
+  useEffect(() => {
+    if (!resumeUid || authLoading) return;
+    // Wait for Firebase to settle the email-link session before using the
+    // restored answers. A callback after leaving this screen must do nothing.
+    let cancelled = false;
+    void auth.authStateReady().then(() => {
+      if (!cancelled) finishEmailSignup(resumeUid);
+    });
+    return () => { cancelled = true; };
+  }, [resumeUid, authLoading]);
+
+  const handleNext = () => {
+    if (currentId === 'createAccount' || (currentId === 'plan' && arrivedWithAccount)) {
+      void saveOnboarding();
+    } else {
+      moveForward();
     }
   };
 
@@ -453,30 +460,14 @@ export default function OnboardingPage() {
     preloadBackgrounds();
   };
 
-  const finishOnboarding = async (pendingSave: Promise<void>) => {
+  const finishOnboarding = () => {
+    setPaywallOpen(false);
     setCelebrating(true);
-    const celebrationStart = Date.now();
-    await pendingSave;
-    prewarmStreakCheckIn();
     prewarmHome();
-    setCelebrationReady(true);
-    const remaining = CELEBRATION_MS - (Date.now() - celebrationStart);
-    if (remaining > 0) {
-      await new Promise((resolve) => setTimeout(resolve, remaining));
-    }
-    // Drop any stale quests cache (e.g. a pre-onboarding `complete: false`)
-    // so the home page fetches fresh data instead of flashing the focus-areas
-    // popup before revalidating.
-    await mutate(
-      (key) => typeof key === 'string' && key.startsWith('/api/quests'),
-      undefined,
-      { revalidate: false },
-    );
-    router.push('/');
   };
 
   const handleBack = async () => {
-    if ((currentId === 'age' || currentId === 'trait') && subStep > 0) {
+    if (currentId === 'focusAreas' && subStep > 0) {
       setDirection(-1);
       setSubStep((s) => s - 1);
       return;
@@ -484,23 +475,11 @@ export default function OnboardingPage() {
     if (step === 0) {
       const current = auth?.currentUser;
       if (current && !current.isAnonymous) return;
-      try {
-        if (current?.isAnonymous) {
-          await current.delete();
-        } else {
-          await auth?.signOut();
-        }
-      } catch {
-        try {
-          await auth?.signOut();
-        } catch {}
-      }
-      await clearSessionCookie();
       clearOnboardingDraft();
       router.replace('/welcome');
       return;
     }
-    goToStep(step - 1, -1);
+    goToStep(stepIds[step - 1], -1);
   };
 
   const stepProps: OnboardingStepProps = {
@@ -508,12 +487,12 @@ export default function OnboardingPage() {
     onSelect,
     onNext: handleNext,
     onBack: handleBack,
-    saving,
+    saving: saving || authLoading,
     direction,
   };
 
   const split = paywallOpen || celebrating || currentId !== 'name' || giftOpened;
-  const planScreen = currentId === 'plan' && !celebrating;
+  const canGoBack = !catching && !saving && !saveError && !planResult && !accountBusy;
   const nameLift = currentId === 'name' && !celebrating ? (frogPose?.lift ?? 0) : 0;
   const backdropLift: CSSProperties = {
     transform: nameLift ? `translate3d(0, ${-nameLift}px, 0)` : undefined,
@@ -523,67 +502,69 @@ export default function OnboardingPage() {
   return (
     <main
       ref={mainRef}
-      className="fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden bg-background px-5 pt-4 lg:px-0 lg:pt-0"
+      inert={!!dayOne}
+      className={cn(pond.pond, 'fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden px-5 lg:px-0')}
     >
-      <OnboardingBackground
-        style={backdropLift}
-        wide={!split}
-        className={paywallOpen ? 'hidden lg:block' : undefined}
-      />
-      {!paywallOpen && (
+      <div className={pond.light} />
+      {!paywallOpen && !dayOne && (
         <>
-          <div
-            aria-hidden
-            style={backdropLift}
-            className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(252px+env(safe-area-inset-top))] z-[4] bg-[linear-gradient(to_bottom,transparent,hsl(var(--background))_44px)] short:top-[calc(220px+env(safe-area-inset-top))] md:top-[292px] lg:hidden"
-          />
-          <OnboardingProgressDock
+          <FirstPond style={backdropLift} />
+          {currentId !== 'name' && <OnboardingProgressDock
+            label={celebrating ? 'All set' : STEP_LABELS[currentId]}
             done={celebrating ? totalUnits : doneUnits}
             total={totalUnits}
-            className={cn(
-              'z-[5] transition-opacity duration-300',
-              currentId === 'name' && !celebrating && 'opacity-0',
-              planScreen && 'opacity-0 lg:opacity-100',
-            )}
-          />
+            className="z-[5]"
+          />}
         </>
       )}
       <div
         className={cn(
           'relative z-10 flex w-full max-w-none flex-col md:max-w-lg lg:max-w-xl',
           split && ONBOARDING_SPLIT_CONTAINER_CLASS,
+          dayOne && 'invisible',
         )}
         style={{ minHeight: '100%' }}
       >
         <OnboardingFrogStage
           indices={stageIndices}
           frogRef={frogRef}
+          boxRef={frogBoxRef}
+          catching={catching}
+          steady={currentId === 'humanName' || currentId === 'aboutIntro'}
           hidden={paywallOpen || (!celebrating && currentId === 'name' && !frogPose)}
           pose={currentId === 'name' && !celebrating ? frogPose : null}
-          emote={currentId === 'age' && !celebrating && !paywallOpen ? 'question' : null}
+          emote={currentId === 'focusAreas' && !celebrating && !paywallOpen ? 'question' : null}
           positionClassName={split ? undefined : ONBOARDING_FROG_WIDE_POSITION_CLASS}
         />
-        {!celebrating && !paywallOpen && currentId !== 'name' && (
+        {!celebrating && !paywallOpen && canGoBack && currentId !== 'name' && (
           <OnboardingTopBar
-            onBack={step === 0 && hasAccount ? undefined : handleBack}
+            onBack={handleBack}
             className={split ? ONBOARDING_SPLIT_BAR_CLASS : undefined}
           />
         )}
-        {celebrating ? (
+        {saving || saveError || dayOne ? (
+          <SavingStep
+            phase={savePhase}
+            error={saveError}
+            humanName={selections.humanName?.[0]?.trim()}
+            frogName={selections.frogName?.[0]?.trim() || 'Cookie'}
+            goalCount={selections.starterPlan?.length ?? 0}
+            onRetry={() => void saveOnboarding()}
+          />
+        ) : celebrating ? (
           <CelebrationStep
             humanName={selections.humanName?.[0]?.trim() || null}
             frogName={selections.frogName?.[0]?.trim() || 'Cookie'}
-            habitCount={selections.starterPlan?.length ?? 0}
-            ready={celebrationReady}
+            habitCount={planResult?.created ?? 0}
+            firstGoal={planResult?.firstGoal}
+            incomplete={!planResult?.alreadyApplied && (planResult?.created ?? 0) < (selections.starterPlan?.length ?? 0)}
+            onDone={() => router.replace('/')}
           />
         ) : paywallOpen ? (
           <PlusStep
             frogName={selections.frogName?.[0]?.trim() || 'Cookie'}
             indices={stageIndices}
-            onDone={() => {
-              setPaywallOpen(false);
-              void finishOnboarding(savePromiseRef.current ?? Promise.resolve());
-            }}
+            onDone={finishOnboarding}
           />
         ) : (
           <>
@@ -598,16 +579,21 @@ export default function OnboardingPage() {
               />
             )}
             {currentId === 'trait' && (
-              <TraitStep {...stepProps} subStep={subStep} onSubStepChange={handleSubStepChange} />
+              <TraitStep {...stepProps} />
             )}
             {currentId === 'humanName' && <HumanNameStep {...stepProps} />}
-            {currentId === 'createAccount' && <CreateAccountStep {...stepProps} />}
+            {currentId === 'createAccount' && (
+              <CreateAccountStep {...stepProps} onBusyChange={setAccountBusy} onAccountReady={saveOnboarding} />
+            )}
             {currentId === 'plan' && <StarterPlanStep {...stepProps} />}
             {currentId === 'notifications' && <NotificationStep {...stepProps} />}
             {currentId === 'tracking' && <TrackingStep {...stepProps} />}
-            {currentId === 'aboutIntro' && <AboutIntroStep {...stepProps} />}
-            {currentId === 'age' && (
+            {currentId === 'aboutIntro' && (
+              <AboutIntroStep {...stepProps} frogRef={frogRef} frogBoxRef={frogBoxRef} onCatching={setCatching} />
+            )}
+            {currentId === 'focusAreas' && (
               <ProfileQuestionsStep
+                {...profile}
                 {...stepProps}
                 subStep={subStep}
                 onSubStepChange={handleSubStepChange}
@@ -616,6 +602,18 @@ export default function OnboardingPage() {
           </>
         )}
       </div>
+      {dayOne && (
+        <StreakSheet
+          open
+          celebration={dayOne}
+          frogIndices={stageIndices ?? { skin: starterSkinIndex }}
+          onOpenChange={(open) => {
+            if (open) return;
+            setDayOne(null);
+            moveForward();
+          }}
+        />
+      )}
     </main>
   );
 }

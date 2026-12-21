@@ -11,10 +11,10 @@ import {
   CalendarClock,
   EllipsisVertical,
   Layers,
-  Plus,
   Sparkles,
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
+import { ReminderArrival } from './ReminderArrival';
 import { TASK_SAVED_EVENT } from '@/lib/hints/guides';
 import { syncQuestProgress } from '@/lib/questClaims';
 import { taskFlyWorthNow } from '@/lib/flyValue';
@@ -55,7 +55,7 @@ import { useTaskFilters } from '@/hooks/useTaskFilters';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
-import { TASK_FLY_SLOT } from '@/components/ui/taskSurfaces';
+import { OPEN_GOAL_FLY } from '@/components/ui/taskSurfaces';
 import { StatusDock } from '@/components/home/StatusDock';
 import { getQuestsUrl } from '@/components/ui/QuestsPanel';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
@@ -74,8 +74,13 @@ import { randomUUID } from '@/lib/uuid';
 import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
+import { useFirstTaskEntrance } from './useFirstTaskEntrance';
 import { TodayProgress } from './TodayProgress';
+import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
+import { PondMeter } from '@/components/ui/PondMeter';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
+import { AddGoalMark } from '@/components/ui/AddTaskComposerRow';
+import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
   useHomeRoomPresence,
@@ -98,7 +103,7 @@ import {
   useDayTasks,
 } from '@/components/home/WeekPeek';
 import { DayDragProvider } from '@/components/home/DayDrag';
-import { HomeBulkProvider, SelectTasksButton } from '@/components/home/HomeBulk';
+import { HomeBulkProvider, SelectTasksButton, useSelectModeActive } from '@/components/home/HomeBulk';
 import { todayYmd } from '@/components/board/helpers';
 import { TryOnPill } from '@/components/ui/TryOnPill';
 import { markFreshTasks } from '@/lib/taskEntrance';
@@ -311,8 +316,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const flyOfferHeight = useFlyOfferHeight();
   const flyOfferOverlapsFab = useMediaQuery('(max-width: 767px)');
   const webLayout = useMediaQuery('(min-width: 768px)');
-  const fabHidden = showQuickAdd && !webLayout;
-  const { board: chatBoard, speech: chatSpeech } = useBoardChat(showQuickAdd, frogRef, setPeekDate);
+  const scrollingDown = useHideOnScroll();
+
+  const { board: chatBoard, speech: chatSpeech } = useBoardChat(showQuickAdd, frogRef, peekDate, setPeekDate);
   const fabLift = Math.max(
     notificationStackHeight,
     flyOfferOverlapsFab ? flyOfferHeight : 0,
@@ -575,6 +581,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   // Note: We don't rely purely on 'rate' anymore for triggering, but we keep it for the progress bar
   const rate = data.length > 0 ? (doneCount / data.length) * 100 : 0;
 
+  const emptyToday = data.length === 0;
+  const inlineAdd = emptyToday && !peekDate;
+  const fabHidden = inlineAdd || scrollingDown || (showQuickAdd && !webLayout);
   const openTaskCount = data.length - doneCount;
   const dayCleared = data.length > 0 && openTaskCount === 0;
   const giftDone = doneCount;
@@ -800,14 +809,19 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       </div>
     ) : null;
 
+  const todaySheet = useFirstTaskEntrance(showingSkeleton || !!peekDate, emptyToday, showQuickAdd && !webLayout);
   const showListHeader =
     !((dayCleared || data.length === 0) && !filtersActive);
+  const showSummary = dayCleared && !filtersActive;
+  const progress = user && lensFilterCount === 0 && !emptyToday ? (
+    <TodayProgress quests={questsData} cleared={dayCleared} />
+  ) : null;
 
   const renderListHeader = (inList: boolean) => (
     <>
       {showListHeader && (
         <div className={cn('mb-3', inList ? 'px-4' : 'px-3')}>
-          <div className="flex min-h-9 items-center justify-between gap-2">
+          <div data-today-title className="flex min-h-9 items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
               <h2 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
                 Today
@@ -878,20 +892,18 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             <div className="flex items-center gap-3">
               <div
                 role="progressbar"
+                data-today-meter
                 aria-label="Today's tasks completed"
                 aria-valuemin={0}
                 aria-valuenow={doneCount}
                 aria-valuemax={data.length}
                 aria-valuetext={`${doneCount} of ${data.length} done`}
-                className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"
+                className="min-w-0 flex-1"
               >
-                <div
-                  className="h-full origin-left rounded-full bg-primary motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
-                  style={{ transform: `scaleX(${rate / 100})` }}
-                />
+                <PondMeter fraction={rate / 100} />
               </div>
-              <span className="text-[13px] font-bold tabular-nums text-primary">
-                {dayCleared ? 'All done' : `${openTaskCount} left`}
+              <span data-today-count className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[13px] font-bold leading-4 tabular-nums text-primary">
+                {dayCleared ? 'All done' : openTaskCount === 1 ? 'One to go!' : `${openTaskCount} left`}
               </span>
             </div>
           )}
@@ -909,7 +921,12 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       view={peekDate ?? todayYmd()}
       onView={(d) => setPeekDate(d === todayYmd() ? null : d)}
     >
-    <HomeBulkProvider tasks={user ? (peekDate ? peekTasks : data) : []} day={peekDate ?? undefined}>
+    <HomeBulkProvider
+      tasks={user ? (peekDate ? peekTasks : data) : []}
+      day={peekDate ?? undefined}
+      filters={filters}
+      sections={sections}
+    >
     <main className="relative min-h-screen pb-20 overflow-x-hidden md:pb-8">
       {roomConcept ? (
         <>
@@ -975,6 +992,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               showSpeechBubble={chatSpeech !== ''}
               speechOverride={chatSpeech !== null ? null : adventure.talkBubble}
               onFrogDressed={markFrogDressed}
+              homeReady={frogDressed}
               isGuest={!user}
               questClaimableCount={questsData?.claimableCount ?? 0}
               questActiveCount={questsData?.activeCount ?? 0}
@@ -1004,6 +1022,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           </StatusDock>
 
           <div
+            ref={todaySheet}
             data-fly-sheet
             className={cn(
               'relative z-20 -mx-3 flex min-h-[12rem] flex-col gap-2 bg-[hsl(var(--board-list))] px-1.5 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 md:pb-8 xl:px-10',
@@ -1023,6 +1042,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             />
             <div className="flex w-full flex-col">
               <GuestAccountBanner />
+              {user && <ReminderArrival tasks={data} onDate={setPeekDate} onDone={handleToggle} refresh={mutateToday} />}
               <HomeWeekStrip
                 enabled={!!user}
                 selected={peekDate ?? todayYmd()}
@@ -1083,12 +1103,14 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   todayContent={
                     <>
                 <div className="md:hidden">{renderListHeader(false)}</div>
-                {/* The visible Fly Catch card was replaced by the frog swipe gesture. */}
                 <TaskList
+                  firstGoalFooter={emptyToday && (
+                    <div className="border-t border-border/60 empty:hidden">
+                      <TodayFlyCatch paused={cinematic} />
+                    </div>
+                  )}
                   tasks={data}
-                  recap={user && lensFilterCount === 0 && data.length > 0 ? (
-                    <TodayProgress quests={questsData} cleared={dayCleared && !completedShown} />
-                  ) : null}
+                  recap={showSummary ? progress : null}
                   header={
                     <div className="hidden md:block">
                       {renderListHeader(true)}
@@ -1104,7 +1126,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                         ref={(el) => {
                           flyRefs.current[task.id] = el;
                         }}
-                        className={`relative flex h-11 w-11 shrink-0 items-center justify-center md:h-12 md:w-12 ${TASK_FLY_SLOT}`}
+                        className={`relative flex h-11 w-11 shrink-0 items-center justify-center md:h-12 md:w-12 ${OPEN_GOAL_FLY}`}
                         data-fly-slot
                         data-hint="task-fly"
                         data-tag-ids={task.tags?.join(',') || undefined}
@@ -1262,10 +1284,14 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   quickAddOpen={showQuickAdd}
                   paused={isAnyPanelOpen}
                 />
-                </>
+                    </>
                   }
                 >
-                  <BuddyNudgeCard />
+                  <HomeActivities cleared={!peekDate && dayCleared}>
+                    {!peekDate && !showSummary && progress}
+                    {!peekDate && !emptyToday && <TodayFlyCatch paused={cinematic} />}
+                    <BuddyNudgeCard />
+                  </HomeActivities>
                 </DaySlider>
               </div>
             </div>
@@ -1561,9 +1587,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       />
 
       <div
+        data-home-add
         aria-hidden={fabHidden || undefined}
-        className={`fixed right-4 z-[40] flex items-center gap-1 rounded-full bg-card/95 p-1 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.3),0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-border/60 backdrop-blur-xl bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
-          fabHidden ? 'pointer-events-none translate-y-24 opacity-0' : 'translate-y-0 opacity-100'
+        className={`fixed right-4 z-[40] motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
+          fabHidden ? 'pointer-events-none translate-y-3 scale-90 opacity-0' : 'translate-y-0 opacity-100'
         }`}
         style={
           {
@@ -1582,7 +1609,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           aria-expanded={showQuickAdd}
           tabIndex={fabHidden ? -1 : undefined}
           title="Add goal"
-          data-hint={webLayout ? undefined : 'add-task'}
+          data-hint={webLayout || inlineAdd ? undefined : 'add-task'}
           onClick={() => {
             if (!user) {
               router.push('/login');
@@ -1592,9 +1619,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
-          className="relative grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] transition-transform hover:brightness-105 active:scale-95"
+          className="group grid size-[52px] touch-manipulation place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          <Plus className="h-6 w-6 stroke-[3]" />
+          <AddGoalMark size="floating" />
         </button>
       </div>
 
@@ -1644,6 +1671,23 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     </main>
     </HomeBulkProvider>
     </DayDragProvider>
+  );
+}
+
+function HomeActivities({ children, cleared }: { children: React.ReactNode; cleared: boolean }) {
+  const selecting = useSelectModeActive();
+  return (
+    <section
+      aria-label="Rewards and activities"
+      hidden={selecting}
+      data-cleared={cleared}
+      className={cn(
+        'group/activities mx-1.5 divide-y divide-foreground/[0.07] rounded-[20px] empty:hidden md:mx-4',
+        cleared ? 'bg-card shadow-sm' : 'bg-card/80',
+      )}
+    >
+      {children}
+    </section>
   );
 }
 

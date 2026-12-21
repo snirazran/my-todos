@@ -6,6 +6,7 @@ import {
   Heart,
   Check,
   ChevronDown,
+  ChevronRight,
   Loader2,
   Repeat,
 } from 'lucide-react';
@@ -59,6 +60,7 @@ export type PurchaseTarget = {
   kind?: WishlistKind;
   inShopToday?: boolean;
   plusLocked?: boolean;
+  plusSale?: { price: number; percent: number };
 };
 
 export function PurchaseSheet({
@@ -180,6 +182,8 @@ export function PurchaseSheet({
   const tradeOnly = !!target && isTradeOnlyRarity(target.rarity) && !target.inShopToday;
   const canAfford = !isGuest && balance >= price;
   const plusLocked = !!target?.plusLocked && !isPremium && !owned && !!onUnlockPlus;
+  const plusSale = !owned && !isGuest && !isPremium && onUnlockPlus ? target?.plusSale : undefined;
+  const compactOffer = !!fitting || !!plusSale;
   const shortBy = Math.max(0, price - balance);
   const onDeal = !!target?.originalPrice && target.originalPrice > price;
   const savedPercent = onDeal
@@ -193,9 +197,9 @@ export function PurchaseSheet({
     phase === 'confirm' && !owned && !tradeOnly && !canAfford && !isGuest && !plusLocked;
 
   useEffect(() => {
-    if (!open || !target || isGuest || canAfford || owned || tradeOnly || plusLocked) return;
+    if (!open || !target || isGuest || canAfford || owned || tradeOnly || plusLocked || plusSale) return;
     emitCampaignTrigger('insufficient_flies', { gap: shortBy });
-  }, [open, target?.id, isGuest, canAfford, owned, shortBy, tradeOnly, plusLocked]);
+  }, [open, target?.id, isGuest, canAfford, owned, shortBy, tradeOnly, plusLocked, plusSale]);
 
   const handleBuy = async () => {
     if (busy) return;
@@ -577,7 +581,7 @@ export function PurchaseSheet({
                 <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
                   {equipLabel}
                 </PrimaryButton>
-              ) : plusLocked ? (
+              ) : plusLocked || plusSale ? (
                 <>
                   <button
                     ref={primaryRef}
@@ -586,21 +590,48 @@ export function PurchaseSheet({
                       onClose();
                       onUnlockPlus?.();
                     }}
-                    aria-label={fitting ? `Explore Plus to buy ${target.name} for ${price} flies` : `Unlock Plus to buy ${target.name}`}
-                    className={cn('plus-upgrade-button plus-club relative flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[20px] focus-visible:outline-none short:h-12', fitting && 'pl-9 pr-1')}
+                    disabled={busy}
+                    aria-label={plusSale
+                      ? `Explore Plus for ${plusSale.percent}% off ${target.name}, ${plusSale.price} flies instead of ${price}`
+                      : fitting ? `Explore Plus to buy ${target.name} for ${price} flies` : `Unlock Plus to buy ${target.name}`}
+                    className={cn('plus-upgrade-button plus-club relative flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[20px] focus-visible:outline-none short:h-12', plusSale ? 'pl-12 pr-8' : fitting && 'pl-9 pr-1')}
                   >
                     <Icon
                       name="frogPlus"
                       className={cn('plus-cta-frog pointer-events-none absolute drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]',
-                        fitting ? '-top-1 left-1 h-12 w-12 min-[370px]:left-2 min-[370px]:h-14 min-[370px]:w-14' : '-top-6 left-3 h-16 w-16')}
+                        compactOffer ? '-top-1 left-1 h-12 w-12 min-[370px]:left-2 min-[370px]:h-14 min-[370px]:w-14' : '-top-6 left-3 h-16 w-16')}
                     />
-                    <span className="relative text-[16px] font-black leading-tight">
-                      {fitting ? 'Explore Plus' : 'Get it with Plus'}
-                    </span>
-                    <span className="plus-club-sub relative mt-0.5 text-[11.5px] font-bold leading-tight">
-                      {fitting ? `Members can buy for ${price.toLocaleString()} flies` : 'Every Special pick, every day'}
-                    </span>
+                    {plusSale ? (
+                      <>
+                        <span className="relative flex items-center gap-1.5 text-[17px] font-black leading-tight narrow:text-base">
+                          <FlyAmount amount={plusSale.price} size={20} />
+                          <span>with Plus</span>
+                        </span>
+                        <span className="plus-club-sub relative mt-0.5 text-xs font-bold leading-tight">
+                          Upgrade to save {plusSale.percent}%
+                        </span>
+                        <ChevronRight aria-hidden className="absolute right-3 size-5" strokeWidth={3} />
+                      </>
+                    ) : (
+                      <>
+                        <span className="relative text-[16px] font-black leading-tight">
+                          {fitting ? 'Explore Plus' : 'Get it with Plus'}
+                        </span>
+                        <span className="plus-club-sub relative mt-0.5 text-[11.5px] font-bold leading-tight">
+                          {fitting ? `Members can buy for ${price.toLocaleString()} flies` : 'Every Special pick, every day'}
+                        </span>
+                      </>
+                    )}
                   </button>
+                  {plusSale && (
+                    <SecondaryButton onClick={canAfford ? handleBuy : getFlies} disabled={busy}>
+                      {busy ? <Loader2 className="size-5 animate-spin" /> : canAfford ? (
+                        <>Buy for <FlyAmount amount={price} size={16} /></>
+                      ) : (
+                        <>Get <FlyAmount amount={shortBy} size={16} /> more</>
+                      )}
+                    </SecondaryButton>
+                  )}
                   {wishlistButton('Save for later', 'On your wishlist')}
                   {hint(wishlistHint)}
                 </>

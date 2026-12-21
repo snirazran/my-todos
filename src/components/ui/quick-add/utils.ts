@@ -290,7 +290,7 @@ const hasToken = (haystack: string, needle: string) =>
     `(?:^|[^a-z])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z])`,
   ).test(haystack);
 
-const SUGGEST_BUCKETS: {
+export const SUGGEST_BUCKETS: {
   id: string;
   nameAliases: string[];
   textKeywords: string[];

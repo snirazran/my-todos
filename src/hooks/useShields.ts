@@ -13,11 +13,14 @@ export function shieldsKey() {
   return `/api/shields?timezone=${encodeURIComponent(clientTimezone())}`;
 }
 
-const fetcher = (url: string) =>
-  fetch(url, { credentials: 'include' }).then((r) => r.json());
+async function fetcher(url: string): Promise<ShieldResponse> {
+  const response = await fetch(url, { credentials: 'include' });
+  if (!response.ok) throw new Error('Couldn’t load Lily Pads.');
+  return response.json();
+}
 
 export function useShields(enabled: boolean = true) {
-  const { data, isLoading } = useSWR<ShieldResponse>(
+  const { data, isLoading, error, mutate } = useSWR<ShieldResponse>(
     enabled ? shieldsKey() : null,
     fetcher,
     { revalidateOnFocus: false },
@@ -26,6 +29,8 @@ export function useShields(enabled: boolean = true) {
     shields: data?.shields ?? null,
     flyBalance: data?.flyBalance ?? 0,
     isLoading,
+    error,
+    refresh: mutate,
   };
 }
 
@@ -58,8 +63,8 @@ async function post(body: Record<string, unknown>) {
   };
 }
 
-export function buyShields(quantity: 1 | 2) {
-  return post({ action: 'buy', quantity });
+export function buyShields(quantity: 1 | 2, expectedPrice: number, expectedCount: number) {
+  return post({ action: 'buy', quantity, expectedPrice, expectedCount });
 }
 
 /**
@@ -73,7 +78,7 @@ export function dismissShieldOffer() {
 
 /* --- Cross-tree request channel, mirroring the streak sheet's --- */
 
-export type ShieldSheetContext = 'streak' | 'leap';
+export type ShieldSheetContext = 'streak' | 'leap' | 'shop' | 'refill' | 'milestone' | 'rescue';
 
 type ShieldSheetListener = (
   offer: ShieldOffer | null,

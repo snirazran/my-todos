@@ -1,4 +1,5 @@
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import {
   Check,
   ChevronDown,
@@ -6,7 +7,6 @@ import {
   EllipsisVertical,
   CalendarCheck,
   Filter,
-  Plus,
   ListChecks,
   EyeOff,
 } from 'lucide-react';
@@ -14,11 +14,16 @@ import Fly from '@/components/ui/fly';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
+import { GoalArt } from './buddy/GoalArt';
 import {
   HOME_CARD_RADIUS,
   HOME_CARD_SURFACE,
+  OPEN_GOAL_FLY,
+  OPEN_GOAL_SURFACE,
+  OPEN_GOAL_TITLE,
   TASK_CARD_SURFACE,
-  TASK_FLY_SLOT,
+  TASK_PADDING,
+  TASK_TITLE,
 } from '@/components/ui/taskSurfaces';
 import { StepsChip, StepsStrip } from '@/components/ui/TaskSteps';
 import {
@@ -52,7 +57,7 @@ import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
 import { SelectRowOverlay, useHomeSelection, useSelectModeActive } from '@/components/home/HomeBulk';
-import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
+import { AddGoalMark, AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import {
   startPeekGrab,
   useDayDrag,
@@ -262,13 +267,10 @@ const SWIPE_COMMIT_X = SWIPE_ACTION_WIDTH + 40;
 const SWIPE_SPRING = { type: 'spring' as const, stiffness: 900, damping: 80, mass: 1 };
 const SWIPE_MAX_RELEASE_VELOCITY = 1500;
 const TASK_CARD_GAP = 'pb-2.5';
-const TASK_PADDING = 'py-3 pl-4 pr-3 narrow:pl-3 narrow:pr-2.5 md:py-3.5';
-const TASK_TITLE = 'line-clamp-2 min-w-0 break-words text-[16px] font-semibold leading-snug md:text-[17px]';
-
 type TodayGroupGrab = (task: Task, x: number, y: number, el: HTMLElement) => void;
 const TodayGroupGrabContext = React.createContext<TodayGroupGrab | null>(null);
 const LIFT_COLLAPSE =
-  'grid-template-rows 240ms cubic-bezier(0.25, 1, 0.5, 1), padding 240ms cubic-bezier(0.25, 1, 0.5, 1), opacity 160ms ease-out';
+  'grid-template-rows 240ms cubic-bezier(0.25, 1, 0.5, 1), padding 240ms cubic-bezier(0.25, 1, 0.5, 1), opacity 160ms ease-out, margin 180ms cubic-bezier(0.25, 1, 0.5, 1)';
 
 const SORT_TRANSITION = {
   duration: 240,
@@ -302,10 +304,11 @@ function TaskDragPreview({
     <div
       data-drag-lift
       data-tilt
-      className={`relative flex h-full w-full items-center gap-3 overflow-hidden ${TASK_PADDING} ${TASK_CARD_SURFACE}`}
+      className={`relative flex h-full w-full items-center gap-3 narrow:gap-2 overflow-hidden ${TASK_PADDING} ${OPEN_GOAL_SURFACE}`}
     >
+      <GoalArt text={task.text} taskRow />
       <span className="min-w-0 flex-1">
-        <span className={`${TASK_TITLE} text-foreground`}>
+        <span className={OPEN_GOAL_TITLE}>
           {task.text}
         </span>
         <TaskMetaLine
@@ -325,7 +328,7 @@ function TaskDragPreview({
           date={new Intl.DateTimeFormat('en-CA').format(new Date())}
         />
       </span>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center md:h-12 md:w-12 ${TASK_FLY_SLOT}`}>
+      <span className={`grid h-11 w-11 shrink-0 place-items-center md:h-12 md:w-12 ${OPEN_GOAL_FLY}`}>
         <Fly size={40} y={-3} paused interactive={false} alwaysPlay />
       </span>
     </div>
@@ -352,6 +355,7 @@ function SectionDragPreview({ name }: { name: string }) {
 }
 
 interface SortableTaskItemProps {
+  lastOpenGoal?: boolean;
   dropGapOff?: boolean;
   task: Task;
   isDone: boolean;
@@ -431,6 +435,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
     {
       task,
       isDone,
+      lastOpenGoal,
       isMenuOpen,
       isExitingLater,
       renderBullet,
@@ -919,7 +924,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
         ref={containerRef}
         data-task-card
         style={{ overflow: isDragging ? 'visible' : 'hidden' }}
-        className={`relative w-full ${isDragging ? `${HOME_CARD_RADIUS} bg-muted/60` : TASK_CARD_SURFACE} ${hintRowGlow ? 'hint-row-glow' : ''}`}
+        className={`relative w-full ${isDragging ? `${HOME_CARD_RADIUS} bg-muted/60` : isDone ? TASK_CARD_SURFACE : OPEN_GOAL_SURFACE} ${lastOpenGoal && !isDragging ? 'ring-2 ring-primary/55' : ''} ${hintRowGlow ? 'hint-row-glow' : ''}`}
         initial={skipMountFade ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={isExitingLater ? { opacity: 1 } : { opacity: 0 }}
@@ -1079,9 +1084,9 @@ const TaskRowBody = React.memo(function TaskRowBody(
               />
             )}
 
-            {/* Let steps span the card while the fly stays beside the title. */}
-            <div className={`relative z-10 flex w-full gap-3 ${checklist.length
-              ? 'items-start [container-type:inline-size] [&_[data-step-list]]:w-[100cqi]'
+            {/* Offset expanded steps by the art and gap so they span the full card. */}
+            <div className={`relative z-10 flex w-full gap-3 narrow:gap-2 ${checklist.length
+              ? 'items-start [container-type:inline-size] [&_[data-step-list]]:w-[100cqi] [&_[data-step-list]]:-ml-14 narrow:[&_[data-step-list]]:-ml-11'
               : 'items-center'}`}>
             {/* Visual grab affordance. The full row remains the sortable
                 activator so vertical movement is measured correctly. */}
@@ -1093,15 +1098,16 @@ const TaskRowBody = React.memo(function TaskRowBody(
             </div>
 
             {/* The row opens details. Only the fly toggles completion. */}
+            <GoalArt text={task.text} taskRow />
             <div
               className="relative z-10 min-w-0 flex-1 self-center"
             >
                 <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span
-                    className={`${TASK_TITLE} line-through decoration-2 transition-[color,text-decoration-color] duration-300 ${
+                    className={`${isDone ? TASK_TITLE : OPEN_GOAL_TITLE} line-through decoration-2 transition-[color,text-decoration-color] duration-300 ${
                       isDone
                         ? 'text-muted-foreground decoration-muted-foreground/60'
-                        : 'text-foreground decoration-transparent'
+                        : 'decoration-transparent'
                     }`}
                   >
                     {task.text}
@@ -1311,7 +1317,7 @@ const SortableTaskItem = React.forwardRef<
   } = useSortable({
     id: task.id,
     disabled: isDragDisabled || swipeOpen || selectMode,
-    animateLayoutChanges,
+    animateLayoutChanges: selectMode ? () => false : animateLayoutChanges,
     transition: SORT_TRANSITION,
   });
   const rawGap = useTodayDropGap(task.id);
@@ -1339,6 +1345,7 @@ const SortableTaskItem = React.forwardRef<
   return (
     <div
       data-row
+      data-lifted={lifted || undefined}
       data-task-id={task.id}
       ref={(node: HTMLDivElement | null) => {
         rowRef.current = node;
@@ -1347,9 +1354,10 @@ const SortableTaskItem = React.forwardRef<
         else if (ref) ref.current = node;
       }}
       style={{
-        transform: previewTransform(transform, previewShift),
+        transform: selectMode ? undefined : previewTransform(transform, previewShift),
         transition: liftActive
-          ? LIFT_COLLAPSE
+          ? prefersReducedMotion() ? 'none' : LIFT_COLLAPSE
+          : selectMode ? 'none'
           : draggingFromDay
           ? 'margin 200ms cubic-bezier(0.25, 1, 0.5, 1)'
           : previewShift !== undefined
@@ -1362,11 +1370,13 @@ const SortableTaskItem = React.forwardRef<
         gridTemplateRows: lifted ? '0fr' : '1fr',
         paddingBottom: lifted ? 0 : undefined,
         opacity: lifted ? 0 : undefined,
+        pointerEvents: lifted ? 'none' : undefined,
         zIndex: swipeOpen ? 20 : isMenuOpen ? 50 : isExitingLater ? 0 : 1,
       }}
-      {...attributes}
-      {...listeners}
+      {...(!selectMode && attributes)}
+      {...(!selectMode && listeners)}
       onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (selectMode) return;
         (listeners as any)?.onKeyDown?.(e);
         if (
           e.key === 'Enter' &&
@@ -1394,7 +1404,11 @@ const SortableTaskItem = React.forwardRef<
           : undefined
       }
     >
-      <div className="relative min-h-0" style={{ overflow: lifted ? 'hidden' : undefined }}>
+      <div
+        inert={selectMode}
+        className={`relative min-h-0 ${!selectMode ? '' : task.completed || task.isStarter ? 'opacity-50' : '[&_[data-completion-target]]:invisible'}`}
+        style={{ overflow: lifted ? 'hidden' : undefined }}
+      >
         <TaskRowBody
           {...props}
           isDragging={isDragging}
@@ -1404,6 +1418,9 @@ const SortableTaskItem = React.forwardRef<
       <SelectRowOverlay
         task={task}
         radius={HOME_CARD_RADIUS}
+        gap="bottom-2.5"
+        alignTop={!!task.checklist?.length}
+        dragCheckedBox
         onGrabStart={
           groupGrab && !isDone
             ? (e) => {
@@ -1414,7 +1431,10 @@ const SortableTaskItem = React.forwardRef<
                     grabbedRef.current = true;
                     groupGrab(task, x, y, el);
                   },
-                  { mouseNeedsMove: true, touchMs: 260 },
+                  {
+                    mouseNeedsMove: true,
+                    dragOnMove: e.target instanceof Element && !!e.target.closest('[data-bulk-grip]'),
+                  },
                 );
               }
             : undefined
@@ -1487,13 +1507,21 @@ function SortableSectionHeader({
   };
 
   const remaining = count - doneCount;
+  const selecting = useSelectModeActive();
+  const gap = useTodayDropGap(sectionSortableId(section.id));
+  const draggingGroup = useDayDragValue((s) => !!s.session?.onReorderToday);
 
   return (
     <div
       ref={setNodeRef}
       style={{
-        transform: previewTransform(transform, previewShift),
-        transition: previewShift !== undefined ? SORT_TRANSITION_CSS : transition,
+        transform: selecting ? undefined : previewTransform(transform, previewShift),
+        marginTop: gap > 0 ? gap : undefined,
+        marginBottom: gap < 0 ? -gap : undefined,
+        transition: draggingGroup && !prefersReducedMotion()
+          ? LIFT_COLLAPSE
+          : selecting ? 'none'
+          : previewShift !== undefined ? SORT_TRANSITION_CSS : transition,
         zIndex: isDragging ? 30 : 1,
       }}
       data-is-active="true"
@@ -1555,7 +1583,7 @@ function SortableSectionHeader({
             }}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition-[transform,background-color,color] active:scale-90 [@media(hover:hover)]:hover:bg-primary/10 [@media(hover:hover)]:hover:text-primary"
           >
-            <Plus className="h-[18px] w-[18px]" strokeWidth={2.75} />
+            <AddGoalMark size="compact" />
           </button>
         )}
 
@@ -1607,7 +1635,7 @@ function CompletedTodayBar({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="mt-2 flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-foreground/5 active:bg-foreground/5"
+      className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-foreground/5 active:bg-foreground/5"
     >
       <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
         <Check className="size-3.5" strokeWidth={3.5} />
@@ -1687,7 +1715,7 @@ function DayClearedState({
               data-board-add
               className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-[13px] font-bold text-primary hover:bg-primary/10 active:bg-primary/10 disabled:opacity-50 narrow:px-1"
             >
-              <Plus aria-hidden className="h-4 w-4" strokeWidth={3} />
+              <AddGoalMark size="compact" />
               Add goal
             </button>
           )}
@@ -1700,6 +1728,7 @@ function DayClearedState({
 export default function TaskList({
   tasks,
   recap,
+  firstGoalFooter,
   toggle,
   showConfetti,
   renderBullet,
@@ -1743,6 +1772,7 @@ export default function TaskList({
 }: {
   tasks: Task[];
   recap?: React.ReactNode;
+  firstGoalFooter?: React.ReactNode;
   toggle: (id: string, completed?: boolean, onComplete?: () => void) => void;
   showConfetti: boolean;
   renderBullet?: (task: Task, isVisuallyDone: boolean, paused: boolean) => React.ReactNode;
@@ -1890,6 +1920,12 @@ export default function TaskList({
   } | null>(null);
 
   const [actionSheetId, setActionSheetId] = useState<string | null>(null);
+  const requestedDetail = usePushGreeting(s => s.detail);
+  useEffect(() => {
+    if (!requestedDetail || !tasks.some(task => task.id === requestedDetail)) return;
+    usePushGreeting.setState({ detail: null });
+    setActionSheetId(requestedDetail);
+  }, [requestedDetail, tasks]);
   // When editing a field on a repeating task we ask "this / all repeats" first.
   const [pendingScope, setPendingScope] = useState<{
     run: (scope: 'one' | 'all') => void;
@@ -2078,7 +2114,9 @@ export default function TaskList({
     return () => window.clearInterval(id);
   }, []);
 
+  const selection = useHomeSelection();
   useEffect(() => {
+    if (selection?.active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'n' && e.key !== '/') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2097,7 +2135,7 @@ export default function TaskList({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [quickAddOpen, dialog, actionSheetId, menu, scheduleDialog, onAddRequested]);
+  }, [selection?.active, quickAddOpen, dialog, actionSheetId, menu, scheduleDialog, onAddRequested]);
 
   // On desktop this matches Planner's 5px mouse pickup. Touch and narrow
   // layouts require a deliberate hold so a regular tap never enters the
@@ -2128,7 +2166,7 @@ export default function TaskList({
     [],
   );
   const dayDrag = useDayDrag();
-  const selection = useHomeSelection();
+  const reorderGroupRef = useRef<(anchor: string, ids: Set<string>) => void>(() => {});
   const todayGroupGrab = useMemo<TodayGroupGrab | null>(() => {
     if (!dayDrag || !selection?.active) return null;
     return (task, x, y, el) => {
@@ -2148,6 +2186,10 @@ export default function TaskList({
         rect: { left: r.left, top: r.top, width: r.width, height: r.height },
         group: group.map((t) => ({ ...t, order: t.order ?? 0 }) as BoardTask),
         onDrop: selection.exit,
+        onReorderToday: (anchor) => {
+          const ids = new Set([task.id, ...group.map((t) => t.id)]);
+          reorderGroupRef.current(anchor, ids);
+        },
       });
     };
   }, [dayDrag, selection, tasks, getTagDetails]);
@@ -2623,8 +2665,59 @@ export default function TaskList({
   const rowIds = rows.map((r) =>
     r.kind === 'task' ? r.task.id : sectionSortableId(r.section.id),
   );
+  // Both single and group drags persist the visible order, including section
+  // boundaries, then restore any rows excluded by collapse or filtering.
+  const persistRowOrder = (movedRows: ListRow[]) => {
+    let currentSection: string | null = null;
+    const reorderedActive: Task[] = [];
+    for (const row of movedRows) {
+      if (row.kind === 'header') {
+        currentSection = row.section.id;
+        continue;
+      }
+      reorderedActive.push({ ...row.task, sectionId: currentSection });
+    }
+    // Tasks hidden inside collapsed sections aren't in `rows`; keep them in
+    // place (after their section's visible block) with their section intact.
+    const placedIds = new Set(reorderedActive.map((t) => t.id));
+    const collapsedTasks = sortedActiveTasks.filter((t) => !placedIds.has(t.id));
+
+    // Rebuild full list: reordered active + collapsed + completed + hidden
+    const activeIds = new Set(sortedActiveTasks.map((t) => t.id));
+    const completedIds = new Set(completedTasks.map((t) => t.id));
+    const hiddenTasks = tasks.filter(
+      (t) => !activeIds.has(t.id) && !completedIds.has(t.id),
+    );
+
+    const finalOrder = [
+      ...reorderedActive,
+      ...collapsedTasks,
+      ...completedTasks,
+      ...hiddenTasks,
+    ];
+    hapticImpact();
+    onReorder?.(finalOrder);
+    if (filters.sort !== 'manual') onManualSort?.();
+  };
+
+  reorderGroupRef.current = (anchor, ids) => {
+    if (!onReorder) return;
+    const moving = rows.filter((row) => row.kind === 'task' && ids.has(row.task.id));
+    if (moving.length !== ids.size) return;
+    const rest = rows.filter((row) => row.kind === 'header' || !ids.has(row.task.id));
+    const after = anchor.startsWith('after:');
+    const target = after ? anchor.slice(6) : anchor;
+    const index = rest.findIndex((row) =>
+      (row.kind === 'task' ? row.task.id : sectionSortableId(row.section.id)) === target,
+    );
+    if (index < 0) return;
+    rest.splice(index + Number(after), 0, ...moving);
+    if (rest.every((row, i) => row === rows[i])) return;
+    persistRowOrder(rest);
+  };
+
   const doneTodayCount = tasks.filter(isTaskSettledCompleted).length;
-  const showListFooter = !hideAddControls;
+  const showListFooter = !hideAddControls && !selection?.active;
   const slotPreview = (() => {
     if (!slotTarget || !dragActiveId) return null;
     const order = [
@@ -2936,39 +3029,8 @@ export default function TaskList({
     // Dragging a task: recompute its position AND its section from where it
     // landed — every task belongs to the header above it (none = unsectioned).
     const movedRows = arrayMove(rows, oldIndex, newIndex);
-    let currentSection: string | null = null;
-    const reorderedActive: Task[] = [];
-    const sectionByTaskId = new Map<string, string | null>();
-    for (const row of movedRows) {
-      if (row.kind === 'header') {
-        currentSection = row.section.id;
-        continue;
-      }
-      sectionByTaskId.set(row.task.id, currentSection);
-      reorderedActive.push({ ...row.task, sectionId: currentSection });
-    }
-    // Tasks hidden inside collapsed sections aren't in `rows`; keep them in
-    // place (after their section's visible block) with their section intact.
-    const placedIds = new Set(reorderedActive.map((t) => t.id));
-    const collapsedTasks = sortedActiveTasks.filter((t) => !placedIds.has(t.id));
-
-    // Rebuild full list: reordered active + collapsed + completed + hidden
-    const activeIds = new Set(sortedActiveTasks.map((t) => t.id));
-    const completedIds = new Set(completedTasks.map((t) => t.id));
-    const hiddenTasks = tasks.filter(
-      (t) => !activeIds.has(t.id) && !completedIds.has(t.id),
-    );
-
-    const finalOrder = [
-      ...reorderedActive,
-      ...collapsedTasks,
-      ...completedTasks,
-      ...hiddenTasks,
-    ];
-    hapticImpact();
     if (slotSectionId) flipNext([], String(active.id));
-    onReorder(finalOrder);
-    if (filters.sort !== 'manual') onManualSort?.();
+    persistRowOrder(movedRows);
   };
 
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>, task: Task) => {
@@ -3071,6 +3133,8 @@ export default function TaskList({
             /* Empty State: No Tasks at all */
             <AddTaskComposerRow
               label="Add your first goal"
+              firstGoal
+              footer={firstGoalFooter}
               onClick={() =>
                 onAddRequested('', null, { preselectToday: true })
               }
@@ -3166,7 +3230,6 @@ export default function TaskList({
                                 onAddRequested('', null, { preselectToday: true })
                               }
                             />
-                            {(!allTasksCompleted || filters.showCompleted) && recap}
                             {onToggleCompleted && doneTodayCount > 0 && (
                               <CompletedTodayBar
                                 count={doneTodayCount}
@@ -3206,7 +3269,7 @@ export default function TaskList({
                               );
                               onSetSectionCollapsed?.(s.id, !s.collapsed);
                             }}
-                            onAddTask={() => onAddRequested('', null, {
+                            onAddTask={selection?.active ? undefined : () => onAddRequested('', null, {
                               preselectToday: true,
                               sectionId: s.id,
                             })}
@@ -3231,6 +3294,7 @@ export default function TaskList({
                             !!slotPreview && task.id === dragActiveId
                           }
                           isDone={isCompleted}
+                          lastOpenGoal={!isCompleted && !selection?.active && tasks.length - doneTodayCount === 1}
                           isMenuOpen={isMenuOpen}
                           isExitingLater={isExitingLater}
                           renderBullet={renderBullet}
@@ -3276,7 +3340,7 @@ export default function TaskList({
                           isGuest={isGuest}
                           isDesktop={!usesSwipeTrays}
                           isNextTimed={task.id === nextTimedTaskId}
-                          showFocusNudge={task.id === focusNudge.taskId}
+                          showFocusNudge={!selection?.active && task.id === focusNudge.taskId}
                           onAcceptFocusNudge={focusNudge.accept}
                           onDismissFocusNudge={focusNudge.dismiss}
                         />

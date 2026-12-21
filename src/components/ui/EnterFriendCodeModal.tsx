@@ -120,7 +120,7 @@ export function EnterFriendCodeModal({
               />
 
               {error && (
-                <p className="mt-3 text-sm font-bold text-rose-500">{error}</p>
+                <p className="mt-3 text-sm font-bold text-rose-500 dark:text-destructive">{error}</p>
               )}
 
               {sent && (

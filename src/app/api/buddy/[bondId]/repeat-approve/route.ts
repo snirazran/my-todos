@@ -11,7 +11,7 @@ import {
   repeatLabelFor,
 } from '@/lib/buddy/bond';
 import { getZonedToday } from '@/lib/utils';
-import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
+import { sendBuddyPush } from '@/lib/buddy/push';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 
@@ -77,14 +77,7 @@ export async function POST(
     });
 
     void notifyFriendUpdate(change.requestedBy);
-    void buddyDisplayName(userId).then((name) =>
-      sendBuddyPush(change.requestedBy, {
-        title: `${name} approved your change`,
-        body: 'The new schedule is live for both of you.',
-        path: '/',
-        type: 'buddy_repeat_approved',
-      }),
-    );
+    void sendBuddyPush(change.requestedBy, { path: '/', type: 'buddy_repeat_approved' });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

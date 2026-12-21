@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, Star, Trash2, X } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
+import { SwitchThumb } from './switch';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import {
   QUICK_VIEWS,
@@ -30,7 +31,7 @@ function Count({ n, on }: { n: number; on: boolean }) {
   return (
     <span
       className={`text-[10px] font-black tabular-nums ${
-        on ? 'opacity-80' : 'text-muted-foreground/60'
+        on ? 'opacity-80 dark:opacity-100' : 'text-muted-foreground/60'
       }`}
     >
       {n}
@@ -179,7 +180,7 @@ export function TaskFilterSheet({
               onBlur={() => setInputFocused(false)}
               placeholder="Search tasks, notes, steps"
               enterKeyHint="search"
-              className="w-full rounded-2xl bg-muted/60 py-3 pl-11 pr-10 text-[16px] font-bold text-foreground ring-1 ring-inset ring-border/60 placeholder:font-semibold placeholder:text-muted-foreground/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="w-full rounded-2xl bg-muted/60 py-3 pl-11 pr-10 text-[16px] font-bold text-foreground ring-1 ring-inset ring-border/60 dark:ring-input placeholder:font-semibold placeholder:text-muted-foreground/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:focus-visible:ring-ring"
             />
             {filters.search && (
               <button
@@ -212,18 +213,13 @@ export function TaskFilterSheet({
                     key={tag.id}
                     onClick={() => toggleTag(tag.id)}
                     aria-pressed={on}
-                    className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-3 py-2 text-[12px] font-black transition-all active:scale-95 ${
-                      on ? 'ring-2 ring-offset-1 ring-offset-background' : ''
+                    className={`tag-chip inline-flex max-w-full items-center gap-1.5 rounded-xl border px-3 py-2 text-[12px] font-black transition-all active:scale-95 ${
+                      on ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : ''
                     }`}
                     style={{
                       backgroundColor: `${tag.color}20`,
-                      color: tag.color,
+                      ['--tag-color' as string]: tag.color,
                       borderColor: `${tag.color}40`,
-                      ...(on
-                        ? ({
-                            ['--tw-ring-color' as string]: tag.color,
-                          } as React.CSSProperties)
-                        : {}),
                     }}
                   >
                     {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
@@ -272,17 +268,7 @@ export function TaskFilterSheet({
             <span className="text-[14px] font-black text-foreground">
               Show completed
             </span>
-            <span
-              className={`relative h-6 w-11 rounded-full transition-colors ${
-                filters.showCompleted ? 'bg-primary' : 'bg-muted-foreground/30'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                  filters.showCompleted ? 'left-[22px]' : 'left-0.5'
-                }`}
-              />
-            </span>
+            <SwitchThumb checked={filters.showCompleted} />
           </button>
 
           {showSort && (
@@ -296,7 +282,7 @@ export function TaskFilterSheet({
                     aria-pressed={filters.sort === sort}
                     className={`rounded-xl py-2 text-[11px] font-black transition-all ${
                       filters.sort === sort
-                        ? 'bg-background text-foreground shadow-sm ring-1 ring-border/60'
+                        ? 'bg-background text-foreground shadow-sm ring-1 ring-border/60 dark:ring-primary'
                         : 'text-muted-foreground [@media(hover:hover)]:hover:text-foreground'
                     }`}
                   >
@@ -328,7 +314,7 @@ export function TaskFilterSheet({
             >
               Presets
               {presets.length > 0 && (
-                <span className="tabular-nums opacity-60">
+                <span className="tabular-nums opacity-60 dark:opacity-100">
                   {presets.length}
                 </span>
               )}
@@ -356,7 +342,7 @@ export function TaskFilterSheet({
                   <button
                     onClick={() => onDeletePreset(preset.id)}
                     aria-label={`Delete ${preset.name}`}
-                    className="grid h-6 w-6 place-items-center rounded-lg text-muted-foreground/50 transition-colors hover:bg-muted hover:text-rose-500"
+                    className="grid h-6 w-6 place-items-center rounded-lg text-muted-foreground/50 transition-colors hover:bg-muted hover:text-rose-500 dark:hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

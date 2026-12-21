@@ -2,24 +2,13 @@ import UserModel from '@/lib/models/User';
 import LeapWeekModel, { type LeapWeekDoc } from '@/lib/models/LeapWeek';
 import type { TaskDoc } from '@/lib/models/Task';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
-import {
-  canRescue,
-  consumeShield,
-  loadShieldConfig,
-  persistShieldState,
-  readShieldState,
-} from '@/lib/shields/engine';
+import { readShieldState } from '@/lib/shields/engine';
 import { shiftYMD, type WeekStartDay } from '@/lib/weekStart';
 import { claimLeapChest } from './chest';
 import { recordMark } from './marks';
 import { clampLeague, readLeapState, type LeapState } from './state';
-import {
-  markTargets,
-  marksMet,
-  readLeapWeek,
-  targetBasis,
-  weekKeyFor,
-} from './week';
+import { readLeapWeek, weekKeyFor } from './week';
+import { leagueAfterWeek, markTargets, marksMet } from './targets';
 import type {
   LeapConfigView,
   LeapMarkId,
@@ -67,17 +56,7 @@ export async function settleLeapWeeks(args: {
     return readLeapState(fresh) ?? original;
   }
 
-  const state: LeapState = { ...original, settledThrough: lastWeek };
-  const top = Math.max(0, config.leagues.length - 1);
-  const shieldConfig = await loadShieldConfig();
-  const readShields = async () =>
-    readShieldState(await UserModel.findById(userId).select('quests').lean());
-  const tryCover = async (settleDay: string) => {
-    const shields = await readShields();
-    if (!canRescue(shields, shieldConfig, 'pact', settleDay)) return false;
-    await persistShieldState(userId, consumeShield(shields, 'pact', settleDay));
-    return true;
-  };
+  const state: LeapState = { ...original, league: clampLeague(config, original.league), settledThrough: lastWeek };
   let result: LeapWeekResult | null = null;
   let weeksSettled = 0;
   const newItemIds: string[] = [];
@@ -105,7 +84,7 @@ export async function settleLeapWeeks(args: {
       timezone,
       bankedKeys: existing?.hopKeys ?? [],
     });
-    if (ledger.scheduled === 0 && !existing && state.league === 0) continue;
+    if (ledger.scheduled === 0 && !existing) continue;
 
     const weekDoc =
       existing ??
@@ -120,12 +99,9 @@ export async function settleLeapWeeks(args: {
     let settledFlies = 0;
     const targets = markTargets(
       config,
-      targetBasis(ledger.scheduled, weekDoc?.scheduledCap),
-      ledger.scheduledDays,
       clampLeague(config, weekDoc?.league ?? state.league),
     );
-    const met = marksMet(targets, ledger.hops, ledger.activeDays);
-    const noStayLine = !targets.find((mark) => mark.id === 'hold')?.available;
+    const met = marksMet(targets, ledger.hops);
     const paidMarks = new Set<LeapMarkId>(weekDoc?.marks ?? []);
     for (const id of met) {
       if (paidMarks.has(id) || !weekDoc?._id) continue;
@@ -154,33 +130,16 @@ export async function settleLeapWeeks(args: {
       settledItemIds.push(...chest.grantedItemIds);
       settledBackgroundIds.push(...chest.grantedBackgroundIds);
     }
-    const reached = new Set<LeapMarkId>([...Array.from(paidMarks), ...met]);
     const leagueBefore = state.league;
     const bestBefore = state.bestLeague;
 
-    let outcome: LeapWeekOutcome;
-    if (reached.has('leap')) {
-      state.landed += 1;
-      if (state.league < top) {
-        state.league += 1;
-        outcome = 'up';
-      } else {
-        outcome = 'top';
-      }
-    } else if (reached.has('hold')) {
-      outcome = 'stay';
-    } else if (state.league === 0 || noStayLine) {
-      outcome = ledger.hops > 0 ? 'stay' : 'quiet';
-    } else if (
-      state.coveredWeek !== shiftYMD(week, -7) &&
-      (await tryCover(settleDay))
-    ) {
-      state.coveredWeek = week;
-      outcome = 'covered';
-    } else {
-      state.league -= 1;
-      outcome = 'down';
-    }
+    const goalMet = paidMarks.has('leap') || met.includes('leap');
+    const { progress, outcome, league, leagueWeeks } = leagueAfterWeek(
+      config, leagueBefore, state.leagueWeeks, goalMet, ledger.hops,
+    );
+    if (goalMet) state.landed += 1;
+    state.leagueWeeks = leagueWeeks;
+    state.league = league;
 
     if (state.league > state.bestLeague) {
       state.bestLeague = state.league;
@@ -234,7 +193,6 @@ export async function settleLeapWeeks(args: {
     const firstWeek = played === 0;
     played += 1;
     const leapLine = targets.find((mark) => mark.id === 'leap');
-    const holdLine = targets.find((mark) => mark.id === 'hold');
     result = {
       weekKey: week,
       outcome,
@@ -249,7 +207,10 @@ export async function settleLeapWeeks(args: {
       weeksSettled,
       firstWeek,
       moveUpAt: leapLine?.available ? leapLine.target : 0,
-      stayAt: holdLine?.available ? holdLine.target : 0,
+      stayAt: 0,
+      goalMet,
+      leagueWeeks: progress.earned,
+      weeksToAdvance: progress.required,
     };
   }
 
@@ -258,7 +219,9 @@ export async function settleLeapWeeks(args: {
     result.newItemIds = newItemIds;
     result.newBackgroundIds = newBackgroundIds;
     result.newFlies = newFlies;
-    result.shieldsLeft = (await readShields()).count;
+    result.shieldsLeft = readShieldState(
+      await UserModel.findById(userId).select('quests').lean(),
+    ).count;
     state.pendingResult = result;
   }
 
@@ -269,7 +232,7 @@ export async function settleLeapWeeks(args: {
         'quests.leap.league': state.league,
         'quests.leap.bestLeague': state.bestLeague,
         'quests.leap.landed': state.landed,
-        'quests.leap.coveredWeek': state.coveredWeek,
+        'quests.leap.leagueWeeks': state.leagueWeeks,
         'quests.leap.pendingResult': state.pendingResult,
       },
     },

@@ -2,7 +2,7 @@ import QuestSeasonModel, { type QuestSeasonDoc } from '@/lib/models/QuestSeason'
 import { normalizeSeasonSet } from '@/lib/quests/seasonLadder';
 import CatalogItemModel from '@/lib/models/CatalogItem';
 import { getZonedYMD } from '@/lib/utils';
-import { nextPreviewPrize, unclaimedPlusPrizes, type PrizeItem } from '@/lib/plus/rewards';
+import { nextPreviewPrize, previewRows, type PrizeItem } from '@/lib/plus/rewards';
 import {
   accrueSeasonSteps, findRunningSeason, getUserQuestSeasonState, readSeasonPassConfig,
   readSeasonTierRewards, reachableSeasonTier, seasonTierFromSteps, tasksCompletedToday,
@@ -34,7 +34,7 @@ export async function loadSeasonSetSummaries(now: Date = new Date()): Promise<Se
         {
           seasonId: season.seasonId,
           name: season.name,
-          image: images?.mobile || images?.tablet || images?.web || images?.webLarge || null,
+          image: images?.web || images?.webLarge || images?.tablet || images?.mobile || null,
           ids: set.ids,
         },
       ];
@@ -71,15 +71,17 @@ export async function loadPreviewSeason(
     });
     const reachableTier = reachableSeasonTier(state, config, season.endsAt, now, timezone);
     const pass = {
-      name: season.name, tier: seasonTierFromSteps(state.steps, config), tierCount: config.tierCount,
+      name: season.name, images: season.images, tier: seasonTierFromSteps(state.steps, config), tierCount: config.tierCount,
       claimedPlusTiers: state.claimedPlusTiers, rewardsByTier: readSeasonTierRewards(season),
-      reachableTier, ended: false,
+      reachableTier, ended: false, steps: state.steps, stepsPerTier: config.stepsPerTier,
     };
-    const ids = unclaimedPlusPrizes(pass, reachableTier)
-      .flatMap(({ reward }) => reward.itemId && !owned[reward.itemId] ? [reward.itemId] : []);
-    if (!ids.length) return { seasonSet };
+    const rows = previewRows(pass);
+    if (!rows.some((row) => row.premiumRewards.some(({ itemId }) => itemId && !owned[itemId]))) return { seasonSet };
+    // Resolve both lanes once so switching tiers never needs a network request.
+    const ids = new Set(rows.flatMap((row) => [...row.freeRewards, ...row.premiumRewards])
+      .flatMap((reward) => reward.itemId ? [reward.itemId] : []));
     const items = await CatalogItemModel.find(
-      { id: { $in: ids }, hidden: { $ne: true } },
+      { id: { $in: Array.from(ids) }, hidden: { $ne: true } },
       { id: 1, name: 1, slot: 1, riveIndex: 1, _id: 0 },
     ).lean<Array<PrizeItem & { id: string }>>();
     const nextPrize = nextPreviewPrize(pass, Object.fromEntries(items.map((item) => [item.id, item])), owned);

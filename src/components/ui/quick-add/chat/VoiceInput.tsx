@@ -15,6 +15,8 @@ type BrowserDictation = {
   start(): void;
   stop(): void;
   abort(): void;
+  onspeechstart?: () => void;
+  onspeechend?: () => void;
   onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
   onend: () => void;
   onerror: (event: { error: string }) => void;
@@ -44,7 +46,7 @@ async function transcribe(chunks: Blob[], signal: AbortSignal) {
   });
   if (response.status === 429) throw new Error('Voice limit reached. You can still type your task.');
   if (response.status === 422) throw new Error('I couldn’t hear any words. Try again.');
-  if (!response.ok) throw new Error('Couldn’t transcribe this recording. Try again or type your task.');
+  if (!response.ok) throw new Error('I couldn’t catch that. Try again or type your goal.');
   return (await response.json()).text as string;
 }
 
@@ -52,20 +54,61 @@ type Session = {
   controller: AbortController;
   stop?: () => void;
   cancel?: () => void;
+  stopMeter?: () => void;
   send: boolean;
   clock?: ReturnType<typeof setInterval>;
   limit?: ReturnType<typeof setTimeout>;
 };
+
+// Read the recording locally. Never route the mic to the speakers or open a second stream.
+function followVoice(stream: MediaStream, paint: (level: number) => void) {
+  let context: AudioContext | undefined;
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    void context?.close().catch(() => {});
+  };
+  try {
+    context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    context.createMediaStreamSource(stream).connect(analyser);
+    if (context.state === 'suspended') void context.resume().catch(() => {});
+    const samples = new Float32Array(analyser.fftSize);
+    let level = 0;
+    let previous = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      if (now - previous < 30) return;
+      previous = now;
+      analyser.getFloatTimeDomainData(samples);
+      let energy = 0;
+      for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+      const rms = Math.sqrt(energy / samples.length);
+      const target = Math.min(1, Math.sqrt(Math.max(0, rms - 0.009) * 9));
+      // Fast attack for syllables, softer release between words.
+      level += (target - level) * (target > level ? 0.8 : 0.28);
+      paint(level);
+    };
+    frame = requestAnimationFrame(tick);
+    return stop;
+  } catch {
+    // A WebView may allow recording without supporting live audio analysis.
+    stop();
+  }
+}
 
 function dispose(session: Session | null) {
   if (!session) return;
   session.controller.abort();
   clearInterval(session.clock);
   clearTimeout(session.limit);
+  session.stopMeter?.();
   session.cancel?.();
 }
 
 type VoiceProps = {
+  inline: boolean;
   disabled: boolean;
   active: boolean;
   onActive: (value: boolean) => void;
@@ -95,13 +138,14 @@ export function VoiceInput({ onKeyboard, ...props }: VoiceProps & { onKeyboard: 
   return <Recorder {...props} />;
 }
 
-function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
+function Recorder({ inline, disabled, active, onActive, onText, onError }: VoiceProps) {
   const { data, isLoading } = useSWR('/api/chat/transcribe', async (url: string) => {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) return { available: false };
     return (await response.json()) as { available: boolean };
   }, { dedupingInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false });
   const current = useRef<Session | null>(null);
+  const frog = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<'starting' | 'listening' | 'reading'>('starting');
   const [elapsed, setElapsed] = useState(0);
   const remote = !!data?.available && typeof MediaRecorder !== 'undefined' &&
@@ -132,6 +176,8 @@ function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
     session.send = send;
     clearTimeout(session.limit);
     clearInterval(session.clock);
+    session.stopMeter?.();
+    session.stopMeter = undefined;
     setPhase('reading');
     session.limit = setTimeout(() => {
       if (session !== current.current) return;
@@ -167,6 +213,13 @@ function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
       cancel();
       onText(text.trim(), session.send);
     };
+    const animate = inline && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const paint = (level: number) => {
+      if (current.current !== session || !frog.current) return;
+      const value = String(Math.round(level * 20) / 20);
+      if (frog.current.style.getPropertyValue('--voice-level') !== value)
+        frog.current.style.setProperty('--voice-level', value);
+    };
     const denied = 'Allow microphone access in settings to record a task.';
     try {
       if (remote) {
@@ -188,6 +241,7 @@ function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
         };
         session.stop = () => { if (recorder.state !== 'inactive') recorder.stop(); };
         recorder.start();
+        if (animate) session.stopMeter = followVoice(stream, paint);
       } else {
         const Dictation = browserDictation();
         if (!Dictation) return fail('Voice input is unavailable here. Try keyboard dictation or type your task.');
@@ -195,6 +249,10 @@ function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
         recognition.lang = /^(he|iw)\b/i.test(navigator.language) ? 'he-IL' : 'en-US';
         recognition.continuous = true;
         let transcript = '';
+        if (animate) {
+          recognition.onspeechstart = () => paint(0.8);
+          recognition.onspeechend = () => paint(0);
+        }
         recognition.onresult = (event) => {
           transcript = Array.from(event.results, (result) => result[0].transcript).join(' ');
         };
@@ -234,14 +292,18 @@ function Recorder({ disabled, active, onActive, onText, onError }: VoiceProps) {
             {remote ? 'Recording' : 'Dictating'}
             <span role="timer">0:{String(elapsed).padStart(2, '0')}</span>
           </>
-        ) : phase === 'starting' ? 'Starting mic…' : 'Transcribing…'}
+        ) : phase === 'starting' ? 'Starting mic…' : 'Writing that down…'}
       </span>
       {phase === 'listening' && (
         <>
           <button type="button" onClick={() => current.current && finish(current.current, false)}
             aria-label="Stop and review text" title="Stop and review text"><Square size={16} fill="currentColor" /></button>
-          <button type="button" className={s.primary} onClick={() => current.current && finish(current.current, true)}
-            aria-label="Send voice message"><ArrowUp /></button>
+          <button type="button" ref={frog} className={`${s.primary} ${s.speaking}`}
+            onClick={() => current.current && finish(current.current, true)}
+            aria-label="Send voice message" title="Send voice message">
+            <span className={s.mouth} aria-hidden />
+            <ArrowUp />
+          </button>
         </>
       )}
     </>

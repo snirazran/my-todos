@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, ChevronDown, Handshake, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, Loader2 } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
@@ -314,7 +314,7 @@ function StartRow({
     <div className={cn('grid overflow-hidden', joined || !hasFriends ? 'grid-cols-1' : 'grid-cols-2', POND_ROW)}>
       <button type="button" data-hint="share-habit" onClick={onStartBuddy} className={half}>
         <span className={circle}>
-          <Handshake className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden />
+          <Icon name="buddyUp" className="h-6 w-7 shrink-0" />
         </span>
         <span className={label}>{hasFriends ? 'Share a habit' : 'Start a habit with a friend'}</span>
       </button>

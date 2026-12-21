@@ -59,58 +59,40 @@ export default function BulkTagsSheet({
       else partial.add(tagId);
     }
     setSnapshot({ full, partial, count: taskCount });
-    // Partial tags start selected (dashed) — that's what makes "leave it alone"
-    // the no-op instead of an accidental removal.
-    setSelectedTags([...Array.from(full), ...Array.from(partial)]);
-    setTouched(new Set());
+    setSelectedTags(Array.from(full));
+    setRemovedPartial(new Set());
     tagManager.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // A partial tag the user actually clicked (off, then on again) means "put it
-  // on all of them" — untouched partials stay untouched.
-  const [touched, setTouched] = useState<ReadonlySet<string>>(
-    () => new Set<string>(),
-  );
-  const prevSelectedRef = useRef<string[]>([]);
-  useEffect(() => {
-    const prev = prevSelectedRef.current;
-    prevSelectedRef.current = selectedTags;
-    if (!open) return;
-    const changed = [
-      ...prev.filter((id) => !selectedTags.includes(id)),
-      ...selectedTags.filter((id) => !prev.includes(id)),
-    ];
-    if (changed.length === 0) return;
-    setTouched((old) => {
-      const next = new Set(old);
-      for (const id of changed) next.add(id);
-      return next;
-    });
-  }, [selectedTags, open]);
-
-  const delta = useMemo(() => {
-    const add: string[] = [];
-    const remove: string[] = [];
+  // A mixed tag cycles through mixed → all → none → mixed. Opening the
+  // sheet (including a Strict Mode remount) never counts as an edit.
+  const [removedPartial, setRemovedPartial] = useState<ReadonlySet<string>>(new Set());
+  const { delta, mixed } = useMemo(() => {
     const selected = new Set(selectedTags);
-    const seen = new Set([
-      ...Array.from(snapshot.full),
-      ...Array.from(snapshot.partial),
-      ...selectedTags,
-    ]);
-    for (const id of Array.from(seen)) {
-      const wasFull = snapshot.full.has(id);
-      const wasPartial = snapshot.partial.has(id);
-      if (selected.has(id)) {
-        if (wasFull) continue;
-        if (wasPartial && !touched.has(id)) continue;
-        add.push(id);
-      } else if (wasFull || wasPartial) {
-        remove.push(id);
+    const mixed = new Set(Array.from(snapshot.partial).filter(
+      (id) => !selected.has(id) && !removedPartial.has(id),
+    ));
+    const add = selectedTags.filter((id) => !snapshot.full.has(id));
+    const remove = [...Array.from(snapshot.full), ...Array.from(removedPartial)]
+      .filter((id) => !selected.has(id));
+    return { delta: { add, remove }, mixed };
+  }, [selectedTags, snapshot, removedPartial]);
+
+  const toggleTag: typeof tagManager.toggleTag = (tag) => {
+    if (snapshot.partial.has(tag.id)) {
+      if (removedPartial.has(tag.id) && !selectedTags.includes(tag.id)) {
+        const next = new Set(removedPartial);
+        next.delete(tag.id);
+        setRemovedPartial(next);
+        return;
+      }
+      if (selectedTags.includes(tag.id)) {
+        setRemovedPartial(new Set(removedPartial).add(tag.id));
       }
     }
-    return { add, remove };
-  }, [selectedTags, snapshot, touched]);
+    tagManager.toggleTag(tag);
+  };
 
   const dirty = delta.add.length > 0 || delta.remove.length > 0;
   const count = open ? taskCount : snapshot.count;
@@ -122,7 +104,7 @@ export default function BulkTagsSheet({
         open={open}
         onOpenChange={(v) => !v && onClose()}
         zIndex={1500}
-        className="bg-background ring-1 ring-border/70 sm:max-w-[560px] max-h-[92vh]"
+        className="bg-background ring-1 ring-border/70 sm:max-w-[560px] max-h-[92dvh]"
       >
         {({ bindScroll }) => (
           <div
@@ -135,11 +117,11 @@ export default function BulkTagsSheet({
 
             <p className="mb-3 text-center text-[13px] font-semibold text-muted-foreground">
               Editing {taskLabel}
-              {snapshot.partial.size > 0 && ' · dashed tags are only on some'}
+              {mixed.size > 0 && ' · Tap a dashed tag to add it to all'}
             </p>
 
             <TagsView
-              tagManager={tagManager}
+              tagManager={{ ...tagManager, toggleTag }}
               selectedTagIds={selectedTags}
               setSelectedTagIds={setSelectedTags}
               onPremiumLimit={() => setShowPremiumLimit(true)}
@@ -148,7 +130,7 @@ export default function BulkTagsSheet({
                 onClose();
               }}
               tagInputRef={tagInputRef}
-              partialTagIds={snapshot.partial}
+              partialTagIds={mixed}
               doneLabel={dirty ? `Apply to ${taskLabel}` : 'Done'}
               doneCountLabel=""
               showFocusConnect={false}

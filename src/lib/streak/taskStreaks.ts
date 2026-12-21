@@ -226,7 +226,8 @@ export async function findTaskStreaksAtRisk(args: {
   const atRisk: TaskStreakAtRisk[] = [];
 
   for (const sibs of Array.from(groupSiblings(docs).values())) {
-    if (!sibs.some((s) => occursOnDate(s, missedDayKey, timezone))) continue;
+    const occurrence = sibs.find((s) => occursOnDate(s, missedDayKey, timezone));
+    if (!occurrence) continue;
     if (sibs.some((s) => (s.completedDates ?? []).includes(missedDayKey)))
       continue;
 
@@ -246,8 +247,8 @@ export async function findTaskStreaksAtRisk(args: {
     if (survives >= count) continue;
 
     atRisk.push({
-      taskId: sibs[0].id,
-      text: sibs[0].text,
+      taskId: occurrence.id,
+      text: occurrence.text,
       count,
     });
   }

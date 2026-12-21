@@ -6,7 +6,6 @@ export {
   LEAP_CONFIG_ID,
   LEAP_CONFIG_VERSION,
   RETIRED_LEAGUE_LABELS,
-  DEFAULT_LEAP_MARKS,
   DEFAULT_LEAP_FIRST_HOP_REWARDS,
   DEFAULT_LEAP_LEAGUES,
   DEFAULT_CHEST_FLIES,
@@ -30,7 +29,6 @@ const LeapConfigSchema = new Schema<LeapConfigDoc>(
     configVersion: { type: Number, default: LEAP_CONFIG_VERSION },
     isActive: { type: Boolean, default: LEAP_DEFAULTS.isActive },
     firstHopRewards: mixed(LEAP_DEFAULTS.firstHopRewards),
-    marks: mixed(LEAP_DEFAULTS.marks),
     leagues: mixed(LEAP_DEFAULTS.leagues),
   },
   {

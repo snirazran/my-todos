@@ -14,8 +14,7 @@ import { notifyFriendsChanged, notifyFriendUpdate } from '@/lib/taskSync';
 import { createTasksForUser } from '@/app/api/tasks/route';
 import { buddyScheduleSummary, buildAcceptBody, repeatLabelFor } from '@/lib/buddy/bond';
 import { getZonedToday } from '@/lib/utils';
-import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
-import { shortTaskText } from '@/lib/notifications/frogVoice';
+import { sendBuddyPush } from '@/lib/buddy/push';
 import { bumpQuestMetric } from '@/lib/quests/metrics';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { loadFlyEconomyConfig } from '@/lib/economy/config';
@@ -268,14 +267,7 @@ export async function POST(req: NextRequest) {
           });
 
           void notifyFriendUpdate(referral.inviterId);
-          void buddyDisplayName(userId).then((name) =>
-            sendBuddyPush(referral.inviterId, {
-              title: `${name} joined you`,
-              body: `You're sharing "${shortTaskText(params.text) ?? 'a task'}" now. Game on.`,
-              path: '/',
-              type: 'buddy_accepted',
-            }),
-          );
+          void sendBuddyPush(referral.inviterId, { path: '/', type: 'buddy_accepted' });
         }
       } catch {
         /* buddy task is best-effort; gift + friendship already succeeded */

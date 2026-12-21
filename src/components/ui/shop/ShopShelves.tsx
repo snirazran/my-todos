@@ -1,0 +1,118 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { Check, Heart } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import type { Rarity } from '@/lib/skins/catalog';
+import { FlyAmount } from '@/components/ui/FlyAmount';
+import { Icon } from '@/components/ui/Icon';
+import { PlusLockTag } from '@/components/ui/PlusLock';
+import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
+import { FilterBar, type FilterOption } from '@/components/ui/skins/FilterBar';
+import { ShelfHeader, TileArt } from '@/components/ui/skins/DressingRoom';
+
+export const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
+
+export function PlusShelf({ children }: { children: ReactNode }) {
+  return (
+    <section aria-label="Plus collection" className="mt-5">
+      <div className="mb-2 flex items-center gap-2">
+        <Icon name="frogPlus" className="size-8 shrink-0" />
+        <h2 className="text-[13px] font-black uppercase tracking-wide text-[#855609] dark:text-amber-200">Plus collection</h2>
+        <span className="h-px flex-1 bg-amber-400/50" />
+      </div>
+      <div className={PICK_GRID}>{children}</div>
+    </section>
+  );
+}
+
+export function EverydayShelf<T>({ items, category, categories, render, gridClass, icon, loading }: {
+  items: T[];
+  category: (item: T) => string;
+  categories: FilterOption[];
+  render: (item: T, index: number) => ReactNode;
+  gridClass: string;
+  icon: ReactNode;
+  loading?: ReactNode;
+}) {
+  const [filter, setFilter] = useState('all');
+  const available = new Set(items.map(category));
+  const active = available.has(filter) ? filter : 'all';
+  const options = categories.filter(({ id }) => id === 'all' || available.has(id));
+  const shown = active === 'all' ? items : items.filter((item) => category(item) === active);
+  if (!items.length && !loading) return null;
+
+  return (
+    <section aria-label="Everyday collection" className="mt-6 md:mt-8">
+      <ShelfHeader label="Everyday" icon={icon} />
+      {options.length > 2 && (
+        <FilterBar compact centerActiveOnMount={false} active={active} options={options} onChange={setFilter} />
+      )}
+      {loading || <div className={gridClass}>{shown.map(render)}</div>}
+    </section>
+  );
+}
+
+export function ShopCard({
+  name, rarity, price, owned, affordable, plus, hidePrice, discount, plusPrice,
+  wished, colors, index, onTap, children, fullBleed, swatches, trying,
+}: {
+  name: string;
+  rarity: Rarity;
+  price: number;
+  owned: boolean;
+  affordable: boolean;
+  plus?: boolean;
+  hidePrice?: boolean;
+  discount?: number;
+  plusPrice?: boolean;
+  wished?: boolean;
+  colors?: number;
+  index?: number;
+  onTap: () => void;
+  children: ReactNode;
+  fullBleed?: boolean;
+  swatches?: ReactNode;
+  trying?: boolean;
+}) {
+  const status = owned ? 'owned' : hidePrice ? 'Plus pick'
+    : `${plus ? 'Plus pick, ' : ''}${discount ? `${discount}% off, ` : ''}${price} flies${plusPrice ? ' with Plus' : ''}`;
+  return (
+    <button type="button" onClick={onTap} aria-pressed={trying}
+      aria-label={`${name}, ${RARITY_CONFIG[rarity].label}${colors && colors > 1 ? `, ${colors} colors` : ''}, ${status}`}
+      style={index == null ? undefined : { animationDelay: `${Math.min(index, 11) * 35}ms` }}
+      className={cn('group flex w-full min-w-0 flex-col text-left outline-none [-webkit-tap-highlight-color:transparent]', index != null && 'shop-tile-rise')}>
+      <TileArt rarity={rarity} tone="closet"
+        className={cn('aspect-[6/7] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
+          trying && 'ring-2 ring-primary ring-offset-1 ring-offset-background')}>
+        {children}
+        {trying ? (
+          <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check size={14} strokeWidth={4} /></span>
+        ) : !owned && discount ? (
+          <span className="absolute left-1 top-1 rounded-md bg-[#447d3f] px-1 text-[10px] font-black leading-[16px] text-white">−{discount}%</span>
+        ) : null}
+        {swatches}
+        {wished && !owned && (
+          <span className={cn('absolute grid size-5 place-items-center rounded-full bg-white text-[#447d3f] shadow-sm',
+            swatches ? 'left-1 top-1' : 'right-1 top-1', swatches && (discount || trying) && 'top-7')}>
+            <Heart size={12} strokeWidth={3} fill="currentColor" />
+          </span>
+        )}
+        <span className="absolute inset-x-1 bottom-[5%] flex h-7 items-center justify-center">
+          {owned ? (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-card/90 px-2 py-1 text-[11px] font-bold leading-none text-primary">
+              <Check size={13} strokeWidth={3.5} /> Owned
+            </span>
+          ) : hidePrice ? <PlusLockTag /> : (
+            <span className={cn('flex items-center gap-1 font-black leading-none',
+              fullBleed && 'rounded-full bg-card/95 px-2 py-1 shadow-sm')}>
+              <FlyAmount amount={price} size={price >= 1000 ? 13 : 16}
+                className={!affordable ? 'text-muted-foreground' : discount && !plusPrice ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'} />
+              {plusPrice && <Icon name="frogPlus" className="-my-1 size-6 shrink-0" />}
+            </span>
+          )}
+        </span>
+      </TileArt>
+    </button>
+  );
+}

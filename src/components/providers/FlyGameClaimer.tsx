@@ -34,12 +34,12 @@ export function FlyGameClaimer() {
     if (loading || !user || claimingRef.current) return;
     const pending = getPending();
     if (!pending) return;
-    claimingRef.current = true;
     const timer = window.setTimeout(async () => {
+      claimingRef.current = true;
       try {
         const response = await fetch('/api/fly-game', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Fly-Player': user.uid },
           body: JSON.stringify({ action: 'claim', runId: pending.runId, token: pending.token }),
         });
         const data = await response.json().catch(() => ({}));

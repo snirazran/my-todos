@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon } from '@/components/ui/Icon';
+import { ActivityRow } from '@/components/home/ActivityRow';
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import useSWR from 'swr';
@@ -99,7 +101,7 @@ export function BuddyNudgeCardView({
 
 export function BuddyNudgeCard() {
   const { user } = useAuth();
-  const { indices } = useWardrobeIndices(!!user);
+  const { resolvedIndices } = useWardrobeIndices(!!user);
   const uid = user?.uid;
   const [dismissedUntil, setDismissedUntil] = useState<number | null>(null);
   const [readyUser, setReadyUser] = useState<string | null>(null);
@@ -156,12 +158,13 @@ export function BuddyNudgeCard() {
   return (
     <>
       {show && (
-        <BuddyNudgeCardView
-          indices={indices}
-          bonusFlies={bonusFlies}
-          onOpen={() => {
-            setFlowOpen(true);
-          }}
+        <ActivityRow
+          art={<Icon name="buddyUp" className="size-full" />}
+          title="Share a goal"
+          detail={`Earn ${bonusFlies} ${bonusFlies === 1 ? 'fly' : 'flies'} each`}
+          action="Buddy up"
+          onOpen={() => setFlowOpen(true)}
+          dismissLabel="Dismiss buddy suggestion"
           onDismiss={dismiss}
         />
       )}
@@ -170,7 +173,7 @@ export function BuddyNudgeCard() {
         open={flowOpen}
         onClose={() => setFlowOpen(false)}
         friends={friends}
-        indices={indices}
+        indices={resolvedIndices}
         source="home_card"
       />
     </>

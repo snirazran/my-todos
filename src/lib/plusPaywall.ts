@@ -5,7 +5,7 @@ import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import type { PlusFocus, PreviewPrize, Prize } from '@/lib/plus/rewards';
 import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
 
-export type PlusBenefit = { icon: IconName; title: string; body: string };
+export type PlusBenefit = { icon: IconName; title: string; body: string; id?: PerkId };
 export type PlusPerk = { label: string; free: string; plus: string };
 export type PaywallContext = {
   headline: string;
@@ -19,10 +19,10 @@ export const TRIAL_REMINDER_LEAD_MS = 48 * 60 * 60 * 1000;
 
 export const ONBOARDING_PLUS_OFFERING = 'onboarding_welcome';
 
-export function trialReminderPush(when: string, renewDate: string) {
+export function trialReminderPush(renewDate: string) {
   return {
-    title: `Your free trial ends ${when}`,
-    body: `As promised, a heads-up: Plus renews on ${renewDate}. Staying? Do nothing. Leaving? Cancel before then in Settings → Frogress Plus.`,
+    title: `Your free trial ends on ${renewDate}`,
+    body: 'Plus renews automatically. Tap to manage your subscription before renewal.',
   };
 }
 
@@ -77,9 +77,31 @@ export const PLUS_PERKS = {
 type PerkId = keyof typeof PLUS_PERKS;
 const CORE: PerkId[] = ['flies', 'gifts', 'special', 'season'];
 
-function perksLed(...lead: PerkId[]): PlusPerk[] {
+const BENEFITS: Record<PerkId, PlusBenefit> = {
+  flies: { icon: 'x2', title: 'Double flies on daily quests', body: 'Save up for outfits and furniture faster.' },
+  gifts: { icon: 'closetGifts', title: 'Two prizes in every gift', body: 'Open one gift and get two surprises.' },
+  special: { icon: 'store', title: `${SHOP_TOTAL} Special picks a day`, body: `Get ${DEFAULT_SHOP_SALES.saleDiscountPercent}% off one shop pick every day.` },
+  season: { icon: 'wardrobe', title: 'Extra season rewards', body: 'Unlock the Plus track as you finish tasks.' },
+  sale: { icon: 'discount', title: `${DEFAULT_SHOP_SALES.saleDiscountPercent}% off a daily pick`, body: 'Spend fewer flies on today’s deal.' },
+  lilyPad: { icon: 'lilyPad', title: 'Keep your streak on a day off', body: 'Get a free Lily Pad every month to cover a missed day.' },
+  league: { icon: 'leap', title: 'Two weekly league gifts', body: 'Hit your Leap goal to earn both gifts.' },
+  coach: { icon: 'planner', title: 'Weekly coaching', body: 'Get a personal tip based on your week.' },
+  looks: { icon: 'closetSaved', title: `Save ${SAVED_LOOKS_PLUS} looks`, body: 'Switch between your favorite outfits.' },
+  wishlist: { icon: 'saved', title: `${PLUS_PERKS.wishlist.plus} wishlist slots`, body: 'Keep track of more of your favorites.' },
+  tags: { icon: 'planner', title: `Up to ${PREMIUM_TAG_LIMIT} tags`, body: 'Sort tasks by project, routine or mood.' },
+  tradeReroll: { icon: 'trade', title: 'Free trade rerolls', body: 'Try another reward without an ad.' },
+  shopRefresh: { icon: 'shuffle', title: `${PLUS_PERKS.shopRefresh.plus} daily shop refreshes`, body: 'See new picks without watching ads.' },
+};
+
+function perksLed(...lead: PerkId[]) {
   const ids = [...lead, ...CORE.filter((id) => lead.indexOf(id) < 0)].slice(0, 4);
-  return ids.map((id) => PLUS_PERKS[id]);
+  const benefits = ids.map((id) => {
+    if (id === 'special' && ids.includes('sale')) {
+      return { ...BENEFITS.special, body: `Browse ${DEFAULT_SHOP_SALES.plusSlots} more items than on Free.` };
+    }
+    return BENEFITS[id];
+  });
+  return { perks: ids.map((id) => PLUS_PERKS[id]), benefits: benefits.map((benefit, i) => ({ ...benefit, id: ids[i] })) };
 }
 
 export function getPlusContext(placement: string, frogName?: string): PaywallContext {
@@ -87,11 +109,10 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
   if (base !== placement) return getPlusContext(base, frogName);
   const name = frogName?.trim() || 'your frog';
   const context: PaywallContext = {
-    headline: `Spoil ${name}.`,
-    accent: 'Twice the goodies.',
-    sub: 'Double quest flies, two prizes per gift and more Special shop picks.',
-    benefits: [],
-    perks: perksLed(),
+    headline: 'More for',
+    accent: name,
+    sub: '',
+    ...perksLed(),
   };
   if (placement === 'onboarding') return {
     ...context,
@@ -123,75 +144,71 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
   };
   if (placement === 'first_gift') return {
     ...context,
-    headline: 'Loved that gift?',
-    accent: 'Get two prizes every time.',
-    sub: `Two prizes in every gift, double flies and every Special outfit for ${name}.`,
-    perks: perksLed('gifts'),
+    headline: 'One gift.',
+    accent: 'Two surprises.',
+    ...perksLed('gifts'),
   };
   if (placement === 'wardrobe_looks') return {
     ...context,
-    headline: 'A look for every mood.',
-    accent: 'Keep your favorites.',
-    sub: 'More room for the outfits you’ve made your own.',
-    perks: perksLed('looks', 'special'),
+    headline: 'A look for',
+    accent: 'every mood',
+    ...perksLed('looks', 'special'),
   };
   if (placement === 'season_plus_track') return {
     ...context,
-    headline: 'Same progress.',
-    accent: 'More season rewards.',
-    sub: `Open the Plus track for ${name} at the tiers you reach.`,
-    perks: perksLed('season'),
+    headline: 'Earn more',
+    accent: 'each season',
+    ...perksLed('season'),
   };
   if (placement === 'leap_leagues') return {
     ...context,
-    headline: 'Meet your weekly goal',
-    accent: 'for an extra gift',
-    sub: `A second gift for ${name} every week you hit your goal.`,
-    perks: perksLed('league', 'flies', 'lilyPad'),
+    headline: 'Make every',
+    accent: 'Leap count',
+    ...perksLed('league', 'flies', 'lilyPad'),
   };
   if (placement === 'streak_rescue' || placement === 'shield_offer') return {
     ...context,
-    headline: 'Life happens.',
-    accent: 'Your streak can stay.',
-    sub: 'Take a day off. A free Lily Pad every month keeps your streak safe.',
-    perks: perksLed('lilyPad'),
+    headline: 'Take a day off.',
+    accent: 'Keep your streak.',
+    ...perksLed('lilyPad'),
   };
   if (placement === 'trade_reroll' || placement === 'shop_reroll') return {
     ...context,
     headline: 'Not quite your style?',
     accent: 'Try something new.',
     sub: placement === 'trade_reroll' ? 'Another chance to find a trade reward you love.' : 'Refresh today’s picks and find your next look.',
-    perks: placement === 'trade_reroll' ? perksLed('tradeReroll') : perksLed('shopRefresh', 'special', 'sale'),
+    ...(placement === 'trade_reroll' ? perksLed('tradeReroll') : perksLed('shopRefresh', 'special', 'sale')),
   };
   if (placement === 'shop_plus_slot' || placement === 'shop_plus_sale') return {
     ...context,
-    headline: placement === 'shop_plus_sale' ? `${DEFAULT_SHOP_SALES.saleDiscountPercent}% off, every day.` : 'Love that look?',
-    accent: placement === 'shop_plus_sale' ? 'Only with Plus.' : 'Unlock every Special slot.',
-    sub: `All ${SHOP_TOTAL} Special items and a daily sale for ${name}.`,
-    perks: placement === 'shop_plus_sale' ? perksLed('sale', 'special') : perksLed('special', 'sale'),
+    headline: 'More looks for',
+    accent: name,
+    sub: 'Unlock every Special slot and shop with flies.',
+    ...(placement === 'shop_plus_sale' ? perksLed('sale', 'special') : perksLed('special', 'sale')),
   };
   if (placement.includes('tag_limit')) return {
     ...context,
-    headline: 'Room for all your plans.',
-    accent: `Up to ${PREMIUM_TAG_LIMIT} tags.`,
-    sub: 'Keep your tasks organized as your routine grows.',
-    perks: perksLed('tags', 'flies', 'gifts', 'coach'),
+    headline: 'Room for',
+    accent: 'all your plans',
+    ...perksLed('tags', 'flies', 'gifts', 'coach'),
   };
   if (placement.includes('wishlist')) return {
     ...context,
-    headline: 'So many looks to love.',
-    accent: 'Make room for more.',
-    sub: 'Keep your next outfit goals close as you get things done.',
-    perks: perksLed('wishlist', 'special'),
+    headline: 'A bigger wishlist',
+    accent: `for ${name}`,
+    ...perksLed('wishlist', 'special'),
   };
   if (placement === 'insights_weekly') return {
     ...context,
-    headline: 'Know what keeps you going.',
-    accent: 'A coach read every week.',
-    sub: 'One clear read of your own week, with one thing to try next.',
-    perks: perksLed('coach'),
+    headline: 'See what',
+    accent: 'keeps you going',
+    ...perksLed('coach'),
   };
-  return context;
+  if (placement === 'membership' || placement === 'plus_ending') return context;
+  return {
+    ...context, headline: 'Same tasks.', accent: 'More rewards.',
+    ...perksLed('gifts', 'flies', 'lilyPad', 'special'),
+  };
 }
 
 export function prizeName({ reward, item }: Prize): string {
@@ -222,14 +239,20 @@ export function focusedOffer(
     };
   }
   if (placement === 'leap_leagues' && focus?.kind === 'leap') {
-    const { current, league, landed, target, days } = focus;
+    const { current, league, landed, target } = focus;
     return {
       ...base, headline: landed ? 'Weekly goal met!' : league || 'Weekly Leap',
       accent: landed ? 'Unlock your Plus gift' : 'An extra weekly gift',
       sub: !current ? 'Meet the weekly goal in this league with Plus.'
-        : landed ? 'Upgrade to collect this week’s extra gift.'
-        : target ? `Complete ${target} habits across ${days} or more days this week with Plus.`
+        : landed ? 'You hit your goal. Join Plus to collect this extra gift before the week ends.'
+        : target ? `Finish ${target} tasks this week to open both your league gift and your Plus gift.`
         : 'Meet your weekly Leap goal with Plus to earn this gift.',
+    };
+  }
+  if (placement === 'shop_plus_sale' && focus?.kind === 'room') {
+    return {
+      ...base, headline: focus.name, accent: 'Today’s furniture deal',
+      sub: 'Get today’s lower price with Plus. Buy this piece with flies in the shop.',
     };
   }
   if (placement === 'shop_plus_slot' && focus?.kind === 'room') {
@@ -240,17 +263,21 @@ export function focusedOffer(
   }
   if (shopItem && (placement === 'shop_plus_slot' || placement === 'shop_plus_sale')) {
     return {
-      ...base, headline: shopItem,
+      ...base, headline: shopItem, accent: placement === 'shop_plus_sale' ? 'on sale' : 'for your frog',
       sub: placement === 'shop_plus_sale' ? 'Use Plus to buy this look with flies at the sale price.'
         : 'Buy this look with flies once you unlock Plus.',
     };
   }
   if (placement === 'settings_menu' && next) {
+    const { perks, benefits } = perksLed('season', 'gifts', 'flies', 'lilyPad');
     return {
-      ...base, headline: next.season, accent: 'Season rewards',
-      sub: next.reached ? `Tier ${next.tier} reached. Collect this prize with Plus.`
-        : `Reach tier ${next.tier} with Plus to collect this prize.`,
-      perks: perksLed('season'),
+      ...base,
+      perks,
+      benefits: [{
+        icon: 'wardrobe', id: 'season',
+        title: next.reached ? `Claim ${prizeName(next)} with Plus` : `Earn ${prizeName(next)} at tier ${next.tier}`,
+        body: next.reached ? `You reached tier ${next.tier} in ${next.season}.` : `Finish tasks on the ${next.season} Plus track.`,
+      }, ...benefits.slice(1)],
     };
   }
   return base;

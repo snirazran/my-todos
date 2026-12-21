@@ -18,6 +18,7 @@ interface FrogSpeechBubbleProps {
   readyQuests?: number;
   clickedAt?: number;
   fixedMessage?: string;
+  deferWelcome?: boolean;
   typedChars?: number;
   facts?: FrogSpeechContext;
   className?: string;
@@ -33,6 +34,7 @@ export function FrogSpeechBubble({
   isCatching,
   clickedAt = 0,
   fixedMessage,
+  deferWelcome = false,
   typedChars,
   facts,
   className = '',
@@ -81,7 +83,7 @@ export function FrogSpeechBubble({
   }, [cue]);
 
   useEffect(() => {
-    if (fixedMessage !== undefined) return;
+    if (fixedMessage !== undefined || deferWelcome) return;
     const timer = setTimeout(() => {
       // A sheet/popup is covering the page (e.g. the Frogodoro timer opened
       // right after load) or a focus session is live: greeting now would show
@@ -108,14 +110,16 @@ export function FrogSpeechBubble({
       );
     }, 900);
     return () => clearTimeout(timer);
-  }, [fixedMessage]);
+  }, [fixedMessage, deferWelcome]);
 
   useEffect(() => {
     const doneIncreased = done > prevDoneRef.current;
     const catchingStarted = !!isCatching && !prevCatchingRef.current;
     const frogClicked = clickedAt > prevClickedRef.current;
 
-    if (frogClicked) {
+    if (fixedMessage !== undefined) {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    } else if (frogClicked) {
       const now = Date.now();
       tapCountRef.current =
         now - lastTapAtRef.current < TAP_STREAK_MS
@@ -144,7 +148,7 @@ export function FrogSpeechBubble({
     prevDoneRef.current = done;
     prevCatchingRef.current = !!isCatching;
     prevClickedRef.current = clickedAt;
-  }, [clickedAt, done, facts, isCatching, total]);
+  }, [clickedAt, done, facts, fixedMessage, isCatching, total]);
 
   useEffect(
     () => () => {
@@ -153,6 +157,8 @@ export function FrogSpeechBubble({
     [],
   );
 
+  // A chat reply replaces any earlier greeting, even if its timer hasn't expired.
+  if (fixedMessage !== undefined && isVisible) setIsVisible(false);
   const displayMessage = fixedMessage ?? message;
   const shouldShow = fixedMessage ? true : isVisible;
   const typing = typedChars !== undefined;
@@ -160,6 +166,7 @@ export function FrogSpeechBubble({
 
   return (
     <div
+      aria-live={fixedMessage === undefined ? 'polite' : undefined}
       className={`pointer-events-none absolute left-1/2 top-4 z-[100] h-0 w-0 ${className}`}
     >
       <AnimatePresence mode={fixedMessage && !typing ? 'wait' : 'sync'}>

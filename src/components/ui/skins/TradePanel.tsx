@@ -9,7 +9,7 @@ import {
   supportsLinearEasing,
   useReducedMotion,
 } from 'framer-motion';
-import { Check, ChevronRight, ChevronsUp, Heart, Shirt, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Check, Heart, Plus, Shirt, Sparkles, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { hapticCelebrate, hapticSelect, hapticTick } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
@@ -26,6 +26,8 @@ import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { skipAdsPlacement } from '@/lib/plusPaywall';
 import { useAutoPopupHold } from '@/lib/popupGate';
+import { TradePouch } from './TradePouch';
+import { LeapPondArt } from '@/components/leap/LeapPondArt';
 import { useTradeConfig } from '@/hooks/useTradeConfig';
 import { Icon } from '@/components/ui/Icon';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
@@ -93,33 +95,6 @@ const runSlide = (el: HTMLElement, keyframes: Keyframe[], options: KeyframeAnima
 const PRIMARY_BUTTON =
   'rounded-2xl bg-[#447d3f] font-black text-white shadow-[0_3px_0_0_#2c511a] transition-[transform,box-shadow,background-color] active:translate-y-0.5 active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none';
 
-const HERO_TINT: Record<Rarity, string> = {
-  common:
-    'from-slate-200 via-slate-100 to-slate-50 dark:from-slate-800 dark:via-slate-900 dark:to-slate-900/50',
-  uncommon:
-    'from-emerald-200 via-emerald-100 to-emerald-50 dark:from-emerald-900 dark:via-emerald-950 dark:to-emerald-950/50',
-  rare: 'from-sky-200 via-sky-100 to-sky-50 dark:from-sky-900 dark:via-sky-950 dark:to-sky-950/50',
-  epic: 'from-violet-200 via-violet-100 to-violet-50 dark:from-violet-900 dark:via-violet-950 dark:to-violet-950/50',
-  legendary:
-    'from-amber-200 via-amber-100 to-amber-50 dark:from-amber-900 dark:via-amber-950 dark:to-amber-950/50',
-};
-
-const PRIZE_GLOW: Record<Rarity, string> = {
-  common: 'bg-white/90 dark:bg-slate-400/20',
-  uncommon: 'bg-white/90 dark:bg-emerald-400/25',
-  rare: 'bg-white/90 dark:bg-sky-400/25',
-  epic: 'bg-white/90 dark:bg-violet-400/25',
-  legendary: 'bg-white/90 dark:bg-amber-400/30',
-};
-
-const LADDER_RING: Record<Rarity, string> = {
-  common: 'ring-slate-400 dark:ring-slate-500',
-  uncommon: 'ring-emerald-400',
-  rare: 'ring-sky-400',
-  epic: 'ring-violet-400',
-  legendary: 'ring-amber-400',
-};
-
 function EntryArt({
   entry,
   faded = false,
@@ -153,41 +128,21 @@ function PrizeTile({
 }) {
   const wish = wishlistPercent >= 100 ? outcome.wished[0] : undefined;
   return (
-    <span className="relative block w-[84px]">
-      <span
-        aria-hidden
-        className={cn(
-          'absolute -inset-6 rounded-full blur-2xl',
-          PRIZE_GLOW[rarity],
-          charging && 'trade-glow',
-        )}
-      />
-      <TileArt
-        rarity={rarity}
-        tone="closet"
-        className={cn(
-          'rounded-[24px] shadow-[0_10px_24px_-10px_rgba(15,23,42,0.35)]',
-          charging && 'trade-charge',
-        )}
-      >
+    <span className="relative grid h-[92px] w-32 place-items-center">
+      <span aria-hidden className={cn('absolute inset-2 rounded-full bg-lime-100/60 blur-xl', charging && 'trade-glow')} />
+      <span className={cn('relative block drop-shadow-md', wish ? 'w-[78px]' : 'size-full', charging && 'trade-charge')}>
         {wish ? (
-          <EntryArt entry={wish} />
-        ) : (
-          <span
-            className={cn(
-              'absolute inset-0 grid place-items-center text-[38px] font-black',
-              RARITY_CONFIG[rarity].text,
-            )}
-          >
-            ?
-          </span>
-        )}
-      </TileArt>
-      {wish && (
-        <span className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-background shadow-md">
-          <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
-        </span>
-      )}
+          <>
+            <TileArt rarity={rarity} tone="closet" className="ring-2 ring-white">
+              <EntryArt entry={wish} />
+            </TileArt>
+            <span className="absolute -right-2 -top-1 grid size-7 place-items-center rounded-full bg-background shadow-md">
+              <Heart aria-hidden className="size-4 fill-rose-500 text-rose-500" />
+              <span className="sr-only">Wishlist reward, {wish.name}</span>
+            </span>
+          </>
+        ) : <TradePouch rarity={rarity} />}
+      </span>
     </span>
   );
 }
@@ -207,7 +162,6 @@ export function TradePanel({
   furniture = null,
   furnitureInventory = {},
   isFurniturePlaced,
-  headerSlot,
 }: {
   inventory: Record<string, number>;
   catalog: ItemDef[];
@@ -223,7 +177,6 @@ export function TradePanel({
   furniture?: FurnitureItem[] | null;
   furnitureInventory?: Record<string, number>;
   isFurniturePlaced?: (id: string) => boolean;
-  headerSlot?: React.ReactNode;
 }) {
   const furnitureMode = !!furniture;
   const modifiers = useTradeConfig();
@@ -346,53 +299,6 @@ export function TradePanel({
       cancel?.();
     };
   }, [warmList]);
-
-  const [artSeed] = useState(() => Math.random());
-
-  const ladderArt = useMemo(() => {
-    const roll = <T,>(list: T[], salt: number): T | undefined => {
-      if (list.length === 0) return undefined;
-      const x = Math.sin((artSeed + 1) * 12_9898 + salt * 78.233) * 43_758.5453;
-      return list[Math.floor((x - Math.floor(x)) * list.length)];
-    };
-    const map = new Map<Rarity, { art: { item?: ItemDef; furniture?: FurnitureItem }; faded: boolean }>();
-    if (furniture) {
-      ladder.forEach((step, index) => {
-        const mine = (entriesByRarity.get(step.from) ?? [])
-          .map((entry) => entry.furniture)
-          .filter((piece): piece is FurnitureItem => !!piece);
-        const own = roll(mine, index);
-        const sample =
-          own ??
-          roll(
-            furniture.filter((piece) => piece.rarity === step.from && isTradeableFurniture(piece)),
-            index,
-          );
-        if (sample) map.set(step.from, { art: { furniture: sample }, faded: !own });
-      });
-      return map;
-    }
-    ladder.forEach((step, index) => {
-      const owned = (entriesByRarity.get(step.from) ?? [])
-        .map((entry) => entry.item)
-        .filter((item): item is ItemDef => !!item);
-      const own = roll(owned, index);
-      const sample =
-        own ??
-        roll(
-          catalog.filter(
-            (item) =>
-              item.rarity === step.from &&
-              item.slot !== 'container' &&
-              item.slot !== 'skin' &&
-              isObtainableAt(item),
-          ),
-          index,
-        );
-      if (sample) map.set(step.from, { art: { item: sample }, faded: !own });
-    });
-    return map;
-  }, [ladder, entriesByRarity, catalog, artSeed, furniture]);
 
   const defaultFrom =
     ladder.find((step) => (readyByRarity.get(step.from) ?? 0) > 0)?.from ??
@@ -534,7 +440,7 @@ export function TradePanel({
   }, [byKey]);
 
   const chooseRarity = (rarity: Rarity) => {
-    if (rarity === activeFrom) return;
+    if (isTrading || rarity === activeFrom) return;
     hapticSelect();
     setLeavingFrom(activeFrom);
     setChosenFrom(rarity);
@@ -640,6 +546,7 @@ export function TradePanel({
       onTradeSuccess?.();
       if (furnitureMode) void mutateRoomState();
       confetti({
+        disableForReducedMotion: true,
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 },
@@ -705,22 +612,26 @@ export function TradePanel({
 
   if (!recipe) return null;
   const to = RARITY_CONFIG[recipe.to];
+  const from = RARITY_CONFIG[recipe.from];
+  const available = entries.reduce((total, entry) => total + entry.owned, 0);
+  const shortfall = Math.max(0, need - available);
 
   const actions = (
     <>
-      {error && <p className="mb-2 text-center text-[13px] font-bold text-red-500">{error}</p>}
+      {error && <p className="mb-2 text-center text-[13px] font-bold text-destructive">{error}</p>}
       <div className="flex gap-2.5">
         {picks.length > 0 && (
           <button
             type="button"
-            aria-label="Clear"
+            aria-label="Clear selection"
+            disabled={isTrading}
             onClick={clearPicks}
             className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-card text-muted-foreground shadow-sm ring-1 ring-border/70 transition-transform animate-in zoom-in-75 active:scale-[0.95]"
           >
             <X className="h-5 w-5" strokeWidth={3} />
           </button>
         )}
-        {canAutofill && (
+        {canAutofill && !shortfall && (
           <button
             type="button"
             aria-label="Auto-fill"
@@ -736,12 +647,12 @@ export function TradePanel({
         )}
         <button
           type="button"
-          disabled={!full}
+          disabled={!full || isTrading}
           aria-busy={isTrading || undefined}
           onClick={() => void handleTrade()}
           className={cn(
             PRIMARY_BUTTON,
-            'relative flex h-12 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-[15px]',
+            'relative flex h-12 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-sm disabled:bg-primary/10 disabled:text-primary narrow:text-[13px]',
             isTrading && 'trade-busy pointer-events-none',
           )}
         >
@@ -759,7 +670,11 @@ export function TradePanel({
               </span>
             </span>
           ) : (
-            <span className="truncate">Trade for 1 {to.label}</span>
+            <span aria-live="polite">
+              {shortfall ? `Need ${shortfall} more ${from.label}`
+                : full ? `Trade for 1 ${to.label}`
+                  : `${picks.length} of ${need} selected`}
+            </span>
           )}
         </button>
       </div>
@@ -771,35 +686,26 @@ export function TradePanel({
       className={cn(
         'md:pb-10 md:pt-4',
         entries.length > 0
-          ? 'pb-[calc(216px+env(safe-area-inset-bottom))]'
-          : 'pb-[calc(152px+env(safe-area-inset-bottom))]',
+          ? 'pb-[calc(156px+env(safe-area-inset-bottom))]'
+          : 'pb-[calc(92px+env(safe-area-inset-bottom))]',
       )}
     >
       <div className="md:grid md:grid-cols-[300px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8">
-        <div className="md:sticky md:top-20">
-          <section
-            className={cn(
-              'relative -mx-4 -mt-2 flex flex-col items-center overflow-hidden rounded-b-[32px] bg-gradient-to-b px-4 pb-5 pt-[calc(env(safe-area-inset-top)+16px)] md:mx-0 md:mt-0 md:rounded-[28px] md:pt-7',
-              HERO_TINT[recipe.to],
-            )}
-          >
-            {headerSlot && <div className="relative mb-5 w-full max-w-md">{headerSlot}</div>}
+        <div className="md:sticky md:top-[188px]">
+          <section aria-label="Trade preview" className="relative isolate -mx-4 -mt-2 flex flex-col items-center overflow-hidden rounded-b-[28px] px-3 pb-4 pt-2 md:mx-0 md:mt-0 md:rounded-[28px]">
+            <LeapPondArt shade="marsh" className="-z-10" />
             <PrizeTile
               rarity={recipe.to}
               outcome={outcome}
               wishlistPercent={modifiers.wishlistRedirectPercent}
               charging={isTrading}
             />
-            <span
-              className={cn(
-                'relative mt-3.5 rounded-full bg-background/85 px-3 py-1 text-[13px] font-black leading-none shadow-sm',
-                to.text,
-              )}
-            >
-              {outcome.fresh.length > 0 ? `New ${to.label}` : to.label}
-            </span>
-            <ChevronsUp aria-hidden className="my-1.5 h-5 w-5 text-foreground/25" strokeWidth={3} />
-            <div className="flex justify-center gap-2">
+            <div className="my-3 flex items-center justify-center gap-2 text-[15px] font-black leading-5 text-white drop-shadow-sm narrow:text-sm">
+              <span>{need} {from.label}</span>
+              <ArrowRight className="size-4 text-white/80" strokeWidth={3} aria-label="for" />
+              <span className="text-[#ffdf72]">1 {outcome.fresh.length > 0 && 'new '}{to.label}</span>
+            </div>
+            <div className="flex w-full justify-center gap-2">
               {Array.from({ length: need }).map((_, index) => {
                 const key = picks[index];
                 const entry = key ? byKey.get(key) : undefined;
@@ -807,11 +713,12 @@ export function TradePanel({
                   <button
                     key={`${index}:${key}`}
                     type="button"
+                    disabled={isTrading}
                     aria-label={`Take out ${entry.name}`}
                     onClick={() => removeAt(index)}
                     className={cn(
-                      'relative w-[60px] active:scale-95',
-                      isTrading ? 'trade-fuse' : 'animate-in fade-in zoom-in-75',
+                      'relative w-[60px] min-w-0 active:scale-95',
+                      isTrading ? 'trade-fuse' : 'motion-safe:animate-in fade-in zoom-in-75',
                     )}
                     style={
                       {
@@ -823,72 +730,47 @@ export function TradePanel({
                     <TileArt rarity={recipe.from} tone="closet" className="rounded-2xl shadow-sm">
                       <EntryArt entry={entry} />
                     </TileArt>
+                    {!isTrading && <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-white text-[#194c3c] shadow-sm"><X aria-hidden className="size-3" strokeWidth={3.5} /></span>}
                   </button>
                 ) : (
                   <span
                     key={index}
-                    className="aspect-square w-[60px] rounded-2xl border-2 border-dashed border-foreground/20 bg-background/55"
-                  />
+                    aria-hidden
+                    className="grid aspect-square w-[60px] min-w-0 place-items-center rounded-2xl border-2 border-dashed border-white/55 bg-white/10 text-white/80"
+                  >
+                    <Plus className="size-5" strokeWidth={3} />
+                  </span>
                 );
               })}
             </div>
           </section>
 
-          <div role="tablist" aria-label="Rarity to trade" className="mt-5 flex items-start">
-            {ladder.map((step, index) => {
+          <div role="tablist" aria-label="Rarity to trade" className="mt-4 flex gap-1 rounded-2xl bg-muted p-1">
+            {ladder.map((step) => {
               const active = step.from === activeFrom;
               const ready = readyByRarity.get(step.from) ?? 0;
-              const art = ladderArt.get(step.from);
               const config = RARITY_CONFIG[step.from];
               return (
-                <React.Fragment key={step.from}>
-                  {index > 0 && (
-                    <ChevronRight
-                      aria-hidden
-                      className="mt-[22px] h-4 w-4 shrink-0 text-muted-foreground/40"
-                      strokeWidth={3}
-                    />
+                <button
+                  key={step.from}
+                  type="button"
+                  role="tab"
+                  disabled={isTrading}
+                  aria-selected={active}
+                  aria-label={config.label + (ready ? `, ${ready} ready` : '')}
+                  onClick={() => chooseRarity(step.from)}
+                  className={cn(
+                    'relative min-h-11 flex-auto rounded-xl border-2 px-1 text-xs font-bold tracking-tight active:scale-95 motion-safe:transition-transform narrow:text-[11px]',
+                    active ? cn('bg-card shadow-sm', config.text, config.border) : 'border-transparent text-muted-foreground hover:bg-card/60',
                   )}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    aria-label={`${config.label}${ready > 0 ? `, ${ready} ready` : ''}`}
-                    onClick={() => chooseRarity(step.from)}
-                    className="flex min-w-0 flex-1 flex-col items-center gap-2 transition-transform active:scale-95"
-                  >
-                    <span
-                      className={cn(
-                        'relative block w-[60px] max-w-full transition-[transform,opacity] duration-200',
-                        active ? '-translate-y-0.5' : 'opacity-60',
-                      )}
-                    >
-                      <TileArt
-                        rarity={step.from}
-                        tone="closet"
-                        className={cn(
-                          'rounded-[18px] ring-2 ring-offset-2 ring-offset-background transition-shadow',
-                          active ? LADDER_RING[step.from] : 'ring-transparent',
-                        )}
-                      >
-                        {art && <EntryArt entry={art.art} faded={art.faded} />}
-                      </TileArt>
-                      {ready > 0 && (
-                        <span className="absolute -right-2 -top-2 grid h-5 min-w-[20px] place-items-center rounded-full bg-amber-500 px-1 text-[11px] font-black leading-none text-white shadow-sm ring-2 ring-background">
-                          {ready > 9 ? '9+' : ready}
-                        </span>
-                      )}
+                >
+                  {config.label}
+                  {ready > 0 && (
+                    <span className="absolute -right-1 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-black leading-none text-amber-950 ring-2 ring-background">
+                      {ready > 9 ? '9+' : ready}
                     </span>
-                    <span
-                      className={cn(
-                        'max-w-full truncate text-[12px] font-black leading-none',
-                        active ? config.text : 'text-muted-foreground',
-                      )}
-                    >
-                      {config.label}
-                    </span>
-                  </button>
-                </React.Fragment>
+                  )}
+                </button>
               );
             })}
           </div>
@@ -896,7 +778,7 @@ export function TradePanel({
           {entries.length > 0 && <div className="mt-6 hidden md:block">{actions}</div>}
         </div>
 
-        <div className="relative mt-5 md:mt-0">
+        <div className="relative mt-3 overflow-x-clip md:mt-0">
           {ladder.map((step) => {
             const list = entriesByRarity.get(step.from) ?? [];
             const shown = step.from === activeFrom;
@@ -928,7 +810,8 @@ export function TradePanel({
                           aria-pressed={count > 0}
                           aria-label={`${entry.name}${left > 1 ? `, ${left} left` : ''}`}
                           onClick={() => tapEntry(entry)}
-                          className="relative transition-transform active:scale-95"
+                          disabled={isTrading || (full && !count)}
+                          className="relative rounded-2xl active:scale-95 disabled:opacity-50 motion-safe:transition-[transform,opacity]"
                         >
                           <TileArt rarity={step.from} tone="closet">
                             <EntryArt entry={entry} />
@@ -977,7 +860,7 @@ export function TradePanel({
         createPortal(
           <div
             data-fly-fade
-            className="fixed inset-x-0 bottom-[calc(136px+env(safe-area-inset-bottom))] z-50 border-t border-border/50 bg-background md:hidden"
+            className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 border-t border-border/50 bg-background shadow-[0_-5px_15px_#102f2309] md:hidden"
           >
             <div className="mx-auto max-w-md px-4 pb-2 pt-2.5">{actions}</div>
           </div>,

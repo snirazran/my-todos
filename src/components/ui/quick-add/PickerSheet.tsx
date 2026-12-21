@@ -117,7 +117,7 @@ export function WhenRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex h-14 w-full items-center gap-3 pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
+      className="flex h-14 w-full items-center gap-3 pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <Squircle tint={tint} size="lg">
         {icon}
@@ -509,7 +509,7 @@ export function DateView({
             }}
             className={`flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] min-[480px]:flex-row min-[480px]:justify-start min-[480px]:gap-2.5 min-[480px]:pl-2.5 min-[480px]:pr-2 min-[480px]:text-left ${
               option.selected
-                ? 'bg-primary/10 ring-2 ring-inset ring-primary/40'
+                ? 'bg-primary/10 ring-2 ring-inset ring-primary/40 dark:ring-primary'
                 : 'bg-muted/50 [@media(hover:hover)]:hover:bg-muted'
             }`}
           >

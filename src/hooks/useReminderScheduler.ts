@@ -58,8 +58,8 @@ export function useReminderScheduler() {
       await LocalNotifications.schedule({
         notifications: [
           {
-            title: 'Task Reminder 🐸',
-            body: `Don't forget: ${task.text}`,
+            title: 'Task reminder',
+            body: `You planned this for ${task.startTime}. I checked twice.`,
             id: numericId,
             schedule: { at: triggerDate },
             sound: 'default',
@@ -71,9 +71,6 @@ export function useReminderScheduler() {
         ],
       });
 
-      console.log(
-        `Scheduled notification for task "${task.text}" at ${triggerDate}`,
-      );
     } catch (err) {
       console.error('Failed to schedule local notification:', err);
     }

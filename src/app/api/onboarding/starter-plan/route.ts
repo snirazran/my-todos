@@ -10,6 +10,7 @@ import { createTasksForUser } from '@/app/api/tasks/route';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { buildStarterPlanForAreas, parseStarterBarriers } from '@/lib/quests/starterPlanServer';
 import {
+  applyStarterGoalEdits,
   parseStarterProfile,
   pickStarterTagColor,
   STARTER_BASICS_CATEGORY_ID,
@@ -116,7 +117,10 @@ export async function POST(req: NextRequest) {
       barriers,
       profile,
     });
-    const accepted = items.filter((item) => acceptedIds.includes(item.id));
+    const accepted = applyStarterGoalEdits(
+      items.filter((item) => acceptedIds.includes(item.id)),
+      body.edits,
+    ).sort((a, b) => acceptedIds.indexOf(a.id) - acceptedIds.indexOf(b.id));
     if (accepted.length === 0) {
       return NextResponse.json({ ok: true, created: 0, categoryTagMap: [] });
     }
@@ -196,6 +200,7 @@ export async function POST(req: NextRequest) {
 
     const creationBatchId = uuid();
     let created = 0;
+    let firstGoal: string | undefined;
     for (const item of accepted as StarterPlanItem[]) {
       const tagId = tagIdByCategory.get(item.categoryId);
       const result = await createTasksForUser(
@@ -209,7 +214,10 @@ export async function POST(req: NextRequest) {
         timezone,
         { creationBatchId, isSeededPlan: true },
       );
-      if (result.ok) created += 1;
+      if (result.ok) {
+        created += 1;
+        firstGoal ??= item.text;
+      }
     }
 
     await UserModel.updateOne(
@@ -229,7 +237,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ ok: true, created, categoryTagMap });
+    return NextResponse.json({ ok: true, created, firstGoal, categoryTagMap });
   } catch (error) {
     console.error('Starter plan apply failed:', error);
     return NextResponse.json(

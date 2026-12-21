@@ -109,7 +109,7 @@ const HELP_CATEGORIES: HelpCategory[] = [
       },
       {
         q: 'What is Leap?',
-        a: 'Leap is your weekly habit league. Every task that repeats is a habit. Finish enough habits in a week to hit your goal and your league gift opens, with flies and a gift inside. Hitting the goal also moves you up a league: Lily Leaf, Lily Bud, Lily Bloom, Lily Bouquet, then Lily Garden. Higher leagues hold better gifts. With Plus you open a second gift every week you hit the goal. From Lily Bud up, finish too few habits and you drop one league, unless a Lily Pad saves you. A week with no habits never costs you a league. Tap the Leap card to see every league’s gift.',
+        a: 'Every finished task earns a hop, including each completed repeat. Meet your goal for a weekly gift, plus a second gift with Plus. You can finish all the tasks in one day. Each successful week counts once toward your next league. You move up at the start of the next week. Skipping a week keeps your league and progress intact. Extra tasks still count in the standings.',
       },
     ],
   },

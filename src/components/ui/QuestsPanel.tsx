@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { revealSweepClaim } from '@/components/ui/RewardRoll';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import useSWR, { preload } from 'swr';
 import { Icon } from '@/components/ui/Icon';
+import { SeasonLanePill, seasonTileTone } from '@/components/quests/SeasonTrackParts';
 import { QuestsPageSkeleton } from '@/components/ui/Skeleton';
+import { PondWaveEdge, QUEST_SECTIONS, SEASON_BANNER, SEASON_REWARD_ART, SEASON_REWARD_ROW, SEASON_SECTIONS, SEASON_TITLE } from '@/components/quests/QuestLayout';
 import {
   ArrowDown,
   ArrowUp,
@@ -33,7 +35,7 @@ import type {
 import { SEASON_GIFT_ID, seasonFocusTier } from '@/lib/quests/seasonLadder';
 import { seasonGoal } from '@/lib/quests/seasonGoal';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
-import { seasonFocus, unclaimedPlusPrizes, type PlusFocus } from '@/lib/plus/rewards';
+import { prizeFor, seasonFocus, unclaimedPlusPrizes, type PlusFocus } from '@/lib/plus/rewards';
 import {
   DailyChecklistCard,
   getRewardQuantityLabel,
@@ -58,18 +60,15 @@ import {
 import type { RatingMoment } from '@/lib/rateApp';
 import { holdAutoPopups, QUEST_CLAIM_HOLD, releaseAutoPopups } from '@/lib/popupGate';
 import { OPEN_SEASON_KEY, refreshQuestHomeView } from '@/lib/questClaims';
-import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { preloadFrogFile, riveDevicePixelRatio } from '@/lib/riveLoader';
-import { warmFrogStamps } from '@/lib/frogStampEngine';
+import { ItemArt } from './skins/ItemArt';
+import { PrizeArt } from './plus/PrizeArt';
 import { useSeasonPalette, type SeasonPalette } from '@/lib/seasonPalette';
 import { PlusLock } from '@/components/ui/PlusLock';
-import Frog, { type WardrobeSlot } from './frog';
 import Fly from './fly';
-import { FrogSnapshot } from './FrogSnapshot';
 import { PlusUpgradeModal } from './PlusUpgradeModal';
 import { FrogPromptSheet, type FrogPromptBlock } from '@/components/quests/FrogPromptSheet';
 import { MilestonesCard } from '@/components/quests/MilestonesCard';
-import type { MilestoneBoardView } from '@/lib/quests/milestones';
+import type { MilestoneBoardView, MilestoneRowView } from '@/lib/quests/milestones';
 
 type QuestsResponse = {
   isPremium: boolean;
@@ -263,14 +262,12 @@ export function QuestsPanel({
   const { showNotification } = useNotification();
   const queueRewardReveal = (
     summary?: QuestRewardSummary,
-    moment?: RatingMoment,
-    giftsOnly = false,
+    options: { moment?: RatingMoment; giftsOnly?: boolean; source?: DOMRect } = {},
   ) =>
     enqueueQuestRewardReveal(summary, {
       catalog: (data?.rewardCatalog ?? {}) as RevealCatalog,
       isPremium: data?.isPremium ?? false,
-      moment,
-      giftsOnly,
+      ...options,
     });
 
   useEffect(() => {
@@ -354,7 +351,7 @@ export function QuestsPanel({
   };
 
   const [claimingMilestoneId, setClaimingMilestoneId] = useState<string | null>(null);
-  const handleClaimMilestone = async (trackId: string) => {
+  const handleClaimMilestone = async (trackId: string, source: DOMRect): Promise<MilestoneRowView | undefined> => {
     if (claimingMilestoneId) return;
     setClaimingMilestoneId(trackId);
     setClaimMessage(null);
@@ -367,8 +364,9 @@ export function QuestsPanel({
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || 'Claim failed');
-      queueRewardReveal(payload.rewardSummary, 'quest_reward');
+      queueRewardReveal(payload.rewardSummary, { moment: 'quest_reward', source });
       await refreshQuestData();
+      return payload.next;
     } catch (err: any) {
       setClaimMessage(err.message || 'Claim failed');
     } finally {
@@ -425,7 +423,7 @@ export function QuestsPanel({
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || 'Claim failed');
-      queueRewardReveal(payload.rewardSummary, 'quest_reward', true);
+      queueRewardReveal(payload.rewardSummary, { moment: 'quest_reward', giftsOnly: true });
       const catalog = (data?.rewardCatalog ?? {}) as Record<string, { name?: string; slot?: string }>;
       const added = Array.from(
         new Set<string>([
@@ -534,10 +532,7 @@ export function QuestsPanel({
                         return (
                           <>
                           {data.activeSeason && (
-                            <QuestSeasonBanner
-                              season={data.activeSeason}
-                              onView={() => setOpenSeasonKind('active')}
-                            >
+                            <QuestSeasonBanner season={data.activeSeason}>
                               <SeasonPassCard
                                 season={data.activeSeason}
                                 palette={pagePalette}
@@ -551,31 +546,23 @@ export function QuestsPanel({
                             </QuestSeasonBanner>
                           )}
                           <div
-                            className={cn(
-                              'mx-auto flex w-full max-w-3xl flex-col gap-7 md:gap-9',
-                              data.activeSeason &&
-                                'relative z-10 -mt-6 min-h-6 bg-[hsl(var(--board-list))] px-3 pt-4 dark:bg-background md:-mt-8 md:bg-transparent md:px-6 md:pt-8 md:dark:bg-transparent',
-                            )}
+                            className={cn(QUEST_SECTIONS, data.activeSeason && SEASON_SECTIONS)}
                           >
-                            {data.activeSeason && (
-                              <>
-                                <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 hidden w-screen -translate-x-1/2 bg-[hsl(var(--board-list))] dark:bg-background md:block" />
-                                <PondWaveEdge />
-                              </>
-                            )}
+                            {data.activeSeason && <PondWaveEdge />}
                             {!data.activeSeason && (
                               <div className="flex items-end justify-between gap-3 px-3.5">
                                 <h1 className="text-[30px] font-black leading-none tracking-tight text-foreground">
                                   Quests
                                 </h1>
                                 {claimable > 0 && (
-                                  <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-[12px] font-black text-white shadow-[0_2px_0_0_#b45309]">
+                                  <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-[12px] font-black text-white dark:bg-amber-300 dark:text-amber-950 shadow-[0_2px_0_0_#b45309]">
                                     <Gift className="h-3.5 w-3.5" strokeWidth={2.75} />
                                     {claimable} ready
                                   </span>
                                 )}
                               </div>
                             )}
+                            {dailyCard}
                             {data.graceSeason && (
                               <SeasonGraceCard
                                 season={data.graceSeason}
@@ -591,14 +578,13 @@ export function QuestsPanel({
                                 }
                               />
                             )}
-                            {dailyCard}
                             {data.milestones?.rows.length ? (
                               <MilestonesCard
                                 rows={data.milestones.rows}
                                 rewardCatalog={data.rewardCatalog}
                                 isPremium={data.isPremium}
                                 claimingTrackId={claimingMilestoneId}
-                                onClaim={(trackId) => void handleClaimMilestone(trackId)}
+                                onClaim={handleClaimMilestone}
                               />
                             ) : null}
                             {data.moveToWeb && (
@@ -718,46 +704,7 @@ function seasonLaneStatus(
   return tier <= season.tier ? 'READY' : 'LOCKED';
 }
 
-export function SeasonLanePill({
-  lane,
-  isPremium = false,
-  onUpgrade,
-}: {
-  lane: 'free' | 'plus';
-  isPremium?: boolean;
-  onUpgrade?: () => void;
-}) {
-  if (lane === 'free') {
-    return (
-      <span className="inline-flex h-9 items-center rounded-[12px] bg-[#e3efdb] px-4 text-[13px] font-black text-[#2f6b1f] dark:bg-white/[0.07] dark:text-foreground/80">
-        Free
-      </span>
-    );
-  }
-  const className =
-    'inline-flex h-9 items-center gap-1 rounded-[12px] bg-[#fff1c7] pl-1 pr-3.5 text-[13px] font-black text-[#7a5410] dark:bg-amber-400/15 dark:text-amber-200';
-  const content = (
-    <>
-      <Icon name="frogPlus" className="-my-1 h-8 w-8 shrink-0" />
-      Plus
-    </>
-  );
-  return !isPremium && onUpgrade ? (
-    <button
-      type="button"
-      onClick={onUpgrade}
-      aria-label="Unlock the Plus reward track"
-      className={cn(
-        className,
-        'touch-manipulation transition-colors hover:bg-[#ffe9a8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
-      )}
-    >
-      {content}
-    </button>
-  ) : (
-    <span className={className}>{content}</span>
-  );
-}
+export { SeasonLanePill };
 
 const SEASON_SPARKLES = [
   { className: '-right-3 -top-2 h-4 w-4', delay: '0s' },
@@ -788,41 +735,23 @@ export function SeasonSparkles() {
   );
 }
 
-function PondWaveEdge() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute bottom-[calc(100%-1px)] left-1/2 h-[14px] w-screen -translate-x-1/2 overflow-hidden md:h-[20px]"
-    >
-      <div className="pond-wave bg-[hsl(var(--board-list))] dark:bg-background" />
-    </div>
-  );
-}
-
 function QuestSeasonBanner({
   season,
   children,
-  onView,
 }: {
   season: QuestSeasonView;
   children: React.ReactNode;
-  onView: () => void;
 }) {
   const timeLeft = useSeasonCountdown(season.endsAt);
 
   return (
-    <section className="relative isolate overflow-hidden pb-14 md:pb-[72px]">
+    <section className={SEASON_BANNER}>
       {hasSeasonCover(season.images) ? (
         <SeasonCoverImage images={season.images} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
       ) : (
         <span className="absolute inset-0 -z-10 bg-[linear-gradient(135deg,#f59e0b_0%,#10b981_55%,#0f766e_100%)]" />
       )}
-      <button
-        type="button"
-        onClick={onView}
-        aria-label={`View season rewards for ${season.name}, tier ${season.tier} of ${season.tierCount}`}
-        className="group relative flex min-h-[calc(226px+env(safe-area-inset-top))] w-full touch-manipulation flex-col items-center justify-between gap-10 pb-4 pt-[calc(0.5rem+env(safe-area-inset-top))] focus-visible:outline-none md:min-h-[324px] md:pt-24"
-      >
+      <div className={SEASON_TITLE}>
         <span className="pointer-events-none absolute inset-x-0 top-0 block h-[calc(5.5rem+env(safe-area-inset-top))] bg-[linear-gradient(to_bottom,rgba(15,23,42,0.28),transparent)]" />
         <span className="relative flex max-w-full flex-col items-center gap-1.5 px-6 md:gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/70 px-2.5 py-1 text-[12px] font-black tabular-nums leading-none text-white md:text-[13px]">
@@ -832,7 +761,7 @@ function QuestSeasonBanner({
             {timeLeft}
           </span>
           <span
-            className="block max-w-[20rem] text-balance text-center text-[24px] leading-none tracking-wide text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.95)] md:max-w-[38rem] md:text-5xl md:drop-shadow-[0_5px_0_rgba(15,23,42,0.95)]"
+            className="block max-w-[20rem] text-balance text-center text-[23px] leading-none tracking-wide text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.95)] md:max-w-[38rem] md:text-4xl"
             style={{
               fontFamily: 'var(--font-display), "Luckiest Guy", cursive',
               WebkitTextStroke: '2px rgba(15, 23, 42, 0.95)',
@@ -842,11 +771,7 @@ function QuestSeasonBanner({
             {season.name}
           </span>
         </span>
-        <span className="inline-flex min-h-11 items-center gap-1 rounded-2xl bg-white pl-4 pr-2.5 text-[15px] font-black text-slate-950 shadow-[0_4px_0_rgba(15,23,42,0.35),0_8px_18px_rgba(15,23,42,0.22)] group-hover:bg-amber-50 group-focus-visible:outline group-focus-visible:outline-[3px] group-focus-visible:outline-offset-4 group-focus-visible:outline-white group-active:translate-y-0.5">
-          View season rewards
-          <ChevronRight aria-hidden size={20} strokeWidth={3} />
-        </span>
-      </button>
+      </div>
       {children}
     </section>
   );
@@ -912,7 +837,7 @@ function SeasonGraceCard({
             type="button"
             onClick={onClaimAll}
             disabled={claiming}
-            className="h-11 shrink-0 touch-manipulation rounded-[14px] bg-amber-500 px-4 text-[14px] font-black text-white shadow-[0_3px_0_#b45309] transition active:translate-y-[3px] active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+            className="h-11 shrink-0 touch-manipulation rounded-[14px] bg-amber-500 px-4 text-[14px] font-black text-white dark:bg-amber-300 dark:text-amber-950 shadow-[0_3px_0_#b45309] transition active:translate-y-[3px] active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
           >
             {claiming ? 'Claiming…' : `Claim ${season.claimableCount}`}
           </button>
@@ -946,87 +871,89 @@ function SeasonPassCard({
   const availablePlus = !season.claimedPlusTiers.includes(focus) ? entry?.premiumRewards[0] : null;
   const reward = freeReward ?? availablePlus ?? null;
   const lane: 'free' | 'plus' = freeReward ? 'free' : 'plus';
-  const plusReward =
-    !season.isPremium && freeReward && ready === 0
-      ? availablePlus
-      : null;
   const goal = seasonGoal(season);
-  const title = ready > 0
+  const showProgress = !ready && !goal.complete && !goal.doneToday;
+  const status = ready > 0
     ? `${ready} ${ready === 1 ? 'reward' : 'rewards'} ready`
     : goal.complete ? 'All tiers reached' : goal.doneToday ? 'Today’s goal complete' : goal.action;
   const prize = reward?.type === 'FLIES'
     ? rewardLabel(reward, rewardCatalog, lane === 'plus')
     : reward ? seasonRewardName(reward, rewardCatalog) : '';
-  const detail = ready > 0 || goal.complete
-    ? `Tier ${season.tier} of ${season.tierCount}`
-    : `${goal.doneToday ? goal.action + ' · ' : ''}${goal.target}${prize ? ' · ' + prize : ''}`;
+  const locked = lane === 'plus' && !season.isPremium;
 
   return (
     <section
-      aria-label={`${season.name} season pass, tier ${season.tier} of ${season.tierCount}`}
-      className="relative mx-auto w-full max-w-3xl px-3 md:px-6"
+      aria-label={`${season.name} rewards, tier ${season.tier} of ${season.tierCount}`}
+      className={cn('relative mx-auto w-full px-3', ready ? 'max-w-[424px]' : 'max-w-[340px]')}
       style={seasonPaletteVars(palette)}
     >
-      <div className="flex items-center gap-3 rounded-[18px] bg-[var(--season-band)] py-2 pl-2 pr-2.5 text-white shadow-[0_4px_0_var(--season-band-lip),0_14px_28px_-14px_rgba(15,23,42,0.6)] ring-1 ring-white/10">
+      <div className="flex items-center rounded-[19px] bg-white text-[var(--season-band)] ring-2 ring-inset ring-white [background-image:linear-gradient(white,var(--season-tint))] shadow-[0_3px_0_var(--season-band-lip),0_5px_12px_-4px_rgba(15,23,42,0.4)]">
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Open ${season.name}. ${title}. ${detail}`}
-          className="flex min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white narrow:gap-2"
+          aria-label={`View rewards for ${season.name}. ${status}. ${prize ? (locked ? 'Plus: ' : '') + prize : ''}`}
+          className={cn(
+            SEASON_REWARD_ROW,
+            'touch-manipulation border-transparent active:translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current',
+          )}
         >
-          {reward ? (
-            <span className="w-12 shrink-0">
-              <SeasonRewardTile reward={reward} rewardCatalog={rewardCatalog} lane={lane} compact paused />
-            </span>
-          ) : null}
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-black leading-tight text-white narrow:text-sm">{title}</span>
-            <span className="mt-1 block break-words text-xs font-bold leading-tight text-white/85">{detail}</span>
-            {ready === 0 && !goal.complete && !goal.doneToday && (
-              <span
-                role="progressbar"
-                aria-label="Tasks completed today"
-                aria-valuemin={0}
-                aria-valuemax={goal.total}
-                aria-valuenow={goal.done}
-                className="mt-1 flex items-center gap-2"
-              >
-                <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/20">
-                  <span
-                    className="block h-full rounded-full bg-[var(--season-fill)] motion-safe:transition-[width] duration-500"
-                    style={{ width: `${(goal.done / goal.total) * 100}%` }}
-                  />
-                </span>
-                <span className="shrink-0 text-xs font-black tabular-nums text-white/90">
-                  {goal.done}/{goal.total} tasks
-                </span>
+          <span
+            aria-hidden
+            className={cn(SEASON_REWARD_ART, 'relative grid place-items-center border-2 border-[#fff2c2] bg-[#ffe39a] text-amber-900 shadow-[0_2px_0_#cb8c35]')}
+          >
+            {reward ? (
+              <SeasonRewardPreview
+                reward={reward}
+                rewardCatalog={rewardCatalog}
+                isPremium={lane === 'plus'}
+                hideQuantityBadge={reward.type !== 'FLIES'}
+                paused
+                still
+                bare
+                dense
+              />
+            ) : (
+              <Gift size={34} />
+            )}
+            {reward && locked && (
+              <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-[var(--season-band)]">
+                <PlusLock className="size-4" />
               </span>
             )}
           </span>
-          {plusReward ? (
-            <span className="relative w-10 shrink-0">
-              <SeasonRewardTile reward={plusReward} rewardCatalog={rewardCatalog} lane="plus" compact paused />
-              <span className="absolute -bottom-1.5 -right-1.5 z-30 grid h-6 w-6 place-items-center rounded-full bg-[var(--season-band)]">
-                <PlusLock className="h-5 w-5" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold leading-tight narrow:text-sm">Season rewards</span>
+            {showProgress ? (
+              <span className="mt-1 flex items-center gap-2">
+                <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--season-soft)]">
+                  <span
+                    className="block h-full origin-left rounded-full bg-[var(--season-accent)] motion-safe:transition-transform duration-500"
+                    style={{ transform: `scaleX(${goal.done / goal.total})` }}
+                  />
+                </span>
+                <span className="shrink-0 text-xs font-bold tabular-nums">
+                  {goal.done}/{goal.total} tasks
+                </span>
               </span>
+            ) : (
+              <span className="mt-1 block text-[13px] font-bold leading-tight text-[var(--season-soft-text)]">{status}</span>
+            )}
+          </span>
+          {!ready && (
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--season-band)] text-white">
+              <ChevronRight aria-hidden className="size-5" strokeWidth={3} />
             </span>
-          ) : null}
+          )}
         </button>
-        {ready > 0 ? (
+        {ready > 0 && (
           <button
             type="button"
             onClick={onClaimAll}
             disabled={claiming}
-            className="h-11 shrink-0 touch-manipulation rounded-[14px] bg-white px-4 text-[14px] font-black text-[var(--season-band)] shadow-[0_3px_0_rgba(0,0,0,0.25)] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--season-band)]"
+            className="mr-2.5 h-11 shrink-0 touch-manipulation rounded-[14px] bg-amber-300 px-3 text-sm font-black text-amber-950 shadow-[0_3px_0_#cf8419] active:translate-y-0.5 active:shadow-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current narrow:px-2 narrow:disabled:text-xs"
           >
             {claiming ? 'Claiming…' : 'Claim'}
           </button>
-        ) : (
-          <QuestGoButton
-            onPress={onOpen}
-            label={`Open ${season.name}`}
-            className="text-white/60 hover:text-white"
-          />
         )}
       </div>
     </section>
@@ -1055,17 +982,17 @@ function useNearViewport(
   return near;
 }
 
-function useBoxWidth(ref: React.RefObject<HTMLElement | null>) {
+function useBoxWidth(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!enabled || !el) return;
     const read = () => setWidth(Math.round(el.clientWidth));
     read();
     const observer = new ResizeObserver(read);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [enabled, ref]);
   return width;
 }
 
@@ -1104,18 +1031,7 @@ function SeasonRewardPreview({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const nearViewport = useNearViewport(frameRef, still && isGift);
   const quantityLabel = getRewardQuantityLabel(reward, isPremium);
-  const box = useBoxWidth(frameRef);
-  const frogIndices =
-    reward.type === 'ITEM' && item && item.slot !== 'container'
-      ? {
-          skin: item.slot === 'skin' ? item.riveIndex : 0,
-          mood: 0,
-          hat: item.slot === 'hat' ? item.riveIndex : 0,
-          body: item.slot === 'body' ? item.riveIndex : 0,
-          hand_item: item.slot === 'hand_item' ? item.riveIndex : 0,
-        }
-      : null;
-  const frogSize = Math.round(box * (dense ? 1.1 : 1.2));
+  const box = useBoxWidth(frameRef, reward.type === 'FLIES');
 
   return (
     <div className={cn('relative h-full w-full', className)}>
@@ -1165,35 +1081,10 @@ function SeasonRewardPreview({
               />
             </div>
           )
-        ) : frogIndices ? (
-          box > 0 && (
-            <div
-              className="absolute z-10"
-              style={{
-                width: frogSize,
-                height: frogSize,
-                left: Math.round((box - frogSize) / 2),
-                top: Math.round((box - frogSize) / 2 - frogSize * 0.31),
-              }}
-            >
-              {still ? (
-                <FrogSnapshot
-                  indices={frogIndices}
-                  width={frogSize}
-                  height={frogSize}
-                  oversample={oversample}
-                />
-              ) : (
-                <Frog
-                  indices={frogIndices}
-                  width={frogSize}
-                  height={frogSize}
-                  paused={paused}
-                  oversample={oversample}
-                />
-              )}
-            </div>
-          )
+        ) : reward.type === 'ITEM' && item && item.slot !== 'background' ? (
+          <div className={cn('absolute z-10', dense ? 'inset-[4%]' : 'inset-[8%]')}>
+            <ItemArt key={item.id} item={item} frogScale="100%" />
+          </div>
         ) : (
           <div className="relative z-10 flex h-full w-full items-center justify-center" style={{ transform: 'scale(1.4)' }}>
             <RewardTile
@@ -1280,9 +1171,7 @@ export function SeasonRewardTile({
       className={cn(
         'relative aspect-square w-full border-2',
         compact ? 'rounded-[12px]' : 'rounded-[16px]',
-        lane === 'plus'
-          ? 'border-[#f2c75c] bg-gradient-to-b from-[#fff7df] to-[#ffe9ad] shadow-[0_4px_0_#e0b043] dark:border-amber-400/50 dark:from-amber-400/20 dark:to-amber-500/10 dark:shadow-[0_4px_0_rgba(180,120,20,0.5)]'
-          : 'border-[#bcd9a9] bg-gradient-to-b from-[#f3faee] to-[#dcedcf] shadow-[0_4px_0_#a9cb93] dark:border-white/15 dark:from-white/[0.09] dark:to-white/[0.04] dark:shadow-[0_4px_0_rgba(0,0,0,0.4)]',
+        seasonTileTone(lane),
       )}
     >
       <div className={cn('absolute', compact ? 'inset-1' : 'inset-1.5')}>
@@ -1424,29 +1313,7 @@ function QuestSeasonEventOverlay({
   const [currentAbove, setCurrentAbove] = useState(true);
   const [introDone, setIntroDone] = useState(false);
   const reduceMotion = useReducedMotion();
-  const { indices: wardrobeIndices } = useWardrobeIndices(open && !isPremium);
   const palette = useSeasonPalette(seasonCoverSrc(season?.images), season?.palette);
-  const warmLookKey = JSON.stringify(wardrobeIndices ?? {});
-
-  useEffect(() => {
-    if (!open || isPremium) return;
-    let cancelWarm: (() => void) | null = null;
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      void preloadFrogFile().then((file) => {
-        if (!alive || !file) return;
-        cancelWarm = warmFrogStamps(
-          [{ ...(JSON.parse(warmLookKey) as Record<string, number>), mood: 2 }],
-          Math.round(176 * riveDevicePixelRatio()),
-        );
-      });
-    }, 500);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-      cancelWarm?.();
-    };
-  }, [open, isPremium, warmLookKey]);
 
   const focusTier = season ? seasonFocusTier(season) : 1;
 
@@ -2047,7 +1914,6 @@ function QuestSeasonEventOverlay({
             reached={lockedPreview.tier <= season.tier}
             rewards={lockedPreview.rewards}
             rewardCatalog={rewardCatalog}
-            wardrobeIndices={wardrobeIndices}
             currentTier={season.tier}
             waiting={waitingPlusRewards}
             onPreview={({ tier, reward }) => setLockedPreview({ tier, rewards: [reward] })}
@@ -2076,7 +1942,6 @@ export function SeasonRewardDialog({
   reached,
   rewards,
   rewardCatalog,
-  wardrobeIndices,
   currentTier,
   waiting = [],
   onPreview,
@@ -2091,7 +1956,6 @@ export function SeasonRewardDialog({
   reached: boolean;
   rewards: QuestReward[];
   rewardCatalog: RevealCatalog;
-  wardrobeIndices: Partial<Record<string, number>>;
   currentTier: number;
   waiting?: { tier: number; reward: QuestReward }[];
   onPreview: (entry: { tier: number; reward: QuestReward }) => void;
@@ -2100,7 +1964,6 @@ export function SeasonRewardDialog({
 }) {
   const reduceMotion = useReducedMotion();
   const { entered, markEntered } = useEntrance(true);
-  const frogOnLeft = useMemo(() => Math.random() < 0.5, []);
   const [isDesktop, setIsDesktop] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -2128,47 +1991,9 @@ export function SeasonRewardDialog({
   const tiersToGo = Math.max(0, tier - currentTier);
   const strip = others.slice(0, others.length > 5 ? 4 : 5);
   const stripMore = others.length - strip.length;
-  const featuredRarity =
-    rewards
-      .map((reward) => seasonRewardRarity(reward, rewardCatalog))
-      .find((rarity): rarity is Rarity => !!rarity) ?? null;
-  const { shown, look } = useMemo(() => {
-    const look: Partial<Record<WardrobeSlot, number>> = { ...wardrobeIndices, mood: 2 };
-    const shown: QuestReward[] = [];
-    for (const reward of rewards) {
-      const item = reward.type === 'ITEM' && reward.itemId ? rewardCatalog[reward.itemId] : null;
-      if (item && item.slot !== 'container' && item.slot !== 'background') {
-        look[item.slot] = item.riveIndex;
-      } else {
-        shown.push(reward);
-      }
-    }
-    return { look, shown: shown.slice(0, 2) };
-  }, [wardrobeIndices, rewards, rewardCatalog]);
-  const [dressed, setDressed] = useState(false);
-  const [underlay, setUnderlay] = useState(true);
-  useEffect(() => {
-    if (!dressed) return;
-    const timer = window.setTimeout(() => setUnderlay(false), 220);
-    return () => window.clearTimeout(timer);
-  }, [dressed]);
-  const frog = (
-    <div className="relative z-20 h-44 w-44 shrink-0">
-      {underlay && (
-        <div className="pointer-events-none absolute inset-0">
-          <FrogSnapshot width={176} height={176} indices={look} />
-        </div>
-      )}
-      <Frog
-        className="relative"
-        width={176}
-        height={176}
-        indices={look}
-        greet="hop"
-        onDressed={() => setDressed(true)}
-      />
-    </div>
-  );
+  const rarities = rewards.map((reward) => seasonRewardRarity(reward, rewardCatalog));
+  const featuredRarity = rarities.every((rarity) => rarity === rarities[0]) ? rarities[0] : null;
+  const rarityStyle = featuredRarity && RARITY_CONFIG[featuredRarity];
 
   return (
     <motion.div
@@ -2199,7 +2024,7 @@ export function SeasonRewardDialog({
             onClose();
         }}
         initial={reduceMotion ? { opacity: 0 } : { y: offscreen }}
-        animate={{ y: 0 }}
+        animate={{ y: 0, opacity: 1 }}
         exit={
           reduceMotion
             ? { opacity: 0 }
@@ -2218,115 +2043,99 @@ export function SeasonRewardDialog({
           duration: reduceMotion ? 0.12 : 0.4,
         }}
         onAnimationComplete={markEntered}
-        className="no-scrollbar relative max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] w-full overflow-y-auto overscroll-contain rounded-t-[24px] bg-background px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_40px_-10px_rgba(0,0,0,0.35)] md:max-w-md md:rounded-[24px] md:px-6 md:pb-6 md:pt-5"
+        className="no-scrollbar relative max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] w-full overflow-y-auto overscroll-contain rounded-t-[24px] bg-background px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-20px_40px_-10px_rgba(0,0,0,0.35)] md:max-w-md md:rounded-[24px] md:px-6 md:pb-4"
       >
-        <div className="mx-auto mb-1 h-1.5 w-12 rounded-full bg-muted-foreground/30 md:hidden" />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close reward preview"
-          className="touch-manipulation absolute right-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-[12px] bg-muted text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <X className="h-5 w-5" strokeWidth={2.75} />
-        </button>
+        <div className={cn(
+          'relative -mx-5 overflow-hidden bg-gradient-to-b px-5 pb-5 pt-11 md:-mx-6',
+          rarityStyle?.gradient ?? (lane === 'plus'
+            ? 'from-amber-100 to-amber-50 dark:from-amber-900/50 dark:to-amber-950/40'
+            : 'from-green-100 to-green-50 dark:from-green-900/50 dark:to-green-950/40'),
+        )}>
+          <div
+            aria-hidden
+            className={cn(
+              'pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_closest-side,black,transparent)]',
+              rarityStyle?.rays ?? 'text-white',
+            )}
+            style={{ background: 'repeating-conic-gradient(from 6deg at 50% 55%, currentColor 0deg 10deg, transparent 10deg 24deg)' }}
+          />
+          <div aria-hidden className="pointer-events-none absolute inset-0 dark:bg-[radial-gradient(ellipse_closest-side_at_50%_55%,rgba(255,255,255,0.25),transparent)]" />
+          <div className="absolute inset-x-0 top-3 mx-auto h-1.5 w-12 rounded-full bg-foreground/15 md:hidden" />
+          <div className="absolute left-4 top-4 z-10 flex h-8 items-center gap-1.5 text-[13px] font-bold text-foreground">
+            {reached ? (
+              <span className="grid size-5 place-items-center rounded-full bg-[var(--season-accent)] text-[var(--season-on-accent)]">
+                <Check className="size-3.5" strokeWidth={4} />
+              </span>
+            ) : <Lock className="size-4" strokeWidth={3} />}
+            Tier {tier}{reached && ' reached'}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close reward preview"
+            className="absolute right-3 top-3 z-10 grid size-11 touch-manipulation place-items-center rounded-full bg-background/75 text-foreground/80 transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <X className="size-5" strokeWidth={2.75} />
+          </button>
 
-        <SheetEnteredContext.Provider value={entered}>
-          <div className="relative mx-auto mt-4 flex h-48 w-full max-w-[21rem] items-end justify-center md:h-52">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-[45%] h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(251,191,36,0.12)_40%,transparent_68%)]"
-            />
-            {!shown.length && frog}
-            {shown.length > 0 && frogOnLeft && <div className="-mr-10 mb-8">{frog}</div>}
-            <div className="relative z-10 mb-10 flex items-end">
-              {shown.map((reward, index) => (
-                <div
+          <SheetEnteredContext.Provider value={entered}>
+            <div className="relative mx-auto flex w-fit max-w-full items-center justify-center gap-2">
+              <SeasonSparkles />
+              {rewards.map((reward, index) => (
+                <PrizeArt
                   key={`${tier}-${index}-${reward.type}-${reward.itemId ?? reward.backgroundId ?? ''}`}
+                  prize={prizeFor(reward, rewardCatalog)}
                   className={cn(
-                    'relative shrink-0',
-                    shown.length > 1 ? 'w-[6.5rem] md:w-28' : 'w-32 md:w-36',
-                    index > 0 && '-ml-3',
+                    'drop-shadow-[0_6px_4px_rgba(15,23,42,0.14)]',
+                    rewards.length > 1
+                      ? 'size-[min(36vw,18dvh,9rem)]'
+                      : 'size-[clamp(7rem,22dvh,12rem)]',
                   )}
-                  style={{
-                    transform: `rotate(${
-                      shown.length > 1 ? (index === 0 ? -7 : 6) : frogOnLeft ? 5 : -5
-                    }deg)`,
-                  }}
-                >
-                  {index === 0 && <SeasonSparkles />}
-                  <SeasonRewardTile
-                    reward={reward}
-                    rewardCatalog={rewardCatalog}
-                    lane={lane}
-                    oversample={2}
-                    paused={
-                      reward.type === 'ITEM' &&
-                      rewardCatalog[reward.itemId ?? '']?.slot !== 'container'
-                    }
-                  />
-                </div>
+                />
               ))}
             </div>
-            {shown.length > 0 && !frogOnLeft && <div className="-ml-10 mb-8">{frog}</div>}
+          </SheetEnteredContext.Provider>
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-px h-5">
+            <div className="pond-wave bg-background" />
           </div>
-        </SheetEnteredContext.Provider>
+        </div>
 
-        <div className="mt-5 flex flex-col items-center text-center">
-          {reached ? (
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-[9px] bg-[var(--season-soft)] pl-1.5 pr-2.5 text-[12px] font-black text-[var(--season-soft-text)] dark:text-[var(--season-soft-text-dark)]">
-              <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-[var(--season-accent)]">
-                <Check className="h-3 w-3 text-[var(--season-on-accent)]" strokeWidth={4} />
-              </span>
-              Tier {tier} reached
-            </span>
-          ) : (
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-[9px] bg-muted px-2.5 text-[12px] font-black text-muted-foreground">
-              <Lock className="h-3.5 w-3.5" strokeWidth={3} />
-              Tier {tier} · {tiersToGo} {tiersToGo === 1 ? 'tier' : 'tiers'} to go
+        <div className="relative flex flex-col items-center text-center">
+          {rarityStyle && (
+            <span className={cn(
+              '-mt-6 inline-flex h-7 items-center rounded-[9px] border-2 bg-background px-3 text-xs font-black uppercase tracking-[0.08em]',
+              rarityStyle.border, rarityStyle.text,
+            )}>
+              {rarityStyle.label}
             </span>
           )}
           <h3
             id="plus-reward-title"
-            className="mt-2.5 text-[22px] font-black leading-tight tracking-tight text-foreground"
+            className="mt-2 max-w-full text-balance break-words text-2xl font-black leading-tight tracking-tight text-foreground"
           >
             {itemName}
           </h3>
-          {featuredRarity && (
-            <span
-              className={cn(
-                'mt-1 text-[11.5px] font-black uppercase tracking-[0.1em]',
-                RARITY_CONFIG[featuredRarity].text,
-              )}
-            >
-              {RARITY_CONFIG[featuredRarity].label}
-            </span>
-          )}
-          <p className="mt-1 max-w-[19rem] text-balance text-[14px] font-semibold leading-snug text-muted-foreground">
+          <p className="mt-1 max-w-[22rem] text-balance text-sm font-semibold leading-snug text-foreground/70">
             {claimed ? 'You’ve already collected this reward.'
               : unreachable ? 'There isn’t enough time left to reach this tier.'
-              : onUpgrade
-                ? reached ? 'Unlock Plus to claim this reward now.' : `Reach tier ${tier} with Plus to claim this reward.`
-                : reached ? 'This reward is ready to claim.' : `Reach tier ${tier} to claim this reward.`}
+              : reached
+                ? onUpgrade ? 'Ready to claim with Plus.' : 'Ready to claim.'
+                : `${tiersToGo} ${tiersToGo === 1 ? 'tier' : 'tiers'} to go${onUpgrade ? ' · Plus required' : ''}`}
           </p>
         </div>
 
         {strip.length > 0 && (
-          <div className="mt-5 rounded-[16px] bg-muted/60 px-3.5 pb-3.5 pt-3 dark:bg-white/[0.05]">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[13px] font-black text-foreground">
-                {reached ? 'Also ready with Plus' : 'Ready with Plus right now'}
-              </p>
-              <span className="text-[12px] font-bold tabular-nums text-muted-foreground">
-                {others.length} {others.length === 1 ? 'reward' : 'rewards'}
-              </span>
+          <div className="mt-5">
+            <div className="flex items-center gap-3 text-sm font-bold text-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+              {reached && !claimed ? 'More from this season' : 'Ready now with Plus'}
             </div>
-            <div className="mt-3 flex items-center gap-2.5">
+            <div className="mt-3 flex items-start justify-center gap-3 narrow:gap-2">
               {strip.map((entry, index) => (
                 <button
                   type="button"
                   key={`${entry.tier}-${index}`}
                   aria-label={`Preview tier ${entry.tier} · ${rewardDetailName(entry.reward)}`}
-                  className="min-w-0 max-w-[4rem] flex-1 rounded-xl active:opacity-80 focus-visible:ring-2 focus-visible:ring-primary"
+                  className="min-w-0 max-w-[4.5rem] flex-1 touch-manipulation rounded-xl motion-safe:transition-transform hover:-translate-y-0.5 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
                   onClick={() => onPreview(entry)}
                 >
                   <SeasonRewardTile
@@ -2335,14 +2144,15 @@ export function SeasonRewardDialog({
                     lane="plus"
                     paused
                     compact
+                    oversample={2}
                   />
-                  <span className="mt-1 block text-center text-[10px] font-black tabular-nums text-muted-foreground">
+                  <span className="mt-2 block text-center text-[11px] font-bold tabular-nums text-foreground/75">
                     Tier {entry.tier}
                   </span>
                 </button>
               ))}
               {stripMore > 0 && (
-                <div className="mb-[18px] grid aspect-square min-w-0 max-w-[4rem] flex-1 place-items-center rounded-[12px] border-2 border-dashed border-border text-[13px] font-black text-muted-foreground">
+                <div className="grid aspect-square min-w-0 max-w-[4.5rem] flex-1 place-items-center rounded-[12px] border-2 border-dashed border-border text-[13px] font-black text-muted-foreground">
                   +{stripMore}
                 </div>
               )}
@@ -2354,7 +2164,7 @@ export function SeasonRewardDialog({
         <button
           type="button"
           onClick={onClose}
-          className="mx-auto mt-3 flex h-10 items-center rounded-[12px] px-4 text-[13.5px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+          className="mx-auto mt-2 flex h-11 items-center rounded-[12px] px-5 text-sm font-bold text-foreground/70 transition-colors hover:text-foreground"
         >
           {onUpgrade ? 'Maybe later' : 'Done'}
         </button>

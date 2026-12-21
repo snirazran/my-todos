@@ -66,10 +66,9 @@ export const QUEST_METRIC_COPY: Record<string, MetricCopy> = {
       n === 1 ? '1 more new look to go' : `${n} more new looks to go`,
   },
   focus_tag_linked: {
-    adminLabel: 'Leap hops (habit ticks)',
-    label: (n) => (n === 1 ? 'Tick off a habit' : `Tick off ${n} habits`),
-    remaining: (n) =>
-      n === 1 ? '1 habit to tick off' : `${n} more habits to tick off`,
+    adminLabel: 'Leap hops (tasks finished)',
+    label: (n) => n === 1 ? 'Finish a task for Leap' : `Finish ${n} tasks for Leap`,
+    remaining: (n) => n === 1 ? '1 task left' : `${n} tasks left`,
   },
   focus_started: {
     adminLabel: 'Focus timers started',
@@ -136,14 +135,11 @@ const METRIC_HINT_COPY: Record<string, string> = {
   skin_equipped:
     'In your Closet, tap an outfit or a background you own to put it on.',
   focus_tag_linked:
-    'Tick off a task that repeats. Every one counts toward your weekly league.',
+    'Finish any task. Each one earns a hop toward your weekly Leap gift.',
   focus_started: 'Start the focus timer on any task. Any length counts.',
   frog_fed_full:
     'Tick off tasks on Home until the belly bar is completely full.',
 };
-
-const NO_HABIT_HINT =
-  "You don't have a habit yet. Add a task, set it to repeat, then tick it off.";
 
 export function objectiveHintText(
   block: {
@@ -160,7 +156,7 @@ export function objectiveHintText(
     beforeHour?: number;
     target?: number;
   },
-  options?: { hasHabits?: boolean },
+  _options?: { hasHabits?: boolean },
 ): string {
   // A metric fully determines the action, so its copy outranks helpText:
   // re-pointing a block at another metric in the admin leaves the old text
@@ -168,9 +164,7 @@ export function objectiveHintText(
   // custom phrasing that had nothing left to add.
   const metricCopy =
     block.type === 'metric_count' && block.metricKey
-      ? block.metricKey === 'focus_tag_linked' && options?.hasHabits === false
-        ? NO_HABIT_HINT
-        : METRIC_HINT_COPY[block.metricKey]
+      ? METRIC_HINT_COPY[block.metricKey]
       : undefined;
   if (block.helpText && !metricCopy) return block.helpText;
 

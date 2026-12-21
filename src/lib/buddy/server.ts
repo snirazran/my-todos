@@ -3,11 +3,7 @@ import TaskModel from '@/lib/models/Task';
 import UserModel from '@/lib/models/User';
 import { getZonedToday } from '@/lib/utils';
 import { notifyFriendUpdate } from '@/lib/taskSync';
-import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
-import {
-  buddyBothFinishedMessage,
-  buddyPartnerFinishedMessage,
-} from '@/lib/notifications/frogVoice';
+
 import { bumpQuestMetric } from '@/lib/quests/metrics';
 import { loadFlyEconomyConfig, taskIncomeCap } from '@/lib/economy/config';
 import {
@@ -293,20 +289,14 @@ export async function handleBuddyCompletion(opts: {
         },
       );
       if (claim.modifiedCount === 0) return;
-      const [name, partnerTask] = await Promise.all([
-        buddyDisplayName(userId),
-        TaskModel.findOne({ userId: partnerId, bondId })
-          .select('text')
-          .lean<{ text?: string } | null>(),
-      ]);
+      const partnerTask = await TaskModel.findOne({ userId: partnerId, bondId }).select('id').lean<{ id: string }>();
       if (!partnerTask) return;
-      const copy = bothNow
-        ? buddyBothFinishedMessage(name, partnerTask?.text)
-        : buddyPartnerFinishedMessage(name, partnerTask?.text);
-      await sendBuddyPush(partnerId, {
-        ...copy,
-        path: '/',
-        type: 'buddy_completed',
+      await UserModel.updateOne({
+        _id: partnerId, 'notificationPrefs.enabled': true, 'notificationPrefs.buddyUpdates': { $ne: false },
+      }, {
+        $push: { 'notificationPrefs.buddyQueue': {
+          $each: [{ id: partnerTask.id, date, at: new Date() }], $slice: -30,
+        } },
       });
     })();
   }

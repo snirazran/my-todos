@@ -145,7 +145,7 @@ export default function CircularTimer() {
             </button>
             <div className="relative">
               {pauseArmed && (
-                <span className="absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-black text-white shadow-lg">
+                <span className="absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-black text-white dark:bg-amber-300 dark:text-amber-950 shadow-lg">
                   Tap again — +1 fly lost
                 </span>
               )}

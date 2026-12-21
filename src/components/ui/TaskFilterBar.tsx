@@ -50,7 +50,7 @@ export function FilterTriggerButton({
         title="Filter"
         className={`relative flex shrink-0 items-center justify-center transition-all active:scale-90 ${box} ${
           on
-            ? 'bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white'
+            ? 'bg-primary text-primary-foreground'
             : 'text-muted-foreground [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground'
         }`}
       >
@@ -206,7 +206,7 @@ export function QuickFilterSheet({
                         className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg transition-colors ${
                           on
                             ? 'bg-primary text-primary-foreground'
-                            : 'ring-2 ring-inset ring-muted-foreground/25'
+                            : 'ring-2 ring-inset ring-muted-foreground/25 dark:ring-input'
                         }`}
                       >
                         {on && <Check className="h-4 w-4" strokeWidth={3.5} />}

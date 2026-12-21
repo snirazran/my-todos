@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Check, ChevronRight, ChevronsRight, MessageCircle, TrainFront, Zap } from 'lucide-react';
+import { Check, ChevronRight, ChevronsRight, Clock3, MessageCircle, TrainFront, Zap } from 'lucide-react';
+import { PondMeter } from '@/components/ui/PondMeter';
 import { cn } from '@/lib/utils';
 import {
   ADVENTURE_TASK_BOOST_MS,
@@ -11,7 +12,7 @@ import {
   type AdventureStatus,
 } from '@/lib/adventure/adventure';
 
-const BAR = 'flex h-9 w-full items-center gap-2 rounded-[18px] bg-[rgba(18,24,21,0.53)] px-3 text-left text-[13px] font-extrabold leading-none text-white backdrop-blur-[6px] [container-type:inline-size]';
+const BAR = 'flex h-9 w-full items-center gap-2 rounded-[18px] bg-[#103a37]/85 px-3 text-left text-[13px] font-extrabold leading-none text-white shadow-[inset_0_1px_0_#ffffff29,0_2px_0_#103a3740] backdrop-blur-[6px] [container-type:inline-size]';
 const BOOST_MINUTES = ADVENTURE_TASK_BOOST_MS / 60_000;
 
 export function FrogEnergyDeck({
@@ -112,12 +113,12 @@ export function FrogEnergyDeck({
             aria-valuemin={0}
             aria-valuemax={status.max}
             aria-valuenow={status.energy}
-            className="flex h-2 flex-1 gap-1"
+            className="flex h-2.5 flex-1 gap-1"
           >
             {Array.from({ length: status.max }, (_, i) => (
-              <span key={i} className="relative flex-1 overflow-hidden rounded-full bg-white/25">
+              <span key={i} className="relative flex-1 overflow-hidden rounded-full bg-white/20 shadow-[inset_0_1px_2px_#062b3280]">
                 <span className={cn(
-                  'absolute inset-0 origin-left rounded-full bg-amber-300 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out',
+                  'absolute inset-0 origin-left rounded-full bg-gradient-to-b from-[#ffe891] to-[#ffb923] shadow-[inset_0_-2px_0_#c97820] motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out',
                   i < status.energy ? 'scale-x-100' : 'scale-x-0',
                 )} />
               </span>
@@ -137,21 +138,16 @@ export function FrogEnergyDeck({
           {feedback ? (
             <ChevronsRight aria-hidden className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={3} />
           ) : (
-            <TrainFront aria-hidden className="h-4 w-4 shrink-0 text-sky-200" />
+            <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-[#a5f4df]" strokeWidth={2.5} />
           )}
           <span className={cn('w-[9em] shrink-0 whitespace-nowrap tabular-nums', feedback && 'text-amber-200')}>
             {feedback ?? (phase === 'returning' ? 'Arriving' : departing ? (
               <>{left} <span className="ml-1 text-amber-200">+{status.reward} flies</span></>
             ) : `Back in ${left}`)}
           </span>
-          <div aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
-            <div
-              className={cn(
-                'h-full origin-left rounded-full motion-safe:transition-[transform,background-color] motion-safe:duration-500 motion-safe:ease-out',
-                feedback ? 'bg-amber-300' : 'bg-sky-200',
-              )}
-              style={{ transform: `scaleX(${progress})` }}
-            />
+          <div role="progressbar" aria-label="Train journey" aria-valuenow={Math.round(progress * 100)}
+            aria-valuetext={phase === 'returning' ? 'Arriving' : `Back in ${left}`} className="min-w-0 flex-1">
+            <PondMeter fraction={progress} journey boosted={!!feedback} />
           </div>
         </>
       )}

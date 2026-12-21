@@ -115,7 +115,6 @@ const NEEDS_A_TASK: Pick<HintBeat, 'satisfiedWhen'> = {
   satisfiedWhen: '[data-hint="task-row"]',
 };
 
-const HABIT_FLY = '[data-hint="task-fly"][data-habit="true"]';
 
 // The focus flow is now: the timer's own button → pick a subject → start. Both
 // leading beats wait on the next surface appearing rather than on the tap, so
@@ -311,24 +310,13 @@ const GUIDES: Record<string, HintGuide> = {
   },
   'take-leap': {
     id: 'take-leap',
-    goal: 'Tick off a task that repeats',
+    goal: 'Finish a task for Leap',
     beats: [
-      {
-        ...ADD_TASK_BEAT,
-        say: 'No habit to tick off today — tap + to add one',
-        satisfiedWhen: HABIT_FLY,
-      },
-      {
-        anchor: 'quickadd-repeat',
-        say: 'Make it repeat — that makes it a habit',
-        satisfiedWhen: HABIT_FLY,
-        timeoutMs: 60_000,
-      },
+      { ...ADD_TASK_BEAT, satisfiedWhen: '[data-hint="task-fly"]' },
       {
         href: '/',
         anchor: 'task-fly',
-        selector: HABIT_FLY,
-        say: 'Tick off a task that repeats. Every one counts toward your weekly league',
+        say: 'Finish any task to earn one hop toward your weekly gift',
         timeoutMs: 90_000,
       },
     ],

@@ -40,7 +40,7 @@ export default function FrogChatPreview() {
   const room = useRoomMetrics('home');
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(true);
-  const { board, speech } = useBoardChat(open, frog, selectDay);
+  const { board, speech } = useBoardChat(open, frog, day, selectDay);
   const today = todayYmd();
   const date = day ?? today;
   const visible = tasks.filter(t => (t.date || today) === date);

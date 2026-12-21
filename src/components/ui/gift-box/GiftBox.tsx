@@ -177,6 +177,7 @@ export const GiftRive = React.memo(
       // Size the backing store from the layout box (like <Fly/>):
       // resizeDrawingSurfaceToCanvas measures the transformed rect, which
       // skews the resolution inside rotated/scaled wrappers.
+      let freezeAfterResize: number | undefined;
       const resize = () => {
         const canvas = el.querySelector('canvas');
         if (!(canvas instanceof HTMLCanvasElement)) return;
@@ -184,21 +185,32 @@ export const GiftRive = React.memo(
         const width = Math.round(el.clientWidth * dpr);
         const height = Math.round(el.clientHeight * dpr);
         if (!width || !height) return;
-        if (canvas.width === width && canvas.height === height) return;
-        canvas.width = width;
-        canvas.height = height;
-        rive.resizeToCanvas();
-        rive.drawFrame();
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+          rive.resizeToCanvas();
+          rive.drawFrame();
+        }
+        // A resize clears the canvas. Give a paused gift a frame to repaint.
+        if (paused && (!rive.isPlaying || freezeAfterResize !== undefined)) {
+          if (!rive.isPlaying) rive.play();
+          window.clearTimeout(freezeAfterResize);
+          freezeAfterResize = window.setTimeout(() => {
+            rive.pause();
+            freezeAfterResize = undefined;
+          }, 100);
+        }
       };
       resize();
       const raf = requestAnimationFrame(resize);
       const observer = new ResizeObserver(() => resize());
       observer.observe(el);
       return () => {
+        window.clearTimeout(freezeAfterResize);
         cancelAnimationFrame(raf);
         observer.disconnect();
       };
-    }, [rive, oversample]);
+    }, [rive, oversample, paused]);
 
     const startOpenInput = useStateMachineInput(
       rive,

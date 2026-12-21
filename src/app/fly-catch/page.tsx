@@ -4,21 +4,21 @@ import FlyCatchGame from '@/components/fly-game/FlyCatchGame';
 import { openGraphFor } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Fly Catch — the 30-second frog game',
+  title: 'Daily Fly Catch — the 30-second frog game',
   description:
-    'A free 30-second frog game: catch a chaotic swarm, dodge the trap flies, and turn your high score into starter flies for the Frogress to-do list app.',
+    'Play the daily swarm with your frog. Catch gold flies, dodge traps and see how your score stacks up against friends and players around the world.',
   alternates: { canonical: '/fly-catch' },
   openGraph: {
     ...openGraphFor({
-      title: 'I set a new Frogress high score. Can you beat me?',
-      description: '30 seconds. One frog. A very chaotic swarm.',
+      title: 'Can you beat my Daily Fly Catch score?',
+      description: 'One daily swarm. One ranked round. 30 seconds.',
       path: '/fly-catch',
     }),
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Frogress High Score Challenge',
-    description: 'Catch one more. Then turn that momentum into real progress.',
+    title: 'Daily Fly Catch',
+    description: 'Catch the same swarm as your friends. A new challenge every day.',
   },
 };
 

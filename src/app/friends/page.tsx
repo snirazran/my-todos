@@ -16,6 +16,7 @@ import {
   FriendsPageSkeleton,
 } from '@/components/ui/Skeleton';
 import { AddFriendsSheet } from '@/components/ui/AddFriendsSheet';
+import { FriendsFlyLink } from '@/components/fly-game/DailyFlyLink';
 import { useIdleImageWarmup } from '@/lib/imageWarmup';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
 import { FriendAlertsSection } from '@/components/ui/FriendRequestsInbox';
@@ -65,7 +66,7 @@ export default function FriendsPage() {
     [],
   );
 
-  const { indices } = useWardrobeIndices(!!user);
+  const { indices, resolvedIndices } = useWardrobeIndices(!!user);
   const { data: inventorySummary } = useInventory(!!user, true);
   const flyBalance = inventorySummary?.wardrobe?.flies;
   const roomConcept = useRoomConcept();
@@ -250,6 +251,7 @@ export default function FriendsPage() {
             visibleOnDesktop
             className="md:top-[calc(64px+0.75rem)]"
           >
+            <FriendsFlyLink />
             <button
               type="button"
               onClick={openInbox}
@@ -347,7 +349,7 @@ export default function FriendsPage() {
         )}
       </BaseSheet>
 
-      <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friendsData?.friends} indices={indices} source="friends_pond" />
+      <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friendsData?.friends} indices={resolvedIndices} source="friends_pond" />
       <KeepsakeSheet item={keepsakeTarget} onClose={() => setKeepsakeTarget(null)} pinnedId={pond.data?.pinnedKeepsakeId} onPin={pond.pinKeepsake} busy={pond.busy} error={pond.actionError} />
       <FocusRoomSheet open={roomOpen} roomId={roomId} room={pond.data?.rooms.find((room) => room.id === roomId)} serverNow={pond.data?.serverNow} busy={pond.busy} error={pond.actionError} onClose={() => setRoomOpen(false)} onAction={async (action, options) => { const id = await pond.roomAction(action, options); if (id && action !== 'leave') setRoomId(id); return id; }} />
 
@@ -378,7 +380,7 @@ export default function FriendsPage() {
         open={!!buddyTarget}
         onClose={() => setBuddyTarget(null)}
         friends={friends}
-        indices={indices}
+        indices={resolvedIndices}
         source="friend_detail"
         presetFriend={buddyTarget}
       />
@@ -388,7 +390,7 @@ export default function FriendsPage() {
       />
       <BuddyNudgeSheet
         friends={friends}
-        indices={indices}
+        indices={resolvedIndices}
         ready={!!friendsData}
       />
     </main>

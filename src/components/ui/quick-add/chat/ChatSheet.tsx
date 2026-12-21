@@ -1,5 +1,6 @@
 'use client';
 
+import { ExampleIcon } from './ExampleIcon';
 import {
   useEffect,
   useEffectEvent,
@@ -11,10 +12,7 @@ import {
 import {
   ArrowUp,
   History,
-  ArrowUpLeft,
-  ShoppingBasket,
-  CalendarClock,
-  Footprints,
+  ArrowDownLeft,
   ChevronDown,
   Check,
   Maximize2,
@@ -35,12 +33,12 @@ import {
   Plus,
   Repeat2,
   Undo2,
-  UserPlus,
   X,
 } from 'lucide-react';
 import { reminderKey, reminderLabels } from '@/lib/chatReminder';
 import { editTarget, needsModel, leadTime } from './natural';
-import { boardReply } from './useBoardChat';
+import { boardReply, firstTaskDate } from './useBoardChat';
+import { Icon as AppIcon } from '@/components/ui/Icon';
 import { VoiceInput } from './VoiceInput';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { ymdLocal } from '@/components/ui/quick-add/utils';
@@ -144,9 +142,12 @@ function SaveNotice({ turn, busy, undo, dismiss }: {
     : turn.goals.length > 1 ? turn.goals.length + ' goals added' : 'Goal added';
   return (
     <div ref={ref} className={s.saveNotice} style={TOAST_SURFACE_STYLE} dir="ltr">
-      <span role="status"><Check size={15} strokeWidth={3} aria-hidden />{busy ? 'Undoing…' : summary}</span>
+      <span role="status">
+        {!busy && <Check className="size-6 rounded-full bg-[#dcf6ad] p-1 text-[#27542c]" strokeWidth={4} aria-hidden />}
+        {busy ? 'Undoing…' : summary}
+      </span>
       <button type="button" disabled={busy} onClick={undo}
-        className="h-8 rounded-full bg-white/20 px-3.5 text-sm font-black text-primary transition-colors hover:bg-white/25 active:bg-white/30 disabled:opacity-50">
+        className="h-11 rounded-[14px] bg-primary/10 px-3.5 text-sm font-bold text-primary transition-colors hover:bg-primary/15 active:bg-primary/20 disabled:opacity-50">
         Undo
       </button>
     </div>
@@ -267,14 +268,14 @@ type Job = {
   created?: boolean;
   undo?: boolean;
   edited?: Goal;
-  status?: string;
+  status: string;
 };
 type Stored = { history: Turn[] };
 const EXAMPLES = [
-  { text: 'Buy milk', icon: ShoppingBasket },
-  { text: 'I want to run more', icon: Footprints },
-  { text: 'Dentist tomorrow at 3pm, remind me 15 min before', icon: CalendarClock },
-];
+  { text: 'Buy milk', icon: 'milk' },
+  { text: 'I want to run more', icon: 'run' },
+  { text: 'Dentist tomorrow at 3pm', detail: 'Remind me 15 min before', icon: 'alarm' },
+] as const;
 const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
 function mirror(items: Turn[], goal: Goal) {
   return items.map((item) =>
@@ -351,6 +352,7 @@ export default function ChatSheet({
   const inline = !!chat.board && !thread;
   const [undone, setUndone] = useState(false);
   const [notice, setNotice] = useState<Turn | null>(null);
+  const firstBoardGoal = useRef<Turn | null>(null);
   const arrival = useRef<Promise<void> | undefined>(undefined);
   const [quiet, setQuiet] = useState(open);
   const [full, setFull] = useState(false);
@@ -365,6 +367,22 @@ export default function ChatSheet({
   const [warning, setWarning] = useState('');
   const [recording, setRecording] = useState(false);
   const voiceDraft = useRef(false);
+  const typingTime = useRef({ input: 0, glance: 0 });
+  const [look, setLook] = useState(0);
+  function followTyping(value: string) {
+    if (!inline || !value.trim() || reduceMotion()) return;
+    const now = performance.now();
+    const elapsed = now - typingTime.current.glance;
+    const resumed = now - typingTime.current.input > 850;
+    typingTime.current.input = now;
+    // React to phrases and pauses, including continuous input without spaces.
+    if (!hasDraft || (elapsed > 1400 && resumed) || (elapsed > 2100 && /[\s.!?,…]$/.test(value)) || elapsed > 3700) {
+      typingTime.current.glance = now;
+      // Pick a nonzero offset so consecutive reactions never match.
+      const step = 1 + Math.floor(Math.random() * (look ? 3 : 4));
+      setLook(look ? ((look - 1 + step) % 4) + 1 : step);
+    }
+  }
   const [thinking, setThinking] = useState('');
   const [localOnly, setLocalOnly] = useState(!frogThinks);
   const [peek, setPeek] = useState<ReturnType<typeof preview>>(() =>
@@ -506,8 +524,9 @@ export default function ChatSheet({
     if (!open) {
       // Leave a successful reply readable while the input gives way to Undo.
       if (!notice || notice !== recent || job) return;
-      speaker(boardReply(notice));
-      const timer = window.setTimeout(() => speaker(null), 1800);
+      const firstGoal = notice === firstBoardGoal.current;
+      speaker(firstGoal ? 'When you’re done, tap the fly. I’ll catch it!' : boardReply(notice));
+      const timer = window.setTimeout(() => speaker(null), firstGoal ? 3500 : 1800);
       return () => {
         window.clearTimeout(timer);
         speaker(null);
@@ -516,20 +535,24 @@ export default function ChatSheet({
     const reply = recording ? 'I’m listening…'
       : undone ? 'Poof. Undone.'
       : continuing ? boardReply(recent)
-      : showExamples ? 'Big plans or just milk? I’m all ears.'
+      : showExamples ? 'Pick an example to edit, or type your own goal.'
       : recent && quiet ? 'What’s next?' : 'What’s on your mind?';
     speaker(reply);
     return () => speaker(null);
   }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job]);
 
-  // A successful save gets a short beat for the frog and the row to land.
-  // A follow-up draft, conversation or recording keeps the composer open.
+  // A confirmed creation hands off to the board immediately. Keep a new
+  // draft or an unanswered prompt intact if it arrived during the request.
   const finishSave = useEffectEvent(() => {
     if (!input.current?.value.trim() && !voiceDraft.current) close();
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !inline || edit || browse || job || thinking || recording || hasDraft ||
         warning || awaitingChoice || quiet || (!undone && !notice)) return;
+    if (notice && !notice.updated && !undone) {
+      if (!input.current?.value.trim() && !voiceDraft.current) close(true);
+      return;
+    }
     let active = true;
     const timer = window.setTimeout(async () => {
       // A slow refresh or a long scroll must not cut off the landing.
@@ -734,6 +757,11 @@ export default function ChatSheet({
     setJob(null);
     const saved = next[next.length - 1];
     if (inline && !action.undo && saved?.batchId && (action.created || saved.updated) && !saved.proposal) {
+      // Only coach a first, simple goal the user can actually see on Today.
+      const [goal] = saved.goals;
+      firstBoardGoal.current = action.created && !history.length && !chat.tasks.length &&
+        !defaultDateKey && saved.goals.length === 1 && !goal.time && firstTaskDate(goal) === ymdLocal(new Date())
+        ? saved : null;
       setNotice(saved);
     }
     if (dialog.current?.dataset.inline === 'true' && !action.undo) {
@@ -796,6 +824,7 @@ export default function ChatSheet({
     void commit({
       label: turn.text,
       created: true,
+      status: turn.goals.length === 1 ? 'Adding your goal…' : `Adding ${turn.goals.length} goals…`,
       run: async () => {
         items[index] = await action();
         // An older suggestion can be accepted without disturbing newer turns.
@@ -811,6 +840,7 @@ export default function ChatSheet({
       const bondId = sent.bondId;
       void commit({
         label: 'Undo',
+        status: 'Canceling invite…',
         run: async () => {
           const result = await cancelInvite(bondId);
           mutateFriendsCaches();
@@ -840,6 +870,7 @@ export default function ChatSheet({
     void commit({
       label: 'Undo',
       undo: true,
+      status: 'Undoing that change…',
       run: async () => {
         if (!turn.updated) {
           await undoBatch(batchId);
@@ -864,7 +895,7 @@ export default function ChatSheet({
     });
     void commit({
       label: turn.text,
-      status: 'Sending…',
+      status: 'Sending invite…',
       run: async () => {
         const sent = await sendInvite(friendId, goalId);
         mutateFriendsCaches();
@@ -998,6 +1029,7 @@ export default function ChatSheet({
       }
       void commit({
         label: turn.text,
+        status: 'Updating your goal…',
         run: async () => {
           await editGoal(prev.batchId!, before, turn.goals[0]);
           return mirror(next, turn.goals[0]);
@@ -1129,6 +1161,7 @@ export default function ChatSheet({
     void commit({
       label: goal.title,
       edited: goal,
+      status: 'Updating your goal…',
       run: async () => {
         await editGoal(before.batchId!, before.goals[j], goal);
         return mirror(
@@ -1176,13 +1209,18 @@ export default function ChatSheet({
   }
   const samples = (
     <div className={s.samples} role="group" aria-label="Try an example">
-      {EXAMPLES.map(({ text, icon: Icon }) => (
-        <button key={text} type="button" onClick={() => fill(text)}>
-          <span aria-hidden><Icon size={18} /></span>
-          <span>{text}</span>
-          <ArrowUpLeft size={16} aria-hidden />
-        </button>
-      ))}
+      {EXAMPLES.map(example => {
+        const { text, icon } = example;
+        const detail = 'detail' in example ? example.detail : '';
+        const draft = detail ? `${text}, ${detail.toLowerCase()}` : text;
+        return (
+          <button key={icon} type="button" onClick={() => fill(draft)}>
+            <ExampleIcon kind={icon} />
+            <span>{text}{detail && <small>{detail}</small>}</span>
+            <ArrowDownLeft size={15} strokeWidth={2.5} aria-hidden />
+          </button>
+        );
+      })}
     </div>
   );
   const linkSheet = link && (
@@ -1611,7 +1649,7 @@ export default function ChatSheet({
                         disabled={!!job}
                         onClick={() => invite(i)}
                       >
-                        <UserPlus size={16} />
+                        <AppIcon name="buddyUp" className="h-5 w-6 shrink-0" />
                         {turn.goals.length
                           ? 'Invite ' + turn.invite?.name
                           : 'Send invite'}
@@ -1650,7 +1688,16 @@ export default function ChatSheet({
                   <span dir="auto">{job.label}</span>
                 </div>
               )}
-              {!failed && <div role="status">{job.status ?? 'Saving…'}</div>}
+              {!failed && (
+                <div role="status" className={job.created ? s.addingGoal : undefined}>
+                  {job.created && (
+                    <span aria-hidden className={s.hoppingFrog}>
+                      <AppIcon name="home" className="size-7" />
+                    </span>
+                  )}
+                  {job.status}
+                </div>
+              )}
             </div>
           )}
           {thinking && !job && (
@@ -1658,7 +1705,11 @@ export default function ChatSheet({
               {!inline && <div className={s.mine}>
                 <span dir="auto">{thinking}</span>
               </div>}
-              <div role="status">Thinking…</div>
+              <div role="status" className={s.thinking}>
+                <span aria-hidden className={s.curiousFrog}><AppIcon name="home" className="size-7" /></span>
+                Thinking
+                <span className={s.bubbles} aria-hidden><i /><i /><i /></span>
+              </div>
             </div>
           )}
         </div>
@@ -1775,6 +1826,7 @@ export default function ChatSheet({
             onChange={(e) => {
               if (examples) setExamples(false);
               if (!e.target.value.trim()) voiceDraft.current = false;
+              followTyping(e.currentTarget.value);
               setHasDraft(!!e.target.value.trim());
               const next = preview(e.target.value, defaultDateKey, deviceWeekend());
               if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
@@ -1793,6 +1845,7 @@ export default function ChatSheet({
           />
           {!hasDraft && open && !browse ? (
             <VoiceInput
+              inline={inline}
               disabled={!!job || !!thinking}
               active={recording}
               onActive={setRecording}
@@ -1812,6 +1865,7 @@ export default function ChatSheet({
             />
           ) : <button
             className={s.primary}
+            data-look={inline && hasDraft ? look : undefined}
             type="submit"
             disabled={!hasDraft || !!job || !!thinking}
             aria-label="Send"

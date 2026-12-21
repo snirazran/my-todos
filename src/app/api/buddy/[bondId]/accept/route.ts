@@ -7,7 +7,7 @@ import TaskBondModel from '@/lib/models/TaskBond';
 import { createTasksForUser } from '@/app/api/tasks/route';
 import { buildAcceptBody } from '@/lib/buddy/bond';
 import { getZonedToday } from '@/lib/utils';
-import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
+import { sendBuddyPush } from '@/lib/buddy/push';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import TaskModel from '@/lib/models/Task';
 import UserModel from '@/lib/models/User';
@@ -86,14 +86,7 @@ export async function POST(
     });
 
     void notifyFriendUpdate(bond.fromUserId);
-    void buddyDisplayName(userId).then((name) =>
-      sendBuddyPush(bond.fromUserId, {
-        title: `${name} accepted your invite`,
-        body: "You're goal buddies now. First one to finish today sets the pace.",
-        path: '/',
-        type: 'buddy_accepted',
-      }),
-    );
+    void sendBuddyPush(bond.fromUserId, { path: '/', type: 'buddy_accepted' });
 
     return NextResponse.json({ ok: true, tasks: result.tasks });
   } catch (err) {

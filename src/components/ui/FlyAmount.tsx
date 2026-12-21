@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useReducedMotion } from 'framer-motion';
 import Fly from '@/components/ui/fly';
 import { cn } from '@/lib/utils';
 
@@ -9,6 +10,21 @@ const ART_PAD_START = 0.22;
 const ART_PAD_END = 0.2;
 const ART_DROP = 1 / 9;
 const GAP_EM = 0.18;
+
+/** The Rive artboard includes space for the wing movement around the fly. */
+export function RewardFly({ className, size = 64, paused = false }: {
+  className?: string;
+  size?: number;
+  paused?: boolean;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <span aria-hidden className={cn('pointer-events-none flex size-10 shrink-0 items-center justify-center', className)}>
+      <Fly className="shrink-0" size={size} y={-Math.round(size * ART_DROP)}
+        interactive={false} oversample={1.5} paused={paused || !!reduceMotion} alwaysPlay />
+    </span>
+  );
+}
 
 export function flyIconPx(textPx: number) {
   return Math.round(textPx * ICON_TO_TEXT);

@@ -52,6 +52,7 @@ export interface BaseSheetProps {
   showClose?: boolean;
   /** Accessible label for the close button. */
   closeAriaLabel?: string;
+  closeButtonClassName?: string;
   /**
    * Lift the sheet above the on-screen keyboard (mobile only). Pass the
    * visualViewport inset from useKeyboardInset.
@@ -109,6 +110,7 @@ export function BaseSheet({
   hideHandle = false,
   showClose = true,
   closeAriaLabel,
+  closeButtonClassName,
   bottomInset = 0,
   panelStyle,
 }: BaseSheetProps) {
@@ -327,6 +329,7 @@ export function BaseSheet({
                 <CloseButton
                   onClick={() => onOpenChange(false)}
                   ariaLabel={closeAriaLabel ?? 'Close'}
+                  className={closeButtonClassName}
                 />
               )}
 

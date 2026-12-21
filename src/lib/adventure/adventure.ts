@@ -86,6 +86,32 @@ export function energyFromCounted(counted: string[]) {
   return Math.min(ADVENTURE_ENERGY_MAX, counted.length);
 }
 
+// A task save can overlap another save or a focus refresh. Only the server
+// can start the trip, but each distinct pending task fills the meter once.
+export function withPendingEnergy(status: AdventureStatus, pending: string[] = []) {
+  if (status.phase !== 'charging' || !pending.length) return status;
+  const counted = Array.from(new Set([...status.counted, ...pending]));
+  if (counted.length === status.counted.length) return status;
+  return { ...status, counted, energy: energyFromCounted(counted) };
+}
+
+// Earned energy persists through unchecking a task. An older task receipt
+// must not undo a departure or a boost that another receipt already confirmed.
+export function reconcileTaskAdventure(current: AdventureResponse | undefined, next: AdventureResponse) {
+  if (!current?.enabled || !next.enabled) return next;
+  if (current.day !== next.day) return current.day > next.day ? current : next;
+  if (current.startedAt !== next.startedAt) {
+    return (current.startedAt ?? 0) > (next.startedAt ?? 0) ? current : next;
+  }
+  if (current.energy > next.energy || current.boosts > next.boosts) return current;
+  if (next.startedAt === null) return next;
+  return {
+    ...next,
+    startSeen: current.startSeen || next.startSeen,
+    returnSeen: current.returnSeen || next.returnSeen,
+  };
+}
+
 export function adventureStartedAt(record: AdventureRecord) {
   const time = new Date(record.startedAt).getTime();
   return Number.isFinite(time) ? time : 0;

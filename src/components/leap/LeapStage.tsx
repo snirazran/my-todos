@@ -10,11 +10,13 @@ import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWideStage } from '@/hooks/useWideStage';
-import { useRegisterOpenSheet } from '@/lib/sheetStore';
+import { useLeapDialog } from './useLeapDialog';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { hapticCelebrate } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
+import type { LeapView } from '@/lib/leap/types';
+import { LeagueShowcase } from './LeagueShowcase';
 import { leagueArt } from './leapCopy';
 import { LeapPondArt, usePreloadLeapPond } from './LeapPondArt';
 
@@ -158,7 +160,7 @@ export function LilyPodium({
             )}
             initial={false}
             animate={{
-              x: `${offset * SLOT_SHIFT}%`,
+              x: `${offset * (large ? 55 : SLOT_SHIFT)}%`,
               scale: center ? 1 : SIDE_SCALE,
               opacity: shown ? 1 : 0,
             }}
@@ -239,17 +241,20 @@ export function LeapStageButton({
   children,
   onClick,
   onGreen = false,
+  disabled = false,
 }: {
   children: ReactNode;
   onClick: () => void;
   onGreen?: boolean;
+  disabled?: boolean;
 }) {
   const onPond = useContext(OnPondContext) || onGreen;
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn('flex h-14 w-full items-center justify-center gap-1.5 rounded-2xl text-[17px] font-black tracking-tight transition-[transform,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-[3px] active:shadow-none short-screen:h-[52px]', onPond ? 'bg-white text-[#24505c] shadow-[0_4px_0_0_#1b4450] focus-visible:ring-white' : 'bg-primary text-primary-foreground shadow-[0_4px_0_0_#34631f] focus-visible:ring-primary/50')}
+      disabled={disabled}
+      className={cn('flex h-14 disabled:opacity-60 w-full items-center justify-center gap-1.5 rounded-2xl text-[17px] font-black tracking-tight transition-[transform,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-[3px] active:shadow-none short-screen:h-[52px]', onPond ? 'bg-white text-[#24505c] shadow-[0_4px_0_0_#1b4450] focus-visible:ring-white' : 'bg-primary text-primary-foreground shadow-[0_4px_0_0_#34631f] focus-visible:ring-primary/50')}
     >
       {children}
     </button>
@@ -271,6 +276,7 @@ export type LeapStageProps = {
   prize?: ReactNode;
   greenBackground?: boolean;
   showImmediately?: boolean;
+  progressView?: LeapView;
 };
 
 export function LeapStageBody({
@@ -287,6 +293,7 @@ export function LeapStageBody({
   prize,
   greenBackground = false,
   showImmediately = false,
+  progressView,
   active,
   quiet = false,
   wide = false,
@@ -302,24 +309,25 @@ export function LeapStageBody({
   const frogRef = useRef<FrogHandle>(null);
   const { indices } = useWardrobeIndices(active);
   const shortScreen = useMediaQuery('(max-height: 800px)');
-  const frogHeight = wide ? 204 : shortScreen ? 168 : 184;
+  const tinyScreen = useMediaQuery('(max-height: 620px)');
+  const frogHeight = wide ? 204 : tinyScreen ? 140 : shortScreen ? 168 : 184;
   const frogWidth = Math.round((frogHeight * 128) / 144);
   const [focus, setFocus] = useState(from);
   const [landed, setLanded] = useState(false);
   const [crouch, setCrouch] = useState(false);
   const moves = from !== to;
-  const fullPond = greenBackground || !wide;
+  const fullPond = greenBackground || !wide || !!progressView;
 
   useEffect(() => {
     if (!active) return;
     setFocus(from);
     setLanded(false);
     setCrouch(false);
-    const crouchTimer = moves && !reduceMotion ? window.setTimeout(() => setCrouch(true), 420) : 0;
+    const crouchTimer = moves && !reduceMotion ? window.setTimeout(() => setCrouch(true), 160) : 0;
     const moveTimer = window.setTimeout(() => {
       setCrouch(false);
       setFocus(to);
-    }, moves && !reduceMotion ? 700 : 0);
+    }, moves && !reduceMotion ? 300 : 0);
     const landTimer = window.setTimeout(
       () => {
         setLanded(true);
@@ -327,12 +335,12 @@ export function LeapStageBody({
         hapticCelebrate();
         playCelebrate();
         if (!reduceMotion) {
-          const burst = { particleCount: 55, spread: 55, startVelocity: 62, ticks: 260, zIndex: 99999, colors: ['#fbbf24', '#fde68a', '#93df6e', '#4f9a45', '#ffffff'], disableForReducedMotion: true };
+          const burst = { particleCount: 22, spread: 48, startVelocity: 42, ticks: 100, zIndex: 99999, colors: ['#fbbf24', '#fde68a', '#93df6e', '#4f9a45', '#ffffff'], disableForReducedMotion: true };
           void confetti({ ...burst, angle: 65, origin: { x: 0.05, y: 1.02 } });
           void confetti({ ...burst, angle: 115, origin: { x: 0.95, y: 1.02 } });
         }
       },
-      reduceMotion ? 0 : moves ? 1250 : 650,
+      reduceMotion ? 0 : moves ? 750 : 300,
     );
     return () => {
       window.clearTimeout(crouchTimer);
@@ -346,11 +354,15 @@ export function LeapStageBody({
       ? { initial: false as const, animate: { opacity: 1, y: 0 } }
       : {
           initial: { opacity: 0, y: 12 },
-          animate: landed ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 },
-          transition: { delay, type: 'spring' as const, stiffness: 260, damping: 24 },
+          animate: { opacity: 1, y: 0 },
+          transition: { delay: delay / 2, duration: 0.25, ease: [0.23, 1, 0.32, 1] as const },
         };
 
-  const scene = (
+  const scene = progressView ? (
+    <div className="relative z-10 shrink-0 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+      <LeagueShowcase key={progressView.league} view={progressView} />
+    </div>
+  ) : (
     <div
       className={cn(
         'leap-scene relative shrink-0 overflow-hidden',
@@ -378,14 +390,14 @@ export function LeapStageBody({
     </div>
   );
 
-  const heading = (
+  const heading = progressView ? null : (
     <div className={cn('flex w-full flex-col', wide ? 'items-start text-left' : 'items-center text-center', fullPond && 'leap-on-pond')}>
       <motion.h2
         {...reveal(0)}
         className={cn(
           'text-balance font-black tracking-tight',
           greenBackground ? 'text-white' : 'text-[color:var(--leap-ink)]',
-          wide ? 'text-[40px] leading-[1.04]' : 'text-[26px] leading-[1.1] short-screen:text-[23px]',
+          wide ? 'text-[34px] leading-[1.1]' : 'text-[26px] leading-[1.15] short-screen:text-[23px]',
         )}
       >
         {title}
@@ -397,7 +409,7 @@ export function LeapStageBody({
             'text-pretty leading-snug',
             greenBackground ? 'font-semibold' : 'font-bold',
             greenBackground ? 'text-white' : 'text-[color:var(--leap-ink-muted)]',
-            wide ? cn('mt-3 max-w-[34ch]', greenBackground ? 'text-[18px]' : 'text-[19px]') : greenBackground ? 'mt-2 max-w-[30ch] text-[18px]' : 'mt-1.5 max-w-[30ch] text-[14px]',
+            wide ? 'mt-2 max-w-[34ch] text-base' : 'mt-1.5 max-w-[34ch] text-[14px] text-balance',
           )}
         >
           {body}
@@ -415,7 +427,7 @@ export function LeapStageBody({
       {...reveal(0.18)}
       className={cn(
         'relative w-full text-left [container-type:inline-size]',
-        wide ? 'mt-[124px]' : 'mt-[104px] short-screen:mt-[92px]',
+        wide ? 'mt-[124px]' : tinyScreen ? 'mt-[74px]' : 'mt-[104px] short-screen:mt-[92px]',
       )}
     >
       <div
@@ -428,13 +440,13 @@ export function LeapStageBody({
           height={frogHeight}
           indices={indices}
           placeholder
-          arrive="hop"
+          arrive={reduceMotion ? undefined : 'hop'}
           arriveDelay={180}
           holdArrival={!landed}
-          greet={quiet ? null : celebrate ? (moves ? 'tada' : 'celebrate') : 'loveHeartbeat'}
+          greet={quiet || reduceMotion ? null : celebrate ? (moves ? 'tada' : 'celebrate') : 'loveHeartbeat'}
         />
       </div>
-      {landed && (
+      {landed && frogLine && (
         <FrogSpeechBubble
           side
           rate={0}
@@ -463,7 +475,7 @@ export function LeapStageBody({
   );
 
   return (
-    <div className={cn('leap-stage relative flex h-full min-h-0 flex-1 flex-col', fullPond ? 'isolate bg-[#2f6f60]' : 'bg-background')}>
+    <div className={cn('leap-stage relative flex min-h-0 flex-auto flex-col', fullPond ? 'isolate bg-[#13584b]' : 'bg-background')}>
       {fullPond && <LeapPondArt shade="deep" className="-z-10" />}
 
       {wide ? (
@@ -492,11 +504,16 @@ export function LeapStageBody({
         </div>
       ) : (
         <>
+          {onDismiss && (
+            <button type="button" aria-label="Close" onClick={onDismiss}
+              className="absolute right-2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-30 grid size-11 place-items-center rounded-full bg-[#062f2c]/70 text-white active:scale-95">
+              <X className="size-5" strokeWidth={2.75} />
+            </button>
+          )}
           <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-2">
             {scene}
-            <div className={cn('relative z-10 flex-1 px-6', showImmediately ? 'pt-2' : greenBackground ? 'pt-1 short-screen:pt-5' : 'pt-5')}>
+            <div className={cn('relative z-10 px-5 narrow:px-3', showImmediately ? 'pt-2' : greenBackground ? 'pt-1 short-screen:pt-5' : 'pt-5')}>
               <div className="mx-auto flex w-full max-w-sm flex-col items-center">
-                {greenBackground && <div aria-hidden className="mb-5 h-px w-16 rounded-full bg-white/40" />}
                 {heading}
                 {frogPanel}
                 {prize}
@@ -505,7 +522,7 @@ export function LeapStageBody({
           </div>
           <motion.div
             {...reveal(0.3)}
-            className="relative shrink-0 px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 short-screen:pb-[calc(0.75rem+env(safe-area-inset-bottom))] short-screen:pt-3"
+            className="relative shrink-0 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 short-screen:pb-[calc(1rem+env(safe-area-inset-bottom))] short-screen:pt-3 narrow:px-3"
           >
             <div className="mx-auto w-full max-w-sm">{actionBlock}</div>
           </motion.div>
@@ -521,26 +538,10 @@ export function LeapStage({
   label,
   ...props
 }: LeapStageProps & { open: boolean; onClose: () => void; label: string }) {
-  useRegisterOpenSheet(open);
+  const dialog = useLeapDialog(open, onClose);
   const wide = useWideStage();
+  const reduce = useReducedMotion();
   const { entered, markEntered } = useEntrance(open);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      closeRef.current();
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
 
   if (typeof document === 'undefined') return null;
   return createPortal(
@@ -548,18 +549,31 @@ export function LeapStage({
       {open && (
         <motion.div
           key="leap-stage"
+          ref={dialog}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={label}
-          initial={{ opacity: 0 }}
+          initial={reduce ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.2, ease: 'easeOut' } }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduce ? 0 : 0.2, ease: [0.23, 1, 0.32, 1] }}
           onAnimationComplete={markEntered}
-          className="pointer-events-auto fixed inset-0 z-[1400] flex select-none flex-col overflow-hidden bg-background"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) onClose();
+          }}
+          className="pointer-events-auto fixed inset-0 z-[1400] flex select-none items-end justify-center overflow-hidden bg-black/55 outline-none sm:items-center sm:p-5"
         >
           <SheetEnteredContext.Provider value={entered}>
-            <LeapStageBody {...props} active={open} wide={wide} onDismiss={onClose} />
+            <motion.div
+              initial={reduce ? false : { y: wide ? 12 : 44 }}
+              animate={{ y: 0 }}
+              exit={{ y: reduce ? 0 : 16 }}
+              transition={{ duration: reduce ? 0 : 0.25, ease: [0.23, 1, 0.32, 1] }}
+              className={cn('flex w-full flex-col overflow-hidden rounded-t-[30px] shadow-2xl sm:rounded-[32px]',
+                wide ? 'max-h-[92dvh] max-w-[64rem]' : 'max-h-[96dvh] max-w-[480px]')}>
+              <LeapStageBody {...props} active={open} wide={wide} onDismiss={onClose} />
+            </motion.div>
           </SheetEnteredContext.Provider>
         </motion.div>
       )}

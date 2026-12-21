@@ -70,6 +70,7 @@ export async function POST(req: Request) {
       onboardingResponses?: unknown;
       starterSkin?: unknown;
       frogTrait?: unknown;
+      skippedFocusAreas?: unknown;
     } = {};
     try {
       body = await req.json();
@@ -124,6 +125,10 @@ export async function POST(req: Request) {
       {
         $set: {
           onboardingCompleted: true,
+          'seenIntros.firstHome': false,
+          // Starting with the basics is a choice. Don't immediately re-open the
+          // focus-area picker over the first visit to Today.
+          ...(body.skippedFocusAreas === true ? { 'focusProfile.completedAt': new Date() } : {}),
           frogName,
           ...(humanName ? { name: humanName } : {}),
           ...(ageRange ? { ageRange } : {}),

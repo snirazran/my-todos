@@ -1,0 +1,14 @@
+.guide {
+  position: relative;
+  width: min(100%, 380px);
+  display: flex;
+  align-items: center;
+  height: clamp(142px, 23svh, 212px);
+  margin: 6px auto 16px;
+}
+@media (max-height: 760px) {
+  .guide { height: 142px; margin: 4px auto 10px; }
+}
+@media (max-height: 660px) {
+  .guide { height: 108px; margin: 2px auto 8px; }
+}

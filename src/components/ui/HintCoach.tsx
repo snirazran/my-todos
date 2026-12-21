@@ -105,11 +105,11 @@ function withTagChips(text: string, context: HintGuideContext | undefined) {
           {chips.map((tag) => (
             <span
               key={tag.id ?? tag.name}
-              className="inline-flex max-w-[7rem] items-center rounded-md border px-1.5 py-px text-[12px] font-black tracking-wide"
+              className="tag-chip inline-flex max-w-[7rem] items-center rounded-md border px-1.5 py-px text-[12px] font-black tracking-wide"
               style={{
                 backgroundColor: `${tag.color}20`,
                 borderColor: `${tag.color}55`,
-                color: tag.color,
+                ['--tag-color' as string]: tag.color,
               }}
             >
               <span className="truncate">{tag.name}</span>

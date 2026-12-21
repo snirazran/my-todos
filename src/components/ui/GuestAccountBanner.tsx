@@ -23,48 +23,47 @@ export function GuestBackupCard({
   onDismiss: () => void;
 }) {
   return (
-    <div className="relative flex items-center gap-3 rounded-[20px] border border-border/60 bg-card py-2.5 pl-2.5 pr-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+    <div className="relative flex items-center gap-2.5 rounded-[20px] border border-primary/15 bg-card py-2.5 pl-2 pr-2 shadow-[0_2px_0_hsl(var(--primary)/0.1)] narrow:gap-1.5">
       <span
         aria-hidden
-        className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-b from-sky-100 to-emerald-50 dark:from-sky-950/60 dark:to-emerald-950/30"
+        className="relative size-14 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-b from-sky-100 to-emerald-50 dark:from-sky-950/60 dark:to-emerald-950/30 narrow:size-11"
       >
-        <span className="absolute bottom-0 left-1/2 -translate-x-1/2">
+        <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 narrow:scale-90">
           <FrogSnapshot
             indices={indices}
             width={64}
-            height={58}
+            height={72}
             visualOffsetY={0}
           />
         </span>
-        <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-card text-sky-500 shadow-sm ring-1 ring-black/5">
-          <CloudUpload className="h-3 w-3" strokeWidth={3} />
-        </span>
       </span>
 
-      <span className="min-w-0 flex-1 pr-5">
-        <span className="block text-[15px] font-black leading-tight tracking-tight text-foreground">
-          Back up your frog
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-black leading-tight tracking-tight text-foreground narrow:text-[13px]">
+          Keep your frog safe
         </span>
         <span className="mt-0.5 block text-[12.5px] font-semibold leading-snug text-muted-foreground">
-          It only lives on this device
+          Saved on this device only
         </span>
       </span>
 
       <button
         type="button"
         onClick={onSave}
-        className="h-10 shrink-0 rounded-xl bg-primary px-3.5 text-[14px] font-black tracking-tight text-primary-foreground shadow-[0_3px_0_0_#2c511a] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none"
+        aria-label="Back up your frog"
+        className="mb-0.5 inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-primary px-3.5 text-sm font-black tracking-tight text-primary-foreground shadow-[inset_0_2px_0_#ffffff26,0_3px_0_#2c511a] transition-[transform,box-shadow] hover:bg-primary/95 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none narrow:gap-1 narrow:px-2 narrow:text-[13px]"
       >
-        Save it
+        <CloudUpload aria-hidden size={18} strokeWidth={2.5} />
+        Back up
       </button>
 
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="Dismiss"
-        className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-card text-muted-foreground/70 shadow-sm ring-1 ring-border/70 transition-colors hover:text-foreground"
+        aria-label="Dismiss backup reminder"
+        className="-ml-1 grid h-11 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
-        <X className="h-3 w-3" strokeWidth={3} />
+        <X className="size-4" strokeWidth={2.75} />
       </button>
     </div>
   );

@@ -73,7 +73,7 @@ export function LeapHost() {
   const revealActive = useQuestRevealActive();
   const cinematic = useUIStore((state) => state.isCinematicActive);
   const hinting = useUIStore((state) => !!state.activeHint);
-  const [plusPeek, setPlusPeek] = useState(false);
+  const plusPeek = useUIStore((state) => state.isPremiumModalOpen);
   const crowded = stageOpen && !plusPeek && (otherSheet || revealActive || cinematic || hinting);
 
   const pendingJoin = view?.enabled ? view.join : null;
@@ -177,24 +177,19 @@ export function LeapHost() {
 
   const onLandedChoice = async (choice: LandedChoice) => {
     if (choice === 'plus') {
-      setPlusPeek(true);
       setPremiumModalOpen(true, 'leap_leagues', leapFocus(view));
       return;
     }
+    const result = choice === 'open' ? await requestLeapClaim() : null;
+    if (result?.error) throw new Error(result.error);
+    if (result?.view) void mutate(result.view, { revalidate: false });
     if (chestWeek) markLandedSeen(chestWeek);
     setBaseline({ scope, hops });
-    setPlusPeek(false);
-    if (choice === 'open') {
-      const result = await requestLeapClaim();
-      if (result.view) void mutate(result.view, { revalidate: false });
-      setLandedOpen(false);
-      if (result.claim) {
-        const claim = result.claim;
-        window.setTimeout(() => revealLeapClaim(claim, result.view ?? view), REVEAL_AFTER_CLOSE_MS);
-      }
-      return;
-    }
     setLandedOpen(false);
+    if (result?.claim) {
+      const { claim } = result;
+      window.setTimeout(() => revealLeapClaim(claim, result.view ?? view), REVEAL_AFTER_CLOSE_MS);
+    }
   };
 
   useEffect(() => {
@@ -246,7 +241,7 @@ export function LeapHost() {
         />
       )}
       {view.enabled && (
-        <LeapLandedSheet view={view} from={from} open={landedOpen} onChoice={onLandedChoice} />
+        <LeapLandedSheet view={view} open={landedOpen} onChoice={onLandedChoice} />
       )}
       {view.enabled && (
         <LeapProgressSheet view={view} from={from} open={progressOpen} onClose={() => {

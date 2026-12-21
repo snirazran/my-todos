@@ -47,7 +47,7 @@ export async function sendTimerPushToUser({
         data: {
           type: notification.type,
           phase,
-          path: '/timer',
+          path: '/',
         },
         android: {
           priority: 'high' as const,

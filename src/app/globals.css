@@ -44,23 +44,24 @@
     /* Deep, low-glare frog-green neutrals with clearly stepped surfaces. */
     --background: 150 22% 7%;
     --foreground: 140 18% 93%;
-    --card: 150 18% 10%;
+    --card: 150 17% 12%;
     --card-foreground: 140 18% 93%;
-    --popover: 150 16% 12%;
+    --popover: 150 16% 14%;
     --popover-foreground: 140 18% 93%;
-    --primary: 114 36% 58%;
+    --primary: 111 47% 66%;
     --primary-foreground: 150 32% 8%;
-    --secondary: 150 14% 16%;
+    --secondary: 150 14% 19%;
     --secondary-foreground: 140 14% 91%;
-    --muted: 150 12% 15%;
-    --muted-foreground: 145 10% 68%;
-    --accent: 146 18% 19%;
+    --muted: 150 12% 18%;
+    --muted-foreground: 142 13% 76%;
+    --muted-text-min: 0.84;
+    --accent: 146 18% 21%;
     --accent-foreground: 140 16% 92%;
-    --destructive: 0 68% 48%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 145 13% 30%;
-    --input: 145 13% 36%;
-    --ring: 114 36% 58%;
+    --destructive: 0 92% 77%;
+    --destructive-foreground: 355 62% 13%;
+    --border: 145 12% 35%;
+    --input: 145 12% 55%;
+    --ring: 102 74% 76%;
     --chart-1: 206 80% 62%;
     --chart-2: 150 65% 52%;
     --chart-3: 38 90% 60%;
@@ -72,8 +73,23 @@
     --repeat-icon-grey: #a3ada6;
     --repeat-icon-green: #3ed66b;
     --board-list: 150 24% 4.5%;
-    --card-raised: 150 13% 13.5%;
+    --card-raised: 150 15% 15%;
     color-scheme: dark;
+  }
+
+  @media (prefers-contrast: more) {
+    .dark {
+      --foreground: 140 20% 98%;
+      --card-foreground: var(--foreground);
+      --popover-foreground: var(--foreground);
+      --muted-foreground: 140 16% 87%;
+      --muted-text-min: 1;
+      --primary: 108 65% 75%;
+      --destructive: 0 100% 84%;
+      --input: 145 15% 71%;
+      --border: 145 12% 55%;
+      --ring: 96 95% 86%;
+    }
   }
 }
 
@@ -86,6 +102,58 @@ body:has([data-public-home]) [data-app-bottom-nav] {
 
 body:has([data-public-home]) #main-scroll {
   padding-bottom: 0;
+}
+
+/* Keep the nav painted behind the sliding toolbar. Hide it from focus once
+   covered, and reveal it under the toolbar as soon as the exit starts. */
+body:has([data-bulk-bar]) [data-app-bottom-nav] {
+  pointer-events: none;
+}
+
+body:has([data-bulk-bar="open"]) [data-app-bottom-nav] {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:has([data-bulk-bar="open"]) [data-app-bottom-nav] {
+    transition: visibility 0s 220ms;
+  }
+}
+
+body:has([data-bulk-bar="open"]) [data-home-add] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Reserve room for the taller toolbar even at the end of Today so closing
+   selection cannot clamp scrollTop and jerk the last cards upward. */
+@media (max-width: 767px) {
+  #main-scroll:has([data-home-add]) {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+#main-scroll:has([data-bulk-bar]) {
+  overflow-anchor: none;
+  scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+}
+
+body:has([data-bulk-bar]) [data-notification-stack] {
+  bottom: calc(5.5rem + var(--safe-bottom));
+}
+
+body:has([data-bulk-bar][data-has-selection]) [data-notification-stack] {
+  bottom: calc(9.75rem + var(--safe-bottom));
+}
+
+@media (min-width: 768px) {
+  #main-scroll:has([data-bulk-bar]) {
+    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+  }
+  body:has([data-bulk-bar]) [data-notification-stack] {
+    margin-bottom: 1.5rem;
+  }
 }
 
 @layer base {
@@ -185,8 +253,11 @@ body:has([data-public-home]) #main-scroll {
     opacity: 1;
   }
 }
+:root {
+  --toast-shadow: 0 0 0 1.5px #c6dec0, 0 4px 0 #b5d4ac, 0 12px 28px -8px rgb(23 58 30 / 0.26);
+}
 html.dark {
-  --toast-surface: hsl(115 30% 29% / 0.94);
+  --toast-shadow: 0 0 0 1.5px #416744, 0 4px 0 #132e1b, 0 12px 28px -8px rgb(0 0 0 / 0.65);
 }
 @keyframes toast-countdown {
   from {
@@ -484,9 +555,6 @@ html.dark {
    the class and everything resumes mid-cycle. */
 .app-idle .animate-shimmer,
 .app-idle .animate-shine,
-.app-idle .gift-rays,
-.app-idle .gift-float,
-.app-idle .gift-badge-wiggle,
 .app-idle .plus-name-shimmer,
 .app-idle .claim-wobble,
 .app-idle .animate-promo-shine,
@@ -615,10 +683,6 @@ body {
   animation: bounce 1s infinite;
 }
 
-/* An attention nudge, not a shake: the motion happens in the last fifth of the
-   cycle and the icon rests for the other four. Amplitude decays each swing so
-   it settles instead of stopping dead, and the pivot sits near the feet so the
-   character rocks rather than spinning about its middle. */
 @keyframes wiggle {
   0%,
   78% {
@@ -655,106 +719,8 @@ body {
   }
 }
 
-@keyframes settings-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-.settings-stagger > * {
-  animation: settings-rise 320ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
-}
-
-.settings-stagger > :nth-child(1) {
-  animation-delay: 55ms;
-}
-.settings-stagger > :nth-child(2) {
-  animation-delay: 90ms;
-}
-.settings-stagger > :nth-child(3) {
-  animation-delay: 125ms;
-}
-.settings-stagger > :nth-child(4) {
-  animation-delay: 160ms;
-}
-.settings-stagger > :nth-child(5) {
-  animation-delay: 195ms;
-}
-.settings-stagger > :nth-child(6) {
-  animation-delay: 230ms;
-}
-.settings-stagger > :nth-child(7) {
-  animation-delay: 265ms;
-}
-.settings-stagger > :nth-child(8) {
-  animation-delay: 300ms;
-}
-.settings-stagger > :nth-child(9) {
-  animation-delay: 335ms;
-}
-.settings-stagger > :nth-child(10) {
-  animation-delay: 370ms;
-}
-.settings-stagger > :nth-child(11) {
-  animation-delay: 405ms;
-}
-.settings-stagger > :nth-child(12) {
-  animation-delay: 440ms;
-}
-
 .ease-spring {
   transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes gift-rays-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.gift-rays {
-  animation: gift-rays-spin 16s linear infinite;
-}
-
-@keyframes gift-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(-4deg);
-  }
-  50% {
-    transform: translate3d(0, -6px, 0) rotate(4deg);
-  }
-}
-
-.gift-float {
-  animation: gift-float 2.6s ease-in-out infinite;
-}
-
-@keyframes gift-badge-wiggle {
-  0%,
-  80%,
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
-  85% {
-    transform: rotate(-14deg) scale(1.12);
-  }
-  90% {
-    transform: rotate(10deg) scale(1.08);
-  }
-  95% {
-    transform: rotate(-5deg) scale(1.03);
-  }
-}
-
-.gift-badge-wiggle {
-  animation: gift-badge-wiggle 3.2s ease-out infinite;
-  transform-origin: 50% 80%;
 }
 
 @keyframes chip-pop {
@@ -811,11 +777,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-stagger > *,
-  .animate-promo-shine,
-  .gift-rays,
-  .gift-float,
-  .gift-badge-wiggle {
+  .animate-promo-shine {
     animation: none;
   }
 }
@@ -920,7 +882,12 @@ body.dragging {
   color: color-mix(in srgb, var(--tag-color) 65%, black);
 }
 .dark .tag-chip {
-  color: color-mix(in srgb, var(--tag-color) 65%, white);
+  color: color-mix(in srgb, var(--tag-color) 30%, white);
+}
+@media (prefers-contrast: more) {
+  .dark .tag-chip {
+    color: hsl(var(--foreground));
+  }
 }
 
 /* ── App-like feel on touch devices (iPhone web / Capacitor): disable text &
@@ -956,7 +923,7 @@ body.dragging {
 }
 .rich-notes:empty::before {
   content: attr(data-placeholder);
-  color: hsl(var(--muted-foreground) / 0.6);
+  color: hsl(var(--muted-foreground) / max(0.6, var(--muted-text-min, 0)));
   pointer-events: none;
 }
 .rich-notes ul {
@@ -1641,28 +1608,39 @@ body.dragging {
 }
 
 .dark .pond-panel {
-  --pond-surface-top: #234329;
-  --pond-surface-bottom: #17301e;
-  --pond-line: rgba(142, 208, 127, 0.2);
+  --pond-surface-top: #203d29;
+  --pond-surface-bottom: #132b1c;
+  --pond-line: rgba(158, 211, 147, 0.35);
   --pond-well: rgba(0, 0, 0, 0.26);
   --pond-shadow: rgba(0, 0, 0, 0.55);
-  --pond-chip: rgba(255, 255, 255, 0.06);
-  --pond-chip-line: rgba(255, 255, 255, 0.09);
-  --pond-chip-hover: rgba(255, 255, 255, 0.12);
-  --pond-ink: #e8f1e8;
-  --pond-ink-muted: rgba(232, 241, 232, 0.6);
-  --pond-ink-faint: rgba(232, 241, 232, 0.4);
-  --pond-eyebrow: #8fc394;
-  --pond-track: rgba(255, 255, 255, 0.1);
-  --pond-accent: #6cbb5f;
-  --pond-accent-hover: #78c66b;
+  --pond-chip: #2a4630;
+  --pond-chip-line: #8ba98d;
+  --pond-chip-hover: #314c39;
+  --pond-ink: #f0f8ed;
+  --pond-ink-muted: #cedfce;
+  --pond-ink-faint: #bdcfbd;
+  --pond-eyebrow: #b5ef9d;
+  --pond-track: rgba(220, 244, 217, 0.2);
+  --pond-accent: hsl(var(--primary));
+  --pond-accent-hover: #9bdf89;
   --pond-accent-ink: #0d1f0b;
   --pond-accent-shadow: #3f7736;
   --pond-accent-2: #3f7d3a;
   --pond-accent-2-hover: #488a42;
   --pond-accent-2-ink: #eaf5e9;
   --pond-accent-2-shadow: #27501f;
-  --pond-glow: rgba(108, 187, 95, 0.16);
+  --pond-glow: rgba(108, 187, 95, 0.14);
+}
+
+@media (prefers-contrast: more) {
+  .dark .pond-panel {
+    --pond-ink: #fff;
+    --pond-ink-muted: #eef8ee;
+    --pond-ink-faint: #e1f0e1;
+    --pond-eyebrow: #d5ffc6;
+    --pond-chip-line: var(--pond-ink-faint);
+    --pond-line: var(--pond-ink-faint);
+  }
 }
 
 .plus-paywall {
@@ -1689,7 +1667,7 @@ body.dragging {
   --card: 264 38% 21%;
   --muted: 264 38% 18%;
   --border: 264 30% 33%;
-  --input: 264 30% 33%;
+  --input: 264 30% 67%;
   --plus-band: 264 46% 19%;
 }
 
@@ -3797,6 +3775,17 @@ body.dragging {
   animation: leap-pond-bob 4.8s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .leap-lily-glint {
+    animation: lily-glint 5.6s ease-in-out infinite;
+  }
+}
+
+@keyframes lily-glint {
+  0%, 56%, 100% { opacity: .25; }
+  70%, 78% { opacity: 1; }
+}
+
 .leap-pad-ripple {
   animation: leap-pad-ripple 3.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite both;
 }
@@ -4112,6 +4101,14 @@ body.dragging {
 
 [data-room-dark] [data-room-frog] {
   filter: brightness(0.62) saturate(0.8) hue-rotate(8deg);
+}
+
+.quest-track-slot {
+  @apply bg-[#e5efdf] shadow-[inset_0_2px_0_rgba(37,84,30,0.08)] dark:bg-[#2c4234];
+}
+
+.quest-track-fill {
+  @apply bg-[#72bf50] shadow-[inset_0_-3px_0_#509738] dark:bg-[#83ce62] dark:shadow-[inset_0_-3px_0_#569c41];
 }
 
 .quest-bar-gloss {

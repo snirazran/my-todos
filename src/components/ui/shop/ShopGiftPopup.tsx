@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { X } from 'lucide-react';
-import Fly from '@/components/ui/fly';
+import { motion, useReducedMotion } from 'framer-motion';
+import { LoaderCircle, Sparkle, X } from 'lucide-react';
+import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { patchInventoryShopGiftClaimed } from '@/hooks/useInventory';
 import { hapticCelebrate, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
@@ -20,11 +20,11 @@ type Notice = { title: string; body: string };
 const REFUSALS: Record<string, Notice> = {
   claimed: {
     title: 'Already collected',
-    body: "You've opened today's gift. A new one arrives with tomorrow's shop.",
+    body: "You’ve claimed today’s catch. Come back tomorrow for more.",
   },
   breaker: {
     title: 'Daily fly limit reached',
-    body: "You've earned today's max flies. A new gift arrives with tomorrow's shop.",
+    body: "You’ve collected all your flies for today. Try again tomorrow.",
   },
 };
 
@@ -40,10 +40,11 @@ export function ShopGiftPopup({
   claimRequest?: number;
 }) {
   const [phase, setPhase] = useState<Phase>('hidden');
+  const open = phase !== 'hidden';
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [fromTile, setFromTile] = useState(false);
-  const medallionRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
+  const bucketRef = useRef<HTMLDivElement | null>(null);
   const claimedRef = useRef(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -55,17 +56,20 @@ export function ShopGiftPopup({
   );
 
   useEffect(() => {
-    if (phase === 'hidden') return;
+    if (!open) return;
     const previousFocus = document.activeElement as HTMLElement | null;
-    const focusTimer = window.setTimeout(() => (closeButtonRef.current ?? dialogRef.current)?.focus(), 0);
+    const focusTimer = window.setTimeout(() => dialogRef.current?.focus({ preventScroll: true }), 0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeButtonRef.current?.click();
       if (event.key !== 'Tab') return;
       const controls = dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
-      if (!controls?.length) return;
+      if (!controls?.length) {
+        event.preventDefault();
+        return;
+      }
       const first = controls[0];
       const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -77,9 +81,9 @@ export function ShopGiftPopup({
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', onKeyDown);
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
-  }, [phase === 'hidden']);
+  }, [open]);
 
   const eligible =
     active && !!gift?.available && dismissedDayKey !== gift.dayKey;
@@ -103,15 +107,15 @@ export function ShopGiftPopup({
       patchInventoryShopGiftClaimed();
     }
     setNotice(null);
+    setError(null);
     setPhase('hidden');
   };
 
-  const collect = async (tile = false) => {
+  const collect = async () => {
     if (phase !== 'offer' && phase !== 'hidden') return;
     hapticTick();
     setError(null);
     setNotice(null);
-    setFromTile(tile && phase === 'hidden');
     setPhase('claiming');
     try {
       const res = await fetch('/api/skins/shop-gift', {
@@ -146,7 +150,7 @@ export function ShopGiftPopup({
       presentFlyReward({
         amount: data.amount,
         balanceAfter: data.balance,
-        source: medallionRef.current?.getBoundingClientRect(),
+        source: bucketRef.current?.getBoundingClientRect(),
       });
       close();
     } catch {
@@ -156,126 +160,110 @@ export function ShopGiftPopup({
   };
 
   useEffect(() => {
-    if (claimRequest > 0) void collect(true);
+    if (claimRequest > 0) void collect();
   }, [claimRequest]);
 
   const offerAmount = gift?.amount ?? 0;
   const firstGift = !!gift?.first;
-  const opening = phase === 'claiming' && fromTile;
+  const claiming = phase === 'claiming';
 
-  return phase !== 'hidden' ? (
+  return (
     <BaseSheet
-      open
-      onOpenChange={(open) => { if (!open && phase === 'offer') close(); }}
+      open={open}
+      onOpenChange={(open) => { if (!open && !claiming) close(); }}
       showClose={false}
-      className="max-h-[90dvh] bg-gradient-to-b from-emerald-100 to-card dark:from-emerald-950 dark:to-card sm:max-w-[400px]"
-      backdropClassName="bg-slate-950/45"
+      hideHandle
+      className="max-h-[92dvh] border-0 bg-[#fffbef] dark:bg-card sm:max-w-[420px]"
+      backdropClassName="bg-black/55"
     >
-      {({ bindScroll }) => (
-        <div ref={(el) => { dialogRef.current = el; bindScroll(el); }} role="dialog" aria-modal="true" aria-label="Daily shop gift" tabIndex={-1} className="overflow-y-auto">
+      {({ bindScroll, dragControls, isDesktop }) => (
+        <div
+          ref={(el) => { dialogRef.current = el; bindScroll(el); }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="daily-catch-title"
+          tabIndex={-1}
+          className="min-h-0 overflow-y-auto overscroll-contain text-center outline-none"
+        >
           <div
-            className={cn(
-              'relative overflow-hidden px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 sm:pt-8',
-            )}
+            aria-hidden
+            onPointerDown={!isDesktop && !claiming ? (event) => dragControls.start(event) : undefined}
+            className="relative flex h-[clamp(146px,27dvh,220px)] touch-none select-none items-end justify-center overflow-hidden bg-[#e6b071] bg-[url('/shop/shop-interior.webp?v=3')] bg-cover bg-[center_64%]"
           >
-            {phase === 'offer' && (
-              <button
-                type="button"
-                ref={closeButtonRef}
-                aria-label="Not now"
-                onClick={close}
-                className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            {!isDesktop && <span className="absolute top-3 h-1.5 w-11 rounded-full bg-white/70 shadow-sm" />}
+            <div ref={bucketRef} className="relative mb-3 h-[90%] aspect-square">
+              <span className="absolute bottom-[3%] left-[14%] h-[10%] w-[72%] rounded-[50%] bg-[#582909]/40 blur-[4px]" />
+              <motion.div
+                className="relative h-full"
+                initial={reduceMotion ? false : { y: -12, scale: 0.87, rotate: -6 }}
+                animate={{ y: 0, scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 310, damping: 19, delay: 0.12 }}
               >
-                <X className="h-4 w-4" strokeWidth={2.5} />
-              </button>
-            )}
-
-            <div className="relative flex flex-col items-center text-center">
-              <div ref={medallionRef} className="relative grid h-28 w-28 place-items-center">
-                <span
-                  aria-hidden
-                  className="gift-rays absolute -inset-6 rounded-full opacity-70"
-                  style={{
-                    backgroundImage: `repeating-conic-gradient(from 0deg, rgba(134,239,172,0.55) 0deg 12deg, transparent 12deg 30deg)`,
-                    maskImage: 'radial-gradient(circle, black 30%, transparent 70%)',
-                    WebkitMaskImage: 'radial-gradient(circle, black 30%, transparent 70%)',
-                  }}
-                />
-                <span className="relative grid h-24 w-24 place-items-center rounded-full bg-gradient-to-b from-[#f4fbe9] to-[#dff3cf] shadow-[inset_0_-4px_0_rgba(0,0,0,0.08),0_6px_16px_rgba(0,0,0,0.12)] ring-4 ring-[#b9e29b] dark:from-emerald-950 dark:to-emerald-900 dark:ring-emerald-700">
-                  <span className="gift-float"><Fly size={60} alwaysPlay /></span>
-                </span>
-              </div>
-
-              <div className="w-full">
-                <div className="flow-root pb-2">
-                  <AnimatePresence mode="wait" initial={false}>
-                    {opening ? (
-                      <motion.div
-                        key="opening"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="mt-4 flex flex-col items-center"
-                      >
-                        <p className="text-[26px] font-black leading-tight tracking-tight text-foreground">
-                          Opening…
-                        </p>
-                      </motion.div>
-                    ) : (
-                      <motion.div
-                        key="offer"
-                        exit={{ opacity: 0, y: -10 }}
-                        className="mt-4 flex w-full flex-col items-center"
-                      >
-                        <p className="text-[28px] font-black leading-tight tracking-tight text-foreground">
-                          {notice
-                            ? notice.title
-                            : offerAmount > 0
-                              ? `${offerAmount} free flies`
-                              : 'Free flies'}
-                        </p>
-                        <p
-                          className={cn(
-                            'mt-2 max-w-[28ch] text-sm font-semibold leading-relaxed',
-                            error ? 'text-rose-500' : 'text-muted-foreground',
-                          )}
-                        >
-                          {notice?.body ??
-                            error ??
-                            (firstGift
-                              ? 'A first-visit bonus. Come back daily for more.'
-                              : 'Waiting for you today.')}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={notice ? close : () => void collect()}
-                          disabled={phase === 'claiming'}
-                          className={cn(
-                            'mt-6 h-14 w-full rounded-2xl text-lg font-black tracking-tight text-white transition-[transform,box-shadow] duration-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary',
-                            'bg-[#447d3f] shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40',
-                            '[@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-[0_5px_0_0_#2c511a] active:translate-y-1 active:shadow-none',
-                            'disabled:opacity-70',
-                          )}
-                        >
-                          {notice
-                            ? 'Got it'
-                            : phase === 'claiming'
-                              ? 'Opening…'
-                              : offerAmount > 0
-                                ? `Claim ${offerAmount} flies`
-                                : 'Claim'}
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </div>
+                <CatchBucket />
+              </motion.div>
+              <Sparkle className="absolute left-0 top-[32%] size-6 fill-amber-300 text-white" />
+              <Sparkle className="absolute right-[4%] top-[13%] size-4 fill-amber-300 text-white" />
             </div>
+          </div>
+          <button
+            type="button"
+            ref={closeButtonRef}
+            aria-label="Not now"
+            disabled={claiming}
+            onClick={close}
+            className="absolute right-2 top-2 grid size-11 place-items-center rounded-full active:scale-95 disabled:invisible"
+          >
+            <span className="grid size-8 place-items-center rounded-full bg-[#382414]/70 text-white hover:bg-[#382414]">
+              <X size={18} strokeWidth={2.75} />
+            </span>
+          </button>
+          <div className="relative -mt-3 rounded-t-[24px] bg-[#fffbef] px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 dark:bg-card">
+            <h2 id="daily-catch-title" className="text-balance text-[28px] font-black leading-tight tracking-tight text-[#263e22] dark:text-foreground">
+              {notice?.title ?? (firstGift ? 'Welcome to the shop!' : 'Today’s catch')}
+            </h2>
+            <p
+              role={error ? 'alert' : 'status'}
+              className={cn(
+                'mx-auto mt-1.5 max-w-[34ch] text-balance text-sm font-medium leading-snug',
+                error ? 'text-rose-700 dark:text-rose-300' : 'text-[#675e48] dark:text-muted-foreground',
+              )}
+            >
+              {notice?.body ?? error ?? (firstGift
+                ? 'Your first bucket is on the house.'
+                : 'Sir Croaksalot saved these for you.')}
+            </p>
+            <button
+              type="button"
+              onClick={notice ? close : () => void collect()}
+              disabled={claiming}
+              className={cn(PRIMARY_BUTTON, 'mt-5 h-[52px] text-[17px]')}
+            >
+              {notice ? 'Got it' : claiming ? (
+                <><LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />Collecting…</>
+              ) : error ? 'Try again' : `Claim ${flyLabel(offerAmount)}`}
+            </button>
           </div>
         </div>
       )}
     </BaseSheet>
-  ) : null;
+  );
+}
+
+function flyLabel(amount: number) {
+  if (!amount) return 'free flies';
+  return `${amount} free ${amount === 1 ? 'fly' : 'flies'}`;
+}
+
+function CatchBucket() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/shop/fly-pack-3.webp"
+      alt=""
+      draggable={false}
+      className="pointer-events-none size-full object-contain"
+    />
+  );
 }
 
 export function ShopGiftTile({
@@ -285,27 +273,26 @@ export function ShopGiftTile({
   gift: ShopGiftStatus;
   onClaim: () => void;
 }) {
-  const amount = gift.amount ?? 0;
   return (
     <button
       type="button"
       onClick={onClaim}
-      className="flex w-full items-center gap-3 rounded-[20px] border-2 border-[#b9e29b] bg-card p-2.5 pr-3 text-left transition-transform active:scale-[0.98] dark:border-emerald-700"
+      className="group flex min-h-[84px] w-full items-center gap-3 overflow-hidden rounded-[20px] bg-[#fff4d7] pr-3.5 text-left text-[#392e16] shadow-[inset_0_-3px_0_#efdbab] motion-safe:transition-transform active:scale-[0.985] dark:bg-[#332e1e] dark:text-amber-50 dark:shadow-[inset_0_-3px_0_#554525] narrow:gap-2 narrow:pr-2.5"
     >
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#f4fbe9] to-[#dff3cf] dark:from-emerald-950 dark:to-emerald-900">
-        <span className="gift-float">
-          <Fly size={38} paused interactive={false} />
+      <span aria-hidden className="relative flex w-[94px] shrink-0 items-center justify-center self-stretch overflow-hidden rounded-r-[50%] bg-[url('/shop/shop-interior.webp?v=3')] bg-cover bg-center narrow:w-[76px]">
+        <span className="block size-20 drop-shadow-md motion-safe:transition-transform motion-safe:group-hover:-rotate-6 narrow:size-[70px]">
+          <CatchBucket />
         </span>
       </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-[12px] font-black text-[#447d3f] dark:text-emerald-400">
-          {gift.first ? 'Welcome gift' : 'Daily shop gift'}
+      <span className="min-w-0 flex-1 pb-0.5 leading-tight">
+        <span className="block text-[13px] font-semibold text-[#806127] dark:text-amber-200">
+          {gift.first ? 'Welcome bonus' : 'Today’s catch'}
         </span>
-        <span className="mt-0.5 block truncate text-[15px] font-black text-foreground">
-          {amount > 0 ? `${amount} free flies` : 'Free flies'}
+        <span className="mt-1 block text-[18px] font-black tracking-tight narrow:text-base">
+          {flyLabel(gift.amount ?? 0)}
         </span>
       </span>
-      <span className="grid h-10 shrink-0 place-items-center rounded-xl bg-[#447d3f] px-4 text-[13px] font-black text-white shadow-[0_3px_0_0_#2c511a]">
+      <span className={cn(PRIMARY_BUTTON, 'mb-1 h-11 w-auto shrink-0 rounded-[14px] px-5 text-sm narrow:px-3')}>
         Claim
       </span>
     </button>

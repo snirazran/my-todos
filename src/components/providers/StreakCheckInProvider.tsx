@@ -12,7 +12,7 @@ import {
   localDayKey,
   openStreakSheet,
   subscribeStreakSheet,
-  takePrewarmedCheckIn,
+  takeOnboardingCheckIn,
   type StreakSheetRequest,
 } from '@/hooks/useLoginStreak';
 import { StreakSheet } from '@/components/ui/streak/StreakSheet';
@@ -20,6 +20,8 @@ import { StreakRescueSheet, type RescueOutcome } from '@/components/ui/streak/St
 import { useWidgetPinStore } from '@/lib/widget/pinStore';
 import { ShieldSheet } from '@/components/ui/streak/ShieldSheet';
 import {
+  openShieldSheet,
+  revalidateShields,
   subscribeShieldSheet,
   type ShieldSheetContext,
 } from '@/hooks/useShields';
@@ -68,11 +70,12 @@ const queueStreakSheet = (show: () => void, dropAfterMs?: number, initialDelayMs
 
 const WIDGET_AFTER_RESCUE_MS = 450;
 
-function revealStreakDay(result: CheckInResult) {
+function revealStreakDay(result: CheckInResult, alreadyShown = false) {
   const count = result.view?.count ?? 0;
   emitCampaignTrigger('streak_milestone', {
     streak: count,
   });
+  if (alreadyShown) return false;
   // Ordinary check-ins light the streak chip. Always surface an earned
   // promise reward or a new card, even outside the weekly milestones.
   if (!result.goalEvent && count > 1 && count % 7 !== 0 && count % 30 !== 0) return false;
@@ -109,12 +112,8 @@ export function StreakCheckInProvider() {
       holdAutoPopups(LOGIN_STREAK_HOLD);
       let queued = false;
       try {
-        // The prewarmed check-in is fired from onboarding the moment the account
-        // is created, so it can lose a race with the session cookie and resolve
-        // null. Consuming that null without retrying left a brand-new account
-        // never checked in.
-        const prewarmed = await takePrewarmedCheckIn();
-        const result = prewarmed ?? (await checkInStreak());
+        const onboarding = takeOnboardingCheckIn(userId, today);
+        const result = (await onboarding?.result) ?? (await checkInStreak());
         if (!result) return;
         lastChecked = {
           dayKey: today,
@@ -123,21 +122,7 @@ export function StreakCheckInProvider() {
         };
         recordAppUsageDay();
         if (!result.active) return;
-        if (
-          !result.extended &&
-          result.shieldConsumedDays.length > 0 &&
-          result.view
-        ) {
-          showNotification(
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="lilyPad" className="h-5 w-5 shrink-0" />
-              <span>
-                A Lily Pad covered yesterday. Your{' '}
-                <b>{result.view.count}-day</b> streak is safe.
-              </span>
-            </span>,
-          );
-        }
+        if (result.shieldConsumedDays.length || result.goalEvent) void revalidateShields();
         if (result.brokeFrom > 1 || result.rescue) {
           markNegativeMoment('streak_broken');
         }
@@ -151,8 +136,19 @@ export function StreakCheckInProvider() {
           queueStreakSheet(() => openStreakSheet({ rescue: offer }));
           queued = true;
         } else if (result.extended) {
-          queued = revealStreakDay(result);
-        } else if (result.brokeFrom > 1) {
+          queued = revealStreakDay(result, onboarding?.presented);
+        }
+        if (!queued && result.shieldConsumedDays.length && result.view) {
+          const empty = result.view.shields === 0;
+          showNotification(
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="lilyPad" className="size-6 shrink-0" />
+              <span>{empty ? 'Your last Lily Pad' : 'A Lily Pad'} saved your <b>{result.view.count}-day streak.</b></span>
+            </span>,
+            empty ? () => openShieldSheet(null, 'refill') : undefined,
+            { actionLabel: 'Restock', durationMs: 8000 },
+          );
+        } else if (!queued && !result.extended && result.brokeFrom > 1) {
           showNotification(
             <span>Yesterday slipped by. Your next task starts a new card.</span>,
           );

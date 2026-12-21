@@ -239,9 +239,9 @@ export default function TaskMenu({ menu, onClose, onDelete, onDoLater, isDone, o
                   onDelete();
                   onClose();
               }}
-              className={`${itemBase} text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20`}
+              className={`${itemBase} text-red-600 dark:text-destructive hover:bg-red-50 dark:hover:bg-red-900/20`}
             >
-              <Trash2 className={`${iconCls} text-red-500 group-hover:text-red-600 transition-colors`} />
+              <Trash2 className={`${iconCls} text-destructive group-hover:text-red-600 dark:group-hover:text-destructive transition-colors`} />
               Delete Task
             </button>
           )}

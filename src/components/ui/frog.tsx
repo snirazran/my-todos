@@ -185,7 +185,8 @@ type MouthMachine = {
 interface FrogProps {
   className?: string;
   mouthOpen?: boolean;
-  mouthOffset?: { x?: number; y?: number };
+  /** 'auto' projects the open mouth from the Rive artboard, including CSS scale. */
+  mouthOffset?: { x?: number; y?: number } | 'auto';
   width?: number | string;
   height?: number | string;
   visualOffsetY?: number;
@@ -201,6 +202,7 @@ interface FrogProps {
   pokeable?: boolean;
   /** Occasional small idle emotes while nobody is interacting with it */
   fidget?: boolean;
+  ambientBreathing?: boolean;
   /** The page's main frog: greets the user and plays frogReact() moments */
   stage?: boolean;
   /** Keep animating through the global idle pause — for focus-session frogs
@@ -234,6 +236,7 @@ const Frog = memo(
       greet = null,
       pokeable = true,
       fidget = false,
+      ambientBreathing = true,
       stage = false,
       ignoreIdlePause = false,
       onDressed,
@@ -466,7 +469,7 @@ const Frog = memo(
     /* ---- ambient breathing: a short one-shot every few seconds; between
        breaths the state machine settles and the runtime sleeps ---- */
     useEffect(() => {
-      if (paused) return;
+      if (paused || !ambientBreathing || mouthOpen) return;
       let t = 0;
       const schedule = () => {
         t = window.setTimeout(() => {
@@ -478,7 +481,7 @@ const Frog = memo(
       };
       schedule();
       return () => window.clearTimeout(t);
-    }, [rive, paused, triggerBreathing]);
+    }, [rive, paused, ambientBreathing, mouthOpen, triggerBreathing]);
 
     // Legacy state machine inputs, kept so older .riv backups still work.
     const mouthTrigger = useStateMachineInput(
@@ -1053,6 +1056,15 @@ const Frog = memo(
         const drawLft = rect.left + (rect.width - drawW) / 2;
         const drawTop = rect.top + (rect.height - drawH) / 2;
 
+        if (mouthOffset === 'auto') {
+          // The open mouth sits at (64.5, 80) in the 128 × 144 artboard.
+          // Its canvas translation is in local pixels, before any parent transforms.
+          const visualScale = rect.height / (typeof height === 'number' ? height : el.offsetHeight || 1);
+          return {
+            x: drawLft + 64.5 * scale,
+            y: drawTop + 80 * scale + resolvedVisualOffsetY * visualScale,
+          };
+        }
         const cx = drawLft + MOUTH_TARGET_X * scale;
         const cy = drawTop + MOUTH_TARGET_Y * scale + resolvedVisualOffsetY;
         const ox = mouthOffset?.x ?? 0;

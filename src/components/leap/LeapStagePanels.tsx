@@ -4,52 +4,20 @@ import type { ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
-import { habitsWord, leagueArt } from './leapCopy';
+import { tasksWord, leagueArt } from './leapCopy';
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
-function StageBar({
-  ratio,
-  tick,
-  tickLabel,
-}: {
-  ratio: number;
-  tick?: number | null;
-  tickLabel?: string | null;
-}) {
+function StageBar({ ratio }: { ratio: number }) {
   const reduceMotion = useReducedMotion();
-  const tickAt = tick == null ? null : clamp01(tick) * 100;
   return (
-    <div className="mt-2.5">
-      <div className="relative">
-        <div className="h-3.5 overflow-hidden rounded-full bg-[color:var(--leap-track)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.10)]">
-          <motion.div
-            initial={reduceMotion ? false : { scaleX: 0 }}
-            animate={{ scaleX: clamp01(ratio) }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.5 }}
-            className="relative h-full origin-left overflow-hidden rounded-full bg-gradient-to-b from-amber-300 to-amber-400"
-          >
-            <span className="absolute inset-x-[3px] top-px h-[35%] rounded-full bg-white/50" />
-          </motion.div>
-        </div>
-        {tickAt !== null && (
-          <span
-            aria-hidden="true"
-            className="absolute -bottom-1 -top-1 w-[4px] -translate-x-1/2 rounded-full bg-[color:var(--leap-tick)] ring-2 ring-[color:var(--leap-card)]"
-            style={{ left: `${tickAt}%` }}
-          />
-        )}
-      </div>
-      {tickAt !== null && tickLabel && (
-        <div className="relative mt-1.5 h-4">
-          <span
-            className="absolute -translate-x-1/2 whitespace-nowrap text-[12px] font-black text-[color:var(--leap-ink-muted)]"
-            style={{ left: `${Math.min(84, Math.max(16, tickAt))}%` }}
-          >
-            {tickLabel}
-          </span>
-        </div>
-      )}
+    <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-[color:var(--leap-track)]">
+      <motion.div
+        initial={reduceMotion ? false : { scaleX: 0 }}
+        animate={{ scaleX: clamp01(ratio) }}
+        transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
+        className="h-full origin-left rounded-full bg-[#ffcf4c] shadow-[inset_0_-3px_0_#df9329]"
+      />
     </div>
   );
 }
@@ -100,7 +68,7 @@ export function LeapWeekGoal({
       <PanelEyebrow>This week</PanelEyebrow>
       <div className="mt-1.5 flex items-center justify-between gap-3">
         <span className="text-[16px] font-black tabular-nums">
-          {target > 0 ? `${Math.min(done, target)} of ${target} habits` : habitsWord(done)}
+          {target > 0 && done <= target ? `${done} of ${target} tasks` : tasksWord(done)}
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-black text-[color:var(--leap-ink-muted)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -116,7 +84,6 @@ export function LeapWeekGoal({
 
 export function LeapWeekReceipt({
   hops,
-  scheduled,
   lineAt,
   lineLabel,
   flies,
@@ -125,7 +92,6 @@ export function LeapWeekReceipt({
   paused,
 }: {
   hops: number;
-  scheduled: number;
   lineAt: number;
   lineLabel: string;
   flies: number;
@@ -139,16 +105,15 @@ export function LeapWeekReceipt({
       <PanelEyebrow>Last week</PanelEyebrow>
       <div className="mt-1.5">
         <ReceiptRow
-          label="Habits finished"
-          value={scheduled > 0 ? `${hops} of ${scheduled}` : hops}
+          label="Tasks finished"
+          value={hops}
         />
       </div>
-      {scheduled > 0 && (
-        <StageBar
-          ratio={hops / scheduled}
-          tick={lineAt > 0 && lineAt < scheduled ? lineAt / scheduled : null}
-          tickLabel={lineAt > 0 ? lineLabel : null}
-        />
+      {lineAt > 0 && (
+        <>
+          <StageBar ratio={hops / lineAt} />
+          <p className="mt-1.5 text-right text-xs font-semibold text-[color:var(--leap-ink-muted)]">{lineLabel}</p>
+        </>
       )}
       {rewards && (
         <div className="mt-3 space-y-1.5 border-t border-[color:var(--leap-divider)] pt-3">

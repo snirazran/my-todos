@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseMessaging } from '@capacitor-firebase/messaging';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { useFrogodoroStore } from '@/lib/frogodoroStore';
+import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { setLiveActivityControlToken, setTimerControlConfig } from '@/lib/liveTimer';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
-import { setPushGreeting } from '@/lib/notifications/pushGreeting';
+import { refreshAdventure } from '@/hooks/useAdventure';
+import { revalidateStreak } from '@/hooks/useLoginStreak';
+import { onArrival, usePushGreeting } from '@/lib/notifications/pushGreeting';
 import {
   notifyTaskSync,
   type TaskSyncDetail,
@@ -54,33 +59,92 @@ function taskSyncDetailFromData(
   };
 }
 
-/**
- * Hook that handles push notification setup for native platforms (Android/iOS).
- * - Registers the FCM token with the server once permission is granted
- * - Tracks user activity for smart notification timing
- *
- * Uses @capacitor-firebase/messaging so both iOS and Android return a real FCM
- * registration token (the bare @capacitor/push-notifications plugin returns a
- * raw APNs token on iOS, which Firebase cannot send to).
- *
- * On web, this hook is a no-op (push notifications use a different mechanism).
- */
+type Payload = Record<string, unknown>;
+const timerKinds = new Set(['timer_complete', 'break_started', 'break_complete']);
+
 export function usePushNotifications(userId: string | null | undefined) {
   const router = useRouter();
-  const registeredRef = useRef(false);
+  const [pending, setPending] = useState<Payload | null>(null);
 
   useEffect(() => {
-    // Only run on native platforms (Android / iOS)
-    if (!Capacitor.isNativePlatform()) return;
-    if (!userId) return;
-    if (registeredRef.current) return;
+    if (Capacitor.isNativePlatform()) {
+      const action = FirebaseMessaging.addListener('notificationActionPerformed', event => {
+        const data = event.notification.data as Payload | undefined;
+        if (data) setPending(data);
+      });
+      const local = LocalNotifications.addListener('localNotificationActionPerformed', event => {
+        const data = event.notification.extra;
+        if (timerKinds.has(data?.type)) setPending(data);
+      });
+      return () => {
+        void action.then(handle => handle.remove());
+        void local.then(handle => handle.remove());
+      };
+    }
+    const readHash = () => {
+      if (!location.hash.startsWith('#notification=')) return;
+      const params = new URLSearchParams(location.hash.slice(1));
+      setPending({ visit: params.get('notification'), path: location.pathname + location.search,
+        type: params.get('kind') });
+      history.replaceState(history.state, '', location.pathname + location.search);
+    };
+    readHash();
+    window.addEventListener('hashchange', readHash);
+    return () => window.removeEventListener('hashchange', readHash);
+  }, []);
 
-    registeredRef.current = true;
+  useEffect(() => {
+    if (!userId || !pending) return;
+    let stopped = false;
+    const open = async () => {
+      let path = stringDataValue(pending, 'path') ?? '/';
+      const visit = stringDataValue(pending, 'visit');
+      if (visit) {
+        const response = await fetch('/api/notifications/open', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visit, platform: Capacitor.getPlatform() }),
+        }).catch(() => null);
+        const data = await response?.json().catch(() => null);
+        if (stopped) return;
+        if (typeof data?.path === 'string') path = data.path;
+        if (path === '/') {
+          const type = data?.type ?? 'updated';
+          if (type === 'adventure_back' || type === 'train_ready') refreshAdventure();
+          if (type === 'streak_saver') revalidateStreak();
+          onArrival({ ...data, visit, type, at: Date.now() });
+        }
+      } else {
+        const kind = stringDataValue(pending, 'type');
+        if (path === '/timer' || (kind && timerKinds.has(kind))) {
+          path = '/';
+          const timer = useFrogodoroStore.getState();
+          const ui = useFrogodoroUiStore.getState();
+          if (timer.timerActive && !timer.awaitingDone && !ui.openSheets && !ui.wrapUpOpen) ui.openFocusLauncher();
+          setPending(null);
+          router.push(path);
+          return;
+        }
+        if (kind && /^[a-z_]{1,40}$/.test(kind)) trackAnalyticsEvent('notification_opened', {
+          notification_type: kind,
+          variant: stringDataValue(pending, 'variant'),
+          slot: stringDataValue(pending, 'slot'),
+        });
+      }
+      if (path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')) router.push(path);
+      setPending(null);
+    };
+    void open();
+    return () => { stopped = true; };
+  }, [userId, pending, router]);
 
+  useEffect(() => {
+    usePushGreeting.setState({ greeting: null, arrival: null, detail: null });
+    if (!userId || !Capacitor.isNativePlatform()) return;
+    let stopped = false;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
     async function registerToken(token: string) {
-      if (!token) return;
+      if (stopped || !token) return;
       // Stash it for the Live Activity Done/Pause/Stop intent to authenticate with.
       void setLiveActivityControlToken(token);
       void setTimerControlConfig(token);
@@ -100,84 +164,22 @@ export function usePushNotifications(userId: string | null | undefined) {
       }
     }
 
-    async function setup() {
-      try {
-        const permStatus = await FirebaseMessaging.checkPermissions();
-
-        if (permStatus.receive !== 'granted') {
-          console.log('Push notification permission not granted');
-          return;
-        }
-
-        // Keep the server in sync if Firebase rotates the token.
-        await FirebaseMessaging.addListener('tokenReceived', (event) => {
-          console.log('FCM token received:', event.token);
-          void registerToken(event.token);
-        });
-
-        // Fetch the current token (registers with APNs/FCM under the hood).
+    const tokenListener = FirebaseMessaging.addListener('tokenReceived', event => void registerToken(event.token));
+    const received = FirebaseMessaging.addListener('notificationReceived', event => {
+      const data = event.notification.data as Payload | undefined;
+      if (data?.type === 'task_sync') notifyTaskSync({
+        reason: 'remote-message', ...taskSyncDetailFromData(data),
+      });
+    });
+    void FirebaseMessaging.checkPermissions().then(async permission => {
+      if (!stopped && permission.receive === 'granted') {
         const { token } = await FirebaseMessaging.getToken();
         await registerToken(token);
-
-        // Handle notification tap (app opened from notification)
-        await FirebaseMessaging.addListener(
-          'notificationActionPerformed',
-          (event) => {
-            const data = event.notification.data as
-              | Record<string, unknown>
-              | undefined;
-            trackAnalyticsEvent('notification_opened', {
-              notification_type: typeof data?.type === 'string' ? data.type : 'unknown',
-              slot: typeof data?.slot === 'string' ? data.slot : undefined,
-              variant: typeof data?.variant === 'string' ? data.variant : undefined,
-              moment: typeof data?.mood === 'string' ? data.mood : undefined,
-            });
-            const path = data?.path;
-            if (typeof path !== 'string' || path === '/') {
-              setPushGreeting(event.notification.body, data?.mood);
-            }
-            if (typeof path === 'string' && path) {
-              router.push(path);
-            }
-          },
-        );
-
-        await FirebaseMessaging.addListener('notificationReceived', (event) => {
-          const data = event.notification.data as
-            | Record<string, unknown>
-            | undefined;
-          if (data?.type !== 'task_sync') return;
-          notifyTaskSync({
-            reason: 'remote-message',
-            ...taskSyncDetailFromData(data),
-          });
-        });
-      } catch (err) {
-        console.error('Push notification setup failed:', err);
       }
-    }
-
-    setup();
-
-    // Track activity for smart timing
-    async function trackActivity() {
-      try {
-        await fetch('/api/notifications/track-activity', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ timezone: tz }),
-        });
-      } catch {
-        // Silent fail — activity tracking is non-critical
-      }
-    }
-
-    trackActivity();
-
-    // Cleanup listeners on unmount
+    }).catch(() => console.error('Push notification setup failed'));
     return () => {
-      void FirebaseMessaging.removeAllListeners();
+      stopped = true;
+      for (const listener of [tokenListener, received]) void listener.then(handle => handle.remove());
     };
-  }, [userId, router]);
+  }, [userId]);
 }

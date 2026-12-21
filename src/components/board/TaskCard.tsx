@@ -469,7 +469,7 @@ export default function TaskCard({
           className={`grid h-[20px] w-[20px] shrink-0 place-items-center rounded-md border-2 transition-colors ${
             selected
               ? 'border-primary bg-primary text-primary-foreground'
-              : 'border-muted-foreground/35'
+              : 'border-muted-foreground/35 dark:border-input'
           }`}
         >
           {selected && <Check className="h-3 w-3" strokeWidth={4} />}
@@ -478,7 +478,7 @@ export default function TaskCard({
 
       <div
         className={`min-w-0 flex-1 transition-opacity duration-200 ${
-          isDone ? 'opacity-60' : ''
+          isDone ? 'opacity-60 dark:opacity-100' : ''
         }`}
       >
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">

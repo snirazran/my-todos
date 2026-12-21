@@ -304,10 +304,10 @@ export function QuestOnboardingPopup({
                               {linkedTags.map((tag) => (
                                 <span
                                   key={tag.id}
-                                  className="max-w-full truncate rounded-lg border px-1.5 py-0.5 text-[12px] font-black"
+                                  className="tag-chip max-w-full truncate rounded-lg border px-1.5 py-0.5 text-[12px] font-black"
                                   style={{
                                     backgroundColor: `${tag.color}20`,
-                                    color: tag.color,
+                                    ['--tag-color' as string]: tag.color,
                                     borderColor: `${tag.color}40`,
                                   }}
                                 >

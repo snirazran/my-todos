@@ -1,4 +1,25 @@
 /* global importScripts, firebase, clients */
+self.addEventListener('notificationclick', (event) => {
+  const raw = event.notification.data || {};
+  const data = raw.FCM_MSG?.data || raw;
+  if (!data.type && !data.path) return;
+  event.stopImmediatePropagation();
+  event.notification.close();
+  const target = new URL(data.path || '/', self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  if (target.pathname === '/timer') target.pathname = '/';
+  target.hash = new URLSearchParams({ notification: data.visit || '', kind: data.type || '' }).toString();
+  event.waitUntil((async () => {
+    const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find(client => 'focus' in client && new URL(client.url).origin === target.origin);
+    if (existing) {
+      const navigated = await existing.navigate(target.href).catch(() => null);
+      if (navigated) return navigated.focus();
+    }
+    return clients.openWindow(target.href);
+  })());
+});
+
 importScripts(
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
 );
@@ -47,7 +68,8 @@ if (firebaseConfig.apiKey) {
         });
       return;
     }
-    self.registration.showNotification(n.title || data.title || 'Frogress', {
+    if (payload.notification) return;
+    return self.registration.showNotification(n.title || data.title || 'Frogress', {
       body: n.body || data.body || '',
       icon: '/192x192.png',
       badge: '/192x192.png',
@@ -55,21 +77,3 @@ if (firebaseConfig.apiKey) {
     });
   });
 }
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const path = (event.notification.data && event.notification.data.path) || '/';
-  event.waitUntil(
-    clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((list) => {
-        for (const client of list) {
-          if ('focus' in client) {
-            client.navigate(path);
-            return client.focus();
-          }
-        }
-        return clients.openWindow(path);
-      }),
-  );
-});

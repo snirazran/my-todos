@@ -15,7 +15,6 @@ import {
   markOfferDismissed,
   markOfferPurchased,
   markOfferShown,
-  persistShieldState,
   readShieldState,
   shieldCapFor,
 } from '@/lib/shields/engine';
@@ -44,7 +43,7 @@ export async function GET(req: NextRequest) {
   const todayKey = getZonedToday(
     timezoneFrom(req.nextUrl.searchParams.get('timezone')),
   );
-  const isPremium = isPremiumUser(user as any);
+  const isPremium = isPremiumUser(user);
   const state = applyMonthlyGrant(
     readShieldState(user),
     config,
@@ -53,7 +52,7 @@ export async function GET(req: NextRequest) {
   );
   return NextResponse.json({
     shields: buildShieldView({ state, config, isPremium, todayKey }),
-    flyBalance: Math.max(0, Number((user as any)?.wardrobe?.flies) || 0),
+    flyBalance: Math.max(0, Number(user.wardrobe?.flies) || 0),
   });
 }
 
@@ -73,28 +72,48 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const todayKey = getZonedToday(timezoneFrom(body?.timezone));
-    const action = body?.action === 'dismiss' ? 'dismiss' : 'buy';
-    const quantity = body?.quantity === 2 ? 2 : 1;
+    const action = body?.action;
+    const quantity = body?.quantity;
+    if (action !== 'dismiss' && (action !== 'buy' || (quantity !== 1 && quantity !== 2))) {
+      return NextResponse.json({ error: 'Choose one or two Lily Pads.' }, { status: 400 });
+    }
 
     await connectMongo();
     const config = await loadShieldConfig();
-    const user = await UserModel.findById(userId);
+    // Lean keeps empty rescue maps intact for the exact-match update below.
+    const user = await UserModel.findById(userId)
+      .select('quests premiumUntil wardrobe.flies')
+      .lean();
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const userObject = user.toObject();
-    const isPremium = isPremiumUser(userObject);
+    const isPremium = isPremiumUser(user);
     let state = applyMonthlyGrant(
-      readShieldState(userObject),
+      readShieldState(user),
       config,
       isPremium,
       todayKey,
     );
 
+    const raw = user.quests as {
+      shields?: unknown;
+      loginStreak?: { freezes?: number };
+      pactStreak?: { shields?: number };
+    } | undefined;
+    // Match the exact pool we read, including any unmigrated stock. Never
+    // replace a concurrent check-in or overwrite the rest of the wardrobe.
+    const match = {
+      _id: userId,
+      'quests.shields': raw?.shields ?? null,
+      'quests.loginStreak.freezes': raw?.loginStreak?.freezes ?? null,
+      'quests.pactStreak.shields': raw?.pactStreak?.shields ?? null,
+      premiumUntil: user.premiumUntil ?? null,
+    };
+    const legacy = { 'quests.loginStreak.freezes': '', 'quests.pactStreak.shields': '' };
     if (action === 'dismiss') {
       state = markOfferDismissed(markOfferShown(state, todayKey));
-      await persistShieldState(userId, state);
+      await UserModel.updateOne(match, { $set: { 'quests.shields': state }, $unset: legacy });
       return NextResponse.json({
         shields: buildShieldView({ state, config, isPremium, todayKey }),
       });
@@ -102,7 +121,7 @@ export async function POST(req: NextRequest) {
 
     if (!config.isActive) {
       return NextResponse.json(
-        { error: 'Shields are off right now' },
+        { error: 'Lily Pads are unavailable right now.' },
         { status: 400 },
       );
     }
@@ -110,33 +129,43 @@ export async function POST(req: NextRequest) {
     const cap = shieldCapFor(config, isPremium);
     if (state.count + quantity > cap) {
       return NextResponse.json(
-        { error: `You can only hold ${cap} shield${cap === 1 ? '' : 's'}` },
+        { error: `You can only hold ${cap} Lily Pad${cap === 1 ? '' : 's'}` },
         { status: 409 },
       );
     }
 
     const price =
       quantity === 2 ? config.twoPackPriceFlies : config.priceFlies;
+    if ((body.expectedPrice != null && body.expectedPrice !== price) ||
+        (body.expectedCount != null && body.expectedCount !== state.count)) {
+      return NextResponse.json(
+        { error: 'The price or your Lily Pad count changed. Check before buying.' },
+        { status: 409 },
+      );
+    }
     const balance = Math.max(0, Number(user.wardrobe?.flies) || 0);
     if (balance < price) {
       return NextResponse.json({ error: 'Not enough flies' }, { status: 400 });
     }
 
-    (user as any).wardrobe.flies = balance - price;
-    user.markModified('wardrobe');
     state = markOfferPurchased(
       grantShields(state, config, isPremium, quantity),
       todayKey,
     );
-    (user as any).set('quests.shields', state);
-    if ((user as any).quests?.loginStreak) {
-      (user as any).set('quests.loginStreak.freezes', 0);
+    const purchase = await UserModel.updateOne(
+      { ...match, 'wardrobe.flies': balance },
+      {
+        $inc: { 'wardrobe.flies': -price },
+        $set: { 'quests.shields': state },
+        $unset: legacy,
+      },
+    );
+    if (!purchase.modifiedCount) {
+      return NextResponse.json(
+        { error: 'Your balance changed. Check it and try again.' },
+        { status: 409 },
+      );
     }
-    if ((user as any).quests?.pactStreak) {
-      (user as any).set('quests.pactStreak.shields', 0);
-    }
-    user.markModified('quests');
-    await user.save();
 
     await recordAnalyticsEvent({
       userId,
@@ -147,18 +176,17 @@ export async function POST(req: NextRequest) {
         quantity,
         is_premium: isPremium,
       },
-    });
+    }).catch((error) => console.error('Lily Pad analytics failed', error));
 
     return NextResponse.json({
       shields: buildShieldView({ state, config, isPremium, todayKey }),
-      flyBalance: Math.max(0, Number((user as any).wardrobe?.flies) || 0),
+      flyBalance: balance - price,
     });
   } catch (error) {
+    console.error('Lily Pad request failed', error);
     return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : 'Could not get a shield',
-      },
-      { status: 400 },
+      { error: 'Couldn’t confirm your Lily Pads. Check your balance.' },
+      { status: 500 },
     );
   }
 }

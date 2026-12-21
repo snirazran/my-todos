@@ -123,11 +123,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     ) {
         let content = UNMutableNotificationContent()
         if phase == "break" {
-            content.title = "Break finished"
-            content.body = "Ready to focus? Start again whenever you are."
+            content.title = "Break complete"
+            content.body = "Another round? I’ll be right here."
         } else {
-            content.title = "Focus timer finished"
-            content.body = "Time for a break. You earned it!"
+            content.title = "Focus complete"
+            content.body = "Ready for a break? I know a good rock."
         }
         if let file = FrogLiveActivityPlugin.alertSound(for: sound) {
             content.sound = UNNotificationSound(named: UNNotificationSoundName(file))
@@ -135,7 +135,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             content.sound = .default
         }
         content.userInfo = ["type": phase == "break" ? "break_complete" : "timer_complete",
-                            "path": "/timer"]
+                            "path": "/"]
 
         let interval = max(1, endTimeMs / 1000 - Date().timeIntervalSince1970)
         let request = UNNotificationRequest(

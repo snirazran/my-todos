@@ -15,12 +15,13 @@ import { hapticSuccess } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
+import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
 
 const ARRIVE_DELAY_MS = 1400;
 
-type TalkSnapshot = { talk: TalkData; tickets: number; tripDay: string | null; startedAt: number | null };
+type TalkSnapshot = { talk: TalkData; tickets: number; tripDay: string | null; startedAt: number | null; fromPush?: boolean };
 
 export function useHomeAdventure({
   enabled,
@@ -164,6 +165,16 @@ export function useHomeAdventure({
     setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay, startedAt: current.startedAt });
   }, []);
 
+  const arrival = usePushGreeting(s => s.arrival);
+  useEffect(() => {
+    if (arrival?.type !== 'adventure_back' || !ready || !talkWaiting || talkOpen) return;
+    const current = statusRef.current;
+    if (!current?.talk || current.startedAt !== arrival.trip || current.talk.episode !== arrival.episode ||
+        Date.now() - arrival.at > 60_000) return;
+    usePushGreeting.setState({ arrival: null });
+    setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay, startedAt: current.startedAt, fromPush: true });
+  }, [arrival, ready, talkWaiting, talkOpen, startedAt, status?.talk]);
+
   const answerTalk = useCallback((choice: StoryChoice) => {
     if (talkOpen) void answerAdventureTalk(choice.id, talkOpen.startedAt).catch(() => refreshAdventure());
   }, [talkOpen]);
@@ -212,6 +223,7 @@ export function useHomeAdventure({
           key="adventure-talk"
           frogName={frogName}
           talk={talkOpen.talk}
+          fromPush={talkOpen.fromPush}
           tripDay={talkOpen.tripDay}
           tickets={talkOpen.tickets}
           indices={indices}

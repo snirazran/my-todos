@@ -108,7 +108,7 @@ export function EditTaskDialog({
                         aria-hidden="true"
                         className={`pointer-events-none absolute bottom-2 right-3 text-[11px] font-bold tabular-nums ${
                           text.length >= MAX_LENGTH
-                            ? 'text-rose-500'
+                            ? 'text-rose-500 dark:text-destructive'
                             : 'text-rose-400'
                         }`}
                       >

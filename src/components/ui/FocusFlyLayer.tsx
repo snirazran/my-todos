@@ -86,6 +86,7 @@ export function DriftFly({
   drift,
   running,
   size = 34,
+  driftScale = 1,
   hidden = false,
   entryFromX = 0,
   forceEntry = false,
@@ -97,6 +98,8 @@ export function DriftFly({
   drift: FocusDrift;
   running: boolean;
   size?: number;
+  /** Fit the same flight path into a smaller space without changing its clock. */
+  driftScale?: number;
   hidden?: boolean;
   /** Respawn/start entry: glide in from this many px to the side. */
   entryFromX?: number;
@@ -133,8 +136,8 @@ export function DriftFly({
       if (!el) return;
       const durationMs = drift.duration * 1000;
       const phase = (clock() % durationMs) / durationMs;
-      let x = interp(drift.x, phase);
-      let y = interp(drift.y, phase);
+      let x = interp(drift.x, phase) * driftScale;
+      let y = interp(drift.y, phase) * driftScale;
       if (entryStartRef.current !== null) {
         const k = Math.min(
           1,
@@ -164,7 +167,7 @@ export function DriftFly({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [drift, entryFromX, forceEntry, localClock, running, hidden, suspended]);
+  }, [drift, driftScale, entryFromX, forceEntry, localClock, running, hidden, suspended]);
 
   return (
     <span
@@ -174,7 +177,8 @@ export function DriftFly({
       }}
       className="absolute transition-opacity duration-300"
       style={{
-        ...drift.anchor,
+        left: drift.anchor.left,
+        top: drift.anchor.top * driftScale,
         visibility: hidden ? 'hidden' : 'visible',
         opacity: running || flapWhenIdle ? 1 : 0.7,
       }}

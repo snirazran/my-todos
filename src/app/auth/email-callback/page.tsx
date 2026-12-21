@@ -9,15 +9,13 @@ import {
   linkWithCredential,
 } from 'firebase/auth';
 import { Loader2 } from 'lucide-react';
-import dynamic from 'next/dynamic';
+import { AuthSplitScene } from '@/components/auth/AuthSplitScene';
 import { auth } from '@/lib/firebase';
 import { establishSessionCookie } from '@/lib/authCookie';
 import { takeEmailLinkIntent } from '@/lib/emailLinkSettings';
-import { clearOnboardingDraft } from '@/lib/onboardingDraft';
+import { clearOnboardingDraft, markNewEmailUser } from '@/lib/onboardingDraft';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { trackRegistration } from '@/lib/adpixels/client';
-
-const Frog = dynamic(() => import('@/components/ui/frog'), { ssr: false });
 
 const EMAIL_LINK_STORAGE_KEY = 'emailForSignIn';
 const POST_LOGIN_ROUTE_KEY = 'frogress.post-login-route';
@@ -47,7 +45,8 @@ export default function EmailCallbackPage() {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
     });
-    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error('We couldn’t load your account. Please sign in again.');
+    const data = await res.json();
     if (data?.isNewUser && !user.isAnonymous) trackRegistration(user.uid);
     const storedRoute = window.localStorage.getItem(POST_LOGIN_ROUTE_KEY);
     window.localStorage.removeItem(POST_LOGIN_ROUTE_KEY);
@@ -67,7 +66,8 @@ export default function EmailCallbackPage() {
       return;
     }
 
-    router.replace(data?.isNewUser ? '/onboarding' : safeRoute);
+    if (data?.isNewUser && intentRef.current === 'new-account') markNewEmailUser(user.uid);
+    router.replace(data?.isNewUser || data?.user?.onboardingCompleted === false ? '/onboarding' : safeRoute);
   };
 
   const complete = async (emailForLink: string) => {
@@ -153,16 +153,8 @@ export default function EmailCallbackPage() {
   const returningFrogName = returning?.frogName?.trim() || 'Your frog';
 
   return (
-    <main className="fixed inset-0 flex items-center justify-center p-6 bg-background">
-      <div className="flex flex-col items-center max-w-sm w-full">
-        <div className="pointer-events-none">
-          <Frog
-            width={160}
-            height={160}
-            indices={{ skin: 0, hat: 0, body: 0, hand_item: 0 }}
-          />
-        </div>
-
+    <AuthSplitScene>
+      <div className="flex w-full max-w-[448px] flex-1 flex-col items-center justify-center px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[var(--shore)] lg:py-12">
         {returning ? (
           <>
             <h1 className="mt-2 text-2xl font-black text-center text-foreground">
@@ -205,7 +197,7 @@ export default function EmailCallbackPage() {
               disabled={switching}
               className="mt-3 h-11 w-full text-sm font-bold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
             >
-              Keep playing as guest
+              Continue as a guest
             </button>
           </>
         ) : error ? (
@@ -242,8 +234,10 @@ export default function EmailCallbackPage() {
                 required
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="Email"
-                className="w-full h-12 px-4 rounded-xl border border-border/60 bg-background/50"
+                aria-label="Email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="w-full h-12 px-4 rounded-xl border border-border bg-card"
               />
               <button
                 type="submit"
@@ -262,6 +256,6 @@ export default function EmailCallbackPage() {
           </>
         )}
       </div>
-    </main>
+    </AuthSplitScene>
   );
 }

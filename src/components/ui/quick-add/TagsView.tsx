@@ -310,7 +310,7 @@ export function TagsView({
           <div className="flex max-h-[46vh] flex-wrap content-start items-start gap-2 overflow-y-auto py-0.5">
             {unlockedTags.map((st) => {
               const isSelected = selectedTagIds.includes(st.id) && !manageTagsMode;
-              const isPartial = isSelected && !!partialTagIds?.has(st.id);
+              const isPartial = !manageTagsMode && !!partialTagIds?.has(st.id);
               const pill = tagPillProps({
                 color: st.color,
                 selected: isSelected && !isPartial,
@@ -322,7 +322,7 @@ export function TagsView({
                   type="button"
                   data-hint="tags-popup-tag"
                   data-tag-id={st.id}
-                  aria-pressed={isSelected}
+                  aria-pressed={isPartial ? 'mixed' : isSelected}
                   onPointerDown={(e) => startLongPress(st, e)}
                   onPointerMove={moveLongPress}
                   onPointerUp={cancelLongPress}

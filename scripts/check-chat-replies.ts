@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { encodeWave, sampleRate, waveDuration } from '../src/lib/voiceWave';
 import { reminderKey, taskReminderMinutes } from '../src/lib/chatReminder';
-import { boardReply, firstTaskDate } from '../src/components/ui/quick-add/chat/useBoardChat';
+import { boardArrivalDate, boardReply, firstTaskDate } from '../src/components/ui/quick-add/chat/useBoardChat';
 import { needsKeyboardDictation } from '../src/components/ui/quick-add/chat/voiceSupport';
 import { needsModel } from '../src/components/ui/quick-add/chat/natural';
 import {
@@ -673,6 +673,10 @@ function checkNaturalChat() {
   const first = respond([], 'Hey, what should I do first?', undefined, { ...facts, tasks });
   assert.match(boardReply(first[0], now), /Buy milk/);
   assert.equal(firstTaskDate(local('Run every Monday at 4pm')[0].goals[0]), '2026-12-21');
+  assert.equal(boardArrivalDate('2026-12-16', '2026-12-21', true, '2026-12-16'), '2026-12-21');
+  assert.equal(boardArrivalDate('2026-12-16', null, true, '2026-12-16'), '2026-12-16');
+  assert.equal(boardArrivalDate('2026-12-21', null, true, '2026-12-16'), '2026-12-21');
+  assert.equal(boardArrivalDate('2026-12-16', '2026-12-21', false, '2026-12-16'), '2026-12-16');
   const midnight = local('Water the plants tomorrow at 12:05am, remind me 15 minutes before')[0];
   assert.match(boardReply(midnight), /11:50 PM the day before/i);
   assert.equal(reminderKey(true), 'at_time');

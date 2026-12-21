@@ -4,25 +4,20 @@ export const FLY_GAME_DURATION_MS = 30_000;
 export const FLY_GAME_MAX_REWARD = 15;
 export const FLY_GAME_STORAGE_KEY = 'frogress.fly-game.v1';
 
-export type FlyGameKind = 'normal' | 'gold' | 'time' | 'trap';
+export type FlyGameKind = 'normal' | 'gold' | 'trap';
 
 export type FlyGameStats = {
   score: number;
   catches: number;
   misses: number;
   goldHits: number;
-  timeHits: number;
+  combo: number;
   trapHits: number;
   maxCombo: number;
   durationMs: number;
 };
 
-export type FlyGameEvent = {
-  t: number;
-  action: 'hit' | 'miss';
-  slot?: number;
-  kind?: FlyGameKind;
-};
+export type FlyGameEvent = { t: number; id: number | null; sweep?: boolean };
 
 export function seededFlyGameRandom(seed: number) {
   let value = seed >>> 0;
@@ -33,22 +28,6 @@ export function seededFlyGameRandom(seed: number) {
     mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-export function selectFlyGameKind(roll: number, elapsed: number): FlyGameKind {
-  const trapChance = elapsed > 5_000 ? Math.min(0.18, 0.08 + elapsed / 300_000) : 0;
-  if (roll < trapChance) return 'trap';
-  if (roll < trapChance + 0.12) return 'gold';
-  if (roll < trapChance + 0.18) return 'time';
-  return 'normal';
-}
-
-export function calculateFlyGameScore(stats: Omit<FlyGameStats, 'score' | 'durationMs' | 'maxCombo'>) {
-  const regularHits = stats.catches - stats.goldHits - stats.timeHits;
-  return Math.max(
-    0,
-    regularHits + stats.goldHits * 3 + stats.timeHits - stats.misses - stats.trapHits * 4,
-  );
 }
 
 export function sanitizeFlyGameName(value: unknown) {

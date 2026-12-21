@@ -80,6 +80,17 @@ module.exports = {
         'quest-pulse': 'quest-pulse 1.8s ease-in-out infinite',
         'feed-pop': 'feed-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)',
       },
+      textColor: {
+        // Keep muted labels and placeholders legible on dark surfaces. Lower
+        // opacities are reserved for decoration and unavailable dates.
+        // Backgrounds, borders and other non-text utilities keep their alpha.
+        'muted-foreground': ({ opacityValue = '1' }) => {
+          const alpha = Number(opacityValue) < 0.4
+            ? opacityValue
+            : `max(${opacityValue}, var(--muted-text-min, 0))`;
+          return `hsl(var(--muted-foreground) / ${alpha})`;
+        },
+      },
       colors: {
         // every key here becomes a colour-utility name
         background: 'hsl(var(--background))',
@@ -118,6 +129,7 @@ module.exports = {
         /*  ← these two keys are the ones that make
               `border-border` and `ring-ring` utilities exist */
         border: 'hsl(var(--border))',
+        input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
 
         chart: {

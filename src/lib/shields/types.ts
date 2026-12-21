@@ -56,6 +56,10 @@ export type ShieldView = {
   cap: number;
   priceFlies: number;
   twoPackPriceFlies: number;
+  capPlus: number;
+  plusMonthlyGrant: number;
+  rescueCooldownDays: number;
+  offerMinStreak: number;
   isPremium: boolean;
   /** Systems currently inside their rescue cooldown, with the day it lifts. */
   cooldowns: Partial<Record<ShieldSystem, string>>;

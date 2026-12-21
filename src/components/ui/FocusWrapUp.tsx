@@ -247,7 +247,7 @@ function NextButton({
   const surface =
     tone === 'break'
       ? primary
-        ? 'bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] dark:bg-sky-600 dark:shadow-[0_5px_0_0_#075985]'
+        ? 'bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] dark:bg-sky-300 dark:text-sky-950 dark:shadow-[0_5px_0_0_#075985]'
         : 'bg-sky-500/10 text-sky-700 shadow-[0_3px_0_0_rgba(2,132,199,0.22)] dark:bg-sky-400/15 dark:text-sky-300'
       : primary
         ? 'bg-primary text-primary-foreground shadow-[0_5px_0_0_#2c511a]'
@@ -296,7 +296,7 @@ function NextButton({
             </motion.span>
           </AnimatePresence>
         </span>
-        <span className="text-[13px] opacity-80">min</span>
+        <span className="text-[13px] opacity-80 dark:opacity-100">min</span>
         <ChevronsUpDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
       </button>
     </div>

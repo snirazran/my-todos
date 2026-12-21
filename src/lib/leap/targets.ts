@@ -7,81 +7,44 @@ export type MarkTarget = {
   available: boolean;
 };
 
-export function leapPercentFor(config: LeapConfigView, league: number) {
-  const index = Math.min(Math.max(0, league), Math.max(0, config.leagues.length - 1));
-  return config.leagues[index]?.leapPercent ?? config.marks.leap.percent;
-}
-
-export function targetBasis(scheduled: number, cap: number | null | undefined) {
-  return typeof cap === 'number' && cap > 0 ? Math.min(cap, scheduled) : scheduled;
-}
-
-function line(args: {
-  scheduled: number;
-  scheduledDays: number;
-  percent: number;
-  minDays: number;
-  ceiling: number;
-}) {
-  const days = Math.max(2, Math.min(args.minDays, args.scheduledDays));
-  const wanted = Math.max(1, Math.ceil((args.scheduled * args.percent) / 100), days);
-  const target = Math.min(wanted, args.ceiling);
-  return { target, minDays: Math.max(1, Math.min(days, target)) };
-}
-
-export function markTargets(
-  config: LeapConfigView,
-  scheduled: number,
-  scheduledDays: number,
-  league = 0,
-): MarkTarget[] {
-  const spread = scheduledDays >= 2;
-  const leapMark = config.marks.leap;
-  const holdMark = config.marks.hold;
-
-  const leap = line({
-    scheduled,
-    scheduledDays,
-    percent: leapPercentFor(config, league),
-    minDays: leapMark.minDays,
-    ceiling: scheduled - 1,
-  });
-  const leapAvailable =
-    spread && scheduled >= leapMark.minScheduled && leap.target >= 2;
-
-  const hold = line({
-    scheduled,
-    scheduledDays,
-    percent: holdMark.percent,
-    minDays: holdMark.minDays,
-    ceiling: leapAvailable ? leap.target - 1 : scheduled - 1,
-  });
-  const holdAvailable =
-    spread && scheduled >= holdMark.minScheduled && hold.target >= 1;
-
+// One completed task is one hop. Planning or rescheduling never moves the goal.
+export function markTargets(config: LeapConfigView, league: number): MarkTarget[] {
+  const index = Math.min(Math.max(0, league), config.leagues.length - 1);
+  const target = config.leagues[index].taskGoal;
   return [
-    { id: 'hold', target: hold.target, minDays: hold.minDays, available: holdAvailable },
-    { id: 'leap', target: leap.target, minDays: leap.minDays, available: leapAvailable },
+    { id: 'hold', target: 0, minDays: 0, available: false },
+    { id: 'leap', target, minDays: 1, available: true },
   ];
 }
 
-export function marksMet(
-  targets: MarkTarget[],
-  hops: number,
-  activeDays: number,
-): LeapMarkId[] {
-  return targets
-    .filter(
-      (mark) =>
-        mark.available && hops >= mark.target && activeDays >= mark.minDays,
-    )
-    .map((mark) => mark.id);
+export function marksMet(targets: MarkTarget[], hops: number): LeapMarkId[] {
+  return targets.filter((mark) => mark.available && hops >= mark.target).map((mark) => mark.id);
 }
 
-export function lineGoal(
-  mark: { target: number; minDays: number },
+// Only settled weeks are persisted. Preview this week's win exactly once.
+export function promotionProgress(required: number, banked: number, goalMet: boolean) {
+  const finalWeek = required > 0 && banked + 1 >= required;
+  return {
+    required,
+    earned: Math.min(required, banked + Number(goalMet)),
+    finalWeek,
+    promotes: finalWeek && goalMet,
+  };
+}
+
+export function leagueAfterWeek(
+  config: LeapConfigView,
+  league: number,
+  banked: number,
+  goalMet: boolean,
   hops: number,
-  activeDays: number,
 ) {
-  return Math.max(mark.target, hops + Math.max(0, mark.minDays - activeDays));
+  const top = league === config.leagues.length - 1;
+  const progress = promotionProgress(top ? 0 : config.leagues[league].weeksToAdvance, banked, goalMet);
+  return {
+    progress,
+    league: progress.promotes ? league + 1 : league,
+    leagueWeeks: progress.promotes ? 0 : progress.earned,
+    outcome: !goalMet && !hops ? 'quiet' : progress.promotes ? 'up' : top && goalMet ? 'top' : 'stay',
+  } as const;
 }

@@ -60,6 +60,8 @@ export interface TaskDetailTask {
   id: string;
   text: string;
   type?: string;
+  isTutorial?: boolean;
+  isStarter?: boolean;
   tags?: string[];
   notes?: string;
   checklist?: ChecklistItem[];
@@ -353,7 +355,8 @@ export default function TaskDetailSheet({
     displayTask.startTime,
     shownTags[0]?.name,
   ].filter(Boolean).join(' · ');
-  const showLeap = isRepeating && !!leapView?.enabled;
+  const showLeap = !!leapView?.enabled && !displayTask.isTutorial && !displayTask.isStarter &&
+    (!displayTask.type || displayTask.type === 'regular' || displayTask.type === 'weekly');
   const showScheduleMeta = minimal || (!onSetRepeat && !onSchedule && !onAddTags);
   const hasMeta =
     isCompleted ||
@@ -426,7 +429,7 @@ export default function TaskDetailSheet({
                     onClick={runAndClose(onDelete)}
                     aria-label="Delete task"
                     title="Delete"
-                    className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 active:bg-rose-500/10"
+                    className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-destructive active:bg-rose-500/10"
                   >
                     <Trash2 size={18} />
                   </button>
@@ -933,7 +936,7 @@ function TaskBuddyRow({ buddy, done, onInvite }: {
           <button type="button" onClick={() => setCancel('confirm')}
             aria-label={`Cancel invite to ${buddy.partnerName}`}
             className="group -mr-1 flex min-h-11 shrink-0 items-center text-xs font-semibold">
-            <span className="rounded-full bg-popover px-3 py-2 text-foreground/80 group-hover:text-rose-600">Cancel invite</span>
+            <span className="rounded-full bg-popover px-3 py-2 text-foreground/80 group-hover:text-rose-600 dark:group-hover:text-destructive">Cancel invite</span>
           </button>
         )}
       </div>

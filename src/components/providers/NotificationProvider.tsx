@@ -142,14 +142,8 @@ function readingTimeMs(text: string, hasAction: boolean): number {
 const STAY_SCALE = 0.5;
 
 export const TOAST_SURFACE_STYLE = {
-  backgroundColor: 'var(--toast-surface, hsl(115 36% 36% / 0.94))',
-  backdropFilter: 'blur(14px) saturate(1.4)',
-  WebkitBackdropFilter: 'blur(14px) saturate(1.4)',
-  boxShadow:
-    '0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 28px -18px rgb(28 64 26 / 0.7)',
-  '--foreground': '0 0% 100%',
-  '--muted-foreground': '110 40% 88%',
-  '--primary': '0 0% 100%',
+  backgroundColor: 'hsl(var(--card-raised))',
+  boxShadow: 'var(--toast-shadow)',
 } as React.CSSProperties;
 
 const RESUME_FLOOR_MS = 1500;
@@ -197,7 +191,6 @@ function SwipeableToast({
 }
 const SWIPE_DISMISS_PX = 72;
 
-const TOAST_MENU_SURFACE = 'hsl(115 34% 24%)';
 
 const ToastHoldContext = createContext<((held: boolean) => void) | null>(null);
 
@@ -234,6 +227,7 @@ function ToastMenu({
   onAction: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -243,7 +237,10 @@ function ToastMenu({
       onOpenChange(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onOpenChange(false);
+      if (event.key === 'Escape') {
+        onOpenChange(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown);
@@ -254,19 +251,20 @@ function ToastMenu({
   }, [open, onOpenChange]);
 
   return (
-    <div ref={rootRef} className="relative -my-1 -mr-1 shrink-0">
+    <div ref={rootRef} className="relative shrink-0">
       <button
+        ref={triggerRef}
         type="button"
         aria-label="More options"
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={busy}
         onClick={() => onOpenChange(!open)}
-        className={`grid h-9 w-9 place-items-center rounded-full text-white transition-[background-color,transform] duration-150 active:scale-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
-          open ? 'bg-white/30' : 'bg-white/15 hover:bg-white/20'
+        className={`grid size-11 place-items-center rounded-[15px] text-primary active:translate-y-0.5 disabled:opacity-50 focus-visible:outline-primary motion-safe:transition-colors ${
+          open ? 'bg-primary/20' : 'bg-primary/10 hover:bg-primary/15'
         }`}
       >
-        <Ellipsis className="h-[18px] w-[18px]" strokeWidth={3} />
+        <Ellipsis className="size-5" strokeWidth={3} />
       </button>
       <AnimatePresence>
         {open && (
@@ -280,16 +278,11 @@ function ToastMenu({
                 ? { duration: 0.12 }
                 : { type: 'spring', stiffness: 560, damping: 32, mass: 0.7 }
             }
-            style={{
-              backgroundColor: TOAST_MENU_SURFACE,
-              transformOrigin: 'bottom right',
-              boxShadow:
-                '0 0 0 1px rgb(255 255 255 / 0.1), 0 18px 40px -14px rgb(0 0 0 / 0.55)',
-            }}
-            className="absolute bottom-[calc(100%+10px)] right-0 z-10 w-[232px] rounded-[18px] p-1.5 text-white"
+            style={{ ...TOAST_SURFACE_STYLE, transformOrigin: 'bottom right' }}
+            className="absolute bottom-[calc(100%+16px)] right-0 z-10 w-[min(244px,80vw)] rounded-[18px] p-1.5 text-foreground"
           >
             {menu.title && (
-              <p className="truncate px-2.5 pb-1.5 pt-1 text-[12px] font-bold text-white/60">
+              <p className="truncate border-b border-border/70 px-2.5 pb-2 pt-1.5 text-xs font-semibold text-foreground/65">
                 {menu.title}
               </p>
             )}
@@ -299,15 +292,15 @@ function ToastMenu({
               autoFocus
               disabled={busy}
               onClick={onAction}
-              className="flex w-full items-center gap-2.5 rounded-[13px] px-2 py-2 text-left transition-colors hover:bg-white/10 active:bg-white/15 disabled:opacity-60 focus-visible:outline-none focus-visible:bg-white/10"
+              className="mt-1 flex w-full items-center gap-2.5 rounded-[13px] p-2 text-left transition-colors hover:bg-primary/5 active:bg-primary/15 disabled:opacity-60 focus-visible:outline-primary"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                 <Undo2 className="h-4 w-4" strokeWidth={2.75} />
               </span>
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="text-[14px] font-black">{actionLabel}</span>
                 {menu.actionHint && (
-                  <span className="mt-0.5 text-[12px] font-bold text-white/65">
+                  <span className="mt-0.5 text-xs font-medium text-foreground/65">
                     {menu.actionHint}
                   </span>
                 )}
@@ -570,14 +563,14 @@ export function NotificationProvider({
               dismiss(n.id);
             }}
             style={TOAST_SURFACE_STYLE}
-            className={`dark relative flex min-h-12 w-full items-center gap-3 rounded-[18px] text-foreground ${
-              hasMenu ? 'overflow-visible py-2 pl-3 pr-2.5' : 'overflow-hidden px-3.5 py-2'
+            className={`relative flex min-h-14 w-full items-center gap-2.5 rounded-[20px] text-foreground ${
+              hasMenu ? 'overflow-visible p-2.5' : 'overflow-hidden py-2 pl-4 pr-2.5'
             }`}
           >
             {isMoveToast && (
               <span
                 aria-hidden
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"
+                className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
               >
                 {isSavedTasksToast ? (
                   <FolderOpen size={14} />
@@ -588,7 +581,7 @@ export function NotificationProvider({
                 )}
               </span>
             )}
-            <div className="min-w-0 flex-1 text-sm font-semibold">
+            <div className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">
               <NotificationBody id={n.id} dismiss={dismiss}>
                 <ToastHoldScope id={n.id} setHold={setHold}>
                   {n.content}
@@ -616,7 +609,7 @@ export function NotificationProvider({
               <button
                 onClick={() => handleUndo(n)}
                 disabled={isUndoing}
-                className="flex h-8 shrink-0 items-center gap-2 rounded-full bg-white/20 px-3.5 text-sm font-black text-primary transition-colors hover:bg-white/25 active:bg-white/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-[14px] bg-primary/10 px-3.5 text-sm font-bold text-primary hover:bg-primary/15 active:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isUndoing ? (
                   <>
@@ -651,7 +644,7 @@ export function NotificationProvider({
               <button
                 onClick={() => dismiss(n.id)}
                 disabled={isUndoing}
-                className={`-my-1.5 -mr-2 ${n.undoAction ? 'hidden md:grid' : 'grid'} h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-50`}
+                className={`-mr-1 ${n.undoAction ? 'hidden md:grid' : 'grid'} size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50`}
                 aria-label="Dismiss notification"
               >
                 <X size={16} />
@@ -660,7 +653,7 @@ export function NotificationProvider({
             {isUndoItem(n) && !hasMenu && (
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-primary/70"
+                className="pointer-events-none absolute inset-x-4 bottom-0 h-[3px] origin-left rounded-full bg-primary/60 motion-reduce:hidden"
                 style={{
                   animation: `toast-countdown ${n.durationMs}ms linear forwards`,
                   animationPlayState:
@@ -683,7 +676,7 @@ export function NotificationProvider({
     >
       <div
         style={TOAST_SURFACE_STYLE}
-        className="dark flex min-h-12 w-full items-center gap-3 rounded-[18px] px-3.5 py-2 text-foreground"
+        className="flex min-h-14 w-full items-center gap-3 rounded-[20px] px-3.5 py-2 text-foreground"
       >
         {hint}
       </div>
@@ -709,6 +702,7 @@ export function NotificationProvider({
           // regardless of any ancestor stacking context.
           <div
             ref={stackRef}
+            data-notification-stack
             className={`fixed left-0 right-0 z-[1300] pointer-events-none flex flex-col gap-2 px-3 md:px-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] md:bottom-[calc(env(safe-area-inset-bottom)+16px)] ${stackSuppressed ? 'hidden' : ''}`}
           >
         {/* Top slot: timer pill portals in here (above all toasts) */}
@@ -716,7 +710,7 @@ export function NotificationProvider({
         <div
           role="status"
           aria-live="polite"
-          className="relative w-full md:w-[380px] md:self-end"
+          className="relative w-full max-w-[380px] self-center md:self-end"
           style={{ height: slotHeight }}
         >
           <AnimatePresence initial={false} custom={swiped}>

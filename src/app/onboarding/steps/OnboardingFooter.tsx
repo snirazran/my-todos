@@ -91,17 +91,14 @@ export function OnboardingFooter({ children, hint, className }: FooterProps) {
         ref={footerRef}
         style={keyboardOpen ? { bottom: inset } : undefined}
         className={cn(
-          'sticky bottom-0 z-30 -mx-5 mt-3 flex flex-col items-center gap-2 bg-background px-5 pt-3 md:mx-0 md:px-0',
+          // Reserve the fade inside the footer so it clears the last row at the end of the scroll.
+          'sticky bottom-0 z-30 -mx-5 mt-3 flex flex-col items-center gap-2 bg-[linear-gradient(to_bottom,transparent,hsl(var(--background))_16px)] px-5 pt-4 md:mx-0 md:px-0',
           keyboardOpen
             ? 'pb-3'
-            : 'pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:pb-10 lg:pb-0',
+            : 'pb-[calc(1.75rem+env(safe-area-inset-bottom))] short:relative short:pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:pb-10 lg:pb-0',
           className,
         )}
       >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-full h-6 bg-gradient-to-t from-background to-transparent"
-        />
         {hint && !keyboardOpen ? (
           <p className="text-center text-[13px] font-bold text-muted-foreground">{hint}</p>
         ) : null}
@@ -135,15 +132,16 @@ export function OnboardingButton({
     <button
       type={type}
       onClick={onClick}
+      aria-busy={loading || undefined}
       disabled={disabled || loading}
       onMouseDown={(event) => {
         if (isTextField(document.activeElement)) event.preventDefault();
       }}
       className={cn(
-        'relative flex w-full select-none items-center justify-center gap-2 font-black tracking-tight transition-all duration-150 [-webkit-tap-highlight-color:transparent] md:w-80',
+        'relative flex w-full select-none items-center justify-center gap-2 font-black tracking-tight transition-[transform,box-shadow,background-color,filter] duration-150 motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] md:w-80',
         'focus-visible:outline-none focus-visible:ring-4',
         variant === 'primary' &&
-          'h-14 rounded-2xl bg-[#447d3f] text-[17px] text-white shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40 focus-visible:ring-[#447d3f]/40 active:translate-y-1 active:shadow-none [@media(hover:hover)]:hover:brightness-110',
+          'h-14 rounded-2xl bg-primary text-[17px] text-primary-foreground shadow-[0_4px_0_0_#16432f] focus-visible:ring-primary/40 active:translate-y-1 active:shadow-none [@media(hover:hover)]:hover:brightness-110',
         variant === 'primary' &&
           'disabled:translate-y-0 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-[0_4px_0_0_rgba(0,0,0,0.08)] disabled:ring-0',
         variant === 'secondary' &&
@@ -154,7 +152,12 @@ export function OnboardingButton({
         className,
       )}
     >
-      {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
+      {loading ? (
+        <>
+          <Loader2 aria-hidden className="h-5 w-5 animate-spin" />
+          <span className="sr-only">{children}</span>
+        </>
+      ) : children}
     </button>
   );
 }

@@ -210,15 +210,15 @@ export default function GlobalFrogodoroMini() {
                         {sessionStats.focusTime > 0 && (
                           <div className="flex items-center gap-1.5 rounded-xl bg-primary/8 px-2.5 py-1 dark:bg-primary/15">
                             <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                            <span className="text-[12px] font-bold text-primary/60">Focus</span>
+                            <span className="text-[12px] font-bold text-primary/60 dark:text-primary">Focus</span>
                             <span className="text-[11px] font-black tabular-nums text-primary">{formatDuration(sessionStats.focusTime)}</span>
                           </div>
                         )}
                         {sessionStats.breakTime > 0 && (
                           <div className="flex items-center gap-1.5 rounded-xl bg-sky-500/8 px-2.5 py-1 dark:bg-sky-500/15">
                             <div className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-                            <span className="text-[12px] font-bold text-sky-500/60">Break</span>
-                            <span className="text-[11px] font-black tabular-nums text-sky-500">{formatDuration(sessionStats.breakTime)}</span>
+                            <span className="text-[12px] font-bold text-sky-500/60 dark:text-sky-300">Break</span>
+                            <span className="text-[11px] font-black tabular-nums text-sky-500 dark:text-sky-300">{formatDuration(sessionStats.breakTime)}</span>
                           </div>
                         )}
                       </div>

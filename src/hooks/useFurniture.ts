@@ -4,6 +4,7 @@ import type { RoomLook } from '@/lib/room/catalog';
 import {
   furnitureMatchesLook,
   placeFurniture,
+  type FurnitureDiscount,
   type FurnitureInventory,
   type FurnitureItem,
 } from '@/lib/room/furniture';
@@ -23,6 +24,7 @@ export type RoomStateResponse = {
   counts: FurnitureInventory;
   look: RoomLook;
   lampOn?: boolean;
+  saleById?: Record<string, FurnitureDiscount>;
   specialFamilies: string[];
   plusFamilies: string[];
   endsAt: string;
@@ -116,6 +118,14 @@ export function useFurniture(active = true) {
     [data?.specialFamilies, data?.plusFamilies],
   );
 
+  useEffect(() => {
+    if (!active || !data?.endsAt) return;
+    const delay = Date.parse(data.endsAt) - Date.now();
+    if (delay <= 0) return;
+    const timer = window.setTimeout(() => void mutate(), delay + 500);
+    return () => window.clearTimeout(timer);
+  }, [active, data?.endsAt, mutate]);
+
   const place = useCallback(
     async (item: FurnitureItem) => {
       if (!data || !owned.has(item.id)) return false;
@@ -147,6 +157,7 @@ export function useFurniture(active = true) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           itemId: item.id,
+          expectedPrice: data?.isPlus ? data.saleById?.[item.id]?.price ?? item.priceFlies : item.priceFlies,
           place: options.place ?? false,
           timezone: timezone(),
         }),
@@ -162,6 +173,7 @@ export function useFurniture(active = true) {
           }
         | null;
       if (!res?.ok || !body?.ok) {
+        if (res?.status === 409) void mutate();
         return { ok: false as const, error: body?.error ?? 'Purchase failed' };
       }
       if (typeof body.flies === 'number') patchInventoryFlies(body.flies);
@@ -183,7 +195,7 @@ export function useFurniture(active = true) {
       );
       return { ok: true as const };
     },
-    [mutate],
+    [mutate, data?.isPlus, data?.saleById],
   );
 
   const reroll = useCallback(async (): Promise<string | null> => {

@@ -7,6 +7,7 @@ import type { LeapConfigView, LeapJoin, LeapWeekResult } from './types';
 export type LeapState = {
   v: 2;
   league: number;
+  leagueWeeks: number;
   bestLeague: number;
   landed: number;
   settledThrough: string;
@@ -39,6 +40,7 @@ export function readLeapState(user: any): LeapState | null {
   return {
     v: 2,
     league: n(raw.league),
+    leagueWeeks: n(raw.leagueWeeks),
     bestLeague: n(raw.bestLeague),
     landed: n(raw.landed),
     settledThrough: s(raw.settledThrough),
@@ -106,6 +108,7 @@ export async function ensureLeapState(args: {
   const state: LeapState = {
     v: 2,
     league,
+    leagueWeeks: 0,
     bestLeague: league,
     landed: fromDraft ? n(draft.landed) : 0,
     settledThrough:

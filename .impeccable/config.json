@@ -29,6 +29,33 @@
         ],
         "createdAt": "2026-12-20T00:41:12.982Z",
         "reason": "Agent review found that PlusKit.tsx uses .plus-stage-podium for a decorative oval stage. The gold inset draws its top rim."
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "src/components/ui/skins/DressingRoom.tsx"
+        ],
+        "createdAt": "2026-12-21T09:55:00.640Z",
+        "reason": "Codex review: both line 42 findings are the existing Epic rarity gradient shared with ItemArt and matched by the violet rarity bars."
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "src/components/ui/QuestCards.tsx"
+        ],
+        "createdAt": "2026-12-21T10:34:08.555Z",
+        "reason": "Codex review: lines 145 and 912 use the existing violet Epic tier in REWARD_TILE_TONE and SWEEP_RARITY_TONE. Both match the established rarity scale and predate the green progress bars."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/components/fly-game/FlyCatchGame.module.css"
+        ],
+        "createdAt": "2026-12-21T14:57:30.217Z",
+        "reason": "Codex review confirmed the lower inset shadows model raised arcade controls on the Play button and selected leaderboard filter. Play reduces its bevel when pressed."
       }
     ]
   }

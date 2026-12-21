@@ -58,7 +58,6 @@ export async function buildQuests(context: ReportContext): Promise<StatSection> 
   const objectives = context.metric('quest_objective_claimed');
   const swaps = context.metric('daily_quest_swapped');
   const settled = context.metric('leap_week_settled');
-  const held = context.metric('leap_hold_reached');
   const landed = context.metric('leap_landed');
   const gifts = context.metric('leap_chest_claimed');
   const lilies = context.metric('leap_lily_reached');
@@ -99,16 +98,15 @@ export async function buildQuests(context: ReportContext): Promise<StatSection> 
   const leapFunnel: StatTable = {
     key: 'quests.leap_funnel',
     title: 'Leap outcomes',
-    question: 'Of the weeks people have habits scheduled, how far do they get?',
+    question: 'How often do people reach their weekly task goal?',
     columns: [
       { key: 'outcome', label: 'Outcome' },
       { key: 'events', label: 'Events', format: 'integer' },
       { key: 'users', label: 'Users', format: 'integer' },
-      { key: 'of_weeks', label: '% of habit weeks', format: 'percent' },
+      { key: 'of_weeks', label: '% of settled weeks', format: 'percent' },
     ],
     rows: [
-      { label: 'Habit weeks settled', total: settled },
-      { label: 'Hold reached', total: held },
+      { label: 'Weeks with tasks settled', total: settled },
       { label: 'Leap landed', total: landed },
       { label: 'Gifts opened', total: gifts },
       { label: 'New Lily leagues reached', total: lilies },
@@ -118,7 +116,7 @@ export async function buildQuests(context: ReportContext): Promise<StatSection> 
       users: row.total.users,
       of_weeks: rate(row.total.events, settled.events),
     })),
-    note: 'Hold and Leap fire mid-week the moment they are crossed; habit weeks count at settlement, so the newest week lags. A gift left unopened is opened automatically at settlement.',
+    note: 'A week counts toward promotion as soon as the player reaches the gift goal. Weeks with tasks count at settlement, so the newest week lags. Unopened gifts are collected automatically at settlement.',
   };
 
   const seasonTable: StatTable = {
@@ -168,9 +166,6 @@ export async function buildQuests(context: ReportContext): Promise<StatSection> 
       }),
       kpi('leap_landed', landed.events, { sparkline: context.seriesFor('leap_landed') }),
       kpi('leap_land_rate', rate(landed.events, settled.events), {
-        sample: settled.events,
-      }),
-      kpi('leap_hold_rate', rate(held.events, settled.events), {
         sample: settled.events,
       }),
     ],

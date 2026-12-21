@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import TaskBondModel from '@/lib/models/TaskBond';
-import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
+import { sendBuddyPush } from '@/lib/buddy/push';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 
@@ -53,14 +53,7 @@ export async function POST(
 
     const partnerId = bond.fromUserId === userId ? bond.toUserId : bond.fromUserId;
     void notifyFriendUpdate(partnerId);
-    void buddyDisplayName(userId).then((name) =>
-      sendBuddyPush(partnerId, {
-        title: `${name} wants to tweak your shared task`,
-        body: 'Have a look. Nothing changes until you approve it.',
-        path: '/',
-        type: 'buddy_repeat_request',
-      }),
-    );
+    void sendBuddyPush(partnerId, { path: '/', type: 'buddy_repeat_request' });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

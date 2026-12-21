@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Frogress high-score challenge — catch one more';
+export const alt = 'Daily Fly Catch — one ranked round a day';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -30,16 +30,16 @@ export default function FlyCatchOpenGraphImage() {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ fontSize: 104, lineHeight: 0.92, fontWeight: 1000, letterSpacing: -5 }}>
-            HIGH SCORE
+            DAILY FLY CATCH
           </div>
           <div style={{ marginTop: 24, color: '#dfffd0', fontSize: 42, fontWeight: 800 }}>
-            Catch one more. Then do one more.
+            One swarm. One ranked round a day.
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 25, fontWeight: 700, color: 'rgba(255,255,255,.72)' }}>
           <span style={{ color: '#fde047' }}>GOLD +3</span>
           <span>·</span>
-          <span style={{ color: '#67e8f9' }}>TIME +2s</span>
+          <span style={{ color: '#67e8f9' }}>DOUBLE POINTS</span>
           <span>·</span>
           <span style={{ color: '#fda4af' }}>TRAPS −4</span>
           <span>·</span>

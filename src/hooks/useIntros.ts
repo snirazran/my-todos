@@ -1,6 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
+import { useAuth } from '@/components/auth/AuthContext';
 
 export type IntroKey =
   | 'bellyFull'
@@ -9,6 +10,7 @@ export type IntroKey =
   | 'quickAddNl'
   | 'quickAddTagEdit'
   | 'firstRun'
+  | 'firstHome'
   | 'tapToWear'
   | 'tryOn'
   | 'fliesRescale'
@@ -31,9 +33,10 @@ const fetcher = async (url: string) => {
 // devices. `seenIntros` is undefined until loaded — callers must treat that
 // as "don't show yet", not "not seen".
 export function useIntros(enabled: boolean) {
-  const { data, mutate } = useSWR<IntrosResponse>(
-    enabled ? INTROS_KEY : null,
-    fetcher,
+  const { user } = useAuth();
+  const { data, mutate, isLoading } = useSWR<IntrosResponse>(
+    enabled && user ? [INTROS_KEY, user.uid] : null,
+    () => fetcher(INTROS_KEY),
     { revalidateOnFocus: false },
   );
 
@@ -53,6 +56,7 @@ export function useIntros(enabled: boolean) {
   };
 
   return {
+    isLoading,
     seenIntros: data?.seenIntros,
     backgroundRefundFlies: data?.backgroundRefundFlies ?? 0,
     markIntroSeen,

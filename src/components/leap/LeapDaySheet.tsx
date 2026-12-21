@@ -19,10 +19,16 @@ function copyFor(result: LeapWeekResult, view: LeapView | undefined) {
   const after = labelFor(view, result.leagueAfter);
   const before = labelFor(view, result.leagueBefore);
   const upNext = view?.leagues[result.leagueAfter + 1]?.label;
+  if (result.outcome === 'stay' && result.goalMet) {
+    return {
+      title: 'Weekly goal complete!',
+      body: `${result.leagueWeeks} of ${result.weeksToAdvance} weeks toward ${upNext ?? 'the next league'}.`,
+    };
+  }
   if (result.firstWeek && result.outcome === 'stay' && result.leagueAfter === 0) {
     return {
       title: 'First week done!',
-      body: upNext ? `Hit your goal to reach ${upNext}.` : 'Hit your goal to win your gift.',
+      body: 'A fresh chance to earn a gift starts today.',
     };
   }
   switch (result.outcome) {
@@ -38,12 +44,12 @@ function copyFor(result: LeapWeekResult, view: LeapView | undefined) {
     case 'down':
       return {
         title: `Down to ${after}`,
-        body: `Hit your goal to climb back to ${before}.`,
+        body: `Hit your goal to start climbing back to ${before}.`,
       };
     default:
       return {
         title: `Still in ${after}`,
-        body: 'Hit your goal to move up.',
+        body: 'Your progress is safe. Try for a new gift this week.',
       };
   }
 }
@@ -93,9 +99,8 @@ function useResultStage(
     panel: (
       <LeapWeekReceipt
         hops={result.hops}
-        scheduled={result.scheduled}
         lineAt={stayLine ? stayAt : moveUpAt}
-        lineLabel={stayLine ? `${stayAt} to stay` : `${moveUpAt} to move up`}
+        lineLabel={stayLine ? `${stayAt} to stay` : `${moveUpAt} for the weekly gift`}
         flies={Math.max(0, result.newFlies ?? 0)}
         gifts={gifts.length}
         giftColor={giftRiveIndexFor(view?.rewardCatalog ?? {}, gifts[0])}

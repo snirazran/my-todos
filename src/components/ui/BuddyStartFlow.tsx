@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { Bell, Check, Loader2, LockKeyhole, Send, Share2 } from 'lucide-react';
 import { BuddySheet, GoalSummary } from './buddy/BuddySheet';
-import { Goals, Partners, WelcomeGift, type ExistingGoal, type ShareableResponse } from './buddy/BuddyChoices';
+import { Goals, GoalsLoading, Partners, WelcomeGift, type ExistingGoal, type ShareableResponse } from './buddy/BuddyChoices';
 import { checkNotifGranted, requestNotif } from './BuddyUpFlow';
 import type { BuddyGiftOption } from './buddy/BuddyGoalSheet';
 import QuickAddSheet from './QuickAddSheet';
@@ -249,7 +249,7 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
       >
         {!goal ? (
           tasks.data ? <Goals data={tasks.data} onSelect={chooseGoal} onNew={() => setCreating(true)} /> :
-            tasks.error ? retry('Couldn’t load your goals.', () => void tasks.mutate()) : spinner
+            tasks.error ? retry('Couldn’t load your goals.', () => void tasks.mutate()) : <GoalsLoading />
         ) : (
           <>
             <GoalSummary text={goal.text} schedule={goal.schedule} />

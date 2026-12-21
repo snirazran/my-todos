@@ -3,8 +3,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Flame, Heart, PartyPopper, Sparkles, Star } from 'lucide-react';
+import { Check, Flame, Heart, PartyPopper, Sparkles, Star } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { Icon } from '@/components/ui/Icon';
 import { useToastHold } from '@/components/providers/NotificationProvider';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { hapticCelebrate } from '@/lib/haptics';
@@ -13,11 +14,11 @@ import { pickEmote, type FrogEmote } from '@/lib/frogEmotes';
 import { getFrogFile, preloadFrogFile } from '@/lib/riveLoader';
 import type { DoneBadge, DoneMoment, DoneMomentKind } from '@/lib/taskDoneMoments';
 
-const FRAME_WIDTH = 60;
-const FRAME_HEIGHT = 48;
-const FROG_BOX_WIDTH = 96;
-const FROG_BOX_HEIGHT = 108;
-const FROG_SEAT = -4;
+const FRAME_WIDTH = 64;
+const FRAME_HEIGHT = 46;
+const FROG_BOX_WIDTH = 78;
+const FROG_BOX_HEIGHT = 88;
+const FROG_SEAT = 3;
 const FROG_POP_FROM = 0.6;
 const FROG_PEEK_FROM = 6;
 const FROG_WAIT_MAX_MS = 1200;
@@ -154,13 +155,13 @@ function BadgeIcon({ badge, tagColor }: { badge: DoneBadge; tagColor?: string })
     case 'flame':
       return <Flame className="h-3.5 w-3.5 shrink-0 text-orange-400" fill="currentColor" strokeWidth={0} />;
     case 'sparkle':
-      return <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" fill="currentColor" strokeWidth={1.5} />;
+      return <Sparkles className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" fill="currentColor" strokeWidth={1.5} />;
     case 'party':
-      return <PartyPopper className="h-3.5 w-3.5 shrink-0 text-amber-300" strokeWidth={2.5} />;
+      return <PartyPopper className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" strokeWidth={2.5} />;
     case 'heart':
       return <Heart className="h-3.5 w-3.5 shrink-0 text-rose-400" fill="currentColor" strokeWidth={0} />;
     case 'star':
-      return <Star className="h-3.5 w-3.5 shrink-0 text-amber-300" fill="currentColor" strokeWidth={0} />;
+      return <Star className="size-3.5 shrink-0 text-amber-500 dark:text-amber-300" fill="currentColor" strokeWidth={0} />;
     case 'tag':
       return (
         <span
@@ -238,12 +239,19 @@ export function TaskDoneToast({
     <div ref={rowRef} className="flex w-full min-w-0 items-center gap-3">
       <div
         aria-hidden
-        className="pointer-events-none relative shrink-0"
+        className="pointer-events-none relative shrink-0 rounded-[15px] bg-primary/10"
         style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }}
       >
+        <svg viewBox="0 0 64 14" className="absolute inset-x-0 bottom-0 w-full" fill="none">
+          <ellipse cx="32" cy="8" rx="29" ry="5" fill="#438542" />
+          <path d="M61 6c0 3-13 5-29 5S3 9 3 6s13-5 29-5S61 3 61 6Z" fill="#8dcc50" />
+          <path d="m42 7 7 4-6-1Z" fill="#438542" />
+        </svg>
+        {!dressed && <Icon name="home" className="absolute bottom-0.5 left-1/2 size-11 -translate-x-1/2" />}
         <motion.div
           className="absolute"
           style={{
+            opacity: dressed ? 1 : 0,
             left: (FRAME_WIDTH - FROG_BOX_WIDTH) / 2,
             bottom: FROG_SEAT,
             width: FROG_BOX_WIDTH,
@@ -270,9 +278,9 @@ export function TaskDoneToast({
         </motion.div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="truncate text-[14px] font-black text-foreground">{moment.title}</span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] font-bold text-muted-foreground">
-          {moment.badge && (
+        <span className="line-clamp-2 text-base font-bold tracking-tight text-foreground">{moment.title}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] font-semibold text-primary">
+          {moment.badge ? (
             <motion.span
               className="grid shrink-0 place-items-center"
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0, rotate: -30 }}
@@ -285,8 +293,10 @@ export function TaskDoneToast({
             >
               <BadgeIcon badge={moment.badge} tagColor={moment.tag?.color} />
             </motion.span>
+          ) : (
+            <Check aria-hidden className="size-3.5 shrink-0" strokeWidth={3.5} />
           )}
-          <span className="min-w-0 truncate">
+          <span className="line-clamp-2 min-w-0">
             <DetailText moment={moment} />
           </span>
         </span>

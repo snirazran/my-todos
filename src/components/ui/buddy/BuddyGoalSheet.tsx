@@ -412,7 +412,7 @@ export function BuddyGoalSheet({
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
           >
             {error && (
-              <p className="mb-2 text-center text-[13px] font-bold text-rose-500">
+              <p className="mb-2 text-center text-[13px] font-bold text-rose-500 dark:text-destructive">
                 {error}
               </p>
             )}

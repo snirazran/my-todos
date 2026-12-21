@@ -67,6 +67,16 @@ export function revalidateStreak() {
   mutateGlobal(streakKey());
 }
 
+export function patchStreakShields(shields: number, shieldCap: number) {
+  mutateGlobal<StreakResponse>(
+    streakKey(),
+    (current) => current?.view
+      ? { ...current, view: { ...current.view, shields, shieldCap } }
+      : current,
+    { revalidate: false },
+  );
+}
+
 export async function checkInStreak(): Promise<CheckInResult | null> {
   try {
     const res = await fetch('/api/streak/check-in', {
@@ -84,16 +94,49 @@ export async function checkInStreak(): Promise<CheckInResult | null> {
   }
 }
 
-let prewarmedCheckIn: Promise<CheckInResult | null> | null = null;
+// Onboarding can present the first stamp itself. Hand the same check-in to
+// Home for campaign/shield bookkeeping without replaying its celebration.
+type OnboardingCheckIn = {
+  userId: string;
+  dayKey: string;
+  result: Promise<CheckInResult | null>;
+  presented: boolean;
+};
+let pendingCheckIn: OnboardingCheckIn | null = null;
 
-export function prewarmStreakCheckIn() {
-  prewarmedCheckIn ??= checkInStreak();
+export async function prepareFirstStreak(userId: string) {
+  const checkIn: OnboardingCheckIn = {
+    userId,
+    dayKey: localDayKey(),
+    result: checkInStreak(),
+    presented: false,
+  };
+  pendingCheckIn = checkIn;
+  // A slow streak service must not block an account that was already saved.
+  // Home can still use the original request if it finishes later.
+  let timeout: number | undefined;
+  try {
+    const result = await Promise.race([
+      checkIn.result,
+      new Promise<null>((resolve) => {
+        timeout = window.setTimeout(() => resolve(null), 5000);
+      }),
+    ]);
+    if (result?.active && result.extended && result.view?.count === 1 &&
+        result.view.checkedInToday && !result.rescue && !result.brokeFrom) {
+      checkIn.presented = true;
+      return result;
+    }
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
-export function takePrewarmedCheckIn(): Promise<CheckInResult | null> | null {
-  const pending = prewarmedCheckIn;
-  prewarmedCheckIn = null;
-  return pending;
+export function takeOnboardingCheckIn(userId: string, dayKey: string) {
+  const pending = pendingCheckIn;
+  pendingCheckIn = null;
+  return pending?.userId === userId && pending.dayKey === dayKey ? pending : null;
 }
 
 export async function rescueStreak(

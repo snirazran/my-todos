@@ -16,6 +16,7 @@ import { create } from 'zustand';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
 import { cn } from '@/lib/utils';
+import { SwitchThumb } from './switch';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playEquip } from '@/lib/catchSounds';
 import { Icon } from '@/components/ui/Icon';
@@ -796,20 +797,7 @@ export function SkinRotationDialog({
                       {interval === '1h' ? 'On — a new look every hour' : autoOn ? autoStatus(interval, lastAutoAt) : 'Wake up to a fresh look'}
                     </span>
                   </span>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                      autoOn ? 'bg-[#447d3f]' : 'bg-muted-foreground/25',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform',
-                        autoOn ? 'translate-x-[22px]' : 'translate-x-0.5',
-                      )}
-                    />
-                  </span>
+                  <SwitchThumb checked={autoOn} />
                 </button>
 
                 <button

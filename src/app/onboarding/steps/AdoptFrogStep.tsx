@@ -10,10 +10,10 @@ import {
   type CSSProperties,
 } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Dices } from 'lucide-react';
+import { Check, Dices, ChevronLeft } from 'lucide-react';
+import styles from './AdoptFrogStep.module.css';
 import { cn } from '@/lib/utils';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
-import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { STARTER_SKINS, findStarterSkin, type StarterSkinKey } from '@/lib/skins/starterSkins';
 import {
   hapticCelebrate,
@@ -27,9 +27,8 @@ import { playBoxPop, playBoxShake, playCelebrate, playSuccess } from '@/lib/catc
 import { pickEmote, type FrogEmote } from '@/lib/frogEmotes';
 import type { OnboardingStepProps } from './types';
 import {
-  ONBOARDING_FROG_POSITION_CLASS,
-  ONBOARDING_SUBTITLE_CLASS,
-  ONBOARDING_TITLE_CLASS,
+  OnboardingHeading,
+  OnboardingSpeechBubble,
   OnboardingProgressDock,
   type FrogPose,
 } from './OnboardingFrogHeader';
@@ -78,8 +77,8 @@ const getRandomName = (currentName?: string) => {
 
 const SKIN_LINES: Record<StarterSkinKey, string[]> = {
   green: ['Classic green. Never out of style.', 'Back to my roots. Ribbit!', 'Green suits me. Obviously.'],
-  blue: ['Feeling blue? Feeling FABULOUS.', 'Cool, calm, and very blue.', 'Ocean vibes, pond address.'],
-  pink: ['Pretty in pink, obviously.', 'Bubblegum mode: activated!', 'Pink makes me hop faster.'],
+  blue: ['I match the sky!', 'Cool, calm, and very blue.', 'Ocean vibes, pond address.'],
+  pink: ['The water lilies and I match!', 'Do you think flies come in pink?', 'Pink makes me hop faster.'],
 };
 
 const GIFT_ARTBOARD_W = 282;
@@ -109,21 +108,16 @@ const HOP_AT_MS = 520;
 const UNCLIP_AT_MS = 690;
 const BOX_FALL_AT_MS = 700;
 const BOX_FALL_MS = 640;
-const CARD_AT_MS = 760;
 const LAND_MS = 1160;
 const SETTLE_MS = 1300;
 const HANDOFF_MS = 300;
 const SKIN_LINE_MS = 2600;
 export const KEYBOARD_EASE = 'transform 280ms cubic-bezier(0.32, 0.72, 0, 1)';
-const HEADER_TOP_CLASS =
-  'top-[calc(314px+env(safe-area-inset-top))] short:top-[calc(282px+env(safe-area-inset-top))] md:top-[354px] lg:left-1/2 lg:top-[max(5rem,calc(50vh_-_144px))]';
-const BODY_TOP_CLASS =
-  'top-[calc(408px+env(safe-area-inset-top))] short:top-[calc(376px+env(safe-area-inset-top))] md:top-[450px] lg:left-1/2 lg:w-auto lg:top-[calc(max(5rem,calc(50vh_-_144px))_+_96px)]';
-const CTA_SPLIT_CLASS = {
-  color: 'lg:left-1/2 lg:bottom-auto lg:top-[calc(max(5rem,calc(50vh_-_144px))_+_220px)] lg:pb-0',
-  name: 'lg:left-1/2 lg:bottom-auto lg:top-[calc(max(5rem,calc(50vh_-_144px))_+_172px)] lg:pb-0',
-};
-const GIFT_CTA_WIDE_CLASS = 'lg:bottom-auto lg:top-[calc(50vh_+_164px)] lg:pb-0';
+const STARS = Array.from({ length: 52 }, (_, i) => ({
+  x: (i * 37.8 + 5) % 100,
+  y: 4 + (i * 61.77 + 7) % 89,
+  size: i % 6 === 0 ? 14 : 2 + (i % 4),
+}));
 
 const NAME_IN: Keyframe[] = [
   { transform: 'translate3d(0, 60%, 0)', opacity: 0 },
@@ -212,7 +206,6 @@ export default function AdoptFrogStep({
   const [burst, setBurst] = useState(false);
   const [boxGone, setBoxGone] = useState(false);
   const [boxCleared, setBoxCleared] = useState(returning);
-  const [cardShown, setCardShown] = useState(returning);
   const [clipped, setClipped] = useState(!returning);
   const [pressed, setPressed] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -223,9 +216,7 @@ export default function AdoptFrogStep({
     (emote: FrogEmote) => setCue({ emote, id: Date.now() }),
     [],
   );
-  const [screen, setScreen] = useState<'color' | 'name'>(returning ? 'name' : 'color');
-  const [swaps, setSwaps] = useState(0);
-  const [skinLine, setSkinLine] = useState<{ id: number; text: string } | null>(null);
+  const [skinLine, setSkinLine] = useState<string | null>(null);
   const [ghost, setGhost] = useState<{ id: number; text: string } | null>(null);
   const [spins, setSpins] = useState(0);
   const inset = useOnboardingKeyboardInset();
@@ -241,7 +232,9 @@ export default function AdoptFrogStep({
   const skinLineTurn = useRef<Record<StarterSkinKey, number>>({ green: 0, blue: 0, pink: 0 });
   const timers = useRef<number[]>([]);
   const latest = useRef({ selections, onSelect, onNext, onGiftOpened });
-  latest.current = { selections, onSelect, onNext, onGiftOpened };
+  useLayoutEffect(() => {
+    latest.current = { selections, onSelect, onNext, onGiftOpened };
+  }, [selections, onSelect, onNext, onGiftOpened]);
 
   const frogName = selections.frogName?.[0] ?? '';
   const trimmedName = frogName.trim();
@@ -249,7 +242,7 @@ export default function AdoptFrogStep({
   const opened = !['loading', 'arriving', 'idle'].includes(phase);
   const named = phase === 'naming' || phase === 'leaving';
   const leaving = phase === 'leaving';
-  const rise = named && !leaving && (!returning || swaps > 0);
+  const rise = named && !leaving && !returning;
   const showGiftCopy = phase === 'loading' || phase === 'arriving' || phase === 'idle';
   const canTapGift = phase === 'arriving' || phase === 'idle';
   const liftStyle: CSSProperties = {
@@ -411,7 +404,6 @@ export default function AdoptFrogStep({
     later(UNCLIP_AT_MS, () => setClipped(false));
     later(BOX_FALL_AT_MS, () => setBoxGone(true));
     later(BOX_FALL_AT_MS + BOX_FALL_MS, () => setBoxCleared(true));
-    later(CARD_AT_MS, () => setCardShown(true));
     later(LAND_MS, () => {
       hapticCelebrate();
       playCelebrate();
@@ -441,7 +433,7 @@ export default function AdoptFrogStep({
     const lines = SKIN_LINES[key];
     const turn = skinLineTurn.current[key];
     skinLineTurn.current[key] = turn + 1;
-    setSkinLine({ id: Date.now(), text: lines[turn % lines.length] });
+    setSkinLine(lines[turn % lines.length]);
     window.clearTimeout(skinLineTimer.current);
     skinLineTimer.current = window.setTimeout(() => setSkinLine(null), SKIN_LINE_MS);
   };
@@ -464,16 +456,6 @@ export default function AdoptFrogStep({
     setName(getRandomName(frogName));
   };
 
-  const showScreen = (next: 'color' | 'name') => {
-    if (phase !== 'naming' || next === screen) return;
-    hapticSelect();
-    inputRef.current?.blur();
-    window.clearTimeout(skinLineTimer.current);
-    setSkinLine(null);
-    setSwaps((n) => n + 1);
-    setScreen(next);
-  };
-
   const confirm = () => {
     if (phase !== 'naming' || !trimmedName) return;
     setPhase('leaving');
@@ -486,7 +468,7 @@ export default function AdoptFrogStep({
 
   useLayoutEffect(() => {
     if (leaving) return;
-    if (!editing || !named) {
+    if (!named || (!editing && window.innerHeight > 560)) {
       setLift(0);
       return;
     }
@@ -517,7 +499,7 @@ export default function AdoptFrogStep({
       ref={rootRef}
       className={cn(
         'adopt-scene fixed inset-0 z-[29] overflow-hidden',
-        !returning && swaps === 0 && 'lg:[--adopt-split-delay:250ms]',
+        !returning && 'lg:[--adopt-split-delay:250ms]',
       )}
     >
       {canTapGift && (
@@ -532,41 +514,39 @@ export default function AdoptFrogStep({
         />
       )}
 
-      {(phase === 'naming' && screen === 'name') ||
-      (canGoBack && (phase === 'idle' || phase === 'naming')) ? (
+      {canGoBack && (phase === 'idle' || phase === 'naming') && (
         <button
           type="button"
-          onClick={phase === 'naming' && screen === 'name' ? () => showScreen('color') : onBack}
+          onClick={onBack}
           aria-label="Back"
           className={cn(
-            'absolute left-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-40 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-md ring-1 ring-border/40 backdrop-blur transition animate-in fade-in hover:bg-background lg:top-6',
-            named ? 'lg:left-[calc(50%_+_max(3rem,calc((50%_-_30rem)/2)))]' : 'lg:left-6',
+            'absolute left-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-40 grid size-11 place-items-center rounded-full lg:top-6',
+            named ? 'text-foreground/80 hover:bg-primary/10 lg:left-[calc(50%_+_max(3rem,calc((50%_-_30rem)/2)))]' : 'text-foreground/80 hover:bg-primary/10',
           )}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M10 12L6 8L10 4"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <ChevronLeft className="size-6" strokeWidth={2.5} />
         </button>
-      ) : null}
+      )}
 
-      {!returning && (
-        <div
-          aria-hidden
-          className={cn(
-            'absolute inset-0 z-0 bg-background transition-opacity duration-700',
-            burst && 'opacity-0',
-          )}
-        />
+      {!returning && !boxCleared && (
+        <div aria-hidden className={cn(styles.sunrise, burst && 'opacity-0')}>
+          {STARS.map(({ x, y, size }, i) => (
+            <span
+              key={i}
+              className={cn(styles.star, size < 10 && 'rounded-full bg-current')}
+              style={{
+                width: size, height: size, top: `${y}%`, left: `${x}%`,
+                animationDelay: `-${(i * .73) % 4}s`,
+              }}
+            >
+              {size >= 10 && <Sparkle className="size-full" />}
+            </span>
+          ))}
+        </div>
       )}
 
       {!boxCleared && geometry && (
-        <div className="absolute inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] top-0 z-10 flex flex-col items-center justify-center px-5 pt-[calc(3rem+env(safe-area-inset-top))] lg:bottom-auto lg:top-[calc(50vh_-_228px)] lg:justify-start lg:pt-0">
+        <div className={cn(styles.delivery, 'z-10')}>
           <div
             ref={stageRef}
             aria-hidden
@@ -674,21 +654,30 @@ export default function AdoptFrogStep({
             )}
           </div>
 
-          <div
-            className={cn(
-              'mt-4 text-center lg:absolute lg:inset-x-0 lg:bottom-[calc(100%_-_57px)] lg:mt-0',
-              showGiftCopy ? (phase === 'loading' ? 'opacity-0' : 'adopt-rise') : 'adopt-fade-out',
-            )}
-            style={{ '--adopt-delay': '120ms' } as CSSProperties}
-          >
-            <h1 className="text-[26px] font-black leading-tight tracking-tight text-foreground md:text-3xl">
-              Special delivery!
-            </h1>
-            <p className="mt-1.5 text-base font-medium text-muted-foreground md:text-lg">
-              Your frog is waiting inside.
-            </p>
-          </div>
         </div>
+      )}
+
+      {!named && (
+        <>
+          <div
+            className={cn(styles.deliveryText, 'z-20', showGiftCopy ? (phase === 'loading' ? 'opacity-0' : 'adopt-rise') : 'adopt-fade-out')}
+            style={{ '--adopt-delay': '180ms' } as CSSProperties}
+          >
+            <h1 className="text-balance text-[30px] font-bold leading-tight tracking-tight short:text-2xl md:text-4xl">
+              Did that box just hop?
+            </h1>
+            <p className="mt-2 text-[16px] font-medium text-muted-foreground short:text-sm">There’s a tiny ribbit coming from inside.</p>
+          </div>
+          <button
+            type="button"
+            onClick={open}
+            disabled={!canTapGift}
+            className={cn(styles.touch, 'z-[35]', phase === 'loading' ? 'opacity-0' : canTapGift ? 'adopt-rise' : 'adopt-fade-out')}
+            style={{ '--adopt-delay': '380ms' } as CSSProperties}
+          >
+            Open my gift
+          </button>
+        </>
       )}
 
       {frogBox && bump > 0 && (
@@ -710,231 +699,143 @@ export default function AdoptFrogStep({
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-0 z-20" style={liftStyle}>
-        <OnboardingProgressDock
-          done={named && screen === 'name' ? 1 : 0}
-          total={progressTotal}
-          className={cn(
-            cardShown ? (returning ? undefined : 'adopt-card-in') : 'opacity-0',
-            !named && 'lg:right-0',
-          )}
-        />
-        <div
-          key={screen}
-          className={cn(
-            'absolute inset-x-0 px-5 text-center md:px-8',
-            HEADER_TOP_CLASS,
-            !named && 'opacity-0',
-            rise && 'adopt-rise',
-            leaving && 'adopt-fade-out',
-          )}
-        >
-          <div className="flex h-12 items-end justify-center">
-            <h1 className={ONBOARDING_TITLE_CLASS}>
-              {screen === 'color' ? 'Love at first sight!' : 'Name your frog'}
-            </h1>
-          </div>
-          <div className="mt-1.5 flex h-10 items-start justify-center">
-            <p className={ONBOARDING_SUBTITLE_CLASS}>
-              {screen === 'color'
-                ? 'Pick a color for your new friend.'
-                : 'Every great frog needs a great name.'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {skinLine && !leaving && screen === 'color' && (
-        <div
-          className={cn('pointer-events-none absolute z-[25] flex justify-center', ONBOARDING_FROG_POSITION_CLASS)}
-          style={liftStyle}
-        >
-          <div className="relative h-[259px] w-[230px] md:h-[315px] md:w-[280px]">
-            <FrogSpeechBubble
-              key={skinLine.id}
-              rate={0}
-              done={0}
-              total={0}
-              fixedMessage={skinLine.text}
-              className="!top-[176px] short:!top-[150px] md:!top-[211px]"
+      {named && (
+        <>
+          <OnboardingProgressDock
+            done={0}
+            total={progressTotal}
+            label="Your frog"
+            className={cn(!returning && 'adopt-card-in')}
+          />
+          <div className="pointer-events-none absolute inset-0 z-20" style={liftStyle}>
+            <OnboardingSpeechBubble
+              message={skinLine ?? (returning ? 'Want to try another color?' : 'Oh, hi! I was hoping it’d be you.')}
             />
           </div>
-        </div>
-      )}
 
-      <div
-        ref={bodyRef}
-        className={cn(
-          'absolute inset-x-0 z-20 mx-auto flex w-full max-w-sm flex-col items-center px-5 md:max-w-md',
-          BODY_TOP_CLASS,
-          !named && 'pointer-events-none opacity-0',
-          leaving && 'adopt-fade-out',
-        )}
-        style={liftStyle}
-      >
-        {screen === 'color' ? (
-          <div
-            role="radiogroup"
-            aria-label="Frog color"
-            key="color"
-            className={cn('grid w-full grid-cols-3 gap-3', rise && 'adopt-rise')}
-            style={{ '--adopt-delay': '80ms' } as CSSProperties}
-          >
-            {STARTER_SKINS.map((skin) => {
-              const selected = skin.key === pickedSkin.key;
-              return (
-                <button
-                  key={skin.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  tabIndex={named ? 0 : -1}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => pickSkin(skin.key)}
-                  className={cn(
-                    'relative flex h-[112px] flex-col items-center justify-end gap-2 overflow-hidden rounded-[22px] border-2 pb-3 transition-[transform,box-shadow,border-color,background-color] duration-150 [-webkit-tap-highlight-color:transparent] active:translate-y-[3px] active:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20',
-                    selected
-                      ? 'border-primary bg-primary/10 shadow-[0_3px_0_0_hsl(var(--primary)/0.35)]'
-                      : 'border-border/60 bg-card shadow-[0_3px_0_0_rgba(0,0,0,0.06)]',
-                  )}
-                >
-                  <img
-                    src={skin.image}
-                    alt=""
-                    draggable={false}
-                    className="h-14 w-auto select-none object-contain"
-                  />
+          <div ref={bodyRef} className={cn(styles.customize, 'z-20')} style={liftStyle}>
+            <div className={cn('flex flex-col items-center', rise && 'adopt-rise', leaving && 'adopt-fade-out')}>
+              <OnboardingHeading title="Meet your frog" subtitle="Choose a color and give them a name." />
+              <div role="radiogroup" aria-label="Frog color" className="my-6 flex justify-center gap-5 short:my-4">
+                {STARTER_SKINS.map((skin, index) => {
+                  const selected = skin.key === pickedSkin.key;
+                  return (
+                    <button
+                      key={skin.key}
+                      type="button"
+                      role="radio"
+                      aria-label={skin.label}
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onKeyDown={(event) => {
+                        const delta = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1
+                          : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
+                        if (!delta) return;
+                        event.preventDefault();
+                        const next = (index + delta + STARTER_SKINS.length) % STARTER_SKINS.length;
+                        pickSkin(STARTER_SKINS[next].key);
+                        (event.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => pickSkin(skin.key)}
+                      className={cn(
+                        styles.swatch,
+                        'relative grid size-[54px] place-items-center rounded-full ring-offset-[4px] ring-offset-background transition-[transform,box-shadow] active:scale-95 short:size-11',
+                        selected ? 'ring-[3px] ring-primary' : 'hover:scale-105',
+                      )}
+                      style={{ '--skin-color': skin.color } as CSSProperties}
+                    >
+                      {selected && <Check aria-hidden className="size-6 text-[#123526]" strokeWidth={3.25} />}
+                    </button>
+                  );
+                })}
+              </div>
+              <form
+                key="name"
+                className={cn(
+                  'relative h-16 short:h-14 w-full overflow-hidden rounded-[18px] border-2 border-border bg-card transition-[border-color,box-shadow] focus-within:border-primary/60 focus-within:ring-4 focus-within:ring-primary/10',
+                  rise && 'adopt-rise',
+                )}
+                style={{ '--adopt-delay': '80ms' } as CSSProperties}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  confirm();
+                }}
+              >
+                {ghost && (
                   <span
-                    className={cn(
-                      'text-sm font-black leading-none',
-                      selected ? 'text-primary' : 'text-foreground',
-                    )}
+                    key={ghost.id}
+                    aria-hidden
+                    onAnimationEnd={() => setGhost(null)}
+                    className="adopt-name-out pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap px-14 text-2xl font-black tracking-tight text-foreground"
                   >
-                    {skin.label}
+                    {ghost.text}
                   </span>
-                  {selected && (
-                    <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground">
-                      <Check className="h-3 w-3" strokeWidth={3.5} />
-                    </span>
-                  )}
+                )}
+                <input
+                  ref={inputRef}
+                  value={frogName}
+                  onChange={(event) => setName(event.target.value)}
+                  onFocus={(event) => {
+                    event.currentTarget.select();
+                    setEditing(true);
+                  }}
+                  onBlur={() => setEditing(false)}
+                  tabIndex={named ? 0 : -1}
+                  className="absolute inset-0 h-full w-full bg-transparent px-14 text-center text-2xl font-black tracking-tight text-foreground outline-none placeholder:text-muted-foreground"
+                  aria-label="Frog name"
+                  placeholder="Frog name"
+                  name="frog-nickname"
+                  maxLength={24}
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore
+                  data-lpignore="true"
+                />
+                <button
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={shuffleName}
+                  tabIndex={named ? 0 : -1}
+                  aria-label="Suggest a name"
+                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-2xl text-muted-foreground transition [-webkit-tap-highlight-color:transparent] active:scale-90 [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground"
+                >
+                  <motion.span
+                    animate={{ rotate: spins * 360 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+                    className="inline-flex"
+                  >
+                    <Dices className="size-6" />
+                  </motion.span>
                 </button>
-              );
-            })}
+              </form>
+            </div>
           </div>
-        ) : (
-          <form
-            key="name"
-            className={cn(
-              'relative h-16 w-full overflow-hidden rounded-3xl border-2 border-border/60 bg-card shadow-[0_3px_0_0_rgba(0,0,0,0.06)] transition-[border-color,box-shadow] focus-within:border-primary/60 focus-within:ring-4 focus-within:ring-primary/10',
-              rise && 'adopt-rise',
-            )}
-            style={{ '--adopt-delay': '80ms' } as CSSProperties}
-            onSubmit={(event) => {
-              event.preventDefault();
-              confirm();
+
+          <div
+            ref={ctaRef}
+            className={cn(styles.confirm, 'z-[35]')}
+            style={{
+              transform: inset > 0 ? `translate3d(0, ${-inset}px, 0)` : undefined,
+              transition: KEYBOARD_EASE,
             }}
           >
-            {ghost && (
-              <span
-                key={ghost.id}
-                aria-hidden
-                onAnimationEnd={() => setGhost(null)}
-                className="adopt-name-out pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap px-14 text-2xl font-black tracking-tight text-foreground"
-              >
-                {ghost.text}
-              </span>
-            )}
-            <input
-              ref={inputRef}
-              value={frogName}
-              onChange={(event) => setName(event.target.value)}
-              onFocus={(event) => {
-                event.currentTarget.select();
-                setEditing(true);
-              }}
-              onBlur={() => setEditing(false)}
-              tabIndex={named ? 0 : -1}
-              className="absolute inset-0 h-full w-full bg-transparent px-14 text-center text-2xl font-black tracking-tight text-foreground outline-none placeholder:text-muted-foreground/40"
-              aria-label="Frog name"
-              placeholder="Frog name"
-              name="frog-nickname"
-              maxLength={24}
-              enterKeyHint="done"
-              autoComplete="off"
-              autoCapitalize="words"
-              autoCorrect="off"
-              spellCheck={false}
-              data-1p-ignore
-              data-lpignore="true"
-            />
-            <button
-              type="button"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={shuffleName}
-              tabIndex={named ? 0 : -1}
-              aria-label="Suggest a name"
-              className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-2xl text-muted-foreground transition [-webkit-tap-highlight-color:transparent] active:scale-90 [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground"
+            <div
+              className={cn('mx-auto flex max-w-[390px] justify-center', rise && 'adopt-rise', leaving && 'adopt-fade-out')}
+              style={{ '--adopt-delay': '100ms' } as CSSProperties}
             >
-              <motion.span
-                animate={{ rotate: spins * 360 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                className="inline-flex"
-              >
-                <Dices className="h-5 w-5" />
-              </motion.span>
-            </button>
-          </form>
-        )}
-      </div>
-
-      <div
-        ref={ctaRef}
-        className={cn(
-          'absolute inset-x-0 bottom-0 z-[35] px-5 pt-3 md:pb-10',
-          inset > 0 ? 'pb-3' : 'pb-[calc(1.75rem+env(safe-area-inset-bottom))]',
-          !canTapGift && !named && 'pointer-events-none',
-          named ? CTA_SPLIT_CLASS[screen] : GIFT_CTA_WIDE_CLASS,
-        )}
-        style={{
-          transform: inset > 0 ? `translate3d(0, ${-inset}px, 0)` : undefined,
-          transition: KEYBOARD_EASE,
-        }}
-      >
-        {named ? (
-          <div
-            key={screen}
-            className={cn(
-              'flex justify-center',
-              rise && 'adopt-rise',
-              leaving && 'adopt-fade-out',
-            )}
-            style={{ '--adopt-delay': '160ms' } as CSSProperties}
-          >
-            {screen === 'color' ? (
-              <OnboardingButton onClick={() => showScreen('name')}>Next</OnboardingButton>
-            ) : (
               <OnboardingButton onClick={confirm} disabled={!trimmedName || leaving}>
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 truncate px-3">
                   {trimmedName ? `Adopt ${trimmedName}` : 'Name your frog'}
                 </span>
               </OnboardingButton>
-            )}
+            </div>
           </div>
-        ) : (
-          <div
-            key="open"
-            className={cn(
-              'flex justify-center',
-              phase === 'loading' ? 'opacity-0' : canTapGift ? 'adopt-rise' : 'adopt-fade-out',
-            )}
-            style={{ '--adopt-delay': '700ms' } as CSSProperties}
-          >
-            <OnboardingButton onClick={open} disabled={phase === 'loading'}>
-              Open your gift
-            </OnboardingButton>
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

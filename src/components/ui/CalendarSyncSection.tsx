@@ -38,11 +38,11 @@ const STATUS_PILL: Record<
   CalendarConnectionInfo['status'],
   { label: string; className: string }
 > = {
-  active: { label: 'Connected', className: 'bg-emerald-500/12 text-emerald-600' },
-  error: { label: 'Retrying', className: 'bg-amber-500/15 text-amber-600' },
-  paused: { label: 'Paused', className: 'bg-amber-500/15 text-amber-600' },
-  reauth_required: { label: 'Reconnect', className: 'bg-red-500/12 text-red-500' },
-  disconnected: { label: 'Disconnected', className: 'bg-red-500/12 text-red-500' },
+  active: { label: 'Connected', className: 'bg-emerald-500/[0.12] text-emerald-600 dark:text-emerald-300' },
+  error: { label: 'Retrying', className: 'bg-amber-500/15 text-amber-600 dark:text-amber-300' },
+  paused: { label: 'Paused', className: 'bg-amber-500/15 text-amber-600 dark:text-amber-300' },
+  reauth_required: { label: 'Reconnect', className: 'bg-destructive/10 text-destructive' },
+  disconnected: { label: 'Disconnected', className: 'bg-destructive/10 text-destructive' },
 };
 
 function StatusPill({ status }: { status?: CalendarConnectionInfo['status'] }) {
@@ -120,7 +120,7 @@ function ConfirmDisconnect({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-red-500 py-3 text-sm font-black text-white transition-colors hover:bg-red-600 disabled:opacity-60"
+            className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-red-500 py-3 text-sm font-black text-white dark:bg-destructive dark:text-destructive-foreground transition-colors hover:bg-red-600 dark:hover:bg-destructive/90 disabled:opacity-60"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             Disconnect
@@ -340,7 +340,7 @@ function ProviderCard({
 
       {notice && (
         <div className="mx-4 mb-3 flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2.5">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
           <p className="text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-400">
             {notice}
           </p>
@@ -418,7 +418,7 @@ function ProviderCard({
               <button
                 type="button"
                 onClick={() => setConfirmOpen(true)}
-                className="mt-2 w-full rounded-2xl py-2 text-xs font-bold text-red-500 transition-colors hover:bg-red-500/10"
+                className="mt-2 w-full rounded-2xl py-2 text-xs font-bold text-destructive transition-colors hover:bg-red-500/10"
               >
                 Disconnect
               </button>
@@ -441,7 +441,7 @@ function ProviderCard({
             </p>
             {reconsentFor && (
               <div className="mt-2 flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-400">
                     {label} only granted permission for the way it syncs today.
@@ -462,7 +462,7 @@ function ProviderCard({
           <button
             type="button"
             onClick={() => setConfirmOpen(true)}
-            className="w-full px-4 py-3 text-left text-sm font-bold text-red-500 transition-colors hover:bg-red-500/5"
+            className="w-full px-4 py-3 text-left text-sm font-bold text-destructive transition-colors hover:bg-red-500/5"
           >
             Disconnect
           </button>
@@ -524,7 +524,7 @@ export default function IntegrationsPanel({ focus }: { focus?: 'calendar' | 'goo
       />
       )}
       {connectError && (
-        <p className="px-1 text-xs font-bold text-red-500">{connectError}</p>
+        <p className="px-1 text-xs font-bold text-destructive">{connectError}</p>
       )}
       {showApple && focus !== 'google' && (
       <ProviderCard

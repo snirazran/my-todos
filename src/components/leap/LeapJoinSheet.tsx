@@ -5,7 +5,7 @@ import {
   type RevealCatalog,
 } from '@/components/ui/questRewardReveal';
 import type { LeapJoin, LeapView } from '@/lib/leap/types';
-import { nextLeagueName } from './leapCopy';
+import { leapTarget } from './leapCopy';
 import { LeapStage, LeapStageBody, LeapStageButton, type LeapStageProps } from './LeapStage';
 
 const GIFT_RIVE_FALLBACKS: Record<string, number> = {
@@ -42,10 +42,10 @@ function useJoinStage(
     from: view.league,
     to: view.league,
     eyebrow: 'Weekly Leap',
-    title: 'Welcome to Weekly Leap!',
-    body: nextLeagueName(view)
-      ? 'Finish habits to win gifts and move up.'
-      : 'Finish habits to win weekly gifts.',
+    title: 'Your first hop!',
+    body: view.week.leap.reached
+      ? 'You’ve already unlocked your weekly gift too!'
+      : `Every completed task earns a hop. Finish ${leapTarget(view)} tasks this week to unlock your league gift.`,
     frogLine: '',
     greenBackground: true,
     celebrate: true,
@@ -58,13 +58,13 @@ function useJoinStage(
         </span>
         <span className="min-w-0">
           <span className="block text-[15px] font-black">Your welcome prize</span>
-          <span className="mt-1 block text-[13px] font-semibold text-white">Earned by finishing a habit.</span>
+          <span className="mt-1 block text-[13px] font-semibold text-white">A gift for joining Weekly Leap.</span>
         </span>
       </div>
     ) : null,
     actions: (
       <LeapStageButton onGreen onClick={() => onClose(!!gift)}>
-        {gift ? 'Open your prize' : "Let's go"}
+        {gift ? 'Open welcome gift' : "Let's go"}
       </LeapStageButton>
     ),
   };

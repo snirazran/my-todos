@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { seasonThumbnail, seasonFocus, unclaimedPlusPrizes, leapFocus, nextPreviewPrize } = await import('@/lib/plus/rewards');
+const { seasonThumbnail, seasonFocus, unclaimedPlusPrizes, leapFocus, nextPreviewPrize, seasonPrizeAtTier } = await import('@/lib/plus/rewards');
 const { reachableSeasonTier, SEASON_PASS_DEFAULTS } = await import('@/lib/quests/seasonLadder');
 const { getPlusContext, focusedOffer, prizeName } = await import('@/lib/plusPaywall');
 const { LEAP_LAB_SCENARIOS } = await import('@/lib/leap/labScenarios');
@@ -43,6 +43,53 @@ test('two prizes on one reached tier, excluding claimed and future rewards', () 
   assert.deepEqual(focus.prizes.map(prizeName), ['Rare Gift', 'Crown']);
   assert.equal(copy('season_plus_track', focus).headline, 'Unlock 2 rewards');
   assert.equal(copy('settings_menu', focus).headline, getPlusContext('settings_menu', 'Pip').headline);
+});
+
+test('season preview pairs the selected tier with its own Free lane and cover', () => {
+  const winter = { ...season, images: { mobile: '/winter.webp' } };
+  const fromPass = seasonFocus(winter, catalog, { tier: 3, reward: scarf });
+  const fromSettings = nextPreviewPrize(winter, catalog, { hat: 1 });
+  assert.deepEqual(fromPass.track, fromSettings.track);
+  assert.equal(fromPass.track.cover, '/winter.webp');
+  assert.equal(fromPass.track.currentTier, 2);
+  assert.deepEqual(fromPass.track.free.map(prizeName), ['20 flies']);
+  assert.deepEqual(fromPass.track.plus.map(prizeName), ['Scarf']);
+  assert.deepEqual(nextPreviewPrize(season, catalog, {}).track.plus.map(prizeName), ['Crown', 'Rare Gift']);
+});
+
+test('browsing follows real progress and keeps each tier’s rewards together', () => {
+  const pass = {
+    ...season, tierCount: 4, steps: 5, stepsPerTier: 2,
+    rewardsByTier: [
+      { tier: 4, freeRewards: [hat], premiumRewards: [box] },
+      { tier: 3, freeRewards: [{ type: 'FLIES', amount: 1 }], premiumRewards: [scarf] },
+      ...season.rewardsByTier.slice(0, 2),
+    ],
+  };
+  const initial = nextPreviewPrize(pass, catalog, {});
+  assert.deepEqual(initial.track.tiers.map(({ tier, stepsLeft }) => [tier, stepsLeft]), [[2, 0], [3, 1]]);
+  const next = seasonPrizeAtTier(initial, 3);
+  assert.equal(next.reached, false);
+  assert.equal(prizeName(next), 'Scarf');
+  assert.deepEqual(next.track.free.map(prizeName), ['1 fly']);
+  assert.deepEqual(next.track.plus.map(prizeName), ['Scarf']);
+  const back = seasonPrizeAtTier(initial, 2, 1);
+  assert.equal(back.reached, true);
+  assert.equal(prizeName(back), 'Rare Gift');
+  assert.deepEqual(back.track.free.map(prizeName), ['20 flies']);
+  assert.equal(seasonPrizeAtTier(initial, 4), initial);
+  assert.equal(seasonPrizeAtTier(initial, 1), initial);
+  assert.equal(prizeName(initial), 'Crown');
+});
+
+test('opening from a season tile keeps its exact prize, even after browsing', () => {
+  const focus = seasonFocus(season, catalog, { tier: 2, reward: box });
+  const initial = { ...focus.prizes[0], season: focus.name, reached: focus.reached, tier: focus.tier, track: focus.track };
+  assert.equal(prizeName(seasonPrizeAtTier(initial, 2)), 'Rare Gift');
+  assert.equal(prizeName(seasonPrizeAtTier(initial, 2, 0)), 'Crown');
+  assert.equal(prizeName(seasonPrizeAtTier(initial, 3)), 'Scarf');
+  const old = { ...initial, track: { free: [], plus: focus.prizes } };
+  assert.equal(seasonPrizeAtTier(old, 3), old);
 });
 
 test('future selection stays first without inflating the ready count', () => {
@@ -100,7 +147,8 @@ test('Leap distinguishes a goal, a landed gift, another league, and a collected 
   assert.equal(focus.target, current.week.leap.target);
   assert.equal(focus.days, current.week.leap.minDays);
   assert.equal(focus.prizes.length, current.week.chest.plusRewards.length);
-  assert.match(copy('leap_leagues', focus).sub, /habits across/);
+  assert.match(copy('leap_leagues', focus).sub, /Finish 2 tasks this week/);
+  assert.doesNotMatch(copy('leap_leagues', focus).sub, /habits|across|days/);
   const landed = leapFocus(view('chest-opened-free'));
   assert.equal(landed.landed, true);
   assert.match(copy('leap_leagues', landed).sub, /collect/);
@@ -118,6 +166,25 @@ test('personalized copy keeps purchases separate from access and preview separat
   assert.match(getPlusContext('plus_preview_ended').accent, /Nothing was charged/);
   assert.match(getPlusContext('onboarding', 'Pip').headline, /Pip/);
   assert.doesNotMatch(JSON.stringify(getPlusContext('onboarding', 'Pip')), /coach|one-time/i);
+});
+
+test('Plus leads with the relevant benefit and distinguishes earned prizes from future tiers', () => {
+  for (const [placement, icon] of [
+    ['first_gift', 'closetGifts'], ['wardrobe_looks', 'closetSaved'], ['streak_rescue', 'lilyPad'],
+    ['shop_plus_sale', 'discount'], ['leap_leagues', 'leap'], ['quick_add_tag_limit', 'planner'],
+  ]) {
+    const { benefits } = getPlusContext(placement, 'Pip');
+    assert.equal(benefits[0].icon, icon);
+    assert.equal(new Set(benefits.map(b => b.title)).size, benefits.length);
+  }
+  const settings = getPlusContext('settings_menu', 'Pip');
+  const offerFor = inventory => focusedOffer(
+    settings, 'settings_menu', undefined, undefined, nextPreviewPrize(season, catalog, inventory),
+  );
+  assert.equal(offerFor({}).headline, settings.headline);
+  assert.match(offerFor({}).benefits[0].title, /Claim Crown/);
+  assert.match(offerFor({ hat: 1 }).benefits[0].title, /Earn Scarf at tier 3/);
+  assert.equal(settings.benefits[0].id, 'gifts');
 });
 
 test('preview projects today without writing, tolerates completed sets, missing catalog and no season', async () => {

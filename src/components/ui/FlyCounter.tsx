@@ -10,7 +10,6 @@ import { isFlyEarnActive } from '@/lib/flyEarn';
 import { isFlyCounterHeld, subscribeFlyCounterHold } from '@/lib/flyFlight';
 import { hapticTick } from '@/lib/haptics';
 import { useWishlist } from '@/hooks/useWishlist';
-import { HEADER_CONTROL_SURFACE } from '@/components/ui/MobileHeaderActions';
 import { cn } from '@/lib/utils';
 
 type Variant = 'mobile' | 'desktop';
@@ -32,6 +31,7 @@ interface Props {
    */
   showGoal?: boolean;
   flyTarget?: boolean;
+  rewardGain?: number;
 }
 
 export function FlyCounter({
@@ -41,6 +41,7 @@ export function FlyCounter({
   alwaysCelebrate = false,
   showGoal = false,
   flyTarget = false,
+  rewardGain,
 }: Props) {
   const { wishlist, progress } = useWishlist(showGoal);
   const goalReached = !!progress?.reached;
@@ -160,21 +161,22 @@ export function FlyCounter({
   const isMobile = variant === 'mobile';
   const ringRatio = showGoal && wishlist && progress ? progress.ratio : null;
   const RING = 2 * Math.PI * 15;
+  const label = `${balance.toLocaleString()} flies` + (wishlist
+    ? `, saving for ${wishlist.name}, ${progress?.remaining ?? 0} to go`
+    : '');
 
   return (
     <div
       ref={pillRef}
-      onClick={onClick}
-      aria-label={
-        wishlist
-          ? `${balance} flies — saving for ${wishlist.name}, ${progress?.remaining ?? 0} to go`
-          : `${balance} flies`
-      }
+      role={onClick ? undefined : 'img'}
+      aria-label={onClick ? undefined : label}
       className={cn(
-        'relative flex h-10 shrink-0 items-center gap-1.5 pl-1 pr-3',
-        HEADER_CONTROL_SURFACE,
-        goalReached && 'border-amber-400/60',
-        onClick && 'cursor-pointer transition-transform active:scale-95',
+        'relative flex shrink-0 items-center border bg-[#ecf3eb] text-[#254622] dark:bg-[#25392e] dark:text-[#e1f9d6]',
+        isMobile && onClick ? 'h-11 rounded-[14px]' : 'h-10 rounded-2xl',
+        ringRatio !== null ? 'gap-1.5 pl-1' : 'gap-0.5 pl-0.5',
+        goalReached ? 'border-amber-400' : 'border-transparent',
+        onClick ? 'pr-10 motion-safe:transition-transform active:translate-y-px' : 'pr-3',
+        rewardGain && 'h-12 gap-1.5 rounded-full border-2 border-white bg-[#fffdf3] pl-1.5 pr-1.5 text-[#21381e] shadow-[0_3px_0_#d8ad43,0_6px_16px_#17200e40] dark:bg-[#fffdf3] dark:text-[#21381e]',
       )}
     >
       <span
@@ -184,7 +186,8 @@ export function FlyCounter({
       />
       <span
         ref={sparkHostRef}
-        className="relative grid h-8 w-8 shrink-0 place-items-center"
+        aria-hidden
+        className="relative grid size-8 shrink-0 place-items-center"
       >
         {ringRatio !== null && (
           <svg
@@ -220,17 +223,16 @@ export function FlyCounter({
           ref={padRef}
           data-fly-counter={flyTarget ? '' : undefined}
           className={cn(
-            'fly-purse-pad grid place-items-center rounded-full ring-1 ring-inset',
-            ringRatio !== null ? 'h-[25px] w-[25px]' : 'h-8 w-8',
-            goalReached
-              ? 'bg-amber-400/20 ring-amber-500/30'
-              : 'bg-primary/[0.16] ring-primary/25',
+            'fly-purse-pad relative grid place-items-center',
+            ringRatio !== null ? 'size-[26px]' : 'size-8',
           )}
         >
           <Fly
-            size={ringRatio !== null ? 24 : isMobile ? 30 : 28}
+            size={ringRatio !== null ? 26 : rewardGain ? 42 : isMobile ? 36 : 32}
+            oversample={1.5}
             paused
-            y={-2}
+            y={ringRatio !== null ? -3 : rewardGain ? -5 : -4}
+            className="absolute"
             interactive={false}
           />
         </span>
@@ -239,17 +241,25 @@ export function FlyCounter({
       <AnimatedNumber
         value={balance}
         haptics
-        className="relative text-[15px] font-black leading-none tabular-nums text-foreground"
+        className={cn('relative text-[15px] font-black leading-none tabular-nums tracking-tight', rewardGain && 'text-[17px]')}
       />
-
-      {onClick && (
-        <span className="absolute -right-0.5 -top-0.5 z-10 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm ring-2 ring-background">
-          <Plus className="h-2.5 w-2.5 stroke-[3.5]" />
+      {!!rewardGain && (
+        <span className="ml-1 rounded-full bg-[#41793a] px-2.5 py-1.5 text-sm font-black leading-tight tabular-nums text-white">
+          +{rewardGain.toLocaleString()}
         </span>
       )}
 
+      {onClick && (
+        <button type="button" onClick={onClick} aria-label={`${label}. Get more flies`}
+          className="group absolute -inset-y-px inset-x-0 flex items-center justify-end rounded-[inherit] pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+          <span className="pointer-events-none mb-0.5 grid size-6 place-items-center rounded-[9px] bg-[#447d3f] text-white shadow-[0_2px_0_#2c511a] group-hover:bg-[#366e31] group-active:shadow-none">
+            <Plus aria-hidden className="size-4 stroke-[3.25]" />
+          </span>
+        </button>
+      )}
+
       <AnimatePresence>
-        {bump && (
+        {bump && !rewardGain && (
           <motion.span
             key="bump"
             initial={{ opacity: 0, x: '-50%', y: -10, scale: 0.3, rotate: -10 }}

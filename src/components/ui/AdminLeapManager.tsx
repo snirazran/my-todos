@@ -20,16 +20,12 @@ import { useAdminConfig } from '@/components/admin/useAdminConfig';
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import type { QuestReward, QuestRewards } from '@/lib/quests/types';
 import {
-  LEAP_MARK_IDS,
   type BonusRarity,
   type BonusReward,
   type BonusRewards,
   type LeapConfigView,
   type LeapLeague,
-  type LeapMarkConfig,
-  type LeapMarkId,
 } from '@/lib/leap/types';
-import { markTargets } from '@/lib/leap/targets';
 import { cn } from '@/lib/utils';
 
 const RARITIES: BonusRarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -129,11 +125,6 @@ function PrizeLane({
   );
 }
 
-const MARK_COPY: Record<LeapMarkId, { title: string; blurb: string; emoji: string }> = {
-  hold: { title: 'Stay', blurb: 'Keeps the player in their league.', emoji: '🛟' },
-  leap: { title: 'Move up', blurb: 'Opens the gift and promotes next week. Its % is set per league.', emoji: '🚀' },
-};
-
 export function AdminLeapManager() {
   const leap = useAdminConfig<LeapConfigView>({
     url: '/api/admin/leap',
@@ -149,30 +140,6 @@ export function AdminLeapManager() {
     [catalog],
   );
 
-  const previewRows = useMemo(() => {
-    if (!config) return [];
-    const examples = [
-      { label: '1 habit, 3× a week', scheduled: 3, days: 3 },
-      { label: '1 daily habit', scheduled: 7, days: 7 },
-      { label: '3 daily habits', scheduled: 21, days: 7 },
-      { label: '5 weekday habits', scheduled: 25, days: 5 },
-    ];
-    const top = Math.max(0, config.leagues.length - 1);
-    return examples.map((example) => {
-      const first = markTargets(config, example.scheduled, example.days, 0);
-      const last = markTargets(config, example.scheduled, example.days, top);
-      return {
-        ...example,
-        stay: first.find((mark) => mark.id === 'hold'),
-        up: first.find((mark) => mark.id === 'leap'),
-        topUp: last.find((mark) => mark.id === 'leap'),
-      };
-    });
-  }, [config]);
-
-  const patchMark = (id: LeapMarkId, next: Partial<LeapMarkConfig>) =>
-    leap.set((prev) => ({ ...prev, marks: { ...prev.marks, [id]: { ...prev.marks[id], ...next } } }));
-
   const patchLeague = (index: number, next: Partial<LeapLeague>) =>
     leap.set((prev) => ({ ...prev, leagues: prev.leagues.map((entry, i) => (i === index ? { ...entry, ...next } : entry)) }));
 
@@ -182,6 +149,8 @@ export function AdminLeapManager() {
 
   const league = config?.leagues[Math.min(leagueIndex, Math.max(0, (config?.leagues.length ?? 1) - 1))];
   const safeLeagueIndex = config ? Math.min(leagueIndex, Math.max(0, config.leagues.length - 1)) : 0;
+  const weeksToReach = config?.leagues.slice(0, safeLeagueIndex)
+    .reduce((total, entry) => total + entry.weeksToAdvance, 0) ?? 0;
 
   return (
     <ConfigShell loading={leap.loading} error={leap.error}>
@@ -192,7 +161,7 @@ export function AdminLeapManager() {
               <div className="min-w-0 flex-1">
                 <ToggleRow
                   title={config.isActive ? 'Leap is live' : 'Leap is off'}
-                  description="Every repeating task is a habit. Hit the week's goal to open that league's gift and move up a Lily league. Nothing else pays."
+                  description="Each completed task earns one hop. Reach the weekly task goal to unlock the gift and advance."
                   checked={config.isActive}
                   onChange={(isActive) => leap.patch({ isActive })}
                 />
@@ -231,7 +200,7 @@ export function AdminLeapManager() {
                       <span>
                         <span className="block text-[13px] font-black leading-tight">{entry.label || `League ${index + 1}`}</span>
                         <span className="block text-[11px] font-bold text-muted-foreground">
-                          Gift at {entry.leapPercent}%
+                          Gift at {entry.taskGoal} tasks
                         </span>
                       </span>
                     </button>
@@ -243,10 +212,13 @@ export function AdminLeapManager() {
                     const last = config.leagues[config.leagues.length - 1];
                     leap.patch({
                       leagues: [
-                        ...config.leagues,
+                        ...config.leagues.map((entry, i) => i === config.leagues.length - 1
+                          ? { ...entry, weeksToAdvance: Math.min(i + 1, 52) }
+                          : entry),
                         {
                           label: 'New Lily',
-                          leapPercent: Math.min(95, (last?.leapPercent ?? config.marks.leap.percent) + 5),
+                          taskGoal: 3,
+                          weeksToAdvance: 0,
                           weekRewards: last?.weekRewards ?? [],
                           plusWeekRewards: last?.plusWeekRewards ?? [],
                         },
@@ -267,7 +239,7 @@ export function AdminLeapManager() {
                   subtitle={
                     safeLeagueIndex === 0
                       ? 'Everyone starts here.'
-                      : `Reached after ${safeLeagueIndex} Leap week${safeLeagueIndex === 1 ? '' : 's'}.`
+                      : `Reached after ${weeksToReach} successful week${weeksToReach === 1 ? '' : 's'}.`
                   }
                   icon={<span className="text-[20px]">{LEAGUE_EMOJI[safeLeagueIndex % LEAGUE_EMOJI.length]}</span>}
                   actions={
@@ -276,7 +248,8 @@ export function AdminLeapManager() {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          leap.patch({ leagues: config.leagues.filter((_, i) => i !== safeLeagueIndex) });
+                          leap.patch({ leagues: config.leagues.filter((_, i) => i !== safeLeagueIndex)
+                            .map((entry, i, list) => i === list.length - 1 ? { ...entry, weeksToAdvance: 0 } : entry) });
                           setLeagueIndex(Math.max(0, safeLeagueIndex - 1));
                         }}
                       >
@@ -295,9 +268,14 @@ export function AdminLeapManager() {
                           className={inputClass}
                         />
                       </Field>
-                      <Field label="Gift opens at" hint="Share of the week's scheduled ticks. Hitting it also moves the player up.">
-                        <NumberInput value={league.leapPercent} min={1} max={100} suffix="%" onChange={(leapPercent) => patchLeague(safeLeagueIndex, { leapPercent })} />
+                      <Field label="Gift opens at" hint="Completed tasks per week.">
+                        <NumberInput value={league.taskGoal} min={2} max={500} suffix="tasks" onChange={(taskGoal) => patchLeague(safeLeagueIndex, { taskGoal })} />
                       </Field>
+                      {safeLeagueIndex < config.leagues.length - 1 && (
+                        <Field label="Weeks to advance" hint="Weeks that meet the goal. They can be spread out.">
+                          <NumberInput value={league.weeksToAdvance} min={1} max={52} suffix="weeks" onChange={(weeksToAdvance) => patchLeague(safeLeagueIndex, { weeksToAdvance })} />
+                        </Field>
+                      )}
                     </FieldGrid>
 
                     <div className="overflow-hidden rounded-2xl border border-border/70">
@@ -339,7 +317,7 @@ export function AdminLeapManager() {
           {section === 'welcome' ? (
             <AdminCard
               title="Welcome gift"
-              subtitle="Given once, the first time a player ever finishes a habit. It opens from the join screen."
+              subtitle="Given once, the first time a player ever finishes a task. It opens from the join screen."
               icon={<span className="text-[20px]">🎁</span>}
             >
               {lane(config.firstHopRewards, (firstHopRewards) => leap.patch({ firstHopRewards }))}
@@ -349,60 +327,22 @@ export function AdminLeapManager() {
           {section === 'week' ? (
             <AdminCard
               title="Weekly goals"
-              subtitle="Targets are a share of the ticks a player scheduled, so every schedule is judged against itself. Move up opens the chest; Stay only protects the league. Targets only go down once the week starts."
-              icon={<span className="text-[20px]">🎯</span>}
+              subtitle="Tasks can all be finished in a day. Each week that meets the goal earns a gift. A missed week keeps all progress."
             >
-              <div className="grid gap-4 md:grid-cols-2">
-                {LEAP_MARK_IDS.map((id) => {
-                  const mark = config.marks[id];
-                  const copy = MARK_COPY[id];
+              <div className="divide-y">
+                {config.leagues.map((entry, index) => {
                   return (
-                    <div key={id} className="rounded-2xl bg-muted/45 p-4">
-                      <div className="mb-3 flex items-center gap-2">
-                        <span className="text-[20px]">{copy.emoji}</span>
-                        <div>
-                          <p className="text-[15px] font-black">{copy.title}</p>
-                          <p className="text-[12px] font-medium text-muted-foreground">{copy.blurb}</p>
-                        </div>
-                      </div>
-                      <FieldGrid cols={2}>
-                        {id === 'hold' ? (
-                          <Field label="Share of scheduled">
-                            <NumberInput value={mark.percent} min={1} max={100} suffix="%" onChange={(percent) => patchMark(id, { percent })} />
-                          </Field>
-                        ) : (
-                          <Field label="Share of scheduled">
-                            <button
-                              type="button"
-                              onClick={() => setSection('leagues')}
-                              className="flex h-10 items-center rounded-xl border border-dashed border-border px-3 text-[12px] font-black text-primary"
-                            >
-                              Per league →
-                            </button>
-                          </Field>
-                        )}
-                        <Field label="At least">
-                          <NumberInput value={mark.minDays} min={1} max={7} suffix="days" onChange={(minDays) => patchMark(id, { minDays })} />
-                        </Field>
-                        <Field label="At least">
-                          <NumberInput value={mark.minScheduled} min={1} max={100} suffix="ticks" onChange={(minScheduled) => patchMark(id, { minScheduled })} />
-                        </Field>
-                      </FieldGrid>
-                    </div>
+                    <button key={index} type="button" className="flex w-full flex-wrap items-center justify-between gap-3 py-4 text-left"
+                      onClick={() => { setLeagueIndex(index); setSection('leagues'); }}>
+                      <span className="font-bold">{entry.label}</span>
+                      <span className="text-sm tabular-nums text-muted-foreground">
+                        {entry.taskGoal} tasks per week · {entry.weeksToAdvance
+                          ? `${entry.weeksToAdvance} qualifying week${entry.weeksToAdvance === 1 ? '' : 's'} to advance`
+                          : 'Top league'}
+                      </span>
+                    </button>
                   );
                 })}
-              </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {previewRows.map((row) => (
-                  <div key={row.label} className="rounded-2xl bg-muted/45 p-4">
-                    <p className="text-[14px] font-black">{row.label}</p>
-                    <p className="mt-0.5 text-[12px] font-bold text-muted-foreground">
-                      {row.stay?.available ? `Stay at ${row.stay.target}` : 'No Stay goal'} ·{' '}
-                      {row.up?.available ? `Gift at ${row.up.target}` : 'No gift goal'}
-                      {row.topUp?.available ? ` · Top league gift at ${row.topUp.target}` : ''}
-                    </p>
-                  </div>
-                ))}
               </div>
             </AdminCard>
           ) : null}

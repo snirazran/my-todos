@@ -4,6 +4,7 @@ import TaskModel from '@/lib/models/Task';
 import { settleFlyGrant } from '@/lib/economy/ledger';
 import { roomConceptFor } from '@/lib/room/conceptServer';
 import { getZonedToday } from '@/lib/utils';
+import { recordNotificationAction } from '@/lib/notifications/actions';
 import {
   ADVENTURE_ENERGY_MAX,
   ADVENTURE_REWARD_FLIES,
@@ -270,7 +271,7 @@ export async function applyAdventureAction(args: {
     const episode = storyEpisodeAt(index);
     const picked = findStoryChoice(episode, choice);
     if (picked && !record.talk && tripIsOver(record, Date.now())) {
-      await UserModel.updateOne(
+      const answer = await UserModel.updateOne(
         { _id: userId, 'adventure.day': record.day, 'adventure.talk': { $exists: false } },
         {
           $set: {
@@ -288,6 +289,9 @@ export async function applyAdventureAction(args: {
           },
         },
       );
+      if (answer.modifiedCount) await recordNotificationAction(userId, {
+        kind: 'story', trip: +new Date(record.startedAt), episode: episode.id,
+      });
     }
   } else if (isAdmin && action === 'debug-start') {
     await startAdventure(userId, today, {

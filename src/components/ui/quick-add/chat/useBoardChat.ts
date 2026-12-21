@@ -115,14 +115,29 @@ function revealQuestion(main: HTMLElement, signal: AbortSignal) {
   });
 }
 
+// Normally reveal the first day of a batch. When planning ahead, a new task
+// for today should leave the planner in place, including its scroll position.
+export function boardArrivalDate(firstDate: string, viewed: string | null, created: boolean, today: string) {
+  return created && firstDate === today && viewed && viewed > today ? viewed : firstDate;
+}
+
 export function useBoardChat(
   open: boolean,
   frog: RefObject<FrogHandle | null>,
+  viewedDate: string | null,
   selectDay: (day: string | null) => void,
 ) {
   const [speech, speak] = useState<string | null>(null);
   const current = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => current.current?.abort(), [open]);
+  // A save can finish after the user changes the visible day.
+  const viewed = useRef(viewedDate);
+  useLayoutEffect(() => { viewed.current = viewedDate; }, [viewedDate]);
+  // A new goal lands on the board after the composer has closed.
+  // Reopening, leaving Today or interacting with the board cancels the flight.
+  useLayoutEffect(() => {
+    if (open) current.current?.abort();
+  }, [open]);
+  useLayoutEffect(() => () => current.current?.abort(), []);
   const reveal = useCallback(async (goals: Goal[] = [], created = false) => {
     const goal = goals[0];
     current.current?.abort();
@@ -135,12 +150,17 @@ export function useBoardChat(
     const main = document.getElementById('main-scroll');
     if (!main) return;
     if (!goal?.id) return revealQuestion(main, signal);
-    const date = firstTaskDate(goal);
-    const day = date === ymdLocal(new Date()) ? null : date;
-    selectDay(day);
-    // Stay on the first requested day instead of paging through the batch.
+    const today = ymdLocal(new Date());
+    const date = boardArrivalDate(firstTaskDate(goal), viewed.current, created, today);
     const ids = goals.flatMap(g => g.id && firstTaskDate(g) === date ? [g.id] : []);
+    if (!ids.length) return;
+    const day = date === today ? null : date;
+    if (day !== viewed.current) selectDay(day);
     await revealBoardGoals(main, ids, day ?? 'today', created, signal);
+    // Let the impact sparks and reduced-motion focus ring finish, then
+    // release listeners and temporary markers even if the board stays idle.
+    const cleanup = window.setTimeout(() => controller.abort(), 1100);
+    signal.addEventListener('abort', () => clearTimeout(cleanup), { once: true });
   }, [frog, selectDay]);
   const board = useMemo(() => ({ speak, reveal }), [reveal]);
   return { board, speech };

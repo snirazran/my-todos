@@ -48,6 +48,11 @@ export const STARTER_PROFILE_ANSWERS = {
   activity: ['on-the-move', 'balanced', 'sitting', 'limited'],
   overwhelm: ['weekly', 'monthly', 'rarely'],
   support: ['3-plus', '2', '1', 'just-me'],
+  // Explicit preferences, separate from demographic or health answers.
+  goalLoad: ['light'],
+  movementStyle: ['gentle'],
+  eveningGoal: ['wind-down'],
+  goalCompany: ['solo'],
 } as const;
 
 export type StarterProfileKey = keyof typeof STARTER_PROFILE_ANSWERS;
@@ -71,7 +76,7 @@ export function parseStarterProfile(read: (key: StarterProfileKey) => unknown): 
 
 export function starterCapacityCap(profile: StarterProfile): number | undefined {
   const caps: number[] = [];
-  if (profile.overwhelm === 'weekly') caps.push(3);
+  if (profile.overwhelm === 'weekly' || profile.goalLoad === 'light') caps.push(3);
   if (profile.overwhelm === 'monthly') caps.push(4);
   if (profile.sleep === 'under-5') caps.push(4);
   return caps.length > 0 ? Math.min(...caps) : undefined;
@@ -202,6 +207,28 @@ export function starterCadenceLabel(
   if (resolved.length === 7) return 'Every day';
   if (resolved.length === 1) return `Every ${WEEKDAY_LONG[resolved[0]]}`;
   return resolved.map((d) => WEEKDAY_SHORT[d]).join(' · ');
+}
+
+export type StarterGoalEdit = Pick<StarterPlanItem, 'id' | 'text' | 'cadence'>;
+
+// Resolve edits against the actual offer. IDs, category links and custom days
+// always come from the plan built by the server.
+export function applyStarterGoalEdits(items: StarterPlanItem[], edits: unknown): StarterPlanItem[] {
+  if (!Array.isArray(edits) || !edits.length) return items;
+  const changes = edits.slice(0, STARTER_PLAN_MAX_TASKS_LIMIT);
+  return items.map((item) => {
+    const change = changes.find((entry) => entry?.id === item.id);
+    if (!change || typeof change.text !== 'string') return item;
+    const text = change.text.trim();
+    if (!text || text.length > 100 || /[\r\n]/.test(text)) return item;
+    const cadence = change.cadence === 'daily' || change.cadence === 'weekdays' || change.cadence === 'weekend'
+      ? change.cadence : item.cadence;
+    return {
+      ...item, text, cadence,
+      days: starterCadenceDays(cadence, item.days),
+      cadenceLabel: starterCadenceLabel(cadence, item.days),
+    };
+  });
 }
 
 export function normalizeStarterTasks(value: unknown): StarterTaskTemplate[] {

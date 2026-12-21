@@ -1,8 +1,10 @@
 'use client';
+
+import { Icon } from '@/components/ui/Icon';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Handshake, Plus, UserPlus } from 'lucide-react';
+import { Check, Plus, UserPlus } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { QuestTrack } from '@/components/ui/QuestTrack';
@@ -277,7 +279,7 @@ export function PondFriendActions({ onAdd, onBuddy }: { onAdd: () => void; onBud
     <div className="flex h-12 items-center rounded-full bg-white px-1 text-[14px] font-bold text-[#2f6b2a] shadow-[0_5px_15px_rgba(17,52,14,0.32)] min-[370px]:text-[15px]">
       <button type="button" onClick={() => { hapticTick(); onBuddy(); }}
         className="flex h-11 items-center gap-2 rounded-full px-3 active:bg-green-50">
-        <Handshake size={21} strokeWidth={2.5} aria-hidden /> Buddy up
+        <Icon name="buddyUp" className="h-6 w-7 shrink-0" /> Buddy up
       </button>
       <span aria-hidden className="h-5 w-px bg-[#2f6b2a]/20" />
       <button type="button" onClick={() => { hapticTick(); onAdd(); }}

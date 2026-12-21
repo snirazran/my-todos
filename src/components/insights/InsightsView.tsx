@@ -752,7 +752,7 @@ function JournalSection({ frogName }: { frogName: string | null }) {
                     <button
                       type="button"
                       onClick={() => void remove(entry.id)}
-                      className="h-8 rounded-[10px] bg-red-500/10 px-2.5 text-[12px] font-black text-red-600 hover:bg-red-500/15"
+                      className="h-8 rounded-[10px] bg-red-500/10 px-2.5 text-[12px] font-black text-red-600 dark:text-destructive hover:bg-red-500/15"
                     >
                       Delete
                     </button>

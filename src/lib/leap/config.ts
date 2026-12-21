@@ -8,19 +8,17 @@ import LeapConfigModel, {
   type LeapConfigDoc,
 } from '@/lib/models/LeapConfig';
 import {
-  LEAP_MARK_IDS,
   type BonusReward,
   type BonusRewards,
   type LeapConfigView,
   type LeapLeague,
-  type LeapMarkConfig,
-  type LeapMarkId,
 } from './types';
 import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 const RETIRED_FIELDS = [
+  'marks',
   'leapGiftTiers',
   'streakRungs',
   'multiplierCap',
@@ -100,24 +98,6 @@ export function sanitizeBonusRewards(value: unknown): BonusRewards {
   return out;
 }
 
-function sanitizeMarks(value: unknown): Record<LeapMarkId, LeapMarkConfig> {
-  const raw = (value && typeof value === 'object' ? value : {}) as Record<
-    string,
-    Partial<LeapMarkConfig> | undefined
-  >;
-  const out = {} as Record<LeapMarkId, LeapMarkConfig>;
-  for (const id of LEAP_MARK_IDS) {
-    const fallback = LEAP_DEFAULTS.marks[id];
-    const entry = raw[id] ?? {};
-    out[id] = {
-      percent: whole(entry.percent, fallback.percent, 1, 100),
-      minDays: whole(entry.minDays, fallback.minDays, 1, 7),
-      minScheduled: whole(entry.minScheduled, fallback.minScheduled, 1, 100),
-    };
-  }
-  return out;
-}
-
 function sanitizeList<T>(
   value: unknown,
   fallback: T[],
@@ -133,11 +113,12 @@ function sanitizeList<T>(
   return out;
 }
 
+const V7_GOALS = [7, 12, 18, 25, 35];
+
 export function normalizeLeapConfig(
   doc: Partial<LeapConfigDoc> | null | undefined,
 ): LeapConfigView {
   const source = (doc ?? {}) as Record<string, unknown>;
-  const marks = sanitizeMarks(source.marks);
   const leagues = sanitizeList<LeapLeague>(
     source.leagues,
     LEAP_DEFAULTS.leagues,
@@ -146,12 +127,13 @@ export function normalizeLeapConfig(
         typeof entry.label === 'string' && entry.label.trim()
           ? entry.label.trim().slice(0, 40)
           : 'Lily',
-      leapPercent: whole(
-        entry.leapPercent,
-        LEAP_DEFAULTS.leagues[index]?.leapPercent ?? marks.leap.percent,
-        1,
-        100,
+      taskGoal: whole(
+        source.configVersion === 7 && entry.taskGoal === V7_GOALS[index]
+          ? undefined
+          : entry.taskGoal,
+        LEAP_DEFAULTS.leagues[index]?.taskGoal ?? 3, 2, 500,
       ),
+      weeksToAdvance: whole(entry.weeksToAdvance || undefined, Math.min(index + 1, 52), 1, 52),
       weekRewards: sanitizeBonusRewards(entry.weekRewards),
       plusWeekRewards:
         entry.plusWeekRewards === undefined
@@ -159,6 +141,9 @@ export function normalizeLeapConfig(
           : sanitizeBonusRewards(entry.plusWeekRewards),
     }),
   );
+  if (leagues.length && leagues !== LEAP_DEFAULTS.leagues) {
+    leagues[leagues.length - 1].weeksToAdvance = 0;
+  }
   return {
     isActive:
       typeof source.isActive === 'boolean'
@@ -168,7 +153,6 @@ export function normalizeLeapConfig(
       source.firstHopRewards === undefined
         ? LEAP_DEFAULTS.firstHopRewards
         : sanitizeBonusRewards(source.firstHopRewards),
-    marks,
     leagues: leagues.length ? leagues : LEAP_DEFAULTS.leagues,
   };
 }
@@ -176,9 +160,9 @@ export function normalizeLeapConfig(
 const LEGACY_LEAP_HELP_TEXTS = [
   'Pick this week’s area on the Quests page and commit to one thing in it.',
   'Tick off a task that repeats. Every one is a hop toward your Leap.',
+  'Tick off a task that repeats. Every one counts toward your weekly league.',
 ];
-const LEAP_HELP_TEXT =
-  'Tick off a task that repeats. Every one counts toward your weekly league.';
+const LEAP_HELP_TEXT = 'Finish a task to earn a hop in your weekly league.';
 
 async function refreshLeapOnboardingCopy() {
   const { default: QuestTemplateModel } = await import('@/lib/models/QuestTemplate');
@@ -217,6 +201,13 @@ async function upgradeLeapConfig(doc: LeapConfigDoc) {
   const leagues = (doc as unknown as { leagues?: unknown }).leagues;
   if (!Array.isArray(leagues)) {
     set.leagues = LEAP_DEFAULTS.leagues;
+  } else if (doc.configVersion === 6 || doc.configVersion === 7) {
+    // Update scoring only. Keep customized names, rewards and task goals.
+    const normalized = normalizeLeapConfig(doc).leagues;
+    leagues.forEach((_, index) => {
+      set[`leagues.${index}.taskGoal`] = normalized[index].taskGoal;
+      set[`leagues.${index}.weeksToAdvance`] = normalized[index].weeksToAdvance;
+    });
   } else {
     set.leagues = leagues.map((entry, index) => {
       if (!entry || typeof entry !== 'object') return entry;
@@ -230,7 +221,8 @@ async function upgradeLeapConfig(doc: LeapConfigDoc) {
           fallback && raw.label === RETIRED_LEAGUE_LABELS[index]
             ? fallback.label
             : raw.label,
-        leapPercent: raw.leapPercent,
+        taskGoal: whole(raw.taskGoal, fallback?.taskGoal ?? 3, 2, 500),
+        weeksToAdvance: index === leagues.length - 1 ? 0 : index + 1,
         weekRewards: withChestFlies(raw.weekRewards, chestFlies),
         plusWeekRewards: withChestFlies(
           raw.plusWeekRewards === undefined
@@ -241,13 +233,12 @@ async function upgradeLeapConfig(doc: LeapConfigDoc) {
       };
     });
   }
-  set.marks = sanitizeMarks(doc.marks);
   await LeapConfigModel.updateOne(
-    { configId: LEAP_CONFIG_ID },
+    { configId: LEAP_CONFIG_ID, configVersion: doc.configVersion ?? { $exists: false } },
     { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
     { strict: false },
   );
-  await refreshLeapOnboardingCopy().catch(() => {});
+  if (doc.configVersion !== 7) await refreshLeapOnboardingCopy().catch(() => {});
 }
 
 let cached: { at: number; value: LeapConfigView } | null = null;

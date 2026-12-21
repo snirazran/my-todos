@@ -13,13 +13,13 @@ export function BuddyTaskInvite({
   onClose: () => void;
   linkOnly?: boolean;
 }) {
-  const { indices } = useWardrobeIndices(open);
+  const { resolvedIndices } = useWardrobeIndices(open);
   return (
     <BuddyStartFlow
       open={open}
       onClose={onClose}
       linkOnly={linkOnly}
-      indices={indices}
+      indices={resolvedIndices}
       source={linkOnly ? 'chat' : 'task_detail'}
       presetGoal={{ kind: 'task', id: taskId, text: taskText, schedule: schedule ?? '' }}
     />

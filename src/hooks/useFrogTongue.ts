@@ -94,6 +94,8 @@ export interface UseFrogTongueOptions {
   durationMs?: number;
   originYOffset?: number;
   keepTargetHiddenUntilPersist?: boolean;
+  /** Leave the frog still until its mouth has closed after the catch. */
+  reactAfterSwallow?: boolean;
 }
 
 export function useFrogTongue({
@@ -106,9 +108,12 @@ export function useFrogTongue({
   durationMs = TONGUE_MS,
   originYOffset = ORIGIN_Y_ADJ,
   keepTargetHiddenUntilPersist = false,
+  reactAfterSwallow = false,
 }: UseFrogTongueOptions) {
   const cooldownUntil = useRef(0);
   const animatingRef = useRef(false);
+  const reactionTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(reactionTimer.current), []);
   const speedRef = useRef(1);
   const timeOffsetRef = useRef(0);
   const lastTickRef = useRef(0);
@@ -285,6 +290,7 @@ export function useFrogTongue({
 
     if (!silent) primeCatchSounds();
 
+    window.clearTimeout(reactionTimer.current);
     const reduced = prefersReducedMotion();
     let combo = 0;
     if (!silent) {
@@ -370,7 +376,7 @@ export function useFrogTongue({
       tipGroupEl.current.style.visibility = 'hidden';
     }
 
-    if (!reduced) {
+    if (!reduced && !reactAfterSwallow) {
       pulseBox(
         frogBoxRef?.current,
         [
@@ -819,7 +825,7 @@ export function useFrogTongue({
             }
             const pullX = shape.dir.x * 3.5;
             const pullY = shape.dir.y * 3.5;
-            pulseFrog(
+            if (!reactAfterSwallow) pulseFrog(
               [
                 { transform: 'translate(0px, 0px)' },
                 {
@@ -883,7 +889,13 @@ export function useFrogTongue({
         rootNode?.setAttribute('d', '');
 
         if (!grab.silent) {
-          frogRef.current?.fireEmote(catchEmote(grab.combo, grab.golden));
+          const react = () => frogRef.current?.fireEmote(catchEmote(grab.combo, grab.golden));
+          if (reactAfterSwallow) {
+            // Allow the Rive close-mouth clip to finish before changing poses.
+            reactionTimer.current = window.setTimeout(react, 310);
+          } else {
+            react();
+          }
           playGulp(grab.combo, grab.golden);
           if (grab.completed) {
             if (grab.golden) hapticCelebrate();
@@ -895,7 +907,7 @@ export function useFrogTongue({
             if (mouth) showComboLabel(mouth.x, mouth.y, grab.combo, grab.reduced);
           }
           lastCatchEndRef.current = performance.now();
-          if (!grab.reduced) {
+          if (!grab.reduced && !reactAfterSwallow) {
             pulseFrog(
               [
                 { transform: 'scale(1, 1)' },
@@ -972,6 +984,7 @@ export function useFrogTongue({
     getMouthDoc,
     grab,
     keepTargetHiddenUntilPersist,
+    reactAfterSwallow,
     trackMovingTarget,
   ]);
 

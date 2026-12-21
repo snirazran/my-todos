@@ -2,6 +2,20 @@ export const ONBOARDING_SELECTIONS_KEY = 'onboardingSelections';
 const ONBOARDING_RESUME_KEY = 'onboardingResumeAt';
 const ONBOARDING_RESUME_TTL_MS = 24 * 60 * 60 * 1000;
 
+// Only the in-app redirect from a successful new-account email link can
+// auto-submit a confirmed plan. A later visit still requires review.
+let newEmailUser: string | null = null;
+
+export function markNewEmailUser(uid: string) {
+  newEmailUser = uid;
+}
+
+export function takeNewEmailUser() {
+  const uid = newEmailUser;
+  newEmailUser = null;
+  return uid;
+}
+
 export type OnboardingDraft = Record<string, string[]>;
 
 export function loadOnboardingDraft(): OnboardingDraft {

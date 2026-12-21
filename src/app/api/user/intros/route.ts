@@ -10,6 +10,7 @@ const INTRO_KEYS = new Set([
   'quickAddNl',
   'quickAddTagEdit',
   'firstRun',
+  'firstHome',
   'tapToWear',
   'tryOn',
   'fliesRescale',

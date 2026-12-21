@@ -357,6 +357,24 @@ export type ActiveFrogodoroTimer = {
 };
 
 export type NotificationPrefs = {
+  streaks?: boolean;
+  trainStories?: boolean;
+  progressNotes?: boolean;
+  savedDeals?: boolean;
+  buddyUpdates?: boolean;
+  buddyQueue?: { id: string; date: string; at: Date }[];
+  socialInvites?: boolean;
+  taskPreviews?: boolean;
+  snoozes?: { id: string; date: string; key: string; due: Date }[];
+  eveningMinutes?: number | null;
+  quietFrom?: number;
+  eveningActivity?: { day: string; minute: number }[];
+  eveningTasks?: { day: string; minute: number }[];
+  lastActiveAt?: Date;
+  lastScheduledAt?: Date;
+  lastOptionalDay?: string;
+  lastRoutineAt?: Date;
+  lastBuddyAt?: Date;
   fcmTokens: string[]; // Device FCM tokens (one per device)
   androidFcmTokens?: string[]; // Subset of fcmTokens that are Android
   iosFcmTokens?: string[]; // Subset of fcmTokens that are iOS
@@ -366,6 +384,8 @@ export type NotificationPrefs = {
   lastNotifiedAt?: Date; // Prevent duplicate sends
   reminderIgnoredCount?: number; // Consecutive routine reminders sent with no app activity; mutes nudges at threshold
   lastTaskNudgeDay?: string;
+  flyCatch?: boolean;
+  lastFlyCatchDay?: string;
   timezone: string; // User's IANA timezone
   morningSlot: number; // Best morning notification hour (0-23), default 9
   eveningSlot: number; // Best evening notification hour (0-23), default 21

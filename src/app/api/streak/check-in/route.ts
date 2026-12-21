@@ -3,6 +3,7 @@ import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import { performCheckIn } from '@/lib/streak/loginStreak';
 import { recordStreakEvaluated } from '@/lib/streak/analytics';
+import { recordNotificationAction } from '@/lib/notifications/actions';
 import UserModel from '@/lib/models/User';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,9 @@ export async function POST(req: NextRequest) {
     const user = await UserModel.findById(userId).select('premiumUntil').lean();
     const isPremium = !!user?.premiumUntil && new Date(user.premiumUntil) > new Date();
     await recordStreakEvaluated({ userId, result, isPremium });
+    if (result.extended && result.view?.checkedInToday) await recordNotificationAction(userId, {
+      kind: 'visit', day: result.view.lastDayKey, count: result.view.count,
+    });
 
     return NextResponse.json(result, {
       headers: { 'Cache-Control': 'no-store' },

@@ -14,6 +14,7 @@ import {
 import type { DisplayDay } from '@/components/board/helpers';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { SwitchThumb } from '@/components/ui/switch';
 import {
   FIELD_TILE,
   PRIMARY_BUTTON,
@@ -49,7 +50,7 @@ const noop = () => {};
 const DRAWER = 'cubic-bezier(.32,.72,0,1)';
 
 const ROUND_BUTTON =
-  'absolute grid h-9 w-9 place-items-center rounded-full bg-muted/60 text-foreground/70 outline-none transition-[background-color,transform] duration-150 ease-out before:absolute before:-inset-1 active:scale-90 focus-visible:ring-2 focus-visible:ring-primary/50 [@media(hover:hover)]:hover:bg-muted';
+  'absolute grid h-9 w-9 place-items-center rounded-full bg-muted/60 text-foreground/70 outline-none transition-[background-color,transform] duration-150 ease-out before:absolute before:-inset-1 active:scale-90 focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:hover:bg-muted';
 
 const sameDays = (a: number[], b: number[]) =>
   a.length === b.length && b.every((d) => a.includes(d));
@@ -177,7 +178,7 @@ function TimePane({
           hapticTick();
           setRemind(!remind);
         }}
-        className="mb-4 flex h-14 w-full items-center gap-3 rounded-2xl bg-muted/50 pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="mb-4 flex h-14 w-full items-center gap-3 rounded-2xl bg-muted/50 pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Squircle tint="amber" size="lg">
           <Bell className="h-[18px] w-[18px]" strokeWidth={2.5} />
@@ -185,19 +186,7 @@ function TimePane({
         <span className="min-w-0 flex-1 text-[15px] font-extrabold text-foreground">
           Remind me
         </span>
-        <span
-          className={cn(
-            'inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ease-out',
-            remind ? 'bg-[#447d3f]' : 'bg-foreground/15',
-          )}
-        >
-          <span
-            className={cn(
-              'h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
-              remind ? 'translate-x-5' : 'translate-x-0',
-            )}
-          />
-        </span>
+        <SwitchThumb checked={remind} />
       </button>
       {remind && (
         <label className="mb-4 flex items-center justify-between gap-2 px-2 text-sm font-bold">
@@ -231,7 +220,7 @@ function TimePane({
         <button
           type="button"
           onClick={remove}
-          className="mt-2 h-10 w-full rounded-xl text-[13.5px] font-bold text-rose-500 transition-colors [@media(hover:hover)]:hover:bg-rose-500/10"
+          className="mt-2 h-10 w-full rounded-xl text-[13.5px] font-bold text-rose-500 dark:text-destructive transition-colors [@media(hover:hover)]:hover:bg-rose-500/10"
         >
           Remove time
         </button>

@@ -13,6 +13,7 @@ const VELOCITY_WINDOW_MS = 100;
 const TAP_SLOP_PX = 6;
 const TAP_MS = 350;
 const TYPE_RESET_MS = 900;
+const EDGE_MASK = 'linear-gradient(to bottom, transparent, #000 var(--wheel-edge, 22%), #000 calc(100% - var(--wheel-edge, 22%)), transparent)';
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
@@ -326,22 +327,20 @@ export function WheelPicker({
           typeDigit(event.key);
         }
       }}
-      className={`relative select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${className}`}
+      className={`relative select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:[--wheel-edge:7%] dark:[--wheel-fade:0.1] ${className}`}
       style={{
         height,
         touchAction: 'none',
         cursor: 'grab',
-        maskImage:
-          'linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent)',
-        WebkitMaskImage:
-          'linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent)',
+        maskImage: EDGE_MASK,
+        WebkitMaskImage: EDGE_MASK,
       }}
     >
       {faces.map(({ index, distance }) => {
         // The iPhone wheel is a cylinder: faces rotate away from the band and
         // fade as they go, which is what makes motion readable at speed.
         const angle = Math.max(-70, Math.min(70, distance * 22));
-        const opacity = Math.max(0, 1 - Math.abs(distance) * 0.34);
+        const opacity = `calc(1 - ${Math.abs(distance)} * var(--wheel-fade, 0.34))`;
         const isCurrent = Math.abs(distance) < 0.5;
         const scale = 1 - Math.min(1, Math.abs(distance)) * shrink;
         return (

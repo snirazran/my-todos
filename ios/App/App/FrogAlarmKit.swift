@@ -50,7 +50,7 @@ enum FrogAlarmKit {
                 guard state == .authorized else { return }
 
                 let title: LocalizedStringResource =
-                    phase == "break" ? "Break's over" : "Focus done"
+                    phase == "break" ? "Break complete" : "Focus complete"
                 let alert = AlarmPresentation.Alert(
                     title: title,
                     stopButton: AlarmButton(

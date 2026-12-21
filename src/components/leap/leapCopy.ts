@@ -1,14 +1,6 @@
-import type { BonusRewards, LeapView, LeapWeekResult } from '@/lib/leap/types';
-import { lineGoal } from '@/lib/leap/targets';
+import { promotionProgress } from '@/lib/leap/targets';
+import type { LeapView, LeapWeekResult } from '@/lib/leap/types';
 import { LILY_LADDER_ART } from './LeapRail';
-
-export function leapRepeating(view: LeapView) {
-  return (view.repeating ?? 0) > 0 || view.week.scheduled > 0;
-}
-
-export function leapHasHabits(view: LeapView) {
-  return view.week.scheduled > 0 || view.week.habits > 0;
-}
 
 export function leapCompeting(view: LeapView) {
   return view.week.leap.available;
@@ -20,6 +12,18 @@ export function leagueName(view: LeapView, index = view.league) {
 
 export function nextLeagueName(view: LeapView) {
   return view.leagues[view.league + 1]?.label ?? null;
+}
+
+export function leagueProgress(view: LeapView) {
+  return promotionProgress(
+    view.leagues[view.league]?.weeksToAdvance ?? 0,
+    view.leagueWeeks ?? 0,
+    view.week.leap.reached,
+  );
+}
+
+export function promotionName(view: LeapView) {
+  return leagueProgress(view).finalWeek ? nextLeagueName(view) : null;
 }
 
 export function leagueArt(index: number) {
@@ -42,30 +46,11 @@ export function weekEndDay(weekKey: string) {
 }
 
 export function leapTarget(view: LeapView) {
-  const { leap, hops, activeDays } = view.week;
-  if (!leap.available) return 0;
-  return leap.reached ? leap.target : lineGoal(leap, hops, activeDays);
+  return view.week.leap.available ? view.week.leap.target : 0;
 }
 
 export function leapLeft(view: LeapView) {
-  return Math.max(0, leapTarget(view) - view.week.hops);
-}
-
-export function leapHoldGoal(view: LeapView) {
-  const { hold, hops, activeDays } = view.week;
-  if (!hold.available) return 0;
-  return hold.reached ? hold.target : lineGoal(hold, hops, activeDays);
-}
-
-export function leapHoldLeft(view: LeapView) {
-  if (view.week.hold.reached) return 0;
-  return Math.max(0, leapHoldGoal(view) - view.week.hops);
-}
-
-export function leapStayMark(view: LeapView) {
-  if (view.league <= 0 || !view.week.hold.available) return undefined;
-  const goal = leapHoldGoal(view);
-  return goal > 0 && goal < leapTarget(view) ? goal : undefined;
+  return view.week.leap.reached ? 0 : Math.max(0, leapTarget(view) - view.week.hops);
 }
 
 export type LeapChestState = 'idle' | 'progress' | 'ready' | 'plusReady' | 'opened';
@@ -77,12 +62,7 @@ export function leapChestState(view: LeapView): LeapChestState {
     if (view.isPremium && !chest.plusClaimed && chest.plusRewards.length > 0) return 'plusReady';
     return 'opened';
   }
-  return leapHasHabits(view) && leapCompeting(view) ? 'progress' : 'idle';
-}
-
-export function leapChestRewards(view: LeapView): BonusRewards {
-  const { chest } = view.week;
-  return view.isPremium ? [...chest.rewards, ...chest.plusRewards] : chest.rewards;
+  return leapCompeting(view) ? 'progress' : 'idle';
 }
 
 export function leapPlusChestWaiting(view: LeapView) {
@@ -90,108 +70,22 @@ export function leapPlusChestWaiting(view: LeapView) {
   return !view.isPremium && chest.landed && !chest.plusClaimed && chest.plusRewards.length > 0;
 }
 
-export function leapChestLine(view: LeapView): string {
-  const state = leapChestState(view);
-  const next = nextLeagueName(view);
-  if (state === 'ready') return 'Your gift is ready to open';
-  if (state === 'plusReady') return 'Your Plus gift is ready to open';
-  if (state === 'opened') {
-    return next ? `Gift opened. You move up to ${next} next week.` : 'Gift opened. You stay on top.';
-  }
-  if (state === 'progress') {
-    const left = leapLeft(view);
-    return `${habitsWord(left)} to open your gift`;
-  }
-  return leapStatus(view);
-}
-
-export const habitsWord = (count: number) => `${count} habit${count === 1 ? '' : 's'}`;
+export const tasksWord = (count: number) => `${count} task${count === 1 ? '' : 's'}`;
 
 export function leagueTitle(label: string | null | undefined) {
   return `${label ?? 'Lily'} League`;
 }
 
-export function leapDaysLeft(view: LeapView) {
-  const days = view.week.daysLeft;
-  return days <= 1 ? 'Last day' : `${days} days`;
-}
-
 export function leapRule(view: LeapView): string {
-  if (!leapHasHabits(view) || !leapCompeting(view)) return 'Your weekly habit league';
   const next = nextLeagueName(view);
   if (view.week.leap.reached) {
-    return next
-      ? `You move up to the ${leagueTitle(next)} when the week ends`
-      : 'You won the top prize this week';
-  }
-  const target = habitsWord(leapTarget(view));
-  return next
-    ? `Finish ${target} to advance to the next league`
-    : `Finish ${target} to win the top prize`;
-}
-
-export function leapStatus(view: LeapView): string {
-  const { week } = view;
-  if (!leapRepeating(view)) return 'Make a task repeat to join';
-  if (!leapHasHabits(view)) {
-    return view.league > 0
-      ? 'No habits this week. Your league is safe.'
-      : 'No habits this week';
-  }
-  const next = nextLeagueName(view);
-  if (week.leap.reached) {
-    return next ? 'Promotion locked in!' : 'Top prize won this week';
-  }
-  if (!leapCompeting(view)) {
-    return week.scheduledDays < 2 ? 'Schedule habits on at least 2 days to unlock a weekly target' : 'Add one more habit to unlock a weekly target';
-  }
-  if (week.hops >= week.leap.target && week.activeDays < week.leap.minDays) {
-    return 'Finish a habit on another day';
-  }
-  const holdLeft = leapHoldLeft(view);
-  if (view.league > 0 && week.hold.available && holdLeft > 0) {
-    return week.daysLeft > 3
-      ? `${habitsWord(holdLeft)} to stay in ${leagueName(view)}`
-      : `${habitsWord(holdLeft)} to leave the demotion zone`;
+    if (!next) return 'You won the top gift this week!';
+    return leagueProgress(view).promotes ? `Next week we hop to ${next}!` : 'Weekly goal complete!';
   }
   const left = leapLeft(view);
-  const near = left <= Math.max(3, Math.ceil(leapTarget(view) * 0.3));
-  if (near) {
-    const more = `${left} more habit${left === 1 ? '' : 's'}`;
-    return `${more} to open your gift`;
-  }
-  return week.hops > 0
-    ? `${habitsWord(week.hops)} done this week`
-    : 'Finish your first habit this week';
-}
-
-export function leapHint(view: LeapView): string {
-  if (!leapRepeating(view)) {
-    return 'Make any task repeat. Finish enough of them in a week to open your league gift.';
-  }
-  if (!leapHasHabits(view) || !leapCompeting(view)) {
-    return 'Every repeating task you finish counts toward this week’s gift.';
-  }
-  const next = nextLeagueName(view);
-  const target = habitsWord(leapTarget(view));
-  const goal = next
-    ? `Finish ${target} this week to open your gift and advance to the ${leagueTitle(next)}.`
-    : `Finish ${target} this week to open the top gift.`;
-  const stay = leapStayMark(view);
-  const keep = stay
-    ? ` Finish ${habitsWord(stay)} to stay in the ${leagueTitle(leagueName(view))}.`
-    : '';
-  return `Every repeating task you finish counts. ${goal}${keep}`;
-}
-
-
-export function joinFrogLine(view: LeapView): string {
-  const { week } = view;
-  const next = nextLeagueName(view);
-  if (leapHasHabits(view) && leapCompeting(view) && !week.leap.reached && next) {
-    return `${leapTarget(view)} habits by ${weekEndDay(week.weekKey)} opens our gift, and we leap to ${next}!`;
-  }
-  return 'Every repeating goal you finish counts toward this week’s progress.';
+  if (!view.week.leap.available) return 'A new weekly goal is coming soon.';
+  if (!view.week.hops) return `Finish ${tasksWord(left)} this week to unlock your gift.`;
+  return `Finish ${left} more task${left === 1 ? '' : 's'} to unlock your weekly gift.`;
 }
 
 export function resultFrogLine(result: LeapWeekResult): string {
@@ -208,7 +102,8 @@ export function resultFrogLine(result: LeapWeekResult): string {
     case 'down':
       return "We'll hop back!";
     default:
-      if (result.firstWeek) return 'This week we aim higher!';
+      if (result.goalMet) return 'One week closer!';
+      if (result.firstWeek) return 'Every hop counts!';
       if (short > 0 && result.hops > 0) return 'So close! This week?';
       return 'Fresh week, fresh hops!';
   }

@@ -371,7 +371,7 @@ export function DeleteDataDialog({
       {open && (
         <DialogShell onClose={onClose}>
           <div className="mt-2 flex flex-col items-center text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-500 text-white">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-500 text-white dark:bg-destructive dark:text-destructive-foreground">
               <AlertCircle className="h-7 w-7" strokeWidth={2.5} />
             </div>
             <h3 className="mt-4 text-lg font-black leading-tight tracking-tight text-foreground">
@@ -388,7 +388,7 @@ export function DeleteDataDialog({
               type="button"
               onClick={onConfirm}
               disabled={deleting}
-              className="h-12 w-full rounded-2xl bg-rose-500 text-base font-black tracking-tight text-white shadow-[0_4px_0_0_#9b1c1c] ring-1 ring-rose-700/40 transition-all hover:-translate-y-0.5 hover:shadow-[0_5px_0_0_#9b1c1c] active:translate-y-1 active:shadow-none disabled:opacity-60 disabled:pointer-events-none"
+              className="h-12 w-full rounded-2xl bg-rose-500 text-base font-black tracking-tight text-white dark:bg-destructive dark:text-destructive-foreground shadow-[0_4px_0_0_#9b1c1c] ring-1 ring-rose-700/40 transition-all hover:-translate-y-0.5 hover:shadow-[0_5px_0_0_#9b1c1c] active:translate-y-1 active:shadow-none disabled:opacity-60 disabled:pointer-events-none"
             >
               {deleting ? 'Deleting…' : 'Delete Account'}
             </button>

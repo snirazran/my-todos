@@ -156,7 +156,7 @@ async function mintToken(registration: ServiceWorkerRegistration) {
   });
 }
 
-async function registerToken() {
+async function registerToken(companion = false) {
   try {
     let registration = await activeRegistration();
     let token: string;
@@ -179,7 +179,7 @@ async function registerToken() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ fcmToken: token, timezone, platform: 'web' }),
+        body: JSON.stringify({ fcmToken: token, timezone, platform: 'web', companion }),
       });
       bindForeground();
     }
@@ -194,7 +194,7 @@ async function registerToken() {
  * timer / scheduled-task / smart-reminder send paths deliver to them as-is.
  * Returns the resulting browser permission state.
  */
-export async function enableWebPush(): Promise<NotificationPermission> {
+export async function enableWebPush(companion = false): Promise<NotificationPermission> {
   if (!(await isWebPushSupported())) {
     return webPushPermission() as NotificationPermission;
   }
@@ -206,7 +206,7 @@ export async function enableWebPush(): Promise<NotificationPermission> {
   if (permission !== 'granted') return permission;
 
   setWebPushPref('on');
-  await registerToken();
+  await registerToken(companion);
   return permission;
 }
 

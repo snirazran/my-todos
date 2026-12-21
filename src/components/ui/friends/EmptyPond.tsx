@@ -1,7 +1,9 @@
 'use client';
 
+import { Icon } from '@/components/ui/Icon';
+
 import React from 'react';
-import { Handshake, PartyPopper, UserPlus } from 'lucide-react';
+import { PartyPopper, UserPlus } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 
 const PERKS = [
@@ -16,7 +18,7 @@ const PERKS = [
     body: 'A tap tells them you saw it — and pays you both.',
   },
   {
-    icon: <Handshake className="h-5 w-5" strokeWidth={2.5} />,
+    icon: <Icon name="buddyUp" className="h-6 w-7 shrink-0" />,
     title: 'Buddy up on a task',
     body: 'Share one goal and keep each other honest.',
   },

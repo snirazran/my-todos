@@ -1,88 +1,26 @@
-import { getAdminMessaging } from '@/lib/firebaseAdmin';
 import UserModel from '@/lib/models/User';
-import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { sendNote } from '@/lib/notifications/send';
+import { HOUR } from '@/lib/notifications/policy';
+import type { NotificationPrefs } from '@/lib/types/UserDoc';
 
-function isInvalidTokenError(err: unknown) {
-  const code = (err as { code?: string } | null)?.code;
-  return (
-    code === 'messaging/registration-token-not-registered' ||
-    code === 'messaging/invalid-registration-token'
-  );
-}
+const social = {
+  friend_request: ['New friend request', 'Someone would like to share daily wins with you.'],
+  friend_accepted: ['Friend request accepted', 'You’re friends now. A very good day at the pond.'],
+  buddy_invite: ['Goal Buddy invite', 'A friend wants to share a task. Take a look together.'],
+  buddy_accepted: ['You’re Goal Buddies', 'Your shared task is ready. I’ll cheer for both of you.'],
+  buddy_repeat_request: ['New schedule proposed', 'Your buddy suggested a change. The two of you get to decide.'],
+  buddy_repeat_approved: ['Schedule updated', 'Your buddy agreed. You’re on the new schedule together.'],
+};
 
-export async function buddyDisplayName(userId: string): Promise<string> {
-  const u = await UserModel.findById(userId)
-    .select('name frogName')
-    .lean<{ name?: string; frogName?: string }>();
-  return u?.name || u?.frogName || 'A friend';
-}
-
-/**
- * Send a visible push notification for a Goal Buddy event. `path` deep-links the
- * tap (web SW + native both read data.path). Best-effort; never throws.
- */
-export async function sendBuddyPush(
-  userId: string,
-  opts: { title: string; body: string; path: string; type: string },
-) {
+export async function sendBuddyPush(userId: string, opts: { path: string; type: keyof typeof social }) {
   try {
-    const user = await UserModel.findById(userId, {
-      'notificationPrefs.fcmTokens': 1,
-    }).lean<{ notificationPrefs?: { fcmTokens?: string[] } }>();
-    const tokens = user?.notificationPrefs?.fcmTokens ?? [];
-    if (tokens.length === 0) return;
-
-    const messaging = getAdminMessaging();
-    const invalid: string[] = [];
-    let delivered = 0;
-    await Promise.all(
-      tokens.map(async (token) => {
-        try {
-          await messaging.send({
-            token,
-            notification: { title: opts.title, body: opts.body },
-            data: { type: opts.type, path: opts.path },
-            android: {
-              priority: 'high' as const,
-              notification: {
-                channelId: 'task_reminders',
-                icon: 'ic_notification',
-                color: '#4CAF50',
-              },
-            },
-            apns: {
-              payload: {
-                aps: {
-                  alert: { title: opts.title, body: opts.body },
-                  sound: 'default',
-                },
-              },
-            },
-          });
-          delivered += 1;
-        } catch (err) {
-          if (isInvalidTokenError(err)) invalid.push(token);
-        }
-      }),
-    );
-
-    if (invalid.length > 0) {
-      await UserModel.updateOne(
-        { _id: userId },
-        { $pull: { 'notificationPrefs.fcmTokens': { $in: invalid } } },
-      );
-    }
-    if (delivered > 0) {
-      await recordAnalyticsEvent({
-        userId,
-        name: 'notification_sent',
-        properties: { notification_type: opts.type },
-      });
-    }
-  } catch (err) {
-    console.error(
-      'Buddy push failed:',
-      (err as { message?: string } | null)?.message,
-    );
+    const user = await UserModel.findById(userId).select('notificationPrefs')
+      .lean<{ notificationPrefs?: NotificationPrefs }>();
+    const prefs = user?.notificationPrefs;
+    if (!prefs?.enabled || prefs.socialInvites === false) return;
+    const [title, body] = social[opts.type];
+    await sendNote(userId, prefs.fcmTokens ?? [], { title, body, template: opts.type }, opts, 'social', 12 * HOUR);
+  } catch {
+    console.error('Social notification failed', opts.type);
   }
 }

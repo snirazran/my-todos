@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate, hapticImpact, hapticSelect } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
+import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
@@ -34,7 +35,9 @@ import { warmFrogStamps, type FrogStampIndices } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { announcePledgeMade } from '@/lib/widget/prompt';
 import type { QuestReward } from '@/lib/quests/types';
-import { openShieldSheet } from '@/hooks/useShields';
+import { openShieldSheet, useShields } from '@/hooks/useShields';
+import { lilyPadPrompt } from '@/lib/shields/display';
+import { LilyPadCard } from './LilyPadCard';
 import { StreakCelebration } from './StreakCelebration';
 import { maybeRequestAppRating } from '@/lib/rateApp';
 import { streakRevealMessage } from '@/lib/streak/revealMessage';
@@ -501,19 +504,21 @@ type FrogIndices = Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>
 const PROMISE_SNOOZE_KEY = 'streak.promiseSnoozeUntil';
 const PROMISE_SNOOZE_DAYS = 3;
 
-function promiseSnoozed() {
+function promiseSnoozed(userId?: string) {
+  if (!userId) return false;
   try {
-    const until = window.localStorage.getItem(PROMISE_SNOOZE_KEY);
+    const until = window.localStorage.getItem(`${PROMISE_SNOOZE_KEY}:${userId}`);
     return !!until && localDayKey() < until;
   } catch {
     return false;
   }
 }
 
-function snoozePromiseAsk() {
+function snoozePromiseAsk(userId?: string) {
+  if (!userId) return;
   try {
     window.localStorage.setItem(
-      PROMISE_SNOOZE_KEY,
+      `${PROMISE_SNOOZE_KEY}:${userId}`,
       addDaysToKey(localDayKey(), PROMISE_SNOOZE_DAYS),
     );
   } catch {
@@ -549,7 +554,7 @@ function revealCopy(
         }
       : {
           title: 'Day one is on the card.',
-          sub: 'Finish one task a day to add a stamp.',
+          sub: 'Come back tomorrow to add another stamp.',
         };
   }
   const goal = view.goal;
@@ -625,12 +630,14 @@ export function RevealStep({
   indices,
   split,
   onContinue,
+  offerCommitment = false,
 }: {
   celebration: CheckInResult;
   view: LoginStreakView;
   indices: FrogIndices;
   split: boolean;
   onContinue: () => void;
+  offerCommitment?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const frogRef = useRef<FrogHandle>(null);
@@ -645,6 +652,9 @@ export function RevealStep({
   const frogSize = stageFrogSize(split, shortScreen);
 
   const kept = !!celebration.goalEvent;
+  const offerPad = !kept && !celebration.rescue && !view.shields && view.count > 1;
+  const { shields } = useShields(offerPad);
+  const prompt = offerPad && lilyPadPrompt(shields, view.count, celebration.shieldConsumedDays.length > 0);
   const newBest = view.count > 1 && view.count >= view.longestStreak;
   const copy = revealCopy(celebration, view);
   const card = useMemo(
@@ -724,16 +734,26 @@ export function RevealStep({
         </div>
       }
       actions={
-        <motion.button
-          type="button"
-          onClick={onContinue}
+        <motion.div
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
           animate={popped ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.25, duration: 0.32, ease: STAGE_EASE }}
-          className={STAGE_PRIMARY}
+          className="flex flex-col gap-2"
         >
-          {kept ? 'Open your gift' : 'Continue'}
-        </motion.button>
+          <button type="button" onClick={onContinue} className={STAGE_PRIMARY}>
+            {kept ? 'Open your gift' : offerCommitment ? 'Choose my streak goal' : 'Continue'}
+          </button>
+          {prompt && (
+            <button
+              type="button"
+              onClick={() => openShieldSheet(null, prompt)}
+              className={cn(STAGE_QUIET, 'inline-flex items-center justify-center gap-1.5')}
+            >
+              <Icon name="lilyPad" className="size-6" />
+              {prompt === 'refill' ? 'Restock Lily Pads' : 'Protect my streak'}
+            </button>
+          )}
+        </motion.div>
       }
     />
   );
@@ -1008,7 +1028,7 @@ export function CommitStep({
       copy={
         <StageCopy
           titleId="streak-goal-heading"
-          title={steppingUpTo ? 'Ready for a bigger gift?' : 'Put a gift on your card?'}
+          title={steppingUpTo ? 'Ready for a bigger gift?' : 'How many days in a row?'}
         >
           <fieldset
             className="mt-3.5 w-full short-screen:mt-2.5"
@@ -1118,7 +1138,6 @@ function HomeStep({
   isPremium,
   rescue,
   onPatch,
-  onGetLilyPad,
   onCommit,
   onDone,
 }: {
@@ -1128,7 +1147,6 @@ function HomeStep({
   isPremium: boolean;
   rescue: LoginStreakRescue | null;
   onPatch: () => void;
-  onGetLilyPad: () => void;
   onCommit: () => void;
   onDone: () => void;
 }) {
@@ -1209,46 +1227,7 @@ function HomeStep({
           )}
 
           <div className={cn('grid w-full gap-2.5 md:grid-cols-2', rescue ? 'mt-2.5' : 'mt-5')}>
-            <div className="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-card px-3.5 py-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-500/15">
-                <Icon name="lilyPad" className="h-6 w-6" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-sm font-black text-foreground">
-                  Lily Pads
-                  <span
-                    className="flex items-center gap-1"
-                    role="img"
-                    aria-label={`${view.shields} of ${view.shieldCap}`}
-                  >
-                    {Array.from({ length: view.shieldCap }, (_, i) => (
-                      <span
-                        key={i}
-                        className={cn(
-                          'h-2 w-2 rounded-full',
-                          i < view.shields
-                            ? 'bg-emerald-500'
-                            : 'border border-muted-foreground/50',
-                        )}
-                      />
-                    ))}
-                  </span>
-                </p>
-                <p className="text-xs font-medium leading-snug text-muted-foreground">
-                  Saves your streak on a day you miss.
-                </p>
-              </div>
-              {view.shields < view.shieldCap && (
-                <button
-                  type="button"
-                  onClick={onGetLilyPad}
-                  className="flex min-h-10 shrink-0 items-center gap-0.5 rounded-xl px-2.5 text-[13px] font-black text-emerald-700 transition-colors hover:bg-emerald-500/10 active:scale-95 dark:text-emerald-400"
-                >
-                  Get more
-                  <ChevronRight aria-hidden className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+            <LilyPadCard source="streak" />
 
             <div className="w-full rounded-2xl border border-border/60 bg-card px-3.5 py-3">
               {goal ? (
@@ -1347,13 +1326,16 @@ export function StreakSheet({
   onOpenChange,
   celebration,
   commitIntent = false,
+  frogIndices,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   celebration: CheckInResult | null;
   commitIntent?: boolean;
+  frogIndices?: FrogIndices;
 }) {
-  const { view: liveView, rescue: liveRescue } = useLoginStreak(open);
+  const { user } = useAuth();
+  const { view: liveView, rescue: liveRescue } = useLoginStreak(open && !celebration?.view);
   // Full catalog, not the owned-items summary: reward tiles resolve art by id,
   // so gift boxes rendered as blank tiles and the guaranteed-skin pool came up
   // empty for any rarity the user happened not to own yet.
@@ -1361,22 +1343,29 @@ export function StreakSheet({
   const isPremium = inventoryData?.isPremium ?? false;
   // Reward tiles resolve item art by id, and the inventory payload already
   // carries the catalog, so the pledge prizes need no second fetch.
+  const catalog = inventoryData?.catalog;
   const rewardCatalog = useMemo<Record<string, QuestRewardCatalogItem>>(
     () =>
       Object.fromEntries(
-        (inventoryData?.catalog?.length ? inventoryData.catalog : CATALOG).map(
+        (catalog?.length ? catalog : CATALOG).map(
           (item) => [item.id, item],
         ),
       ),
-    [inventoryData?.catalog],
+    [catalog],
   );
-  const { indices } = useWardrobeIndices(open);
+  const wardrobe = useWardrobeIndices(open && !frogIndices);
+  const indices = frogIndices ?? wardrobe.indices;
   const split = useMediaQuery('(min-width: 768px)');
 
-  const view = liveView ?? celebration?.view ?? null;
+  // The check-in belongs to this account. A cached response may still belong
+  // to whoever was signed in on this device before onboarding.
+  const view = celebration?.view ?? liveView;
   const hasRewardEvents = !!celebration?.goalEvent;
 
-  const [step, setStep] = useState<Step>('home');
+  const entryStep: Step = commitIntent && !view?.goal
+    ? 'commit'
+    : celebration?.extended ? 'reveal' : 'home';
+  const [step, setStep] = useState<Step>(entryStep);
   const onStage = step === 'reveal' || step === 'commit';
   const pendingRescue =
     liveRescue &&
@@ -1384,36 +1373,17 @@ export function StreakSheet({
     liveRescue.adsWatched < Math.max(1, liveRescue.adsRequired)
       ? liveRescue
       : null;
-  const [buyOpen, setBuyOpen] = useState(false);
   const [enteredStep, setEnteredStep] = useState<Step | null>(null);
-  const [openSeen, setOpenSeen] = useState(open);
-  if (open !== openSeen) {
-    setOpenSeen(open);
+  const [lastRequest, setLastRequest] = useState({ open, celebration, commitIntent });
+  if (open !== lastRequest.open || celebration !== lastRequest.celebration || commitIntent !== lastRequest.commitIntent) {
+    setLastRequest({ open, celebration, commitIntent });
     if (open) {
-      setStep(
-        commitIntent && !liveView?.goal
-          ? 'commit'
-          : celebration?.extended
-            ? 'reveal'
-            : 'home',
-      );
+      setStep(entryStep);
       setEnteredStep(null);
     }
   }
 
   useRegisterOpenSheet(open);
-
-  useEffect(() => {
-    if (!open) return;
-    setStep(
-      commitIntent && !liveView?.goal
-        ? 'commit'
-        : celebration?.extended
-          ? 'reveal'
-          : 'home',
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [celebration, commitIntent]);
 
   useEffect(() => {
     if (!open) return;
@@ -1427,9 +1397,12 @@ export function StreakSheet({
 
   // Celebration flows (reveal → rewards → commit) end by closing the sheet;
   // the detail page only shows when the user opens their streak directly.
+  const offerCommitment = open && step === 'reveal' && !!view && !view.goal &&
+    view.goalTiers.some((tier) => (PLEDGE_DAYS as readonly number[]).includes(tier.days)) &&
+    !promiseSnoozed(user?.uid);
   const advanceFromReveal = () => {
     if (hasRewardEvents) setStep('rewards');
-    else if (view && !view.goal && !promiseSnoozed()) setStep('commit');
+    else if (offerCommitment) setStep('commit');
     else close();
   };
 
@@ -1448,25 +1421,20 @@ export function StreakSheet({
   };
 
   const skipCommit = () => {
-    if (celebration) snoozePromiseAsk();
+    if (celebration) snoozePromiseAsk(user?.uid);
     finishCommit();
-  };
-
-  const handleBackdropClick = () => {
-    if (buyOpen) return;
-    close();
   };
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || buyOpen) return;
+      if (event.key !== 'Escape') return;
       event.stopPropagation();
       onOpenChange(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, buyOpen, onOpenChange]);
+  }, [open, onOpenChange]);
 
   if (typeof document === 'undefined') return null;
 
@@ -1487,7 +1455,7 @@ export function StreakSheet({
 
           <div
             className="absolute inset-0 md:flex md:items-center md:justify-center md:p-6"
-            onClick={handleBackdropClick}
+            onClick={close}
           >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
@@ -1536,6 +1504,7 @@ export function StreakSheet({
                     indices={indices}
                     split={split}
                     onContinue={advanceFromReveal}
+                    offerCommitment={offerCommitment}
                   />
                 )}
                 {step === 'commit' && (
@@ -1561,7 +1530,6 @@ export function StreakSheet({
                       onOpenChange(false);
                       openStreakSheet({ rescue: pendingRescue });
                     }}
-                    onGetLilyPad={() => openShieldSheet()}
                     onCommit={() => setStep('commit')}
                     onDone={() => onOpenChange(false)}
                   />

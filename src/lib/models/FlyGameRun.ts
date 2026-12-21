@@ -4,6 +4,8 @@ export type FlyGameRunDoc = {
   _id: string;
   tokenHash: string;
   seed: number;
+  day?: string;
+  mode?: 'daily' | 'practice';
   ownerUserId?: string;
   playerName: string;
   score?: number;
@@ -29,6 +31,8 @@ const FlyGameRunSchema = new Schema<FlyGameRunDoc>(
     _id: { type: String, required: true },
     tokenHash: { type: String, required: true, select: false },
     seed: { type: Number, required: true, select: false },
+    day: String,
+    mode: { type: String, enum: ['daily', 'practice'] },
     ownerUserId: { type: String, index: true, sparse: true },
     playerName: { type: String, default: 'Tiny Frog' },
     score: { type: Number, min: 0 },
@@ -52,6 +56,12 @@ const FlyGameRunSchema = new Schema<FlyGameRunDoc>(
 );
 
 FlyGameRunSchema.index({ verified: 1, score: -1, maxCombo: -1, submittedAt: 1 });
+FlyGameRunSchema.index({ day: 1, verified: 1, score: -1, maxCombo: -1, submittedAt: 1 });
+FlyGameRunSchema.index({ ownerUserId: 1, verified: 1, day: -1 });
+
+if (mongoose.models.FlyGameRun && !mongoose.models.FlyGameRun.schema.path('day')) {
+  mongoose.deleteModel('FlyGameRun');
+}
 
 const FlyGameRunModel: Model<FlyGameRunDoc> =
   (mongoose.models.FlyGameRun as Model<FlyGameRunDoc> | undefined) ??

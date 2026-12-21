@@ -6,6 +6,7 @@ import { BaseSheet } from '@/components/ui/BaseSheet';
 
 interface EditScopeDialogProps {
   open: boolean;
+  bulkCount?: number;
   onClose: () => void;
   onChoose: (scope: 'one' | 'all') => void;
 }
@@ -15,7 +16,7 @@ interface EditScopeDialogProps {
  * (name, tags, notify): "This task only" vs "All repeats". Slides up from the
  * bottom on mobile, centered on desktop — like the other sheets.
  */
-export function EditScopeDialog({ open, onClose, onChoose }: EditScopeDialogProps) {
+export function EditScopeDialog({ open, onClose, onChoose, bulkCount }: EditScopeDialogProps) {
   return (
     <BaseSheet
       open={open}
@@ -26,10 +27,10 @@ export function EditScopeDialog({ open, onClose, onChoose }: EditScopeDialogProp
       {() => (
         <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-2 sm:pt-5">
           <h3 className="mb-1 text-center text-[17px] font-black text-foreground">
-            This is a repeating task
+            {bulkCount ? 'Update all repeats?' : 'This is a repeating task'}
           </h3>
           <p className="mb-4 text-center text-[12px] font-medium text-muted-foreground">
-            Apply this change to…
+            {bulkCount ? 'Choose which days of the repeating schedule to update.' : 'Apply this change to…'}
           </p>
 
           <button
@@ -38,7 +39,7 @@ export function EditScopeDialog({ open, onClose, onChoose }: EditScopeDialogProp
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
             <span className="text-[14px] font-bold text-foreground">
-              This task only
+              {bulkCount ? 'Selected tasks only' : 'This task only'}
             </span>
           </button>
 
@@ -48,7 +49,7 @@ export function EditScopeDialog({ open, onClose, onChoose }: EditScopeDialogProp
           >
             <CalendarRange className="h-5 w-5 shrink-0 text-primary" />
             <span className="text-[14px] font-bold text-foreground">
-              All repeats
+              {bulkCount ? 'Selected tasks and all repeats' : 'All repeats'}
             </span>
           </button>
 

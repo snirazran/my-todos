@@ -54,8 +54,10 @@ export async function loadShieldConfig(): Promise<ShieldConfigView> {
       configVersion: SHIELD_CONFIG_VERSION,
     };
   }
-  const num = (value: unknown, fallback: number, min = 0) =>
-    Math.max(min, Math.floor(Number(value ?? fallback) || fallback));
+  const num = (value: unknown, fallback: number, min = 0) => {
+    const parsed = Number(value ?? fallback);
+    return Number.isFinite(parsed) ? Math.max(min, Math.floor(parsed)) : fallback;
+  };
   return {
     isActive: doc?.isActive ?? SHIELD_DEFAULTS.isActive,
     priceFlies: num(doc?.priceFlies, SHIELD_DEFAULTS.priceFlies, 1),
@@ -342,6 +344,10 @@ export function buildShieldView(args: {
     cap: shieldCapFor(config, isPremium),
     priceFlies: config.priceFlies,
     twoPackPriceFlies: config.twoPackPriceFlies,
+    capPlus: config.capPlus,
+    plusMonthlyGrant: config.plusMonthlyGrant,
+    rescueCooldownDays: config.rescueCooldownDays,
+    offerMinStreak: config.offerMinStreak,
     isPremium,
     cooldowns,
     offer,

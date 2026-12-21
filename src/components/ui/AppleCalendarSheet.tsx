@@ -94,7 +94,7 @@ export default function AppleCalendarSheet({
                 href="https://account.apple.com/account/manage"
                 target="_blank"
                 rel="noreferrer"
-                className="text-blue-500 underline"
+                className="text-blue-500 dark:text-blue-300 underline"
               >
                 account.apple.com
               </a>{' '}
@@ -127,7 +127,7 @@ export default function AppleCalendarSheet({
             placeholder="xxxx-xxxx-xxxx-xxxx"
             className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-base md:text-sm font-semibold mb-4 outline-none focus:ring-2 focus:ring-emerald-400"
           />
-          {error && <p className="text-xs font-bold text-red-500 mb-3">{error}</p>}
+          {error && <p className="text-xs font-bold text-destructive mb-3">{error}</p>}
           <button
             type="button"
             disabled={busy || !appleId || appPassword.replace(/-/g, '').length < 16}

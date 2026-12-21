@@ -228,18 +228,21 @@ export function familyTopRarity(family: FurnitureFamily): Rarity {
   );
 }
 
-export type FurnitureShelf = { free: string[]; plus: string[] };
+export type FurnitureDiscount = { price: number; percent: number };
+export type FurnitureShelf = { free: string[]; plus: string[]; saleFamily?: string };
 
 export function furnitureSpecialShelf({
   catalog,
   owned,
   seed,
+  dailySeed,
   freeSlots = FURNITURE_SPECIAL_SLOTS,
   plusSlots = FURNITURE_PLUS_SLOTS,
 }: {
   catalog: FurnitureItem[];
   owned: Set<string>;
   seed: string;
+  dailySeed?: string;
   freeSlots?: number;
   plusSlots?: number;
 }): FurnitureShelf {
@@ -253,7 +256,19 @@ export function furnitureSpecialShelf({
       rank: hashString(`${seed}|${family.key}`),
     }))
     .sort((a, b) => (a.fresh === b.fresh ? a.rank - b.rank : a.fresh ? -1 : 1));
+  // Reserve one public slot for the same family all day, even on a reroll.
+  // Prefer rare pieces, and never move legendary furniture into the sale.
+  const saleFamily = dailySeed && freeSlots > 0
+    ? ranked.filter(({ fresh, family }) => fresh && familyTopRarity(family) !== 'legendary')
+        .map(({ family }) => ({
+          key: family.key,
+          rare: familyTopRarity(family) === 'rare',
+          rank: hashString(`${dailySeed}|sale|${family.key}`),
+        }))
+        .sort((a, b) => Number(b.rare) - Number(a.rare) || a.rank - b.rank || a.key.localeCompare(b.key))[0]?.key
+    : undefined;
   const taken = new Set<string>();
+  if (saleFamily) taken.add(saleFamily);
   const take = (list: typeof ranked, count: number) => {
     const out: string[] = [];
     list.forEach(({ family }) => {
@@ -268,12 +283,13 @@ export function furnitureSpecialShelf({
     plusSlots,
   );
   if (plus.length < plusSlots) plus.push(...take(ranked, plusSlots - plus.length));
-  const free = take(
+  const free = saleFamily ? [saleFamily] : [];
+  free.push(...take(
     ranked.filter(({ family }) => RARITY_RANK[familyTopRarity(family)] < RARITY_RANK.legendary),
-    freeSlots,
-  );
+    freeSlots - free.length,
+  ));
   if (free.length < freeSlots) free.push(...take(ranked, freeSlots - free.length));
-  return { free, plus };
+  return { free, plus, saleFamily };
 }
 
 export function isFurnitureBuyable(

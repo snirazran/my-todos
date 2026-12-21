@@ -13,7 +13,6 @@ import { chestView, claimLeapChest } from './chest';
 import { creditHops, weekTargets } from './hop';
 import { clampLeague } from './state';
 import { loadLeapContext, type LeapContext } from './sync';
-import { groupHabits } from './week';
 import type {
   BonusRewards,
   LeapClaimResult,
@@ -96,6 +95,7 @@ export function disabledLeapView(): LeapView {
     enabled: false,
     isPremium: false,
     league: 0,
+    leagueWeeks: 0,
     bestLeague: 0,
     leagues: [],
     week: {
@@ -118,9 +118,7 @@ export function disabledLeapView(): LeapView {
         claimed: false,
         plusClaimed: false,
       },
-      habits: 0,
     },
-    repeating: 0,
     join: null,
     shields: { count: 0, cap: 0 },
     weekResult: null,
@@ -136,7 +134,7 @@ export async function buildLeapView(ctx: LeapContext): Promise<LeapView> {
   const targets = weekTargets(ctx);
   const markView = (id: LeapMarkId): LeapMarkView => {
     const mark = targets.find((entry) => entry.id === id);
-    if (!mark) return EMPTY_MARK(id);
+    if (!mark?.available) return EMPTY_MARK(id);
     return {
       id,
       target: mark.target,
@@ -198,10 +196,13 @@ export async function buildLeapView(ctx: LeapContext): Promise<LeapView> {
     enabled: true,
     isPremium,
     league,
+    leagueWeeks: state.leagueWeeks,
     bestLeague: state.bestLeague,
     leagues: config.leagues.map((entry, index) => ({
       index,
       label: entry.label,
+      taskGoal: entry.taskGoal,
+      weeksToAdvance: entry.weeksToAdvance,
       weekRewards: entry.weekRewards,
       plusWeekRewards: entry.plusWeekRewards,
       reached: index <= state.bestLeague,
@@ -219,11 +220,7 @@ export async function buildLeapView(ctx: LeapContext): Promise<LeapView> {
       hold: markView('hold'),
       leap: markView('leap'),
       chest: chestView({ config, weekDoc, fallbackLeague: state.league }),
-      habits: ledger.habits.length,
     },
-    repeating: groupHabits(
-      ctx.tasks.filter((task) => !task.repeatEndDate || task.repeatEndDate >= todayKey),
-    ).length,
     join: state.pendingJoin,
     shields: {
       count: shieldState.count,

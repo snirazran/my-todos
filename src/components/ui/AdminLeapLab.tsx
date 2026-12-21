@@ -320,7 +320,7 @@ export function AdminLeapLab() {
         <div>
           <h2 className="text-[18px] font-black text-foreground">Full-screen moments</h2>
           <p className="text-[13px] font-semibold text-muted-foreground">
-            Joining the league (once, first habit), hitting the weekly goal (the chest), the Monday results (once a week), and the Plus gift (at most once every 7 days, never for Plus members). Play opens the real full-screen version.
+            Joining the league (once, first task), hitting the weekly goal (the chest), the Monday results (once a week), and the Plus gift (at most once every 7 days, never for Plus members). Play opens the real full-screen version.
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-6">

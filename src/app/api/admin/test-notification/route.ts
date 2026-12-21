@@ -14,38 +14,15 @@ import {
 import { getAdminMessaging } from '@/lib/firebaseAdmin';
 import type { NotificationPrefs } from '@/lib/types/UserDoc';
 
-// Same templates as the cron endpoint
+import { companionNote, frogTitle, streakNote, trainNote } from '@/lib/notifications/frogVoice';
+import { storyEpisodeAt } from '@/lib/adventure/story';
+
 const NOTIFICATION_TEMPLATES = [
-  {
-    id: 'hop',
-    label: 'Hop to it!',
-    template: (count: number) =>
-      `🐸 You have ${count} task${count === 1 ? '' : 's'} left today! Hop to it!`,
-  },
-  {
-    id: 'believes',
-    label: 'Frog believes',
-    template: (count: number) =>
-      `🐸 ${count} task${count === 1 ? '' : 's'} waiting for you! Your frog believes in you!`,
-  },
-  {
-    id: 'lilypad',
-    label: 'Lily pad',
-    template: (count: number) =>
-      `🐸 Ribbit! ${count} task${count === 1 ? ' is' : 's are'} still on your lily pad!`,
-  },
-  {
-    id: 'forget',
-    label: "Don't forget",
-    template: (count: number) =>
-      `🐸 Don't forget! ${count} task${count === 1 ? '' : 's'} to go today!`,
-  },
-  {
-    id: 'watching',
-    label: 'Frog watching',
-    template: (count: number) =>
-      `🐸 Your frog is watching... ${count} task${count === 1 ? '' : 's'} left!`,
-  },
+  { id: 'streak', label: 'Streak · day eight', template: () => streakNote('', 7, [], false).body },
+  { id: 'story', label: 'Train story', template: () => trainNote('', storyEpisodeAt(0), 0).body },
+  { id: 'train', label: 'Ready to board', template: () => companionNote('', 'train').body },
+  { id: 'gift', label: 'Weekly gift', template: () => companionNote('', 'gift').body },
+  { id: 'game', label: 'Fly Catch', template: () => companionNote('', 'game').body },
 ];
 
 function getTodayInTz(tz: string): string {
@@ -79,7 +56,7 @@ export async function GET() {
 
   await connectMongo();
 
-  const user = await UserModel.findById(uid, { notificationPrefs: 1 }).lean();
+  const user = await UserModel.findById(uid, { notificationPrefs: 1, frogName: 1 }).lean();
   const prefs = (user as any)?.notificationPrefs as
     | NotificationPrefs
     | undefined;
@@ -97,7 +74,7 @@ export async function GET() {
   const templates = NOTIFICATION_TEMPLATES.map((t) => ({
     id: t.id,
     label: t.label,
-    preview: t.template(uncompleted.length),
+    preview: t.template(),
   }));
 
   return NextResponse.json({
@@ -126,7 +103,7 @@ export async function POST(req: NextRequest) {
 
   await connectMongo();
 
-  const user = await UserModel.findById(uid, { notificationPrefs: 1 }).lean();
+  const user = await UserModel.findById(uid, { notificationPrefs: 1, frogName: 1 }).lean();
   const prefs = (user as any)?.notificationPrefs as
     | NotificationPrefs
     | undefined;
@@ -141,23 +118,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const tz = prefs.timezone || 'UTC';
-  const todayYMD = getTodayInTz(tz);
-
-  const tasks = await TaskModel.find(dayCandidateFilter(uid, todayYMD))
-    .lean<TaskDoc[]>()
-    .exec();
-
-  const uncompleted = tasks.filter(
-    (t) => occursOnDate(t, todayYMD, tz) && !isCompletedOnDate(t, todayYMD),
-  );
-
   const template = NOTIFICATION_TEMPLATES.find((t) => t.id === templateId);
   if (!template) {
     return NextResponse.json({ error: 'Invalid template' }, { status: 400 });
   }
 
-  const messageBody = template.template(uncompleted.length);
+  const messageBody = template.template();
   const messaging = getAdminMessaging();
   let sentCount = 0;
   const errors: string[] = [];
@@ -167,7 +133,7 @@ export async function POST(req: NextRequest) {
       await messaging.send({
         token,
         notification: {
-          title: 'Frogress 🐸',
+          title: frogTitle(user?.frogName),
           body: messageBody,
         },
         data: { type: 'test_notification' },
@@ -182,15 +148,15 @@ export async function POST(req: NextRequest) {
         apns: {
           payload: {
             aps: {
-              alert: { title: 'Frogress 🐸', body: messageBody },
+              alert: { title: frogTitle(user?.frogName), body: messageBody },
               sound: 'default',
             },
           },
         },
       });
       sentCount++;
-    } catch (err: any) {
-      errors.push(err?.message || 'Unknown error');
+    } catch {
+      errors.push('Push provider rejected the test.');
     }
   }
 

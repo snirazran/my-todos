@@ -16,8 +16,12 @@ import {
 } from '@/components/board/helpers';
 import Fly from '@/components/ui/fly';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
+import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import {
   HOME_CARD_SURFACE,
+  OPEN_GOAL_FLY,
+  OPEN_GOAL_SURFACE,
+  OPEN_GOAL_TITLE,
   TASK_CARD_SURFACE,
   TASK_FLY_SLOT,
 } from '@/components/ui/taskSurfaces';
@@ -422,13 +426,13 @@ export function HomeWeekStrip({
       {seenPast.map((b) => (
         <PastBlockLoader key={b} today={today} block={b} onData={mergePast} />
       ))}
-      <div className="rounded-[20px] bg-[hsl(var(--card-raised))] px-1 shadow-[0_2px_0_rgba(15,23,42,0.07)] ring-1 ring-foreground/[0.05]">
+      <div className="rounded-[18px] bg-card/55 px-1 dark:bg-card/75">
         <div
           {...swipe}
           role="group"
           aria-label="Days"
           style={{ touchAction: 'pan-y pinch-zoom' }}
-          className="relative flex cursor-grab select-none overflow-hidden py-1.5 active:cursor-grabbing [--visible:7] [@media(max-width:335px)]:[--visible:5] [-webkit-touch-callout:none]"
+          className="relative flex cursor-grab select-none overflow-hidden py-1 active:cursor-grabbing [--visible:7] [@media(max-width:335px)]:[--visible:5] [-webkit-touch-callout:none]"
           onKeyDown={(e) => {
             const date = e.key === 'ArrowLeft' ? dates[index - 1]?.date
               : e.key === 'ArrowRight' ? dates[index + 1]?.date
@@ -458,16 +462,16 @@ export function HomeWeekStrip({
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => select(date)}
                 className={cn(
-                  'group relative flex h-[50px] shrink-0 basis-[calc(100%/var(--visible))] cursor-inherit justify-center rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
+                  'group relative flex h-[46px] shrink-0 basis-[calc(100%/var(--visible))] cursor-inherit justify-center rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
                   dragging && isPast && 'opacity-40',
                 )}
               >
                 <span className={cn(
                   'relative flex h-full w-[calc(100%-4px)] max-w-[68px] flex-col items-center justify-center gap-1.5 rounded-[14px] motion-safe:transition-[background-color,color,transform] motion-safe:duration-150 group-active:scale-95',
                   isSelected
-                    ? 'bg-primary text-primary-foreground shadow-[0_2px_0_hsl(var(--primary)/0.45)]'
+                    ? 'bg-primary text-primary-foreground'
                     : 'group-active:bg-primary/10 [@media(hover:hover)]:group-hover:bg-primary/10',
-                  !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35',
+                  !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35 dark:ring-primary',
                   !isSelected && !isToday && (isPast ? 'text-muted-foreground' : 'text-foreground'),
                   dragHover === date && 'scale-105 bg-primary/20 ring-2 ring-primary',
                 )}>
@@ -475,7 +479,7 @@ export function HomeWeekStrip({
                     'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
                     !isSelected && !isToday && 'text-muted-foreground',
                   )}>{weekday}</span>
-                  <span className="text-[18px] font-extrabold leading-none tabular-nums">{day}</span>
+                  <span className="text-base font-bold leading-none tabular-nums">{day}</span>
                   {allDone && (
                     <Check
                       aria-hidden
@@ -512,25 +516,31 @@ function PeekCardBody({
   onOpen,
   tags,
   lift,
+  groupCount,
   onToggle,
   fly,
 }: {
   task: Task;
   tags: TaskMetaTag[];
   lift?: boolean;
+  groupCount?: number;
   onOpen?: () => void;
   onToggle?: () => void;
   fly?: PeekFly;
 }) {
   const done = !!task.completed;
+  const selecting = useHomeSelection()?.active && !lift;
   return (
     <div
       data-task-card
+      inert={selecting}
       data-drag-lift={lift ? '' : undefined}
       data-tilt={lift ? '' : undefined}
       className={cn(
-        'relative flex items-center gap-3 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
-        TASK_CARD_SURFACE,
+        'relative flex items-center gap-3 narrow:gap-2 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
+        done ? TASK_CARD_SURFACE : OPEN_GOAL_SURFACE,
+        groupCount && 'py-3 md:py-3.5',
+        selecting && (done ? 'opacity-50' : '[&>[data-fly-slot]]:invisible [&>[data-arrival-slot]]:invisible'),
       )}
     >
       {onOpen && (
@@ -542,15 +552,11 @@ function PeekCardBody({
           onClick={onOpen}
         />
       )}
+      <GoalArt text={task.text} taskRow />
       <span className="pointer-events-none min-w-0 flex-1">
-        <span
-          className={cn(
-            'line-clamp-2 break-words text-[17px] font-semibold leading-snug md:text-[17.5px]',
-            done
-              ? 'text-muted-foreground line-through decoration-muted-foreground/40'
-              : 'text-foreground',
-          )}
-        >
+        <span className={done
+          ? 'line-clamp-2 break-words text-base font-semibold leading-snug text-muted-foreground line-through decoration-muted-foreground/40'
+          : OPEN_GOAL_TITLE}>
           {task.text}
         </span>
         <TaskMetaLine
@@ -562,7 +568,13 @@ function PeekCardBody({
           streak={done ? 0 : task.streak ?? 0}
         />
       </span>
-      {fly && !done ? (
+      {groupCount ? (
+        <span className="grid size-11 shrink-0 place-items-center md:size-12">
+          <span className="grid h-7 min-w-7 place-items-center rounded-[10px] bg-primary px-1.5 text-[14px] font-bold tabular-nums text-primary-foreground">
+            {groupCount > 1 ? groupCount : <Check size={16} strokeWidth={3.5} />}
+          </span>
+        </span>
+      ) : fly && !done ? (
         <button
           type="button"
           ref={fly.ref}
@@ -573,8 +585,8 @@ function PeekCardBody({
             fly.onCatch();
           }}
           className={cn(
-            'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:h-12 md:w-12',
-            TASK_FLY_SLOT,
+            'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-12 md:w-12',
+            OPEN_GOAL_FLY,
           )}
           data-fly-slot
         >
@@ -593,10 +605,10 @@ function PeekCardBody({
             onToggle();
           }}
           className={cn(
-            'grid h-11 w-11 shrink-0 place-items-center rounded-full transition-[transform,background-color,color,border-color] duration-150 ease-out active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:h-12 md:w-12',
+            'grid h-11 w-11 shrink-0 place-items-center rounded-full transition-[transform,background-color,color,border-color] duration-150 ease-out active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-12 md:w-12',
             done
               ? 'bg-primary/[0.1] text-primary dark:bg-primary/[0.14]'
-              : 'border-2 border-foreground/[0.14] text-foreground/25 dark:border-white/[0.16] dark:text-white/30 [@media(hover:hover)]:hover:border-primary/60 [@media(hover:hover)]:hover:text-primary',
+              : 'border-2 border-foreground/[0.14] text-foreground/25 dark:border-input dark:text-muted-foreground [@media(hover:hover)]:hover:border-primary/60 [@media(hover:hover)]:hover:text-primary',
           )}
         >
           <Check className="h-5 w-5" strokeWidth={3.5} />
@@ -725,12 +737,12 @@ export function DayDragGhost() {
             className={cn('absolute inset-x-3 bottom-0.5 top-3', TASK_CARD_SURFACE)}
           />
         ) : null}
-        <PeekCardBody task={session.task} tags={session.tags} lift />
-        {session.group?.length ? (
-          <span className="absolute -right-1.5 -top-1.5 z-10 grid h-7 min-w-7 place-items-center rounded-full bg-primary px-2 text-[13px] font-black tabular-nums text-primary-foreground ring-2 ring-card dark:bg-[#447d3f] dark:text-white">
-            {session.group.length + 1}
-          </span>
-        ) : null}
+        <PeekCardBody
+          task={session.task}
+          tags={session.tags}
+          lift
+          groupCount={session.group ? session.group.length + 1 : undefined}
+        />
       </div>
     </div>,
     document.body,
@@ -1004,7 +1016,7 @@ export function DayPeek({
                     : undefined
                 }
                 onGrab={
-                  dayDrag && !session && !task.completed && !lensOn
+                  dayDrag && !sel?.active && !session && !task.completed && !lensOn
                     ? (x, y, el) => {
                         const r = el.getBoundingClientRect();
                         dayDrag.grab({
@@ -1054,7 +1066,7 @@ export function DayPeek({
             }
           }}
       />
-      {onAdd && !isPast && loaded && (
+      {onAdd && !sel?.active && !isPast && loaded && (
         <div className={cn(list.length === 0 && 'mt-3')}>
           <AddTaskComposerRow
             hint={false}

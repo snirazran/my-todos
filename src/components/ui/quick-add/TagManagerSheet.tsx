@@ -102,7 +102,7 @@ export function TagManagerSheet({ open, tag, onClose, onSave, onDelete }: Props)
                   onClick={() => setConfirmDelete(true)}
                   aria-label="Delete tag"
                   title="Delete tag"
-                  className="absolute left-0 grid h-9 w-9 place-items-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                  className="absolute left-0 grid h-9 w-9 place-items-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500 dark:hover:text-destructive"
                 >
                   <Trash2 className="h-[18px] w-[18px]" />
                 </button>
@@ -173,7 +173,7 @@ export function TagManagerSheet({ open, tag, onClose, onSave, onDelete }: Props)
             ref={bindScroll}
             className="relative overflow-y-auto overscroll-none px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 text-card-foreground sm:px-6 sm:pb-6"
           >
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500 dark:text-destructive">
               <Trash2 className="h-7 w-7" strokeWidth={2.5} />
             </div>
             <h3 className="text-center text-xl font-black text-foreground">

@@ -73,7 +73,11 @@ export function starterEasyWinsFor(profile: StarterProfile): StarterTaskTemplate
   if (profile.activity === 'sitting') wins.push(PROFILE_EASY_WINS.standUp);
   if (profile.sleep === 'over-9') wins.push(PROFILE_EASY_WINS.curtains);
   const [instant, ...rest] = STARTER_BASICS;
-  return [instant, ...wins, ...rest].map((task) => ({ ...task }));
+  const requested = [
+    ...(profile.eveningGoal ? [PROFILE_EASY_WINS.windDown] : []),
+    ...(profile.movementStyle === 'gentle' ? [{ ...GENTLE_MOVE_TASK, reason: 'For gentle movement' }] : []),
+  ];
+  return [...requested, instant, ...wins, ...rest].map((task) => ({ ...task }));
 }
 
 export const GENTLE_MOVE_TASK: StarterTaskTemplate = {

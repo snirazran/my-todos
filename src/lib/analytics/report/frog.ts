@@ -30,6 +30,7 @@ type CountRow = { _id: Record<string, unknown>; count: number; users: number };
 const VOICE_VARIANT: Record<string, string> = {
   unknown: 'Old style (hook in the title)',
   frog_sender_v1: 'Frog talks (his name in the title)',
+  warm_wry_v1: 'Warm and wry',
 };
 
 function voiceTable(sendRows: CountRow[], openRows: CountRow[]): StatRow[] {
@@ -57,9 +58,10 @@ function voiceTable(sendRows: CountRow[], openRows: CountRow[]): StatRow[] {
   return rows;
 }
 
-function notificationTable(sendRows: CountRow[], openRows: CountRow[]) {
+function notificationTable(sendRows: CountRow[], openRows: CountRow[], actionRows: CountRow[]) {
   const key = (type: unknown, slot: unknown) => `${String(type)}|${String(slot)}`;
   const opens = new Map(openRows.map((row) => [key(row._id.type, row._id.slot), row.count]));
+  const actions = new Map(actionRows.map((row) => [key(row._id.type, row._id.slot), row.count]));
   const slotsByType = new Map<string, number>();
   for (const row of sendRows) {
     const type = String(row._id.type);
@@ -82,6 +84,7 @@ function notificationTable(sendRows: CountRow[], openRows: CountRow[]) {
       sent: row.count,
       recipients: row.users,
       opened,
+      actions: actions.get(key(type, slot)) ?? null,
       open_rate: rate(opened, row.count),
     };
   });
@@ -105,6 +108,7 @@ export async function buildFrog(context: ReportContext): Promise<StatSection> {
     streakMix,
     notificationRows,
     openRows,
+    actionRows,
     hungerRows,
     reviewRows,
     goalRows,
@@ -123,6 +127,10 @@ export async function buildFrog(context: ReportContext): Promise<StatSection> {
     ),
     groupByProperties(
       { occurredAt: context.window, name: 'notification_opened' },
+      { type: 'notification_type', slot: 'slot' },
+    ),
+    groupByProperties(
+      { occurredAt: context.window, name: 'notification_action' },
       { type: 'notification_type', slot: 'slot' },
     ),
     groupByProperties(
@@ -227,10 +235,11 @@ export async function buildFrog(context: ReportContext): Promise<StatSection> {
           { key: 'sent', label: 'Sent', format: 'integer' },
           { key: 'recipients', label: 'Recipients', format: 'integer' },
           { key: 'opened', label: 'Opened', format: 'integer' },
+          { key: 'actions', label: 'Actions within 2h', format: 'integer' },
           { key: 'open_rate', label: 'Open rate', format: 'percent' },
         ],
-        rows: notificationTable(notificationRows, openRows),
-        note: 'Only two notifications a day get through the cap, so a low open rate here is a slot being wasted. Opens before Nov 9, 2026 did not record the slot, so a message sent both morning and evening shows those opens on a separate "not recorded" row.',
+        rows: notificationTable(notificationRows, openRows, actionRows),
+        note: 'Sends count provider acceptances. Warm and wry tracks the first matching task completion, login milestone or train answer within two hours of a message, with or without a tap. Actions are counted on the day they happen and do not prove the message caused them.',
       },
       {
         key: 'frog.notification_voice',
@@ -243,7 +252,7 @@ export async function buildFrog(context: ReportContext): Promise<StatSection> {
           { key: 'open_rate', label: 'Open rate', format: 'percent' },
         ],
         rows: voiceTable(voiceSendRows, voiceOpenRows),
-        note: 'Leaves out reminders people set on their own tasks. The new style started Nov 9, 2026, so pick a window that covers both sides of that date. Taps on an old-style push after the switch still count as old style.',
+        note: 'Excludes scheduled task reminders. The mix of messages and their timing also changed with Warm and wry, so rates alone cannot isolate the effect of wording.',
       },
       {
         key: 'frog.notification_permission',

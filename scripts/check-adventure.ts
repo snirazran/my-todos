@@ -8,7 +8,9 @@ import {
   buildAdventureStatus,
   formatTripLeft,
   phaseAt,
+  reconcileTaskAdventure,
   tripCoversDay,
+  withPendingEnergy,
   type AdventureRecord,
 } from '../src/lib/adventure/adventure';
 import { getZonedYMD } from '../src/lib/utils';
@@ -76,6 +78,26 @@ for (let i = 0; i <= 3; i++) {
   assert.equal(state.energy, i);
   assert.equal(state.phase, 'charging'); // optimistic counts alone cannot launch
 }
+// Tap two tasks quickly, then receive the second task's 2/3 receipt while
+// the third is still saving. The third receipt may also arrive first.
+const one = buildAdventureStatus({ ...base, record: null, charge: { day: today, taskIds: ['one'] } });
+const two = buildAdventureStatus({ ...base, record: null, charge: { day: today, taskIds: ['one', 'two'] } });
+const riding = buildAdventureStatus({ ...base, record: { ...trip, day: today, startedAt: start } });
+assert.equal(withPendingEnergy(one, ['two']).energy, 2);
+assert.equal(withPendingEnergy(one, ['two', 'three']).energy, 3);
+assert.equal(withPendingEnergy(two, ['two', 'three']).energy, 3);
+assert.equal(withPendingEnergy(two, ['three']).energy, 3);
+assert.equal(withPendingEnergy(two, ['three']).phase, 'charging');
+assert.equal(withPendingEnergy(two, ['two', 'two']).energy, 2);
+assert.equal(withPendingEnergy(two, []).energy, 2); // failed third save
+assert.equal(withPendingEnergy(riding, ['two']), riding);
+assert.equal(reconcileTaskAdventure(two, riding), riding);
+assert.equal(reconcileTaskAdventure(riding, two), riding);
+assert.equal(reconcileTaskAdventure(two, one), two);
+const tomorrow = { ...one, day: '2026-12-21' };
+assert.equal(reconcileTaskAdventure(riding, tomorrow), tomorrow);
+assert.equal(reconcileTaskAdventure(tomorrow, riding), tomorrow);
+
 assert.equal(ADVENTURE_TRIP_MS, 4 * 3600_000);
 assert.equal(ADVENTURE_TASK_BOOST_MS, 30 * 60_000);
 assert.equal(ADVENTURE_REWARD_FLIES, 3);

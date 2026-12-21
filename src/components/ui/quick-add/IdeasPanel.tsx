@@ -152,7 +152,7 @@ function IdeaRow({
         aria-pressed={picked}
         disabled={added}
         {...tap(picked ? onUnpick : onPick)}
-        className="flex min-w-0 flex-1 items-center gap-3.5 rounded-l-[18px] py-3 pl-3 pr-1 text-left outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/50 enabled:active:scale-[0.985]"
+        className="flex min-w-0 flex-1 items-center gap-3.5 rounded-l-[18px] py-3 pl-3 pr-1 text-left outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring enabled:active:scale-[0.985]"
       >
         <span
           aria-hidden
@@ -192,7 +192,7 @@ function IdeaRow({
               : `Add ${idea.text} every ${idea.weekly ? 'week' : 'day'}`
         }
         {...tap(picked ? onUnpick : onAdd)}
-        className="group grid w-[60px] shrink-0 place-items-center rounded-r-[18px] outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="group grid w-[60px] shrink-0 place-items-center rounded-r-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <AnimatePresence initial={false} mode="popLayout">
           {added ? (
@@ -219,7 +219,7 @@ function IdeaRow({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-              className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white"
+              className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground"
             >
               <Check className="h-5 w-5" strokeWidth={3.5} />
             </motion.span>
@@ -271,7 +271,7 @@ function SavedRow({
       {...tap(picked ? onUnpick : onPick)}
       className={cn(
         ROW_BASE,
-        'w-full items-center gap-3.5 py-3 pl-3 pr-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:scale-[0.985]',
+        'w-full items-center gap-3.5 py-3 pl-3 pr-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]',
         picked && ROW_PICKED,
       )}
     >
@@ -311,7 +311,7 @@ function SavedRow({
         </span>
       </span>
       {picked ? (
-        <span className="mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white">
+        <span className="mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
           <Check className="h-4 w-4" strokeWidth={3.5} />
         </span>
       ) : (

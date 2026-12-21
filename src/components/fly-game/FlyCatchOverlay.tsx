@@ -471,7 +471,7 @@ export function FlyCatchOverlay() {
         {active ? (
           <div className="h-[100dvh]">
             <Suspense fallback={null}>
-              <FlyCatchGame embedded autoStart={open} onExit={requestClose} />
+              <FlyCatchGame embedded visible={open} onExit={requestClose} />
             </Suspense>
           </div>
         ) : null}
@@ -486,7 +486,7 @@ export function FlyCatchOverlay() {
             className={cn('h-4 w-4', armed && 'animate-bounce')}
             strokeWidth={3}
           />
-          {armed ? 'Release the swarm' : 'Pull down to play'}
+          {armed ? 'Open Fly Catch' : 'Pull down to play'}
         </div>
       </div>
     </>

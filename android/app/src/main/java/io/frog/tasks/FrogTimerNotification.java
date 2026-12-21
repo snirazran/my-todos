@@ -173,16 +173,16 @@ public final class FrogTimerNotification {
     /** The ringing notification — also used by the sound service's startForeground. */
     public static Notification buildAlarm(Context ctx, FrogTimerState s) {
         boolean isFocus = !"break".equals(s.phase);
-        String title = isFocus ? "Focus done" : "Break's over";
+        String title = isFocus ? "Focus complete" : "Break complete";
         String body;
         if (isFocus && s.fliesCaught > 0) {
             body = s.fliesCaught == 1
-                    ? "Nice focus. 1 fly caught. Tap Done to collect."
-                    : "Nice focus. " + s.fliesCaught + " flies caught. Tap Done to collect.";
+                    ? "1 fly caught. Tap Done to collect."
+                    : s.fliesCaught + " flies caught. Tap Done to collect.";
         } else {
             body = isFocus
-                    ? "Nice work. Take a break, you earned it."
-                    : "Ready for another round? Start whenever you are.";
+                    ? "Ready for a break? I know a good rock."
+                    : "Another round? I’ll be right here.";
         }
         int color = isFocus ? Color.parseColor("#16a34a") : Color.parseColor("#0ea5e9");
 

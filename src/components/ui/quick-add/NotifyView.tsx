@@ -86,7 +86,7 @@ export function TimeDial({
               }}
               className={`flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl text-[12.5px] font-extrabold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] ${
                 selected
-                  ? 'bg-primary/10 text-primary ring-2 ring-inset ring-primary/40'
+                  ? 'bg-primary/10 text-primary ring-2 ring-inset ring-primary/40 dark:ring-primary'
                   : 'bg-muted/50 text-foreground/70 [@media(hover:hover)]:hover:bg-muted'
               }`}
             >
@@ -102,7 +102,7 @@ export function TimeDial({
       <div className="relative mb-3 rounded-[24px] bg-muted/50 px-4">
         <span
           aria-hidden
-          className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-[56%] text-[30px] font-black leading-none text-foreground/35"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-[56%] text-[30px] font-black leading-none text-foreground/35 dark:text-muted-foreground"
         >
           :
         </span>
@@ -139,7 +139,9 @@ export function TimeDial({
 export function NotifyView({
   time,
   reminder,
+  description,
   onSave,
+  onSaveAtExistingTimes,
   saveLabel,
   saveDisabled = false,
   canRemove = false,
@@ -147,7 +149,9 @@ export function NotifyView({
 }: {
   time: string;
   reminder: string;
+  description?: string;
   onSave: (time: string, reminder: string) => void;
+  onSaveAtExistingTimes?: (reminder: string) => void;
   saveLabel?: string;
   saveDisabled?: boolean;
   canRemove?: boolean;
@@ -156,6 +160,8 @@ export function NotifyView({
   const [draft, setDraft] = useState(() => timeDraftFrom(time));
   const [offset, setOffset] = useState(reminder || 'at_time');
   const [offsetOpen, setOffsetOpen] = useState(false);
+  const [useSharedTime, setUseSharedTime] = useState(false);
+  const keepTimes = !!onSaveAtExistingTimes && !useSharedTime;
 
   const selectedOffset =
     REMINDER_OFFSET_OPTIONS.find((opt) => opt.value === offset) ??
@@ -173,14 +179,34 @@ export function NotifyView({
         </h3>
       </div>
 
-      <TimeDial value={draft} onChange={setDraft} />
+      {onSaveAtExistingTimes && (
+        <div className="mb-3 flex rounded-2xl bg-muted p-1">
+          {['Keep task times', 'Set one time'].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={useSharedTime === !!index}
+              onClick={() => setUseSharedTime(index === 1)}
+              className="min-h-11 flex-1 rounded-xl text-[13px] font-bold text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {description && (
+        <p className="mb-4 text-center text-[13px] font-medium text-muted-foreground">
+          {keepTimes ? 'Each reminder uses its task’s own start time.' : description}
+        </p>
+      )}
+      {!keepTimes && <TimeDial value={draft} onChange={setDraft} />}
 
       <div className="mb-4 rounded-2xl bg-muted/50">
         <button
           type="button"
           aria-expanded={offsetOpen}
           onClick={() => setOffsetOpen((v) => !v)}
-          className="flex h-14 w-full items-center gap-3 rounded-2xl pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          className="flex h-14 w-full items-center gap-3 rounded-2xl pl-2.5 pr-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Squircle tint="amber" size="lg">
             <Bell className="h-[18px] w-[18px]" strokeWidth={2.5} />
@@ -238,12 +264,12 @@ export function NotifyView({
       <button
         type="button"
         onClick={() =>
-          onSave(`${pad(draft.hour)}:${pad(draft.minute)}`, offset)
+          keepTimes ? onSaveAtExistingTimes(offset) : onSave(`${pad(draft.hour)}:${pad(draft.minute)}`, offset)
         }
         disabled={saveDisabled}
         className={PRIMARY_BUTTON}
       >
-        {saveLabel ?? (
+        {keepTimes ? 'Set reminders' : saveLabel ?? (
           <>
             <Bell className="h-[18px] w-[18px]" strokeWidth={3} />
             <span>
@@ -257,7 +283,7 @@ export function NotifyView({
         <button
           type="button"
           onClick={onRemove}
-          className="mt-2 h-10 w-full rounded-xl text-[13.5px] font-bold text-rose-500 transition-colors disabled:opacity-50 [@media(hover:hover)]:hover:bg-rose-500/10"
+          className="mt-2 h-10 w-full rounded-xl text-[13.5px] font-bold text-rose-500 dark:text-destructive transition-colors disabled:opacity-50 [@media(hover:hover)]:hover:bg-rose-500/10"
         >
           Remove reminder
         </button>

@@ -8,7 +8,8 @@ import type { LeapView } from '@/lib/leap/types';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { cn } from '@/lib/utils';
-import { habitsWord, leapTarget } from './leapCopy';
+import { LeagueWeeks, LeapTaskTrail } from './LeapTaskTrail';
+import { tasksWord, leapTarget, promotionName } from './leapCopy';
 
 async function fetchBoard(url: string): Promise<LeapBoardView | null> {
   const res = await fetch(url);
@@ -35,7 +36,7 @@ export function LeapProgress({ view, from }: { view: LeapView; from: number }) {
 
   useEffect(() => {
     if (!moving) return;
-    const timer = window.setTimeout(() => setFinished(true), 1050);
+    const timer = window.setTimeout(() => setFinished(true), 500);
     return () => window.clearTimeout(timer);
   }, [moving]);
 
@@ -51,15 +52,13 @@ export function LeapProgress({ view, from }: { view: LeapView; from: number }) {
   return (
     <div className="w-full text-left">
       <div className="flex items-center justify-between gap-2 text-sm font-black tabular-nums">
-        <span>{goal > 0 ? `${score} / ${goal} habits` : habitsWord(score)}</span>
+        <span>{goal > 0 && score <= goal ? `${score} / ${goal} tasks` : tasksWord(score)}</span>
         {board && !moving && <span className="text-primary">Rank #{board.myRank}</span>}
       </div>
       {goal > 0 && (
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary/15">
-          <div className="h-full origin-left rounded-full bg-primary transition-transform duration-300 motion-reduce:transition-none"
-            style={{ transform: `scaleX(${Math.min(1, score / goal)})` }} />
-        </div>
+        <LeapTaskTrail score={score} target={goal} reached={!moving && week.leap.reached} />
       )}
+      {!(week.leap.reached && promotionName(view)) && <LeagueWeeks view={view} />}
       <div className="mt-3 space-y-1 [@media(max-height:640px)]:mt-1 [@media(max-height:640px)]:space-y-0">
         {rows.map((row) => (
           <motion.div
@@ -71,7 +70,7 @@ export function LeapProgress({ view, from }: { view: LeapView; from: number }) {
           >
             <BuddyFrogFace indices={row.indices} size={34} zoom={1.9} centerY={0.54} />
             <span className="min-w-0 flex-1 truncate">{row.frogName}</span>
-            <span className="shrink-0 tabular-nums">{habitsWord(row.hops)}</span>
+            <span className="shrink-0 tabular-nums">{tasksWord(row.hops)}</span>
           </motion.div>
         ))}
       </div>

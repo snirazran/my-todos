@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     if (error instanceof RoomConceptLockedError) return json({ error: error.message }, 403);
     return json({ error: 'Sign in to buy furniture' }, 401);
   }
-  let body: { itemId?: string; timezone?: string; place?: boolean };
+  let body: { itemId?: string; timezone?: string; place?: boolean; expectedPrice?: number };
   try {
     body = await req.json();
   } catch {
@@ -75,7 +75,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const price = item.priceFlies;
+    const sale = state.saleById[item.id];
+    const price = isPlus && sale ? sale.price : item.priceFlies;
+    if (body.expectedPrice !== undefined && body.expectedPrice !== price) {
+      return json({ error: 'The price changed. Check the updated price before buying.' }, 409);
+    }
     owned.add(item.id);
     const currentLook = sanitizeLook(
       catalog,
@@ -110,6 +114,7 @@ export async function POST(req: NextRequest) {
         name: 'fly_spent',
         properties: {
           source: 'furniture_shop',
+          discounted: price < item.priceFlies,
           fly_amount: price,
           is_premium: isPlus,
         },

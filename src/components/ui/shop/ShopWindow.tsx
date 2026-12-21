@@ -1,14 +1,14 @@
 'use client';
 
-import { PlusLockTag } from '@/components/ui/PlusLock';
+import { ShopTryOn, type ShopLook } from './ShopTryOn';
+import { EverydayShelf, PICK_GRID, PlusShelf, ShopCard } from './ShopShelves';
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Heart, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowUpToLine, Check, ChevronRight, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
 import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
 import { rewardedAdsAvailable } from '@/lib/ads';
-import { FlyAmount } from '@/components/ui/FlyAmount';
 import { FlyCounter } from '@/components/ui/FlyCounter';
 import { useReducedMotion } from 'framer-motion';
 import MerchantFrog, {
@@ -19,11 +19,12 @@ import { PURCHASE_CELEBRATION_EVENT } from '@/lib/purchaseCelebration';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { ShopGiftTile } from '@/components/ui/shop/ShopGiftPopup';
+import { LilyPadCard } from '@/components/ui/streak/LilyPadCard';
 import {
   BackgroundArt,
+  CLOSET_TONE,
   ItemArt,
   ShelfHeader,
-  TileArt,
   shelfActionClass,
   useShelfGrid,
 } from '@/components/ui/skins/DressingRoom';
@@ -38,7 +39,6 @@ import {
 } from '@/lib/skins/catalog';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { itemTileKey } from '@/lib/skins/fittingRoom';
-import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { isEverydayItem, isShopBuyable, type DailyDeal } from '@/lib/skins/dailyDeal';
 import type { BackgroundItem } from '@/hooks/useBackgrounds';
 import type { ShopGiftStatus } from '@/lib/economy/shopGift';
@@ -57,9 +57,19 @@ const SELLER_FIRST_INTERACT_MS = 6000;
 const SELLER_INTERACT_GAP_MS = 7000;
 const SELLER_INTERACT_JITTER_MS = 6000;
 
-const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
+const CLOTHES_CATEGORIES = [
+  { id: 'all', label: 'All', icon: <Icon name="closetAll" /> },
+  { id: 'skin', label: 'Skins', icon: <Icon name="closetSkins" /> },
+  { id: 'hat', label: 'Hats', icon: <Icon name="closetHats" /> },
+  { id: 'body', label: 'Outfits', icon: <Icon name="wardrobe" /> },
+  { id: 'hand_item', label: 'Held items', icon: <Icon name="closetHeld" /> },
+  { id: 'container', label: 'Gifts', icon: <Icon name="closetGifts" /> },
+  { id: 'bg', label: 'Backgrounds', icon: <Icon name="closetBackgrounds" /> },
+];
 
 const KEEPER = {
+  narrow: { merchant: 136, bury: 10 },
+  compact: { merchant: 164, bury: 12 },
   sm: { merchant: 200, bury: 14 },
   md: { merchant: 300, bury: 22 },
 } as const;
@@ -94,143 +104,25 @@ function stableRank(id: string, seed = 0) {
   return h >>> 0;
 }
 
-function ShopTile({
-  entry,
-  owned,
-  plus,
-  discount,
-  plusPrice,
-  hidePrice,
-  wished,
-  affordable,
-  variants,
-  index,
-  onTap,
-}: {
+function ShopTile({ entry, variants, ...props }: {
   entry: ShopEntry;
-  owned: boolean;
-  plus?: boolean;
-  discount?: number;
-  plusPrice?: boolean;
-  hidePrice?: boolean;
-  wished: boolean;
-  affordable: boolean;
   variants?: ItemDef[];
-  index?: number;
-  onTap: () => void;
-}) {
-  const name = entry.kind === 'item' ? entry.item.name : entry.bg.name;
-  const rarity = RARITY_CONFIG[entry.rarity].label;
-  const onSale = !owned && !!discount;
-  const colors = variants && variants.length > 1 ? `, ${variants.length} colors` : '';
-  const status = owned
-    ? 'owned'
-    : hidePrice
-      ? 'Plus pick'
-      : plusPrice
-      ? `${entry.price} flies with Plus`
-      : plus
-        ? `Plus pick, ${entry.price} flies`
-        : `${entry.price} flies`;
+} & Omit<React.ComponentProps<typeof ShopCard>, 'name' | 'rarity' | 'price' | 'children'>) {
   return (
-    <button
-      type="button"
-      onClick={onTap}
-      aria-label={`${name}, ${rarity}${colors}, ${status}`}
-      style={index == null ? undefined : { animationDelay: `${Math.min(index, 11) * 35}ms` }}
-      className={cn(
-        'group flex w-full min-w-0 flex-col items-stretch text-left outline-none [-webkit-tap-highlight-color:transparent]',
-        index != null && 'shop-tile-rise',
-      )}
-    >
-      <TileArt
-        rarity={entry.rarity}
-        tone="closet"
-        className="aspect-[6/7] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
-      >
-        {entry.kind === 'item' ? (
-          <span
-            className={cn(
-              'absolute inset-x-0',
-              ITEM_ART[`${entry.item.slot}:${entry.item.riveIndex}`]
-                ? 'top-0 bottom-[22%]'
-                : '-top-[12%] bottom-[18%]',
-              owned && 'opacity-45',
-            )}
-          >
-            <ItemArt item={entry.item} />
-          </span>
-        ) : (
-          <span className={cn('absolute inset-0', owned && 'opacity-45')}>
-            <BackgroundArt bg={entry.bg} />
-          </span>
-        )}
-
-        {onSale ? (
-          <span className="absolute left-1 top-1 rounded-md bg-[#447d3f] px-1 text-[10px] font-black leading-[16px] text-white">
-            −{discount}%
-          </span>
-        ) : wished && plus && !owned ? (
-          <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
-            <Heart className="h-2.5 w-2.5" strokeWidth={3.5} fill="currentColor" />
-          </span>
-        ) : null}
-
-        {plus && !owned && !hidePrice ? (
-          <Icon name="frogPlus" className="absolute right-0.5 top-0.5 h-7 w-7" />
-        ) : wished && !owned ? (
-          <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
-            <Heart className="h-2.5 w-2.5" strokeWidth={3.5} fill="currentColor" />
-          </span>
-        ) : null}
-
-        {variants && variants.length > 1 && (
-          <VariantDots
-            items={variants}
-            className={cn(
-              'bottom-auto top-1.5',
-              (plus && !owned && !hidePrice) || (wished && !owned)
-                ? onSale || (wished && plus && !owned)
-                  ? 'left-1.5 right-auto top-7'
-                  : 'left-1.5 right-auto'
-                : 'right-1.5',
-            )}
-          />
-        )}
-
-        <span className="absolute inset-x-1 bottom-[6%] flex h-7 items-center justify-center">
-          {owned ? (
-            <span className="flex items-center gap-1 text-[13px] font-black text-muted-foreground/80">
-              <Check className="h-3.5 w-3.5" strokeWidth={4} />
-              Owned
-            </span>
-          ) : hidePrice ? (
-            <PlusLockTag />
-          ) : (
-            <span
-              className={cn(
-                'flex items-center gap-1 font-black leading-none',
-                entry.kind === 'bg' &&
-                  'rounded-full bg-white/90 px-2 py-1 shadow-[0_1px_3px_rgba(15,23,42,0.18)] dark:bg-black/60',
-              )}
-            >
-              <FlyAmount
-                amount={entry.price}
-                size={16}
-                className={
-                  !affordable
-                    ? 'text-muted-foreground'
-                    : onSale && !plusPrice
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-foreground'
-                }
-              />
-              {plusPrice && <Icon name="frogPlus" className="-my-1 h-[18px] w-[18px] shrink-0" />}
-            </span>
-          )}
+    <ShopCard {...props}
+      name={entry.kind === 'item' ? entry.item.name : entry.bg.name}
+      rarity={entry.rarity} price={entry.price} fullBleed={entry.kind === 'bg'}
+      colors={variants?.length}
+      swatches={variants && variants.length > 1 && <VariantDots items={variants} className="bottom-auto top-1.5" />}>
+      {entry.kind === 'item' ? (
+        <span className={cn('absolute inset-x-0', ITEM_ART[`${entry.item.slot}:${entry.item.riveIndex}`]
+          ? 'top-0 bottom-[22%]' : '-top-[12%] bottom-[18%]')}>
+          <ItemArt item={entry.item} />
         </span>
-      </TileArt>
-    </button>
+      ) : (
+        <span className="absolute inset-0"><BackgroundArt bg={entry.bg} /></span>
+      )}
+    </ShopCard>
   );
 }
 
@@ -241,6 +133,27 @@ function GridSkeleton({ gridClass, count }: { gridClass: string; count: number }
         <span key={i} className="skeleton block aspect-[6/7] w-full rounded-2xl" />
       ))}
     </div>
+  );
+}
+
+function ShopBackToTop() {
+  const [visible, setVisible] = useState(false);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const scroller = document.getElementById('main-scroll');
+    const target = scroller ?? window;
+    const update = () => setVisible((scroller?.scrollTop ?? window.scrollY) > Math.min(window.innerHeight * 0.75, 550));
+    update();
+    target.addEventListener('scroll', update, { passive: true });
+    return () => target.removeEventListener('scroll', update);
+  }, []);
+  if (!visible) return null;
+  return (
+    <button type="button" aria-label="Back to top of shop"
+      onClick={() => (document.getElementById('main-scroll') ?? window).scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })}
+      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-20 grid size-11 place-items-center rounded-2xl border-2 border-white bg-[#447d3f] text-white shadow-[0_3px_0_#2c511a,0_5px_12px_#12290730] active:translate-y-0.5 active:shadow-none md:bottom-6 md:right-6">
+      <ArrowUpToLine size={22} strokeWidth={2.75} />
+    </button>
   );
 }
 
@@ -264,7 +177,7 @@ function ShopKeeper({
   merchant,
   bubble,
 }: {
-  size: (typeof KEEPER)['sm' | 'md'];
+  size: (typeof KEEPER)[keyof typeof KEEPER];
   merchant: React.ReactNode;
   bubble: (pos: { left: number; top: number }) => React.ReactNode;
 }) {
@@ -293,6 +206,62 @@ function ShopKeeper({
       </div>
       {bubble({ left: size.merchant + 2, top: Math.round(artHeight * 0.48) })}
     </div>
+  );
+}
+
+export type SellerOffer = {
+  name: string;
+  art: React.ReactNode;
+  rarity: Rarity;
+  price: number;
+  percent: number;
+  isPremium: boolean;
+  action: string;
+  onPreview: () => void;
+};
+
+function SellerPick({ pick, left, top, onPreview }: {
+  pick: SellerOffer;
+  left: number;
+  top: number;
+  onPreview: () => void;
+}) {
+  const { name, art, rarity, price, percent, isPremium, action } = pick;
+  const offer = `${price.toLocaleString()} ${price === 1 ? 'fly' : 'flies'} ${isPremium ? 'today' : 'with Plus'}`;
+  return (
+    <button
+      type="button"
+      aria-label={`${action}, ${name}, ${percent}% off, ${offer}`}
+      onClick={onPreview}
+      style={{ left, top, width: `min(210px, calc(100vw - ${left + 32}px))` }}
+      className="group absolute z-10 flex -translate-y-[58%] touch-manipulation flex-col items-center rounded-[26px] bg-card px-3 pb-3.5 pt-10 text-center shadow-[0_3px_0_#57310e26,0_7px_16px_#42270933] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary narrow:-translate-y-[63%] narrow:px-2 narrow:pt-8"
+    >
+      <svg aria-hidden viewBox="0 0 20 22" className="absolute -left-3 top-[51%] h-[22px] w-5 fill-card">
+        <path d="M20 0Q14 9 2 10Q-3 11 2 13Q15 16 20 22Z" />
+      </svg>
+      <span aria-hidden className="absolute top-0 grid size-[84px] -translate-y-[55%] place-items-center rounded-full bg-card p-1 narrow:size-[70px]">
+        <span className={cn('relative size-full rounded-full shadow-[inset_0_-3px_0_#00000012]', CLOSET_TONE[rarity])}>
+          <span className="absolute -inset-1 -rotate-6 drop-shadow-[0_3px_1px_#663d1426] motion-safe:transition-transform motion-safe:group-hover:rotate-0 motion-safe:group-active:scale-90">
+            {art}
+          </span>
+        </span>
+        <svg viewBox="0 0 128 72" className="pointer-events-none absolute w-[152%] overflow-visible" fill="#ffd44d" stroke="#fffbe6" strokeWidth="1.6">
+          <path d="M12 11Q13 23 22 24Q13 25 12 36Q11 25 2 24Q11 23 12 11ZM116 29Q117 39 125 40Q117 41 116 51Q115 41 107 40Q115 39 116 29Z" />
+          <circle cx="105" cy="18" r="3.5" /><circle cx="16" cy="47" r="3" />
+        </svg>
+      </span>
+      <span className="text-xs font-bold leading-4 text-primary narrow:text-[11px]">My pick · {percent}% off</span>
+      <span dir="auto" className="line-clamp-2 w-full text-[17px] font-black leading-tight tracking-tight text-foreground [overflow-wrap:anywhere] narrow:text-[15px]">
+        {name}
+      </span>
+      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#fff1bf] px-2 py-1 text-xs font-bold leading-5 text-[#704609] narrow:gap-0.5 narrow:px-1 narrow:text-[11px] narrow:tracking-tight">
+        {!isPremium && <Icon name="frogPlus" className="-my-1 -ml-1 size-8 shrink-0 narrow:size-7" />}
+        {offer}
+      </span>
+      <span className="mt-2 flex min-h-10 w-full items-center justify-center gap-1 rounded-[15px] bg-[#447d3f] text-sm font-black text-white shadow-[inset_0_1px_#ffffff24,0_3px_0_#2c511a] group-hover:brightness-105 group-active:translate-y-0.5 group-active:shadow-none motion-safe:transition-[transform,box-shadow]">
+        {action} <ChevronRight className="size-4" strokeWidth={3} aria-hidden />
+      </span>
+    </button>
   );
 }
 
@@ -358,6 +327,8 @@ export function ShopWindow({
   shopGift,
   departmentSwitch,
   furniture,
+  furnitureOffer,
+  look,
   onOpenItem,
   onOpenBackground,
   onReroll,
@@ -383,6 +354,8 @@ export function ShopWindow({
   shopGift?: ShopGiftStatus;
   departmentSwitch?: React.ReactNode;
   furniture?: React.ReactNode;
+  furnitureOffer?: SellerOffer;
+  look: ShopLook;
   onOpenItem: (
     item: ItemDef,
     dealPrice: number | null,
@@ -393,14 +366,17 @@ export function ShopWindow({
   onPlus: (placement: string, item?: ItemDef) => void;
   onClaimGift: () => void;
   onOpenCatalog: () => void;
-  onGetFlies: () => void;
+  onGetFlies: (lookTotal?: number) => void;
 }) {
+  const trying = look.active && !furniture;
   const byId = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog]);
   const backgroundsHidden = useBackgroundsHidden();
   const isMd = useMediaQuery('(min-width: 768px)');
   const { cols, gridClass } = useShelfGrid();
   const pickCols = isMd ? 6 : 3;
-  const keeper = isMd ? KEEPER.md : KEEPER.sm;
+  const compact = useMediaQuery('(max-width: 419px)');
+  const narrow = useMediaQuery('(max-width: 359px)');
+  const keeper = isMd ? KEEPER.md : narrow ? KEEPER.narrow : compact ? KEEPER.compact : KEEPER.sm;
 
   const sale = deals.find((deal) => deal.sale);
   const saleItem = sale ? byId.get(sale.itemId) : undefined;
@@ -425,7 +401,7 @@ export function ShopWindow({
   const [sellerLive, setSellerLive] = useState(false);
   const reduceMotion = useReducedMotion();
   useEffect(() => {
-    if (!sellerLive) return;
+    if (!sellerLive || trying) return;
     const greet = window.setTimeout(() => sellerRef.current?.interact(), SELLER_GREET_MS);
     if (reduceMotion) return () => window.clearTimeout(greet);
     let timer = 0;
@@ -442,7 +418,7 @@ export function ShopWindow({
       window.clearTimeout(greet);
       window.clearTimeout(timer);
     };
-  }, [sellerLive, reduceMotion]);
+  }, [sellerLive, reduceMotion, trying]);
   useEffect(() => {
     const onPurchase = () => sellerRef.current?.purchase();
     window.addEventListener(PURCHASE_CELEBRATION_EVENT, onPurchase);
@@ -474,8 +450,9 @@ export function ShopWindow({
   const stripRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [stripShown, setStripShown] = useState(false);
+  const docked = stripShown && !isMd && !isGuest && !trying;
   useEffect(() => {
-    if (isMd || isGuest) return;
+    if (isMd || isGuest || trying) return;
     const scroller = document.getElementById('main-scroll');
     const target: HTMLElement | Window = scroller ?? window;
     let frame = 0;
@@ -485,18 +462,46 @@ export function ShopWindow({
       const sheet = sheetRef.current;
       if (!strip || !sheet) return;
       const stripBottom = strip.getBoundingClientRect().bottom;
-      setStripShown(sheet.getBoundingClientRect().top <= stripBottom + 24);
+      setStripShown(sheet.getBoundingClientRect().top <= stripBottom + 4);
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
     update();
+    const size = new ResizeObserver(() => {
+      const strip = stripRef.current;
+      if (strip) sheetRef.current?.style.setProperty('--balance-width', `${strip.offsetWidth}px`);
+      update();
+    });
+    if (stripRef.current) size.observe(stripRef.current);
     target.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       target.removeEventListener('scroll', onScroll);
+      size.disconnect();
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [isMd, isGuest]);
+  }, [isMd, isGuest, trying]);
+
+  // Read the scroll position before removing the merchant. Once the page
+  // shrinks the browser may already have clamped it to a lower maximum.
+  const pinnedOffset = useRef<number | null>(null);
+  const toggleFitting = () => {
+    const sheet = sheetRef.current;
+    const scroller = document.getElementById('main-scroll') ?? document.scrollingElement;
+    if (sheet && scroller) {
+      const collapsed = sheet.offsetTop;
+      pinnedOffset.current = scroller.scrollTop > collapsed ? scroller.scrollTop - collapsed : 0;
+    }
+    look.change(trying ? null : []);
+  };
+  React.useLayoutEffect(() => {
+    const scroller = document.getElementById('main-scroll') ?? document.scrollingElement;
+    const sheet = sheetRef.current;
+    const offset = pinnedOffset.current;
+    if (!scroller || !sheet || offset === null) return;
+    pinnedOffset.current = null;
+    scroller.scrollTop = offset ? offset + sheet.offsetTop : 0;
+  }, [trying, isMd, isGuest]);
 
   const frozenEveryday = useRef<Set<string> | null>(null);
   const [shuffleSeed] = useState(() => Math.floor(Math.random() * 0x7fffffff));
@@ -574,43 +579,60 @@ export function ShopWindow({
 
   const owns = (item: ItemDef) => (inventory[item.id] ?? 0) > 0;
   const canAfford = (price: number) => balance === undefined || balance >= price;
-  const saleOwned = saleItem ? owns(saleItem) : false;
-  const sellerLine = furniture
-    ? 'Cozy up your room!'
-    : sale && saleItem && !saleOwned
-      ? isPremium
-        ? `${sale.discountPercent}% off today!`
-        : `${sale.discountPercent}% off with Plus!`
-      : 'New stock every day!';
+  const featured = !loading && !furniture && sale && saleItem && !owns(saleItem) && sale.discountPercent > 0
+    ? { item: saleItem, deal: sale }
+    : null;
+  const sellerLine = furniture ? 'Let’s cozy up your pond!' : 'Fresh picks for your closet!';
 
-  const tapPick = (deal: DailyDeal, item: ItemDef) => {
-    const owned = owns(item);
-    if (owned) onOpenItem(item, deal.onSale ? deal.dealPrice : null);
-    else if (deal.plusOnly && !isPremium) onOpenItem(item, null);
-    else if (deal.sale && !isPremium) onPlus('shop_plus_sale', item);
-    else onOpenItem(item, deal.onSale ? deal.dealPrice : null);
+  const gated = (deal: DailyDeal) => !isPremium && deal.plusOnly;
+  const pickDealPrice = (deal: DailyDeal) => (deal.onSale ? deal.dealPrice : null);
+
+  // The shelf and the keeper both open the same fitting room. Only the
+  // explicit Plus action inside the preview opens the offer.
+  const openPick = ({ item, deal }: PickRow, group: PickRow[]) => {
+    const options = group.filter((row) => owns(row.item) || !gated(row.deal));
+    const variants = options.length > 1 && (owns(item) || !gated(deal))
+      ? options.map((row) => ({ item: row.item, dealPrice: pickDealPrice(row.deal) }))
+      : undefined;
+    onOpenItem(item, pickDealPrice(deal), variants);
   };
 
-  const gated = (deal: DailyDeal) => !isPremium && (deal.plusOnly || deal.sale);
-  const pickDealPrice = (deal: DailyDeal) => (deal.onSale ? deal.dealPrice : null);
+  const offer: SellerOffer | undefined = furniture ? furnitureOffer : featured ? {
+    name: featured.item.name,
+    art: <ItemArt key={featured.item.id} item={featured.item} frogScale="112%" />,
+    rarity: featured.item.rarity,
+    price: featured.deal.dealPrice,
+    percent: featured.deal.discountPercent,
+    isPremium,
+    action: 'Try it on',
+    onPreview: () => {
+      const group = freePicks.find((rows) => rows.some(({ item }) => item.id === featured.item.id));
+      openPick(featured, group ?? [featured]);
+    },
+  } : undefined;
+
+  const togglePreview = (item: ItemDef) => {
+    const others = look.items.filter((piece) => piece.slot !== item.slot);
+    look.change(look.items.some((piece) => piece.id === item.id) ? others : [...others, item]);
+  };
+
+  const viewPreviewItem = (item: ItemDef) => {
+    const group = [...freePicks, ...plusPicks].find((rows) => rows.some((row) => row.item.id === item.id));
+    const row = group?.find((pick) => pick.item.id === item.id);
+    if (row && group) {
+      openPick(row, group);
+      return;
+    }
+    const variants = everyday.find((entries) => entries.some((entry) => entry.kind === 'item' && entry.item.id === item.id))
+      ?.flatMap((entry) => entry.kind === 'item' ? [{ item: entry.item, dealPrice: null }] : []);
+    onOpenItem(item, null, variants);
+  };
 
   const pickTile = (group: PickRow[], index: number) => {
     const rep = group.find(({ item }) => !owns(item)) ?? group[0];
     const { deal, item } = rep;
     const price = deal.sale ? deal.dealPrice : deal.priceFlies;
     const multi = group.length > 1;
-    const tapFamily = () => {
-      const options = group.filter((row) => owns(row.item) || !gated(row.deal));
-      if (options.length > 1 && (owns(item) || !gated(deal))) {
-        onOpenItem(
-          item,
-          pickDealPrice(deal),
-          options.map((row) => ({ item: row.item, dealPrice: pickDealPrice(row.deal) })),
-        );
-      } else {
-        tapPick(deal, item);
-      }
-    };
     return (
       <ShopTile
         key={itemTileKey(group[0].item)}
@@ -624,7 +646,8 @@ export function ShopWindow({
         wished={group.some((row) => wishlistedIds.has(row.item.id) || row.deal.wishlistSlot)}
         affordable={canAfford(price)}
         variants={multi ? group.map((row) => row.item) : undefined}
-        onTap={multi ? tapFamily : () => tapPick(deal, item)}
+        trying={trying && item.slot !== 'container' ? look.items.some((piece) => piece.id === item.id) : undefined}
+        onTap={() => trying && item.slot !== 'container' ? togglePreview(item) : openPick(rep, group)}
       />
     );
   };
@@ -643,38 +666,28 @@ export function ShopWindow({
         wished={items.some((item) => wishlistedIds.has(item.id))}
         affordable={canAfford(entry.price)}
         variants={multi ? items : undefined}
-        onTap={() =>
-          entry.kind === 'item'
-            ? onOpenItem(
-                entry.item,
-                null,
-                multi ? items.map((item) => ({ item, dealPrice: null })) : undefined,
-              )
-            : onOpenBackground(entry.bg)
-        }
+        trying={trying && entry.kind === 'item' && entry.item.slot !== 'container'
+          ? look.items.some((piece) => piece.id === entry.item.id) : undefined}
+        onTap={() => {
+          if (entry.kind === 'bg') return onOpenBackground(entry.bg);
+          if (trying && entry.item.slot !== 'container') return togglePreview(entry.item);
+          onOpenItem(entry.item, null, multi ? items.map((item) => ({ item, dealPrice: null })) : undefined);
+        }}
       />
     );
   };
 
   return (
-    <div role="region" aria-label="Shop" className="relative flex flex-1 flex-col">
+    <div role="region" aria-label="Shop" className="relative flex flex-1 flex-col [overflow-anchor:none]">
       <h1 className="sr-only">Shop</h1>
       {!isGuest && (
         <div className="sticky top-0 z-30 h-0 md:hidden">
-          <div
-            ref={stripRef}
-            aria-hidden
-            className={cn(
-              'pointer-events-none absolute left-[calc(50%-50vw)] top-0 h-[calc(env(safe-area-inset-top)+3.5rem)] w-screen border-b border-border/60 bg-background/90 shadow-[0_6px_16px_-12px_rgba(15,23,42,0.45)] backdrop-blur-md transition-opacity duration-200',
-              stripShown ? 'opacity-100' : 'opacity-0',
-            )}
-          />
-          <div className="absolute left-0 top-[calc(env(safe-area-inset-top)+0.5rem)]">
+          <div ref={stripRef} className={cn('absolute left-0 top-[calc(env(safe-area-inset-top)+10px)]', trying && '-mt-1')}>
             <FlyCounter
               key={balance === undefined ? 'pending' : 'ready'}
               balance={balance ?? 0}
               variant="mobile"
-              onClick={onGetFlies}
+              onClick={() => onGetFlies()}
               flyTarget
             />
           </div>
@@ -682,70 +695,121 @@ export function ShopWindow({
       )}
       <div
         aria-hidden
+        hidden={trying}
         style={backgroundFadeMaskStyle}
         className="pointer-events-none absolute left-[calc(50%-50vw)] top-0 z-0 h-[calc(372px+env(safe-area-inset-top))] w-screen overflow-hidden md:h-[540px]"
       >
         <ShopScene />
       </div>
 
-      <div className="relative z-[1] h-[calc(312px+env(safe-area-inset-top))] shrink-0 md:h-[438px]">
-        <button
-          type="button"
-          onClick={onOpenCatalog}
-          className="group absolute right-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex flex-col items-center gap-0.5 focus-visible:outline-none md:top-[5.5rem]"
-        >
-          <span
-            className={cn(
-              'group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2',
-              ROUND_BUTTON,
-            )}
-          >
-            <Icon name="closetAlbum" className="h-7 w-7" />
-          </span>
-          <span className="text-[11px] font-black leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]">
-            Catalog
-          </span>
-        </button>
+      <div className={cn('relative z-[1] shrink-0', trying
+        ? 'h-0 md:h-16' : 'h-[calc(312px+env(safe-area-inset-top))] md:h-[438px]')}>
+        {!trying && (
+          <>
+            <button
+              type="button"
+              onClick={onOpenCatalog}
+              className="group absolute right-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex flex-col items-center gap-0.5 focus-visible:outline-none md:top-[5.5rem]"
+            >
+              <span
+                className={cn(
+                  'group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2',
+                  ROUND_BUTTON,
+                )}
+              >
+                <Icon name="closetAlbum" className="h-7 w-7" />
+              </span>
+              <span className="text-[11px] font-black leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]">
+                Catalog
+              </span>
+            </button>
 
-        <div className="absolute bottom-0 left-0 md:left-1/2 md:-translate-x-1/2">
-          <ShopKeeper
-            size={keeper}
-            merchant={
-              <MerchantFrog
-                ref={sellerRef}
-                width={keeper.merchant}
-                onReady={() => setSellerLive(true)}
+            <div className="absolute bottom-0 left-0 md:left-1/2 md:-translate-x-[70%]">
+              <ShopKeeper
+                size={keeper}
+                merchant={
+                  <MerchantFrog
+                    ref={sellerRef}
+                    width={keeper.merchant}
+                    onReady={() => setSellerLive(true)}
+                  />
+                }
+                bubble={({ left, top }) => offer ? (
+                  <SellerPick
+                    pick={offer}
+                    left={left}
+                    top={top}
+                    onPreview={() => {
+                      if (!reduceMotion) sellerRef.current?.interact({ soft: true });
+                      offer.onPreview();
+                    }}
+                  />
+                ) : (
+                  <div className="absolute z-[26] h-0 w-0" style={{ left, top, '--bubble-max': isMd ? '15rem' : `min(15rem, calc(100vw - ${left + 44}px))` } as React.CSSProperties}>
+                    <FrogSpeechBubble
+                      rate={0}
+                      done={0}
+                      total={0}
+                      side
+                      name={SELLER_NAME}
+                      fixedMessage={sellerLine}
+                      className="!left-0 !top-0"
+                    />
+                  </div>
+                )}
               />
-            }
-            bubble={({ left, top }) => (
-              <div className="absolute z-[26] h-0 w-0" style={{ left, top }}>
-                <FrogSpeechBubble
-                  rate={0}
-                  done={0}
-                  total={0}
-                  side
-                  name={SELLER_NAME}
-                  fixedMessage={sellerLine}
-                  className="!left-0 !top-0 [--bubble-max:min(calc(100vw-246px),15rem)]"
-                />
-              </div>
-            )}
-          />
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
-      <div ref={sheetRef} className="relative z-10 -mx-4 flex-1 rounded-t-[24px] bg-background px-4 pb-10 pt-5 md:-mx-6 md:px-6 md:pb-16 md:pt-6">
+      <div ref={sheetRef} className={cn('relative z-10 -mx-4 flex-1 bg-background px-4 pb-10 md:-mx-6 md:px-6 md:pb-16',
+        trying ? 'lg:mx-[max(calc(50%-46vw),calc(50%-560px))] lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8 lg:pt-6'
+          : 'rounded-t-[24px] pt-5 md:pt-6')}>
         <div
           aria-hidden
           className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block"
         />
-        {departmentSwitch && <div className="mb-5">{departmentSwitch}</div>}
+        <div className={cn('sticky z-20 -mx-4 mb-2 bg-background px-4 md:-mx-6 md:px-6 md:top-0',
+          trying ? 'top-0 border-b border-border/60 pb-3 pt-[env(safe-area-inset-top)] md:pt-0 lg:col-start-2 lg:row-start-1 lg:mx-0 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:rounded-[24px] lg:border lg:px-4 lg:pb-5 lg:top-4'
+            : '-mt-3 top-[env(safe-area-inset-top)] py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background')}>
+          <div className={cn('flex items-center gap-2', trying && 'h-14 justify-end')}>
+            {docked && <div aria-hidden className="w-[var(--balance-width,118px)] shrink-0" />}
+            {!trying ? (
+              <div className="min-w-0 flex-1 [container-type:inline-size]">
+                {departmentSwitch ?? <h2 className="text-xl font-black">Clothes</h2>}
+              </div>
+            ) : (
+              <>
+                <h2 className={cn('mr-auto text-lg font-black', !isGuest && 'hidden md:block')}>Try on</h2>
+                <button type="button" aria-label="Reset outfit preview" disabled={!look.items.length} onClick={() => look.change([])}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-40 narrow:w-10 narrow:px-0">
+                  <RotateCcw size={17} strokeWidth={2.75} /><span className="narrow:hidden">Reset</span>
+                </button>
+              </>
+            )}
+            {!furniture && (
+              <button type="button" aria-label={trying ? 'Done trying on clothes' : 'Try on clothes'}
+                onClick={toggleFitting}
+                className={cn('flex shrink-0 items-center justify-center gap-1 rounded-[14px] px-3 text-sm font-black active:scale-95 narrow:px-2 narrow:text-[13px]',
+                  trying ? 'h-10 bg-primary text-primary-foreground shadow-[0_2px_0_#2c511a] active:shadow-none' : 'h-11 bg-primary/10 text-primary hover:bg-primary/15')}>
+                {trying ? <Check size={16} strokeWidth={3} /> : <Icon name="closetAll" className="size-6 narrow:size-5" />}
+                {trying ? 'Done' : <span className={cn(docked && '[@media(max-width:419px)]:sr-only')}>Try on</span>}
+              </button>
+            )}
+          </div>
+          {trying && <ShopTryOn look={look} onView={viewPreviewItem} inventory={inventory}
+            deals={deals} isPremium={isPremium} balance={balance} isGuest={isGuest}
+            onGetFlies={onGetFlies} onPlus={(item) => onPlus('shop_plus_slot', item)} />}
+        </div>
+        <div className={trying ? 'min-w-0 lg:col-start-1 lg:row-start-1' : undefined}>
         {!isGuest && shopGift?.available && (
           <div className="mb-5">
             <ShopGiftTile gift={shopGift} onClaim={onClaimGift} />
           </div>
         )}
 
+        {!isGuest && !trying && !furniture && <LilyPadCard source="shop" />}
         {furniture ? furniture : (<>
         <section aria-label="Special Collection" data-hint="shop-deals">
           <ShelfHeader
@@ -770,26 +834,23 @@ export function ShopWindow({
                 : 'You own everything that could show up here. Nice!'}
             </p>
           ) : (
-            <div key={dealsKey} className={PICK_GRID}>
-              {[...freePicks, ...plusPicks].map(pickTile)}
-            </div>
+            <React.Fragment key={dealsKey}>
+              {freePicks.length > 0 && <div className={PICK_GRID}>{freePicks.map(pickTile)}</div>}
+              {plusPicks.length > 0 && <PlusShelf>{plusPicks.map(pickTile)}</PlusShelf>}
+            </React.Fragment>
           )}
         </section>
-
-        <section aria-label="Everyday collection" className="mt-6 md:mt-8">
-          <ShelfHeader
-            label={<span className="flex flex-col items-start leading-tight"><span>Everyday</span><span className="mt-0.5 text-sm font-semibold normal-case tracking-normal text-muted-foreground">The items below are always available!</span></span>}
-            icon={<Icon name="store" className="mr-1 h-10 w-10 shrink-0" />}
-            className="mb-4"
-          />
-          {loading ? (
-            <GridSkeleton gridClass={gridClass} count={cols * 2} />
-          ) : (
-            <div className={gridClass}>{everyday.map(everydayTile)}</div>
-          )}
-        </section>
+        <EverydayShelf
+          icon={<Icon name="store" className="mr-1 size-9 shrink-0" />}
+          items={everyday} categories={CLOTHES_CATEGORIES} gridClass={gridClass}
+          category={([entry]) => entry.kind === 'item' ? entry.item.slot : 'bg'}
+          loading={loading && <GridSkeleton gridClass={gridClass} count={cols * 2} />}
+          render={everydayTile}
+        />
         </>)}
+        </div>
       </div>
+      <ShopBackToTop />
     </div>
   );
 }

@@ -13,8 +13,6 @@ import { pickFrogLine } from '@/lib/frogSpeech';
 import { pickEmote } from '@/lib/frogEmotes';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 
-const FLY_PX = 34;
-
 // Respawn/start entry: glide in from whichever screen edge is nearer to the
 // fly's anchor, starting fully outside the card.
 export function entrySideFor(drift: (typeof FOCUS_DRIFTS)[number]): number {
@@ -23,8 +21,7 @@ export function entrySideFor(drift: (typeof FOCUS_DRIFTS)[number]): number {
 }
 
 /**
- * The live session scene: the user's frog perched on the PAUSE button while
- * flies drift around the card. The swarm is the flies still owed. The frog
+ * The user's frog watches the flies the session can still earn. The frog
  * hunts with its real tongue: on a loose rhythm it lunges, aims just past a
  * fly, and comes back empty — the miss. Only when `caught` increments (the
  * session's flies spread evenly across the phase, last one landing as the
@@ -37,11 +34,15 @@ export function FocusScene({
   indices,
   running,
   showFlies,
+  preview = false,
   caught,
   fliesPotential = 0,
   catchImminent,
   frogWidth = 144,
   arrive,
+  flyBandClassName = '-top-24',
+  flySize = 34,
+  driftScale = 1,
   counterRef,
   onGainLand,
   suspended = false,
@@ -55,6 +56,8 @@ export function FocusScene({
   indices?: Partial<Record<WardrobeSlot, number>>;
   running: boolean;
   showFlies: boolean;
+  /** A change of subject can restore previous catches during setup. */
+  preview?: boolean;
   caught: number;
   /** Flies this session yields end-to-end, already-caught ones included. */
   fliesPotential?: number;
@@ -63,6 +66,9 @@ export function FocusScene({
   catchImminent?: () => boolean;
   frogWidth?: number;
   arrive?: FrogArrival;
+  flyBandClassName?: string;
+  flySize?: number;
+  driftScale?: number;
   /** The caught-count chip a snatched fly flies into (currency-gain style). */
   counterRef?: React.RefObject<HTMLElement | null>;
   onGainLand?: () => void;
@@ -210,9 +216,9 @@ export function FocusScene({
   // Real catch: the tongue lands on an actual fly. The hook fires the love
   // emote at the end.
   useEffect(() => {
-    if (caught <= prevCaughtRef.current) {
+    if (preview || caught <= prevCaughtRef.current) {
       prevCaughtRef.current = caught;
-      setSettledCaught((v) => Math.min(v, caught));
+      setSettledCaught(caught);
       return;
     }
     const caughtNow = caught;
@@ -238,7 +244,7 @@ export function FocusScene({
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [caught]);
+  }, [caught, preview]);
 
   // Failed hunts: the tongue aims a bit past a fly — away from the frog —
   // and returns empty. First one early (teaches the mechanic once), then a
@@ -302,7 +308,7 @@ export function FocusScene({
       {showFlies && swarmReady && (
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-24 inset-x-0 h-32"
+          className={`pointer-events-none absolute inset-x-0 h-32 ${flyBandClassName}`}
         >
           {FOCUS_DRIFTS.slice(0, flyCount).map((drift, i) => {
             const key = `scene-fly-${i}`;
@@ -312,6 +318,8 @@ export function FocusScene({
               <DriftFly
                 key={`${key}-${epoch}`}
                 drift={drift}
+                size={flySize}
+                driftScale={driftScale}
                 running={running}
                 hidden={hidden}
                 localClock={localClock}
@@ -368,8 +376,6 @@ export function FocusScene({
           document.body,
         )}
 
-      {/* The frog, perched on the button below it (FrogOnDeck-style overlap) —
-          pointer-events off so nothing blocks taps */}
       {/* Negative top margin swallows the transparent headroom of the frog
           canvas (contain-fit leaves ~40% dead space above the art), so the
           card doesn't grow taller than the visible frog. */}
@@ -405,6 +411,7 @@ export function FocusScene({
           indices={indices}
           onDressed={onFrogReady}
           arrive={arrive}
+          placeholder={!!arrive && !indices?.skin && !indices?.hat && !indices?.body && !indices?.hand_item}
           ignoreIdlePause
           mouthOpen={!!grab}
           mouthOffset={{
@@ -449,10 +456,10 @@ export function FocusScene({
                 {!missMode && (
                   <image
                     href="/fly.svg"
-                    x={-FLY_PX / 2}
-                    y={-FLY_PX / 2}
-                    width={FLY_PX}
-                    height={FLY_PX}
+                    x={-flySize / 2}
+                    y={-flySize / 2}
+                    width={flySize}
+                    height={flySize}
                   />
                 )}
               </g>

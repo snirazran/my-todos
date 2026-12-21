@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon } from '@/components/ui/Icon';
+
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNudge } from '@/hooks/useNudge';
@@ -99,6 +101,7 @@ export function BuddyNudgeSheet({
               onClick={() => setFlowOpen(true)}
               className="mt-6 flex h-14 w-full items-center justify-center rounded-2xl bg-[#447d3f] text-lg font-black tracking-tight text-white shadow-[0_5px_0_#2c511a] transition-all active:translate-y-0.5 active:shadow-none"
             >
+              <Icon name="buddyUp" className="mr-2 h-7 w-8 shrink-0" />
               Find a buddy
             </button>
             <button

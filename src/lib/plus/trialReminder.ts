@@ -5,7 +5,6 @@ import {
 } from '@/lib/revenuecat';
 import { sendPlusPush } from '@/lib/plus/push';
 import { TRIAL_ENDING_LEAD_MS, trialEndingAt } from '@/lib/plus/trialEnding';
-import { readPlusEarned } from '@/lib/plus/earned';
 import { TRIAL_REMINDER_LEAD_MS, trialReminderPush } from '@/lib/plusPaywall';
 import {
   PLUS_PREVIEW_ENDING_LEAD_MS,
@@ -63,20 +62,6 @@ function dayKeyIn(date: Date, tz: string) {
   }
 }
 
-const EARNED_FLIES_WORTH_NAMING = 3;
-
-function endingBody(rawEarned: unknown) {
-  const { flies, rareItems } = readPlusEarned(rawEarned);
-  const parts = [
-    flies >= EARNED_FLIES_WORTH_NAMING ? `${flies.toLocaleString('en-US')} extra flies` : null,
-    rareItems > 0 ? `${rareItems} rare+ ${rareItems === 1 ? 'outfit' : 'outfits'}` : null,
-  ].filter(Boolean);
-  if (!parts.length) {
-    return 'Double flies and your free monthly Lily Pad switch off. Tap to keep them.';
-  }
-  return `Plus got you ${parts.join(' and ')} so far. Tap to keep it going.`;
-}
-
 function isDue(sub: PlusSubscriptionSnapshot | undefined, now: number) {
   if (!sub || sub.periodType !== 'trial' || !sub.willRenew || !sub.expiresAt) {
     return false;
@@ -115,12 +100,12 @@ export async function runPlusTrialReminders() {
     const sub = fresh?.plusSubscription;
     if (!isDue(sub, now) || !sub?.expiresAt) continue;
 
-    const hoursLeft = (new Date(sub.expiresAt).getTime() - now) / 3_600_000;
-    const when = hoursLeft <= 24 ? 'tomorrow' : 'in 2 days';
-    await sendPlusPush(user._id, {
+    const accepted = await sendPlusPush(user._id, {
       type: 'plus_trial_reminder',
-      ...trialReminderPush(when, dateIn(sub.expiresAt, tz)),
+      path: '/?plus=membership',
+      ...trialReminderPush(dateIn(sub.expiresAt, tz)),
     });
+    if (!accepted) continue;
     await UserModel.updateOne(
       { _id: user._id },
       { $set: { 'plusSubscription.trialReminderFor': sub.expiresAt } },
@@ -157,8 +142,8 @@ export async function runPlusTrialEndingReminders() {
       console.error('Plus trial ending refresh failed:', err);
     }
     const fresh = await UserModel.findById(user._id)
-      .select('plusSubscription plusEarned')
-      .lean<{ plusSubscription?: PlusSubscriptionSnapshot; plusEarned?: unknown } | null>();
+      .select('plusSubscription')
+      .lean<{ plusSubscription?: PlusSubscriptionSnapshot } | null>();
     const endsAt = trialEndingAt(fresh?.plusSubscription, now);
     if (!endsAt || fresh?.plusSubscription?.trialEndingFor === endsAt) continue;
 
@@ -166,12 +151,13 @@ export async function runPlusTrialEndingReminders() {
       dayKeyIn(new Date(endsAt), tz) === dayKeyIn(new Date(now), tz)
         ? 'today'
         : 'tomorrow';
-    await sendPlusPush(user._id, {
+    const accepted = await sendPlusPush(user._id, {
       type: 'plus_trial_ending',
       path: '/?plus=ending',
       title: `Your Plus ends ${when}`,
-      body: endingBody(fresh?.plusEarned),
+      body: 'Your trial won’t renew. Your account will switch back to the free plan.',
     });
+    if (!accepted) continue;
     await UserModel.updateOne(
       { _id: user._id },
       { $set: { 'plusSubscription.trialEndingFor': endsAt } },
@@ -211,11 +197,12 @@ export async function runPlusPreviewEndingReminders() {
       dayKeyIn(new Date(state.endsAt), tz) === dayKeyIn(new Date(now), tz)
         ? 'today'
         : 'tomorrow';
-    await sendPlusPush(user._id, {
+    const accepted = await sendPlusPush(user._id, {
       type: 'plus_preview_ending',
       path: '/?plus=preview',
       ...previewEndPush(when),
     });
+    if (!accepted) continue;
     await UserModel.updateOne(
       { _id: user._id },
       { $set: { 'plusPreview.endingPushAt': new Date(now) } },

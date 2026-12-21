@@ -18,6 +18,27 @@ const label = 'min-w-0 flex-1 break-words text-[15px] font-bold leading-snug';
 const detail = 'mt-0.5 block text-[13px] font-medium text-foreground/65';
 const arrow = <ChevronRight size={18} aria-hidden className="shrink-0 text-foreground/45" />;
 
+export function GoalsLoading() {
+  // Match the initial four choices and controls so the pond opens at list height.
+  return (
+    <div role="status" className="motion-safe:animate-pulse">
+      <span className="sr-only">Loading habits</span>
+      {[0, 1, 2, 3].map((index) => (
+        <div key={index} aria-hidden className="flex items-center gap-3 px-2 py-2">
+          <span className="size-11 shrink-0 rounded-[15px] bg-muted" />
+          <span className="flex flex-1 flex-col gap-2">
+            <span className={cn('h-3.5 rounded-full bg-muted', index % 2 ? 'w-4/5' : 'w-1/2')} />
+            <span className="h-2.5 w-20 rounded-full bg-muted" />
+          </span>
+        </div>
+      ))}
+      <div aria-hidden className="mx-auto my-4 h-3 w-24 rounded-full bg-muted" />
+      <div aria-hidden className="mt-6 h-12 rounded-2xl bg-muted" />
+      <div aria-hidden className="grid h-[52px] place-items-center"><span className="h-3 w-36 rounded-full bg-muted" /></div>
+    </div>
+  );
+}
+
 export function Goals({
   data, onSelect, onNew,
 }: {

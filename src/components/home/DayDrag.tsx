@@ -12,6 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useSWRConfig } from 'swr';
 import {
   addDays,
@@ -27,6 +28,7 @@ import type { TaskMetaTag } from '@/components/ui/TaskMeta';
 import { todayTasksKey } from '@/hooks/useTaskData';
 import { useBuddyState } from '@/hooks/useBuddyState';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
+import { captureListFlip, playListFlip } from '@/lib/taskEntrance';
 import {
   describeRepeatMove,
   impliedGroupDays,
@@ -44,6 +46,7 @@ export type DayDragSession = {
   tags: TaskMetaTag[];
   group?: Task[];
   onDrop?: () => void;
+  onReorderToday?: (anchor: string) => void;
 };
 
 type Target = { date: string; index: number; anchor?: string };
@@ -64,6 +67,7 @@ type GrabArgs = {
   rect: { left: number; top: number; width: number; height: number };
   group?: Task[];
   onDrop?: () => void;
+  onReorderToday?: DayDragSession['onReorderToday'];
 };
 
 type Store = {
@@ -203,6 +207,7 @@ export function DayDragProvider({
     originY: 0,
     armedX: false,
     armedY: false,
+    liftedIds: new Set<string>(),
     hoverSince: 0,
     edgeDir: 0,
     edgeSince: 0,
@@ -289,8 +294,12 @@ export function DayDragProvider({
             timezone: tz,
           }),
         });
-        const json = (await res.json().catch(() => ({}))) as { blockedRepeats?: number };
-        return { ok: res.ok && !json.blockedRepeats, blocked: !!json.blockedRepeats };
+        const json = await res.json();
+        return {
+          ok: res.ok && json.ok === true && !json.remainingIds?.length &&
+            !json.blockedRepeats && !json.completedRepeats,
+          blocked: !!json.blockedRepeats,
+        };
       } catch {
         return { ok: false, blocked: false };
       }
@@ -329,7 +338,7 @@ export function DayDragProvider({
     (session: DayDragSession, to: string, index: number | null, anchor?: string) => {
       const { task, from } = session;
       const today = todayYmd();
-      if (cmpYmd(to, today) < 0 || to === from) return;
+      if (to === from || cmpYmd(to, today) < 0) return;
       const target = listFor(to);
       const all = [task, ...(session.group ?? [])].filter((t) => !t.completed);
       const movable = all.filter(
@@ -346,7 +355,6 @@ export function DayDragProvider({
       const plural = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
       if (!movable.length) {
         showNotification(`${Day} already has ${all.length === 1 ? 'it' : 'them'}`);
-        session.onDrop?.();
         return;
       }
       const ids = movable.map((t) => t.id);
@@ -376,7 +384,7 @@ export function DayDragProvider({
       });
       session.onDrop?.();
       void (async () => {
-        let blocked = 0;
+        let moved = 0;
         let ok = false;
         try {
           const res = await fetch('/api/tasks', {
@@ -392,9 +400,9 @@ export function DayDragProvider({
               timezone: tz,
             }),
           });
-          const json = (await res.json().catch(() => ({}))) as { blockedRepeats?: number };
-          ok = res.ok;
-          blocked = Number(json.blockedRepeats ?? 0);
+          const json = await res.json();
+          ok = res.ok && json.ok === true && Number.isInteger(json.affected);
+          moved = json.affected;
         } catch {
           ok = false;
         }
@@ -403,11 +411,10 @@ export function DayDragProvider({
           showNotification('Couldn’t move those tasks. Try again.');
           return;
         }
-        const kept = blocked + (all.length - movable.length);
-        const moved = movable.length - blocked;
+        const kept = all.length - moved;
         showNotification(
           kept > 0
-            ? `Moved ${plural(moved)} to ${day}. ${Day} already had ${kept === 1 ? '1 repeating task' : `${kept} repeating tasks`}.`
+            ? `Moved ${moved} of ${all.length} to ${day}. ${kept} stayed in place.`
             : `Moved ${plural(moved)} to ${day}`,
         );
       })();
@@ -526,7 +533,8 @@ export function DayDragProvider({
     document.body.style.touchAction = '';
   }, []);
 
-  const tick = useCallback(() => {
+  const tick = useCallback((frame: number | 'release') => {
+    const releasing = frame === 'release';
     const r = rt.current;
     const st = store.get();
     const s = st.session;
@@ -571,7 +579,7 @@ export function DayDragProvider({
     if (hover !== st.hover) {
       r.hoverSince = now;
       if (hover) hapticTick();
-    } else if (hover && hover !== view && now - r.hoverSince > SPRING_MS) {
+    } else if (!releasing && hover && hover !== view && now - r.hoverSince > SPRING_MS) {
       r.hoverSince = Infinity;
       onViewRef.current(hover);
     }
@@ -584,7 +592,7 @@ export function DayDragProvider({
     if (edge !== r.edgeDir) {
       r.edgeDir = edge;
       r.edgeSince = now;
-    } else if (edge && now - r.edgeSince > EDGE_MS) {
+    } else if (!releasing && edge && now - r.edgeSince > EDGE_MS) {
       const step = addDays(view, edge);
       const next = edge > 0 && cmpYmd(step, today) < 0 ? today : step;
       if (cmpYmd(next, today) >= 0 && next !== view) {
@@ -597,16 +605,22 @@ export function DayDragProvider({
     let target: Target | null = null;
     if (!hover && !inStrip) {
       if (view === today) {
-        if (s.source === 'peek' && !(s.group && s.from === today)) {
+        const local = s.from === today;
+        if (s.source === 'peek' && (!local || (s.onReorderToday && r.armedY))) {
           const root = document.querySelector<HTMLElement>('[data-hint="task-list"]');
+          // Include the lifted rows in measurement until their collapse ends.
+          // Skipping them in the selector leaves their height in every row below.
           const rows = root
-            ? root.querySelectorAll<HTMLElement>('[data-row][data-task-id][data-is-active="true"]')
+            ? root.querySelectorAll<HTMLElement>(local
+                ? '[data-row][data-task-id][data-is-active="true"], [data-section-header]'
+                : '[data-row][data-task-id][data-is-active="true"]')
             : null;
-          const probe = py - r.dy + s.height / 2;
+          // The measurements below remove the live gap. Compare the stack's
+          // top against those midpoints so the gap centers under the stack.
+          const probe = py - r.dy + (local ? 0 : s.height / 2);
           let shift = 0;
           let index = 0;
           let anchor: string | undefined;
-          let anchorTop = 0;
           let last: { id: string; bottom: number; left: number } | null = null;
           if (rows) {
             for (let i = 0; i < rows.length; i++) {
@@ -617,13 +631,18 @@ export function DayDragProvider({
               const rr = row.getBoundingClientRect();
               const top = rr.top - shift - mt;
               shift += mt + mb;
-              const id = row.dataset.taskId ?? '';
+              // A quick release may precede React marking the lifted rows.
+              if (local && row.dataset.taskId && r.liftedIds.has(row.dataset.taskId)) {
+                shift += rr.height;
+                continue;
+              }
+              const id = row.dataset.taskId ?? `section:${row.dataset.sectionHeader}`;
               if (!anchor && probe <= top + rr.height / 2) {
                 anchor = id;
-                anchorTop = top;
                 slot = { left: rr.left, top };
+                break;
               }
-              if (!anchor) index++;
+              index++;
               last = { id, bottom: top + rr.height, left: rr.left };
             }
           }
@@ -631,8 +650,7 @@ export function DayDragProvider({
             anchor = `after:${last.id}`;
             slot = { left: last.left, top: last.bottom };
           }
-          if (anchorTop && slot && !slot.tile) slot = { left: slot.left, top: anchorTop };
-          target = { date: today, index, anchor };
+          if (!local || anchor) target = { date: today, index, anchor };
           if (st.target && st.target.date === today && st.target.anchor !== anchor) hapticTick();
         }
       } else if (cmpYmd(view, today) >= 0 && !(s.group && view === s.from)) {
@@ -691,6 +709,8 @@ export function DayDragProvider({
     r.inStrip = inStrip;
     store.set({ hover, target });
 
+    // Once the destination is measured for release, keep it fixed through landing.
+    if (releasing) return;
     let scrollV = 0;
     if (s.source === 'peek' && r.armedY && !inStrip) {
       const vh = window.innerHeight;
@@ -722,6 +742,11 @@ export function DayDragProvider({
       r.originY = args.rect.top;
       r.armedX = false;
       r.armedY = false;
+      r.liftedIds.clear();
+      if (args.onReorderToday) {
+        r.liftedIds.add(args.task.id);
+        args.group?.forEach((task) => r.liftedIds.add(task.id));
+      }
       r.edgeDir = 0;
       r.hoverSince = 0;
       if (r.strip) r.strip.style.scrollSnapType = 'none';
@@ -737,6 +762,7 @@ export function DayDragProvider({
           tags: args.tags,
           group: args.group,
           onDrop: args.onDrop,
+          onReorderToday: args.onReorderToday,
         },
         hover: null,
         target: null,
@@ -750,9 +776,18 @@ export function DayDragProvider({
         r.py = p.clientY;
         if (peek && 'touches' in e && e.cancelable) e.preventDefault();
       };
-      const onUp = () => apiRef.current.release();
+      const onUp = (event: PointerEvent | TouchEvent) => {
+        if (args.onReorderToday) {
+          const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+          if (point) {
+            r.px = point.clientX;
+            r.py = point.clientY;
+          }
+        }
+        apiRef.current.release();
+      };
       const onMouseMove = (e: PointerEvent) => {
-        if (e.pointerType === 'mouse' && e.buttons === 0) onUp();
+        if (e.pointerType === 'mouse' && e.buttons === 0) onUp(e);
       };
       const noNativeDrag = (e: DragEvent) => e.preventDefault();
       const onCancel = () => apiRef.current.cancel();
@@ -765,7 +800,7 @@ export function DayDragProvider({
         document.body.style.userSelect = 'none';
         document.body.style.touchAction = 'none';
         window.addEventListener('pointerup', onUp);
-        window.addEventListener('pointercancel', onUp);
+        window.addEventListener('pointercancel', onCancel);
         window.addEventListener('pointermove', onMouseMove);
         window.addEventListener('dragstart', noNativeDrag, true);
         window.addEventListener('touchend', onUp);
@@ -778,7 +813,7 @@ export function DayDragProvider({
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('touchmove', onMove);
         window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
+        window.removeEventListener('pointercancel', onCancel);
         window.removeEventListener('pointermove', onMouseMove);
         window.removeEventListener('dragstart', noNativeDrag, true);
         window.removeEventListener('touchend', onUp);
@@ -800,9 +835,11 @@ export function DayDragProvider({
 
   const release = useCallback((): boolean => {
     const r = rt.current;
-    const st = store.get();
-    const s = st.session;
+    const s = store.get().session;
     if (!s || r.settling) return false;
+    // A fast release can arrive before the next frame reads the last move.
+    if (s.onReorderToday) tickRef.current('release');
+    const st = store.get();
     stopLoop();
     const today = todayYmd();
     const dest = st.hover
@@ -844,6 +881,34 @@ export function DayDragProvider({
     const ghost = r.ghost;
     const slot = r.slot;
     const finish = () => {
+      if (store.get().session !== s) return;
+      if (s.onReorderToday && dest?.date === s.from && dest.anchor && slot) {
+        // Lifted rows are zero-height at their old indices. Animate from the
+        // stack instead, and exchange the gap for the new order in one paint.
+        const list = document.querySelector<HTMLElement>('[data-hint="task-list"]');
+        const snap = captureListFlip(list);
+        const stack: HTMLElement[] = [];
+        snap.forEach((_, row) => {
+          if (row.hasAttribute('data-lifted')) {
+            snap.set(row, slot.top);
+            stack.push(row);
+          }
+        });
+        const reorder = s.onReorderToday;
+        const anchor = dest.anchor;
+        flushSync(() => {
+          reorder(anchor);
+          r.settling = false;
+          store.set(EMPTY);
+        });
+        if (!reduced) {
+          playListFlip(snap, { duration: 230, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          for (const row of stack.slice(1)) {
+            row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 145, easing: 'ease-out' });
+          }
+        }
+        return;
+      }
       if (dest) commit(s, dest.date, dest.index, dest.tile, dest.anchor);
       window.requestAnimationFrame(() => {
         r.settling = false;
@@ -851,6 +916,7 @@ export function DayDragProvider({
       });
     };
     if (!ghost || reduced) {
+      r.settling = true;
       finish();
       return true;
     }
@@ -889,7 +955,18 @@ export function DayDragProvider({
       setGhost: (el) => {
         const r = rt.current;
         r.ghost = el;
-        if (el) el.style.transform = `translate3d(${r.px - r.dx}px, ${r.py - r.dy}px, 0)`;
+        if (!el) return;
+        const session = store.get().session;
+        // An expanded checklist can be much taller than the floating card.
+        // Keep the grab point and the space in the list relative to the card.
+        if (session?.onReorderToday) {
+          const height = el.querySelector<HTMLElement>('[data-drag-lift]')?.offsetHeight;
+          if (height && height !== session.height) {
+            r.dy *= height / session.height;
+            store.set({ session: { ...session, height } });
+          }
+        }
+        el.style.transform = `translate3d(${r.px - r.dx}px, ${r.py - r.dy}px, 0)`;
       },
     }),
     [begin, store],
@@ -915,8 +992,9 @@ export function useTodayDropGap(taskId: string) {
   return useDayDragValue((s) => {
     if (!s.session || s.session.source !== 'peek' || s.target?.date !== todayYmd()) return 0;
     const anchor = s.target.anchor;
-    if (anchor === taskId) return s.session.height;
-    if (anchor === `after:${taskId}`) return -s.session.height;
+    const gap = s.session.height + (s.session.onReorderToday ? 10 : 0);
+    if (anchor === taskId) return gap;
+    if (anchor === `after:${taskId}`) return -gap;
     return 0;
   });
 }
@@ -949,7 +1027,9 @@ export function landOverlay(
 }
 
 export function useDropLanded(taskIds: string[]) {
-  const id = useDayDragValue((s) => (s.session?.source === 'peek' ? s.session.task.id : null));
+  const id = useDayDragValue((s) =>
+    s.session?.source === 'peek' && s.session.from !== todayYmd() ? s.session.task.id : null,
+  );
   return !!id && taskIds.indexOf(id) !== -1;
 }
 
@@ -958,7 +1038,7 @@ export type GrabHandler = (x: number, y: number, el: HTMLElement) => void;
 export function startPeekGrab(
   e: ReactPointerEvent<HTMLElement>,
   onGrab: GrabHandler,
-  opts: { mouseNeedsMove?: boolean; touchMs?: number } = {},
+  opts: { mouseNeedsMove?: boolean; touchMs?: number; dragOnMove?: boolean } = {},
 ) {
   if (e.button !== 0 || !e.isPrimary) return;
   const el = e.currentTarget;
@@ -970,7 +1050,7 @@ export function startPeekGrab(
   const stop = () => {
     done = true;
     window.clearTimeout(timer);
-    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointermove', move, true);
     window.removeEventListener('pointerup', stop);
     window.removeEventListener('pointercancel', stop);
   };
@@ -983,12 +1063,14 @@ export function startPeekGrab(
   const move = (ev: PointerEvent) => {
     const dx = Math.abs(ev.clientX - sx);
     const dy = Math.abs(ev.clientY - sy);
-    if (mouse && (dx > 5 || dy > 5)) fire(ev.clientX, ev.clientY);
+    // Preserve the original grab offset, including a fast first pointer move.
+    if ((mouse || opts.dragOnMove) && (dx > 5 || dy > 5)) fire(sx, sy);
     else if (!mouse && (dx > 8 || dy > 8)) stop();
   };
-  if (!(mouse && opts.mouseNeedsMove))
+  if (!opts.dragOnMove && !(mouse && opts.mouseNeedsMove))
     timer = window.setTimeout(() => fire(sx, sy), mouse ? 150 : opts.touchMs ?? 260);
-  window.addEventListener('pointermove', move, { passive: true });
+  // Start in capture so the new drag's bubble listener receives this move too.
+  window.addEventListener('pointermove', move, { passive: true, capture: true });
   window.addEventListener('pointerup', stop);
   window.addEventListener('pointercancel', stop);
 }

@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import {
-  ADVENTURE_ENERGY_MAX,
   phaseAt,
+  reconcileTaskAdventure,
+  withPendingEnergy,
   type AdventurePhase,
   type AdventureResponse,
   type AdventureStatus,
@@ -21,20 +22,22 @@ export const adventureKey = () =>
 
 export function applyAdventureResponse(next: AdventureResponse | undefined) {
   if (!next) return;
-  void mutate(adventureKey(), next, { revalidate: false });
+  void mutate(adventureKey(), (curr: AdventureResponse | undefined) =>
+    reconcileTaskAdventure(curr, next), { revalidate: false });
 }
 
-export function countAdventureTask(taskId: string) {
-  void mutate(
-    adventureKey(),
-    (curr: AdventureResponse | undefined) => {
-      if (!curr?.enabled || curr.phase !== 'charging' || curr.counted.includes(taskId)) return curr;
-      const counted = [...curr.counted, taskId];
-      const energy = Math.min(ADVENTURE_ENERGY_MAX, counted.length);
-      return { ...curr, counted, energy };
-    },
-    { revalidate: false },
-  );
+const pendingKey = (day: string) => ['adventure-pending', clientTimezone(), day];
+
+export function countAdventureTask(taskId: string, day: string) {
+  const key = pendingKey(day);
+  void mutate(key, (ids: string[] = []) => [...ids, taskId], { revalidate: false });
+  // Release just this request, even if another save for the same task is pending.
+  return () => {
+    void mutate(key, (ids: string[] = []) => {
+      const index = ids.indexOf(taskId);
+      return index < 0 ? ids : [...ids.slice(0, index), ...ids.slice(index + 1)];
+    }, { revalidate: false });
+  };
 }
 
 export function refreshAdventure() {
@@ -52,7 +55,7 @@ async function postAction(action: string, extra?: Record<string, unknown>) {
   const next = (await res.json()) as AdventureResponse;
   // The acknowledgement is already optimistic. Its response may predate
   // a boost (or even a return) that landed while the request was in flight.
-  if (action !== 'start-seen') applyAdventureResponse(next);
+  if (action !== 'start-seen') void mutate(adventureKey(), next, { revalidate: false });
   return next;
 }
 
@@ -68,7 +71,8 @@ export function useAdventure(enabled: boolean): {
     bootstrapFetcher,
     { revalidateOnFocus: true },
   );
-  const status = data?.enabled ? data : null;
+  const { data: pending } = useSWR<string[]>(data?.enabled ? pendingKey(data.day) : null, null);
+  const status = useMemo(() => data?.enabled ? withPendingEnergy(data, pending) : null, [data, pending]);
   const [now, setNow] = useState(() => Date.now());
 
   // A screen left open overnight won't get SWR's focus refresh.

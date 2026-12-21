@@ -7,7 +7,11 @@ export function useHideOnScroll(threshold = 12): boolean {
 
   useEffect(() => {
     const scroller = document.getElementById('main-scroll');
-    const readY = () => (scroller ? scroller.scrollTop : window.scrollY);
+    // Clamp overscroll so a bounce at the bottom doesn't bring the button back.
+    const readY = () => {
+      const el = scroller ?? document.documentElement;
+      return Math.max(0, Math.min(el.scrollTop, el.scrollHeight - el.clientHeight));
+    };
     const target: HTMLElement | Window = scroller ?? window;
     let lastY = readY();
     let frame = 0;
@@ -17,7 +21,7 @@ export function useHideOnScroll(threshold = 12): boolean {
         frame = 0;
         const y = readY();
         const delta = y - lastY;
-        if (y <= 80) {
+        if (y <= 4) {
           setHidden(false);
           lastY = y;
         } else if (Math.abs(delta) >= threshold) {

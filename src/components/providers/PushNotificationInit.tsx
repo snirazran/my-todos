@@ -7,13 +7,15 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { initWebPush } from '@/lib/webPush';
 
 const ACTIVITY_PING_KEY = 'notif_activity_ping_at';
-const ACTIVITY_PING_INTERVAL_MS = 45 * 60 * 1000;
+const ACTIVITY_PING_INTERVAL_MS = 5 * 60 * 1000;
 
-function pingActivity() {
+function pingActivity(uid: string) {
+  if (document.visibilityState !== 'visible') return;
   try {
-    const last = Number(localStorage.getItem(ACTIVITY_PING_KEY) ?? 0);
+    const key = ACTIVITY_PING_KEY + ':' + uid;
+    const last = Number(localStorage.getItem(key) ?? 0);
     if (Date.now() - last < ACTIVITY_PING_INTERVAL_MS) return;
-    localStorage.setItem(ACTIVITY_PING_KEY, String(Date.now()));
+    localStorage.setItem(key, String(Date.now()));
     void fetch('/api/notifications/track-activity', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -39,12 +41,17 @@ export function PushNotificationInit() {
 
   useEffect(() => {
     if (!user?.uid) return;
-    pingActivity();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') pingActivity();
-    };
+    const uid = user.uid;
+    const onVisible = () => pingActivity(uid);
+    onVisible();
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    document.addEventListener('pointerdown', onVisible);
+    document.addEventListener('keydown', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('pointerdown', onVisible);
+      document.removeEventListener('keydown', onVisible);
+    };
   }, [user?.uid]);
 
   useEffect(() => {

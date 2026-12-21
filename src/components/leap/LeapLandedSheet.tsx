@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import type { LeapView } from '@/lib/leap/types';
-import { leagueName, leagueTitle, leapRule, nextLeagueName, weekEndDay } from './leapCopy';
+import { leapFocus } from '@/lib/plus/rewards';
+import { useUIStore } from '@/lib/uiStore';
+import { leagueName, leagueTitle, leagueProgress, nextLeagueName, tasksWord } from './leapCopy';
 import { LeapProgress } from './LeapProgress';
 import { LeapChestLanes } from './LeapChestLanes';
 import { LeapStage, LeapStageBody, LeapStageButton, type LeapStageProps } from './LeapStage';
@@ -13,36 +15,36 @@ function useLandedStage(
   view: LeapView,
   busy: boolean,
   onChoice: (choice: LandedChoice) => void,
-  from?: number,
+  error?: string,
 ): LeapStageProps {
   const next = nextLeagueName(view);
-  const end = weekEndDay(view.week.weekKey);
+  const { earned, required, promotes } = leagueProgress(view);
+  const count = tasksWord(view.week.hops);
   return {
     leagues: view.leagues.map((league) => league.label),
     from: view.league,
-    to: next ? view.league + 1 : view.league,
+    to: promotes ? view.league + 1 : view.league,
     eyebrow: 'Weekly Leap',
     showImmediately: true,
-    title: next ? 'Promotion secured!' : 'Top league secured!',
-    body: next
-      ? `You move up to ${leagueTitle(next)} on ${end}.`
-      : 'You keep your place in the top league.',
+    title: promotes ? 'You’re moving up!' : next ? 'Weekly gift earned!' : 'Top gift earned!',
+    body: promotes
+      ? `${count} done. Next week you’re in ${next}!`
+      : next
+        ? `${earned} of ${required} weeks toward ${next}.`
+        : `${count} done. You earned the best gift in the pond!`,
     frogLine: 'Open it, open it!',
     celebrate: true,
     panel: (
-      <div className="space-y-3">
-        {from !== undefined && <LeapProgress view={view} from={from} />}
-        <LeapChestLanes view={view} tone="stage" plusRewards={view.isPremium ? undefined : []} />
+      <div inert={busy} aria-busy={busy}>
+        <LeapChestLanes view={view} onPlus={() => onChoice('plus')} />
       </div>
     ),
     actions: (
       <>
-        <LeapStageButton onClick={() => !busy && onChoice('open')}>
-          {busy ? 'Opening…' : 'Open your gift'}
+        {error && <p role="alert" className="text-sm font-semibold text-[color:var(--leap-ink)]">{error}</p>}
+        <LeapStageButton disabled={busy} onClick={() => !busy && onChoice('open')}>
+          {busy ? 'Opening…' : view.isPremium && view.week.chest.plusRewards.length && !view.week.chest.claimed ? 'Open both gifts' : 'Open your gift'}
         </LeapStageButton>
-        <button type="button" className="min-h-10 font-bold text-[color:var(--leap-ink)] underline underline-offset-4" disabled={busy} onClick={() => onChoice('later')}>
-          Later
-        </button>
       </>
     ),
   };
@@ -67,25 +69,28 @@ export function LeapLandedContent({
 
 export function LeapLandedSheet({
   view,
-  from,
   open,
   onChoice,
 }: {
   view: LeapView;
-  from?: number;
   open: boolean;
   onChoice: (choice: LandedChoice) => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const choose = (choice: LandedChoice) => {
+    if (busy) return;
+    setError('');
     if (choice !== 'open') {
       void onChoice(choice);
       return;
     }
     setBusy(true);
-    void Promise.resolve(onChoice(choice)).finally(() => setBusy(false));
+    void Promise.resolve(onChoice(choice))
+      .catch(() => setError('Couldn’t open your gift. Try again.'))
+      .finally(() => setBusy(false));
   };
-  const stage = useLandedStage(view, busy, choose, from);
+  const stage = useLandedStage(view, busy, choose, error);
   return (
     <LeapStage
       {...stage}
@@ -112,11 +117,15 @@ export function LeapProgressSheet({ view, from, open, onClose }: {
       from={view.league}
       to={view.league}
       title={title}
-      body={leapRule(view)}
+      progressView={view}
       frogLine={view.week.hops > from ? 'Look how far we jumped!' : 'Our week so far!'}
       celebrate={false}
       showImmediately
-      panel={<LeapProgress view={view} from={from} />}
+      panel={<>
+        <LeapProgress view={view} from={from} />
+        <LeapChestLanes view={view} compactOffer plusOnly
+          onPlus={() => useUIStore.getState().setPremiumModalOpen(true, 'leap_leagues', leapFocus(view))} />
+      </>}
       actions={<LeapStageButton onClick={onClose}>Back to tasks</LeapStageButton>}
     />
   );

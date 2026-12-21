@@ -18,16 +18,16 @@ export const TINT = {
 export type Tint = keyof typeof TINT;
 
 export const PRIMARY_BUTTON =
-  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#447d3f] text-[15px] font-black text-white shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40 transition-all active:translate-y-1 active:shadow-none [@media(hover:hover)]:hover:-translate-y-px [@media(hover:hover)]:hover:shadow-[0_5px_0_0_#2c511a] disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none';
+  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#447d3f] text-[15px] font-black text-white dark:bg-primary dark:text-primary-foreground shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40 transition-all active:translate-y-1 active:shadow-none [@media(hover:hover)]:hover:-translate-y-px [@media(hover:hover)]:hover:shadow-[0_5px_0_0_#2c511a] disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none';
 
 export const SECONDARY_BUTTON =
   'inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-muted/60 text-[15px] font-black text-foreground transition-colors active:bg-muted [@media(hover:hover)]:hover:bg-muted';
 
 export const DANGER_BUTTON =
-  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 text-[15px] font-black text-white shadow-[0_4px_0_0_#9f1239] transition-all active:translate-y-1 active:shadow-none [@media(hover:hover)]:hover:bg-rose-600';
+  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 text-[15px] font-black text-white dark:bg-destructive dark:text-destructive-foreground shadow-[0_4px_0_0_#9f1239] transition-all active:translate-y-1 active:shadow-none hover:bg-rose-600 dark:hover:bg-destructive/90';
 
 export const FIELD_TILE =
-  'rounded-2xl bg-muted/50 transition-[background-color,box-shadow] focus-within:bg-muted/70 focus-within:ring-2 focus-within:ring-primary/25';
+  'rounded-2xl bg-muted/50 transition-[background-color,box-shadow] focus-within:bg-muted/70 focus-within:ring-2 focus-within:ring-primary/25 dark:ring-1 dark:ring-inset dark:ring-input dark:focus-within:ring-2 dark:focus-within:ring-ring';
 
 export const SHEET_TITLE = 'text-[17px] font-black tracking-tight text-foreground';
 
@@ -114,7 +114,7 @@ export function SwatchGrid({
               active ? 'scale-105 ring-2 ring-foreground/70' : '',
             )}
           >
-            {active && <Check className="h-4 w-4 text-white" strokeWidth={3.5} />}
+            {active && <Check className="h-4 w-4" color={inkOn(c.value)} strokeWidth={3.5} />}
           </button>
         );
       })}
@@ -148,7 +148,7 @@ export function AreaOption({
       className={cn(
         'inline-flex h-10 min-w-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold transition-[transform,background-color,box-shadow] active:scale-95 disabled:opacity-60',
         picked
-          ? 'bg-primary/10 text-primary ring-[1.5px] ring-inset ring-primary/45'
+          ? 'bg-primary/10 text-primary ring-[1.5px] ring-inset ring-primary/45 dark:ring-primary'
           : 'bg-card text-foreground shadow-[0_1px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_1px_0_0_rgba(0,0,0,0.3)]',
       )}
     >
@@ -162,8 +162,8 @@ export function AreaOption({
       <span className="truncate">{label}</span>
       {badge && (
         <span
-          className="rounded-md px-1.5 py-0.5 text-[8.5px] font-black tracking-[0.12em] text-white"
-          style={{ backgroundColor: accent || '#22c55e' }}
+          className="rounded-md px-1.5 py-0.5 text-[8.5px] font-black tracking-[0.12em]"
+          style={{ backgroundColor: accent || '#22c55e', color: inkOn(accent || '#22c55e') }}
         >
           {badge}
         </span>
@@ -177,13 +177,18 @@ function luminance(hex: string) {
   if (clean.length !== 6) return 0;
   const channel = (start: number) => {
     const value = parseInt(clean.slice(start, start + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
   };
   return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
 
 export function inkOn(hex: string) {
-  return luminance(hex) > 0.42 ? '#1f2a1d' : '#ffffff';
+  // A filled tag keeps its chosen color in both themes. Use the higher
+  // contrast of black and white, including for mid-tone blues and reds.
+  const luminanceOffset = luminance(hex) + 0.05;
+  const blackContrast = luminanceOffset / 0.05;
+  const whiteContrast = 1.05 / luminanceOffset;
+  return blackContrast > whiteContrast ? '#000000' : '#ffffff';
 }
 
 export type TagPillState = {
@@ -214,11 +219,11 @@ export function tagPillProps({
   }
   if (suggest || partial) {
     return {
-      className: cn(base, 'border-dashed'),
+      className: cn(base, 'tag-chip border-dashed'),
       style: {
         borderColor: `${color}80`,
         backgroundColor: `${color}12`,
-        color,
+        ['--tag-color' as string]: color,
       },
     };
   }

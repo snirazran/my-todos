@@ -4,7 +4,9 @@ import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import { isPremiumActive, shopDay } from '@/lib/skins/dailyDeal';
 import { loadShopRotation } from '@/lib/skins/shopRotationServer';
 import { ensureShopSalesConfig } from '@/lib/models/ShopSalesConfig';
-import { sendWardrobePush } from '@/lib/skins/push';
+import { sendOptional } from '@/lib/notifications/optional';
+import { clockFor, inEvening } from '@/lib/notifications/policy';
+import type { NotificationPrefs } from '@/lib/types/UserDoc';
 import { readWishlistPins } from '@/lib/skins/wishlist';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import {
@@ -12,13 +14,6 @@ import {
   wishlistInShopMessage,
 } from '@/lib/notifications/frogVoice';
 
-/**
- * Local hours the alert may fire in. A deal dies at local midnight, so waiting
- * for a scheduled "best slot" would routinely miss the window entirely — but
- * nobody wants to be woken up over a hat.
- */
-const EARLIEST_HOUR = 9;
-const LATEST_HOUR = 21;
 
 /** Below this there isn't enough of the day left to act on it. */
 const MIN_HOURS_LEFT = 2;
@@ -39,21 +34,6 @@ function daysBetween(from: string, to: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
-function hourIn(tz: string): number {
-  try {
-    return parseInt(
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: tz,
-        hour: 'numeric',
-        hour12: false,
-      }).format(new Date()),
-      10,
-    );
-  } catch {
-    return new Date().getUTCHours();
-  }
-}
-
 type Candidate = {
   _id: string;
   premiumUntil?: Date | null;
@@ -64,7 +44,7 @@ type Candidate = {
     wishlistItems?: unknown;
     dealReroll?: { date: string; count: number } | null;
   };
-  notificationPrefs?: { timezone?: string; enabled?: boolean };
+  notificationPrefs: NotificationPrefs;
 };
 
 /**
@@ -77,11 +57,8 @@ type Candidate = {
 export async function runWishlistDealAlerts(): Promise<{
   scanned: number;
   sent: number;
-  /** Users alerted this run — the caller skips them so nobody gets two pushes. */
-  notifiedUserIds: Set<string>;
 }> {
   await connectMongo();
-  const notifiedUserIds = new Set<string>();
 
   const users = (await UserModel.find(
     {
@@ -89,7 +66,8 @@ export async function runWishlistDealAlerts(): Promise<{
         { 'wardrobe.wishlist': { $ne: null, $exists: true } },
         { 'wardrobe.wishlistItems.0': { $exists: true } },
       ],
-      'notificationPrefs.enabled': { $ne: false },
+      'notificationPrefs.enabled': true,
+      'notificationPrefs.savedDeals': true,
       'notificationPrefs.fcmTokens.0': { $exists: true },
     },
     {
@@ -99,12 +77,11 @@ export async function runWishlistDealAlerts(): Promise<{
       'wardrobe.wishlist': 1,
       'wardrobe.wishlistItems': 1,
       'wardrobe.dealReroll': 1,
-      'notificationPrefs.timezone': 1,
-      'notificationPrefs.enabled': 1,
+      notificationPrefs: 1,
     },
   ).lean()) as unknown as Candidate[];
 
-  if (users.length === 0) return { scanned: 0, sent: 0, notifiedUserIds };
+  if (users.length === 0) return { scanned: 0, sent: 0 };
 
   const catalog = await getCachedCatalog();
   const byId = buildById(catalog);
@@ -112,9 +89,9 @@ export async function runWishlistDealAlerts(): Promise<{
   let sent = 0;
 
   for (const user of users) {
-    const tz = user.notificationPrefs?.timezone || 'UTC';
-    const hour = hourIn(tz);
-    if (hour < EARLIEST_HOUR || hour > LATEST_HOUR) continue;
+    const clock = clockFor(user.notificationPrefs);
+    if (!inEvening(user.notificationPrefs, clock) || clock.day === user.notificationPrefs.lastOptionalDay) continue;
+    const tz = clock.timezone;
 
     const today = shopDay(new Date(), tz, config).dayKey;
     const isPlus = isPremiumActive(user.premiumUntil);
@@ -152,60 +129,33 @@ export async function runWishlistDealAlerts(): Promise<{
     const dealKey = `${today}:${pin.itemId}`;
     const item = byId[pin.itemId];
 
-    // Claim before sending: a crashed send is better than a duplicate, and
-    // the conditional write stops two overlapping cron runs double-firing.
-    const claimed = Array.isArray(user.wardrobe?.wishlistItems)
-      ? await UserModel.findOneAndUpdate(
-          {
-            _id: user._id,
-            'wardrobe.wishlistItems': {
-              $elemMatch: {
-                itemId: pin.itemId,
-                notifiedDealKey: { $ne: dealKey },
-              },
-            },
-          },
-          {
-            $set: {
-              'wardrobe.wishlistItems.$[entry].notifiedDealKey': dealKey,
-            },
-          },
-          {
-            projection: { _id: 1 },
-            arrayFilters: [{ 'entry.itemId': pin.itemId }],
-          },
-        ).lean()
-      : await UserModel.findOneAndUpdate(
-          {
-            _id: user._id,
-            'wardrobe.wishlist.notifiedDealKey': { $ne: dealKey },
-          },
-          { $set: { 'wardrobe.wishlist.notifiedDealKey': dealKey } },
-          { projection: { _id: 1 } },
-        ).lean();
-    if (!claimed) continue;
-
-    const ok = await sendWardrobePush(user._id, {
-      ...(deal.onSale
+    const list = Array.isArray(user.wardrobe?.wishlistItems);
+    const ok = await sendOptional({
+      userId: user._id, category: 'savedDeals', day: clock.day,
+      filter: list
+        ? { 'wardrobe.wishlistItems': { $elemMatch: { itemId: pin.itemId, notifiedDealKey: { $ne: dealKey } } } }
+        : { 'wardrobe.wishlist.itemId': pin.itemId, 'wardrobe.wishlist.notifiedDealKey': { $ne: dealKey } },
+      note: deal.onSale
         ? wishlistDealMessage({
             itemName: item.name,
             discountPercent: deal.discountPercent,
             dealPrice: deal.dealPrice.toLocaleString(),
             fullPrice: deal.priceFlies.toLocaleString(),
           })
-        : wishlistInShopMessage({ itemName: item.name })),
-      type: 'wishlist_deal',
-      path: `/shop?item=${encodeURIComponent(pin.itemId)}&kind=item`,
+        : wishlistInShopMessage({ itemName: item.name }),
+      destination: { type: 'wishlist_deal', path: `/shop?item=${encodeURIComponent(pin.itemId)}&kind=item` },
     });
 
     if (ok) {
       sent += 1;
-      notifiedUserIds.add(user._id);
-      // Share the reminder cron's throttle clock so the routine nudge won't
-      // land on top of this within its minimum gap.
-      await UserModel.updateOne(
+      if (list) await UserModel.updateOne(
         { _id: user._id },
-        { $set: { 'notificationPrefs.lastNotifiedAt': new Date() } },
+        { $set: { 'wardrobe.wishlistItems.$[entry].notifiedDealKey': dealKey } },
+        { arrayFilters: [{ 'entry.itemId': pin.itemId }] },
+      );
+      else await UserModel.updateOne(
+        { _id: user._id, 'wardrobe.wishlist.itemId': pin.itemId },
+        { $set: { 'wardrobe.wishlist.notifiedDealKey': dealKey } },
       );
       await recordAnalyticsEvent({
         userId: user._id,
@@ -219,5 +169,5 @@ export async function runWishlistDealAlerts(): Promise<{
     }
   }
 
-  return { scanned: users.length, sent, notifiedUserIds };
+  return { scanned: users.length, sent };
 }

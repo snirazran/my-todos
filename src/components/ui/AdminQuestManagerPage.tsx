@@ -131,7 +131,7 @@ const TAB_COPY: Record<QuestTab, { title: string; subtitle: string; icon: React.
   },
   leap: {
     title: 'Leap',
-    subtitle: 'The weekly habit league: hops, lucky drops, weekly goals and the Lily leagues.',
+    subtitle: 'Weekly task goals, gifts and Lily leagues.',
     icon: <Icon name="leap" />,
   },
   streaks: {

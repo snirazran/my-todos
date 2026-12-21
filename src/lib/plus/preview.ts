@@ -114,6 +114,6 @@ export function previewDaysLeft(endsAt: string | null | undefined, now = Date.no
 export function previewEndPush(when: 'today' | 'tomorrow') {
   return {
     title: `Your Plus preview ends ${when}`,
-    body: 'Double rewards and the Plus shop switch off by themselves. Nothing to cancel. Tap to see your welcome price.',
+    body: 'Double rewards and the Plus shop switch off automatically. There’s nothing to cancel.',
   };
 }

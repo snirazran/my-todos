@@ -13,13 +13,26 @@ export type PrizeItem = Pick<ItemDef, 'name' | 'riveIndex'> & {
 type Catalog = Record<string, PrizeItem>;
 export type Prize = { reward: BonusReward; item?: PrizeItem };
 export type TierPrize = { tier: number; reward: QuestReward };
-export type PreviewPrize = Prize & { tier: number; reached: boolean; season: string };
+export type PreviewTier = {
+  tier: number;
+  free: Prize[];
+  plus: Prize[];
+  stepsLeft?: number;
+};
+export type SeasonTrackPreview = {
+  cover?: string;
+  currentTier: number;
+  free: Prize[];
+  plus: Prize[];
+  tiers?: PreviewTier[];
+};
+export type PreviewPrize = Prize & { tier: number; reached: boolean; season: string; track?: SeasonTrackPreview };
 type Season = Pick<QuestSeasonView,
   'name' | 'tier' | 'tierCount' | 'claimedPlusTiers' | 'rewardsByTier' | 'ended' | 'reachableTier'
->;
+> & Partial<Pick<QuestSeasonView, 'images' | 'steps' | 'stepsPerTier'>>;
 
 export type PlusFocus =
-  | { kind: 'season'; name: string; tier: number; reached: boolean; ready: number; prizes: Prize[] }
+  | { kind: 'season'; name: string; tier: number; reached: boolean; ready: number; prizes: Prize[]; track?: SeasonTrackPreview }
   | { kind: 'leap'; league: string; current: boolean; landed: boolean; target: number; days: number; prizes: Prize[] }
   | { kind: 'room'; name: string; look: RoomLook; spot: FurnitureSpot; night: boolean; frogIndices?: Partial<Record<WardrobeSlot, number>> };
 
@@ -44,14 +57,52 @@ export function seasonThumbnail(season: QuestSeasonView | null | undefined, cata
     ?? prizes.find(({ item }) => item) ?? prizes[0];
 }
 
-// Unlocking a lane can yield multiple prizes at a single tier. Count each
-// reward entry once, never the number of flies in a stack.
-export function unclaimedPlusPrizes(season: Season, through = season.tier): TierPrize[] {
+export function previewRows(season: Season, through = season.reachableTier ?? (season.ended ? season.tier : season.tierCount)) {
   const claimed = new Set(season.claimedPlusTiers);
-  return season.rewardsByTier.flatMap((row) =>
-    row.tier > through || row.tier > season.tierCount || claimed.has(row.tier)
-      ? [] : row.premiumRewards.map((reward) => ({ tier: row.tier, reward })),
-  );
+  return season.rewardsByTier.filter(({ tier, premiumRewards }) =>
+    tier <= through && tier <= season.tierCount && !claimed.has(tier) && premiumRewards.length > 0,
+  ).sort((a, b) => a.tier - b.tier);
+}
+
+// Count reward entries, never the number of flies in a stack.
+export function unclaimedPlusPrizes(season: Season, through = season.tier): TierPrize[] {
+  return previewRows(season, through).flatMap(({ tier, premiumRewards }) =>
+    premiumRewards.map((reward) => ({ tier, reward })));
+}
+
+// The summary of claimable prizes can span several tiers. Keep the preview of
+// the selected tier separate so the two lanes always describe the same rung.
+function previewTrack(season: Season, tier: number, catalog: Catalog, through?: number): SeasonTrackPreview {
+  const { images, steps, stepsPerTier } = season;
+  const tiers = previewRows(season, through).map((row) => ({
+    tier: row.tier,
+    stepsLeft: steps != null && stepsPerTier ? Math.max(0, row.tier * stepsPerTier - steps) : undefined,
+    free: row.freeRewards.map((reward) => prizeFor(reward, catalog)),
+    plus: row.premiumRewards.map((reward) => prizeFor(reward, catalog)),
+  }));
+  const selected = tiers.find((row) => row.tier === tier);
+  return {
+    cover: images?.mobile || images?.tablet || images?.web || images?.webLarge || undefined,
+    currentTier: season.tier,
+    tiers,
+    free: selected?.free ?? [],
+    plus: selected?.plus ?? [],
+  };
+}
+
+// Browsing is local to the preview. Return to the exact prize that opened it,
+// even when that tier has more than one Plus reward.
+export function seasonPrizeAtTier(initial: PreviewPrize, tier?: number, index?: number): PreviewPrize {
+  const { track } = initial;
+  const row = track?.tiers?.find((entry) => entry.tier === tier);
+  if (!track || !row || (row.tier === initial.tier && index == null)) return initial;
+  const prize = index != null ? row.plus[index]
+    : row.plus.find(({ reward, item }) => reward.type === 'ITEM' && item) ?? row.plus[0];
+  if (!prize) return initial;
+  return {
+    ...prize, season: initial.season, tier: row.tier, reached: row.tier <= track.currentTier,
+    track: { ...track, free: row.free, plus: row.plus },
+  };
 }
 
 export function nextPreviewPrize(
@@ -70,6 +121,7 @@ export function nextPreviewPrize(
   return {
     ...prizeFor(next.reward, catalog), tier: next.tier,
     reached: next.tier <= season.tier, season: season.name,
+    track: previewTrack(season, next.tier, catalog, season.reachableTier ?? season.tier),
   };
 }
 
@@ -85,7 +137,10 @@ export function seasonFocus(season: Season, catalog: Catalog, selected?: TierPri
   if (!first) return;
   const prizes = [first, ...ready.filter((entry) => entry !== first)]
     .slice(0, 3).map(({ reward }) => prizeFor(reward, catalog));
-  return { kind: 'season', name: season.name, tier: first.tier, reached: first.tier <= season.tier, ready: ready.length, prizes };
+  return {
+    kind: 'season', name: season.name, tier: first.tier, reached: first.tier <= season.tier,
+    ready: ready.length, prizes, track: previewTrack(season, first.tier, catalog),
+  };
 }
 
 export function leapFocus(view?: LeapView | null, index = view?.week.chest.league): PlusFocus | undefined {

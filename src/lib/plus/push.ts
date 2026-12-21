@@ -1,14 +1,6 @@
-import { getAdminMessaging } from '@/lib/firebaseAdmin';
 import UserModel from '@/lib/models/User';
-import { recordAnalyticsEvent } from '@/lib/analytics/server';
-
-function isInvalidTokenError(err: unknown) {
-  const code = (err as { code?: string } | null)?.code;
-  return (
-    code === 'messaging/registration-token-not-registered' ||
-    code === 'messaging/invalid-registration-token'
-  );
-}
+import { sendNote } from '@/lib/notifications/send';
+import type { NotificationPrefs } from '@/lib/types/UserDoc';
 
 export async function sendPlusPush(
   userId: string,
@@ -20,63 +12,13 @@ export async function sendPlusPush(
   },
 ) {
   try {
-    const user = await UserModel.findById(userId, {
-      'notificationPrefs.fcmTokens': 1,
-    }).lean<{ notificationPrefs?: { fcmTokens?: string[] } }>();
-    const tokens = user?.notificationPrefs?.fcmTokens ?? [];
-    if (tokens.length === 0) return;
-
-    const messaging = getAdminMessaging();
-    const invalid: string[] = [];
-    let delivered = 0;
-    await Promise.all(
-      tokens.map(async (token) => {
-        try {
-          await messaging.send({
-            token,
-            notification: { title: opts.title, body: opts.body },
-            data: { type: opts.type, path: opts.path ?? '/' },
-            android: {
-              priority: 'high' as const,
-              notification: {
-                channelId: 'task_reminders',
-                icon: 'ic_notification',
-                color: '#4CAF50',
-              },
-            },
-            apns: {
-              payload: {
-                aps: {
-                  alert: { title: opts.title, body: opts.body },
-                  sound: 'default',
-                },
-              },
-            },
-          });
-          delivered += 1;
-        } catch (err) {
-          if (isInvalidTokenError(err)) invalid.push(token);
-        }
-      }),
-    );
-
-    if (invalid.length > 0) {
-      await UserModel.updateOne(
-        { _id: userId },
-        { $pull: { 'notificationPrefs.fcmTokens': { $in: invalid } } },
-      );
-    }
-    if (delivered > 0) {
-      await recordAnalyticsEvent({
-        userId,
-        name: 'notification_sent',
-        properties: { notification_type: opts.type },
-      });
-    }
-  } catch (err) {
-    console.error(
-      'Plus push failed:',
-      (err as { message?: string } | null)?.message,
-    );
+    const user = await UserModel.findById(userId).select('notificationPrefs').lean<{ notificationPrefs?: NotificationPrefs }>();
+    const prefs = user?.notificationPrefs;
+    if (!prefs?.enabled) return false;
+    return await sendNote(userId, prefs.fcmTokens ?? [],
+      { title: opts.title, body: opts.body, template: opts.type },
+      { type: opts.type, path: opts.path ?? '/' }, 'account');
+  } catch {
+    return false;
   }
 }

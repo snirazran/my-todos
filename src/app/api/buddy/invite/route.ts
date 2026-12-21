@@ -15,26 +15,13 @@ import {
   isShareableParams,
   type ExistingBuddyTask,
 } from '@/lib/buddy/bond';
-import { sendBuddyPush, buddyDisplayName } from '@/lib/buddy/push';
+import { sendBuddyPush } from '@/lib/buddy/push';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import TaskModel from '@/lib/models/Task';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { taskAnalyticsProperties } from '@/lib/analytics/engagement';
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
-
-const GOAL_TEXT_PUSH_MAX = 40;
-
-function invitePushBody(params: BuddyCreateParams): string {
-  const text =
-    params.text.length > GOAL_TEXT_PUSH_MAX
-      ? `${params.text.slice(0, GOAL_TEXT_PUSH_MAX - 1).trimEnd()}…`
-      : params.text;
-  const schedule = buddyScheduleSummary(params);
-  return schedule
-    ? `"${text}" · ${schedule}. Team up and you'll see each other's progress.`
-    : `Team up on "${text}" and you'll see each other's progress.`;
-}
 
 export async function POST(req: NextRequest) {
   let userId: string;
@@ -162,14 +149,7 @@ export async function POST(req: NextRequest) {
     });
 
     void notifyFriendUpdate(friendId);
-    void buddyDisplayName(userId).then((name) =>
-      sendBuddyPush(friendId, {
-        title: `${name} wants to be your goal buddy`,
-        body: invitePushBody(bondParams),
-        path: '/friends',
-        type: 'buddy_invite',
-      }),
-    );
+    void sendBuddyPush(friendId, { path: '/friends', type: 'buddy_invite' });
 
     return NextResponse.json({ ok: true, bondId });
   } catch (err) {

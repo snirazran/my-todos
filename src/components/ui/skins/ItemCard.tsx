@@ -305,7 +305,7 @@ function ItemCardComponent({
       >
         {/* NEW Badge */}
         {isNew && (
-          <div className="absolute bottom-0 left-0 z-20 px-2 py-1 text-[9px] font-black text-white bg-red-500 rounded-tr-xl shadow-sm animate-pulse">
+          <div className="absolute bottom-0 left-0 z-20 px-2 py-1 text-[9px] font-black text-white bg-red-500 dark:bg-destructive dark:text-destructive-foreground rounded-tr-xl shadow-sm animate-pulse">
             NEW
           </div>
         )}

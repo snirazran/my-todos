@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { Heart } from 'lucide-react';
 import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -21,10 +22,10 @@ export const ONBOARDING_BODY_CLASS =
   'pt-[calc(392px+env(safe-area-inset-top))] short:pt-[calc(360px+env(safe-area-inset-top))] md:pt-[434px] lg:pt-0';
 
 export const ONBOARDING_FROG_POSITION_CLASS =
-  'inset-x-0 top-[calc(env(safe-area-inset-top)-27px)] short:top-[calc(env(safe-area-inset-top)-11px)] md:-top-10 lg:right-1/2 lg:top-[calc(50vh_-_270px)]';
+  'inset-x-0 top-[calc(var(--seat)_-_var(--frog-seat-offset))] lg:right-1/2';
 
 export const ONBOARDING_FROG_WIDE_POSITION_CLASS =
-  'inset-x-0 top-[calc(env(safe-area-inset-top)-27px)] short:top-[calc(env(safe-area-inset-top)-11px)] md:-top-10 lg:top-[calc(50vh_-_270px)]';
+  'inset-x-0 top-[calc(var(--seat)_-_var(--frog-seat-offset))]';
 
 const GLIDE = '500ms cubic-bezier(0.32, 0.72, 0, 1)';
 export const SCENE_GLIDE_TRANSITION = `top ${GLIDE}, left ${GLIDE}, right ${GLIDE}`;
@@ -46,53 +47,53 @@ export const ONBOARDING_DOCK_POSITION_CLASS =
 export const ONBOARDING_DOCK_SURFACE_CLASS =
   'rounded-[20px] border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-18px_rgba(15,23,42,0.35)] dark:shadow-[0_12px_28px_-16px_rgba(0,0,0,0.8)]';
 
-const progressEase = (fraction: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, fraction)), 1.5);
-
 export function OnboardingProgressDock({
   done,
   total,
+  label,
   className,
   style,
   children,
 }: {
   done: number;
   total: number;
+  label?: string;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }) {
+  if (total === 0) {
+    return (
+      <div className={cn('pointer-events-none absolute flex items-center justify-center', ONBOARDING_DOCK_POSITION_CLASS, ONBOARDING_DOCK_SURFACE_CLASS, className)} style={style}>
+        {children}
+      </div>
+    );
+  }
   const filled = Math.min(total, done + 1);
-  const pct = total > 0 ? progressEase(filled / total) * 100 : 0;
+  const pct = Math.round((filled / total) * 100);
   return (
     <div
       className={cn(
-        'pointer-events-none absolute lg:[transition:right_500ms_cubic-bezier(0.32,0.72,0,1)]',
-        ONBOARDING_DOCK_POSITION_CLASS,
-        ONBOARDING_DOCK_SURFACE_CLASS,
+        'pointer-events-none absolute inset-x-16 top-[calc(1.65rem+env(safe-area-inset-top))] mx-auto h-2 max-w-[18rem] lg:left-1/2 lg:right-0 lg:top-[2.625rem] lg:w-[28%]',
         className,
       )}
       style={style}
     >
-      <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/20" />
-      <div className="flex h-full items-center justify-center px-5">
-        {children}
-        {total > 0 && (
-          <div
-            role="progressbar"
-            aria-label="Onboarding progress"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={filled}
-            className="relative h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-primary/15 dark:bg-primary/20"
-          >
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-primary shadow-[inset_0_-2px_0_0_rgba(0,0,0,0.14)] transition-[width] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]"
-              style={{ width: `${pct}%` }}
-            >
-              <span className="absolute inset-x-2 top-[3px] h-[3px] rounded-full bg-white/30" />
-            </div>
-          </div>
-        )}
+      <div
+        role="progressbar"
+        aria-label="Onboarding progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={label ? `${label}, ${pct}%` : undefined}
+        className="h-full rounded-full bg-primary/15"
+      >
+        <div
+          className="relative h-full rounded-full bg-primary motion-safe:transition-[width] motion-safe:duration-300"
+          style={{ width: `${pct}%` }}
+        >
+          <Heart className="absolute -right-2 top-1/2 size-[18px] -translate-y-1/2 fill-[#ff8598] text-[#b0415d]" strokeWidth={2.25} />
+        </div>
       </div>
     </div>
   );
@@ -123,6 +124,9 @@ export type FrogPose = {
 type StageProps = {
   indices?: Partial<Record<WardrobeSlot, number>>;
   hidden?: boolean;
+  catching?: boolean;
+  steady?: boolean;
+  boxRef?: RefObject<HTMLDivElement | null>;
   pose?: FrogPose | null;
   frogRef?: RefObject<FrogHandle | null>;
   emote?: FrogEmoteLoop | null;
@@ -139,6 +143,9 @@ const poseTransition = (motion: FrogPose['motion']) =>
 export function OnboardingFrogStage({
   indices = DEFAULT_FROG_INDICES,
   hidden = false,
+  catching,
+  steady,
+  boxRef,
   pose = null,
   frogRef,
   emote = null,
@@ -151,8 +158,9 @@ export function OnboardingFrogStage({
     if (cue) stageFrogRef.current?.fireEmote(cue.emote);
   }, [cue, stageFrogRef]);
   const isDesktop = useMediaQuery('(min-width: 768px)');
-  const frogWidth = isDesktop ? 280 : 230;
-  const frogHeight = isDesktop ? 315 : 259;
+  const isShort = useMediaQuery('(max-width: 767px) and (max-height: 700px)');
+  const frogWidth = isDesktop ? 280 : isShort ? 190 : 230;
+  const frogHeight = Math.round(frogWidth * 1.125);
   const bumpClass =
     pose?.motion === 'seated' && pose.bump > 0
       ? pose.bump % 2
@@ -177,8 +185,8 @@ export function OnboardingFrogStage({
       }
     >
       <div
+        ref={boxRef}
         data-onboarding-frog
-        className={isDesktop ? undefined : 'origin-top short:scale-[0.85]'}
         style={{ width: frogWidth, height: frogHeight }}
       >
         <div
@@ -201,6 +209,10 @@ export function OnboardingFrogStage({
         >
           <Frog
             ref={stageFrogRef}
+            mouthOpen={catching}
+            ambientBreathing={!steady}
+            pokeable={!steady}
+            mouthOffset="auto"
             width={frogWidth}
             height={frogHeight}
             indices={indices}
@@ -249,15 +261,15 @@ type Props = {
 };
 
 export const ONBOARDING_TITLE_CLASS =
-  'line-clamp-2 text-balance text-center text-xl font-black leading-6 tracking-tight text-foreground';
+  'text-balance text-center text-[25px] short:text-[22px] font-black leading-[1.16] tracking-tight text-foreground [overflow-wrap:anywhere] md:text-[27px] lg:text-[30px]';
 export const ONBOARDING_SUBTITLE_CLASS =
-  'line-clamp-2 text-balance text-center text-[15px] font-medium leading-5 text-muted-foreground md:text-base';
+  'text-balance [overflow-wrap:anywhere] text-center text-[15px] short:text-sm font-medium leading-[1.45] text-muted-foreground md:text-base';
 
 export const ONBOARDING_HEADER_TOP_CLASS =
   'top-[calc(314px+env(safe-area-inset-top))] short:top-[calc(282px+env(safe-area-inset-top))] md:top-[354px] lg:static';
 
 export const ONBOARDING_FLOW_TOP_CLASS =
-  'pt-[calc(314px+env(safe-area-inset-top))] short:pt-[calc(282px+env(safe-area-inset-top))] md:pt-[354px] lg:pt-0';
+  'pt-[var(--shore)] lg:pt-0';
 
 export function OnboardingHeading({
   eyebrow,
@@ -275,7 +287,7 @@ export function OnboardingHeading({
           {eyebrow}
         </p>
       ) : null}
-      <h1 className={ONBOARDING_TITLE_CLASS}>{title}</h1>
+      <h1 tabIndex={-1} className={cn(ONBOARDING_TITLE_CLASS, 'outline-none')}>{title}</h1>
       {subtitle ? <p className={cn('mt-2', ONBOARDING_SUBTITLE_CLASS)}>{subtitle}</p> : null}
     </header>
   );
@@ -298,6 +310,7 @@ export function OnboardingSpeechBubble({
           done={0}
           total={0}
           fixedMessage={message}
+          messageClassName="[overflow-wrap:anywhere]"
           typedChars={typedChars}
           className="!top-[162px] short:!top-[138px] md:!top-[197px]"
         />

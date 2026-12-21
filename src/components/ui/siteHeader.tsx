@@ -2,6 +2,7 @@
 'use client';
 
 import { plusTrialOffered } from '@/lib/plus/trialOffer';
+import { NotificationPreferences } from './NotificationPreferences';
 import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthContext';
 import { usePathname, useRouter } from 'next/navigation';
@@ -11,6 +12,18 @@ import {
 } from 'lucide-react';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { Icon } from '@/components/ui/Icon';
+import { CloseButton } from './CloseButton';
+import { HOME_CARD_SURFACE } from './taskSurfaces';
+import {
+  MenuRow,
+  MenuSection,
+  MenuValue,
+  ProfileButton,
+  SettingsIcon,
+} from './SettingsControls';
+import { SwitchThumb } from './switch';
+import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import {
   useRouteHistory,
   WardrobeMobileChrome,
@@ -45,7 +58,7 @@ import {
   useMotionValue,
   useTransform,
 } from 'framer-motion';
-import { ChevronRight, CalendarDays, ShieldCheck } from 'lucide-react';
+import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
 import Fly from '@/components/ui/fly';
 import { FlyCounter } from '@/components/ui/FlyCounter';
@@ -167,7 +180,7 @@ export default function SiteHeader() {
           href="/"
           className="relative inline-flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
         >
-          <span className="text-2xl font-black tracking-tighter text-transparent bg-gradient-to-r from-primary via-[#6fae68] to-primary bg-clip-text transition-all group-hover:opacity-80">
+          <span className="text-2xl font-black tracking-tighter text-primary transition-opacity group-hover:opacity-90">
             Frogress
           </span>
         </Link>
@@ -307,34 +320,19 @@ export default function SiteHeader() {
 import {
   Menu,
   X,
-  Check,
-  Laptop,
-  Moon,
-  Sun,
   Settings,
-  Bell,
+  CloudUpload,
   BellRing,
-  Mail,
-  SlidersHorizontal,
-  Database,
-  Pause,
-  CreditCard,
   HelpCircle,
   AlertTriangle,
   ChevronLeft,
-  ArrowRight,
-  ShieldAlert,
   Vibrate,
   Volume2,
-  Blocks,
-  UserPlus,
-  Users,
 } from 'lucide-react';
 import {
   useHapticsEnabled,
   setHapticsEnabled,
   hapticImpact,
-  hapticTick,
 } from '@/lib/haptics';
 import {
   useCatchSoundsEnabled,
@@ -353,7 +351,7 @@ import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
 import { CommunityPanel } from '@/components/ui/CommunityModal';
 import { ProfilePanel } from '@/components/ui/ProfileModal';
 import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
-import { usePlusPreview } from '@/hooks/usePlusPreview';
+import { fetchPlusPreview, previewCacheKey, usePlusPreview } from '@/hooks/usePlusPreview';
 import { previewDaysLeft } from '@/lib/plus/preview';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { useWidgetPinStore } from '@/lib/widget/pinStore';
@@ -405,7 +403,6 @@ function RightActions({
   const [signingOut, setSigningOut] = useState(false);
   const { theme, resolvedTheme, setTheme } = useTheme();
   const activeTheme = resolvedTheme ?? theme;
-  const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { isAdmin } = useIsAdmin();
@@ -423,27 +420,6 @@ function RightActions({
     await swrMutate(() => true, undefined, { revalidate: false });
     await onSignOut();
   };
-
-  const cycleTheme = () => {
-    const modes = ['light', 'dark', 'system'];
-    const nextIndex = (modes.indexOf(theme || 'light') + 1) % modes.length;
-    setTheme(modes[nextIndex]);
-  };
-
-  const currentIcon =
-    theme === 'system' ? Laptop : theme === 'dark' ? Moon : Sun;
-  const currentLabel =
-    theme === 'system'
-      ? 'System'
-      : theme === 'dark'
-        ? 'Dark Mode'
-        : 'Light Mode';
-  const currentColor =
-    theme === 'system'
-      ? ''
-      : theme === 'dark'
-        ? 'text-violet-400'
-        : 'text-amber-500';
 
   const signOutOverlay =
     signingOut && typeof document !== 'undefined'
@@ -540,7 +516,6 @@ function RightActions({
         theme={activeTheme}
         setTheme={setTheme}
         onSignIn={onSignIn}
-        pathname={pathname}
         isAdmin={isAdmin}
       />
     </div>
@@ -686,7 +661,6 @@ function MobileSheet({
   showAuth,
   theme,
   setTheme,
-  pathname,
   isAdmin,
 }: any) {
   const [mounted, setMounted] = useState(false);
@@ -712,6 +686,16 @@ function MobileSheet({
     userInfoFetcher,
     { revalidateOnFocus: false },
   );
+  // Start the same user-scoped request the Plus sheet reads on open.
+  const { data: offerPreview } = useSWR(
+    isOpen && showAuth && user?.uid && !userInfo?.isPremium ? previewCacheKey(user.uid, 'settings') : null,
+    fetchPlusPreview,
+    { revalidateOnFocus: false, dedupingInterval: 60_000, shouldRetryOnError: false },
+  );
+  const cover = offerPreview?.nextPrize?.track?.cover;
+  useEffect(() => {
+    if (cover && isOpen) new Image().src = cover;
+  }, [cover, isOpen]);
   const { data: questsData, mutate: mutateQuests } = useSWR<QuestAreasInfo>(
     isOpen && showAuth && user
       ? `/api/quests?view=home&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`
@@ -770,12 +754,12 @@ function MobileSheet({
   const sheetSwipeRef = useSwipeAxisLock(isMobile && view === 'main');
   const subviewSwipeRef = useSwipeAxisLock(isMobile);
   useEffect(() => {
-    if (isOpen) sheetControls.start({ x: 0, transition: sheetTransition });
-  }, [isOpen, sheetControls]);
+    if (isOpen && isMobile) sheetControls.start({ x: 0, transition: sheetTransition });
+  }, [isOpen, isMobile, sheetControls]);
   useEffect(() => {
-    if (isOpen && view !== 'main')
+    if (isOpen && isMobile && view !== 'main')
       subviewControls.start({ x: 0, transition: sheetTransition });
-  }, [isOpen, view, subviewControls]);
+  }, [isOpen, isMobile, view, subviewControls]);
 
   const flashSoon = (label: string) => {
     setToast(`${label} — coming soon`);
@@ -861,7 +845,6 @@ function MobileSheet({
           router.push('/login?upgrade=1');
           onClose();
         }}
-        flashSoon={flashSoon}
         theme={theme}
         setTheme={setTheme}
       />
@@ -878,6 +861,7 @@ function MobileSheet({
       />
     ) : view === 'notifications' ? (
       <NotificationsView
+        frogName={userInfo?.frogName || 'your frog'}
         notifsEnabled={notifsEnabled}
         notifLoading={notifLoading}
         isWeb={isWeb}
@@ -1028,11 +1012,7 @@ function MobileSheet({
           {
             key: 'main',
             label: 'Overview',
-            icon: (
-              <RowIcon size="sm" className="bg-[#447d3f]">
-                <Settings />
-              </RowIcon>
-            ),
+            icon: <Settings className="size-5 text-primary" />,
             active: view === 'main' || view === 'community',
             onSelect: () => setView('main'),
           },
@@ -1046,12 +1026,8 @@ function MobileSheet({
                 {
                   key: 'notifications',
                   label: 'Notifications',
-                  icon: (
-                    <RowIcon size="sm" className="bg-rose-500">
-                      <Bell />
-                    </RowIcon>
-                  ),
-                  trailing: <MenuValue>{notifsEnabled ? 'On' : 'Off'}</MenuValue>,
+                  icon: <SettingsIcon name="bell" />,
+                  trailing: <MenuValue enabled={notifsEnabled}>{notifsEnabled ? 'On' : 'Off'}</MenuValue>,
                   ...railItem('notifications'),
                 },
               ]
@@ -1059,27 +1035,19 @@ function MobileSheet({
           {
             key: 'preferences',
             label: 'Preferences',
-            icon: (
-              <RowIcon size="sm" className="bg-slate-500">
-                <SlidersHorizontal />
-              </RowIcon>
-            ),
+            icon: <SettingsIcon name="preferences" />,
             ...railItem('preferences'),
           },
           {
             key: 'integrations',
             label: 'Integrations',
-            icon: (
-              <RowIcon size="sm" className="bg-sky-600">
-                <Blocks />
-              </RowIcon>
-            ),
+            icon: <SettingsIcon name="integrations" />,
             trailing: calendarNeedsAttention ? (
               <span className="h-2 w-2 rounded-full bg-amber-500">
                 <span className="sr-only">Needs reconnecting</span>
               </span>
             ) : (
-              <MenuValue>{activeConnections > 0 ? activeConnections : 'Off'}</MenuValue>
+              <MenuValue enabled={activeConnections > 0}>{activeConnections > 0 ? activeConnections : 'Off'}</MenuValue>
             ),
             ...railItem('integrations'),
           },
@@ -1091,22 +1059,14 @@ function MobileSheet({
           {
             key: 'helpCenter',
             label: 'Help center',
-            icon: (
-              <RowIcon size="sm" className="bg-sky-500">
-                <HelpCircle />
-              </RowIcon>
-            ),
+            icon: <HelpCircle className="size-5 text-primary" />,
             active: view === 'helpCenter' || (view === 'contact' && contactBack === 'helpCenter'),
             onSelect: () => setView('helpCenter'),
           },
           {
             key: 'contact',
             label: 'Report a problem',
-            icon: (
-              <RowIcon size="sm" className="bg-orange-500">
-                <AlertTriangle />
-              </RowIcon>
-            ),
+            icon: <AlertTriangle className="size-5 text-primary" />,
             active: view === 'contact' && contactBack === 'main',
             onSelect: () => {
               setContactTopic('bug');
@@ -1124,11 +1084,7 @@ function MobileSheet({
                 {
                   key: 'admin',
                   label: 'Admin panel',
-                  icon: (
-                    <RowIcon size="sm" className="bg-slate-700">
-                      <Settings />
-                    </RowIcon>
-                  ),
+                  icon: <Settings className="size-5 text-primary" />,
                   active: false,
                   onSelect: () => {
                     router.push('/admin');
@@ -1150,7 +1106,7 @@ function MobileSheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[1340] flex items-center justify-center bg-slate-900/50 p-6 backdrop-blur-sm"
+            className="fixed inset-0 z-[1340] flex items-center justify-center bg-black/50 p-6 backdrop-blur-sm"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) onClose();
             }}
@@ -1166,33 +1122,17 @@ function MobileSheet({
               style={{ height: 'min(86vh, 760px)' }}
               className="flex w-full max-w-5xl max-h-full overflow-hidden rounded-3xl bg-card shadow-2xl ring-1 ring-border/60"
             >
-              <aside className="flex w-64 shrink-0 flex-col border-r border-border/60 bg-muted/30">
+              <aside className="flex w-64 shrink-0 flex-col border-r border-border/60 bg-card">
                 <div className="p-3">
                   {showAuth && user ? (
-                    <button
-                      type="button"
+                    <ProfileButton
+                      compact
+                      active={view === 'profile'}
+                      displayName={displayName}
+                      frogName={frogName}
+                      isPremium={!!userInfo?.isPremium}
                       onClick={() => setView('profile')}
-                      aria-current={view === 'profile' ? 'page' : undefined}
-                      className={cn(
-                        'flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors',
-                        view === 'profile'
-                          ? 'bg-card shadow-sm ring-1 ring-border/60'
-                          : 'hover:bg-card/60',
-                      )}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-black tracking-tight">
-                          {displayName}
-                          <span className="mx-1.5 text-muted-foreground">&amp;</span>
-                          {frogName}
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-bold text-muted-foreground">
-                          {userInfo?.isPremium && <PlusBadge />}
-                          Edit profile
-                        </span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </button>
+                    />
                   ) : (
                     <p className="truncate px-3 py-2.5 text-base font-black tracking-tight">Settings</p>
                   )}
@@ -1214,13 +1154,13 @@ function MobileSheet({
                             onClick={item.onSelect}
                             aria-current={item.active ? 'page' : undefined}
                             className={cn(
-                              'flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm font-bold transition-colors',
+                              'flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm font-bold transition-colors focus-visible:outline-primary active:bg-primary/15',
                               item.active
-                                ? 'bg-card text-foreground shadow-sm ring-1 ring-border/60'
-                                : 'text-foreground/80 hover:bg-card/60 hover:text-foreground',
+                                ? 'bg-primary/10 text-[#386c34] dark:text-primary'
+                                : 'text-foreground hover:bg-primary/5',
                             )}
                           >
-                            {item.icon}
+                            <span aria-hidden className="grid size-7 shrink-0 place-items-center">{item.icon}</span>
                             <span className="min-w-0 flex-1 truncate">{item.label}</span>
                             {item.trailing}
                           </button>
@@ -1242,7 +1182,7 @@ function MobileSheet({
                         onSignOut();
                         onClose();
                       }}
-                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-500/10 focus-visible:outline-rose-500 active:bg-rose-500/15 dark:text-rose-400"
                     >
                       <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={2.5} />
                       Sign out
@@ -1252,20 +1192,16 @@ function MobileSheet({
               </aside>
 
               {/* Detail pane */}
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-6 py-4">
-                  <h2 className="min-w-0 truncate text-lg font-black tracking-tight">
-                    {viewTitles[view]}
-                  </h2>
-                  <button
-                    onClick={onClose}
-                    className="-mr-2 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    aria-label="Close"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[hsl(var(--board-list))]">
+                <div className="shrink-0 px-6 pt-4">
+                  <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+                    <h2 className="min-w-0 truncate text-[22px] font-black tracking-tight">
+                      {viewTitles[view]}
+                    </h2>
+                    <CloseButton onClick={onClose} className="static size-11 bg-card shadow-sm focus-visible:outline-primary" />
+                  </div>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 pt-4">
                   <div className="mx-auto w-full max-w-2xl">
                     {view === 'main' ? mainContent : subviewContent}
                   </div>
@@ -1303,33 +1239,18 @@ function MobileSheet({
               sheetControls.start({ x: 0, transition: settleSpring(info.velocity.x) });
             }
           }}
-          className="fixed z-[1340] inset-0 h-[100dvh] w-full overflow-hidden bg-slate-100 dark:bg-background will-change-transform"
+          role="dialog"
+          aria-label="Settings"
+          aria-modal="true"
+          className="fixed z-[1340] inset-0 h-[100dvh] w-full overflow-hidden bg-[hsl(var(--board-list))] will-change-transform"
         >
         <motion.div
-          className="absolute inset-0 overflow-y-auto"
+          className="absolute inset-0 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-contain"
           style={{ x: mainParallaxX }}
         >
-        <div className="w-full">
-          <div
-            className="sticky top-0 z-10 bg-slate-100 dark:bg-background"
-            style={{ paddingTop: 'env(safe-area-inset-top)' }}
-          >
-            <div className="px-4 py-3 flex items-center justify-between">
-              <button
-                onClick={onClose}
-                className="p-2 -ml-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                aria-label="Close"
-              >
-                <ArrowRight className="w-6 h-6" />
-              </button>
-              <h2 className="min-w-0 flex-1 truncate text-center text-base font-black tracking-tight">
-                Settings
-              </h2>
-              <div className="w-10 shrink-0" aria-hidden />
-            </div>
-          </div>
-
-          <div className="px-5 pb-10 space-y-5">{mainContent}</div>
+        <div className="w-full" inert={view !== 'main'} aria-hidden={view !== 'main'}>
+          <SettingsHeader title="Settings" onClose={onClose} />
+          <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] narrow:px-3">{mainContent}</div>
         </div>
         </motion.div>
 
@@ -1368,39 +1289,11 @@ function MobileSheet({
               subviewControls.start({ x: 0, transition: settleSpring(info.velocity.x) });
             }
           }}
-          className="absolute inset-0 z-20 overflow-y-auto bg-slate-100 shadow-[-12px_0_32px_rgba(15,23,42,0.12)] dark:bg-background will-change-transform"
+          className="absolute inset-0 z-20 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-contain bg-[hsl(var(--board-list))] shadow-[-12px_0_32px_rgba(15,23,42,0.12)] will-change-transform"
         >
         <div className="w-full">
-          <div
-            className="sticky top-0 z-10 bg-slate-100 dark:bg-background"
-            style={{ paddingTop: 'env(safe-area-inset-top)' }}
-          >
-            <div className="px-4 py-3 flex items-center justify-between">
-              <button
-                onClick={goBack}
-                className="p-2 -ml-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                aria-label="Back"
-              >
-                <ChevronLeft className="w-6 h-6" />
-              </button>
-              <h2 className="min-w-0 flex-1 truncate text-center text-base font-black tracking-tight">
-                {
-                  {
-                    preferences: 'Preferences',
-                    notifications: 'Notifications',
-                    community: 'Community',
-                    profile: 'Profile',
-                    helpCenter: 'Help center',
-                    contact: 'Contact us',
-                    integrations: 'Integrations',
-                  }[view]
-                }
-              </h2>
-              <div className="w-10 shrink-0" aria-hidden />
-            </div>
-          </div>
-
-          <div className="px-5 pb-10 space-y-5">{subviewContent}</div>
+          <SettingsHeader title={viewTitles[view]} onBack={goBack} />
+          <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] narrow:px-3">{subviewContent}</div>
         </div>
         </motion.div>
           )}
@@ -1411,6 +1304,36 @@ function MobileSheet({
       )}
     </AnimatePresence>,
     document.body,
+  );
+}
+
+function SettingsHeader({ title, onClose, onBack }: {
+  title: string;
+  onClose?: () => void;
+  onBack?: () => void;
+}) {
+  return (
+    <div className="sticky top-0 z-10 bg-[hsl(var(--board-list))] pt-[env(safe-area-inset-top)]">
+      <div className="relative flex min-h-16 items-center justify-center px-16">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back"
+            className={cn(HEADER_CONTROL_ICON_BUTTON, 'absolute left-4 size-11 bg-card focus-visible:outline-primary narrow:left-3')}
+          >
+            <ChevronLeft className="size-6" strokeWidth={2.5} />
+          </button>
+        )}
+        <h2 className="truncate text-xl font-black tracking-tight">{title}</h2>
+        {onClose && (
+          <CloseButton
+            onClick={onClose}
+            className="right-4 top-1/2 size-11 -translate-y-1/2 bg-card text-foreground shadow-sm focus-visible:outline-primary narrow:right-3"
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -1451,7 +1374,6 @@ function MainView({
   onSignOut,
   isGuest,
   onCreateAccount,
-  flashSoon,
   theme,
   setTheme,
   layout = 'mobile',
@@ -1485,7 +1407,6 @@ function MainView({
   onSignOut: () => Promise<void> | void;
   isGuest: boolean;
   onCreateAccount: () => void;
-  flashSoon: (label: string) => void;
 }) {
   const [plusInfoOpen, setPlusInfoOpen] = useState(false);
   const plusPreview = usePlusPreview();
@@ -1515,77 +1436,52 @@ function MainView({
         : null;
 
   const integrationsValue = needsAttention ? (
-    <span className="text-[13px] font-bold text-amber-600 dark:text-amber-400">Reconnect</span>
+    <span className="text-[13px] font-bold text-amber-700 dark:text-amber-400">Reconnect</span>
   ) : (
-    <MenuValue>{activeConnections > 0 ? `${activeConnections} connected` : 'Off'}</MenuValue>
+    <MenuValue enabled={activeConnections > 0}>{activeConnections > 0 ? `${activeConnections} connected` : 'Off'}</MenuValue>
   );
 
   return (
-    <div className="settings-stagger space-y-6">
-      {!isDesktop && (
-        <button
-          type="button"
-          onClick={onOpenProfile}
-          aria-label="Edit profile"
-          className="flex w-full items-center gap-3 rounded-2xl border border-border/50 bg-card px-4 py-3.5 text-left transition-[background-color,transform] duration-150 ease-out hover:bg-accent/50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-black tracking-tight">
-              <span>{displayName}</span>
-              <span className="mx-1.5 text-muted-foreground">&amp;</span>
-              <span>{frogName}</span>
-            </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground">
-              {isPremium && <PlusBadge />}
-              Edit profile
-            </p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </button>
-      )}
-
-      {promo === 'guest' && (
-        <PromoCard
-          icon={<ShieldAlert className="w-7 h-7 text-amber-200" strokeWidth={2.5} />}
-          title={`Keep ${frogName} safe`}
-          subtitle="Free account, so your frog and streak follow you to any device."
-          actionLabel="Back up"
-          onAction={onCreateAccount}
-        />
-      )}
-
-      {promo === 'reminders' && (
-        <button
-          type="button"
-          onClick={onEnableNotifs}
-          disabled={notifLoading}
-          className="group flex w-full items-start gap-3 rounded-2xl border border-[#bcd9a9] bg-[#f2f8ed] p-4 text-left transition-colors hover:bg-[#e8f4e1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-70 dark:border-emerald-800 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60"
-        >
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#dcefd2] text-[#447d3f] dark:bg-emerald-900 dark:text-emerald-300">
-            <Bell className="h-6 w-6" strokeWidth={2.2} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-black leading-tight tracking-tight text-foreground">Turn on reminders</span>
-            <span className="mt-1 block text-[13px] font-semibold leading-snug text-muted-foreground">
-              A morning plan and an evening check-in from {frogName}.
-            </span>
-            <span className="mt-3 inline-flex min-h-9 items-center gap-1 rounded-xl bg-[#447d3f] px-3.5 text-[13px] font-black text-white group-hover:bg-[#386c34]">
-              {notifLoading ? 'Turning on…' : 'Turn on'}
-              {!notifLoading && <ChevronRight aria-hidden className="h-4 w-4" />}
-            </span>
-          </span>
-        </button>
-      )}
-
-      {promo === 'widget' && (
-        <PromoCard
-          icon={<WidgetPromoIcon />}
-          bareIcon
-          title="Add the widget"
-          subtitle={`Tap a fly to finish a task, with ${frogName} on your home screen.`}
-          actionLabel="Add"
-          onAction={requestWidgetPrompt}
-        />
+    <div className="space-y-5">
+      {(!isDesktop || promo) && (
+        <div className={cn(HOME_CARD_SURFACE, 'overflow-hidden')}>
+          {!isDesktop && (
+            <ProfileButton
+              displayName={displayName}
+              frogName={frogName}
+              isPremium={isPremium}
+              onClick={onOpenProfile}
+            />
+          )}
+          {promo === 'guest' && (
+            <PromoCard
+              title={`Keep ${frogName} safe`}
+              subtitle="Free account, so your frog and streak follow you to any device."
+              actionLabel="Back up"
+              actionIcon={<CloudUpload size={18} strokeWidth={2.5} />}
+              onAction={onCreateAccount}
+            />
+          )}
+          {promo === 'reminders' && (
+            <PromoCard
+              title="Turn on reminders"
+              subtitle={`A morning plan and an evening check-in from ${frogName}.`}
+              actionLabel={notifLoading ? 'Turning on…' : 'Turn on'}
+              actionIcon={!notifLoading && <BellRing size={17} strokeWidth={2.5} />}
+              onAction={onEnableNotifs}
+              disabled={notifLoading}
+            />
+          )}
+          {promo === 'widget' && (
+            <PromoCard
+              icon={<WidgetPromoIcon />}
+              title="Add the widget"
+              subtitle={`Tap a fly to finish a task, with ${frogName} on your home screen.`}
+              actionLabel="Add"
+              onAction={requestWidgetPrompt}
+            />
+          )}
+        </div>
       )}
 
       <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenQuestFocus={onOpenQuestFocus} />
@@ -1595,16 +1491,16 @@ function MainView({
           type="button"
           onClick={onOpenPlus}
           aria-label="Unlock Frogress Plus"
-          className="plus-upgrade-button plus-club group relative isolate flex min-h-[60px] w-full items-center gap-2.5 rounded-[18px] py-2 pl-2 pr-3 text-left focus-visible:outline-none"
+          className="plus-upgrade-button plus-club-soft group flex min-h-16 w-full items-center gap-2.5 rounded-[18px] py-2 pl-2 pr-3 text-left"
         >
-          <span className="-my-3 shrink-0 transition-transform duration-200 ease-out group-hover:-rotate-6 group-hover:scale-105">
-            <Icon name="frogPlus" className="plus-cta-frog h-[58px] w-[58px]" />
+          <span className="-my-2 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-6">
+            <Icon name="frogPlus" className="size-[58px]" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[16px] font-black leading-tight tracking-tight">
               {plusTrialOffered() === false ? 'Get Frogress Plus' : 'Try Plus free'}
             </span>
-            <span className="plus-club-sub mt-0.5 block text-[12.5px] font-bold leading-snug">
+            <span className="mt-0.5 block break-words text-[12.5px] font-semibold leading-snug">
               Twice the goodies for {frogName}
             </span>
           </span>
@@ -1620,33 +1516,21 @@ function MainView({
         <MenuSection title="General">
           {(isNative || isWeb) && (
             <MenuRow
-              icon={
-                <RowIcon className="bg-rose-500">
-                  <Bell />
-                </RowIcon>
-              }
+              icon={<SettingsIcon name="bell" />}
               label="Notifications"
-              trailing={<MenuValue>{notifsEnabled ? 'On' : 'Off'}</MenuValue>}
+              trailing={<MenuValue enabled={notifsEnabled}>{notifsEnabled ? 'On' : 'Off'}</MenuValue>}
               onClick={onOpenNotifications}
             />
           )}
           <DarkModeRow theme={theme} setTheme={setTheme} />
           <MenuRow
-            icon={
-              <RowIcon className="bg-sky-600">
-                <Blocks />
-              </RowIcon>
-            }
+            icon={<SettingsIcon name="integrations" />}
             label="Integrations"
             trailing={integrationsValue}
             onClick={onOpenIntegrations}
           />
           <MenuRow
-            icon={
-              <RowIcon className="bg-slate-500">
-                <SlidersHorizontal />
-              </RowIcon>
-            }
+            icon={<SettingsIcon name="preferences" />}
             label="Preferences"
             onClick={onOpenPreferences}
           />
@@ -1656,11 +1540,7 @@ function MainView({
       {isPremium && (
         <MenuSection title="Membership">
           <MenuRow
-            icon={
-              <RowIcon className="bg-amber-400">
-                <Icon name="frogPlus" className="h-7 w-7" />
-              </RowIcon>
-            }
+            icon={<Icon name="frogPlus" className="size-10" />}
             label="Frogress Plus"
             trailing={
               <MenuValue>
@@ -1678,33 +1558,21 @@ function MainView({
 
       <MenuSection title="Community">
         <MenuRow
-          icon={
-            <RowIcon className="bg-emerald-600">
-              <UserPlus />
-            </RowIcon>
-          }
+          icon={<Icon name="inviteFriends" className="size-10" />}
           label="Invite friends"
           description="Keep each other going"
           onClick={onInviteFriends}
         />
         <MenuRow
-          icon={
-            <RowIcon className="bg-violet-500">
-              <Users />
-            </RowIcon>
-          }
+          icon={<Icon name="community" className="size-10" />}
           label="Frog community"
           description="Tips, sneak peeks and fellow frogs"
           onClick={onOpenCommunity}
         />
         <MenuRow
-          icon={
-            <RowIcon className="bg-[#d4efc4] dark:bg-[#cfe9bd]">
-              <Fly size={26} interactive={false} alwaysPlay />
-            </RowIcon>
-          }
-          label="Fly Catch"
-          description="30 seconds. Beat your best."
+          icon={<Fly size={34} interactive={false} alwaysPlay className="dark:rounded-full dark:bg-[#cfe9bd]" />}
+          label="Daily Fly Catch"
+          description="One round a day. Race your friends."
           onClick={() => window.location.assign('/fly-catch')}
         />
       </MenuSection>
@@ -1718,20 +1586,12 @@ function MainView({
       {!isDesktop && (
         <MenuSection title="Support">
           <MenuRow
-            icon={
-              <RowIcon className="bg-sky-500">
-                <HelpCircle />
-              </RowIcon>
-            }
+            icon={<HelpCircle className="size-7 text-primary" />}
             label="Help center"
             onClick={onHelpCenter}
           />
           <MenuRow
-            icon={
-              <RowIcon className="bg-orange-500">
-                <AlertTriangle />
-              </RowIcon>
-            }
+            icon={<AlertTriangle className="size-7 text-amber-700 dark:text-amber-400" />}
             label="Report a problem"
             onClick={onReportIssue}
           />
@@ -1741,11 +1601,7 @@ function MainView({
       {isAdmin && !isDesktop && (
         <MenuSection title="Admin">
           <MenuRow
-            icon={
-              <RowIcon className="bg-slate-700">
-                <Settings />
-              </RowIcon>
-            }
+            icon={<Settings className="size-7 text-primary" />}
             label="Admin panel"
             onClick={onGoAdmin}
           />
@@ -1756,7 +1612,10 @@ function MainView({
         <button
           type="button"
           onClick={isGuest ? () => setConfirmGuestSignOut(true) : onSignOut}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-border/50 bg-card px-4 text-[15px] font-black text-rose-600 transition-[background-color,transform] duration-150 ease-out hover:bg-rose-50 active:scale-[0.99] dark:text-rose-400 dark:hover:bg-rose-500/10"
+          className={cn(
+            HOME_CARD_SURFACE,
+            'flex min-h-[52px] w-full items-center justify-center gap-2 px-4 text-[15px] font-black text-rose-600 transition-[background-color,transform] hover:bg-rose-50 focus-visible:outline-rose-500 active:translate-y-0.5 dark:text-rose-400 dark:hover:bg-rose-500/10',
+          )}
         >
           <LogOut className="h-5 w-5" strokeWidth={2.5} />
           Sign out
@@ -1789,46 +1648,47 @@ function GuestSignOutConfirm({
   onCreateAccount: () => void;
   onConfirm: () => void;
 }) {
+  const { indices } = useWardrobeIndices(true);
   return createPortal(
     <div
-      className="fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 px-5 backdrop-blur-sm"
+      className="fixed inset-0 z-[1400] flex items-center justify-center bg-black/55 px-5 backdrop-blur-sm"
       onClick={onCancel}
+      onKeyDown={event => { if (event.key === 'Escape') onCancel(); }}
     >
       <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="guest-signout-title"
+        aria-describedby="guest-signout-note"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-[28px] bg-card p-6 text-center shadow-2xl ring-1 ring-border/60"
+        className="relative max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-card px-5 pb-3 text-center shadow-xl"
       >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/10 ring-1 ring-rose-500/20">
-          <ShieldAlert className="h-7 w-7 text-rose-500" strokeWidth={2.5} />
+        <div className="-mx-5 flex h-[106px] items-center justify-center bg-gradient-to-b from-primary/15 to-transparent">
+          <FrogSnapshot indices={indices} width={120} height={135} visualOffsetY={4} />
         </div>
-        <h2 className="mt-3 text-lg font-black tracking-tight text-foreground">
-          Your frog will be lost forever
+        <button type="button" onClick={onCancel} autoFocus aria-label="Cancel sign out"
+          className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-card text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+          <X size={18} strokeWidth={2.75} />
+        </button>
+        <h2 id="guest-signout-title" className="text-xl font-black tracking-tight text-foreground">
+          Save your frog before leaving?
         </h2>
-        <p className="mt-2 text-sm font-medium text-muted-foreground">
-          You&apos;re in Guest Mode — there&apos;s no way to sign back in. Signing
-          out permanently deletes your frog, streaks, and all progress. Create a
-          free account first to keep them.
+        <p id="guest-signout-note" className="mt-2 text-balance text-sm font-semibold leading-snug text-muted-foreground">
+          Signing out as a guest permanently deletes your frog, streaks and progress.
         </p>
         <button
           type="button"
           onClick={onCreateAccount}
-          className="mt-5 h-12 w-full rounded-2xl bg-primary text-sm font-black text-primary-foreground transition-all hover:brightness-110 active:scale-[0.98]"
+          className="mt-5 h-12 w-full rounded-2xl bg-primary text-[15px] font-black text-primary-foreground shadow-[0_3px_0_#2c511a] hover:brightness-105 active:translate-y-0.5 active:shadow-none"
         >
-          Create free account
+          Create a free account
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className="mt-2 h-11 w-full rounded-2xl text-sm font-bold text-rose-500 transition-colors hover:bg-rose-500/10"
+          className="mt-2 h-11 w-full rounded-2xl text-sm font-bold text-rose-500 dark:text-destructive transition-colors hover:bg-rose-500/10"
         >
-          Sign out and lose progress
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="mt-1 h-11 w-full rounded-2xl text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Cancel
+          Sign out without saving
         </button>
       </div>
     </div>,
@@ -1846,7 +1706,7 @@ function PreferencesView({
   onOpenQuestOnboarding: () => void;
 }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <MenuSection title="Appearance">
         <DarkModeRow theme={theme} setTheme={setTheme} />
       </MenuSection>
@@ -1862,7 +1722,7 @@ function PreferencesView({
 
       <MenuSection title="Quests">
         <MenuRow
-          icon={<Icon name="compass" label="Areas" className="w-10 h-10" />}
+          icon={<Icon name="compass" className="size-10" />}
           label="Areas"
           description="Pick what your quests focus on"
           onClick={onOpenQuestOnboarding}
@@ -1892,7 +1752,7 @@ function AdPrivacySection() {
   return (
     <MenuSection title="Privacy">
       <MenuRow
-        icon={<ShieldCheck className="w-7 h-7 text-emerald-500" />}
+        icon={<ShieldCheck className="size-7 text-primary" />}
         label="Ad privacy settings"
         onClick={() => {
           if (busy) return;
@@ -1937,19 +1797,19 @@ function WeekStartRow() {
   };
 
   return (
-    <div className="bg-card px-4 py-4 first:rounded-t-2xl last:rounded-b-2xl">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-12 items-center justify-center">
-          <CalendarDays className="w-7 h-7 text-emerald-500" />
-        </div>
-        <span className="flex flex-col">
-          <span className="font-bold text-sm">Week starts on</span>
-          <span className="text-[11px] font-semibold text-muted-foreground">
-            Changes your week strip, streaks and Leap week
-          </span>
+    <div className="p-4 narrow:px-3">
+      <div className="flex items-center gap-3 narrow:gap-2">
+        <span className="grid size-9 shrink-0 place-items-center">
+          <Icon name="date" className="size-10" />
         </span>
+        <div>
+          <p className="text-[15px] font-bold leading-tight">Week starts on</p>
+          <p className="mt-0.5 text-[12.5px] font-semibold leading-snug text-muted-foreground">
+            Changes your week strip, streaks and Leap week
+          </p>
+        </div>
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mb-0.5 mt-3 flex gap-2">
         {([0, 1] as WeekStartDay[]).map((day) => (
           <button
             key={day}
@@ -1958,10 +1818,10 @@ function WeekStartRow() {
             aria-pressed={weekStartsOn === day}
             onClick={() => void choose(day)}
             className={cn(
-              'h-10 flex-1 rounded-xl text-[13px] font-black transition disabled:opacity-60',
+              'min-h-11 flex-1 rounded-xl text-sm font-black transition-[transform,box-shadow,background-color] focus-visible:outline-primary focus-visible:outline-offset-2 active:translate-y-0.5 active:shadow-none disabled:opacity-60 motion-reduce:transition-none',
               weekStartsOn === day
-                ? 'bg-[#447d3f] text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/70',
+                ? 'bg-primary text-primary-foreground shadow-[0_3px_0_#2c511a]'
+                : 'bg-muted text-foreground shadow-[0_3px_0_hsl(var(--border))] hover:bg-primary/10',
             )}
           >
             {WEEK_START_LABEL[day]}
@@ -1975,48 +1835,27 @@ function WeekStartRow() {
 function HapticsToggleRow() {
   const enabled = useHapticsEnabled();
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      aria-label="Toggle haptic feedback"
+    <MenuRow
+      icon={<Vibrate className="size-7 text-primary" />}
+      label="Haptics"
+      ariaLabel="Toggle haptic feedback"
+      checked={enabled}
       onClick={() => {
         setHapticsEnabled(!enabled);
         if (!enabled) hapticImpact();
       }}
-      className="flex w-full items-center justify-between bg-card px-4 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-accent/50"
-    >
-      <span className="flex items-center gap-3">
-        <div className="flex h-9 w-12 items-center justify-center">
-          <Vibrate className="w-7 h-7 text-emerald-500" />
-        </div>
-        <span className="font-bold text-sm">Haptics</span>
-      </span>
-      <span
-        className={cn(
-          'inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors',
-          enabled ? 'bg-[#447d3f]' : 'bg-muted',
-        )}
-      >
-        <span
-          className={cn(
-            'h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-spring',
-            enabled ? 'translate-x-5' : 'translate-x-0',
-          )}
-        />
-      </span>
-    </button>
+    />
   );
 }
 
 function CatchSoundsToggleRow() {
   const enabled = useCatchSoundsEnabled();
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      aria-label="Toggle sound effects"
+    <MenuRow
+      icon={<Volume2 className="size-7 text-primary" />}
+      label="Sound effects"
+      ariaLabel="Toggle sound effects"
+      checked={enabled}
       onClick={() => {
         setCatchSoundsEnabled(!enabled);
         if (!enabled) {
@@ -2024,32 +1863,15 @@ function CatchSoundsToggleRow() {
           playPop();
         }
       }}
-      className="flex w-full items-center justify-between bg-card px-4 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-accent/50"
-    >
-      <span className="flex items-center gap-3">
-        <div className="flex h-9 w-12 items-center justify-center">
-          <Volume2 className="w-7 h-7 text-emerald-500" />
-        </div>
-        <span className="font-bold text-sm">Sound effects</span>
-      </span>
-      <span
-        className={cn(
-          'inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors',
-          enabled ? 'bg-[#447d3f]' : 'bg-muted',
-        )}
-      >
-        <span
-          className={cn(
-            'h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-spring',
-            enabled ? 'translate-x-5' : 'translate-x-0',
-          )}
-        />
-      </span>
-    </button>
+    />
   );
 }
 
+const SETTINGS_PRIMARY_BUTTON =
+  'flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-black text-primary-foreground shadow-[0_3px_0_#2c511a] transition-[transform,box-shadow] hover:brightness-105 focus-visible:outline-primary focus-visible:outline-offset-4 active:translate-y-0.5 active:shadow-none disabled:opacity-70 motion-reduce:transition-none';
+
 function NotificationsView({
+  frogName,
   notifsEnabled,
   notifLoading,
   isWeb,
@@ -2057,6 +1879,7 @@ function NotificationsView({
   onDisableNotifs,
   onManageEmail,
 }: {
+  frogName: string;
   notifsEnabled: boolean;
   notifLoading: boolean;
   isWeb: boolean;
@@ -2064,65 +1887,63 @@ function NotificationsView({
   onDisableNotifs: () => void;
   onManageEmail: () => void;
 }) {
+  const { indices } = useWardrobeIndices(true);
+  const status = (
+    <>
+      <span aria-hidden className="relative size-14 shrink-0 narrow:size-12">
+        <span className="absolute inset-0 overflow-hidden rounded-2xl bg-[url('/pond/pond-scene.webp')] bg-cover bg-[center_25%]">
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2">
+            <FrogSnapshot indices={indices} width={78} height={88} visualOffsetY={0} />
+          </span>
+        </span>
+        <span className="absolute -bottom-1.5 -right-1.5 size-7 rotate-12">
+          <SettingsIcon name="bell" />
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-black leading-tight tracking-tight">
+          {isWeb ? 'Browser notifications' : 'Push notifications'}
+        </span>
+        <span className="mt-1 block text-[12.5px] font-semibold leading-snug text-muted-foreground">
+          {notifsEnabled
+            ? isWeb
+              ? 'Get timer and reminder alerts in this browser.'
+              : 'You’re all set to get reminders.'
+            : 'Turn these on to get reminders from your frog.'}
+        </span>
+      </span>
+    </>
+  );
+  const statusClass = cn(HOME_CARD_SURFACE, 'flex w-full items-center gap-3.5 p-3.5 text-left narrow:gap-2.5 narrow:px-3');
+
   return (
     <div className="space-y-5">
-      {/* Status card */}
-      <div className="rounded-2xl bg-card border border-border/50 px-5 py-4 shadow-sm flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10">
-          <BellRing className="w-6 h-6 text-amber-500" />
+      {isWeb ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={notifsEnabled}
+          aria-label="Toggle browser notifications"
+          disabled={notifLoading}
+          onClick={notifsEnabled ? onDisableNotifs : onEnableNotifs}
+          className={cn(statusClass, 'transition-colors hover:bg-[#f7fcf3] focus-visible:outline-primary disabled:opacity-70 dark:hover:bg-accent')}
+        >
+          {status}
+          <SwitchThumb checked={notifsEnabled} />
+        </button>
+      ) : (
+        <div className={statusClass}>
+          {status}
+          <MenuValue enabled={notifsEnabled}>{notifsEnabled ? 'On' : 'Off'}</MenuValue>
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-black tracking-tight">
-            {isWeb ? 'Browser notifications' : 'Push notifications'}
-          </p>
-          <p className="text-xs font-medium text-muted-foreground">
-            {notifsEnabled
-              ? isWeb
-                ? 'This browser will get timer & reminder alerts.'
-                : 'You’re all set to get reminders.'
-              : 'Turn these on to get reminders from your frog.'}
-          </p>
-        </div>
-        {isWeb ? (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={notifsEnabled}
-            aria-label="Toggle browser notifications"
-            disabled={notifLoading}
-            onClick={notifsEnabled ? onDisableNotifs : onEnableNotifs}
-            className={cn(
-              'inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-60',
-              notifsEnabled ? 'bg-[#447d3f]' : 'bg-muted',
-            )}
-          >
-            <span
-              className={cn(
-                'h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-spring',
-                notifsEnabled ? 'translate-x-5' : 'translate-x-0',
-              )}
-            />
-          </button>
-        ) : (
-          <span
-            className={cn(
-              'text-[13px] font-black rounded-full px-2.5 py-1',
-              notifsEnabled
-                ? 'bg-emerald-500/12 text-emerald-600'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {notifsEnabled ? 'On' : 'Off'}
-          </span>
-        )}
-      </div>
+      )}
 
       {!isWeb && (
         <button
           type="button"
           onClick={onEnableNotifs}
           disabled={notifLoading}
-          className="w-full h-12 rounded-2xl bg-primary text-sm font-black tracking-wide text-primary-foreground shadow-lg shadow-primary/25 transition-all active:scale-[0.98] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+          className={SETTINGS_PRIMARY_BUTTON}
         >
           {notifLoading
             ? 'Enabling…'
@@ -2132,10 +1953,13 @@ function NotificationsView({
         </button>
       )}
 
+      {notifsEnabled && <NotificationPreferences frogName={frogName} />}
+
       <MenuSection title="More">
         <MenuRow
-          icon={<Mail className="w-7 h-7 text-sky-500" />}
+          icon={<Icon name="inviteFriends" className="size-10" />}
           label="Manage email notifications"
+          description="Coming soon"
           onClick={onManageEmail}
         />
       </MenuSection>
@@ -2151,7 +1975,8 @@ function SignedOutView({ onSignIn, onClose }: { onSignIn: () => void; onClose: (
           onSignIn();
           onClose();
         }}
-        className="w-full flex items-center justify-center gap-2 p-4 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20"
+        type="button"
+        className={SETTINGS_PRIMARY_BUTTON}
       >
         <LogIn className="w-5 h-5" />
         Sign In
@@ -2162,20 +1987,18 @@ function SignedOutView({ onSignIn, onClose }: { onSignIn: () => void; onClose: (
 
 function PromoCard({
   icon,
-  bareIcon,
   title,
-  titleBadge,
   subtitle,
   actionLabel,
+  actionIcon,
   onAction,
   disabled,
 }: {
-  icon: React.ReactNode;
-  bareIcon?: boolean;
+  icon?: React.ReactNode;
   title: string;
-  titleBadge?: string;
   subtitle: string;
   actionLabel: string;
+  actionIcon?: React.ReactNode;
   onAction: () => void;
   disabled?: boolean;
 }) {
@@ -2184,34 +2007,15 @@ function PromoCard({
       type="button"
       onClick={onAction}
       disabled={disabled}
-      className="group relative isolate flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#6fbf5f_0%,#447d3f_58%,#3f7a3a_100%)] px-4 py-3.5 text-left text-white shadow-[0_3px_0_0_#2c511a] ring-1 ring-[#2c511a]/40 transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-70 disabled:active:scale-100"
+      className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-primary/5 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:opacity-70 narrow:gap-2 narrow:px-3"
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-1/2 bg-gradient-to-b from-white/15 to-transparent"
-      />
-      {bareIcon ? (
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center">{icon}</div>
-      ) : (
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-          {icon}
-        </div>
-      )}
-      <div className="flex-1 min-w-0">
-        <p className="text-base font-black tracking-tight flex items-center gap-2 drop-shadow-[0_1px_0_rgba(31,74,26,0.35)]">
-          {title}
-          {titleBadge && (
-            <span className="text-[10px] font-black tracking-wider bg-white/90 text-[#3f7a3a] rounded-md px-1.5 py-0.5">
-              {titleBadge}
-            </span>
-          )}
-        </p>
-        <p className="mt-0.5 text-xs font-bold leading-snug text-white/90">{subtitle}</p>
-      </div>
-      <span
-        aria-hidden
-        className="shrink-0 rounded-xl bg-white px-4 py-2 text-[13px] font-black tracking-tight text-[#3f7a3a] shadow-[0_3px_0_0_rgba(31,74,26,0.55)] transition-[transform,box-shadow] duration-150 group-active:translate-y-0.5 group-active:shadow-none"
-      >
+      {icon && <span className="mr-1 shrink-0">{icon}</span>}
+      <span className="min-w-0 flex-1 break-words">
+        <span className="block text-[15px] font-black leading-tight tracking-tight">{title}</span>
+        <span className="mt-0.5 block text-[12.5px] font-semibold leading-snug text-muted-foreground">{subtitle}</span>
+      </span>
+      <span className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-primary px-3.5 text-sm font-black tracking-tight text-primary-foreground shadow-[inset_0_2px_0_#ffffff26,0_3px_0_#2c511a] transition-[transform,box-shadow] group-active:translate-y-0.5 group-active:shadow-none motion-reduce:transition-none narrow:px-2.5 narrow:text-[13px]">
+        {actionIcon && <span aria-hidden className="narrow:hidden">{actionIcon}</span>}
         {actionLabel}
       </span>
     </button>
@@ -2250,87 +2054,6 @@ function WidgetPromoIcon() {
   );
 }
 
-function RowIcon({
-  className,
-  size = 'md',
-  children,
-}: {
-  className?: string;
-  size?: 'sm' | 'md';
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'grid shrink-0 place-items-center text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.16)]',
-        size === 'sm'
-          ? 'h-6 w-6 rounded-[7px] [&>svg]:h-[14px] [&>svg]:w-[14px] [&>svg]:stroke-[2.5]'
-          : 'h-8 w-8 rounded-[10px] [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:stroke-[2.5]',
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function MenuValue({ children }: { children: React.ReactNode }) {
-  return <span className="text-[13px] font-bold text-muted-foreground">{children}</span>;
-}
-
-function PlusBadge() {
-  return (
-    <span className="inline-flex items-center rounded-md bg-gradient-to-b from-emerald-600 to-emerald-800 px-1.5 py-0.5 text-[11px] font-black leading-none text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ring-1 ring-emerald-900/40">
-      Plus
-    </span>
-  );
-}
-
-function AnimatedThemeIcon({ dark }: { dark: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className="relative block h-7 w-11 overflow-hidden rounded-full border border-amber-400 bg-amber-100 shadow-inner"
-    >
-      <motion.span
-        initial={false}
-        animate={{ opacity: dark ? 1 : 0 }}
-        transition={{ duration: 0.28, ease: 'easeOut' }}
-        className="absolute -inset-px rounded-full border border-slate-500 bg-[#252a3d]"
-      />
-      <motion.span
-        initial={false}
-        animate={{ x: dark ? 16 : 0, rotate: dark ? 180 : 0 }}
-        transition={{ type: 'spring', stiffness: 440, damping: 28 }}
-        className="absolute left-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-white shadow-md"
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          {dark ? (
-            <motion.span
-              key="moon"
-              initial={{ opacity: 0, scale: 0.5, rotate: -90 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              exit={{ opacity: 0, scale: 0.5, rotate: 90 }}
-            >
-              <Moon className="h-3.5 w-3.5 fill-violet-500 text-violet-600" />
-            </motion.span>
-          ) : (
-            <motion.span
-              key="sun"
-              initial={{ opacity: 0, scale: 0.5, rotate: -90 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              exit={{ opacity: 0, scale: 0.5, rotate: 90 }}
-            >
-              <Sun className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </motion.span>
-    </span>
-  );
-}
-
 function ShortcutGrid({
   onOpenFocusTimer,
   onOpenQuestFocus,
@@ -2347,18 +2070,19 @@ function ShortcutGrid({
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-1 rounded-2xl border border-border/50 bg-card p-1.5">
+    <div className="grid grid-cols-4 gap-2 md:gap-3">
       {shortcuts.map((shortcut) => (
         <button
           key={shortcut.label}
           type="button"
           onClick={shortcut.onClick}
-          className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 pb-2.5 pt-3 transition-colors duration-150 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className={cn(
+            HOME_CARD_SURFACE,
+            'group flex min-w-0 flex-col items-center gap-1 px-0.5 pb-2.5 pt-2 transition-[transform,background-color,box-shadow] duration-150 hover:bg-[#f7fcf3] focus-visible:outline-primary active:translate-y-0.5 active:shadow-none dark:hover:bg-accent motion-reduce:transition-none',
+          )}
         >
-          <span className="transition-transform duration-150 ease-out group-active:scale-[0.92]">
-            <Icon name={shortcut.icon} className="h-11 w-11 md:h-12 md:w-12" />
-          </span>
-          <span className="line-clamp-2 text-center text-[12px] font-black leading-tight text-foreground md:text-[13px]">
+          <Icon name={shortcut.icon} className="size-12 motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 narrow:size-11" />
+          <span className="flex flex-1 items-center text-balance text-center text-[11.5px] font-bold leading-tight tracking-tight text-foreground roomy:text-xs lg:text-[13px]">
             {shortcut.label}
           </span>
         </button>
@@ -2371,66 +2095,12 @@ function ShortcutGrid({
 function DarkModeRow({ theme, setTheme }: { theme?: string; setTheme: (t: string) => void }) {
   const dark = theme === 'dark';
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={dark}
+    <MenuRow
+      icon={<Icon name="darkMode" className="size-10" />}
+      label="Dark mode"
+      checked={dark}
+      trailing={<SwitchThumb checked={dark} theme />}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
-      className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 active:bg-accent/70 focus-visible:outline-none focus-visible:bg-accent/60"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-        <RowIcon className="bg-indigo-500">
-          <Moon />
-        </RowIcon>
-      </span>
-      <span className="min-w-0 flex-1 text-[15px] font-bold leading-tight">Dark mode</span>
-      <AnimatedThemeIcon dark={dark} />
-    </button>
+    />
   );
 }
-
-function MenuSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h3 className="px-1 text-[13px] font-black text-muted-foreground">{title}</h3>
-      <div className="overflow-hidden rounded-2xl border border-border/50 bg-card divide-y divide-border/50">
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function MenuRow({
-  icon,
-  label,
-  description,
-  trailing,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  description?: string;
-  trailing?: React.ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 active:bg-accent/70 focus-visible:outline-none focus-visible:bg-accent/60"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block line-clamp-2 text-[15px] font-bold leading-tight">{label}</span>
-        {description && (
-          <span className="mt-0.5 block truncate text-[12.5px] font-semibold text-muted-foreground">
-            {description}
-          </span>
-        )}
-      </span>
-      {trailing && <span className="shrink-0">{trailing}</span>}
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
-  );
-}
-

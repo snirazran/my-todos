@@ -232,6 +232,10 @@ export async function GET(req: NextRequest) {
             wardrobe.focusFlyDaily?.date === today
               ? wardrobe.focusFlyDaily
               : { date: today, focusSeconds: 0, earned: 0 },
+          deepFocusDaily:
+            wardrobe.deepFocusDaily?.date === today
+              ? wardrobe.deepFocusDaily
+              : { date: today, earned: 0 },
         },
         ...wishlistPayload(
           await (async () => {

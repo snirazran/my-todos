@@ -269,7 +269,7 @@ function OutfitDiscardDialog({
             <button
               type="button"
               onClick={onConfirm}
-              className="h-12 w-full rounded-2xl bg-rose-500 text-[15px] font-black text-white shadow-[0_3px_0_0_#be123c] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none"
+              className="h-12 w-full rounded-2xl bg-rose-500 text-[15px] font-black text-white dark:bg-destructive dark:text-destructive-foreground shadow-[0_3px_0_0_#be123c] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none"
             >
               Remove outfit
             </button>

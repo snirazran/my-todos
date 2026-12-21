@@ -1,0 +1,164 @@
+.pond {
+  --background: 49 78% 97%;
+  --foreground: 154 43% 15%;
+  --muted: 91 35% 92%;
+  --muted-foreground: 152 15% 36%;
+  --border: 121 18% 83%;
+  --primary: 143 48% 30%;
+  --primary-foreground: 60 100% 99%;
+  --daylight: #e3f6df;
+  --sun: #fff9cf;
+  --seat: calc(clamp(245px, 31svh, 292px) + env(safe-area-inset-top));
+  --shore: calc(var(--seat) + 92px);
+  --frog-seat-offset: 240px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  caret-color: hsl(var(--primary));
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
+:global(.dark) .pond {
+  --background: 158 28% 9%;
+  --foreground: 68 56% 94%;
+  --card: 153 25% 13%;
+  --border: 155 18% 30%;
+  --muted: 157 24% 17%;
+  --muted-foreground: 144 15% 75%;
+  --primary: 110 53% 67%;
+  --primary-foreground: 155 41% 12%;
+  --daylight: #12362e;
+  --sun: #39513a;
+}
+
+.pond ::selection {
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+
+.pond :focus-visible:not(input, h1) {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 3px;
+}
+
+.light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--shore) + 28px);
+  background:
+    radial-gradient(ellipse at 50% 56%, var(--sun), transparent 62%),
+    linear-gradient(var(--daylight), transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.lily {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  width: min(95vw, 382px);
+  left: 50%;
+  top: var(--seat);
+  transform: translate(-50%, -62%);
+  aspect-ratio: 3 / 2;
+}
+
+.lily img {
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+}
+
+.lily::after {
+  content: '';
+  position: absolute;
+  inset: 59% 25% 34%;
+  background: #34571970;
+  border-radius: 50%;
+  filter: blur(5px);
+}
+
+.glint {
+  position: absolute;
+  width: 5%;
+  color: #ffb633;
+  filter: drop-shadow(0 0 4px #fff6a4);
+  animation: wink 3.5s ease-in-out infinite;
+}
+.glint:nth-child(2) { top: 12%; left: 13%; }
+.glint:nth-child(3) { top: 4%; right: 19%; width: 3%; animation-delay: -2.1s; }
+.glint:nth-child(4) { top: 76%; right: 13%; width: 4%; animation-delay: -1s; }
+
+.welcome {
+  --seat: clamp(236px, 41svh, 428px);
+  --shore: calc(var(--seat) + 110px);
+  --hero-height: 311px;
+}
+.welcome .lily { width: min(99vw, 470px); }
+
+.cast {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% var(--seat);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cast { transition: transform 340ms cubic-bezier(.22, 1, .36, 1); }
+}
+@media (max-width: 767px) and (min-height: 701px) {
+  .login { --shore: calc(var(--seat) + 96px - 6svh); }
+  .login .cast { transform: translateY(-6svh) scale(.88); }
+}
+
+@keyframes appear {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .enter { animation: appear 180ms ease-out; }
+}
+
+@keyframes wink {
+  0%, 100% { transform: scale(.68) rotate(-12deg); opacity: .5; }
+  46% { transform: scale(1.1) rotate(10deg); opacity: 1; }
+}
+
+@media (max-width: 767px) and (max-height: 700px) {
+  .pond {
+    --seat: calc(204px + env(safe-area-inset-top));
+    --shore: calc(var(--seat) + 68px);
+    --frog-seat-offset: 200px;
+  }
+  .lily { width: min(90vw, 296px); }
+  .welcome {
+    --seat: clamp(190px, 36svh, 245px);
+    --shore: calc(var(--seat) + 75px);
+    --hero-height: 230px;
+  }
+  .welcome .lily { width: min(95vw, 335px); }
+}
+
+@media (min-width: 768px) {
+  .pond {
+    --seat: 302px;
+    --shore: 410px;
+    --frog-seat-offset: 292px;
+  }
+  .lily { width: 456px; }
+  .welcome {
+    --seat: clamp(275px, 40svh, 468px);
+    --shore: calc(var(--seat) + 125px);
+    --hero-height: 382px;
+  }
+  .welcome .lily { width: 555px; }
+}
+
+@media (min-width: 1024px) {
+  .pond { --seat: 52svh; }
+  .light { position: fixed; right: 50%; height: 100%; }
+  .welcome { --seat: 55svh; }
+  .welcome .lily { width: min(48vw, 595px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glint { animation: none; }
+}

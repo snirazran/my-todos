@@ -28,6 +28,7 @@ import {
   storyHelloLine,
   type StoryChoice,
 } from '@/lib/adventure/story';
+import { storyContinuation } from '@/lib/notifications/frogVoice';
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const ROOM_SPAN = 1000;
@@ -191,6 +192,7 @@ type Step = { kind: 'line'; text: string } | { kind: 'ask' } | { kind: 'result' 
 
 export function AdventureTalk({
   frogName,
+  fromPush = false,
   talk,
   tripDay,
   tickets,
@@ -199,6 +201,7 @@ export function AdventureTalk({
   onClose,
 }: {
   frogName: string | null;
+  fromPush?: boolean;
   talk: TalkData;
   tripDay: string | null;
   tickets: number;
@@ -219,7 +222,7 @@ export function AdventureTalk({
   const episode = useMemo(() => findStoryEpisode(talk.episode), [talk.episode]);
   const steps = useMemo<Step[]>(() => {
     const carry = storyCarryLine(talk.carry);
-    const lines: Step[] = [
+    const lines: Step[] = fromPush ? [] : [
       {
         kind: 'line',
         text: storyHelloLine({
@@ -233,7 +236,7 @@ export function AdventureTalk({
     ];
     if (carry) lines.push({ kind: 'line', text: carry });
     return [...lines, { kind: 'ask' }, { kind: 'result' }];
-  }, [talk, tripDay]);
+  }, [talk, tripDay, fromPush]);
 
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<StoryChoice | null>(null);
@@ -242,7 +245,7 @@ export function AdventureTalk({
     step.kind === 'line'
       ? step.text
       : step.kind === 'ask'
-        ? episode?.story ?? ''
+        ? fromPush && episode ? storyContinuation(episode) : episode?.story ?? ''
         : picked?.reaction ?? '';
   const typed = useTyped(text);
 
@@ -321,7 +324,7 @@ export function AdventureTalk({
       className={cn('w-full', !typed.done && 'cursor-pointer')}
     >
       <span className="block text-[13px] font-black leading-none tracking-[0.01em] text-[#447d3f] dark:text-[#93cf8a]">
-        {who}{step.kind === 'line' && index > 0 ? ' · I remembered what you said' : ''}
+        {who}{step.kind === 'line' && (fromPush || index > 0) ? ' · I remembered what you said' : ''}
       </span>
       <TypedText
         key={`${index}-${text}`}

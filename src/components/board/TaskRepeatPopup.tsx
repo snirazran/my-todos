@@ -17,6 +17,7 @@ interface TaskRepeatPopupProps {
   open: boolean;
   onClose: () => void;
   currentMode: RepeatMode;
+  mixed?: boolean;
   repeatDayLabel: string;
   /** Label for the monthly option, e.g. "Every month on the 11th". */
   monthlyLabel: string;
@@ -41,6 +42,7 @@ export function TaskRepeatPopup({
   open,
   onClose,
   currentMode,
+  mixed = false,
   repeatDayLabel,
   monthlyLabel,
   currentEndDate,
@@ -52,6 +54,7 @@ export function TaskRepeatPopup({
 }: TaskRepeatPopupProps) {
   // Stage the mode + end date + rule locally; commit on "Done".
   const [mode, setMode] = useState<RepeatMode>(currentMode);
+  const [needsChoice, setNeedsChoice] = useState(mixed);
   const [endDate, setEndDate] = useState<string | null>(currentEndDate ?? null);
   const [rule, setRule] = useState<RepeatRule | null>(currentRule ?? null);
   const [showCalendar, setShowCalendar] = useState(false);
@@ -60,14 +63,16 @@ export function TaskRepeatPopup({
   useEffect(() => {
     if (open) {
       setMode(currentMode);
+      setNeedsChoice(mixed);
       setEndDate(currentEndDate ?? null);
       setRule(currentRule ?? null);
       setShowCalendar(false);
       setShowCustom(false);
     }
-  }, [open, currentMode, currentEndDate, currentRule]);
+  }, [open, mixed, currentMode, currentEndDate, currentRule]);
 
   const setRepeatMode = (next: RepeatMode) => {
+    setNeedsChoice(false);
     setRule(null);
     setMode(next);
     if (next === 'none') setEndDate(null);
@@ -86,7 +91,7 @@ export function TaskRepeatPopup({
         open={open}
         onOpenChange={(v) => !v && onClose()}
         zIndex={1500}
-        className="sm:max-w-[400px] max-h-[90vh]"
+        className="sm:max-w-[400px] max-h-[90dvh]"
       >
         {({ bindScroll }) => (
           <div className="flex min-h-0 flex-1 flex-col">
@@ -103,6 +108,7 @@ export function TaskRepeatPopup({
 
               <RepeatView
                 currentMode={mode}
+                mixed={needsChoice}
                 setRepeatMode={setRepeatMode}
                 repeatDayLabel={repeatDayLabel}
                 monthlyLabel={monthlyLabel}
@@ -112,6 +118,7 @@ export function TaskRepeatPopup({
                 customRule={rule}
                 onOpenCustom={() => setShowCustom(true)}
                 onCustomRule={(next) => {
+                  setNeedsChoice(false);
                   setRule(next);
                   setMode('custom');
                 }}
@@ -120,7 +127,7 @@ export function TaskRepeatPopup({
             </div>
 
             <div className="shrink-0 px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4">
-              <button type="button" onClick={commit} className={PRIMARY_BUTTON}>
+              <button type="button" disabled={needsChoice} onClick={commit} className={PRIMARY_BUTTON}>
                 {doneLabel}
               </button>
             </div>
@@ -147,6 +154,7 @@ export function TaskRepeatPopup({
         initialEndDate={endDate}
         anchorYmd={anchorYmd}
         onSave={(r, end) => {
+          setNeedsChoice(false);
           setRule(r);
           setEndDate(end);
           setMode('custom');

@@ -24,6 +24,7 @@ import {
   FurnitureClosetGrid,
   FurniturePurchaseSheet,
   FurnitureShopShelves,
+  furnitureSellerOffer,
   type Department,
   type FurnitureFilter,
 } from '@/components/room/FurnitureDepartment';
@@ -128,6 +129,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   };
 
   const departmentSlots = {
+    offer: section === 'shop' && furnitureMode ? furnitureSellerOffer(furniture, setFurnitureTarget) : undefined,
     switch: <DepartmentSwitch value={department} onChange={changeDepartment} />,
     shop:
       section === 'shop' && furnitureMode ? (
@@ -157,6 +159,9 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
             ),
           }
         : null,
+    retryTrade: furnitureMode && !furniture.data && furniture.error
+      ? () => { void furniture.refresh(); }
+      : undefined,
     trade:
       section === 'wardrobe' && furnitureMode && furniture.data
         ? {

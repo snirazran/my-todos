@@ -32,7 +32,7 @@ function getCachedIndices(): Indices | null {
 
 export function useWardrobeIndices(enabled: boolean) {
   const tryOn = useTryOnStore((s) => s.offer);
-  const { data } = useSWR<{
+  const { data, error } = useSWR<{
     wardrobe?: { equipped?: Partial<Record<keyof Indices, string | null>> };
     catalog?: ItemDef[];
   }>(
@@ -58,6 +58,7 @@ export function useWardrobeIndices(enabled: boolean) {
   };
 
   const loaded = !!data;
+  const cached = loaded ? null : getCachedIndices();
 
   const indices: Indices = loaded
     ? {
@@ -66,7 +67,7 @@ export function useWardrobeIndices(enabled: boolean) {
         body: getIndex(eq.body),
         hand_item: getIndex(eq.hand_item),
       }
-    : getCachedIndices() ?? { skin: 0, hat: 0, body: 0, hand_item: 0 };
+    : cached ?? { skin: 0, hat: 0, body: 0, hand_item: 0 };
 
   // Persist to localStorage when fresh data arrives. The try-on overlay is
   // deliberately applied AFTER this — a previewed item the user does not own
@@ -86,6 +87,8 @@ export function useWardrobeIndices(enabled: boolean) {
 
   return {
     indices: displayIndices,
+    // A real all-zero outfit is valid. Distinguish it from the loading default.
+    resolvedIndices: loaded || cached || error ? displayIndices : undefined,
     ownedIndices: indices,
     tryOn,
     wardrobeData: data,

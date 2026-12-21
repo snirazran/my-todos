@@ -6,6 +6,8 @@ import { DEFAULT_FURNITURE_CSV } from '@/lib/room/furnitureDefaults';
 import {
   furnitureCounts,
   furnitureImageUrl,
+  furnitureFamilyKey,
+  type FurnitureDiscount,
   furnitureSpecialShelf,
   isTradeableFurniture,
   ownedFurnitureSet,
@@ -13,7 +15,7 @@ import {
   type FurnitureInventory,
   type FurnitureItem,
 } from '@/lib/room/furniture';
-import { shopDay, rerollsUsed, type DealReroll } from '@/lib/skins/dailyDeal';
+import { computeDealPrice, shopDay, rerollsUsed, type DealReroll } from '@/lib/skins/dailyDeal';
 import { rerollNeedsAd, rerollsAllowed, type ShopSalesConfig } from '@/lib/skins/shopSales';
 import type { ItemDef } from '@/lib/skins/catalog';
 
@@ -159,13 +161,26 @@ export function buildRoomState({
   const ownedBeforeToday = new Set(
     Array.from(owned).filter((id) => !history[id] || history[id] < dayStart),
   );
+  const discount = (config?.saleDiscountPercent ?? 0) / 100;
   const shelf = furnitureSpecialShelf({
+    dailySeed: discount > 0 ? `${userId}|${dayKey}` : undefined,
     catalog,
     owned: ownedBeforeToday,
     seed: rerollCount > 0 ? `${userId}|${dayKey}|${rerollCount}` : `${userId}|${dayKey}`,
   });
+  const saleById: Record<string, FurnitureDiscount> = {};
+  if (shelf.saleFamily) {
+    for (const item of catalog) {
+      if (item.hidden || item.collection !== 'special' || item.priceFlies <= 1 ||
+          furnitureFamilyKey(item) !== shelf.saleFamily) continue;
+      const price = computeDealPrice(item.priceFlies, discount);
+      const percent = Math.round(100 * (item.priceFlies - price) / item.priceFlies);
+      if (percent > 0) saleById[item.id] = { price, percent };
+    }
+  }
   return {
     catalog,
+    saleById,
     owned: Array.from(owned),
     counts,
     look,

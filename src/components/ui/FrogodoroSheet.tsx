@@ -18,7 +18,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
-import { motion, AnimatePresence, useDragControls, PresenceContext } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls, useReducedMotion, PresenceContext } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useFrogodoroStore,
@@ -29,7 +29,10 @@ import {
   endedSessionDetail,
   isFocusWrapUp,
 } from '@/lib/frogodoroStore';
-import { DurationDial } from '@/components/ui/DurationDial';
+import { DurationDial, DurationWheel } from '@/components/ui/DurationDial';
+import { SwitchThumb } from '@/components/ui/switch';
+import { Icon } from '@/components/ui/Icon';
+import styles from './FrogodoroSheet.module.css';
 import {
   isContainerTaskId,
   subjectHeadline,
@@ -49,7 +52,7 @@ import {
   type TimerSound,
 } from '@/lib/timerSounds';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
-import { hapticImpact, hapticTick } from '@/lib/haptics';
+import { hapticImpact, hapticSelect, hapticTick } from '@/lib/haptics';
 import { Bell, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useIntros } from '@/hooks/useIntros';
 import { FocusScene } from '@/components/ui/FocusScene';
@@ -66,6 +69,7 @@ import {
   FOCUS_FLY_DAILY_CAP,
   DEEP_FOCUS_BONUS_FLIES,
   DEEP_FOCUS_MIN_SECONDS,
+  DEEP_FOCUS_DAILY_CAP,
 } from '@/lib/focusFlies';
 import { PondBackdrop } from '@/components/ui/PondBackdrop';
 import { FlyIcon, FlyPriceChip } from '@/components/ui/FlyAmount';
@@ -78,14 +82,6 @@ import Fly from '@/components/ui/fly';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import useSWR from 'swr';
 
-
-// Short enough to feel like a direct response to the tap, eased so it settles
-// rather than stopping dead. Shared by both halves of the stage swap so they
-// cross exactly.
-const STAGE_TRANSITION = {
-  duration: 0.24,
-  ease: [0.32, 0.72, 0, 1] as const,
-};
 
 // Today's catches against the daily cap. A ring reads its remaining distance
 // without a legend, which the old row of identical dots could not.
@@ -215,18 +211,16 @@ const SETTLE_CATCH_MS = 1150;
 const WRAP_UP_HANDOFF_MS = 600;
 
 const FIRST_SESSION_MINUTES = 5;
-const SCENE_FROG_WIDTH = 208;
-
 const CTA_BASE =
-  'relative flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-black transition-[transform,box-shadow,background-color,opacity] duration-100 disabled:opacity-60';
+  'relative flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-black motion-safe:transition-[transform,box-shadow,background-color,opacity] duration-100 disabled:opacity-60';
 const CTA_FOCUS =
-  'bg-primary text-primary-foreground shadow-[0_5px_0_0_#2c511a] active:translate-y-[5px] active:shadow-none';
+  'bg-[var(--pond-accent)] text-[color:var(--pond-accent-ink)] shadow-[0_5px_0_var(--pond-accent-shadow)] hover:bg-[var(--pond-accent-hover)] active:translate-y-[5px] active:shadow-none';
 const CTA_BREAK =
-  'bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] active:translate-y-[5px] active:shadow-none dark:bg-sky-600 dark:shadow-[0_5px_0_0_#075985]';
+  'bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] active:translate-y-[5px] active:shadow-none dark:bg-sky-300 dark:text-sky-950 dark:shadow-[0_5px_0_0_#075985]';
 const CTA_QUIET =
-  'border-2 border-border bg-card text-foreground shadow-[0_3px_0_0_hsl(var(--border))] active:translate-y-[3px] active:shadow-none';
+  'bg-[var(--pond-well)] text-[color:var(--pond-ink)] shadow-[0_4px_0_var(--pond-track)] ring-1 ring-inset ring-[var(--pond-line)] active:translate-y-1 active:shadow-none';
 const SCENE_BUTTON =
-  'bg-card/95 text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.16)] ring-1 ring-black/5 transition-[transform,background-color] duration-150 ease-out hover:bg-card active:scale-95';
+  'bg-card/95 text-[color:var(--pond-ink)] shadow-[0_3px_9px_rgba(9,45,30,0.18)] motion-safe:transition-[transform,background-color] duration-150 ease-out hover:bg-card active:scale-95';
 
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60);
@@ -241,9 +235,94 @@ function formatDuration(seconds: number) {
   return s > 0 ? `${m}m ${s}s` : `${m}m`;
 }
 
+// Fixed columns keep proportional digits stationary. SVG rounds the joins
+// in the outline, including the sharp corners on Poppins' 2 and 5.
+function ClockFace({ seconds }: { seconds: number }) {
+  return (
+    <span aria-hidden className={styles.digits} data-long={seconds >= 6000}>
+      {formatTime(seconds).split('').map((digit, index) => (
+        <svg key={index} width={digit === ':' ? '0.365em' : '0.69em'} height="1.1em" focusable="false">
+          <text x="50%" y="0.92em" textAnchor="middle">{digit}</text>
+        </svg>
+      ))}
+    </span>
+  );
+}
+
 function CountdownText({ frozen }: { frozen: number | null }) {
-  const timeLeft = useFrogodoroStore((s) => s.timeLeft);
-  return <>{formatTime(frozen ?? timeLeft)}</>;
+  const seconds = useFrogodoroStore((s) => frozen ?? s.timeLeft);
+  return (
+    <span role="timer" aria-label={formatTime(seconds)}>
+      <ClockFace seconds={seconds} />
+    </span>
+  );
+}
+
+function FocusIsland(props: React.ComponentProps<typeof FocusScene>) {
+  // Match the Rive artboard to the leaf without scaling its hit targets or
+  // the viewport coordinates used by the tongue animation.
+  const island = useRef<HTMLDivElement>(null);
+  const [frogWidth, setFrogWidth] = useState(236);
+  React.useLayoutEffect(() => {
+    const element = island.current;
+    if (!element) return;
+    const update = () => setFrogWidth(Math.round(element.clientWidth * 0.66));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className={styles.island} ref={island}>
+      <div className={styles.frog}>
+        <FocusScene
+          {...props}
+          frogWidth={frogWidth}
+          arrive="hop"
+          flyBandClassName={styles.swarm}
+          flySize={Math.max(38, Math.round(frogWidth * 0.21))}
+          driftScale={frogWidth / 480}
+        />
+      </div>
+    </div>
+  );
+}
+
+function DeepFocusSwitch({
+  enabled,
+  eligible,
+  bonusEarned,
+  onToggle,
+}: {
+  enabled: boolean;
+  eligible: boolean;
+  bonusEarned: boolean;
+  onToggle: () => void;
+}) {
+  const detail = !eligible
+    ? `Choose ${DEEP_FOCUS_MIN_SECONDS / 60} min or more`
+    : bonusEarned
+      ? 'Daily bonus already earned'
+      : `Earn +${DEEP_FOCUS_BONUS_FLIES} fly without pausing`;
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled && eligible}
+      disabled={!eligible}
+      onClick={onToggle}
+      className={styles.deep}
+    >
+      <span className={styles.bonusFly} aria-hidden />
+      <span className="flex-1">
+        <span className="block text-[15px] font-black">Deep focus</span>
+        <span className="block text-xs font-semibold text-[color:var(--pond-ink-muted)]">{detail}</span>
+      </span>
+      <SwitchThumb checked={enabled && eligible} />
+    </button>
+  );
 }
 
 function PhaseTrack({
@@ -281,12 +360,12 @@ function PhaseTrack({
   );
   const markList = marks ? marks.split(',').map(Number) : [];
   return (
-    <div className="relative mx-auto h-7 w-full max-w-[300px]" aria-hidden>
-      <div className="absolute inset-x-3.5 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-muted">
+    <div className="relative mx-auto h-8 w-full" aria-hidden>
+      <div className="absolute inset-x-3.5 top-1/2 h-2.5 -translate-y-1/2 overflow-hidden rounded-full bg-[var(--pond-track)]">
         <div
-          className={`h-full origin-left rounded-full ${
-            onBreak ? 'bg-sky-500' : 'bg-primary'
-          } ${animate ? 'transition-transform duration-1000 ease-linear' : ''}`}
+          className={`h-full origin-left rounded-full shadow-[inset_0_3px_0_rgba(255,255,255,0.25)] ${
+            onBreak ? 'bg-sky-500 dark:bg-sky-300' : 'bg-primary'
+          } ${animate ? 'motion-safe:transition-transform duration-1000 ease-linear' : ''}`}
           style={{ transform: `scaleX(${percent})` }}
         />
       </div>
@@ -295,14 +374,14 @@ function PhaseTrack({
         return (
           <span
             key={`${index}-${mark}`}
-            className="absolute top-1/2 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-popover"
+            className="absolute top-1/2 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[var(--pond-surface-top)]"
             style={{ left: `calc(14px + (100% - 28px) * ${mark})` }}
           >
             <span
-              className={`grid h-6 w-6 place-items-center rounded-full ring-1 transition-colors duration-300 ${
+              className={`grid size-7 place-items-center rounded-full ring-1 transition-colors duration-300 ${
                 done
                   ? 'bg-primary text-primary-foreground ring-primary'
-                  : 'bg-primary/[0.16] ring-primary/25'
+                  : 'bg-card ring-primary/25 dark:bg-[#d8e9d3] dark:ring-input'
               }`}
             >
               <AnimatePresence initial={false} mode="popLayout">
@@ -317,7 +396,7 @@ function PhaseTrack({
                   {done ? (
                     <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
                   ) : (
-                    <Fly size={22} y={-2} interactive={false} paused />
+                    <Fly size={28} y={-3} interactive={false} paused />
                   )}
                 </motion.span>
               </AnimatePresence>
@@ -349,14 +428,14 @@ function NextFlyLine({
   );
   if (!info.show) return null;
   return (
-    <p className="flex h-5 items-center justify-center text-[13px] font-bold tabular-nums text-muted-foreground">
+    <p className="flex h-5 items-center justify-center gap-1 text-[13px] font-bold tabular-nums text-[color:var(--pond-ink)]">
       {info.onBreak ? (
-        'Break — your frog is resting'
+        'Your frog is resting'
       ) : info.done ? (
-        'All flies caught — keep going'
+        'All flies caught!'
       ) : info.next !== null ? (
         <>
-          <FlyIcon textPx={13} />
+          <FlyIcon textPx={13} className="dark:drop-shadow-[0_0_2px_#fff]" />
           Next fly in {formatTime(Math.max(0, info.next))}
         </>
       ) : null}
@@ -387,15 +466,15 @@ function SessionStatsRow({
       {(focusTime > 0 || (isRunning && phase === 'focus')) && (
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary/8 dark:bg-primary/15">
           <div className={`w-1.5 h-1.5 rounded-full bg-primary ${isRunning && phase === 'focus' ? 'animate-pulse' : ''}`} />
-          <span className="text-[12px] font-bold text-primary/60">Focus</span>
-          <span className="text-[11px] font-black text-primary tabular-nums">{formatDuration(focusTime)}</span>
+          <span className="text-xs font-bold text-[color:var(--pond-ink-muted)]">Focus</span>
+          <span className="text-xs font-black text-[color:var(--pond-eyebrow)] tabular-nums">{formatDuration(focusTime)}</span>
         </div>
       )}
       {(breakTime > 0 || (isRunning && phase === 'break')) && (
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sky-500/8 dark:bg-sky-500/15">
           <div className={`w-1.5 h-1.5 rounded-full bg-sky-500 ${isRunning && phase === 'break' ? 'animate-pulse' : ''}`} />
-          <span className="text-[12px] font-bold text-sky-500/60">Break</span>
-          <span className="text-[11px] font-black text-sky-500 tabular-nums">{formatDuration(breakTime)}</span>
+          <span className="text-xs font-bold text-[color:var(--pond-ink-muted)]">Break</span>
+          <span className="text-xs font-black text-sky-800 dark:text-sky-200 tabular-nums">{formatDuration(breakTime)}</span>
         </div>
       )}
     </div>
@@ -419,7 +498,6 @@ export default function FrogodoroSheet({
   open,
   onOpenChange,
   task,
-  tags: userTags = [],
   autoStart = false,
   presetMinutes = null,
   onMutateToday,
@@ -438,6 +516,14 @@ export default function FrogodoroSheet({
     : 'Pick a subject';
   const [mounted, setMounted] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const [customOpen, setCustomOpen] = useState(false);
+  const clockRef = useRef<HTMLButtonElement>(null);
+  const toggleCustom = () => {
+    hapticSelect();
+    setCustomOpen(!customOpen);
+    if (customOpen) requestAnimationFrame(() => clockRef.current?.focus({ preventScroll: true }));
+  };
   const { entered, markEntered } = useEntrance(open);
   // Boot the stamp engine while the sheet is still closed, so the very first
   // open doesn't show a blank frog spot while the engine cold-starts.
@@ -454,20 +540,20 @@ export default function FrogodoroSheet({
   const [showPond, setShowPond] = useState(false);
   const [subjectsOpen, setSubjectsOpen] = useState(false);
   const subjectsDrag = useDragControls();
+  if (subjectsOpen && !open) setSubjectsOpen(false);
   useEffect(() => {
-    if (!open) setSubjectsOpen(false);
-  }, [open]);
-  useEffect(() => {
-    if (!subjectsOpen) return;
+    if (!subjectsOpen && !showSounds && !showPond) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      setSubjectsOpen(false);
+      if (showSounds) setShowSounds(false);
+      else if (subjectsOpen) setSubjectsOpen(false);
+      else setShowPond(false);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [subjectsOpen]);
+  }, [subjectsOpen, showSounds, showPond]);
   const [confirmStop, setConfirmStop] = useState(false);
   const [confirmPause, setConfirmPause] = useState(false);
   const [confirmTaskSwitch, setConfirmTaskSwitch] = useState(false);
@@ -556,8 +642,10 @@ export default function FrogodoroSheet({
   const { indices: frogIndices } = useWardrobeIndices(open);
   const { data: inventorySummary } = useInventory(open, true);
   const focusFlyDaily = inventorySummary?.wardrobe?.focusFlyDaily;
+  const bonusEarned =
+    (inventorySummary?.wardrobe?.deepFocusDaily?.earned ?? 0) >= DEEP_FOCUS_DAILY_CAP;
 
-  const { data: pondData } = useSWR<{
+  const { data: pondData, error: pondError, mutate: refreshPond } = useSWR<{
     today: string;
     days: Array<{ date: string; focusTime: number; breakTime: number; tasks: number }>;
   }>(
@@ -566,10 +654,15 @@ export default function FrogodoroSheet({
           Intl.DateTimeFormat().resolvedOptions().timeZone,
         )}`
       : null,
-    (url: string) => fetch(url).then((r) => r.json()),
+    async (url: string) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Could not load fly catches');
+      return response.json();
+    },
     { revalidateOnFocus: false },
   );
   const locked = timerActive || awaitingDone;
+  if (customOpen && (locked || !open || subjectsOpen || showPond)) setCustomOpen(false);
 
   const addOpenSheet = useFrogodoroUiStore((s) => s.addOpenSheet);
   const removeOpenSheet = useFrogodoroUiStore((s) => s.removeOpenSheet);
@@ -1017,6 +1110,10 @@ export default function FrogodoroSheet({
   // the time that elapsed), so use the completed phase for display.
   const displayPhase =
     awaitingDone && lastCompletedPhase ? lastCompletedPhase : phase;
+  const phaseName = displayPhase === 'break' ? 'Break' : 'Focus';
+  const activeLabel = awaitingDone
+    ? `${phaseName} complete`
+    : isRunning ? phaseName : `${phaseName} paused`;
 
   // The actual time spent in whichever phase just finished — shown frozen in
   // the Done state (so a fast-forwarded phase shows real elapsed, not the set
@@ -1033,6 +1130,7 @@ export default function FrogodoroSheet({
 
   const soundIsSilent = normalizeTimerSound(settings.timerSound) === 'none';
   const deepFocusFits = settings.focusDuration * 60 >= DEEP_FOCUS_MIN_SECONDS;
+  const setupSeconds = Math.round(settings.focusDuration * 60);
 
   // Focused seconds this session (same store-derived formula the home hero
   // uses, so every surface shows the same swarm/caught count). The phase pays
@@ -1221,10 +1319,20 @@ export default function FrogodoroSheet({
                             new Date(`${date}T00:00:00`).getDay()
                           ];
 
+                        if (!pondData && pondError) {
+                          return (
+                            <div role="status" className="py-10 text-center text-sm font-semibold">
+                              We couldn’t load this week’s catches.
+                              <button type="button" onClick={() => void refreshPond()} className="mx-auto block min-h-11 px-4 font-bold text-primary">
+                                Try again
+                              </button>
+                            </div>
+                          );
+                        }
                         if (days.length === 0) {
                           return (
                             <p className="py-10 text-center text-sm font-bold text-muted-foreground">
-                              Loading your week…
+                              {pondData ? 'No focus sessions this week yet.' : 'Loading your week…'}
                             </p>
                           );
                         }
@@ -1302,7 +1410,7 @@ export default function FrogodoroSheet({
                                 <p className="text-lg font-black tabular-nums text-foreground">
                                   {weekFlies}
                                 </p>
-                                <p className="text-[12px] font-bold text-primary/70">
+                                <p className="text-[12px] font-bold text-primary/70 dark:text-primary">
                                   Flies this week
                                 </p>
                               </div>
@@ -1310,7 +1418,7 @@ export default function FrogodoroSheet({
                                 <p className="text-lg font-black tabular-nums text-foreground">
                                   {weekMinutes}m
                                 </p>
-                                <p className="text-[12px] font-bold text-primary/70">
+                                <p className="text-[12px] font-bold text-primary/70 dark:text-primary">
                                   Focused
                                 </p>
                               </div>
@@ -1322,7 +1430,7 @@ export default function FrogodoroSheet({
                               First fly after {FOCUS_FIRST_FLY_SECONDS / 60} focused
                               minutes, then 1 every {FOCUS_FLY_RATE_SECONDS / 60},
                               up to {FOCUS_FLY_DAILY_CAP} a day. Finish without
-                              pausing for +{DEEP_FOCUS_BONUS_FLIES}.
+                              pausing in Deep focus for +{DEEP_FOCUS_BONUS_FLIES} fly a day.
                             </p>
                           </>
                         );
@@ -1347,8 +1455,8 @@ export default function FrogodoroSheet({
                     >
                       <PresenceContext.Provider value={null}>
                       {/* Timer Card */}
-                      <div className="relative isolate flex min-h-0 flex-1 flex-col">
-                        <PondBackdrop className="absolute inset-0 -z-10 hidden sm:block [&_img]:object-[50%_72%]" />
+                      <div className="pond-panel relative isolate flex min-h-0 flex-1 flex-col bg-[#569c91]">
+                        <PondBackdrop className="absolute inset-0 -z-10 [&_img]:object-[50%_72%]" />
                         <AnimatePresence>
                           {subjectsOpen && !timerActive && !awaitingDone && (
                             <motion.div
@@ -1369,7 +1477,7 @@ export default function FrogodoroSheet({
                                 }
                               }}
                               style={{ willChange: 'transform' }}
-                              className="absolute inset-0 z-[60] overflow-hidden bg-popover"
+                              className="absolute inset-0 z-[60] overflow-hidden bg-popover pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
                             >
                               <div className="mx-auto h-full w-full max-w-[500px]">
                               <FocusSubjectPanel
@@ -1389,17 +1497,13 @@ export default function FrogodoroSheet({
                           )}
                         </AnimatePresence>
 
-                        <div className="relative min-h-[176px] flex-1">
-                        <PondBackdrop
-                          className="absolute inset-x-0 -bottom-9 top-0 -z-10 sm:hidden [&_img]:object-[50%_82%]"
-                        />
                         {/* Session catch goal: caught / possible for this
                             session length, plus the live deep-focus bonus —
                             visible while the pledge holds, gone if it breaks.
                             Pulses when a snatched fly lands; +1 floats up. */}
                         {!awaitingDone && (
                             <div
-                              className="absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-20"
+                              className="absolute left-[max(0.875rem,env(safe-area-inset-left))] top-[calc(env(safe-area-inset-top)+0.875rem)] z-30"
                             >
                               <motion.button
                                 type="button"
@@ -1412,14 +1516,17 @@ export default function FrogodoroSheet({
                                   hapticTick();
                                   setShowPond(true);
                                 }}
-                                aria-label="Fly catches this week"
-                                className={`flex h-9 items-center gap-1 rounded-full pl-1 pr-3 ${SCENE_BUTTON}`}
+                                aria-label={timerActive && phase === 'focus' && fliesPotential > 0
+                                  ? `${sceneCaught} of ${Math.max(fliesPotential, sceneCaught)} flies caught. View this week`
+                                  : 'Fly catches this week'}
+                                className={`flex h-11 items-center gap-1 rounded-full pl-1.5 pr-3 ${SCENE_BUTTON}`}
                               >
                                 {/* Fixed box + leading-none on every sibling is
                                     what keeps the row on one optical centre line. */}
-                                <span className="relative flex h-8 w-8 shrink-0 -translate-y-1 items-center justify-center">
+                                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center dark:rounded-full dark:bg-[#d8e9d3]">
                                   <Fly
                                     size={34}
+                                    y={-4}
                                     interactive={false}
                                     alwaysPlay
                                     paused
@@ -1428,12 +1535,12 @@ export default function FrogodoroSheet({
                                 {timerActive &&
                                 phase === 'focus' &&
                                 fliesPotential > 0 ? (
-                                  <span className="flex items-center text-[13px] font-black leading-none tabular-nums text-foreground">
+                                  <span className="flex items-center text-sm font-black leading-none tabular-nums">
                                     {sceneCaught}/
                                     {Math.max(fliesPotential, sceneCaught)}
                                   </span>
                                 ) : (
-                                  <span className="flex items-center gap-0.5 text-[12px] font-black leading-none text-foreground">
+                                  <span className="flex items-center gap-0.5 text-[13px] font-black leading-none">
                                     This week
                                     <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                                   </span>
@@ -1455,7 +1562,7 @@ export default function FrogodoroSheet({
                                       className="flex origin-left items-center gap-0.5 text-[12px] font-black leading-none text-amber-600 dark:text-amber-400"
                                     >
                                       <Zap className="h-3 w-3 fill-current" />
-                                      +1
+                                      {!bonusEarned && `+${DEEP_FOCUS_BONUS_FLIES}`}
                                     </motion.span>
                                   )}
                                 </AnimatePresence>
@@ -1476,7 +1583,7 @@ export default function FrogodoroSheet({
                                         1400,
                                       );
                                     }}
-                                    className="pointer-events-none absolute left-1/2 top-full z-[-1] mt-1.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-black text-primary shadow"
+                                    className="pointer-events-none absolute left-1/2 top-full z-[-1] mt-1.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-black text-[#24451f] shadow"
                                   >
                                     <Fly size={16} interactive={false} paused />
                                     +1
@@ -1487,7 +1594,7 @@ export default function FrogodoroSheet({
                           )}
 
                         <div
-                          className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 flex items-center gap-2"
+                          className="absolute right-[max(0.875rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+0.875rem)] z-50 flex items-center gap-2"
                         >
                           <div className="relative">
                             <button
@@ -1497,16 +1604,16 @@ export default function FrogodoroSheet({
                               }}
                               aria-label="Finish sound"
                               aria-expanded={showSounds}
-                              className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                              className={`flex size-11 items-center justify-center rounded-full ${
                                 showSounds
                                   ? 'bg-primary text-primary-foreground'
                                   : SCENE_BUTTON
                               }`}
                             >
                               {soundIsSilent ? (
-                                <VolumeX className="h-4 w-4" />
+                                <VolumeX size={20} strokeWidth={2.5} />
                               ) : (
-                                <Volume2 className="h-4 w-4" />
+                                <Volume2 size={20} strokeWidth={2.5} />
                               )}
                             </button>
 
@@ -1524,7 +1631,7 @@ export default function FrogodoroSheet({
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={{ opacity: 0, y: -6, scale: 0.96 }}
                                     transition={{ duration: 0.16 }}
-                                    className="absolute right-0 top-full z-50 mt-2 w-[212px] origin-top-right overflow-hidden rounded-2xl bg-popover shadow-xl ring-1 ring-black/10"
+                                    className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-env(safe-area-inset-top)-5rem)] w-[224px] origin-top-right overflow-y-auto rounded-2xl bg-popover shadow-xl ring-1 ring-black/10"
                                   >
                                     <div className="flex items-baseline justify-between px-3.5 pb-1.5 pt-3">
                                       <p className="text-[13px] font-bold tracking-wide text-muted-foreground">
@@ -1544,7 +1651,8 @@ export default function FrogodoroSheet({
                                             key={id}
                                             type="button"
                                             onClick={() => handleSoundSelect(id)}
-                                            className={`flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-sm transition-colors ${
+                                            aria-pressed={isSelected}
+                                            className={`flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-sm transition-colors ${
                                               isSelected
                                                 ? 'font-bold text-primary'
                                                 : 'font-medium text-foreground hover:bg-muted/50'
@@ -1568,317 +1676,215 @@ export default function FrogodoroSheet({
                             <button
                               onClick={() => onOpenChange(false)}
                               aria-label="Close"
-                              className={`flex h-9 w-9 items-center justify-center rounded-full ${SCENE_BUTTON}`}
+                              className={`flex size-11 items-center justify-center rounded-full ${SCENE_BUTTON}`}
                             >
-                              <X className="w-4 h-4" />
+                              <X size={20} strokeWidth={2.75} />
                             </button>
                           )}
                         </div>
 
-                        {/* The frog stands in the pond with its hands on the
-                            card below, the way it holds the dock on Home; when
-                            a focus session starts the flies slide in from the
-                            sides, the frog lunges and misses, and truly catches
-                            on the phase's own marks. */}
-                        <div
-                          className="absolute inset-x-0 -bottom-1.5 z-20"
-                        >
-                          <SheetEnteredContext.Provider value={entered}>
-                          <FocusScene
-                            frogWidth={SCENE_FROG_WIDTH}
-                            arrive="rise"
-                            indices={frogIndices}
-                            running={isRunning}
-                            showFlies={
-                              timerActive && phase === 'focus' && !awaitingDone
-                            }
-                            caught={sceneCaught}
-                            fliesPotential={Math.max(
-                              fliesPotential,
-                              sceneCaught,
-                            )}
-                            catchImminent={catchImminent}
-                            counterRef={catchChipRef}
-                            onGainLand={() => setChipPulse((p) => p + 1)}
-                            suspended={
-                              confirmStop ||
-                              confirmPause ||
-                              confirmTaskSwitch ||
-                              subjectsOpen
-                            }
-                          />
-                          </SheetEnteredContext.Provider>
-                        </div>
-                        </div>
-
-                        <div
-                          className="relative z-10 rounded-t-[26px] bg-popover px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:mx-auto sm:mb-[max(2rem,7vh)] sm:w-full sm:max-w-[500px] sm:rounded-[28px] sm:pb-5 sm:shadow-[0_0_0_1px_hsl(var(--border)/0.8),0_3px_0_0_rgba(0,0,0,0.14),0_22px_44px_-18px_rgba(15,23,42,0.4)]"
-                        >
-                        <div className="mx-auto w-full max-w-[468px]">
-                        {/* Subject. While the timer runs it is a plain label;
-                            idle it IS the control that changes what you're
-                            focusing on, so the name isn't printed twice. */}
-                        {task && (
-                          <div className="mb-1 px-6 text-center">
-                            {timerActive || awaitingDone ? (
-                              <p className="truncate py-1 text-[17px] font-black leading-tight text-foreground">
-                                {taskDisplayName}
-                              </p>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  hapticTick();
-                                  if (onSubjectChange) {
-                                    setSubjectsOpen(true);
-                                    return;
-                                  }
-                                  onOpenChange(false);
-                                  window.setTimeout(
-                                    () =>
-                                      useFrogodoroUiStore
-                                        .getState()
-                                        .openFocusLauncher(),
-                                    180,
-                                  );
-                                }}
-                                className="mx-auto flex max-w-full items-center gap-1 rounded-xl px-2 py-1 transition-colors hover:bg-muted/60"
-                              >
-                                <span className="truncate text-[17px] font-black leading-tight text-foreground">
-                                  {subjectChipLabel}
-                                </span>
-                                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Time Display — split focus/break summary with
-                            auto-start breaks, otherwise the single phase
-                            time/countdown. */}
-                        {splitDone ? (
-                          <div className="mb-3 flex h-[188px] items-center">
-                            <div className="flex-1 text-center">
-                              <p className="text-[13px] font-black text-primary">Focus</p>
-                              <p className="text-[clamp(32px,11vw,44px)] font-black leading-none tracking-tighter text-foreground tabular-nums">{formatTime(focusSeconds)}</p>
-                            </div>
-                            <div className="flex-1 text-center">
-                              <p className="text-[13px] font-black text-sky-600 dark:text-sky-400">Break</p>
-                              <p className="text-[clamp(32px,11vw,44px)] font-black leading-none tracking-tighter text-foreground tabular-nums">{formatTime(breakSeconds)}</p>
-                            </div>
-                          </div>
-                        ) : (
-                        /* Setup and countdown share one fixed-height stage.
-                           Animating height between them was layout work on
-                           every frame — and it ran while the Rive frog was
-                           animating, which is what made Start/Pause stutter.
-                           Stacked absolutely and cross-faded, the whole
-                           transition is transform + opacity, so it stays on
-                           the compositor and the card never reflows. */
-                        <div className="relative mb-3 h-[188px]">
-                          <AnimatePresence initial={false} mode="popLayout">
-                            {!timerActive && !awaitingDone ? (
-                              <motion.div
-                                key="setup"
-                                initial={{ opacity: 0, scale: 0.97, y: 10 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.97, y: -10 }}
-                                transition={STAGE_TRANSITION}
-                                style={{ willChange: 'transform, opacity' }}
-                                className="absolute inset-0 flex flex-col items-center justify-center gap-2.5"
-                              >
-                                <DurationDial
-                                  minutes={settings.focusDuration}
-                                  onChange={changeFocusMinutes}
-                                  presets={FOCUS_PRESETS}
-                                  label="Focus length in minutes"
-                                  compact
-                                />
-
+                        <div className={styles.pond} inert={subjectsOpen || showSounds}>
+                          <div className={styles.stage}>
+                            <div className={styles.readout}>
+                              {!locked ? (
                                 <button
                                   type="button"
-                                  role="switch"
-                                  aria-checked={deepFocus && deepFocusFits}
-                                  aria-label="Deep focus: no pausing, plus one bonus fly"
-                                  disabled={!deepFocusFits}
+                                  className={`${styles.subject} ${SCENE_BUTTON}`}
+                                  aria-expanded={subjectsOpen}
                                   onClick={() => {
+                                    hapticTick();
+                                    if (onSubjectChange) {
+                                      setSubjectsOpen(true);
+                                      return;
+                                    }
+                                    onOpenChange(false);
+                                    window.setTimeout(
+                                      () => useFrogodoroUiStore.getState().openFocusLauncher(),
+                                      180,
+                                    );
+                                  }}
+                                >
+                                  <Icon name="clock" className="size-6 shrink-0" />
+                                  <span className="truncate">{subjectChipLabel}</span>
+                                  <ChevronDown size={17} strokeWidth={3} className="shrink-0" />
+                                </button>
+                              ) : (
+                                <div className={`${styles.subject} bg-card/95 shadow-sm`}>
+                                  {awaitingDone ? (
+                                    <Check size={17} strokeWidth={3.5} className="shrink-0 text-primary" />
+                                  ) : !isRunning ? (
+                                    <Pause size={15} className="shrink-0 fill-current" />
+                                  ) : (
+                                    <Icon name="clock" className="size-6 shrink-0" />
+                                  )}
+                                  <span className="truncate">
+                                    {isRunning && phase === 'focus' ? taskDisplayName || activeLabel : activeLabel}
+                                  </span>
+                                </div>
+                              )}
+
+                              {splitDone ? (
+                                <div className={styles.summary}>
+                                  <div>Focus<span>{formatTime(focusSeconds)}</span></div>
+                                  <div>Break<span>{formatTime(breakSeconds)}</span></div>
+                                </div>
+                              ) : locked ? (
+                                <CountdownText frozen={awaitingDone ? completedDuration : null} />
+                              ) : customOpen ? (
+                                <DurationWheel
+                                  minutes={settings.focusDuration}
+                                  onChange={changeFocusMinutes}
+                                  onDone={toggleCustom}
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  ref={clockRef}
+                                  className={styles.editTime}
+                                  aria-label={`${formatTime(setupSeconds)}. Change length`}
+                                  onClick={toggleCustom}
+                                >
+                                  <ClockFace key={setupSeconds} seconds={setupSeconds} />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* The same frog and flies stay mounted from the preview
+                                through the first catch. Only running sessions hunt. */}
+                            <SheetEnteredContext.Provider value={entered}>
+                              <FocusIsland
+                                indices={frogIndices}
+                                running={isRunning}
+                                showFlies={phase === 'focus' && !awaitingDone}
+                                preview={!locked}
+                                flapWhenIdle={!locked && !reduceMotion}
+                                caught={sceneCaught}
+                                fliesPotential={Math.max(fliesPotential, sceneCaught)}
+                                catchImminent={catchImminent}
+                                counterRef={catchChipRef}
+                                onGainLand={() => setChipPulse((p) => p + 1)}
+                                suspended={confirmStop || confirmPause || confirmTaskSwitch || subjectsOpen}
+                              />
+                            </SheetEnteredContext.Provider>
+                          </div>
+
+                          <div className={styles.controls}>
+                            {!locked && (
+                              <>
+                                <DurationDial
+                                  minutes={settings.focusDuration}
+                                  onChange={(minutes) => {
+                                    setCustomOpen(false);
+                                    changeFocusMinutes(minutes);
+                                  }}
+                                  presets={FOCUS_PRESETS}
+                                  customOpen={customOpen}
+                                  onCustom={toggleCustom}
+                                />
+                                <DeepFocusSwitch
+                                  enabled={deepFocus}
+                                  eligible={deepFocusFits}
+                                  bonusEarned={bonusEarned}
+                                  onToggle={() => {
                                     hapticTick();
                                     setDeepFocus(!deepFocus);
                                   }}
-                                  className={`flex min-h-9 items-center gap-2 rounded-full pl-3 pr-1.5 text-[12px] font-black transition-colors ${
-                                    !deepFocusFits
-                                      ? 'bg-muted/50 text-muted-foreground/70'
-                                      : deepFocus
-                                        ? 'bg-amber-400 text-amber-950'
-                                        : 'bg-muted/70 text-muted-foreground hover:bg-muted'
-                                  }`}
+                                />
+                              </>
+                            )}
+
+                            {timerActive && !awaitingDone && (
+                              <div className={styles.progress}>
+                                <NextFlyLine focusFlyDaily={focusFlyDaily} />
+                                <PhaseTrack animate={isRunning} focusFlyDaily={focusFlyDaily} />
+                              </div>
+                            )}
+
+                            {timerActive && !awaitingDone && (
+                              <div className="mb-2 flex items-center justify-evenly gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void runGuarded(handleManualSkip)}
+                                  disabled={actionBusy}
+                                  className={`${styles.secondary} ${phase === 'focus' ? 'text-[color:var(--pond-eyebrow)]' : 'text-sky-800 dark:text-sky-300'}`}
                                 >
-                                  <Zap
-                                    className={`h-3.5 w-3.5 shrink-0 ${
-                                      deepFocus && deepFocusFits ? 'fill-current' : ''
-                                    }`}
-                                  />
-                                  {deepFocusFits
-                                    ? `Deep focus · +${DEEP_FOCUS_BONUS_FLIES} fly`
-                                    : `Deep focus from ${DEEP_FOCUS_MIN_SECONDS / 60} min`}
-                                  {deepFocusFits ? (
-                                    <span
-                                      aria-hidden
-                                      className={`relative ml-0.5 h-5 w-8 shrink-0 rounded-full transition-colors ${
-                                        deepFocus ? 'bg-amber-950/25' : 'bg-foreground/15'
-                                      }`}
-                                    >
-                                      <span
-                                        className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${
-                                          deepFocus ? 'translate-x-3' : 'translate-x-0'
-                                        }`}
-                                      />
-                                    </span>
+                                  {phase === 'focus' ? (
+                                    <><Check size={17} strokeWidth={3} /> Finish now</>
                                   ) : (
-                                    <span aria-hidden className="w-1.5" />
+                                    <><SkipForward size={16} fill="currentColor" /> Skip break</>
                                   )}
                                 </button>
-                              </motion.div>
-                            ) : (
-                              <motion.div
-                                key="running"
-                                initial={{ opacity: 0, scale: 0.94 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.94 }}
-                                transition={STAGE_TRANSITION}
-                                style={{ willChange: 'transform, opacity' }}
-                                className="absolute inset-0 flex flex-col items-center justify-center gap-3"
-                              >
-                                <div className="min-w-0 text-center text-[clamp(44px,16vw,68px)] font-black leading-none tracking-tighter text-foreground tabular-nums min-[420px]:min-w-[210px]">
-                                  <CountdownText
-                                    frozen={awaitingDone ? completedDuration : null}
-                                  />
+                                <span className="h-4 w-px bg-[var(--pond-line)]" aria-hidden />
+                                <button
+                                  type="button"
+                                  onClick={handleStopTimer}
+                                  disabled={actionBusy}
+                                  className={`${styles.secondary} text-[color:var(--pond-ink-muted)]`}
+                                >
+                                  <Square size={13} fill="currentColor" /> End session
+                                </button>
+                              </div>
+                            )}
+
+                            {!locked && (
+                              startGain === 0 && focusFlyCapReached ? (
+                                <p className="mb-3 text-center text-xs font-bold text-[color:var(--pond-ink-muted)]">
+                                  Daily max caught — minutes still count
+                                </p>
+                              ) : hasStats ? (
+                                <div className="mb-2">
+                                  <SessionStatsRow dbSession={task?.frogodoroSession} />
                                 </div>
-                                {!awaitingDone && (
-                                  <>
-                                    <PhaseTrack
-                                      animate={isRunning}
-                                      focusFlyDaily={focusFlyDaily}
-                                    />
-                                    <NextFlyLine focusFlyDaily={focusFlyDaily} />
-                                  </>
-                                )}
-                              </motion.div>
+                              ) : null
                             )}
-                          </AnimatePresence>
-                        </div>
-                        )}
 
-                        {/* Controls — a finished focus hands off to the wrap-up;
-                            any other completion just needs Done, which silences
-                            the alarm and ends the session. */}
-                        <div className="flex min-h-[105px] flex-col items-center gap-2.5">
-                        {awaitingDone ? (
-                          <button
-                            onClick={() => void runGuarded(handleDone)}
-                            disabled={actionBusy || wrapUpHandoff}
-                            className={`${CTA_BASE} ${
-                              displayPhase === 'focus' ? CTA_FOCUS : CTA_BREAK
-                            }`}
-                          >
-                            <Check className="h-5 w-5" strokeWidth={3} />
-                            Done
-                          </button>
-                        ) : (
-                        <>
-                          <button
-                            onClick={() => void runGuarded(toggleTimer)}
-                            disabled={actionBusy}
-                            data-hint={timerActive ? undefined : 'focus-start'}
-                            className={`${CTA_BASE} ${
-                              isRunning
-                                ? CTA_QUIET
-                                : phase === 'focus'
-                                  ? CTA_FOCUS
-                                  : CTA_BREAK
-                            }`}
-                          >
-                            {isRunning ? (
-                              <Pause className="h-5 w-5 fill-current" />
+                            {awaitingDone ? (
+                              <button
+                                type="button"
+                                onClick={() => void runGuarded(handleDone)}
+                                disabled={actionBusy || wrapUpHandoff}
+                                className={`${CTA_BASE} ${displayPhase === 'focus' ? CTA_FOCUS : CTA_BREAK}`}
+                              >
+                                <Check className="size-5" strokeWidth={3} />
+                                Done
+                              </button>
                             ) : (
-                              <Play className="h-5 w-5 fill-current" />
-                            )}
-                            {isRunning ? 'Pause' : timerActive ? 'Resume' : 'Start'}
-                            {!timerActive && startGain > 0 && (
-                              <FlyPriceChip
-                                amount={`+${startGain}`}
-                                className="ml-1"
-                              />
-                            )}
-                          </button>
-
-                          {!timerActive &&
-                            (startGain === 0 && focusFlyCapReached ? (
-                              <p className="flex h-9 items-center text-center text-[12px] font-bold text-muted-foreground">
-                                Daily max caught — minutes still count
-                              </p>
-                            ) : hasStats ? (
-                              <SessionStatsRow dbSession={task?.frogodoroSession} />
-                            ) : null)}
-
-                          {timerActive && (
-                            <div className="flex items-center justify-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => void runGuarded(handleManualSkip)}
+                                onClick={() => void runGuarded(toggleTimer)}
                                 disabled={actionBusy}
-                                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-black transition-[transform,background-color] active:scale-95 ${
-                                  phase === 'focus'
-                                    ? 'bg-primary/[0.14] text-primary hover:bg-primary/20'
-                                    : 'bg-sky-500/15 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300'
-                                }`}
+                                data-hint={timerActive ? undefined : 'focus-start'}
+                                className={`${CTA_BASE} ${isRunning ? CTA_QUIET : phase === 'focus' ? CTA_FOCUS : CTA_BREAK}`}
                               >
-                                {phase === 'focus' ? (
-                                  <>
-                                    <Check className="h-4 w-4" strokeWidth={3} />
-                                    Finish now
-                                  </>
-                                ) : (
-                                  <>
-                                    <SkipForward className="h-4 w-4 fill-current" />
-                                    Skip break
-                                  </>
+                                {isRunning ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+                                {isRunning ? 'Pause' : timerActive ? 'Resume' : 'Start focus'}
+                                {!timerActive && startGain > 0 && (
+                                  <span className="ml-1 flex items-center">
+                                    <span aria-hidden className="flex"><FlyPriceChip amount={`+${startGain}`} /></span>
+                                    <span className="sr-only">{startGain} {startGain === 1 ? 'fly' : 'flies'} to catch</span>
+                                  </span>
                                 )}
                               </button>
-                              <button
-                                type="button"
-                                onClick={handleStopTimer}
-                                disabled={actionBusy}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-muted-foreground transition-colors hover:text-foreground active:scale-95"
-                              >
-                                <Square className="h-3.5 w-3.5 fill-current" />
-                                End session
-                              </button>
-                            </div>
-                          )}
-                        </>
-                        )}
-                        </div>
-
-                        {/* Enable-notifications hint — so timer-complete alerts can land */}
-                        {canEnableNotifs && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => void handleEnableNotifs()}
-                              className="mx-auto mt-3 flex items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1.5 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted active:scale-95"
-                            >
-                              <Bell className="h-3.5 w-3.5" />
-                              Enable notifications to get timer alerts
-                            </button>
-                            {notifHint && (
-                              <p className="mx-auto mt-2 max-w-[300px] text-center text-[11px] font-bold text-muted-foreground">
-                                {notifHint}
-                              </p>
                             )}
-                          </>
-                        )}
-                        </div>
+
+                            {canEnableNotifs && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleEnableNotifs()}
+                                  className="mx-auto mt-2 flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-bold text-[color:var(--pond-ink-muted)] hover:text-[color:var(--pond-ink)]"
+                                >
+                                  <Bell size={15} />
+                                  Enable timer alerts
+                                </button>
+                                {notifHint && (
+                                  <p role="status" className="mx-auto max-w-[300px] text-center text-xs font-bold text-[color:var(--pond-ink-muted)]">
+                                    {notifHint}
+                                  </p>
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
                       </PresenceContext.Provider>
@@ -1922,7 +1928,7 @@ export default function FrogodoroSheet({
                           {pledgeLive && (
                             <span className="mt-1 flex items-center justify-center gap-1 font-bold text-amber-600 dark:text-amber-400">
                               <Zap className="h-3.5 w-3.5 fill-current" />
-                              Deep focus +1 fly will be lost
+                              {bonusEarned ? 'Deep focus will end' : `You’ll lose the +${DEEP_FOCUS_BONUS_FLIES} deep focus fly`}
                             </span>
                           )}
                         </p>
@@ -1975,7 +1981,7 @@ export default function FrogodoroSheet({
                         </p>
                         <p className="mt-1 flex items-center justify-center gap-1 text-sm font-bold text-amber-600 dark:text-amber-400">
                           <Zap className="h-3.5 w-3.5 fill-current" />
-                          Pausing loses the +1 bonus fly
+                          {bonusEarned ? 'Pausing ends deep focus' : `Pausing loses the +${DEEP_FOCUS_BONUS_FLIES} bonus fly`}
                         </p>
                         <button
                           onClick={() => setConfirmPause(false)}

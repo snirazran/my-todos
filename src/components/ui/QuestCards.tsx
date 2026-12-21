@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { QuestDialog } from '@/components/quests/QuestDialog';
 import {
   ChevronRight,
   Check,
@@ -39,7 +39,6 @@ import { QuestRewardTileBadge } from '@/lib/questClaims';
 import { QuestTrack } from './QuestTrack';
 import { guideContextForBlock, guideIdForBlock } from '@/lib/hints/guides';
 import { useUIStore } from '@/lib/uiStore';
-import { useRegisterOpenSheet } from '@/lib/sheetStore';
 
 export type QuestRewardCatalogItem = Pick<
   ItemDef,
@@ -477,6 +476,36 @@ export function dailyRowState(
   return claimed || (complete && !hasRewards) ? 'done' : complete ? 'ready' : 'open';
 }
 
+const DAILY_BUTTON = 'h-11 min-w-20 shrink-0 rounded-[14px] px-3 text-sm font-black focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:translate-y-0.5 disabled:opacity-60';
+export const QUEST_CLAIM_STYLE = 'bg-amber-300 text-amber-950 shadow-[0_3px_0_#cf8419] enabled:hover:bg-amber-200 active:shadow-none';
+export const QUEST_CLAIM_MOTION = 'claim-wobble active:animate-none focus-visible:animate-none disabled:animate-none';
+const DAILY_CLAIM = `${DAILY_BUTTON} ${QUEST_CLAIM_STYLE}`;
+
+function BonusFly({ large = false }: { large?: boolean }) {
+  return (
+    <span aria-hidden className={cn(
+      "block shrink-0 bg-[url('/quest-bonus-fly.svg')] bg-contain bg-center bg-no-repeat",
+      large ? 'size-24' : '-mx-1.5 size-[60px]',
+    )} />
+  );
+}
+
+function dailyBonus(sweep: DailySweepInfo, premium: boolean) {
+  const multiplier = premium ? 2 : 1;
+  const guaranteed = sweep.cleanSweepFlies * multiplier;
+  // The server grants the completion amount automatically, then draws once.
+  const table = sweep.standardRoll
+    .filter(({ chance, reward }) => chance > 0 && reward)
+    .map(({ reward, ...entry }) => ({
+      ...entry,
+      reward: reward.type === 'FLIES'
+        ? { ...reward, amount: Math.round((reward.amount ?? 0) * multiplier) }
+        : reward,
+    }));
+  const flyOnly = table.every(({ reward }) => reward.type === 'FLIES');
+  return { guaranteed, table, flyOnly };
+}
+
 function DailyBonusStrip({
   done,
   total,
@@ -500,68 +529,53 @@ function DailyBonusStrip({
   const ready = sweep.claimable && !!onClaim;
   const resting = sweep.todayComplete && !ready;
 
+  const { flyOnly } = dailyBonus(sweep, isPremium);
+  const title = ready ? 'Bonus ready!' : resting ? 'Bonus collected' : flyOnly ? 'Bonus flies' : 'Daily bonus';
+  const readyDetail = sweep.pendingRolls > 1
+    ? `${sweep.pendingRolls} bonuses waiting`
+    : flyOnly ? 'Claim your extra flies' : 'Claim your reward';
+  const detail = ready ? readyDetail : resting ? 'New quests tomorrow' : 'Finish all daily quests';
+  const claimBonus = ready ? () => {
+    setOddsOpen(false);
+    onClaim?.();
+  } : undefined;
+
   return (
-    <div
-      className={cn(
-        'flex items-center gap-3 rounded-[18px] py-3 pl-4 pr-3 transition-colors duration-300',
-        ready
-          ? cn(QUEST_ROW_CARD, 'bg-[var(--season-tint,#fffbeb)] dark:bg-[var(--season-soft,rgba(245,158,11,0.1))]')
-          : 'border-2 border-dashed border-foreground/[0.12]',
-      )}
-    >
+    <div className={cn('flex items-center gap-2 px-3', ready ? 'bg-amber-50 dark:bg-amber-400/10' : 'bg-primary/5')}>
       <button
         type="button"
+        aria-haspopup="dialog"
         onClick={() => setOddsOpen(true)}
-        className="min-w-0 flex-1 text-left"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3.5 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary narrow:gap-2.5"
       >
-        <p
-          className={cn(
-            'text-[14.5px] font-bold leading-tight',
-            resting ? 'text-muted-foreground' : 'text-foreground',
+        <BonusFly />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-[15px] font-bold leading-tight">{title}</span>
+          <span className="text-xs font-semibold leading-snug text-foreground/65">{detail}</span>
+          {!ready && !resting && total > 0 && (
+            <span className="mt-1"><QuestTrack progress={done} target={total} /></span>
           )}
-        >
-          {ready ? 'Prize ready!' : resting ? 'Prize won' : 'Finish all daily quests to win a prize'}
-        </p>
-        <p className="mt-0.5 truncate text-[12.5px] font-semibold leading-tight text-muted-foreground">
-          {ready
-            ? sweep.pendingRolls > 1
-              ? `${sweep.pendingRolls} prizes waiting`
-              : 'You finished every quest'
-            : resting
-              ? 'New quests tomorrow'
-              : 'Tap to see what you can win'}
-        </p>
+        </span>
+        {!ready && <ChevronRight aria-hidden className="size-5 shrink-0 text-primary/70" strokeWidth={3} />}
       </button>
-
-      {ready ? (
+      {ready && (
         <button
           type="button"
-          onClick={onClaim}
+          onClick={claimBonus}
           disabled={claiming}
-          className="inline-flex h-10 shrink-0 items-center justify-center rounded-[13px] bg-amber-500 px-4 text-[14px] font-black text-white shadow-[0_3px_0_0_#b45309] transition-transform active:translate-y-[3px] active:shadow-none disabled:opacity-60"
+          className={cn(DAILY_CLAIM, !claiming && QUEST_CLAIM_MOTION)}
         >
-          {claiming ? 'Opening…' : 'Open'}
+          {claiming ? 'Claiming…' : 'Claim'}
         </button>
-      ) : !resting && total > 0 ? (
-        <span className="flex shrink-0 items-center gap-1 pr-1" aria-label={`${done} of ${total} quests done`}>
-          {Array.from({ length: total }, (_, i) => (
-            <span
-              key={i}
-              className={cn(
-                'h-2 w-5 rounded-full transition-colors duration-500',
-                i < done ? 'bg-primary' : 'bg-foreground/15',
-              )}
-            />
-          ))}
-        </span>
-      ) : null}
-
+      )}
       <SweepOddsPopup
         open={oddsOpen}
         sweep={sweep}
         rewardCatalog={rewardCatalog}
         isPremium={isPremium}
         onClose={() => setOddsOpen(false)}
+        onClaim={claimBonus}
+        claiming={claiming}
         paused={paused}
       />
     </div>
@@ -570,7 +584,8 @@ function DailyBonusStrip({
 
 function dailyRowLabel(block: QuestCardLogicBlock) {
   if (block.type === 'season_step') {
-    return block.seasonTier ? `Earn Day ${block.seasonTier} reward` : undefined;
+    const tasks = `${block.target} ${block.target === 1 ? 'task' : 'tasks'}`;
+    return block.seasonTier ? `Finish ${tasks} toward Tier ${block.seasonTier}` : `Finish ${tasks} for the season`;
   }
   if (block.type === 'prompt') return undefined;
   const base = formatQuestObjective(block);
@@ -613,6 +628,9 @@ export function DailyChecklistCard({
       return { quest, block, claimed, state: dailyRowState(block, claimed) };
     }),
   );
+  // Keep the configured order within each group, including quests with multiple goals.
+  const priority = { ready: 0, open: 1, done: 2, locked: 3 };
+  rows.sort((a, b) => priority[a.state] - priority[b.state]);
   const total = rows.length;
   const done = rows.filter((row) => row.state !== 'open').length;
   const openCount = total - done;
@@ -621,19 +639,19 @@ export function DailyChecklistCard({
     <div>
       <QuestSectionHeader
         title="Daily quests"
-        count={total > 0 && openCount === 0 ? 'All done' : openCount > 0 ? `${openCount} left` : undefined}
+        count={total > 0 ? openCount === 0 ? 'All done' : `${done}/${total} done` : undefined}
         right={
           timeLeft ? (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-[12px] font-black tabular-nums text-muted-foreground">
-              <RotateCw className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} />
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-xs font-semibold tabular-nums text-foreground/65">
+              <RotateCw aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} />
+              <span className="sr-only">Resets in </span>
               {timeLeft}
             </span>
           ) : null
         }
       />
 
-      <div className="flex flex-col gap-2">
-        <div className={cn(QUEST_CARD_CLASS, 'divide-y divide-border/60')}>
+      <div className={cn(QUEST_CARD_CLASS, 'divide-y divide-border/60')}>
         {rows.map((row) => (
           <QuestObjectiveRow
             key={`${row.quest.id}:${row.block.id}`}
@@ -682,12 +700,10 @@ export function DailyChecklistCard({
             }
           />
         ))}
-        </div>
-
         {sweep ? (
           <DailyBonusStrip
-            done={done}
-            total={total}
+            done={sweep.objectivesDone ?? done}
+            total={sweep.objectivesTotal ?? total}
             sweep={sweep}
             claiming={claimingSweep}
             onClaim={onClaimSweep}
@@ -858,13 +874,13 @@ export function QuestSectionHeader({
 }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-2 pb-1.5 pl-3.5 pr-1">
-      <span className="flex min-w-0 items-baseline gap-2">
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         {icon && <span className="self-center">{icon}</span>}
-        <span className="truncate text-[19px] font-black tracking-tight text-foreground">
+        <span role="heading" aria-level={2} className="truncate text-[20px] font-black tracking-tight text-foreground narrow:text-lg">
           {title}
         </span>
         {count && (
-          <span className="shrink-0 text-[14px] font-bold text-muted-foreground narrow:hidden">
+          <span className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground/65 narrow:text-xs">
             {count}
           </span>
         )}
@@ -1035,6 +1051,8 @@ function SweepOddsPopup({
   rewardCatalog,
   isPremium,
   onClose,
+  onClaim,
+  claiming,
   paused = false,
 }: {
   open: boolean;
@@ -1042,148 +1060,71 @@ function SweepOddsPopup({
   rewardCatalog: Record<string, QuestRewardCatalogItem>;
   isPremium: boolean;
   onClose: () => void;
+  onClaim?: () => void;
+  claiming: boolean;
   paused?: boolean;
 }) {
-  const reduceMotion = useReducedMotion();
-  const probeRef = useRef<HTMLSpanElement>(null);
-  const [seasonVars, setSeasonVars] = useState<React.CSSProperties>({});
-  useRegisterOpenSheet(open);
-  useEffect(() => {
-    if (!open || !probeRef.current) return;
-    const computed = getComputedStyle(probeRef.current);
-    const next: Record<string, string> = {};
-    SEASON_VAR_NAMES.forEach((name) => {
-      const value = computed.getPropertyValue(name).trim();
-      if (value) next[name] = value;
-    });
-    setSeasonVars(next as React.CSSProperties);
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
-
-  const table = sweep.standardRoll;
-  const total = table.reduce((sum, entry) => sum + Math.max(0, entry.chance), 0) || 1;
-  const top = table.reduce((max, entry) => Math.max(max, entry.chance), 0) || 1;
-
-  if (typeof document === 'undefined') return null;
-
+  if (!open) return null;
+  const { guaranteed, table, flyOnly } = dailyBonus(sweep, isPremium);
+  const total = table.reduce((sum, entry) => sum + entry.chance, 0);
+  const amount = `${guaranteed} ${guaranteed === 1 ? 'fly' : 'flies'}`;
+  const compact = flyOnly && table.length <= 3;
   return (
-    <>
-      <span ref={probeRef} hidden />
-      {createPortal(
-        <AnimatePresence>
-          {open && (
-            <motion.div
-              key="sweep-odds"
-              style={seasonVars}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="sweep-odds-title"
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 38 }}
-              className="fixed inset-0 z-[1320] flex select-none flex-col overflow-hidden bg-background"
-            >
-              <div className="relative shrink-0 bg-[var(--season-band,#1f4a2a)]">
-                <div className="mx-auto w-full max-w-[36rem] px-4 pb-10 pt-[calc(1rem+env(safe-area-inset-top))] md:px-6 md:pb-12 md:pt-10">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close daily prizes"
-                    className="absolute right-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 grid h-11 w-11 touch-manipulation place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 transition-transform active:scale-95 md:right-6 md:top-6"
-                  >
-                    <X className="h-5 w-5" strokeWidth={2.75} />
-                  </button>
-                  <span className="inline-flex h-7 items-center rounded-full bg-white/15 px-2.5 text-[11.5px] font-black uppercase tracking-[0.08em] text-white/85">
-                    Daily quests
+    <QuestDialog open={open} onClose={onClose} title="Daily bonus">
+      <div className="flex flex-col items-center bg-[#eff8e9] px-6 pb-5 pt-4 text-center dark:bg-primary/10">
+        <BonusFly large />
+        <h2 className="mt-2 text-[22px] font-black leading-tight">Daily bonus</h2>
+        <p className="mt-1.5 max-w-[34ch] text-balance text-sm font-semibold leading-snug text-foreground/80">
+          {sweep.todayComplete && !onClaim
+            ? 'You collected today’s bonus. Come back tomorrow!'
+            : guaranteed > 0
+              ? sweep.cleanSweepPaidToday
+                ? `You’ve already earned ${amount} for finishing today’s quests.`
+                : `Finish all daily quests to earn ${amount} automatically.`
+              : 'Finish all daily quests to unlock your bonus.'}
+        </p>
+      </div>
+      {table.length > 0 && (
+        <div className="p-5 text-center">
+          <h3 className="mb-3 text-[15px] font-black">
+            {flyOnly ? 'Extra flies' : 'Bonus rewards'}
+          </h3>
+          <ul className={compact ? 'flex justify-center gap-2' : 'divide-y divide-border/60'}>
+            {table.map(({ id, reward, chance }, index) => {
+              const pct = (100 * chance) / total;
+              return (
+                <li key={id || index} className={compact
+                  ? 'flex min-w-0 max-w-32 flex-1 flex-col items-center gap-1 rounded-2xl bg-muted px-1 py-3'
+                  : 'flex items-center gap-3 py-2.5 text-left'}>
+                  {!compact && (
+                    <SweepRewardTile reward={reward} rewardCatalog={rewardCatalog} isPremium={isPremium}
+                      paused={paused} still hideBadge flySize={30} className="size-12 shrink-0 rounded-xl" />
+                  )}
+                  <span className="min-w-0 flex-1 break-words text-sm font-black leading-snug">
+                    {reward.type === 'FLIES' && '+'}{sweepRewardLabel(reward, rewardCatalog, isPremium)}
                   </span>
-                  <h2
-                    id="sweep-odds-title"
-                    className="mt-2 pr-12 text-[28px] font-black leading-tight tracking-tight text-white"
-                  >
-                    Daily prize
-                  </h2>
-                  <p className="mt-1 text-[14px] font-semibold leading-snug text-white/75">
-                    Finish all daily quests to win one of these.
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative z-10 -mt-6 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]">
-                <div className="no-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain">
-                  <div className="mx-auto w-full max-w-[36rem] px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5 md:px-6">
-                    <div className="flex flex-col gap-2">
-                      {table.map((entry, index) => {
-                        const chance = (100 * Math.max(0, entry.chance)) / total;
-                        return (
-                          <div
-                            key={entry.id || index}
-                            className={cn(QUEST_ROW_CARD, 'flex items-center gap-3 py-3 pl-3 pr-4')}
-                          >
-                            <SweepRewardTile
-                              reward={entry.reward}
-                              rewardCatalog={rewardCatalog}
-                              isPremium={isPremium}
-                              paused={paused}
-                              flySize={36}
-                              flyOversample={1.25}
-                              className="h-14 w-14 shrink-0 rounded-[14px]"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[15px] font-bold leading-tight text-foreground">
-                                {sweepRewardLabel(entry.reward, rewardCatalog, isPremium)}
-                              </p>
-                              <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[0.07]">
-                                <div
-                                  className="h-full rounded-full bg-[var(--season-accent,#58a54f)]"
-                                  style={{ width: `${Math.max(4, (100 * entry.chance) / top)}%` }}
-                                />
-                              </div>
-                            </div>
-                            <span className="w-12 shrink-0 text-right text-[15px] font-black tabular-nums text-foreground">
-                              {formatChance(chance)}%
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        document.body,
+                  <span className="shrink-0 text-[13px] font-bold tabular-nums text-primary">
+                    {pct < 0.1 ? '<0.1' : Number(pct.toFixed(1))}% chance
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
+            {guaranteed > 0 ? `You get one of these on top of your ${amount}.` : 'You get one of these rewards.'}
+          </p>
+        </div>
       )}
-    </>
+      {onClaim && (
+        <div className="px-5 pb-5">
+          <button type="button" disabled={claiming} onClick={onClaim}
+            className={cn(DAILY_CLAIM, 'min-h-12 w-full text-[15px]')}>
+            {claiming ? 'Claiming…' : 'Claim bonus'}
+          </button>
+        </div>
+      )}
+    </QuestDialog>
   );
-}
-
-const SEASON_VAR_NAMES = [
-  '--season-band',
-  '--season-band-lip',
-  '--season-accent',
-  '--season-accent-lip',
-  '--season-on-accent',
-  '--season-soft',
-  '--season-tint',
-];
-
-function formatChance(value: number) {
-  if (value >= 10) return String(Math.round(value));
-  return String(Math.round(value * 10) / 10);
 }
 
 export type MoveToWebInfo = {
@@ -1263,7 +1204,7 @@ export function MoveToWebCard({
               type="button"
               onClick={onClaim}
               disabled={claiming}
-              className="inline-flex h-11 items-center justify-center rounded-[14px] bg-amber-500 px-4 text-[14px] font-black text-white shadow-[0_3px_0_0_#b45309] transition-[transform,box-shadow] hover:translate-y-[-1px] hover:shadow-[0_4px_0_0_#b45309] active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60"
+              className={DAILY_CLAIM}
             >
               {claiming ? 'Claiming...' : 'Claim'}
             </button>
@@ -1373,120 +1314,79 @@ export function QuestObjectiveRow({
       ? block.promptOptions.map((option) => option.emoji as string)
       : null;
 
+  const rewardNames = rewards.map((reward) => rewardLabel(reward, rewardCatalog, isPremium)).join(', ');
+  const title = label ?? formatQuestObjective(block);
   return (
     <div
       data-dock-row
       className={cn(
-        'flex items-center gap-3 transition-[opacity,background-color] duration-300',
-        card
-          ? cn(
-              !grouped && QUEST_ROW_CARD,
-              'pl-3 pr-3',
-              done ? 'py-2' : 'py-3',
-              claimable && 'bg-[var(--season-tint,#fffbeb)] dark:bg-[var(--season-soft,rgba(245,158,11,0.1))]',
-            )
-          : cn('py-3 pl-3.5 pr-3', divider && 'border-t border-border/50'),
+        'flex items-center gap-3 px-3 py-3.5 narrow:gap-2.5',
+        card && !grouped && QUEST_ROW_CARD,
+        !card && divider && 'border-t border-border/60',
+        claimable && 'bg-amber-50/80 dark:bg-amber-400/10',
         dimmed && 'opacity-55',
         className,
       )}
     >
-      <button
-        type="button"
-        onClick={() => rewards.length > 0 && onOpenRewards?.(rewards)}
-        aria-label="See rewards"
-        className={cn(
-          'min-h-11 min-w-11 shrink-0 rounded-xl transition-opacity',
-          done && card && 'opacity-45 grayscale-[0.4]',
-        )}
-      >
-        <QuestRewardTileBadge
-          rewards={rewards}
-          catalog={rewardCatalog as never}
-          isPremium={isSeason ? false : isPremium}
-          small={!card}
-        />
-      </button>
+      {hasRewards && (
+        <button
+          type="button"
+          disabled={!onOpenRewards}
+          onClick={() => onOpenRewards?.(rewards)}
+          aria-label={`See rewards for ${title}, ${rewardNames}`}
+          className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <QuestRewardTileBadge rewards={rewards} catalog={rewardCatalog} isPremium={isSeason ? false : isPremium} />
+        </button>
+      )}
       <Body
         {...(rowAction ? { type: 'button' as const, onClick: rowAction } : {})}
-        className={cn(
-          'flex min-w-0 flex-1 flex-col text-left',
-          card ? 'gap-2' : 'gap-1.5',
-          rowAction && 'touch-manipulation focus-visible:outline-none',
-        )}
+        className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <span
-          className={cn(
-            'flex min-w-0 items-center gap-1.5 font-bold leading-tight',
-            card ? 'text-[15px]' : 'text-[14px]',
-            done
-              ? 'text-muted-foreground line-through decoration-muted-foreground/40'
-              : 'text-foreground',
-          )}
-        >
-          {done && !card && (
-            <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#4f9149] text-white">
-              <Check className="h-2.5 w-2.5" strokeWidth={4} />
-            </span>
-          )}
-          <span className={cn('flex min-w-0 flex-col', card ? '' : 'truncate')}>
-            <span className={card ? 'line-clamp-2' : 'min-w-0 truncate'}>
-              {label ?? formatQuestObjective(block)}
-            </span>
-          </span>
+        <span className={cn('break-words text-[15px] font-bold leading-tight', done && 'text-sm font-semibold text-foreground/65')}>
+          {title}
         </span>
-        {optionEmojis ? (
-          <span aria-hidden="true" className="flex items-center gap-1.5 text-[17px] leading-none">
+        {done || claimable ? (
+          <span className="flex items-center gap-1 text-xs font-extrabold text-primary">
+            <Check aria-hidden size={15} strokeWidth={3.5} />
+            {done ? 'Completed' : 'Reward ready'}
+          </span>
+        ) : optionEmojis ? (
+          <span aria-hidden className="flex flex-wrap gap-1 text-base leading-none">
             {optionEmojis.map((emoji, index) => (
-              <span
-                key={index}
-                className="grid h-7 w-7 place-items-center rounded-full bg-foreground/[0.05]"
-              >
-                {emoji}
-              </span>
+              <span key={index} className="grid size-6 place-items-center rounded-full bg-muted">{emoji}</span>
             ))}
           </span>
-        ) : null}
-        {!done && !isPrompt && (
-          <QuestTrack
-            progress={block.progress}
-            target={block.target}
-            size={card ? 'lg' : 'md'}
-            action={
-              claimable && onClaim
-                ? {
-                    label: claiming ? 'Claiming…' : 'Claim',
-                    disabled: claiming,
-                    onPress: onClaim,
-                  }
-                : null
-            }
-          />
+        ) : !isPrompt && (
+          <QuestTrack progress={block.progress} target={block.target} size={card ? 'lg' : 'md'} />
         )}
       </Body>
-      {isPrompt && !dimmed ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          {!done ? (
-            <button
-              type="button"
-              onClick={onAnswer}
-              disabled={!onAnswer}
-              className="h-11 shrink-0 rounded-[14px] bg-[var(--season-accent,#58a83f)] px-4 text-[14px] font-black text-[var(--season-on-accent,#fff)] shadow-[0_3px_0_0_var(--season-accent-lip,#2f6b1f)] transition-transform active:translate-y-[3px] active:shadow-none"
-            >
-              Answer
-            </button>
-          ) : communityPrompt && onAnswer ? (
-            <button
-              type="button"
-              onClick={onAnswer}
-              className="h-9 shrink-0 rounded-[12px] bg-muted px-3 text-[13px] font-black text-foreground/70 transition-colors hover:text-foreground"
-            >
-              Results
-            </button>
-          ) : null}
-        </div>
+      {claimable && onClaim ? (
+        <button
+          type="button"
+          onClick={onClaim}
+          aria-label={`Claim reward for ${title}`}
+          disabled={claiming}
+          className={cn(DAILY_CLAIM, !claiming && QUEST_CLAIM_MOTION)}
+        >
+          {claiming ? 'Claiming…' : 'Claim'}
+        </button>
+      ) : isPrompt && !dimmed && onAnswer && (!done || communityPrompt) ? (
+        <button
+          type="button"
+          onClick={onAnswer}
+          className={cn(DAILY_BUTTON, done ? 'bg-muted text-foreground'
+            : 'border-2 border-[#afd59c] bg-[#e2f5d6] text-[#285c32] shadow-[0_3px_0_#94bd80] hover:bg-[#d6efc6] active:shadow-none')}
+        >
+          {done ? 'Results' : 'Answer'}
+        </button>
       ) : goAction ? (
-        <QuestGoButton onPress={goAction} />
-      ) : null}
+        <QuestGoButton onPress={goAction} label={isSeason ? 'View rewards' : 'Show me how'} />
+      ) : done && (
+        <span className="mx-[18px] grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+          <Check size={25} strokeWidth={3.5} />
+        </span>
+      )}
     </div>
   );
 }
@@ -1921,8 +1821,10 @@ export function rewardLabel(
   rewardCatalog: Record<string, QuestRewardCatalogItem>,
   isPremium = false,
 ) {
-  if (reward.type === 'FLIES')
-    return `${getRewardQuantityLabel(reward, isPremium)} flies`;
+  if (reward.type === 'FLIES') {
+    const amount = getRewardQuantityLabel(reward, isPremium);
+    return `${amount} ${amount === '1' ? 'fly' : 'flies'}`;
+  }
   if (reward.type === 'SHIELD') {
     const amount = Math.max(1, reward.amount ?? 1);
     return amount > 1 ? `${amount} Lily Pads` : 'Lily Pad';

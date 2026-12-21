@@ -23,7 +23,7 @@ export default function LeapPage() {
         <div className="mx-auto max-w-[28rem] px-6 pt-[calc(6rem+env(safe-area-inset-top))] text-center">
           <h1 className="text-[22px] font-black tracking-tight text-foreground">Sign in to join a league</h1>
           <p className="mt-2 text-[14px] font-semibold text-muted-foreground">
-            Your habits earn you a place in the weekly Leap.
+            Finish tasks to earn gifts and climb the Lily leagues.
           </p>
           <Link
             href="/login"

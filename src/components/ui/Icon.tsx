@@ -5,9 +5,10 @@ import type { FC, SVGProps } from 'react';
 // Original multicolor artwork is preserved.
 import AppleCalendar from '../../../public/icons/AppleCalendar.svg';
 import AutoFill from '../../../public/icons/AutoFill.svg';
+import BuddyUp from '../../../public/icons/BuddyUp.svg';
 import Clock from '../../../public/icons/clock.svg';
 import ClosetAlbum from '../../../public/icons/ClosetAlbum.svg';
-import ClosetRoom from '../../../public/icons/ClosetRoom.svg';
+import Furniture from '../../../public/icons/Furniture.svg';
 import ClosetAll from '../../../public/icons/ClosetAll.svg';
 import ClosetBackgrounds from '../../../public/icons/ClosetBackgrounds.svg';
 import ClosetGifts from '../../../public/icons/ClosetGifts.svg';
@@ -42,9 +43,10 @@ import X2 from '../../../public/icons/x2.svg';
 const ICONS = {
   appleCalendar: AppleCalendar,
   autoFill: AutoFill,
+  buddyUp: BuddyUp,
   clock: Clock,
   closetAlbum: ClosetAlbum,
-  closetRoom: ClosetRoom,
+  closetRoom: Furniture,
   closetAll: ClosetAll,
   closetBackgrounds: ClosetBackgrounds,
   closetGifts: ClosetGifts,

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { OnboardingStepProps } from './types';
 import {
   OnboardingHeading,
+  OnboardingSpeechBubble,
   ONBOARDING_FLOW_TOP_CLASS,
   ONBOARDING_FOOTER_SPACER_CLASS,
   ONBOARDING_SPLIT_STEP_CLASS,
@@ -27,6 +28,18 @@ function reportPermission(status: PermissionStatus, outcome: PermissionOutcome) 
 function permissionStatus(state: string): PermissionStatus {
   if (state === 'granted' || state === 'denied' || state === 'unsupported') return state;
   return 'dismissed';
+}
+
+export async function canOfferNotifications() {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const status = await FirebaseMessaging.checkPermissions();
+      return status.receive === 'prompt' || status.receive === 'prompt-with-rationale';
+    }
+    return (await isWebPushSupported()) && webPushPermission() === 'default';
+  } catch {
+    return false;
+  }
 }
 
 async function enableNotifications(report: ReportPermission) {
@@ -47,7 +60,7 @@ async function enableNotifications(report: ReportPermission) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ fcmToken: token, timezone }),
+        body: JSON.stringify({ fcmToken: token, timezone, platform: Capacitor.getPlatform(), companion: true }),
       });
     }
     return;
@@ -59,7 +72,7 @@ async function enableNotifications(report: ReportPermission) {
   }
   const before = webPushPermission();
   try {
-    await enableWebPush();
+    await enableWebPush(true);
   } finally {
     report(permissionStatus(webPushPermission()), before === 'default' ? 'prompted' : 'already_set');
   }
@@ -94,6 +107,7 @@ export default function NotificationStep({ selections, onNext, saving, direction
 
   return (
     <div className={cn('flex-1 flex flex-col relative', ONBOARDING_SPLIT_STEP_CLASS)}>
+      <OnboardingSpeechBubble message="Would a little nudge help?" />
       <motion.div
         key="notifications"
         custom={direction}
@@ -102,7 +116,7 @@ export default function NotificationStep({ selections, onNext, saving, direction
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
         className={cn('relative z-20 flex flex-col items-center', ONBOARDING_FLOW_TOP_CLASS)}
       >
-        <OnboardingHeading title={`Get reminders from ${frogName}`} />
+        <OnboardingHeading title={`A note from ${frogName}`} />
         <motion.div
           initial={{ opacity: 0, y: -18, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -112,12 +126,15 @@ export default function NotificationStep({ selections, onNext, saving, direction
           <img src="/frogress-icon.png" alt="" className="h-11 w-11 shrink-0 rounded-[12px] shadow-sm" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-3">
-              <p className="truncate text-[15px] font-black text-foreground">From {frogName}</p>
+              <p className="truncate text-[15px] font-black text-foreground">{frogName}</p>
               <span className="text-xs font-semibold text-muted-foreground">now</span>
             </div>
-            <p className="truncate text-[15px] text-foreground/90">Remember to drink water! 💧</p>
+            <p className="text-[15px] text-foreground/90">Let’s pick one small thing for today. I’m rooting for you!</p>
           </div>
         </motion.div>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Get the reminders you set and up to one daily note about streaks, trips or goals. Change this anytime in Settings.
+        </p>
       </motion.div>
 
       <div className={ONBOARDING_FOOTER_SPACER_CLASS} />

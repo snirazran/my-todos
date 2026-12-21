@@ -376,7 +376,7 @@ export function useTaskData({
         { ...todayData, tasks: sortedTasks, hungerStatus: optimisticHunger },
         { revalidate: false },
       );
-      if (nextCompleted) countAdventureTask(taskId);
+      const releaseEnergy = nextCompleted ? countAdventureTask(taskId, dateStr) : undefined;
 
       try {
         const res = await fetch('/api/tasks', {
@@ -395,7 +395,8 @@ export function useTaskData({
         if (json.ok) {
           if (nextCompleted && !task.isStarter) recordTaskCompleted();
           void syncQuestProgress();
-          applyAdventureResponse(json.adventure as AdventureResponse | undefined);
+          if (json.adventure) applyAdventureResponse(json.adventure as AdventureResponse);
+          else if (nextCompleted) refreshAdventure();
           // Update Fly/Hunger status if returned
           // We use a functional update to ensure we're modifying the LATEST state (which might include the optimistic change)
           if (json.flyStatus || json.hungerStatus) {
@@ -588,6 +589,8 @@ export function useTaskData({
         console.error('Toggle failed', e);
         mutateToday(prevToday, { revalidate: false });
         if (nextCompleted) refreshAdventure();
+      } finally {
+        releaseEnergy?.();
       }
     },
     [dateStr, todayData, backlogData, includeBacklog, mutateToday, tz, sortTasks],
@@ -975,6 +978,7 @@ export function useTaskData({
   const reorderTasks = useCallback(
     async (newTasks: Task[]) => {
       const sectionsToExpand: string[] = [];
+      const previousTasks = new Map(todayData?.tasks.map((t) => [t.id, t]));
 
       // Optimistic
       if (todayData) {
@@ -989,7 +993,6 @@ export function useTaskData({
         const otherTasks = todayData.tasks.filter(
           (t) => !reorderedIds.has(t.id),
         );
-        const previousTasks = new Map(todayData.tasks.map((t) => [t.id, t]));
         const movedIntoSectionIds = new Set<string>();
 
         for (const task of newTasks) {
@@ -1022,29 +1025,37 @@ export function useTaskData({
         );
       }
 
-      const dow = new Date().getDay();
-      await Promise.all([
-        fetch('/api/tasks?view=board', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            day: dow,
-            tasks: newTasks.map((t) => ({
-              id: t.id,
-              sectionId: t.sectionId ?? null,
-            })),
-          }),
-        }),
-        ...sectionsToExpand.map((sectionId) =>
-          fetch('/api/sections', {
+      try {
+        const results = await Promise.all([
+          fetch('/api/tasks?view=board', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sectionId, collapsed: false }),
+            body: JSON.stringify({
+              dateKey: dateStr,
+              timezone: tz,
+              reorderOnly: true,
+              tasks: newTasks.map((t) => {
+                const sectionId = t.sectionId ?? null;
+                const changed = (previousTasks.get(t.id)?.sectionId ?? null) !== sectionId;
+                return changed ? { id: t.id, sectionId } : { id: t.id };
+              }),
+            }),
           }),
-        ),
-      ]);
+          ...sectionsToExpand.map((sectionId) =>
+            fetch('/api/sections', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sectionId, collapsed: false }),
+            }),
+          ),
+        ]);
+        if (results.some((response) => !response.ok)) throw new Error('Order not saved');
+      } catch {
+        showNotification('Couldn’t save the new order. Try again.');
+        await mutateToday(todayData, { revalidate: true });
+      }
     },
-    [todayData, mutateToday],
+    [todayData, mutateToday, dateStr, tz, showNotification],
   );
 
   const mutateSections = useCallback(

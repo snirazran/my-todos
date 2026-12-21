@@ -31,6 +31,8 @@ export default function MonthCalendar({
   open,
   selectedDate,
   minDate,
+  fixed = false,
+  disabledDate,
   taskCounts,
   visibleDates,
   heading,
@@ -44,6 +46,8 @@ export default function MonthCalendar({
   open: boolean;
   selectedDate: string;
   minDate?: string | null;
+  fixed?: boolean;
+  disabledDate?: string;
   taskCounts?: Map<string, number>;
   visibleDates?: string[];
   heading?: string;
@@ -169,7 +173,7 @@ export default function MonthCalendar({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
             onClick={onClose}
-            className="fixed inset-0 z-[95] bg-slate-950/30 pointer-events-auto"
+            className={`fixed inset-0 pointer-events-auto ${fixed ? 'z-[1500] bg-black/60' : 'z-[95] bg-slate-950/30'}`}
           />
           <motion.div
             key="cal"
@@ -187,8 +191,10 @@ export default function MonthCalendar({
               opacity: 0,
               transition: { duration: 0.14, ease: 'easeIn' },
             }}
-            className={`absolute left-0 right-0 top-0 z-[96] px-3 pointer-events-none ${
-              belowHeader
+            className={`px-3 pointer-events-none ${fixed
+              ? 'fixed inset-0 z-[1501] flex items-center pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+              : 'absolute left-0 right-0 top-0 z-[96]'} ${
+              fixed ? '' : belowHeader
                 ? 'pt-[calc(3.6rem+env(safe-area-inset-top))] md:pt-[136px]'
                 : 'pt-14'
             }`}
@@ -197,8 +203,8 @@ export default function MonthCalendar({
               data-hint="month-calendar"
               role="dialog"
               aria-label="Pick a date"
-              className={`mx-auto w-[min(96vw,520px)] ${
-                belowHeader
+              className={`mx-auto ${fixed ? 'w-full max-w-[460px]' : 'w-[min(96vw,520px)]'} ${
+                fixed ? 'max-h-[calc(100%-1.5rem)]' : belowHeader
                   ? 'max-h-[calc(100dvh-9.5rem-env(safe-area-inset-top))] md:max-h-[calc(100dvh-176px)]'
                   : 'max-h-[calc(100dvh-9rem)]'
               } overflow-y-auto overscroll-contain rounded-[24px] border border-border/60 bg-card p-3.5 text-foreground shadow-[0_18px_44px_-14px_rgba(15,23,42,0.4)] pointer-events-auto md:p-4`}
@@ -314,7 +320,7 @@ export default function MonthCalendar({
                     {cells.map((c, idx) => {
                       const isToday = c.key === today;
                       const isSelected = c.key === selectedDate;
-                      const disabled = !!minDate && cmpYmd(c.key, minDate) < 0;
+                      const disabled = c.key === disabledDate || (!!minDate && cmpYmd(c.key, minDate) < 0);
                       const isPast = cmpYmd(c.key, today) < 0;
                       const dots = densityDots(taskCounts?.get(c.key) ?? 0);
                       const inBand = visibleSet.has(c.key);
@@ -386,7 +392,7 @@ export default function MonthCalendar({
                 </AnimatePresence>
               </div>
 
-              {selectedDate !== today && (
+              {todayLabel && selectedDate !== today && (
                 <button
                   onClick={() => {
                     onSelect(today);

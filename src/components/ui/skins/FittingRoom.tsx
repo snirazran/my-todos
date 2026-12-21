@@ -163,9 +163,8 @@ export function FittingRack({
               onClick={() => same ? onTryCurrent() : room.onPick(pick)}
               className={cn(
                 'relative flex min-w-0 flex-col items-center rounded-[14px] px-0.5 pb-2 pt-1 font-black transition-transform active:scale-95',
-                selected
-                  ? 'bg-[#e7f6df] ring-2 ring-inset ring-[#397736] dark:bg-green-900/50 dark:ring-green-400'
-                  : CLOSET_TONE[piece.rarity],
+                CLOSET_TONE[piece.rarity],
+                selected && 'ring-2 ring-inset ring-[#397736] dark:ring-green-400',
               )}
             >
               <span aria-hidden className="relative h-[clamp(40px,13vw,55px)] w-full">

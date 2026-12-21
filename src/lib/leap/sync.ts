@@ -10,7 +10,7 @@ import { settleLeapWeeks } from './settle';
 import { ensureLeapState, type LeapState } from './state';
 import {
   LEAP_TASK_FIELDS,
-  leapHabitFilter,
+  leapTaskFilter,
   readLeapWeek,
   weekKeyFor,
   type LeapLedger,
@@ -27,7 +27,6 @@ export type LeapContext = {
   todayKey: string;
   currentWeek: string;
   state: LeapState;
-  tasks: TaskDoc[];
   weekDoc: LeapWeekDoc;
   ledger: LeapLedger;
 };
@@ -51,7 +50,13 @@ export async function loadLeapContext(args: {
   const currentWeek = weekKeyFor(todayKey, weekStartsOn);
 
   let state = await ensureLeapState({ userId, user, currentWeek, config });
-  const tasks = await TaskModel.find(leapHabitFilter(userId), LEAP_TASK_FIELDS)
+  const first = state.settledThrough
+    ? shiftYMD(weekKeyFor(state.settledThrough, weekStartsOn), 7)
+    : currentWeek;
+  const tasks = await TaskModel.find(
+    leapTaskFilter(userId, first < currentWeek ? first : currentWeek, shiftYMD(currentWeek, 6)),
+    LEAP_TASK_FIELDS,
+  )
     .lean<TaskDoc[]>()
     .exec();
 
@@ -116,7 +121,6 @@ export async function loadLeapContext(args: {
     todayKey,
     currentWeek,
     state,
-    tasks,
     weekDoc,
     ledger,
   };

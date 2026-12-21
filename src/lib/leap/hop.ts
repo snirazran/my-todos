@@ -8,13 +8,8 @@ import { grantLeapRewards } from './rewards';
 import { recordMark } from './marks';
 import { clampLeague } from './state';
 import type { LeapContext } from './sync';
-import {
-  hopKeyDate,
-  lineGoal,
-  markTargets,
-  marksMet,
-  targetBasis,
-} from './week';
+import { hopKeyDate } from './week';
+import { markTargets, marksMet, promotionProgress } from './targets';
 import type {
   LeapGrantSummary,
   LeapHopResult,
@@ -22,12 +17,10 @@ import type {
 } from './types';
 
 export function weekTargets(
-  ctx: Pick<LeapContext, 'config' | 'ledger' | 'weekDoc' | 'state'>,
+  ctx: Pick<LeapContext, 'config' | 'weekDoc' | 'state'>,
 ) {
   return markTargets(
     ctx.config,
-    targetBasis(ctx.ledger.scheduled, ctx.weekDoc.scheduledCap),
-    ctx.ledger.scheduledDays,
     clampLeague(ctx.config, ctx.weekDoc.league ?? ctx.state.league),
   );
 }
@@ -39,17 +32,10 @@ export function meterFor(
   const targets = weekTargets(ctx);
   const leap = targets.find((mark) => mark.id === 'leap');
   const hold = targets.find((mark) => mark.id === 'hold');
-  const { hops, activeDays } = ctx.ledger;
-  const goal = (mark: typeof leap, id: LeapMarkId) =>
-    !mark || !mark.available
-      ? 0
-      : reached.includes(id)
-        ? mark.target
-        : lineGoal(mark, hops, activeDays);
   return {
-    hops,
-    target: goal(leap, 'leap'),
-    holdTarget: goal(hold, 'hold'),
+    hops: ctx.ledger.hops,
+    target: leap?.target ?? 0,
+    holdTarget: hold?.available ? hold.target : 0,
     reached,
   };
 }
@@ -68,16 +54,22 @@ export async function creditHops(
   let hopCount = 0;
   let firstGift: LeapGrantSummary | null = null;
 
-  for (const key of fresh) {
-    const claimed = await LeapWeekModel.updateOne(
-      { _id: weekDoc._id, hopKeys: { $ne: key } },
-      { $addToSet: { hopKeys: key } },
-    );
-    if (claimed.modifiedCount === 0) continue;
-    known.add(key);
-    hopCount += 1;
+  if (fresh.length) {
+    // The first visit can pick up a whole week of one-offs. Bank them in one
+    // write and count only keys absent immediately before this atomic update.
+    const before = await LeapWeekModel.findOneAndUpdate(
+      { _id: weekDoc._id },
+      { $addToSet: { hopKeys: { $each: fresh } } },
+      { new: false, projection: { hopKeys: 1 } },
+    ).lean<{ hopKeys: string[] }>();
+    if (!before) return null;
+    for (const key of before.hopKeys ?? []) known.add(key);
+    for (const key of fresh) {
+      if (!known.has(key)) hopCount++;
+      known.add(key);
+    }
 
-    if (!ctx.state.firstGiftDone && config.firstHopRewards.length) {
+    if (hopCount > 0 && !ctx.state.firstGiftDone && config.firstHopRewards.length) {
       const flipped = await UserModel.updateOne(
         { _id: userId, 'quests.leap.luck.firstDone': { $ne: true } },
         { $set: { 'quests.leap.luck.firstDone': true } },
@@ -104,17 +96,9 @@ export async function creditHops(
     }
   }
 
-  if (hopCount > 0 && typeof weekDoc.scheduledCap !== 'number' && ledger.scheduled > 0) {
-    await LeapWeekModel.updateOne(
-      { _id: weekDoc._id, scheduledCap: { $exists: false } },
-      { $set: { scheduledCap: ledger.scheduled } },
-    );
-    weekDoc.scheduledCap = ledger.scheduled;
-  }
-
   const reached = new Set<LeapMarkId>(weekDoc.marks ?? []);
   const newMarks: LeapMarkId[] = [];
-  const met = marksMet(weekTargets(ctx), ledger.hops, ledger.activeDays);
+  const met = marksMet(weekTargets(ctx), ledger.hops);
   for (const id of met) {
     if (reached.has(id)) continue;
     const recorded = await recordMark({
@@ -194,7 +178,9 @@ export async function creditHops(
     meter: meterFor(ctx, Array.from(reached)),
     league: ctx.state.league,
     leagueLabel: config.leagues[clampLeague(config, ctx.state.league)]?.label ?? 'Lily',
-    nextLeagueLabel: config.leagues[ctx.state.league + 1]?.label ?? null,
+    nextLeagueLabel: promotionProgress(
+      config.leagues[league].weeksToAdvance, ctx.state.leagueWeeks, reached.has('leap'),
+    ).finalWeek ? config.leagues[league + 1]?.label ?? null : null,
     weekKey: currentWeek,
     joined,
     isPremium,

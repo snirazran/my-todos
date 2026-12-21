@@ -28,6 +28,7 @@ import {
 } from '@/lib/hungerLogic';
 import { syncQuestState, isPremiumUser } from '@/lib/quests/engine';
 import { getZonedToday, getZonedYMD } from '@/lib/utils';
+import { recordNotificationAction, recordTaskTime } from '@/lib/notifications/actions';
 import { normalizeWeekStart, type WeekStartDay } from '@/lib/weekStart';
 import { notifyTaskChanged } from '@/lib/taskSync';
 import {
@@ -1613,6 +1614,7 @@ export async function applySetRepeat(
   setRepeat: any,
   date: string | undefined,
   tz: string,
+  bulkEdit = false,
 ): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
   const mode:
     | 'none'
@@ -1629,6 +1631,20 @@ export async function applySetRepeat(
   }).lean<TaskDoc>();
   if (!doc) return { ok: false, error: 'Task not found', status: 404 };
 
+  // Validate before changing any siblings. A no-op bulk edit must also
+  // preserve completed dates, individual weekday settings and pending moves.
+  const anchor = date && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? date : doc.date || getZonedToday(tz);
+  const rule = mode === 'custom' ? normalizeRepeatRule(setRepeat.rule, anchor) : null;
+  if (mode === 'custom' && !rule) return { ok: false, error: 'invalid repeatRule', status: 400 };
+  const repeatEndDate = normalizeRepeatEnd(setRepeat.endDate);
+  const previousMode = doc.type === 'weekly' ? doc.repeatMode ?? 'weekly' : 'none';
+  if (bulkEdit && mode === previousMode &&
+      (repeatEndDate ?? null) === (doc.repeatEndDate ?? null) &&
+      (mode !== 'custom' || JSON.stringify(rule) === JSON.stringify(normalizeRepeatRule(doc.repeatRule, anchor)))) {
+    return { ok: true };
+  }
+
   // Drop any sibling tasks created by a previous daily/weekdays choice.
   if (doc.repeatGroupId) {
     await TaskModel.deleteMany({
@@ -1638,7 +1654,6 @@ export async function applySetRepeat(
     });
   }
 
-  const repeatEndDate = normalizeRepeatEnd(setRepeat.endDate);
   const movesReset = discardPendingMoves(doc, getZonedToday(tz)) ?? {};
 
   // Converting a one-off into a repeat: its checklist becomes series content
@@ -1717,8 +1732,6 @@ export async function applySetRepeat(
       typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
         ? date
         : doc.date || getZonedToday(tz);
-    const rule = normalizeRepeatRule(setRepeat.rule, repeatStartDate);
-    if (!rule) return { ok: false, error: 'invalid repeatRule', status: 400 };
     const set: Record<string, unknown> = {
       type: 'weekly',
       repeatMode: 'custom',
@@ -1809,6 +1822,7 @@ export async function applySetRepeat(
           checklist: checklistContent(doc.checklist),
           repeatMode: mode,
           repeatGroupId: groupId,
+          sectionId: doc.sectionId,
           ...(doc.habitKey ? { habitKey: doc.habitKey } : {}),
           repeatStartDate,
           repeatEndDate: repeatEndDate ?? undefined,
@@ -1820,15 +1834,20 @@ export async function applySetRepeat(
       }
     }
   }
-  await syncGamification(uid, tz);
-  await notifyTaskChanged(uid);
+  if (!bulkEdit) {
+    await syncGamification(uid, tz);
+    await notifyTaskChanged(uid);
+  }
   return { ok: true };
 }
 
 type BulkItem = { taskId: string; fromDate?: string };
 
 type BulkBody = {
-  op: 'move' | 'backlog' | 'tags' | 'repeat' | 'delete' | 'duplicate';
+  op: 'move' | 'backlog' | 'tags' | 'repeat' | 'delete' | 'duplicate' | 'reminder' | 'section';
+  sectionId?: string | null;
+  startTime?: string;
+  reminder?: string;
   items: BulkItem[];
   date?: string;
   add?: string[];
@@ -1854,18 +1873,26 @@ const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
  * to refetch.
  */
 async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
-  const items = Array.isArray(bulk.items) ? bulk.items.slice(0, 200) : [];
+  const items = Array.isArray(bulk.items) ? bulk.items : [];
+  if (items.length > 200)
+    return NextResponse.json({ error: 'Select up to 200 tasks at once.' }, { status: 400 });
   if (items.length === 0)
     return NextResponse.json({ error: 'items required' }, { status: 400 });
 
-  const ids = Array.from(new Set(items.map((i) => i.taskId).filter(Boolean)));
-  if (ids.length === 0)
-    return NextResponse.json({ error: 'items required' }, { status: 400 });
+  const ids = items.map((i) => i?.taskId);
+  if (ids.some((id) => typeof id !== 'string' || !id) || new Set(ids).size !== items.length)
+    return NextResponse.json({ error: 'Invalid task selection' }, { status: 400 });
 
   const docs = await TaskModel.find({ userId: uid, id: { $in: ids } })
     .lean<TaskDoc[]>()
     .exec();
-  const byId = new Map(docs.map((d) => [d.id, d]));
+  const fromDates = new Map(items.map((item) => [item.taskId, item.fromDate]));
+  const eligibleDocs = docs.filter((doc) => {
+    const from = fromDates.get(doc.id);
+    if (!from) return true;
+    return YMD_RE.test(from) && occursOnDate(doc, from, tz) && !isCompletedOnDate(doc, from);
+  });
+  const byId = new Map(eligibleDocs.map((d) => [d.id, d]));
 
   // Touched date columns, so the client knows what to re-read.
   const dates = new Set<string>();
@@ -1873,24 +1900,27 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
     if (d && YMD_RE.test(d)) dates.add(d);
   };
   let affected = 0;
-  let skippedRepeats = 0;
+  // The UI can keep just the unsuccessful rows selected for a second action.
+  const remaining = new Set(ids);
+  let buddySkipped = 0;
   let blockedRepeats = 0;
   let completedRepeats = 0;
 
   /** Expand to whole repeat groups when the caller asked for scope:'all'. */
   const scopedIds = async (): Promise<string[]> => {
-    if (bulk.scope !== 'all') return ids;
+    const selectedIds = Array.from(byId.keys());
+    if (bulk.scope !== 'all') return selectedIds;
     const groupIds = Array.from(
-      new Set(docs.map((d) => d.repeatGroupId).filter(Boolean) as string[]),
+      new Set(eligibleDocs.map((d) => d.repeatGroupId).filter(Boolean) as string[]),
     );
-    if (groupIds.length === 0) return ids;
+    if (groupIds.length === 0) return selectedIds;
     const siblings = await TaskModel.find(
       { userId: uid, repeatGroupId: { $in: groupIds } },
       { id: 1 },
     )
       .lean<{ id: string }[]>()
       .exec();
-    return Array.from(new Set([...ids, ...siblings.map((s) => s.id)]));
+    return Array.from(new Set([...selectedIds, ...siblings.map((s) => s.id)]));
   };
 
   const now = new Date();
@@ -1930,13 +1960,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
       if (!doc) continue;
       noteDate(item.fromDate);
 
-      if (toBacklog && doc.type === 'weekly') {
-        if (item.fromDate && YMD_RE.test(item.fromDate)) {
-          await skipOccurrence(uid, doc, item.fromDate);
-          skippedRepeats++;
-        }
-        continue;
-      }
+      if (toBacklog && (doc.type === 'weekly' || doc.repeatGroupId)) continue;
 
       if (toBacklog) {
         const order = await nextOrderBacklog(uid, weekStart);
@@ -1959,6 +1983,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
             },
           },
         );
+        remaining.delete(doc.id);
         affected++;
         continue;
       }
@@ -1968,6 +1993,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
       if (doc.type === 'weekly') {
         if (!item.fromDate || !YMD_RE.test(item.fromDate)) continue;
         if (item.fromDate === target) {
+          remaining.delete(doc.id);
           landedIds.push(doc.id);
           continue;
         }
@@ -1980,6 +2006,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
           order: await orderForTarget(),
         });
         if (moved.ok) {
+          remaining.delete(doc.id);
           landedIds.push(doc.id);
           affected++;
         } else if (moved.error === 'occupied') {
@@ -1991,6 +2018,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
       }
 
       if (doc.date === target) {
+        remaining.delete(doc.id);
         landedIds.push(doc.id);
         continue;
       }
@@ -2006,6 +2034,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
           $unset: { weekStart: 1, dayOfWeek: 1, suppressedDates: 1 },
         },
       );
+      remaining.delete(doc.id);
       landedIds.push(doc.id);
       affected++;
     }
@@ -2013,6 +2042,47 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
     if (atIndex !== null && landedIds.length > 0) {
       await placeTasksInDay(uid, target, landedIds, atIndex, now, tz);
     }
+  } else if (bulk.op === 'section' || bulk.op === 'reminder') {
+    const update: { $set?: Record<string, unknown>; $unset?: Record<string, 1> } = {};
+    if (bulk.op === 'section') {
+      const { sectionId } = bulk;
+      if (sectionId === null) {
+        update.$unset = { sectionId: 1 };
+      } else if (typeof sectionId === 'string' && await TaskSectionModel.exists({ userId: uid, id: sectionId })) {
+        update.$set = { sectionId };
+      } else {
+        return NextResponse.json({ error: 'Invalid section' }, { status: 400 });
+      }
+    } else if (bulk.reminder === '') {
+      // Removing the alert must preserve each task's own time.
+      update.$unset = { reminder: 1 };
+    } else {
+      const { reminder, startTime } = bulk;
+      if (!reminderKeys.some((key) => key === reminder)) {
+        return NextResponse.json({ error: 'Invalid reminder' }, { status: 400 });
+      }
+      if (startTime === undefined) {
+        update.$set = { reminder };
+      } else {
+        if (typeof startTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+          return NextResponse.json({ error: 'Invalid time' }, { status: 400 });
+        }
+        update.$set = { startTime, reminder };
+        update.$unset = { endTime: 1 };
+      }
+    }
+    const targetIds = await scopedIds();
+    // Other days in a repeat group can have their own times, or no time.
+    const timedOnly = bulk.op === 'reminder' && bulk.reminder && bulk.startTime === undefined;
+    const res = await TaskModel.updateMany({
+      userId: uid, id: { $in: targetIds },
+      ...(timedOnly ? { startTime: { $exists: true, $nin: [null, ''] } } : {}),
+    }, update);
+    affected = res.modifiedCount;
+    for (const doc of eligibleDocs) {
+      if (!timedOnly || doc.startTime) remaining.delete(doc.id);
+    }
+    for (const item of items) noteDate(item.fromDate);
   } else if (bulk.op === 'tags') {
     const add = (Array.isArray(bulk.add) ? bulk.add : []).filter(
       (t) => typeof t === 'string',
@@ -2041,14 +2111,21 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
       );
       affected = Math.max(affected, res.modifiedCount ?? 0);
     }
+    byId.forEach((doc) => remaining.delete(doc.id));
     for (const i of items) noteDate(i.fromDate);
   } else if (bulk.op === 'repeat') {
+    const mode = (bulk.setRepeat as { mode?: string } | undefined)?.mode;
+    if (!mode || !['none', 'daily', 'weekdays', 'weekend', 'weekly', 'monthly', 'custom'].includes(mode))
+      return NextResponse.json({ error: 'Invalid repeat schedule' }, { status: 400 });
     for (const item of items) {
       const doc = byId.get(item.taskId);
       if (!doc) continue;
       // A shared buddy task's schedule needs mutual approval — skip it here
       // rather than forcing the change through the bulk path.
-      if (doc.bondId) continue;
+      if (doc.bondId) {
+        buddySkipped++;
+        continue;
+      }
       noteDate(item.fromDate);
       // Each task repeats from the day it currently sits on. Without a per-task
       // dayOfWeek, applySetRepeat falls back to *today's* weekday, which would
@@ -2064,8 +2141,12 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
         },
         anchor,
         tz,
+        true,
       );
-      if (res.ok) affected++;
+      if (res.ok) {
+        remaining.delete(doc.id);
+        affected++;
+      }
     }
   } else if (bulk.op === 'delete') {
     for (const item of items) {
@@ -2081,6 +2162,7 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
         await TaskModel.deleteOne({ userId: uid, id: doc.id });
         if (doc.bondId) await severBond(doc.bondId, uid);
       }
+      remaining.delete(doc.id);
       affected++;
     }
   } else if (bulk.op === 'duplicate') {
@@ -2104,10 +2186,12 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
         tags: doc.tags ?? [],
         notes: doc.notes,
         checklist: checklistContent(doc.checklist),
+        sectionId: doc.sectionId,
         startTime: doc.startTime,
         endTime: doc.endTime,
         reminder: doc.reminder,
       });
+      remaining.delete(doc.id);
       affected++;
     }
   } else {
@@ -2120,7 +2204,8 @@ async function handleBulkPut(uid: string, bulk: BulkBody, tz: string) {
     ok: true,
     affected,
     dates: Array.from(dates),
-    ...(skippedRepeats ? { skippedRepeats } : {}),
+    remainingIds: Array.from(remaining),
+    ...(buddySkipped ? { buddySkipped } : {}),
     ...(blockedRepeats ? { blockedRepeats } : {}),
     ...(completedRepeats ? { completedRepeats } : {}),
   });
@@ -2726,8 +2811,8 @@ export async function PUT(req: NextRequest) {
   if (
     completed &&
     !alreadyCompletedForDate &&
-    doc.type === 'weekly' &&
-    !lateForStreak
+    (doc.type === 'regular' || doc.type === 'weekly') &&
+    !doc.isTutorial && !doc.isStarter
   ) {
     leap = await creditLeapHops({ userId: uid, timezone: tz }).catch(
       (error) => {
@@ -2745,6 +2830,10 @@ export async function PUT(req: NextRequest) {
   });
   if (completed !== alreadyCompletedForDate) {
     const analyticsUser = await UserModel.findById(uid).select('focusProfile').lean();
+    if (completed) await Promise.all([
+      recordNotificationAction(uid, { kind: 'task', id: taskId, date }),
+      isTodayCompletion && recordTaskTime(uid, economyTz),
+    ]);
     await recordAnalyticsEvent({
       userId: uid,
       name: completed ? 'task_completed' : 'task_reopened',
@@ -3953,6 +4042,7 @@ async function handleBoardPutByDate(
   body: {
     dateKey: string;
     tasks: BoardTaskInput[];
+    reorderOnly?: boolean;
   },
   tz: string,
 ) {
@@ -3961,6 +4051,37 @@ async function handleBoardPutByDate(
     return NextResponse.json({ error: 'invalid dateKey' }, { status: 400 });
   const now = new Date();
   const ids = tasks.map((t) => t.id);
+
+  // Today can be filtered, and another device may have added tasks since
+  // the drag started. Reordering must never replace the day's contents.
+  if (body.reorderOnly) {
+    if (ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length)
+      return NextResponse.json({ error: 'Invalid order' }, { status: 400 });
+    const rows = await TaskModel.find({ userId: uid, id: { $in: ids } }).lean<TaskDoc[]>().exec();
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    if (rows.length !== ids.length || rows.some((row) => !occursOnDate(row, dateKey, tz)))
+      return NextResponse.json({ error: 'The list changed' }, { status: 409 });
+    const updates = tasks.map((task, i) => {
+      const doc = byId.get(task.id)!;
+      const key = doc.type === 'weekly' ? `orderOverrides.${dateKey}` : 'order';
+      const sec = sectionOps(task);
+      return {
+        updateOne: {
+          filter: { userId: uid, id: doc.id },
+          update: {
+            $set: { [key]: i + 1, updatedAt: now, ...sec.set },
+            ...(sec.unset.sectionId ? { $unset: sec.unset } : {}),
+          },
+        },
+      };
+    });
+    if (updates.length) await TaskModel.bulkWrite(updates);
+    await Promise.all(tasks.map((task) =>
+      applySectionToSeries(uid, byId.get(task.id), sectionOps(task)),
+    ));
+    await notifyTaskChanged(uid);
+    return NextResponse.json({ ok: true });
+  }
 
   // 1. Remove regular tasks for this date that are no longer in the list
   await TaskModel.deleteMany({

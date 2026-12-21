@@ -106,8 +106,8 @@ export async function buildStarterPlanForAreas(args: {
   const profile = args.profile ?? {};
 
   const adapt = (task: StarterTaskTemplate): StarterTaskTemplate | null => {
-    if (task.company && profile.support === 'just-me') return null;
-    if (task.movement && profile.activity === 'limited') {
+    if (task.company && (profile.support === 'just-me' || profile.goalCompany === 'solo')) return null;
+    if (task.movement && (profile.activity === 'limited' || profile.movementStyle === 'gentle')) {
       return { ...GENTLE_MOVE_TASK, ...(task.reason ? { reason: task.reason } : {}) };
     }
     return task;

@@ -5,11 +5,11 @@ import type { DailyDeal } from '@/lib/skins/dailyDeal';
 import type { WishlistState, WishlistView } from '@/lib/skins/wishlist';
 
 type WishlistSlots = WishlistState['slots'];
-import type { FocusFlyDaily } from '@/lib/types/UserDoc';
+import type { DeepFocusDaily, FocusFlyDaily } from '@/lib/types/UserDoc';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { markFlyEarn } from '@/lib/flyEarn';
 import type { ShopGiftStatus } from '@/lib/economy/shopGift';
-import type { SeasonSetSummary } from '@/components/ui/skins/SeasonSetsRow';
+import type { SeasonSetSummary } from '@/lib/quests/seasonSets';
 
 export const INVENTORY_KEY = '/api/skins/inventory';
 export const INVENTORY_SUMMARY_KEY = '/api/skins/inventory?view=summary';
@@ -59,6 +59,7 @@ type ApiData = {
     inventoryHistory?: Record<string, string>;
     flies: number;
     focusFlyDaily?: FocusFlyDaily;
+    deepFocusDaily?: DeepFocusDaily;
   };
   catalog: ItemDef[];
   wishlist?: WishlistView | null;

@@ -129,7 +129,7 @@ const WELCOME_RULES: Rule[] = [
     lines: [
       'New league week!\n{leapLeague}, here we go.',
       "Fresh week in the\n{leapLeague}. Let's climb.",
-      'League week starts now.\nEvery habit moves us up.',
+      'League week starts now.\nEvery task earns a hop!',
     ],
   },
   {
@@ -345,7 +345,7 @@ function fillLine(line: string, f: FrogFacts): string {
     .replace(/\{frog\}/g, f.frogName ?? '')
     .replace(/\{streak\}/g, String(f.streak))
     .replace(/\{left\}/g, String(left(f)))
-    .replace(/\{leapMore\}/g, `${f.leapLeft} more habit${f.leapLeft === 1 ? '' : 's'}`)
+    .replace(/\{leapMore\}/g, `${f.leapLeft} more task${f.leapLeft === 1 ? '' : 's'}`)
     .replace(/\{leapNext\}/g, f.leapNext ?? '')
     .replace(/\{leapLeague\}/g, f.leapLeague ?? '');
 }

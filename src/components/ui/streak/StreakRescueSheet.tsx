@@ -263,7 +263,7 @@ export function RescueStage({
         }
         sub={
           canGetPad
-            ? 'Keep a Lily Pad handy and the next miss patches itself.'
+            ? 'A Lily Pad can cover a future miss automatically.'
             : multi
               ? `All ${rows.length} streaks are safe.`
               : undefined
@@ -642,7 +642,7 @@ export function StreakRescueSheet({
       split={split}
       indices={indices}
       savedView={savedView}
-      canGetPad={padCap > 0 && heldPads < padCap}
+      canGetPad={!!shields?.isActive && !!offerProp?.previousCount && padCap > 0 && heldPads === 0 && !shields.cooldowns.login}
       saveKind={isFreeSave ? 'free' : adFirst ? 'ad' : 'flies'}
       canPayFlies={canPayFlies}
       canAfford={canAfford}
@@ -673,7 +673,7 @@ export function StreakRescueSheet({
       onContinue={() => done('saved', savedResult ?? undefined)}
       onGetPad={() => {
         done('saved', savedResult ?? undefined);
-        openShieldSheet();
+        openShieldSheet(null, 'rescue');
       }}
       onFresh={() => done('broke')}
     />

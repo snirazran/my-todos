@@ -96,11 +96,11 @@ export function MonthGrid({
               className={cn(
                 'mx-auto grid h-10 w-10 place-items-center rounded-full text-[14.5px] font-extrabold tabular-nums transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-90',
                 selected
-                  ? 'bg-[#447d3f] text-white shadow-[0_2px_0_0_#2c511a]'
+                  ? 'bg-[#447d3f] text-white shadow-[0_2px_0_0_#2c511a] dark:bg-primary dark:text-primary-foreground'
                   : disabled
                     ? 'cursor-not-allowed text-muted-foreground/30'
                     : isToday
-                      ? 'text-primary ring-2 ring-inset ring-primary/45 [@media(hover:hover)]:hover:bg-primary/10'
+                      ? 'text-primary ring-2 ring-inset ring-primary/45 dark:ring-primary [@media(hover:hover)]:hover:bg-primary/10'
                       : past
                         ? 'text-muted-foreground/50 [@media(hover:hover)]:hover:bg-foreground/[0.05]'
                         : 'text-foreground [@media(hover:hover)]:hover:bg-foreground/[0.06]',

@@ -1,20 +1,26 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useSWR from 'swr';
+import { shareLink } from '@/lib/share';
+import { SITE_URL } from '@/lib/seo';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, Lock, Share2, X } from 'lucide-react';
+import { BookHeart, Lock, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import Frog, { type WardrobeSlot } from '@/components/ui/frog';
-import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
+import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { warmFrogStamps } from '@/lib/frogStampEngine';
+import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { readCachedBackground } from '@/hooks/useBackgrounds';
 import { DEFAULT_BACKGROUND_IMAGES } from '@/lib/backgrounds/constants';
-import type { FrogIndices } from '@/lib/friends/indices';
+import { CommunityQuestion, type PromptResults } from './CommunityQuestion';
+import { nextQuestionInvite } from './questionInvites';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import type {
   QuestPromptKind,
@@ -31,19 +37,11 @@ export type FrogPromptBlock = {
   promptAnswered?: boolean;
 };
 
-type PromptResults = {
-  total: number;
-  counts: Record<string, number>;
-  mine: string | null;
-  friends: Array<{ name: string; optionId: string }>;
-};
-
 type FrogLook = Partial<Record<WardrobeSlot, number>>;
 
 const TEXT_MAX = 1000;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-const BAR_COLORS = ['#4a9a37', '#1f8fd0', '#e2791f', '#d9558f', '#7c5bd6', '#129a8c'];
 
 function isCommunity(kind?: QuestPromptKind) {
   return kind === 'poll' || kind === 'this_or_that';
@@ -131,103 +129,19 @@ function AskEyebrow({ name }: { name: string }) {
   );
 }
 
-function OptionList({
-  kind,
+function CheckinOptions({
   options,
   picked,
   disabled,
   onPick,
 }: {
-  kind: QuestPromptKind;
   options: QuestPromptOption[];
   picked: string | null;
   disabled: boolean;
   onPick: (id: string) => void;
 }) {
-  if (kind === 'checkin') {
-    return (
-      <div className="grid grid-cols-5 gap-2">
-        {options.map((option) => {
-          const active = picked === option.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              disabled={disabled}
-              onClick={() => onPick(option.id)}
-              aria-pressed={active}
-              className={cn(
-                'flex flex-col items-center gap-1.5 rounded-[18px] border-2 px-1 pb-2.5 pt-3 transition-[transform,border-color,background-color] duration-150 active:scale-95',
-                active
-                  ? 'border-primary bg-primary/10'
-                  : 'border-border/70 bg-card hover:border-primary/30',
-              )}
-            >
-              <span
-                className={cn(
-                  'text-[30px] leading-none transition-transform duration-200',
-                  active ? 'scale-[1.18]' : picked ? 'opacity-55 grayscale-[0.4]' : '',
-                )}
-              >
-                {option.emoji}
-              </span>
-              <span
-                className={cn(
-                  'text-[12px] font-black',
-                  active ? 'text-primary' : 'text-foreground/75',
-                )}
-              >
-                {option.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
-  if (kind === 'this_or_that') {
-    return (
-      <div className="relative grid grid-cols-2 gap-3">
-        {options.map((option) => {
-          const active = picked === option.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              disabled={disabled}
-              onClick={() => onPick(option.id)}
-              aria-pressed={active}
-              className={cn(
-                'flex min-h-[9.5rem] flex-col items-center justify-center gap-2.5 rounded-[22px] border-2 bg-card px-3 py-4 text-center shadow-[0_4px_0_rgba(15,23,42,0.08)] transition-[transform,border-color,box-shadow,background-color] duration-150 active:translate-y-[3px] active:shadow-none',
-                active
-                  ? 'border-primary bg-primary/[0.07] shadow-[0_4px_0_hsl(var(--primary)/0.35)]'
-                  : 'border-border/70 hover:border-primary/40',
-              )}
-            >
-              {option.emoji && (
-                <span className={cn('text-[44px] leading-none transition-transform', active && 'scale-110')}>
-                  {option.emoji}
-                </span>
-              )}
-              <span className="text-balance text-[15.5px] font-black leading-tight text-foreground">
-                {option.label}
-              </span>
-            </button>
-          );
-        })}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-border/70 bg-background text-[11px] font-black uppercase text-muted-foreground"
-        >
-          or
-        </span>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="grid grid-cols-5 gap-2">
       {options.map((option) => {
         const active = picked === option.id;
         return (
@@ -238,141 +152,31 @@ function OptionList({
             onClick={() => onPick(option.id)}
             aria-pressed={active}
             className={cn(
-              'flex min-h-[64px] items-center gap-3.5 rounded-[20px] border-2 bg-card px-4 py-2.5 text-left shadow-[0_3px_0_rgba(15,23,42,0.07)] transition-[transform,border-color,box-shadow,background-color] duration-150 active:translate-y-[2px] active:shadow-none',
+              'flex flex-col items-center gap-1.5 rounded-[18px] border-2 px-1 pb-2.5 pt-3 transition-[transform,border-color,background-color] duration-150 active:scale-95',
               active
-                ? 'border-primary bg-primary/[0.07] shadow-[0_3px_0_hsl(var(--primary)/0.35)]'
-                : 'border-border/70 hover:border-primary/40',
+                ? 'border-primary bg-primary/10'
+                : 'border-border/70 bg-card hover:border-primary/30',
             )}
           >
-            {option.emoji && (
-              <span className="w-8 shrink-0 text-center text-[28px] leading-none">{option.emoji}</span>
-            )}
-            <span className="min-w-0 flex-1 text-[16px] font-black leading-snug text-foreground">
-              {option.label}
-            </span>
             <span
-              aria-hidden="true"
               className={cn(
-                'grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors',
-                active ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                'text-[30px] leading-none transition-transform duration-200',
+                active ? 'scale-[1.18]' : picked ? 'opacity-55 grayscale-[0.4]' : '',
               )}
             >
-              {active && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
+              {option.emoji}
+            </span>
+            <span
+              className={cn(
+                'text-[12px] font-black',
+                active ? 'text-primary' : 'text-foreground/75',
+              )}
+            >
+              {option.label}
             </span>
           </button>
         );
       })}
-    </div>
-  );
-}
-
-function ResultBars({
-  options,
-  results,
-  picked,
-  face,
-}: {
-  options: QuestPromptOption[];
-  results: PromptResults;
-  picked: string | null;
-  face: FrogIndices;
-}) {
-  const total = Math.max(1, results.total);
-  const ordered = useMemo(() => {
-    const colored = options.map((option, index) => ({
-      option,
-      color: BAR_COLORS[index % BAR_COLORS.length],
-    }));
-    return [
-      ...colored.filter((entry) => entry.option.id === picked),
-      ...colored.filter((entry) => entry.option.id !== picked),
-    ];
-  }, [options, picked]);
-
-  return (
-    <ul className="flex flex-col gap-3.5">
-      {ordered.map(({ option, color }, index) => {
-        const count = results.counts[option.id] ?? 0;
-        const percent = Math.round((count / total) * 100);
-        const mine = picked === option.id;
-        const friends = results.friends.filter((friend) => friend.optionId === option.id);
-        return (
-          <motion.li
-            key={option.id}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.08 + index * 0.07, ease: EASE }}
-            className="flex flex-col items-center gap-2"
-          >
-            <div
-              className="relative w-full overflow-hidden rounded-[22px] text-white"
-              style={{ backgroundColor: color, boxShadow: `0 4px 0 ${color}66` }}
-            >
-              <motion.div
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 bg-black/[0.16]"
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.max(percent, 0)}%` }}
-                transition={{ duration: 0.8, delay: 0.2 + index * 0.07, ease: EASE }}
-              />
-              <div className="relative flex min-h-[68px] items-center gap-3.5 py-2.5 pl-3 pr-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/95 text-[24px] leading-none shadow-[0_2px_0_rgba(0,0,0,0.12)]">
-                  {option.emoji || '•'}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[16.5px] font-black leading-tight">{option.label}</span>
-                  <span className="text-[12.5px] font-bold text-white/85">
-                    {percent}% of frogs
-                  </span>
-                </span>
-              </div>
-            </div>
-            {mine && (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-[11.5px] font-black uppercase tracking-[0.08em] text-white"
-                style={{ backgroundColor: color }}
-              >
-                <BuddyFrogFace indices={face} size={24} className="bg-white/90" />
-                You
-              </span>
-            )}
-            {friends.length > 0 && (
-              <p className="max-w-full truncate px-2 text-[12px] font-black uppercase tracking-[0.06em] text-muted-foreground">
-                {friends.slice(0, 3).map((friend) => friend.name).join(', ')}
-                {friends.length > 3 ? ` +${friends.length - 3}` : ''}
-              </p>
-            )}
-          </motion.li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function ShareCard({ shared, onShare }: { shared: boolean; onShare: () => void }) {
-  return (
-    <div className="relative mx-auto w-full max-w-[22rem]">
-      <div className="rounded-[24px] bg-muted/70 px-5 pb-5 pt-4 text-center dark:bg-white/[0.06]">
-        <p className="text-[15.5px] font-black text-foreground">Your friends need to answer this…</p>
-        <p className="mt-0.5 text-[13px] font-semibold text-muted-foreground">
-          Send them the question and compare picks.
-        </p>
-        <button
-          type="button"
-          onClick={onShare}
-          className="mt-3.5 inline-flex h-11 items-center justify-center gap-2 rounded-[14px] bg-primary px-5 text-[15px] font-black text-primary-foreground shadow-[0_4px_0_hsl(var(--primary)/0.55)] transition-transform active:translate-y-[3px] active:shadow-none"
-        >
-          {shared ? <Check className="h-4 w-4" strokeWidth={3} /> : <Share2 className="h-4 w-4" strokeWidth={2.75} />}
-          {shared ? 'Link copied' : 'Ask your friends'}
-        </button>
-      </div>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 28 18"
-        className="absolute -bottom-[15px] left-[38%] h-[18px] w-7 fill-muted/70 dark:fill-white/[0.06]"
-      >
-        <path d="M0 0 H28 C20 4 14 10 6 18 C8 10 6 4 0 0 Z" />
-      </svg>
     </div>
   );
 }
@@ -403,16 +207,24 @@ export function FrogPromptSheet({
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<PromptResults | null>(null);
   const [shared, setShared] = useState(false);
+  const [invitation, setInvitation] = useState<ReturnType<typeof nextQuestionInvite> | null>(null);
   const [typing, setTyping] = useState(false);
   const textRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingReward = useRef<unknown>(null);
   const submitted = useRef(false);
   const { entered, markEntered } = useEntrance(open);
-  const { indices } = useWardrobeIndices(open);
+  const { indices, resolvedIndices } = useWardrobeIndices(open);
+  const lookReady = !!resolvedIndices;
   const look = useMemo(
-    () => ({ ...(indices ?? {}), mood: 0 }) as FrogLook,
-    [indices],
+    () => ({ skin: indices.skin, hat: indices.hat, body: indices.body, hand_item: indices.hand_item, mood: 0 }) as FrogLook,
+    [indices.skin, indices.hat, indices.body, indices.hand_item],
   );
+
+  // The sheet is mounted alongside the quest list. Prepare the actual outfit
+  // while it's closed so the first visible frame can use the cached stamp.
+  useEffect(() => {
+    if (!open && lookReady) return warmFrogStamps([look], Math.ceil(191 * riveDevicePixelRatio()));
+  }, [open, lookReady, look]);
 
   useEffect(() => setMounted(true), []);
   useRegisterOpenSheet(open);
@@ -420,10 +232,16 @@ export function FrogPromptSheet({
   const kind = block?.promptKind ?? 'journal';
   const options = block?.promptOptions ?? [];
   const answered = !!block?.promptAnswered;
+  const { data: friend } = useSWR<{ code?: string }>(
+    open && results && isCommunity(kind) ? '/api/friends/code' : null,
+    (url: string) => fetch(url).then(res => res.ok ? res.json() : {}),
+    { revalidateOnFocus: false },
+  );
   const { inset } = useKeyboardInset(open && kind === 'journal' && typing && !isDesktop);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
+    if (isCommunity(kind)) setInvitation(nextQuestionInvite());
     setText('');
     setPicked(null);
     setError(null);
@@ -433,15 +251,18 @@ export function FrogPromptSheet({
     pendingReward.current = null;
     submitted.current = false;
     if (answered && block?.promptId && isCommunity(block.promptKind)) {
-      void fetch(`/api/quests/prompt/results?promptId=${encodeURIComponent(block.promptId)}`)
+      const controller = new AbortController();
+      void fetch(`/api/quests/prompt/results?promptId=${encodeURIComponent(block.promptId)}`, { signal: controller.signal })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data) {
+          if (!data) throw new Error();
+          if (!controller.signal.aborted) {
             setResults(data);
             setPicked(data.mine ?? null);
           }
         })
-        .catch(() => {});
+        .catch(() => { if (!controller.signal.aborted) setError("Couldn’t load the votes. Reopen this question to try again."); });
+      return () => controller.abort();
     }
   }, [open, block?.promptId]);
 
@@ -506,23 +327,23 @@ export function FrogPromptSheet({
   const share = async () => {
     if (!block?.promptQuestion) return;
     const choice = options.find((option) => option.id === picked);
-    const message = choice
-      ? `${block.promptQuestion} I picked ${choice.emoji ? `${choice.emoji} ` : ''}${choice.label}. What would you pick?`
-      : block.promptQuestion;
-    const url = typeof window !== 'undefined' ? window.location.origin : '';
-    try {
-      if (navigator.share) {
-        await navigator.share({ text: message, url });
-      } else {
-        await navigator.clipboard.writeText(`${message} ${url}`);
-        setShared(true);
-      }
-    } catch {}
+    const answer = choice ? `I picked ${choice.emoji ? `${choice.emoji} ` : ''}${choice.label}. ` : '';
+    const choices = options.every(option => block.promptQuestion?.toLowerCase().includes(option.label.toLowerCase()))
+      ? '' : `\n${options.map(option => option.label).join(' / ')}`;
+    setError(null);
+    const result = await shareLink({
+      title: 'Join me on Frogress',
+      text: `${block.promptQuestion}${choices}\n${answer}${invitation?.reply ?? 'What’s your pick?'}\n\nJoin me on Frogress 🐸 Let’s tackle a goal together and earn flies for our frogs.`,
+      url: friend?.code ? `${SITE_URL}/?friend=${encodeURIComponent(friend.code)}` : SITE_URL,
+      dialogTitle: 'Invite a friend',
+      copyWithText: true,
+    });
+    setShared(result === 'copied');
+    if (result === 'failed') setError('Couldn’t share the invite. Please try again.');
   };
 
   if (!mounted) return null;
 
-  const showResults = !!results && isCommunity(kind);
   const askName = frogName?.trim() || 'Your frog';
   const question = block?.promptQuestion ?? '';
   const canSubmit = kind === 'journal' ? text.trim().length > 0 : !!picked;
@@ -533,7 +354,7 @@ export function FrogPromptSheet({
   };
 
   const errorLine = error && (
-    <p role="alert" className="mt-3 text-center text-[13px] font-bold text-red-500">
+    <p role="alert" className="mt-3 text-center text-[13px] font-bold text-destructive">
       {error}
     </p>
   );
@@ -545,7 +366,7 @@ export function FrogPromptSheet({
       onClick={() => void submit()}
       className="h-[52px] w-full rounded-[16px] bg-primary text-[16.5px] font-black text-primary-foreground shadow-[0_4px_0_hsl(var(--primary)/0.55)] transition-[transform,opacity,box-shadow] active:translate-y-[3px] active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
     >
-      {saving ? 'Saving…' : isCommunity(kind) ? 'Submit' : 'Done'}
+      {saving ? 'Saving…' : isCommunity(kind) ? 'Cast my vote' : kind === 'journal' ? 'Save entry' : 'Done'}
     </button>
   );
 
@@ -572,46 +393,63 @@ export function FrogPromptSheet({
     </span>
   );
 
+  const compactJournal = inset > 0;
   const journalBody = (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2.5">
-        <BuddyFrogFace indices={indices} size={34} />
-        <div className="flex min-w-0 flex-col">
-          <span className="text-[13px] font-black text-primary">{askName} asks</span>
-          <span className="text-[11.5px] font-black uppercase tracking-[0.08em] text-muted-foreground">
-            {todayLabel()}
-          </span>
+    <div className={cn('relative mx-auto flex min-h-0 w-full max-w-[38rem] flex-1 flex-col', compactJournal ? 'gap-2' : 'gap-5 short:gap-3')}>
+      <div className="flex shrink-0 items-center justify-between">
+        <span className="inline-flex items-center gap-2 pl-1 font-black tracking-tight text-[#315128] dark:text-emerald-100">
+          <BookHeart aria-hidden size={22} strokeWidth={2.5} /> My journal
+        </span>
+        <div className="rounded-full bg-card">{roundClose('dark')}</div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-[24px] border border-black/5 bg-card shadow-[0_3px_0_#cdddc4,0_6px_0_#fff,0_8px_0_#42643733] dark:shadow-[0_4px_0_#101d14]">
+        <div className={cn('relative shrink-0 px-6 narrow:px-4', compactJournal ? 'pt-3' : 'pt-5')}>
+          <div className={cn('flex items-center gap-2', !compactJournal && 'min-h-[70px]')}>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+              <span className="max-w-full truncate text-sm font-black text-primary">{askName} asks</span>
+              <time dir="auto" className="text-[13px] font-bold text-muted-foreground">{todayLabel()}</time>
+            </div>
+            {!compactJournal && (
+              <div className="relative -my-3 h-[88px] w-[106px] shrink-0">
+                <div aria-hidden className="absolute inset-x-3 bottom-0 h-3 rounded-[50%] bg-primary/15" />
+                <FrogSnapshot indices={look} width={114} height={128} visualOffsetY={0} className="absolute -top-[19px]" />
+              </div>
+            )}
+          </div>
+          <h2 id="frog-prompt-question" className={cn('text-balance font-black leading-[1.18] tracking-tight text-foreground',
+            compactJournal ? 'my-2 text-lg' : 'mb-4 mt-3 text-[25px] narrow:text-[21px] lg:text-[30px]')}>
+            {question}
+          </h2>
+        </div>
+        <div className="relative mx-5 flex min-h-24 flex-1 border-l-2 border-rose-200/70 pl-3 dark:border-rose-300/20 narrow:mx-4">
+          <textarea
+            aria-labelledby="frog-prompt-question"
+            dir="auto"
+            ref={textRef}
+            value={text}
+            disabled={answered}
+            maxLength={TEXT_MAX}
+            onChange={(event) => setText(event.target.value)}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+            placeholder={answered ? 'Answered today' : block?.promptPlaceholder || 'Write anything…'}
+            className="absolute inset-0 size-full resize-none bg-transparent bg-local px-3 text-[17px] font-medium leading-8 text-foreground caret-primary outline-none placeholder:text-muted-foreground/70 focus-visible:decoration-primary"
+            style={{ backgroundImage: 'repeating-linear-gradient(transparent 0 31px, hsl(var(--primary) / 0.15) 31px 32px)' }}
+          />
+        </div>
+        <div className="flex shrink-0 items-center justify-between px-5 py-3">
+          {privacyNote}
+          <span className="text-xs font-bold tabular-nums text-muted-foreground">{text.length} / {TEXT_MAX}</span>
         </div>
       </div>
-      <h2
-        id="frog-prompt-question"
-        className="mt-4 text-balance text-[26px] font-black leading-[1.15] text-foreground lg:text-[32px]"
-      >
-        {question}
-      </h2>
-      <textarea
-        ref={textRef}
-        value={text}
-        disabled={answered}
-        maxLength={TEXT_MAX}
-        onChange={(event) => setText(event.target.value)}
-        onFocus={() => setTyping(true)}
-        onBlur={() => setTyping(false)}
-        placeholder={answered ? 'Answered today' : block?.promptPlaceholder || 'Write anything…'}
-        className="mt-4 min-h-[8rem] w-full flex-1 resize-none bg-transparent text-[18px] font-semibold leading-relaxed text-foreground caret-primary outline-none placeholder:text-muted-foreground/60 lg:min-h-[14rem] lg:flex-none lg:rounded-[20px] lg:border-2 lg:border-border/70 lg:bg-card lg:px-4 lg:py-3.5 lg:focus:border-primary/60"
-      />
       {errorLine}
-      <div className="mt-3 flex shrink-0 flex-col items-center gap-3">
-        {privacyNote}
-        {submitButton}
-      </div>
+      <div className="shrink-0 pt-1">{submitButton}</div>
     </div>
   );
 
   const choiceOptions = (
     <>
-      <OptionList
-          kind={kind}
+      <CheckinOptions
           options={options}
           picked={picked}
           disabled={answered || saving}
@@ -637,17 +475,6 @@ export function FrogPromptSheet({
     </>
   );
 
-  const resultsList = results && (
-    <>
-      <p className="mb-4 text-center text-[13px] font-bold text-muted-foreground">
-        {results.total <= 1
-          ? 'You’re the first frog to answer'
-          : `${results.total.toLocaleString()} frogs have answered`}
-      </p>
-      <ResultBars options={options} results={results} picked={picked} face={indices} />
-    </>
-  );
-
   const doneButton = (
     <button
       type="button"
@@ -666,50 +493,16 @@ export function FrogPromptSheet({
         exit: { opacity: 0, y: -12 },
       };
 
-  const mobileResults = (
-    <motion.div
-      key="results"
-      {...phaseMotion}
-      transition={{ duration: 0.32, ease: EASE }}
-      className="flex min-h-0 flex-1 flex-col"
-    >
-      <div className="relative shrink-0 overflow-hidden rounded-b-[50%_32px] bg-[#447d3f] px-5 pb-9 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white dark:bg-[#2f5f2b]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_50%_0%,rgba(255,255,255,0.22),transparent_65%)]"
-        />
-        <div className="relative flex items-center">{roundClose('light')}</div>
-        <h2
-          id="frog-prompt-question"
-          className="relative mx-auto mt-1 max-w-[22rem] text-balance text-center text-[22px] font-black leading-[1.18]"
-        >
-          {question}
-        </h2>
-      </div>
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-5">
-        {resultsList}
-        <div className="mt-9">
-          <ShareCard shared={shared} onShare={() => void share()} />
-        </div>
-        <div className="mt-1 flex justify-center">
-          <Frog width={170} height={191} indices={look} arrive="hop" greet="hop" />
-        </div>
-      </div>
-      <div className="shrink-0 border-t border-border/50 bg-[hsl(var(--board-list))] px-5 pb-[calc(0.9rem+env(safe-area-inset-bottom))] pt-3 dark:bg-background">
-        {doneButton}
-      </div>
-    </motion.div>
-  );
-
-  const mobileJournal = (
+  const journal = (
     <motion.div
       key="journal"
       {...phaseMotion}
       transition={{ duration: 0.32, ease: EASE }}
-      className="flex min-h-0 flex-1 flex-col px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] transition-[padding] duration-200"
+      className="relative flex min-h-0 flex-1 flex-col bg-[#e9f2de] px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] dark:bg-[#213224] narrow:px-3 lg:py-8"
       style={{ paddingBottom: `calc(${inset}px + 1rem + ${inset ? '0px' : 'env(safe-area-inset-bottom)'})` }}
     >
-      <div className="mb-3 flex justify-end">{roundClose('dark')}</div>
+      <div aria-hidden className="pointer-events-none absolute inset-0 text-[#65924a]/[0.065] dark:text-white/[0.03]"
+        style={{ backgroundImage: 'linear-gradient(90deg,currentColor 50%,transparent 50%),linear-gradient(currentColor 50%,transparent 50%)', backgroundSize: '36px 36px' }} />
       {journalBody}
     </motion.div>
   );
@@ -764,54 +557,10 @@ export function FrogPromptSheet({
   );
 
   const desktopContent = (
-    <AnimatePresence mode="wait" initial={false}>
-      {showResults ? (
-        <motion.div
-          key="results"
-          {...phaseMotion}
-          transition={{ duration: 0.32, ease: EASE }}
-          className="flex w-full flex-col"
-        >
-          <div className="text-center">
-            <AskEyebrow name={askName} />
-            <h2
-              id="frog-prompt-question"
-              className="mx-auto mt-3 max-w-[26rem] text-balance text-[28px] font-black leading-[1.15] text-foreground"
-            >
-              {question}
-            </h2>
-          </div>
-          <div className="mt-6">{resultsList}</div>
-          <div className="mt-8 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => void share()}
-              className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] border-2 border-border/70 bg-card text-[15.5px] font-black text-foreground shadow-[0_3px_0_rgba(15,23,42,0.08)] transition-transform active:translate-y-[2px] active:shadow-none"
-            >
-              {shared ? <Check className="h-4 w-4" strokeWidth={3} /> : <Share2 className="h-4 w-4" strokeWidth={2.75} />}
-              {shared ? 'Link copied' : 'Ask your friends'}
-            </button>
-            {doneButton}
-          </div>
-        </motion.div>
-      ) : (
-        <motion.div
-          key="ask"
-          {...phaseMotion}
-          transition={{ duration: 0.32, ease: EASE }}
-          className="flex w-full flex-col"
-        >
-          {kind === 'journal' ? (
-            journalBody
-          ) : (
-            <>
-              {choiceBody}
-              {submitButton && <div className="mt-6">{submitButton}</div>}
-            </>
-          )}
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="flex w-full flex-col">
+      {choiceBody}
+      {submitButton && <div className="mt-6">{submitButton}</div>}
+    </div>
   );
 
   return createPortal(
@@ -830,7 +579,13 @@ export function FrogPromptSheet({
           className="fixed inset-0 z-[1300] flex flex-col overflow-hidden bg-[hsl(var(--board-list))] dark:bg-background"
         >
           <SheetEnteredContext.Provider value={entered}>
-            {isDesktop ? (
+            {isCommunity(kind) ? (
+              <CommunityQuestion question={question} options={options} look={lookReady ? look : undefined}
+                loading={answered && !results} invitation={invitation}
+                picked={picked} onPick={pick} results={results} disabled={answered || saving}
+                shared={shared} onShare={() => void share()} close={roundClose('dark')}
+                action={results || answered ? doneButton : submitButton} error={errorLine} />
+            ) : kind === 'journal' ? journal : isDesktop ? (
               <div className="flex min-h-0 flex-1">
                 <PondScene
                   look={look}
@@ -848,7 +603,7 @@ export function FrogPromptSheet({
               </div>
             ) : (
               <AnimatePresence mode="wait" initial={false}>
-                {showResults ? mobileResults : kind === 'journal' ? mobileJournal : mobileChoice}
+                {mobileChoice}
               </AnimatePresence>
             )}
           </SheetEnteredContext.Provider>

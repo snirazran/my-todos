@@ -28,6 +28,9 @@ export type MilestoneConfig = {
 
 export type MilestoneRowView = {
   trackId: string;
+  claimedLevel: number;
+  targets: number[];
+  repeatEvery: number;
   name: string;
   emoji: string;
   metric: MilestoneMetric;
@@ -228,18 +231,25 @@ export function buildMilestoneRow(
   const copy = MILESTONE_METRICS[track.metric];
   const progress = Math.max(0, Math.floor(value));
   const totalLevels = track.repeatEvery > 0 ? null : track.steps.length;
+  // Claims are permanent even if a live metric (such as owned outfits) falls.
+  const badge = {
+    trackId: track.id,
+    name: track.name,
+    emoji: track.emoji,
+    metric: track.metric,
+    claimedLevel: safeClaimed,
+    targets: track.steps.map(({ target }) => target),
+    repeatEvery: track.repeatEvery,
+    totalLevels,
+    progress,
+  };
   if (!step) {
     const last = track.steps[track.steps.length - 1];
     const target = last?.target ?? 0;
     return {
-      trackId: track.id,
-      name: track.name,
-      emoji: track.emoji,
-      metric: track.metric,
+      ...badge,
       level: track.steps.length,
-      totalLevels,
       label: copy.label(target),
-      progress,
       target,
       previousTarget: target,
       rewards: [],
@@ -252,14 +262,9 @@ export function buildMilestoneRow(
   if (reached.length > 1) {
     const top = reached[reached.length - 1];
     return {
-      trackId: track.id,
-      name: track.name,
-      emoji: track.emoji,
-      metric: track.metric,
+      ...badge,
       level: safeClaimed + reached.length,
-      totalLevels,
       label: copy.label(top.target),
-      progress,
       target: top.target,
       previousTarget: previous?.target ?? 0,
       rewards: mergeMilestoneRewards(reached),
@@ -269,14 +274,9 @@ export function buildMilestoneRow(
     };
   }
   return {
-    trackId: track.id,
-    name: track.name,
-    emoji: track.emoji,
-    metric: track.metric,
+    ...badge,
     level: safeClaimed + 1,
-    totalLevels,
     label: copy.label(step.target),
-    progress,
     target: step.target,
     previousTarget: previous?.target ?? 0,
     rewards: step.rewards,

@@ -273,7 +273,7 @@ export default function BulkAddReviewSheet({
               className={cn(
                 'min-w-0 text-[13px] font-bold sm:flex-1',
                 problem
-                  ? 'mb-3 text-center text-rose-500 sm:mb-0 sm:text-left'
+                  ? 'mb-3 text-center text-rose-500 dark:text-destructive sm:mb-0 sm:text-left'
                   : 'hidden text-muted-foreground sm:flex sm:items-center sm:gap-1.5',
               )}
             >

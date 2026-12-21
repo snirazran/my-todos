@@ -33,7 +33,7 @@ export default function BulkConfirmDialog({
     >
       {() => (
         <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-2 sm:pt-5">
-          <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-red-500/12 text-red-500">
+          <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive">
             <AlertTriangle className="h-7 w-7" strokeWidth={2.5} />
           </div>
           <h3 className="mb-1 text-center text-[17px] font-black text-foreground">
@@ -49,7 +49,7 @@ export default function BulkConfirmDialog({
               onConfirm();
               onClose();
             }}
-            className="h-12 w-full rounded-2xl bg-red-500 text-[14px] font-black tracking-wide text-white transition active:translate-y-[2px]"
+            className="h-12 w-full rounded-2xl bg-red-500 text-[14px] font-black tracking-wide text-white dark:bg-destructive dark:text-destructive-foreground transition active:translate-y-[2px]"
           >
             {confirmLabel}
           </button>

@@ -1,40 +1,22 @@
-import { HABIT_IDEAS, ideaCategory, normalizeIdeaText } from '@/lib/habits/ideaLibrary';
-import { matchSuggestionBuckets } from '../quick-add/utils';
+import { memo } from 'react';
+import { taskArt } from './taskArt';
+import { TaskFrog } from './TaskFrog';
 
-// Keep the same artwork as the habit picker for goals created from suggestions.
-const library = new Map(HABIT_IDEAS.map(idea => [normalizeIdeaText(idea.text), idea]));
-const activities: [RegExp, string][] = [
-  [/\b(?:cinema|movies?)\b|קולנוע|לראות סרט/i, '🎬'],
-  [/\btennis\b|טניס/i, '🎾'],
-  [/\bmeet(?:ing)?\b|לפגוש|להיפגש|פגישה/i, '🤝'],
-  [/\b(?:walks?|walking|steps?|hike|hiking)\b|הליכה|ללכת|צעדים/i, '👟'],
-  [/\b(?:run|running|jog|jogging)\b|ריצה|לרוץ/i, '🏃'],
-  [/\b(?:gym|work ?outs?|weights?|lift|strength)\b|כושר|משקולות|אימון/i, '🏋️'],
-  [/\b(?:water|hydrate|hydration)\b|לשתות מים/i, '💧'],
-  [/\b(?:read|reading|books?|pages?)\b|לקרוא|קריאה|עמודים/i, '📖'],
-  [/\b(?:meditat\w*|yoga|stretch\w*)\b|יוגה|מדיטציה|מתיחות/i, '🧘'],
-  [/\b(?:bedtime|sleep\w*|nap)\b|לישון|שינה/i, '🌙'],
-  [/\b(?:journal\w*|write|writing)\b|לכתוב|כתיבה|יומן/i, '✍️'],
-  [/\b(?:buy|shop|groceries)\b|לקנות|קניות/i, '🛒'],
-  [/\b(?:music|piano|guitar)\b|מוזיקה|לנגן/i, '🎵'],
-];
-const categories: Record<string, string> = {
-  fitness: '💪', mindfulness: '🌿', relationships: '💬', cooking: '🥗', home: '🏡',
-  learning: '📚', creativity: '🎨', hobbies: '🎸', productivity: '🎯',
-};
-const tints = ['#0ea5e9', '#ec4899', '#eab308', '#22c55e', '#a855f7', '#f97316'];
-
-export function GoalArt({ text }: { text: string }) {
-  const idea = library.get(normalizeIdeaText(text));
-  const symbol = idea?.emoji ?? activities.find(([pattern]) => pattern.test(text))?.[1]
-    ?? categories[matchSuggestionBuckets(text)[0]];
-  const seed = Array.from(text).reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0);
-  const color = idea ? ideaCategory(idea.categoryId).color : tints[seed % tints.length];
-  const initial = Array.from(text.trim())[0]?.toUpperCase();
+export const GoalArt = memo(function GoalArt({ text, taskRow = false }: { text: string; taskRow?: boolean }) {
+  const art = taskArt(text);
   return (
-    <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] text-[24px] leading-none"
-      style={{ backgroundColor: color + '24' }}>
-      {symbol ?? <span className="text-lg font-bold text-foreground/75">{initial || '🌱'}</span>}
+    <span
+      aria-hidden
+      className={`pointer-events-none grid size-11 shrink-0 place-items-center rounded-[15px] text-[24px] leading-none ${taskRow ? 'narrow:size-9 narrow:rounded-xl narrow:text-xl' : ''}`}
+      style={{ backgroundColor: art.color + '24' }}
+    >
+      {'frog' in art ? <TaskFrog look={art.frog} /> : art.emoji === '🌬️' ? (
+        <svg viewBox="0 0 32 32" className="size-[1.2em]" fill="none">
+          <path d="M3 14h17c8 0 8-11 1-10-2 .3-3.5 2-3.5 4M4 19h20c5 0 7-5 4-8M8 23h8c5 0 5 6 0 6" stroke="#279a9a" strokeWidth="2.7" strokeLinecap="round" />
+          <path d="M3 4c9-2 12 2 10 7C7 13 4 9 3 4Z" fill="#7bc859" />
+          <path d="m8 7 5 4" stroke="#478743" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      ) : art.emoji}
     </span>
   );
-}
+});

@@ -219,7 +219,7 @@ export function ChecklistCheckbox({
         className={`grid place-items-center rounded-[30%] border-2 text-primary-foreground transition-colors duration-150 ${
           checked
             ? 'border-primary bg-primary'
-            : 'border-muted-foreground/40 bg-transparent [@media(hover:hover)]:hover:border-primary/60'
+            : 'border-muted-foreground/40 bg-transparent dark:border-input [@media(hover:hover)]:hover:border-primary/60'
         }`}
         style={{ width: size, height: size }}
       >
@@ -624,7 +624,7 @@ function ChecklistRow({
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => onRemove(false)}
           aria-label="Remove step"
-          className="mt-1.5 shrink-0 rounded-lg p-1.5 text-muted-foreground/40 opacity-0 transition-all hover:text-rose-500 focus-visible:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+          className="mt-1.5 shrink-0 rounded-lg p-1.5 text-muted-foreground/40 opacity-0 transition-all hover:text-rose-500 dark:hover:text-destructive focus-visible:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
         >
           <X className="h-4 w-4" />
         </button>

@@ -1,13 +1,13 @@
 'use client';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import useSWR, { mutate } from 'swr';
 import { create } from 'zustand';
 import { useAuth } from '@/components/auth/AuthContext';
 import { BaseSheet } from '@/components/ui/BaseSheet';
-import { PlusSheetHero } from '@/components/ui/PlusMembershipSheet';
+import { PlusSheetHero, PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
 import { PerkLedger, PlusEarnedStrip, PlusGoldButton } from '@/components/ui/plus/PlusKit';
 import { getPlusContext } from '@/lib/plusPaywall';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
@@ -101,6 +101,8 @@ function PlusEndingTriggers() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const fromPush = searchParams.get('plus') === 'ending';
+  const manage = searchParams.get('plus') === 'membership';
+  const [membership, setMembership] = useState(false);
   const { data } = useSWR<{ plusTrialEndsAt?: string | null }>(
     user ? '/api/user' : null,
     bootstrapFetcher,
@@ -109,7 +111,7 @@ function PlusEndingTriggers() {
   const endsAt = data?.plusTrialEndsAt ?? null;
 
   useEffect(() => {
-    if (!fromPush || !user) return;
+    if ((!fromPush && !manage) || !user) return;
     const url = new URL(window.location.href);
     url.searchParams.delete('plus');
     window.history.replaceState(
@@ -117,8 +119,9 @@ function PlusEndingTriggers() {
       '',
       `${url.pathname}${url.search}${url.hash}`,
     );
-    showPlusEnding('push');
-  }, [fromPush, user]);
+    if (manage) setMembership(true);
+    else showPlusEnding('push');
+  }, [fromPush, manage, user]);
 
   useEffect(() => {
     if (!endsAt || pathname !== '/') return;
@@ -126,7 +129,7 @@ function PlusEndingTriggers() {
     showPlusEnding('in_app');
   }, [endsAt, pathname]);
 
-  return null;
+  return membership && user ? <PlusMembershipSheet open onClose={() => setMembership(false)} /> : null;
 }
 
 export function PlusEndingHost() {

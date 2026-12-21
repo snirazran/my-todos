@@ -2,22 +2,21 @@
 
 import { notePlusTrialOffered } from '@/lib/plus/trialOffer';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import dynamic from 'next/dynamic';
 import * as Dialog from '@radix-ui/react-dialog';
-import { animate, motion, AnimatePresence, useMotionValue, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { Capacitor } from '@capacitor/core';
 import { Icon } from '@/components/ui/Icon';
-import { Check, ChevronLeft, Loader2, ShieldAlert, X } from 'lucide-react';
-import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
-import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
-import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
+import Fly from './fly';
+import { PlusComparison } from './plus/PlusComparison';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import {
+  formatPlusPrice,
   getPlusPricing,
   isPaymentPending,
   purchaseErrorCode,
@@ -32,17 +31,16 @@ import {
   ONBOARDING_PLUS_OFFERING,
   getPlusContext,
   focusedOffer,
-  prizeName,
   trialDays,
-  type PaywallContext,
   type TrialPeriod,
 } from '@/lib/plusPaywall';
-import type { PlusFocus, Prize } from '@/lib/plus/rewards';
-import { PrizeArt } from './plus/PrizeArt';
+import type { PlusFocus } from '@/lib/plus/rewards';
+import { EMPTY_DEMO, PlanPond, PlusPlayground } from './plus/PlusPlayground';
+import { SeasonIcon } from './plus/PlusExamples';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
-import { PerkLedger, PlusEarnedStrip, PlusGoldButton, PlusSetStrip, PlusStage } from '@/components/ui/plus/PlusKit';
+import { PlusGoldButton } from '@/components/ui/plus/PlusKit';
 import {
   previewCacheKey,
   fetchPlusPreview,
@@ -58,10 +56,9 @@ import {
 } from '@/lib/guestLink';
 import { GoogleIcon } from '@/components/ui/GoogleIcon';
 import { AppleIcon } from '@/components/ui/AppleIcon';
-import { HOME_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
-
-const RoomPreview = dynamic(() => import('@/components/room/RoomPreview').then((mod) => mod.RoomPreview), { ssr: false });
+import { randomUUID } from '@/lib/uuid';
+import styles from './plus/UpgradeOffer.module.css';
 
 type View = 'offer' | 'compare';
 type Step = 'offer' | 'checkout';
@@ -79,29 +76,13 @@ type PaywallSession = {
   step: string;
 };
 
-const PAYWALL_VARIANT = 'one_page_v1';
+const PAYWALL_VARIANT = 'plus_playground_v3';
 
 export const APPLE_EULA_URL =
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 export const TERMS_URL = 'https://frogress.com/terms';
 export const PRIVACY_URL = 'https://frogress.com/privacy';
 
-
-const desktopQuery = '(min-width: 768px)';
-
-function subscribeDesktop(callback: () => void) {
-  const mql = window.matchMedia(desktopQuery);
-  mql.addEventListener('change', callback);
-  return () => mql.removeEventListener('change', callback);
-}
-
-function useIsDesktop() {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(desktopQuery).matches,
-    () => false,
-  );
-}
 
 const PREMIUM_CONFIRM_LATE_MS = 10 * 60 * 1000;
 
@@ -159,6 +140,8 @@ export type PlusPaywallArgs = {
   focus?: PlusFocus;
 };
 
+const subscribeToHydration = () => () => {};
+
 export function usePlusPaywall({
   open,
   onClose,
@@ -168,8 +151,7 @@ export function usePlusPaywall({
   offering,
   variant = PAYWALL_VARIANT,
 }: PlusPaywallArgs) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
 
   const [view, setView] = useState<View>('offer');
   const [step, setStep] = useState<Step>('offer');
@@ -182,24 +164,33 @@ export function usePlusPaywall({
   const [linking, setLinking] = useState<'google' | 'apple' | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   useRegisterOpenSheet(open);
-  const [pricing, setPricing] = useState<Partial<
-    Record<PlanId, PlusPriceInfo>
-  > | null>(null);
-  const [pricingFailed, setPricingFailed] = useState(false);
-  const [pricingLoading, setPricingLoading] = useState(true);
-  const isDesktop = useIsDesktop();
   const reduceMotion = useReducedMotion();
   const [pricingAttempt, setPricingAttempt] = useState(0);
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const [quote, setQuote] = useState<{
+    attempt: number;
+    uid?: string;
+    offering?: string;
+    prices: Awaited<ReturnType<typeof getPlusPricing>> | null;
+  } | null>(null);
+  const pricingLoading = !quote || quote.attempt !== pricingAttempt || quote.offering !== offering || quote.uid !== uid;
+  const cached = uid && cachedPricing?.uid === uid && cachedPricing.offering === offering
+    ? cachedPricing.prices : null;
+  const pricing = pricingLoading ? cached : quote.prices;
+  const pricingFailed = !pricingLoading && !pricing?.monthly && !pricing?.yearly;
   const sessionRef = React.useRef<PaywallSession | null>(null);
   const planRef = React.useRef(plan);
-  planRef.current = plan;
   const pricesLoadedRef = React.useRef(false);
-  pricesLoadedRef.current = !!(pricing?.yearly || pricing?.monthly);
-  const paywallProps = () => ({
+  useEffect(() => {
+    planRef.current = plan;
+    pricesLoadedRef.current = !!(pricing?.yearly || pricing?.monthly);
+  }, [plan, pricing]);
+  const paywallProps = React.useCallback(() => ({
     placement,
     variant,
     paywall_session: sessionRef.current?.id,
-  });
+  }), [placement, variant]);
   const markClose = (method: CloseMethod) => {
     if (sessionRef.current) sessionRef.current.closeMethod = method;
   };
@@ -229,21 +220,15 @@ export function usePlusPaywall({
       el.removeEventListener('scroll', update);
       observer.disconnect();
     };
-  }, [scrollNode, view, open]);
+  }, [scrollNode, view, step, open]);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setPricingLoading(true);
-    setPricingFailed(false);
-    const uid = auth?.currentUser?.uid;
-    setPricing(
-      uid && cachedPricing?.uid === uid && cachedPricing.offering === offering
-        ? cachedPricing.prices
-        : null,
-    );
+    const request = { attempt: pricingAttempt, uid, offering };
     getPlusPricing(offering)
       .then((prices) => {
+        if (cancelled) return;
         if (uid && (prices.yearly || prices.monthly)) cachedPricing = { uid, offering, prices };
         if (prices.yearly || prices.monthly) {
           notePlusTrialOffered(
@@ -252,44 +237,32 @@ export function usePlusPaywall({
             ),
           );
         }
-        if (cancelled) return;
-        setPricing(prices);
-        setPricingFailed(!prices.yearly && !prices.monthly);
-        setPlan((current) => prices[current] ? current : prices.yearly ? 'yearly' : 'monthly');
-        if (!prices.yearly && !prices.monthly) {
+        setQuote({ ...request, prices });
+        if (prices.yearly || prices.monthly) {
+          setPlan((current) => prices[current] ? current : prices.yearly ? 'yearly' : 'monthly');
+        } else {
           trackAnalyticsEvent('paywall_prices_failed', { ...paywallProps(), error_code: 'no_packages' });
         }
       })
       .catch((err) => {
         console.error('Could not read Plus prices from the store', err);
         if (cancelled) return;
-        setPricingFailed(true);
+        setQuote({ ...request, prices: null });
         trackAnalyticsEvent('paywall_prices_failed', {
           ...paywallProps(),
           error_code: purchaseErrorCode(err),
           reason: err instanceof Error ? err.message.slice(0, 80) : 'unknown',
         });
-      })
-      .finally(() => {
-        if (!cancelled) setPricingLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [open, pricingAttempt, offering]);
+  }, [open, pricingAttempt, uid, offering, paywallProps]);
 
   useEffect(() => {
     if (!open) return;
-    setView('offer');
-    setStep('offer');
-    setStepDirection(1);
-    setPlan('yearly');
-    setPurchasing(false);
-    setPurchaseError(null);
-    setNeedsAccount(false);
-    setLinkError(null);
     const session: PaywallSession = {
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       openedAt: Date.now(),
       ctaTaps: 0,
       sheetResult: 'none',
@@ -324,6 +297,7 @@ export function usePlusPaywall({
     if (next === plan) return;
     if (sessionRef.current) sessionRef.current.planChanged = true;
     trackAnalyticsEvent('paywall_plan_selected', { ...paywallProps(), plan: next, from_plan: plan });
+    setPurchaseError(null);
     setPlan(next);
   };
 
@@ -363,7 +337,7 @@ export function usePlusPaywall({
   };
 
   const startPurchase = async () => {
-    if (purchasing || !pricing?.[plan]) return;
+    if (purchasing || pricingLoading || pricingFailed || !pricing?.[plan]) return;
     const session = sessionRef.current;
     const isGuest = !!auth?.currentUser?.isAnonymous;
     if (session) session.ctaTaps += 1;
@@ -455,6 +429,7 @@ export function usePlusPaywall({
   const selected = pricing?.[plan];
   const paywallContext = getPlusContext(placement, frogName);
   const changeView = (next: View) => {
+    scrollRef.current?.focus({ preventScroll: true });
     setView(next);
     scrollRef.current?.scrollTo({ top: 0 });
     if (next !== 'compare') return;
@@ -465,11 +440,11 @@ export function usePlusPaywall({
   const stepIndex = Math.max(0, steps.indexOf(step));
   const onPlans = step === 'checkout';
   const goStep = (next: Step) => {
+    scrollRef.current?.focus({ preventScroll: true });
     setStepDirection(steps.indexOf(next) >= stepIndex ? 1 : -1);
     setStep(next);
     scrollRef.current?.scrollTo({ top: 0 });
-    if (next !== 'offer') markStep(next);
-    else if (sessionRef.current) sessionRef.current.step = next;
+    markStep(next);
   };
   const showBack = view === 'compare' || step !== 'offer';
   const goBack = () => {
@@ -509,7 +484,6 @@ export function usePlusPaywall({
     pricing,
     pricingFailed,
     pricingLoading,
-    isDesktop,
     reduceMotion,
     setPricingAttempt,
     markClose,
@@ -543,7 +517,16 @@ export function usePlusPaywall({
 }
 
 export function PlusUpgradeModal(props: PlusPaywallArgs) {
-  const { open, onClose, placement = 'unknown' } = props;
+  return (
+    <AnimatePresence>
+      {props.open && <PlusOfferDialog key={props.placement} {...props} />}
+    </AnimatePresence>
+  );
+}
+
+function PlusOfferDialog(props: PlusPaywallArgs) {
+  const open = useIsPresent();
+  const { onClose, placement = 'unknown' } = props;
   const { user } = useAuth();
   const preview = usePlusPreview();
   const { data: me } = useSWR<{ frogName?: string | null }>(
@@ -564,7 +547,7 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
     linkError,
     pricing,
     pricingFailed,
-    isDesktop,
+    pricingLoading,
     reduceMotion,
     setPricingAttempt,
     markClose,
@@ -580,67 +563,48 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
     selected,
     paywallContext: baseContext,
     changeView,
-    pricesPending,
+    markStep,
+    goBack,
+    goStep,
+    onPlans,
   } = usePlusPaywall({
     ...props,
+    open,
     frogName,
     offering: props.offering ?? (preview?.offer ? ONBOARDING_PLUS_OFFERING : undefined),
   });
   const fromPreview = placement.startsWith('plus_preview');
   const settings = placement === 'settings_menu';
+  const showSeason = settings || (placement === 'season_plus_track' && !props.focus);
   const ended = placement === 'plus_preview_ended' || (fromPreview && preview?.phase === 'offer');
-  const { data: previewData } = useSWR<PlusPreviewPayload>(
-    user && open && (fromPreview || settings)
-      ? previewCacheKey(user.uid, settings ? 'settings' : ended ? 'ended' : 'active')
+  const { data: previewData, isLoading: loadingPreview } = useSWR<PlusPreviewPayload>(
+    user && open && (fromPreview || showSeason)
+      ? previewCacheKey(user.uid, showSeason ? 'settings' : ended ? 'ended' : 'active')
       : null,
     fetchPlusPreview,
     { revalidateOnFocus: false },
   );
+  const [demo, setDemo] = useState(EMPTY_DEMO);
   const [entered, setEntered] = useState(false);
-  const [present, setPresent] = useState(open);
-  const fade = useMotionValue(0);
-  const lift = useMotionValue(0);
-  useEffect(() => {
-    if (open) setPresent(true);
-    else setEntered(false);
-  }, [open]);
-  useEffect(() => {
-    if (!open && fade.get() === 0) return;
-    if (open && fade.get() === 0) lift.set(reduceMotion ? 0 : 32);
-    let cancelled = false;
-    const easing = { duration: 0.22, ease: 'easeOut' } as const;
-    const fading = animate(fade, open ? 1 : 0, easing);
-    const lifting = animate(lift, open || reduceMotion ? 0 : 24, easing);
-    fading.then(() => {
-      if (cancelled) return;
-      if (open) setEntered(true);
-      else setPresent(false);
-    });
-    return () => {
-      cancelled = true;
-      fading.stop();
-      lifting.stop();
-    };
-  }, [open, fade, lift, reduceMotion]);
-
+  const transition = { duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' } as const;
   if (!mounted) return null;
 
+  const exploring = view === 'offer' && !onPlans;
+  const showPlans = () => {
+    if (view === 'compare') changeView('offer');
+    if (!onPlans) goStep('checkout');
+  };
   const period = plan === 'yearly' ? 'year' : 'month';
   const days = trialDays(selected?.trialPeriod);
-  const freeFor = days ? `${days} days` : selected?.trialDuration ?? null;
-  const cta = freeFor ? (days ? `Try ${days} days free` : 'Start my free trial') : 'Get Plus';
-  const discounted = !!selected?.regular && selected.regular.amount > selected.amount;
-  const was = discounted ? (
-    <s className="ml-1 font-semibold opacity-70">{selected!.regular!.priceString}</s>
-  ) : null;
-  const terms = !selected ? (
-    pricingFailed ? null : 'Checking your store’s prices…'
-  ) : selected.hasIntroPrice ? (
-    `Intro offer at checkout, then ${selected.priceString}/${period}. Cancel anytime.`
-  ) : (
+  const freeFor = days ? `${days} ${days === 1 ? 'day' : 'days'}` : selected?.trialDuration;
+  const cta = freeFor ? `Try ${freeFor} free` : 'Get Frogress Plus';
+  const unavailable = pricingFailed && !pricingLoading;
+  const terms = !selected || pricingLoading ? null : (
     <>
-      {freeFor ? `Free for ${freeFor}, then ` : ''}
-      {selected.priceString}/{period}{was}. Cancel anytime.
+      {freeFor && `${freeFor} free, then `}
+      {selected.hasIntroPrice && (freeFor ? 'intro offer at checkout, then ' : 'Intro offer at checkout, then ')}
+      <span className="whitespace-nowrap">{selected.priceString}/{period}.</span>
+      <span className="block">Renews automatically. Cancel anytime.</span>
     </>
   );
   const yearlyDeal = !!pricing?.yearly?.regular && pricing.yearly.regular.amount > pricing.yearly.amount;
@@ -658,127 +622,161 @@ export function PlusUpgradeModal(props: PlusPaywallArgs) {
   const paywallContext = ended && recap?.earned?.flies === 0 && recap.earned.rareItems === 0
     ? { ...offer, sub: 'You’re back on Free. Your progress is saved.' }
     : offer;
-  const hero = (
-    <OfferHero
-      key={placement}
-      context={paywallContext}
-      desktop={isDesktop}
-      look={props.previewItem ? look : undefined}
-      focus={focus}
-      settingsPrize={settings ? data?.nextPrize : undefined}
-      ended={ended}
-      recap={recap}
-    />
-  );
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
       <Dialog.Portal forceMount>
-          {(open || present) && (
-            <>
-              <Dialog.Overlay forceMount asChild>
-                <motion.div
-                  style={{ opacity: fade }}
-                  className={cn('fixed inset-0 z-[10008] bg-black/50 md:backdrop-blur-sm', !open && 'pointer-events-none')}
-                />
-              </Dialog.Overlay>
-              <Dialog.Content
-                forceMount
-                asChild
-                aria-describedby="plus-description"
-                onOpenAutoFocus={() => { returnFocusRef.current = document.activeElement as HTMLElement | null; }}
-                onCloseAutoFocus={(event) => {
-                  event.preventDefault();
-                  returnFocusRef.current?.focus();
-                }}
-                onEscapeKeyDown={(event) => {
-                  if (needsAccount) {
-                    event.preventDefault();
-                    if (!linking) dismissAccountPrompt();
-                  } else if (purchasing) event.preventDefault();
-                  else markClose('escape');
-                }}
-                onPointerDownOutside={() => markClose('outside')}
-              >
-                <motion.div
-                  style={{ opacity: fade, y: lift }}
-                  className={cn('plus-paywall fixed inset-0 z-[10009] m-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-background text-foreground shadow-2xl outline-none md:h-[min(600px,calc(100dvh-3rem))] md:w-[min(1000px,calc(100vw-3rem))] md:rounded-[32px]', !open && 'pointer-events-none')}
-                >
-                  <Dialog.Title className="sr-only">Frogress Plus</Dialog.Title>
-                  <Dialog.Description id="plus-description" className="sr-only">
-                    {paywallContext.sub} Choose a plan below. Prices and eligible offers come from your store.
-                  </Dialog.Description>
-                  <SheetEnteredContext.Provider value={entered}>
-                  <div inert={needsAccount || undefined} className="flex min-h-0 flex-1 flex-col">
-                    <div className="flex min-h-0 flex-1">
-                      {isDesktop && hero}
-                      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                        <header className="relative flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] short:pb-1 md:px-6 md:pt-4">
-                          {view === 'compare' ? (
-                            <button type="button" onClick={() => changeView('offer')} disabled={purchasing} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl pr-3 text-sm font-bold hover:bg-white/10 disabled:opacity-50">
-                              <ChevronLeft className="h-5 w-5" aria-hidden /> Back
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-2 text-base font-black tracking-tight">
-                              <Icon name="frogPlus" className="h-10 w-10 drop-shadow-[0_2px_0_rgba(22,8,48,0.3)]" />
-                              Frogress <span className="rounded-full bg-[hsl(var(--primary))] px-2.5 py-1 text-[11px] tracking-wide text-[hsl(var(--primary-foreground))]">PLUS</span>
-                            </span>
-                          )}
-                          <Dialog.Close asChild>
-                            <button type="button" disabled={purchasing} onClick={() => markClose('close_button')} aria-label="Close Plus" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.14)] transition-[background-color,transform] hover:bg-white/15 active:scale-90 disabled:opacity-50">
-                              <X className="h-5 w-5" strokeWidth={2.5} aria-hidden />
-                            </button>
-                          </Dialog.Close>
-                        </header>
-                        <div ref={bindScroll} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-4 md:px-6">
-                          {view === 'compare' ? <CompareView /> : (
-                            <div className={cn('flex min-h-full flex-col', isDesktop && 'justify-center')}>
-                              {!isDesktop && hero}
-                              <PerkLedger perks={paywallContext.perks} onSeeAll={() => changeView('compare')} className="mt-3.5 short:mt-3 md:mt-0" />
+        <Dialog.Overlay forceMount asChild>
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={transition}
+            className={cn('fixed inset-0 z-[10008] bg-black/50 md:backdrop-blur-sm', !open && 'pointer-events-none')}
+          />
+        </Dialog.Overlay>
+        <Dialog.Content
+          forceMount
+          asChild
+          onOpenAutoFocus={() => { returnFocusRef.current = document.activeElement as HTMLElement | null; }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocusRef.current?.focus();
+          }}
+          onEscapeKeyDown={(event) => {
+            if (needsAccount) {
+              event.preventDefault();
+              if (!linking) dismissAccountPrompt();
+            } else if (purchasing) event.preventDefault();
+            else if (!exploring) {
+              event.preventDefault();
+              goBack();
+            } else markClose('escape');
+          }}
+          onPointerDownOutside={() => markClose('outside')}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+            transition={transition}
+            onAnimationComplete={() => { if (open) setEntered(true); }}
+            className={cn(styles.dialog, !open && 'pointer-events-none')}
+          >
+            <Dialog.Title className="sr-only">Frogress Plus</Dialog.Title>
+            <Dialog.Description className="sr-only">
+              Explore Plus with sample rewards. Review the price and trial details before subscribing.
+            </Dialog.Description>
+            <SheetEnteredContext.Provider value={entered}>
+              <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
+                {exploring && <div className={styles.sky} aria-hidden><span /><span /><span /><span /></div>}
+                <header className={styles.toolbar}>
+                  {!exploring && (
+                    <button type="button" aria-label="Back" disabled={purchasing} className={styles.back}
+                      onClick={goBack}>
+                      <ChevronLeft aria-hidden />
+                    </button>
+                  )}
+                  <div className={styles.brand} aria-hidden>
+                    <Icon name="frogPlus" size={38} />Frogress <span>Plus</span>
+                  </div>
+                  <Dialog.Close asChild>
+                    <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
+                      aria-label="Close Plus" className={styles.close}>
+                      <X className="size-5" strokeWidth={2.75} aria-hidden />
+                    </button>
+                  </Dialog.Close>
+                </header>
+                <div ref={bindScroll} className={styles.scroll} tabIndex={0} role="region"
+                  aria-label={view === 'compare' ? 'Free and Plus comparison' : onPlans ? 'Choose a plan' : 'Explore Frogress Plus'}>
+                  {view === 'compare' ? <PlusComparison frogName={frogName} /> : onPlans ? (
+                    <section className={styles.checkout}>
+                      <PlanPond look={look} />
+                      <h2>{unavailable ? 'Plans unavailable' : 'Choose your plan'}</h2>
+                      {unavailable ? (
+                        <div className="text-center">
+                          <p role="status" className="mb-5 text-sm font-semibold">We couldn’t load your store’s prices.</p>
+                          <PlusGoldButton disabled={purchasing} onClick={() => setPricingAttempt((attempt) => attempt + 1)}>
+                            Try again
+                          </PlusGoldButton>
+                        </div>
+                      ) : (
+                        <>
+                          <ul className={styles.promise} aria-label="Included with either plan">
+                            <li><span aria-hidden><Fly premium interactive={false} paused size={44} y={-4} /></span>Golden fly buddy</li>
+                            <li><SeasonIcon />Season rewards</li>
+                            <li><Icon name="closetGifts" size={29} />2 prizes per gift</li>
+                            <li><Icon name="quests" size={29} />2× quest flies</li>
+                          </ul>
+                          {deadline && <p className="mb-2 text-center text-[13px] font-bold text-primary">{deadline}</p>}
+                          <OfferPlans plan={plan} onSelect={selectPlan} pricing={pricing} busy={purchasing || pricingLoading} />
+                          {selected && !pricingLoading && (
+                            <div aria-live="polite" className={styles.billing}>
+                              <div>
+                                <span>Today</span>
+                                <b>{freeFor ? `${freeFor} free` : selected.hasIntroPrice ? 'Intro price at checkout' : selected.priceString}</b>
+                              </div>
+                              <div>
+                                <span>{freeFor && !selected.hasIntroPrice ? 'After your trial' : 'Renews'}</span>
+                                <b>{freeFor || selected.hasIntroPrice ? `${selected.priceString}/${period}` : plan === 'yearly' ? 'Every year' : 'Every month'}</b>
+                              </div>
                             </div>
                           )}
-                        </div>
-                        <footer data-more={moreBelow || undefined} className="plus-dock relative max-h-[58dvh] shrink-0 overflow-y-auto px-5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-3.5 narrow:px-3 md:px-6 md:pb-4">
-                          {deadline ? (
-                            <p className="mb-2 text-center text-[12.5px] font-black text-primary">{deadline}</p>
-                          ) : null}
-                          <PlanSwitch plan={plan} onSelect={selectPlan} pricing={pricing}
-                            pricingFailed={pricingFailed} busy={purchasing}
-                            onRetry={() => setPricingAttempt((attempt) => attempt + 1)} />
-                          <PlusGoldButton
-                            className="mt-3"
-                            onClick={startPurchase}
-                            disabled={purchasing || pricesPending || !selected}
-                            loading={pricesPending}
-                          >
-                            {purchasing
-                              ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Processing…</>
-                              : pricesPending
-                                ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading prices" />
-                                : cta}
+                        </>
+                      )}
+                      <button type="button" className={styles.compare} onClick={() => changeView('compare')} disabled={purchasing}>
+                        Compare Free and Plus <ChevronRight aria-hidden size={16} />
+                      </button>
+                    </section>
+                  ) : (
+                    <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
+                      demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={showSeason ? data?.nextPrize : undefined}
+                      loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
+                      recap={recap} fromPreview={fromPreview} ended={ended} placement={placement} />
+                  )}
+                </div>
+                <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined}>
+                  {view === 'compare' || !onPlans ? (
+                    <>
+                      <PlusGoldButton onClick={showPlans} className={styles.action}>
+                        {onPlans ? 'Back to plans' : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
+                      </PlusGoldButton>
+                      {view !== 'compare' && (
+                        <button type="button" className={styles.compare} onClick={() => changeView('compare')}>
+                          Compare Free and Plus <ChevronRight aria-hidden size={16} />
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {!unavailable && (
+                        <>
+                          <PlusGoldButton className={styles.action} onClick={startPurchase}
+                            disabled={purchasing || pricingLoading || !selected} loading={pricingLoading || purchasing}>
+                            {purchasing || pricingLoading ? (
+                              <><Loader2 className="size-5 motion-safe:animate-spin" aria-hidden />
+                                {purchasing ? 'Processing…' : 'Checking prices…'}</>
+                            ) : cta}
                           </PlusGoldButton>
-                          <p aria-live="polite" role={purchaseError ? 'alert' : undefined} className={cn('mt-2.5 min-h-[18px] text-balance text-center text-[12.5px] font-bold leading-snug', purchaseError ? 'text-red-200' : 'text-muted-foreground')}>
-                            {purchaseError ?? terms}
-                          </p>
-                          <LegalRow busy={purchasing} onRestore={restorePurchases} />
-                        </footer>
-                      </div>
-                    </div>
-                  </div>
-                  </SheetEnteredContext.Provider>
+                          <p aria-live="polite" className={styles.terms}>{terms}</p>
+                        </>
+                      )}
+                      {purchaseError && <p role="alert" className="mt-2 text-center text-sm font-bold text-red-700 dark:text-red-300">{purchaseError}</p>}
+                      <LegalRow busy={purchasing} onRestore={restorePurchases} />
+                    </>
+                  )}
+                </footer>
+              </div>
+            </SheetEnteredContext.Provider>
 
-              <PlusAccountPrompt
-                open={needsAccount}
-                linking={linking}
-                linkError={linkError}
-                onDismiss={dismissAccountPrompt}
-                onLink={(provider) => void linkGuestAccount(provider)}
-                onEmail={continueWithEmail}
-              />
-                </motion.div>
-              </Dialog.Content>
-            </>
-          )}
+            <PlusAccountPrompt
+              open={needsAccount}
+              linking={linking}
+              linkError={linkError}
+              onDismiss={dismissAccountPrompt}
+              onLink={(provider) => void linkGuestAccount(provider)}
+              onEmail={continueWithEmail}
+            />
+          </motion.div>
+        </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
@@ -798,141 +796,69 @@ function usePaywallLook(open: boolean, preview?: PaywallPreviewItem | null) {
   }, [skin, hat, body, hand_item, previewSlot, previewIndex]);
 }
 
-const COVER_SRC = '/premium-cover.webp';
-
-function PlusCover({ className, imageClassName }: { className?: string; imageClassName?: string }) {
-  const reduceMotion = useReducedMotion();
-  const image = React.useRef<HTMLImageElement>(null);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    if (image.current?.complete) setLoaded(true);
-  }, []);
-  return (
-    <div aria-hidden className={cn('relative isolate overflow-hidden', className)}>
-      <motion.img
-        ref={image}
-        src={COVER_SRC}
-        alt=""
-        width={1200}
-        height={675}
-        decoding="async"
-        fetchPriority="high"
-        draggable={false}
-        onLoad={() => setLoaded(true)}
-        initial={false}
-        animate={loaded ? { opacity: 1, scale: 1 } : { opacity: 0, scale: reduceMotion ? 1 : 1.06 }}
-        transition={{ opacity: { duration: 0.35, ease: 'easeOut' }, scale: { duration: 1.2, ease: [0.23, 1, 0.32, 1] } }}
-        className={cn('absolute inset-0 h-full w-full select-none object-cover', imageClassName)}
-      />
-    </div>
-  );
-}
-
-function HeroTitle({ context, className }: { context: PaywallContext; className?: string }) {
-  return (
-    <h2 className={cn('break-words text-balance font-black leading-[1.08] tracking-tight', className)}>
-      {context.headline}<br /><span className="text-primary">{context.accent}</span>
-    </h2>
-  );
-}
-
-function PrizeLineup({ prizes, futureTier }: { prizes: Prize[]; futureTier?: number }) {
-  return (
-    <div className="plus-stage relative isolate flex shrink-0 justify-center overflow-hidden px-3 pb-3 pt-4 md:pb-6 md:pt-12">
-      <span aria-hidden className="plus-stage-rays absolute left-1/2 top-[70%] -z-10 size-[640px]" />
-      <ul className="flex w-full max-w-[28rem] flex-wrap items-end justify-center gap-x-2 gap-y-4 text-center">
-        {prizes.map((prize, index) => (
-          <li key={index} className={cn(
-            'flex min-w-0 flex-col items-center',
-            prizes.length > 1 ? 'w-[30%]' : 'w-full',
-            prizes.length === 3 && index === 0 && 'order-1',
-            index === 2 && 'order-2',
-          )}>
-            <PrizeArt prize={prize} className={cn(
-              'drop-shadow-[0_5px_4px_rgba(29,9,59,0.35)]',
-              index === 0 ? 'size-24 short:size-[78px] md:size-36' : 'size-16 short:size-14 md:size-24',
-            )} />
-            <span className="mt-2 max-w-full break-words text-[13px] font-black leading-tight md:text-base">{prizeName(prize)}</span>
-            {futureTier && (
-              <span className="mt-0.5 text-xs font-bold text-primary">{index ? 'After upgrade' : `Tier ${futureTier}`}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function OfferHero({ context, desktop, look, focus, settingsPrize, ended, recap }: {
-  context: PaywallContext;
-  desktop: boolean;
-  look?: FrogStampIndices;
-  focus?: PlusFocus;
-  settingsPrize?: Prize;
-  ended: boolean;
-  recap?: PlusPreviewPayload;
-}) {
-  const [night, setNight] = useState(focus?.kind === 'room' && focus.night);
-  const prizes = focus?.kind === 'season' || focus?.kind === 'leap' ? focus.prizes : settingsPrize ? [settingsPrize] : [];
-  const earned = recap?.earned;
-  const next = ended && recap?.nextPrize;
-  return (
-    <section className={cn('relative flex flex-col', desktop
-      ? 'w-[54%] max-w-[600px] shrink-0 overflow-y-auto bg-[hsl(var(--plus-band))]'
-      : '-mx-5 text-center')}>
-      {ended ? null : focus?.kind === 'room' ? (
-        <div className="relative aspect-[2/1] shrink-0 overflow-hidden md:aspect-video">
-          <RoomPreview look={focus.look} spot={focus.spot} frogIndices={focus.frogIndices}
-            night={night} onNightChange={setNight} />
-        </div>
-      ) : prizes.length ? (
-        <PrizeLineup prizes={prizes} futureTier={focus?.kind === 'season' && !focus.reached ? focus.tier : undefined} />
-      ) : look ? (
-        <PlusStage look={look} greet="loveShy" fly={false} size={desktop ? 'lg' : 'sm'} className="md:aspect-video md:h-auto md:w-full" />
-      ) : (
-        <div className="plus-stage-arc relative shrink-0">
-          <span aria-hidden className="absolute inset-x-0 top-0 z-10 h-[2px] bg-[#f5c84c]/60" />
-          <PlusCover className="plus-stage-cover aspect-[9/4] w-full short:aspect-[11/4] md:aspect-video" imageClassName="object-[50%_46%]" />
-        </div>
-      )}
-      <div className={cn('flex grow flex-col justify-center px-5 pt-3 short:pt-2 md:px-8 md:pb-6 md:pt-4', ended && 'text-center')}>
-        <HeroTitle context={context} className="text-[25px] short:text-[21px] md:text-[32px]" />
-        <p className={cn('mt-1.5 break-words text-balance text-sm font-semibold leading-snug text-muted-foreground md:mt-3 md:text-[15px]', ended && 'short:mt-0.5 short:text-xs')}>
-          {context.sub}
-        </p>
-        {earned && (earned.flies > 0 || earned.rareItems > 0) && (
-          <PlusEarnedStrip earned={earned} label={ended ? 'You earned' : 'Earned so far'} className="mt-3 short:mt-1 short:gap-x-1 short:text-xs short:[&>span]:px-1" />
-        )}
-        {recap?.seasonSet && <PlusSetStrip set={recap.seasonSet} className="mt-3 short:mt-1.5" />}
-        {next && (
-          <div className="mx-auto mt-3 flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white/[0.08] p-3 text-left short:mt-1.5 short:gap-2 short:p-1.5">
-            <PrizeArt prize={next} className="size-16 short:size-10 md:size-20" />
-            <div className="min-w-0 break-words">
-              <p className="text-base font-black leading-tight text-primary">{prizeName(next)}</p>
-              <p className="mt-1 text-[13px] font-bold leading-snug short:mt-0.5 short:text-xs">
-                {next.reached ? `Tier ${next.tier} ready with Plus.`
-                  : `Collect at tier ${next.tier} with Plus.`}
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-export function PlanSwitch({ plan, onSelect, pricing, pricingFailed, busy, onRetry }: {
+type PlanSwitchProps = {
   plan: PlanId;
   onSelect: (plan: PlanId) => void;
   pricing: Partial<Record<PlanId, PlusPriceInfo>> | null;
   pricingFailed: boolean;
   busy: boolean;
   onRetry: () => void;
-}) {
-  const yearly = pricing?.yearly;
-  const monthly = pricing?.monthly;
-  const savings = yearly && monthly && yearly.currency === monthly.currency && monthly.amount > 0
+};
+
+function annualSavings({ yearly, monthly }: NonNullable<PlanSwitchProps['pricing']>) {
+  return yearly && monthly && yearly.currency === monthly.currency && monthly.amount > 0
     ? Math.round((1 - yearly.amount / (monthly.amount * 12)) * 100) : 0;
+}
+
+function OfferPlans({ plan, onSelect, pricing, busy }: Omit<PlanSwitchProps, 'pricingFailed' | 'onRetry'>) {
+  const savings = annualSavings(pricing ?? {});
+  return (
+    <fieldset disabled={busy} className="min-w-0">
+      <legend className="sr-only">Choose your plan</legend>
+      <div className={styles.plans}>
+        {(['yearly', 'monthly'] as const).map((id) => {
+          const price = pricing?.[id];
+          if (pricing && !price) return null;
+          const yearly = id === 'yearly';
+          const regular = price?.regular && price.regular.amount > price.amount ? price.regular : null;
+          const selected = plan === id;
+          const equivalent = yearly && price
+            ? price.pricePerMonthString || formatPlusPrice(price.amount / 12, price.currency)
+            : null;
+          return (
+            <label key={id} className={styles.plan} data-selected={selected}>
+              <input type="radio" name="plus-plan" className="sr-only" value={id}
+                checked={selected} disabled={!price} onChange={() => onSelect(id)} />
+              <span className={styles.radio} aria-hidden>
+                {selected && <Check className="size-3.5" strokeWidth={3.5} />}
+              </span>
+              <span className={styles.frequency}>
+                {yearly ? 'Yearly' : 'Monthly'}
+                {yearly && savings >= 5 && savings < 100 && (
+                  <span className={styles.saving}>
+                    Save {savings}%<span className="sr-only"> compared with 12 monthly payments</span>
+                  </span>
+                )}
+              </span>
+              {price ? (
+                <span className={styles.price}>
+                  <span>
+                    {regular && <s>{regular.priceString}</s>}
+                    {price.priceString}<small>/{yearly ? 'yr' : 'mo'}</small>
+                  </span>
+                  {equivalent && <small>{equivalent}/mo</small>}
+                </span>
+              ) : <span aria-hidden className={styles.placeholder} />}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PlanSwitch({ plan, onSelect, pricing, pricingFailed, busy, onRetry }: PlanSwitchProps) {
+  const savings = annualSavings(pricing ?? {});
   return (
     <fieldset disabled={busy} className="min-w-0">
       <legend className="sr-only">Choose your plan</legend>
@@ -990,110 +916,13 @@ function LegalRow({ busy, onRestore }: {
 }) {
   const isNative = Capacitor.isNativePlatform();
   const isIos = Capacitor.getPlatform() === 'ios';
-  const link = 'inline-flex min-h-7 items-center underline underline-offset-2 hover:text-foreground';
+  const link = 'inline-flex min-h-8 items-center underline underline-offset-2 hover:text-foreground';
   return (
-    <p className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 text-center text-[11px] font-semibold text-muted-foreground">
+    <p className="mt-0.5 flex flex-wrap items-center justify-center gap-x-5 text-center text-xs font-semibold text-muted-foreground">
       {isNative ? <button type="button" disabled={busy} onClick={onRestore} className={link}>Restore</button> : null}
       <a href={isIos ? APPLE_EULA_URL : TERMS_URL} target="_blank" rel="noreferrer" className={link}>Terms</a>
       <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className={link}>Privacy</a>
     </p>
-  );
-}
-
-
-const COMPARISON_GROUPS: Array<{
-  title: string;
-  icon: 'x2' | 'leap' | 'wardrobe' | 'planner';
-  rows: Array<{ label: string; free: string; plus: string }>;
-}> = [
-  { title: 'Quests & gifts', icon: 'x2', rows: [
-    { label: 'Flies from daily quests', free: '1×', plus: '2×' },
-    { label: 'Prizes in each gift', free: '1', plus: '2' },
-    { label: 'Season Plus reward track', free: '—', plus: 'Included' },
-    { label: 'Golden fly companion', free: '—', plus: 'Included' },
-  ] },
-  { title: 'Habits & Leap', icon: 'leap', rows: [
-    { label: 'Weekly league gifts', free: '1', plus: '2' },
-    { label: 'Free Lily Pad', free: '—', plus: '1 / month' },
-    { label: 'Lily Pads you can keep', free: '2', plus: '3' },
-  ] },
-  { title: 'Wardrobe & shop', icon: 'wardrobe', rows: [
-    { label: 'Special shop items a day', free: String(DEFAULT_SHOP_SALES.freeSlots), plus: String(DEFAULT_SHOP_SALES.freeSlots + DEFAULT_SHOP_SALES.plusSlots) },
-    { label: `Daily ${DEFAULT_SHOP_SALES.saleDiscountPercent}% off pick`, free: '—', plus: 'Included' },
-    { label: 'Daily legendary in the shop', free: '—', plus: 'Included' },
-    { label: 'Shop refreshes a day', free: `${DEFAULT_SHOP_SALES.adRerolls} ad`, plus: String(Math.max(DEFAULT_SHOP_SALES.plusRefreshes, DEFAULT_SHOP_SALES.freeRerolls)) },
-    { label: 'Trade reward rerolls', free: 'With ads', plus: 'No ads' },
-    { label: 'Wishlist slots', free: '4', plus: '10' },
-    { label: 'Saved looks', free: String(SAVED_LOOKS_FREE), plus: String(SAVED_LOOKS_PLUS) },
-  ] },
-  { title: 'Planning & coaching', icon: 'planner', rows: [
-    { label: 'Weekly coach read', free: '—', plus: 'Included' },
-    { label: 'Tags for your tasks', free: String(FREE_TAG_LIMIT), plus: String(PREMIUM_TAG_LIMIT) },
-  ] },
-];
-
-function CompareValue({ value, plus = false }: { value: string; plus?: boolean }) {
-  if (value === 'Included') {
-    return (
-      <span className="inline-grid h-6 w-6 place-items-center rounded-full bg-[var(--plus-cta)] text-[var(--plus-cta-ink)]">
-        <Check className="h-3.5 w-3.5" strokeWidth={3.5} aria-hidden />
-        <span className="sr-only">Included</span>
-      </span>
-    );
-  }
-  if (value === '—') {
-    return (
-      <span className="text-muted-foreground/40">
-        <span aria-hidden>—</span>
-        <span className="sr-only">Not included</span>
-      </span>
-    );
-  }
-  return <span className={plus ? 'text-[13px] font-black text-primary' : ''}>{value}</span>;
-}
-
-function CompareView() {
-  return (
-    <div className="mx-auto w-full max-w-xl pb-4 pt-2">
-      <h2 className="text-[26px] font-black leading-tight tracking-tight">Everything in Plus</h2>
-      <p className="mt-1 text-sm font-medium text-muted-foreground">Everything free stays free. Plus adds these on top.</p>
-
-      <div className="sticky top-0 z-10 -mx-1 mt-4 grid grid-cols-[minmax(0,1fr)_64px_84px] items-end bg-background px-1 pb-2 pt-2">
-        <span />
-        <span className="text-center text-[11px] font-black uppercase tracking-[0.08em] text-muted-foreground">Free</span>
-        <span className="flex flex-col items-center gap-0.5 text-[11px] font-black uppercase tracking-[0.08em] text-primary">
-          <Icon name="frogPlus" className="h-7 w-7" />
-          Plus
-        </span>
-      </div>
-
-      <div className="space-y-3">
-        {COMPARISON_GROUPS.map((group) => (
-          <section key={group.title} className={cn('overflow-hidden', HOME_CARD_SURFACE)}>
-            <h3 className="flex items-center gap-2 px-3.5 pb-1.5 pt-3 text-[13px] font-black text-foreground">
-              <span className="grid h-7 w-7 place-items-center rounded-xl bg-primary/10">
-                <Icon name={group.icon} className="h-5 w-5" />
-              </span>
-              {group.title}
-            </h3>
-            <table className="w-full table-fixed border-collapse text-left text-[13px]">
-              <caption className="sr-only">{group.title}: Free compared with Plus</caption>
-              <colgroup><col /><col className="w-16" /><col className="w-[84px]" /></colgroup>
-              <thead className="sr-only"><tr><th scope="col">Benefit</th><th scope="col">Free</th><th scope="col">Plus</th></tr></thead>
-              <tbody>
-                {group.rows.map((row) => (
-                  <tr key={row.label} className="border-t border-border/60">
-                    <th scope="row" className="py-3 pl-3.5 pr-2 font-semibold leading-snug">{row.label}</th>
-                    <td className="px-1 py-3 text-center text-xs font-semibold tabular-nums text-muted-foreground"><CompareValue value={row.free} /></td>
-                    <td className="bg-[rgba(245,200,76,0.1)] px-1 py-3 text-center tabular-nums"><CompareValue value={row.plus} plus /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -1120,7 +949,7 @@ export function PlusAccountPrompt({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-[10011] flex items-center justify-center bg-black/60 px-6 backdrop-blur-sm"
-          onClick={onDismiss}
+          onClick={linking ? undefined : onDismiss}
         >
           <motion.div
             initial={{ scale: 0.95, y: 10 }}
@@ -1132,18 +961,18 @@ export function PlusAccountPrompt({
               damping: 30,
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-[28px] bg-white p-6 text-center text-slate-900 shadow-2xl"
+            role="dialog" aria-label="Save your frog" aria-modal="true"
+            className="relative max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-card p-6 text-center text-foreground shadow-2xl"
           >
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50">
-              <ShieldAlert
-                className="h-7 w-7 text-[#447d3f]"
-                strokeWidth={2.5}
-              />
-            </div>
+            <button type="button" autoFocus disabled={!!linking} onClick={onDismiss} aria-label="Back to plans"
+              className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-muted">
+              <X className="size-5" strokeWidth={2.5} aria-hidden />
+            </button>
+            <Icon name="frogPlus" className="mx-auto size-16" />
             <h3 className="mt-3 text-lg font-black tracking-tight">
               Save your frog first
             </h3>
-            <p className="mt-2 text-sm font-medium text-slate-600">
+            <p className="mt-2 text-sm font-medium text-muted-foreground">
               Plus is tied to your account. Save your frog, and
               you can review your plan before continuing.
             </p>
@@ -1176,7 +1005,7 @@ export function PlusAccountPrompt({
               )}
             </button>
             {linkError && (
-              <p className="mt-2.5 text-xs font-bold text-red-500">
+              <p className="mt-2.5 text-xs font-bold text-destructive">
                 {linkError}
               </p>
             )}
@@ -1184,7 +1013,7 @@ export function PlusAccountPrompt({
               type="button"
               onClick={onEmail}
               disabled={!!linking}
-              className="mt-2 h-10 w-full rounded-2xl text-sm font-bold text-slate-500 transition-colors hover:text-slate-700"
+              className="mt-2 h-10 w-full rounded-2xl text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
             >
               Use email instead
             </button>

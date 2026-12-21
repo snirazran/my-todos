@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, Crown, Sparkles } from 'lucide-react';
+import { Award, Check, Crown, Lock, Sparkles, Trophy } from 'lucide-react';
+import type { SeasonSetSummary } from '@/lib/quests/seasonSets';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { Icon } from '@/components/ui/Icon';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
@@ -160,8 +161,96 @@ function AlbumTile({
   );
 }
 
+function SeasonPage({
+  season, inventory, groups, equipped, selectedKey, onSelect,
+}: {
+  season: SeasonSetSummary;
+  inventory: Record<string, number>;
+  groups: Map<string, ClosetEntry[]>;
+  equipped: Partial<Record<WardrobeSlot, string | null>>;
+  selectedKey: string | null;
+  onSelect: (key: string) => void;
+}) {
+  const have = season.ids.filter((id) => inventory[id] > 0).length;
+  const complete = have === season.ids.length;
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const cover = season.image !== failedImage ? season.image : null;
+  return (
+    <>
+      <header className={cn(
+        'relative isolate mb-3 flex items-end overflow-hidden rounded-2xl',
+        cover ? 'min-h-32 bg-slate-900 px-4 pb-3.5 pt-12 text-white' : 'gap-3 py-2 pr-10',
+      )}>
+        {cover ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={cover}
+              alt=""
+              loading="lazy"
+              onError={() => setFailedImage(cover)}
+              className="absolute inset-0 -z-20 size-full object-cover"
+            />
+            <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/50 to-transparent" />
+          </>
+        ) : (
+          <Award aria-hidden className="size-9 shrink-0 self-center text-primary" />
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-balance break-words text-xl font-black leading-tight">{season.name}</h2>
+          <p className={cn('mt-1 flex items-center gap-1.5 text-sm font-bold tabular-nums', !cover && 'text-muted-foreground')}>
+            {complete && <Trophy aria-hidden className="size-4 fill-amber-300 text-amber-700" />}
+            {complete ? 'Set complete' : `${have} of ${season.ids.length} collected`}
+          </p>
+        </div>
+      </header>
+      <div className="grid grid-cols-4 gap-2.5 max-[359px]:grid-cols-3">
+        {season.ids.map((id) => {
+          const key = `item:${id}`;
+          const entry = groups.get(key)?.[0];
+          if (entry?.kind !== 'item') {
+            return (
+              <span key={id} className="grid aspect-square place-items-center rounded-2xl bg-muted text-muted-foreground">
+                <Lock aria-hidden className="size-5" />
+                <span className="sr-only">Mystery item</span>
+              </span>
+            );
+          }
+          const owned = entry.owned > 0;
+          const worn = isEntryEquipped(entry, equipped, null);
+          const selected = selectedKey === key;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-label={`${entry.item.name}, ${worn ? 'wearing' : owned ? 'collected' : 'not collected yet'}`}
+              aria-pressed={selected}
+              onClick={() => onSelect(key)}
+              className={cn(
+                'relative aspect-square overflow-hidden rounded-2xl transition-transform active:scale-95',
+                owned ? 'bg-primary/10' : 'bg-muted/70',
+                selected && 'ring-2 ring-primary ring-offset-2 ring-offset-card',
+              )}
+            >
+              <ItemArt item={entry.item} faded={!owned && !selected} />
+              {owned ? (
+                <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="size-2.5" strokeWidth={4} />
+                </span>
+              ) : (
+                <Lock className="absolute right-1.5 top-1.5 size-3 text-muted-foreground" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function ClosetAlbum({
   open,
+  seasons,
   initialSlot,
   catalog,
   backgrounds,
@@ -179,6 +268,7 @@ export function ClosetAlbum({
   buyableIds,
 }: {
   open: boolean;
+  seasons?: SeasonSetSummary[];
   initialSlot: ClosetSlot;
   catalog: ItemDef[];
   backgrounds: BackgroundItem[];
@@ -259,15 +349,17 @@ export function ClosetAlbum({
         ),
     [entries],
   );
-  const tileGroups = useMemo(
-    () =>
-      new Map(
-        sections.flatMap((section) =>
-          section.tiles.map((group) => [tileKey(group), group] as const),
-        ),
+  const tileGroups = useMemo(() => {
+    if (seasons) {
+      // A set tracks each color separately, even within a variant family.
+      return new Map<string, ClosetEntry[]>(entries.map((entry) => [entryKey(entry), [entry]]));
+    }
+    return new Map(
+      sections.flatMap((section) =>
+        section.tiles.map((group) => [tileKey(group), group] as const),
       ),
-    [sections],
-  );
+    );
+  }, [seasons, entries, sections]);
   const selectedGroup = selectedKey ? (tileGroups.get(selectedKey) ?? null) : null;
   const selected = selectedGroup
     ? (selectedGroup.find((entry) => entryKey(entry) === pickedKey) ?? selectedGroup[0])
@@ -292,127 +384,152 @@ export function ClosetAlbum({
       onOpenChange={(value) => {
         if (!value) onClose();
       }}
-      className="h-[88dvh] select-none sm:h-[84dvh] sm:max-w-[640px]"
+      className={seasons
+        ? 'max-h-[88dvh] select-none sm:max-w-[500px]'
+        : 'h-[88dvh] select-none sm:h-[84dvh] sm:max-w-[640px]'}
       zIndex={1150}
-      closeAriaLabel={`Close ${title.toLowerCase()}`}
+      closeAriaLabel={seasons ? 'Close sets' : `Close ${title.toLowerCase()}`}
+      closeButtonClassName={seasons ? 'h-11 w-11 bg-card text-foreground shadow-sm ring-1 ring-border' : undefined}
     >
       {({ bindScroll }) => (
         <div className="flex flex-col flex-1 min-h-0">
-          <div className="px-5 pt-3 pb-1 shrink-0 sm:px-6 sm:pt-6">
-            <div className="flex items-center gap-2 pr-12 sm:pr-14">
-              <Icon name="closetAlbum" className="h-7 w-7 shrink-0" />
-              <h2 className="text-xl font-black tracking-tight text-foreground">
-                {title}
-              </h2>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-black tabular-nums text-muted-foreground">
-                {total.owned}/{total.count}
-              </span>
+          {seasons ? (
+            <div ref={bindScroll} className="min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:px-6">
+              {seasons.map((season) => (
+                <section key={season.seasonId} className="py-4 first:pt-0 last:pb-0 sm:first:pt-6">
+                  <SeasonPage
+                    season={season}
+                    inventory={inventory}
+                    groups={tileGroups}
+                    equipped={equipped}
+                    selectedKey={selectedKey}
+                    onSelect={(key) => {
+                      hapticTick();
+                      setSelectedKey((prev) => prev === key ? null : key);
+                    }}
+                  />
+                </section>
+              ))}
             </div>
-            <div className="mt-3">
-              <FilterBar
-                active={slot}
-                onChange={(next: ClosetSlot) => {
-                  if (next !== slot) hapticSelect();
-                  setSlot(next);
-                  setSelectedKey(null);
-                }}
-                options={albumFilters}
-                compact
-                centerActiveOnMount
-              />
-            </div>
-          </div>
+          ) : (
+            <>
+              <div className="px-5 pt-3 pb-1 shrink-0 sm:px-6 sm:pt-6">
+                <div className="flex items-center gap-2 pr-12 sm:pr-14">
+                  <Icon name="closetAlbum" className="h-7 w-7 shrink-0" />
+                  <h2 className="text-xl font-black tracking-tight text-foreground">
+                    {title}
+                  </h2>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-black tabular-nums text-muted-foreground">
+                    {total.owned}/{total.count}
+                  </span>
+                </div>
+                <div className="mt-3">
+                  <FilterBar
+                    active={slot}
+                    onChange={(next: ClosetSlot) => {
+                      if (next !== slot) hapticSelect();
+                      setSlot(next);
+                      setSelectedKey(null);
+                    }}
+                    options={albumFilters}
+                    compact
+                    centerActiveOnMount
+                  />
+                </div>
+              </div>
 
-          <div
-            ref={bindScroll}
-            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2 sm:px-6 sm:pb-6"
-          >
-            <SlideSwap id={slot} order={ALBUM_ORDER}>
-              <div className="flex flex-col gap-5">
-                {sections.map((section) => (
-                  <section
-                    key={section.rarity}
-                    aria-label={RARITY_CONFIG[section.rarity].label}
-                  >
-                    <ShelfHeader
-                      icon={
-                        section.rarity === 'legendary' ? (
-                          <Crown
-                            className="h-3.5 w-3.5"
-                            strokeWidth={2.5}
-                            fill="currentColor"
-                          />
-                        ) : section.rarity === 'epic' ? (
-                          <Sparkles className="h-3.5 w-3.5" strokeWidth={2.75} />
-                        ) : undefined
-                      }
-                      label={RARITY_CONFIG[section.rarity].label}
-                      tone={RARITY_CONFIG[section.rarity].text}
-                      meta={
-                        <span>
-                          {section.owned}
-                          <span className="opacity-60">
-                            /{section.list.length}
-                          </span>
-                        </span>
-                      }
-                      progress={
-                        section.list.length
-                          ? section.owned / section.list.length
-                          : 0
-                      }
-                      barTone={BAR_TONE[section.rarity]}
-                    />
-                    <div className={gridClass}>
-                      {section.list.length === 0 && (
-                        <>
-                          <TileArt rarity="legendary" tone="closet">
-                            <span className="absolute inset-0 grid place-items-center text-amber-500/70 dark:text-amber-300/70">
+              <div
+                ref={bindScroll}
+                className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2 sm:px-6 sm:pb-6"
+              >
+                <SlideSwap id={slot} order={ALBUM_ORDER}>
+                  <div className="flex flex-col gap-5">
+                    {sections.map((section) => (
+                      <section
+                        key={section.rarity}
+                        aria-label={RARITY_CONFIG[section.rarity].label}
+                      >
+                        <ShelfHeader
+                          icon={
+                            section.rarity === 'legendary' ? (
                               <Crown
-                                className="h-7 w-7"
-                                strokeWidth={2.25}
+                                className="h-3.5 w-3.5"
+                                strokeWidth={2.5}
                                 fill="currentColor"
                               />
+                            ) : section.rarity === 'epic' ? (
+                              <Sparkles className="h-3.5 w-3.5" strokeWidth={2.75} />
+                            ) : undefined
+                          }
+                          label={RARITY_CONFIG[section.rarity].label}
+                          tone={RARITY_CONFIG[section.rarity].text}
+                          meta={
+                            <span>
+                              {section.owned}
+                              <span className="opacity-60">
+                                /{section.list.length}
+                              </span>
                             </span>
-                          </TileArt>
-                          <p
-                            className="self-center pl-1 text-[13px] font-bold leading-snug text-muted-foreground"
-                            style={{ gridColumn: '2 / -1' }}
-                          >
-                            No legendary {EMPTY_NOUN[slot]} yet
-                          </p>
-                        </>
-                      )}
-                      {section.tiles.map((group) => {
-                        const key = tileKey(group);
-                        const entry = shownEntry(group);
-                        return (
-                          <AlbumTile
-                            key={key}
-                            entry={entry}
-                            equipped={isEntryEquipped(
-                              entry,
-                              equipped,
-                              equippedBgId,
-                            )}
-                            selected={selectedKey === key}
-                            variants={group.length > 1 ? variantItems(group) : undefined}
-                            onTap={() => {
-                              hapticTick();
-                              setPickedKey(entryKey(entry));
-                              setSelectedKey((prev) =>
-                                prev === key ? null : key,
-                              );
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))}
+                          }
+                          progress={
+                            section.list.length
+                              ? section.owned / section.list.length
+                              : 0
+                          }
+                          barTone={BAR_TONE[section.rarity]}
+                        />
+                        <div className={gridClass}>
+                          {section.list.length === 0 && (
+                            <>
+                              <TileArt rarity="legendary" tone="closet">
+                                <span className="absolute inset-0 grid place-items-center text-amber-500/70 dark:text-amber-300/70">
+                                  <Crown
+                                    className="h-7 w-7"
+                                    strokeWidth={2.25}
+                                    fill="currentColor"
+                                  />
+                                </span>
+                              </TileArt>
+                              <p
+                                className="self-center pl-1 text-[13px] font-bold leading-snug text-muted-foreground"
+                                style={{ gridColumn: '2 / -1' }}
+                              >
+                                No legendary {EMPTY_NOUN[slot]} yet
+                              </p>
+                            </>
+                          )}
+                          {section.tiles.map((group) => {
+                            const key = tileKey(group);
+                            const entry = shownEntry(group);
+                            return (
+                              <AlbumTile
+                                key={key}
+                                entry={entry}
+                                equipped={isEntryEquipped(
+                                  entry,
+                                  equipped,
+                                  equippedBgId,
+                                )}
+                                selected={selectedKey === key}
+                                variants={group.length > 1 ? variantItems(group) : undefined}
+                                onTap={() => {
+                                  hapticTick();
+                                  setPickedKey(entryKey(entry));
+                                  setSelectedKey((prev) =>
+                                    prev === key ? null : key,
+                                  );
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                </SlideSwap>
               </div>
-            </SlideSwap>
-          </div>
+            </>
+          )}
 
           {selected && selectedRarity && (
             <div className="shrink-0 border-t border-border/60 bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6 sm:pb-5">
@@ -439,43 +556,49 @@ export function ClosetAlbum({
                 </div>
               )}
               <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-[16px] font-black leading-tight text-foreground">
-                      {entryName(selected)}
-                    </span>
-                    <span
-                      className={cn(
-                        'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black leading-none',
-                        RARITY_CONFIG[selectedRarity].bg,
-                        RARITY_CONFIG[selectedRarity].text,
-                      )}
-                    >
-                      {RARITY_CONFIG[selectedRarity].label}
-                    </span>
+                {seasons ? (
+                  <span className="min-w-0 flex-1 break-words text-base font-black leading-tight">
+                    {entryName(selected)}
                   </span>
-                  {selected.owned > 0 ? (
-                    <span className="mt-1.5 flex items-center gap-1 text-[12.5px] font-extrabold text-primary">
-                      <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
-                      In your closet
-                    </span>
-                  ) : (
-                    <span className="mt-1.5 flex flex-wrap items-center gap-1">
-                      <span className="mr-0.5 text-[12px] font-bold text-muted-foreground">
-                        Get it from
+                ) : (
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-[16px] font-black leading-tight text-foreground">
+                        {entryName(selected)}
                       </span>
-                      {entrySources(selected, everydayIds).map((source) => (
-                        <span
-                          key={source.label}
-                          className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-[3px] text-[11.5px] font-extrabold leading-none text-foreground/80"
-                        >
-                          <Icon name={source.icon} className="h-3.5 w-3.5" />
-                          {source.label}
-                        </span>
-                      ))}
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black leading-none',
+                          RARITY_CONFIG[selectedRarity].bg,
+                          RARITY_CONFIG[selectedRarity].text,
+                        )}
+                      >
+                        {RARITY_CONFIG[selectedRarity].label}
+                      </span>
                     </span>
-                  )}
-                </span>
+                    {selected.owned > 0 ? (
+                      <span className="mt-1.5 flex items-center gap-1 text-[12.5px] font-extrabold text-primary">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+                        In your closet
+                      </span>
+                    ) : (
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <span className="mr-0.5 text-[12px] font-bold text-muted-foreground">
+                          Get it from
+                        </span>
+                        {entrySources(selected, everydayIds).map((source) => (
+                          <span
+                            key={source.label}
+                            className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-[3px] text-[11.5px] font-extrabold leading-none text-foreground/80"
+                          >
+                            <Icon name={source.icon} className="h-3.5 w-3.5" />
+                            {source.label}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                )}
                 {selected.owned > 0 ? (
                   <button
                     type="button"
@@ -488,7 +611,8 @@ export function ClosetAlbum({
                     )}
                     {selectedWorn ? 'Wearing' : 'Wear'}
                   </button>
-                ) : isTradeOnlyRarity(selectedRarity) ? (
+                ) : selected.kind === 'item' && isSeasonLocked(selected.item) ? null
+                  : isTradeOnlyRarity(selectedRarity) ? (
                   <button
                     type="button"
                     onClick={onTradeUp}

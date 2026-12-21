@@ -5,12 +5,12 @@ import {
   mutateInventorySummary,
   useInventory,
 } from '@/hooks/useInventory';
-import { hapticTick, hapticImpact, hapticSelect } from '@/lib/haptics';
+import { hapticTick, hapticImpact, hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { playEquip } from '@/lib/catchSounds';
 import { frogReact } from '@/lib/frogEmotes';
 import { useMemo, useState, useEffect } from 'react';
 import React from 'react';
-import { createPortal } from 'react-dom';
+import { ClosetNavigation } from './ClosetNavigation';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -19,6 +19,7 @@ import {
   Sparkles,
   Paintbrush,
   Crown,
+  Award,
   Hand,
   Image as ImageIcon,
 } from 'lucide-react';
@@ -36,7 +37,7 @@ import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { GiftOddsButton } from './ItemCard';
 import { PurchaseSheet, type PurchaseTarget } from './PurchaseSheet';
-import { ShopWindow } from '@/components/ui/shop/ShopWindow';
+import { ShopWindow, type SellerOffer } from '@/components/ui/shop/ShopWindow';
 import { fittingPicks, itemTileKey, type FittingPick } from '@/lib/skins/fittingRoom';
 import { useFittingMetrics } from './FittingRoom';
 import { SlideSwap } from './SlideSwap';
@@ -56,7 +57,6 @@ import { ShopGiftPopup } from '@/components/ui/shop/ShopGiftPopup';
 import { WishlistButton } from './WishlistButton';
 import { WishlistSheet } from './WishlistSheet';
 import { SavedLooksButton } from './LooksRow';
-import { SeasonSetsRow } from './SeasonSetsRow';
 import { SaveOutfitButton, SavedOutfitsGrid, useOutfitSaver } from './SavedOutfits';
 import { StyleShufflePill } from '@/components/ui/SkinRotation';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
@@ -136,7 +136,9 @@ const RETIRED_BG_INVENTORY: Record<string, number> = {};
 export type WardrobeDepartment = {
   switch: React.ReactNode;
   shop?: React.ReactNode;
+  offer?: SellerOffer;
   closet?: { filters: React.ReactNode; body: React.ReactNode } | null;
+  retryTrade?: () => void;
   trade?: {
     furniture: FurnitureItem[];
     inventory: Record<string, number>;
@@ -317,13 +319,13 @@ function WardrobeManagerContent({
   useEffect(() => {
     setActiveTab(normalizeTab(defaultTab, section));
   }, [defaultTab, section]);
-  const [portalReady, setPortalReady] = useState(false);
-  useEffect(() => setPortalReady(true), []);
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [visitedCategories, setVisitedCategories] = useState<
     Set<FilterCategory>
   >(new Set<FilterCategory>(['all']));
   const [buyingId, setBuyingId] = useState<string | null>(null);
+  // Preview pieces never enter the equipped wardrobe or the inventory cache.
+  const [lookIds, setLookIds] = useState<string[] | null>(null);
   const [purchaseCard, setPurchaseCard] = useState<WardrobeCard | null>(null);
   const [fitting, setFitting] = useState<{ anchor: ItemDef; pairing: boolean } | null>(null);
   const rack = useMemo(
@@ -355,7 +357,7 @@ function WardrobeManagerContent({
     [showNotification],
   );
   const [openingGiftId, setOpeningGiftId] = useState<string | null>(null);
-  const [albumSlot, setAlbumSlot] = useState<ClosetSlot | null>(null);
+  const [albumSlot, setAlbumSlot] = useState<ClosetSlot | 'sets' | null>(null);
 
   const backgroundsHidden = useBackgroundsHidden();
   const bgActions = useBackgroundActions({
@@ -417,9 +419,7 @@ function WardrobeManagerContent({
     'flex-1 min-w-0 h-full rounded-2xl relative flex items-center justify-center gap-1.5 whitespace-nowrap',
     '[@media(max-width:340px)]:text-[12px]',
     'text-[13px] md:text-sm font-bold tracking-wide transition-colors',
-    embedded
-      ? 'data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm'
-      : 'data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none',
+    'data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none',
     'data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/50 data-[state=inactive]:hover:text-foreground',
   );
 
@@ -721,13 +721,23 @@ function WardrobeManagerContent({
   useEffect(() => {
     clearTryOn();
   }, [activeTab, clearTryOn]);
+  const switchClosetView = (next: 'inventory' | 'trade') => {
+    setActiveTab(next);
+    if (!embedded) return;
+    const url = new URL(window.location.href);
+    if (next === 'trade') url.searchParams.set('tab', 'trade');
+    else url.searchParams.delete('tab');
+    url.searchParams.delete('item');
+    url.searchParams.delete('kind');
+    window.history.replaceState(null, '', url);
+  };
   const goToTradeUp = () => {
     clearTryOn();
     if (isShop) {
-      router.push('/wardrobe?tab=trade');
+      router.push(department?.shop ? '/wardrobe?tab=trade&dept=furniture' : '/wardrobe?tab=trade');
       return;
     }
-    setActiveTab('trade');
+    switchClosetView('trade');
     setActiveFilter('all');
     scrollPageToTop();
   };
@@ -876,6 +886,13 @@ function WardrobeManagerContent({
   } | null>(null);
   const clearSetMoment = React.useCallback(() => setSetMoment(null), []);
   const ownedItems = data?.wardrobe?.inventory;
+  const collectedSets = useMemo(
+    () => data?.seasonSets?.filter((set) =>
+      set.ids.length > 1 && set.ids.some((id) => (ownedItems?.[id] ?? 0) > 0),
+    ) ?? [],
+    [data?.seasonSets, ownedItems],
+  );
+  const showSets = activeTab === 'inventory' && !isShop && !department?.closet && collectedSets.length > 0;
   useEffect(() => {
     if (isShop || !embedded || !user || activeTab !== 'inventory') return;
     if (openingGiftId || setMoment || bg.isLoading || !data?.catalog?.length) return;
@@ -983,6 +1000,34 @@ function WardrobeManagerContent({
     }
   };
 
+  const buyLook = async (look: { itemId: string; price: number }[]) => {
+    if (!user || !data?.wardrobe || buyingId) throw new Error('Please refresh the shop and try again.');
+    setBuyingId(look[0].itemId);
+    try {
+      const res = await fetch('/api/skins/shop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ look, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.error || 'Could not buy this look.');
+      }
+      const total = look.reduce((sum, line) => sum + line.price, 0);
+      await mutate((curr) => {
+        if (!curr?.wardrobe) return curr;
+        const inventory = { ...curr.wardrobe.inventory };
+        for (const { itemId } of look) inventory[itemId] = 1;
+        return { ...curr, wardrobe: { ...curr.wardrobe, inventory, flies: curr.wardrobe.flies - total } };
+      }, { revalidate: false });
+      hapticSuccess();
+      showNotification(look.length === 1 ? 'Added to your closet!' : `${look.length} pieces added to your closet!`);
+    } finally {
+      setBuyingId(null);
+      refreshInventory();
+    }
+  };
+
   const closetSlot = toClosetSlot(activeFilter);
   const { gridClass: shelfGridClass } = useShelfGrid();
   const everydaySet = useMemo(
@@ -1072,6 +1117,20 @@ function WardrobeManagerContent({
     if (item) openItemPurchase(item, entry.onDeal ? entry.price : null);
   };
 
+  const previewItems = useMemo(() => {
+    if (!lookIds || !data || department?.shop) return [];
+    return lookIds.flatMap((id) => {
+      const item = data.catalog.find((entry) => entry.id === id);
+      const available = buyableToday.has(id) || data.dailyDeals?.some((deal) => deal.itemId === id)
+        || (data.wardrobe?.inventory?.[id] ?? 0) > 0 || !data.everydayItemIds;
+      return item && available ? [item] : [];
+    });
+  }, [lookIds, data, buyableToday, department?.shop]);
+  const previewIndices = useMemo(() => ({
+    ...equippedIndices,
+    ...Object.fromEntries(previewItems.map((item) => [item.slot, item.riveIndex])),
+  }), [equippedIndices, previewItems]);
+
   const purchaseItem = purchaseCard?.kind === 'item' ? purchaseCard.item : null;
   const fittingItem = isShop && purchaseItem && purchaseItem.slot !== 'container'
     ? purchaseItem : null;
@@ -1090,6 +1149,9 @@ function WardrobeManagerContent({
         kind: 'item',
         inShopToday: buyableToday.has(purchaseItem.id),
         plusLocked: !data?.isPremium && !!today?.plusOnly,
+        plusSale: !data?.isPremium && today?.sale && today.dealPrice < today.priceFlies
+          ? { price: today.dealPrice, percent: today.discountPercent }
+          : undefined,
       }
     : purchaseBg
       ? {
@@ -1112,7 +1174,7 @@ function WardrobeManagerContent({
     />
   );
   const purchasePreview = purchaseItem ? (
-    previewFrog({ ...equippedIndices, [purchaseItem.slot]: purchaseItem.riveIndex })
+    previewFrog({ ...previewIndices, [purchaseItem.slot]: purchaseItem.riveIndex })
   ) : purchaseBg ? (
     <div className="relative h-full w-full">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1343,6 +1405,14 @@ function WardrobeManagerContent({
           shopGift={data?.shopGift}
           departmentSwitch={department?.switch}
           furniture={department?.shop}
+          furnitureOffer={department?.offer}
+          look={{
+            active: lookIds !== null && !department?.shop,
+            items: previewItems,
+            indices: previewIndices,
+            change: (items) => setLookIds(items?.map((item) => item.id) ?? null),
+            buy: buyLook,
+          }}
           onOpenItem={(item, dealPrice, variants) => openItemPurchase(item, dealPrice, variants)}
           onOpenBackground={openBgPurchase}
           onReroll={() => void rerollDeals()}
@@ -1352,7 +1422,8 @@ function WardrobeManagerContent({
             hapticTick();
             setAlbumSlot('all');
           }}
-          onGetFlies={() => openFlyShop()}
+          onGetFlies={(lookTotal) => openFlyShop(undefined, undefined,
+            lookTotal ? { name: 'your look', price: lookTotal } : undefined)}
         />
       ) : (
       <div
@@ -1394,7 +1465,7 @@ function WardrobeManagerContent({
                 ? cn(
                     'z-40 -mx-4 px-4 md:-mx-6 md:px-6',
                     activeTab === 'trade'
-                      ? 'relative'
+                      ? 'sticky top-0'
                       : stageStickyTop === undefined
                         ? 'sticky top-[-90px] md:top-[-176px]'
                         : 'sticky',
@@ -1432,25 +1503,19 @@ function WardrobeManagerContent({
             <div
               className={cn(
                 embedded
-                  ? cn('relative z-10 flex md:pt-2', activeTab === 'trade' ? 'pt-0 md:pt-20' : 'pt-[60px]')
+                  ? cn('relative z-10', activeTab === 'trade' ? 'pt-[env(safe-area-inset-top)] md:pt-16' : 'pt-[60px] md:pt-[136px]')
                   : 'relative z-10 flex items-center justify-between gap-2 md:gap-4',
               )}
             >
-              {!isShop && (
+              {embedded && activeTab === 'trade' && (
+                <ClosetNavigation trading count={closetTabBadge} onSwitch={() => switchClosetView('inventory')} />
+              )}
+              {!embedded && !isShop && (
                 <TabsList
                   className={cn(
                     'p-1 rounded-[18px] border border-border/50 flex items-center gap-1',
-                    embedded
-                      ? cn(
-                          'mx-auto hidden h-12 w-full bg-muted md:flex',
-                          activeTab === 'trade' ? 'max-w-md shadow-sm' : 'shadow-lg md:translate-y-16',
-                        )
-                      : cn(
-                          'h-10 md:h-11 flex-1 shadow-sm',
-                          isDesktop
-                            ? 'bg-card/80 backdrop-blur-2xl'
-                            : 'bg-muted/30',
-                        ),
+                    'h-10 md:h-11 flex-1 shadow-sm',
+                    isDesktop ? 'bg-card/80 backdrop-blur-2xl' : 'bg-muted/30',
                   )}
                 >
                   <TabsTrigger
@@ -1465,7 +1530,7 @@ function WardrobeManagerContent({
                     />
                     <span>Closet</span>
                     {closetTabBadge > 0 && (
-                      <span className="grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-rose-500 px-1.5 text-[11px] font-black leading-none text-white">
+                      <span className="grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-rose-500 px-1.5 text-[11px] font-black leading-none text-white dark:bg-rose-400 dark:text-rose-950">
                         {closetTabBadge > 9 ? '9+' : closetTabBadge}
                       </span>
                     )}
@@ -1484,7 +1549,7 @@ function WardrobeManagerContent({
                     {tradeTabBadge > 0 && (
                       <span
                         title={tradeReadyTitle(readyTrades, tradeReadiness.byRarity)}
-                        className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-black leading-none text-white shadow-sm"
+                        className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-black leading-none text-white dark:bg-amber-300 dark:text-amber-950 shadow-sm"
                       >
                         {readyTrades > 9 ? '9+' : readyTrades}
                       </span>
@@ -1516,7 +1581,7 @@ function WardrobeManagerContent({
             </div>
 
             {embedded && activeTab === 'trade' ? (
-              <div className="relative z-10 hidden h-2 md:block" />
+              department?.switch && <div className="relative z-10 mx-auto max-w-md pb-3">{department.switch}</div>
             ) : (
             <div
               className={cn(
@@ -1524,7 +1589,7 @@ function WardrobeManagerContent({
                 embedded
                   ? cn(
                       '-mx-4 rounded-t-[24px] border-b border-border/60 bg-background px-4 pb-1.5 pt-3 md:-mx-6 md:px-6',
-                      isShop ? 'mt-0 md:mt-16' : 'mt-0 pt-5 md:mt-20 md:pt-3',
+                      'mt-0 pt-4 md:pt-3',
                     )
                   : 'mt-2 w-full min-w-0',
               )}
@@ -1532,10 +1597,15 @@ function WardrobeManagerContent({
               {embedded && !isShop && (
                 <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] border-b border-border/60 bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
               )}
-              {embedded && !isShop && activeTab === 'inventory' && department?.switch && (
-                <div className="relative mb-3">{department.switch}</div>
+              {embedded && !isShop && (
+                <ClosetNavigation trading={false} department={department?.switch} count={tradeTabBadge}
+                  hint={tradeTabBadge > 0 ? tradeReadyTitle(readyTrades, tradeReadiness.byRarity) : undefined}
+                  onSwitch={() => switchClosetView('trade')} />
               )}
-              <div className="min-w-0">
+              <div className={cn(
+                'min-w-0',
+                showSets && 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 [&>.group]:[mask-image:linear-gradient(to_right,#000_calc(100%-1rem),transparent)] md:[&>.group]:[mask-image:none]',
+              )}>
                 {activeTab === 'inventory' && department?.closet ? department.closet.filters : (
                 <FilterBar
                   active={activeFilter}
@@ -1576,6 +1646,20 @@ function WardrobeManagerContent({
                   }
                 />
                 )}
+                {showSets && (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      hapticSelect();
+                      setAlbumSlot('sets');
+                    }}
+                    className="relative mb-1 flex h-11 items-center gap-1.5 rounded-full bg-background px-2 text-[13px] font-black text-foreground transition-colors before:absolute before:-left-1.5 before:h-6 before:w-px before:bg-border hover:bg-muted active:bg-muted"
+                  >
+                    <Award aria-hidden className="size-5 fill-amber-200 text-amber-900 dark:text-amber-400 dark:fill-amber-950" />
+                    Sets
+                  </button>
+                )}
               </div>
             </div>
             )}
@@ -1612,7 +1696,7 @@ function WardrobeManagerContent({
               ref={(node) => bindScroll?.(node)}
               className={cn(
                 embedded
-                  ? cn('relative', !isShop && 'pb-[60px] md:pb-0')
+                  ? 'relative'
                   : 'absolute inset-0 overflow-y-auto overscroll-none p-3',
                 'data-[state=inactive]:hidden',
               )}
@@ -1653,12 +1737,6 @@ function WardrobeManagerContent({
                           <Shirt className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
                           Tap anything to wear it
                         </p>
-                      )}
-                      {activeFilter === 'all' && !!data.seasonSets?.length && (
-                        <SeasonSetsRow
-                          sets={data.seasonSets}
-                          inventory={data.wardrobe?.inventory ?? {}}
-                        />
                       )}
                       <ClosetGrid
                         slot={closetSlot}
@@ -1702,7 +1780,14 @@ function WardrobeManagerContent({
                 'data-[state=inactive]:hidden',
               )}
             >
-              {!canRenderItems || !data?.wardrobe?.inventory || !data.catalog || bg.isLoading ? (
+              {department?.retryTrade ? (
+                <div className="py-12 text-center">
+                  <p role="alert" className="text-sm font-semibold">Couldn’t load your furniture.</p>
+                  <button type="button" onClick={department.retryTrade} className="mt-3 min-h-11 rounded-2xl bg-primary px-5 font-bold text-primary-foreground">
+                    Try again
+                  </button>
+                </div>
+              ) : !canRenderItems || !data?.wardrobe?.inventory || !data.catalog || bg.isLoading || (department?.closet && !department.trade) ? (
                 <TradePanelSkeleton />
               ) : activeTab === 'trade' ? (
                 <TradePanel
@@ -1720,7 +1805,6 @@ function WardrobeManagerContent({
                   furniture={department?.trade?.furniture ?? null}
                   furnitureInventory={department?.trade?.inventory}
                   isFurniturePlaced={department?.trade?.isPlaced}
-                  headerSlot={embedded && department?.switch ? department.switch : undefined}
                 />
               ) : null}
             </TabsContent>
@@ -1743,7 +1827,8 @@ function WardrobeManagerContent({
       {data && (
         <ClosetAlbum
           open={albumSlot !== null}
-          initialSlot={albumSlot ?? 'all'}
+          initialSlot={albumSlot === 'sets' ? 'all' : albumSlot ?? 'all'}
+          seasons={albumSlot === 'sets' ? collectedSets : undefined}
           title={isShop ? 'Catalog' : undefined}
           shopActionLabel={isShop ? 'Buy' : undefined}
           everydayIds={everydaySet}
@@ -1833,7 +1918,7 @@ function WardrobeManagerContent({
         isPremium={!!data?.isPremium}
         onUpgrade={() => openPlus('wishlist_slots')}
         onUnlockPlus={
-          purchaseItem ? () => openPlus('shop_plus_slot', purchaseItem) : undefined
+          purchaseItem ? () => openPlus(purchaseTarget?.plusSale ? 'shop_plus_sale' : 'shop_plus_slot', purchaseItem) : undefined
         }
         equipLabel={purchaseBg ? 'Use background' : 'Equip now'}
         onBuy={async () => {
@@ -1895,71 +1980,6 @@ function WardrobeManagerContent({
         );
       })()}
 
-      {embedded &&
-        !isShop &&
-        portalReady &&
-        createPortal(
-          <nav
-            data-fly-fade
-            aria-label="Closet sections"
-            className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[51] border-t border-border/50 bg-background md:hidden"
-          >
-            <div className="mx-auto h-[60px] max-w-md px-4 py-2">
-            <div className="grid h-full grid-cols-2 gap-1 rounded-[16px] bg-muted p-1">
-              {(
-                [
-                  { tab: 'inventory', label: 'Closet', icon: 'wardrobe', hint: 'wardrobe-inventory-tab' },
-                  { tab: 'trade', label: 'Trade Up', icon: 'trade', hint: 'wardrobe-trade-tab' },
-                ] as const
-              ).map((item) => {
-                const active = activeTab === item.tab;
-                return (
-                  <button
-                    key={item.tab}
-                    type="button"
-                    data-hint={item.hint}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => {
-                      if (active) return;
-                      hapticTick();
-                      setActiveTab(item.tab);
-                      scrollPageToTop();
-                    }}
-                    className={cn(
-                      'flex h-full w-full items-center justify-center gap-2 rounded-[12px] transition-[transform,background-color,box-shadow,color] active:scale-[0.97]',
-                      active
-                        ? 'bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_0_0_hsl(var(--border))]'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    <span className="relative">
-                      <AppIcon
-                        name={item.icon}
-                        className={cn('h-7 w-7 transition-opacity', !active && 'opacity-60')}
-                      />
-                      {item.tab === 'inventory' && closetTabBadge > 0 && (
-                        <span className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-muted bg-rose-500 px-1 text-[10px] font-black leading-none text-white">
-                          {closetTabBadge > 9 ? '9+' : closetTabBadge}
-                        </span>
-                      )}
-                      {item.tab === 'trade' && tradeTabBadge > 0 && (
-                        <span
-                          title={tradeReadyTitle(readyTrades, tradeReadiness.byRarity)}
-                          className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-muted bg-amber-500 px-1 text-[10px] font-black leading-none text-white"
-                        >
-                          {readyTrades > 9 ? '9+' : readyTrades}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-[15px] font-black tracking-tight">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            </div>
-          </nav>,
-          document.body,
-        )}
 
       {setMoment && !tryTarget && !purchaseCard && activeTab === 'inventory' && (
         <SetCompleteCard

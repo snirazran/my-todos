@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { FlyGlyph, PlusOfferButton, RewardCard } from './gift-box/RewardCard';
@@ -1132,6 +1132,7 @@ function FlyGainToastPill({ toast }: { toast: FlyGainToast | null }) {
 const PILL_ENTER_MS = 420;
 
 function FlyGainPill({ toast }: { toast: FlyGainToast }) {
+  const reduceMotion = useReducedMotion();
   const [value, setValue] = useState(toast.from);
   const pillRef = useRef<HTMLDivElement | null>(null);
 
@@ -1157,13 +1158,14 @@ function FlyGainPill({ toast }: { toast: FlyGainToast }) {
   return (
     <motion.div
       ref={pillRef}
-      className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+3rem)] z-[10000] flex justify-center px-4"
-      initial={{ opacity: 1, y: -42, scale: 0.96 }}
+      role="status"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[10000] flex justify-center px-4"
+      initial={{ opacity: 0, y: reduceMotion ? 0 : -76, scale: reduceMotion ? 1 : 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 1, y: -140, scale: 0.96 }}
+      exit={{ opacity: 0, y: reduceMotion ? 0 : -76 }}
       transition={{ duration: PILL_ENTER_MS / 1000, ease: [0.32, 0.72, 0, 1] }}
     >
-      <FlyCounter balance={value} variant="desktop" alwaysCelebrate />
+      <FlyCounter balance={value} rewardGain={toast.amount} alwaysCelebrate />
     </motion.div>
   );
 }

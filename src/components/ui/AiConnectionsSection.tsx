@@ -190,7 +190,7 @@ function TokenRow({
             type="button"
             disabled={busy}
             onClick={() => void revoke()}
-            className="flex items-center gap-1 rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-black text-white disabled:opacity-60"
+            className="flex items-center gap-1 rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-black text-white dark:bg-destructive dark:text-destructive-foreground disabled:opacity-60"
           >
             {busy && <Loader2 className="h-3 w-3 animate-spin" />}
             Revoke
@@ -201,7 +201,7 @@ function TokenRow({
           type="button"
           onClick={() => setConfirming(true)}
           aria-label={`Revoke ${token.name}`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-destructive"
         >
           <Trash2 className="h-4 w-4" />
         </button>
@@ -262,7 +262,7 @@ function ConnectionRow({
             type="button"
             disabled={busy}
             onClick={() => void disconnect()}
-            className="flex items-center gap-1 rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-black text-white disabled:opacity-60"
+            className="flex items-center gap-1 rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-black text-white dark:bg-destructive dark:text-destructive-foreground disabled:opacity-60"
           >
             {busy && <Loader2 className="h-3 w-3 animate-spin" />}
             Disconnect
@@ -434,7 +434,7 @@ export default function AiConnectionsSection() {
                 {tokens.length > 0 ? 'Create another key' : 'Create a key'}
               </button>
               {error && (
-                <p className="mt-2 px-1 text-xs font-bold text-red-500">
+                <p className="mt-2 px-1 text-xs font-bold text-destructive">
                   {error}
                 </p>
               )}

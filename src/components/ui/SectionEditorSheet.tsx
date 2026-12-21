@@ -311,7 +311,7 @@ export function SectionEditorSheet({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="mt-1.5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-black text-rose-500 transition-colors active:bg-rose-500/10 [@media(hover:hover)]:hover:bg-rose-500/10"
+                className="mt-1.5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-black text-rose-500 dark:text-destructive transition-colors active:bg-rose-500/10 [@media(hover:hover)]:hover:bg-rose-500/10"
               >
                 <Trash2 className="h-4 w-4" strokeWidth={2.5} />
                 Delete section
@@ -333,7 +333,7 @@ export function SectionEditorSheet({
           ref={bindScroll}
           className="relative overflow-y-auto overscroll-none px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-1 text-card-foreground sm:px-6 sm:pb-6 sm:pt-3"
         >
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500 dark:text-destructive">
             <Trash2 className="h-7 w-7" strokeWidth={2.5} />
           </div>
           <h3 className="text-center text-xl font-black text-foreground">

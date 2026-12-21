@@ -7,6 +7,7 @@ import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet'
 import { cn } from '@/lib/utils';
 import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { useSheetEntered } from '@/lib/sheetEntered';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { GoalArt } from './GoalArt';
 
@@ -42,14 +43,27 @@ export function BuddySheet(props: Props) {
   );
 }
 
-function PondBuddy({ look, paused }: { look?: Partial<FrogIndices>; paused?: boolean }) {
-  const [ready, setReady] = React.useState(false);
+function PondBuddy({ look, paused }: { look: Partial<FrogIndices>; paused?: boolean }) {
+  const entered = useSheetEntered();
+  const reduced = useReducedMotion();
+  const [dressed, setDressed] = React.useState(false);
+  const [live, setLive] = React.useState(false);
+  useEffect(() => {
+    if (!dressed) return;
+    // Keep the matching frame behind the live canvas during Frog's 150ms fade.
+    const timer = window.setTimeout(() => setLive(true), 160);
+    return () => window.clearTimeout(timer);
+  }, [dressed]);
   return (
     <>
-      {!ready && (
-        <span className="absolute left-[13.36%] top-[34.8%] aspect-[94.6/61] w-[73.9%] bg-[url('/skins/common/skin0.webp')] bg-contain bg-no-repeat" />
+      {(!live || reduced || !entered) && (
+        <div className="absolute inset-0">
+          <FrogSnapshot width="100%" height="100%" indices={look} visualOffsetY={0} />
+        </div>
       )}
-      <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} onDressed={() => setReady(true)} />
+      {entered && !reduced && (
+        <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} onDressed={() => setDressed(true)} />
+      )}
     </>
   );
 }
@@ -112,11 +126,10 @@ function Content({
         {/* Anchor the feet to the two middle lily pads, even when the top is cropped. */}
         <div className="absolute bottom-0 left-1/2 aspect-[1170/2089] w-[83%] -translate-x-1/2 translate-y-[41%]">
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
-          {[indices, partner ?? { skin: 2 }].map((look, i) => (
+          {[indices, partner ?? { skin: 2 }].map((look, i) => look && (
             <div key={i} className={cn('absolute top-[56%] aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', i ? 'left-[78%] -scale-x-100' : 'left-[22.8%]')}>
               <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
-              {reduce ? <FrogSnapshot width="100%" height="100%" indices={look} visualOffsetY={0} /> :
-                <PondBuddy look={look} paused={covered} />}
+              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} />
             </div>
           ))}
           <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />

@@ -1,138 +1,18 @@
 export const dynamic = 'force-dynamic';
 
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import TaskModel, { type TaskDoc } from '@/lib/models/Task';
-import { getAdminMessaging } from '@/lib/firebaseAdmin';
-import { recordAnalyticsEvent } from '@/lib/analytics/server';
-import { getZonedYMD } from '@/lib/utils';
-import {
-  addDaysYMD,
-  dayCandidateFilter,
-  isCompletedOnDate,
-  occursOnDate,
-} from '@/lib/taskOccurrence';
-import {
-  taskReminderLine,
-  type CopyCursors,
-} from '@/lib/notifications/frogVoice';
+import { dayCandidateFilter } from '@/lib/taskOccurrence';
+import { taskNote } from '@/lib/notifications/frogVoice';
 import type { NotificationPrefs } from '@/lib/types/UserDoc';
-import { taskReminderMinutes } from '@/lib/chatReminder';
+import { clockFor, MINUTE } from '@/lib/notifications/policy';
+import { cursorUpdate, sendNote } from '@/lib/notifications/send';
+import { candidateDates, occurrences, dueGroups } from '@/lib/notifications/schedule';
 
 const CRON_SECRET = process.env.CRON_SECRET;
-const LOOKBACK_MS = 10 * 60 * 1000;
-
-// Advance alerts can precede midnight and follow-ups can cross into tomorrow.
-function candidateDates(now: Date, timezone: string) {
-  const today = getZonedYMD(now, timezone);
-  const horizon = getZonedYMD(new Date(now.getTime() + 3600000), timezone);
-  const start = getZonedYMD(new Date(now.getTime() - LOOKBACK_MS - 30 * 60_000), timezone);
-  if (start !== today) return [addDaysYMD(today, -1), today];
-  return horizon === today ? [today] : [today, addDaysYMD(today, 1)];
-}
-
-function getTimeZoneOffsetMs(date: Date, tz: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    timeZoneName: 'shortOffset',
-  }).formatToParts(date);
-  const value = parts.find((part) => part.type === 'timeZoneName')?.value;
-  const match = value?.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
-  if (!match) return 0;
-
-  const sign = match[1] === '-' ? -1 : 1;
-  const hours = Number(match[2] ?? 0);
-  const minutes = Number(match[3] ?? 0);
-  return sign * (hours * 60 + minutes) * 60 * 1000;
-}
-
-function zonedWallTimeToUtc(dateYMD: string, hhmm: string, tz: string) {
-  const [year, month, day] = dateYMD.split('-').map(Number);
-  const [hour, minute] = hhmm.split(':').map(Number);
-  const wallTimeMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
-  const firstGuess = new Date(wallTimeMs);
-  const firstOffset = getTimeZoneOffsetMs(firstGuess, tz);
-  const secondGuess = new Date(wallTimeMs - firstOffset);
-  const secondOffset = getTimeZoneOffsetMs(secondGuess, tz);
-  return new Date(wallTimeMs - secondOffset);
-}
-
-async function sendTaskReminder({
-  userId,
-  tokens,
-  task,
-  body,
-}: {
-  userId: string;
-  tokens: string[];
-  task: TaskDoc;
-  body: string;
-}) {
-  if (!tokens.length) return 0;
-
-  const messaging = getAdminMessaging();
-  const invalidTokens: string[] = [];
-  let sent = 0;
-  const title = task.text;
-
-  for (const token of tokens) {
-    try {
-      await messaging.send({
-        token,
-        notification: { title, body },
-        data: {
-          type: 'scheduled_task_reminder',
-          taskId: task.id,
-          path: '/',
-        },
-        android: {
-          priority: 'high' as const,
-          notification: {
-            channelId: 'task_reminders',
-            icon: 'ic_notification',
-            color: '#4CAF50',
-          },
-        },
-        apns: {
-          payload: {
-            aps: {
-              alert: { title, body },
-              sound: 'default',
-            },
-          },
-        },
-      });
-      sent++;
-    } catch (error) {
-      const err = error as { code?: string; message?: string } | undefined;
-      if (
-        err?.code === 'messaging/registration-token-not-registered' ||
-        err?.code === 'messaging/invalid-registration-token'
-      ) {
-        invalidTokens.push(token);
-      }
-      console.error('FCM scheduled task reminder failed:', err?.message);
-    }
-  }
-
-  if (invalidTokens.length > 0) {
-    await UserModel.updateOne(
-      { _id: userId },
-      { $pull: { 'notificationPrefs.fcmTokens': { $in: invalidTokens } } },
-    );
-  }
-
-  if (sent > 0) {
-    await recordAnalyticsEvent({
-      userId,
-      name: 'notification_sent',
-      properties: { notification_type: 'scheduled_task_reminder' },
-    });
-  }
-
-  return sent;
-}
 
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('authorization');
@@ -161,7 +41,7 @@ export async function GET(req: NextRequest) {
       $or: batch.flatMap((user) => {
         const userId = String(user._id);
         const prefs = user.notificationPrefs;
-        return candidateDates(now, prefs.timezone || 'UTC').map((date) =>
+        return candidateDates(now, clockFor(prefs, now).timezone).map((date) =>
           dayCandidateFilter(userId, date),
         );
       }),
@@ -179,58 +59,84 @@ export async function GET(req: NextRequest) {
   for (const user of users) {
     const userId = String(user._id);
     const prefs = user.notificationPrefs;
-    const timezone = prefs.timezone || 'UTC';
-    const dates = candidateDates(now, timezone);
-
+    const { timezone } = clockFor(prefs, now);
     const tasks = tasksByUser.get(userId) ?? [];
-
+    const snoozes = prefs.snoozes ?? [];
+    const items = occurrences(tasks, candidateDates(now, timezone), timezone).map(item => {
+      const snooze = snoozes.find(entry => entry.key === item.key);
+      return snooze ? { ...item, due: +new Date(snooze.due), snoozed: true } : { ...item, snoozed: false };
+    });
+    const keyFor = (item: typeof items[number]) =>
+      item.snoozed ? item.key + ':snooze:' + item.due : item.key;
+    const due = dueGroups(items.filter(i => !i.task.reminderSentKeys?.includes(keyFor(i))), +now);
+    const lease = randomUUID();
+    if (due.length) {
+      const claim = await UserModel.updateOne({
+        _id: userId, 'notificationPrefs.enabled': true,
+        $or: [
+          { 'notificationPrefs.alarmLease': { $exists: false } },
+          { 'notificationPrefs.alarmLease.until': { $lt: now } },
+        ],
+      }, { $set: { 'notificationPrefs.alarmLease': { id: lease, until: new Date(+now + 2 * MINUTE) } } });
+      if (!claim.modifiedCount) continue;
+    }
     let sentForUser = 0;
-    const cursors: CopyCursors = { ...(prefs.copyCursor ?? {}) };
-    const cursorWrites: Record<string, number> = {};
+    try {
+      const cursors = { ...prefs.copyCursor };
+      const sentSnoozes = new Set<string>();
+      for (const group of due) {
+        const claimed: typeof items = [];
+        let sent = false;
+        try {
+          for (const item of group.sort((a, b) => a.task.id.localeCompare(b.task.id))) {
+            const { task } = item;
+            const key = keyFor(item);
+            const result = await TaskModel.updateOne({
+              userId, id: task.id, reminder: task.reminder, startTime: task.startTime,
+              deletedAt: { $exists: false }, completedDates: { $ne: item.date },
+              ...(task.type === 'regular' && { completed: { $ne: true } }),
+              reminderSentKeys: { $ne: key },
+            }, { $addToSet: { reminderSentKeys: key } });
+            if (result.modifiedCount === 1) claimed.push(item);
+          }
+          if (!claimed.length) continue;
+          const note = taskNote(claimed, +now, timezone, prefs.taskPreviews === true, cursors);
+          if (claimed.length === 1 && claimed[0].snoozed) {
+            note.body = 'Ten minutes, as requested. I kept an eye on the clock.';
+            note.template = 'snooze';
+          }
+          sent = await sendNote(userId, prefs.fcmTokens, note, {
+            type: 'scheduled_task_reminder', path: '/',
+            targets: claimed.map(({ task, date, key }) => ({ id: task.id, date, key })),
+          }, 'scheduled', 30 * MINUTE);
+          if (sent) {
+            sentForUser++;
+            claimed.filter(item => item.snoozed).forEach(item => sentSnoozes.add(item.key));
+            if (note.bucket) cursors[note.bucket] = note.cursor!;
+            await UserModel.updateOne({ _id: userId }, {
+              $set: { 'notificationPrefs.lastScheduledAt': now, ...cursorUpdate(note) },
+            });
+          }
+        } finally {
+          if (!sent) await Promise.all(claimed.map(item => TaskModel.updateOne(
+            { userId, id: item.task.id }, { $pull: { reminderSentKeys: keyFor(item) } },
+          )));
+        }
+      }
 
-    for (const task of tasks) {
-      const reminder = task.reminder ?? 'at_time';
-      const offset = taskReminderMinutes(reminder);
-      if (offset === undefined || !task.startTime) continue;
-
-      const reminderDate = dates.find((date) => {
-        if (!occursOnDate(task, date, timezone) || isCompletedOnDate(task, date)) return false;
-        const startAt = zonedWallTimeToUtc(date, task.startTime!, timezone);
-        const elapsed = now.getTime() - (startAt.getTime() - offset * 60_000);
-        return elapsed >= 0 && elapsed <= LOOKBACK_MS;
-      });
-      if (!reminderDate) continue;
-
-      const reminderKey = `${reminderDate}:${task.id}:${task.startTime}:${reminder}`;
-      const claim = await TaskModel.updateOne(
-        {
-          userId,
-          id: task.id,
-          reminder,
-          startTime: task.startTime,
-          reminderSentKeys: { $ne: reminderKey },
-        },
-        { $addToSet: { reminderSentKeys: reminderKey } },
+      if (snoozes.length) {
+        const day = clockFor(prefs, now).day;
+        const clear = snoozes.filter(s => s.date < day || +new Date(s.due) < +now - 10 * MINUTE ||
+          sentSnoozes.has(s.key));
+        if (clear.length) await UserModel.updateOne({ _id: userId },
+          { $pull: { 'notificationPrefs.snoozes': { key: { $in: clear.map(s => s.key) } } } });
+      }
+    } finally {
+      if (due.length) await UserModel.updateOne(
+        { _id: userId, 'notificationPrefs.alarmLease.id': lease },
+        { $unset: { 'notificationPrefs.alarmLease': 1 } },
       );
-
-      if (claim.modifiedCount !== 1) continue;
-
-      const line = taskReminderLine(reminder, cursors);
-      cursors[line.bucket] = line.cursor;
-      cursorWrites[`notificationPrefs.copyCursor.${line.bucket}`] = line.cursor;
-
-      sentForUser += await sendTaskReminder({
-        userId,
-        tokens: prefs.fcmTokens ?? [],
-        task,
-        body: line.body,
-      });
     }
-
-    if (Object.keys(cursorWrites).length > 0) {
-      await UserModel.updateOne({ _id: userId }, { $set: cursorWrites });
-    }
-
     results.push({ userId, sent: sentForUser, checked: tasks.length });
   }
 

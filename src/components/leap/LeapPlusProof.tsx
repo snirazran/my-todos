@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Check, Flag } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { habitsWord, leapLeft, leapPlusChestWaiting } from './leapCopy';
+import { tasksWord, leapLeft, leapPlusChestWaiting } from './leapCopy';
 import { LeapPrizeTile } from './LeapPrizeTile';
 import { useLeapView } from './useLeapView';
 
@@ -33,7 +33,7 @@ export function LeapPlusProof({
           {earned
             ? 'You landed this week’s Leap'
             : left > 0
-              ? `${habitsWord(left)} to this week’s gift`
+              ? `${tasksWord(left)} to this week’s gift`
               : 'This week’s Leap gift'}
         </span>
       </p>
@@ -41,7 +41,7 @@ export function LeapPlusProof({
         <div className="flex items-center justify-between gap-2 px-1">
           <span className="text-[10px] font-bold text-[#d1dfca]">FREE</span>
           <span className="flex items-center gap-2.5 pt-2">
-            {chest.rewards.slice(0, 2).map((reward, i) => (
+            {chest.rewards.slice(0, 3).map((reward, i) => (
               <LeapPrizeTile key={i} reward={reward} view={view} size="sm" offset={i} done={chest.claimed} />
             ))}
           </span>
@@ -53,14 +53,14 @@ export function LeapPlusProof({
             ADDS
           </span>
           <span className="flex items-center gap-2.5 pt-2">
-            {chest.plusRewards.slice(0, 2).map((reward, i) => (
+            {chest.plusRewards.slice(0, 3).map((reward, i) => (
               <LeapPrizeTile key={i} reward={reward} view={view} size="sm" offset={i + 2} lane="plus" />
             ))}
           </span>
         </div>
       </div>
       <p className="mt-2 text-[11px] font-medium leading-snug text-[#e0eadb]">
-        {earned ? 'Already earned. Yours the moment you join.' : 'A second gift every week you land it'}
+        {earned ? 'Join Plus to claim the extra gift this week.' : 'A second gift every week you land it'}
       </p>
     </div>
   );

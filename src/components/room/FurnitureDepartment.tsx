@@ -4,8 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
-import { FlyAmount } from '@/components/ui/FlyAmount';
-import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
+import { EverydayShelf, PICK_GRID, PlusShelf, ShopCard } from '@/components/ui/shop/ShopShelves';
 import {
   ClosetEmptyPrompt,
   ShelfHeader,
@@ -19,7 +18,7 @@ import { PurchaseSheet } from '@/components/ui/skins/PurchaseSheet';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { useFurniture } from '@/hooks/useFurniture';
-import { RefreshButton, type RefreshState } from '@/components/ui/shop/ShopWindow';
+import { RefreshButton, type RefreshState, type SellerOffer } from '@/components/ui/shop/ShopWindow';
 import { rewardedAdsAvailable } from '@/lib/ads';
 import { useUIStore } from '@/lib/uiStore';
 import type { ItemDef, Rarity, WardrobeSlot } from '@/lib/skins/catalog';
@@ -37,6 +36,7 @@ import {
   isPlusFurnitureFamily,
   lookPieceItem,
   placeFurniture,
+  type FurnitureDiscount,
   type FurnitureFamily,
   type FurnitureItem,
   type FurnitureSpot,
@@ -79,7 +79,7 @@ export function DepartmentSwitch({
               onChange(option.id);
             }}
             className={cn(
-              'flex min-w-0 items-center justify-center gap-2 rounded-[12px] text-[14px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              'flex min-w-0 items-center justify-center gap-2 rounded-[12px] text-[14px] font-black [@container(max-width:280px)]:gap-1 [@container(max-width:280px)]:text-xs [@container(max-width:225px)]:flex-col [@container(max-width:225px)]:gap-0 [@container(max-width:225px)]:text-[11px] [@container(max-width:225px)]:leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               active
                 ? 'bg-card text-primary shadow-[0_2px_0_0_rgba(15,23,42,0.08)]'
                 : 'text-muted-foreground',
@@ -87,9 +87,9 @@ export function DepartmentSwitch({
           >
             <Icon
               name={option.icon}
-              className={cn('h-7 w-7 shrink-0', !active && 'opacity-60')}
+              className={cn('size-7 shrink-0 [@container(max-width:280px)]:size-6', !active && 'opacity-80')}
             />
-            {option.label}
+            <span className="[@container(max-width:156px)]:sr-only">{option.label}</span>
           </button>
         );
       })}
@@ -127,7 +127,7 @@ function ColourDots({ items }: { items: FurnitureItem[] }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute bottom-1 right-1 flex items-center gap-[3px] rounded-full bg-white/90 px-[5px] py-[4px] shadow-[0_1px_3px_rgba(15,23,42,0.18)] dark:bg-black/55"
+      className="pointer-events-none absolute top-1.5 right-1 flex items-center gap-[3px] rounded-full bg-white/90 px-[5px] py-[4px] shadow-[0_1px_3px_rgba(15,23,42,0.18)] dark:bg-black/55"
     >
       {shown.map((item) => (
         <span
@@ -155,6 +155,8 @@ function FurnitureShopTile({
   owned,
   balance,
   index,
+  saleById,
+  isPlus = false,
   plus = false,
   hidePrice = false,
   onTap,
@@ -163,6 +165,8 @@ function FurnitureShopTile({
   owned: Set<string>;
   balance: number | undefined;
   index: number;
+  saleById?: Record<string, FurnitureDiscount>;
+  isPlus?: boolean;
   plus?: boolean;
   hidePrice?: boolean;
   onTap: (item: FurnitureItem) => void;
@@ -170,50 +174,22 @@ function FurnitureShopTile({
   const buyable = family.items.filter((item) => !isFreeFurniture(item));
   const rep = buyable.find((item) => !owned.has(item.id)) ?? buyable[0] ?? family.items[0];
   const allOwned = buyable.every((item) => owned.has(item.id));
-  const affordable = balance === undefined || balance >= rep.priceFlies;
-  const name = familyName(family);
+  const sale = !allOwned ? saleById?.[rep.id] : undefined;
+  const price = sale?.price ?? rep.priceFlies;
+  const affordable = balance === undefined || balance >= price;
+  const wide = FURNITURE_WIDE_SPOTS.has(rep.spot);
   return (
-    <button
-      type="button"
-      onClick={() => onTap(rep)}
-      aria-label={`${name}, ${RARITY_CONFIG[rep.rarity].label}${family.items.length > 1 ? `, ${family.items.length} colors` : ''}, ${allOwned ? 'owned' : hidePrice ? 'Plus pick' : plus ? `Plus pick, ${rep.priceFlies} flies` : `${rep.priceFlies} flies`}`}
-      style={{ animationDelay: `${Math.min(index, 11) * 35}ms` }}
-      className="shop-tile-rise group flex w-full min-w-0 flex-col items-stretch gap-1 text-left outline-none [-webkit-tap-highlight-color:transparent]"
-    >
-      <TileArt
-        rarity={rep.rarity}
-        tone="closet"
-        className="transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
-      >
-        <span className={cn('absolute inset-0', allOwned && 'opacity-45')}>
-          <FurnitureArt item={rep} />
-        </span>
-        {plus && !allOwned && (
-          <Icon name="frogPlus" className="absolute right-0.5 top-0.5 h-7 w-7" />
-        )}
-        <ColourDots items={family.items} />
-      </TileArt>
-      <span className="flex h-6 items-center justify-center gap-1 text-[12.5px] font-black tabular-nums leading-none">
-        {allOwned ? (
-          <span className="flex items-center gap-1 text-muted-foreground/70">
-            <Check className="h-3.5 w-3.5" strokeWidth={4} />
-            Owned
-          </span>
-        ) : hidePrice ? (
-          <span className="text-[12px] text-[#7a5410] dark:text-[#fde68a]">Plus</span>
-        ) : (
-          <FlyAmount
-            amount={rep.priceFlies}
-            size={15}
-            className={affordable ? 'text-foreground' : 'text-muted-foreground'}
-          />
-        )}
+    <ShopCard name={familyName(family)} rarity={rep.rarity} price={price}
+      owned={allOwned} affordable={affordable} index={index} onTap={() => onTap(rep)}
+      plus={plus} hidePrice={hidePrice} discount={sale?.percent} plusPrice={!!sale && !isPlus}
+      fullBleed={wide} colors={family.items.length}
+      swatches={family.items.length > 1 && <ColourDots items={family.items} />}>
+      <span className={cn('absolute inset-0', !wide && 'bottom-[21%]')}>
+        <FurnitureArt item={rep} />
       </span>
-    </button>
+    </ShopCard>
   );
 }
-
-const PICK_GRID = 'grid grid-cols-3 gap-2 md:grid-cols-6 md:gap-2.5';
 
 function GridSkeleton({ gridClass, count }: { gridClass: string; count: number }) {
   return (
@@ -240,6 +216,31 @@ const sortFamilies = (families: FurnitureFamily[]) =>
   });
 
 type FurnitureState = ReturnType<typeof useFurniture>;
+
+export function furnitureSellerOffer(
+  { data, catalog, owned, isPlus }: FurnitureState,
+  onOpen: (item: FurnitureItem) => void,
+): SellerOffer | undefined {
+  const sales = data?.saleById;
+  if (!sales) return;
+  const family = groupFurnitureFamilies(catalog.filter((piece) => sales[piece.id] && !piece.hidden))[0];
+  const item = family?.items.find((piece) => !owned.has(piece.id));
+  if (!item) return;
+  return {
+    name: familyName(family),
+    art: (
+      <span className="absolute inset-1 overflow-hidden rounded-full">
+        <FurnitureArt item={item} />
+      </span>
+    ),
+    rarity: item.rarity,
+    price: sales[item.id].price,
+    percent: sales[item.id].percent,
+    isPremium: isPlus,
+    action: 'See in room',
+    onPreview: () => onOpen(item),
+  };
+}
 
 export function FurnitureShopShelves({
   furniture,
@@ -345,63 +346,36 @@ export function FurnitureShopShelves({
             Your room has every special piece. Nice!
           </p>
         ) : (
-          <div key={`${Array.from(specialFamilies).join(',')}`} className={PICK_GRID}>
-            {special.map((family, index) => (
-              <FurnitureShopTile
-                key={family.key}
-                family={family}
-                owned={owned}
-                balance={balance}
-                index={index}
-                onTap={onOpen}
-              />
-            ))}
-            {plusPicks.map((family, index) => (
-              <FurnitureShopTile
-                key={family.key}
-                family={family}
-                owned={owned}
-                balance={balance}
-                index={special.length + index}
-                plus
-                hidePrice={!isPlus}
-                onTap={onOpen}
-              />
-            ))}
-          </div>
+          <React.Fragment key={Array.from(specialFamilies).join(',')}>
+            {special.length > 0 && (
+              <div className={PICK_GRID}>
+                {special.map((family, index) => (
+                  <FurnitureShopTile key={family.key} family={family} owned={owned} balance={balance}
+                    saleById={data?.saleById} isPlus={isPlus} index={index} onTap={onOpen} />
+                ))}
+              </div>
+            )}
+            {plusPicks.length > 0 && (
+              <PlusShelf>
+                {plusPicks.map((family, index) => (
+                  <FurnitureShopTile key={family.key} family={family} owned={owned} balance={balance}
+                    plus hidePrice={!isPlus} index={index} onTap={onOpen} />
+                ))}
+              </PlusShelf>
+            )}
+          </React.Fragment>
         )}
       </section>
-
-      <section aria-label="Everyday furniture" className="mt-6 md:mt-8">
-        <ShelfHeader
-          label={
-            <span className="flex flex-col items-start leading-tight">
-              <span>Everyday</span>
-              <span className="mt-0.5 text-sm font-semibold normal-case tracking-normal text-muted-foreground">
-                The pieces below are always available!
-              </span>
-            </span>
-          }
-          icon={<Icon name="closetRoom" className="mr-1 h-10 w-10 shrink-0" />}
-          className="mb-4"
-        />
-        {loading ? (
-          <GridSkeleton gridClass={gridClass} count={cols * 2} />
-        ) : (
-          <div className={gridClass}>
-            {everyday.map((family, index) => (
-              <FurnitureShopTile
-                key={family.key}
-                family={family}
-                owned={owned}
-                balance={balance}
-                index={index}
-                onTap={onOpen}
-              />
-            ))}
-          </div>
+      <EverydayShelf
+        icon={<Icon name="closetRoom" className="mr-1 size-9 shrink-0" />}
+        items={everyday} categories={furnitureCategories(furniture)} gridClass={gridClass}
+        category={(family) => family.items[0].spot}
+        loading={loading && <GridSkeleton gridClass={gridClass} count={cols * 2} />}
+        render={(family, index) => (
+          <FurnitureShopTile key={family.key} family={family} owned={owned} balance={balance}
+            index={index} onTap={onOpen} />
         )}
-      </section>
+      />
     </>
   );
 }
@@ -417,8 +391,21 @@ export function FurnitureClosetFilters({
   active: FurnitureFilter;
   onChange: (next: FurnitureFilter) => void;
 }) {
-  const { catalog, look } = furniture;
-  const options = [
+  return (
+    <FilterBar
+      active={active}
+      onChange={(next: FurnitureFilter) => {
+        hapticTick();
+        onChange(next);
+      }}
+      compact
+      options={furnitureCategories(furniture)}
+    />
+  );
+}
+
+function furnitureCategories({ catalog, look }: FurnitureState) {
+  return [
     { id: 'all', label: 'All', icon: <Icon name="closetRoom" /> },
     ...FURNITURE_SPOTS.map((spot) => {
       const placed = lookPieceItem(catalog, look, spot);
@@ -446,17 +433,6 @@ export function FurnitureClosetFilters({
       };
     }),
   ];
-  return (
-    <FilterBar
-      active={active}
-      onChange={(next: FurnitureFilter) => {
-        hapticTick();
-        onChange(next);
-      }}
-      compact
-      options={options}
-    />
-  );
 }
 
 function PlacedCheck() {
@@ -652,6 +628,7 @@ export function FurniturePurchaseSheet({
     )[0]?.items ?? [];
   }, [item, catalog, owned, shelf, isPlus]);
 
+  const sale = item && !owned.has(item.id) ? furniture.data?.saleById?.[item.id] : undefined;
   const placed = item ? isPlaced(item) : false;
   const plusLocked = !!item && !isPlus && isPlusFurnitureFamily(item, shelf);
 
@@ -668,7 +645,9 @@ export function FurniturePurchaseSheet({
               id: item.id,
               name: item.name,
               rarity: item.rarity as Rarity,
-              price: item.priceFlies,
+              price: isPlus && sale ? sale.price : item.priceFlies,
+              originalPrice: isPlus && sale ? item.priceFlies : undefined,
+              plusSale: !isPlus ? sale : undefined,
               slotLabel: FURNITURE_SPOT_LABEL[item.spot],
               plusLocked,
             }
@@ -698,7 +677,7 @@ export function FurniturePurchaseSheet({
       isGuest={isGuest}
       isPremium={isPlus}
       onUnlockPlus={() => {
-        if (item && previewLook) useUIStore.getState().setPremiumModalOpen(true, 'shop_plus_slot', {
+        if (item && previewLook) useUIStore.getState().setPremiumModalOpen(true, sale ? 'shop_plus_sale' : 'shop_plus_slot', {
           kind: 'room', name: item.name, spot: item.spot, look: previewLook, frogIndices, night,
         });
       }}

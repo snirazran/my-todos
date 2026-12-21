@@ -103,7 +103,7 @@ export function useNotificationStatus() {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
-              body: JSON.stringify({ fcmToken: token, timezone }),
+              body: JSON.stringify({ fcmToken: token, timezone, platform: Capacitor.getPlatform() }),
             });
           }
         } catch {

@@ -557,9 +557,11 @@ export async function listStoreProducts(): Promise<
   return rows.filter((row) => !seen.has(row.id) && seen.add(row.id));
 }
 
-export async function getFlyPackPrices(): Promise<Partial<Record<FlyPackId, string>>> {
+export type FlyPackPrices = Partial<Record<FlyPackId, PriceQuote>>;
+
+export async function getFlyPackPrices(): Promise<FlyPackPrices> {
   const uid = requireUid();
-  const prices: Partial<Record<FlyPackId, string>> = {};
+  const prices: FlyPackPrices = {};
   if (Capacitor.isNativePlatform()) {
     const { Purchases } = await getNativePurchases(uid);
     const offerings = await Purchases.getOfferings();
@@ -567,7 +569,11 @@ export async function getFlyPackPrices(): Promise<Partial<Record<FlyPackId, stri
       const pkg = offerings.current?.availablePackages.find(
         (entry) => entry.identifier === pack.packageId || entry.product.identifier === pack.productId,
       );
-      if (pkg) prices[pack.id] = pkg.product.priceString;
+      if (pkg) prices[pack.id] = {
+        formatted: pkg.product.priceString,
+        amount: pkg.product.price,
+        currency: pkg.product.currencyCode,
+      };
     }
     return prices;
   }
@@ -577,7 +583,10 @@ export async function getFlyPackPrices(): Promise<Partial<Record<FlyPackId, stri
     const pkg = offerings.current?.availablePackages.find(
       (entry) => entry.identifier === pack.packageId || entry.webBillingProduct.identifier === pack.productId,
     );
-    if (pkg) prices[pack.id] = webPrice(pkg.webBillingProduct.price);
+    if (pkg) {
+      const price = pkg.webBillingProduct.price;
+      prices[pack.id] = { formatted: webPrice(price), amount: price.amountMicros / 1_000_000, currency: price.currency };
+    }
   }
   return prices;
 }

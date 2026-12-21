@@ -30,7 +30,7 @@ function makeRoom(rows: HTMLElement[], signal: AbortSignal) {
 type Arrival = { row: HTMLElement; card: HTMLElement };
 type Landing = {
   start: DOMRect;
-  dialog: HTMLElement;
+  dialog: HTMLDialogElement | null;
   signal: AbortSignal;
   created: boolean;
   reduced: boolean;
@@ -45,14 +45,14 @@ function land(
 ) {
   const slot = row.querySelector<HTMLElement>('[data-fly-slot], [data-arrival-slot]');
   const animations: Animation[] = [];
-  dialog.dataset.arriving = '';
+  if (dialog) dialog.dataset.arriving = '';
   row.dataset.chatLanding = batch ? 'batch' : '';
   const fx = document.createElement('span');
   fx.setAttribute('aria-hidden', 'true');
   fx.className = 'task-enter-fx';
   const cleanup = () => {
     delete row.dataset.chatLanding;
-    delete dialog.dataset.arriving;
+    if (dialog) delete dialog.dataset.arriving;
     animations.forEach(a => a.cancel());
     fx.remove();
   };
@@ -76,7 +76,14 @@ function land(
   if (slot) {
     // Start the fly before transforming the card so its first measurement
     // sees the final landing spot. It follows the live slot from then on.
-    if (!delay) flyIntoSlot(origin, slot, dialog, signal);
+    const fly = () => {
+      if (slot.isConnected && !signal.aborted)
+        flyIntoSlot(origin, slot, dialog?.open ? dialog : document.body, signal);
+    };
+    if (delay) {
+      const timer = window.setTimeout(fly, delay);
+      signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    } else fly();
     const pop = morphPop();
     animations.push(slot.animate([
       { transform: 'scale(.58)', opacity: 0 },
@@ -101,7 +108,7 @@ function land(
   ], { delay, duration: 615 });
   animations.push(landing);
   return landing.finished.then(() => {
-    if (!delay && slot?.isConnected && !signal.aborted) burstSparksAt(row, slot);
+    if (slot?.isConnected && !signal.aborted) burstSparksAt(row, slot);
   }, () => {});
 }
 
@@ -115,6 +122,7 @@ export function revealBoardGoals(
   const dialog = form?.closest('dialog');
   if (!ids.length || signal.aborted || !form || !dialog) return Promise.resolve();
 
+  const origin = form.getBoundingClientRect();
   return new Promise<void>(resolve => {
     let group: Arrival[] = [];
     let frame = 0;
@@ -123,6 +131,7 @@ export function revealBoardGoals(
     let stableSince = 0;
     let destination = -Infinity;
     let gapLimit = 132;
+    let replyAboveCard = 0;
     const observer = new MutationObserver(find);
     const timeout = window.setTimeout(cancel, 2600);
     function unstage() {
@@ -156,7 +165,14 @@ export function revealBoardGoals(
       // Measure the wrapper once, not the speech bubble's animated scale.
       const greeting = main.querySelector('[data-fly-hero] .frog-bubble')?.parentElement;
       gapLimit = 132;
-      if (greeting && form && dialog) {
+      replyAboveCard = 0;
+      if (created && group.length === 1 && greeting) {
+        // The outgoing one-line prompt may still be exiting. Leave space
+        // for a two-line reply when the task and frog can fit together.
+        const reply = greeting.getBoundingClientRect();
+        replyAboveCard = group[0].card.getBoundingClientRect().top - reply.bottom + Math.max(68, reply.height);
+      }
+      if (greeting && form?.isConnected && dialog?.open) {
         const top = Math.max(main.getBoundingClientRect().top, dialog.getBoundingClientRect().top);
         const spare = form.getBoundingClientRect().top - group[group.length - 1].card.getBoundingClientRect().bottom +
           greeting.getBoundingClientRect().top - top - 24;
@@ -169,9 +185,17 @@ export function revealBoardGoals(
     function place(now: number) {
       frame = 0;
       if (!group.length) return;
-      if (!form?.isConnected || !dialog?.open || dialog.dataset.closing) return cancel();
-      const dock = form.getBoundingClientRect();
-      const top = Math.max(main.getBoundingClientRect().top, dialog.getBoundingClientRect().top) + 18;
+      const inChat = form?.isConnected && dialog?.open && !dialog.dataset.closing;
+      if (!inChat && !created) return cancel();
+      // The keyboard and fixed composer retract as soon as creation succeeds.
+      // Use the newly available view above the nav and Undo toast for the batch.
+      const bounds = main.getBoundingClientRect();
+      const bottomEdge = Math.min(bounds.bottom, window.innerHeight);
+      const nav = document.querySelector('[data-app-bottom-nav]')?.getBoundingClientRect();
+      const edge = nav?.height && nav.top > bounds.top ? Math.min(bottomEdge, nav.top) : bottomEdge;
+      const dock = inChat ? form.getBoundingClientRect()
+        : new DOMRect(origin.left, edge - 72, origin.width, origin.height);
+      const top = Math.max(bounds.top, inChat ? dialog.getBoundingClientRect().top : 0) + 18;
       // Frame one screenful, even with wrapped titles or intervening rows.
       const rect = group[0].card.getBoundingClientRect();
       let bottom = rect.bottom;
@@ -183,7 +207,9 @@ export function revealBoardGoals(
         positions.push(end);
       }
       const room = dock.top - top - (bottom - rect.top);
-      const gap = Math.max(12, Math.min(gapLimit, room * .36));
+      const replyGap = !inChat && replyAboveCard > 0 && replyAboveCard <= room
+        ? room - replyAboveCard : gapLimit;
+      const gap = Math.max(12, Math.min(gapLimit, replyGap, room * .36));
       const max = Math.max(0, main.scrollHeight - main.clientHeight);
       const target = Math.min(max, Math.max(0, main.scrollTop + bottom + gap - dock.top));
       if (rect.height && Math.abs(destination - target) > 4) {
@@ -193,8 +219,11 @@ export function revealBoardGoals(
         stableSince = 0;
       }
       // The day slider translates horizontally while the page scrolls vertically.
+      // At a short list's scroll limit the last row may sit behind the
+      // transient Undo toast. It can still land above the navigation bar.
+      const visibleBottom = !inChat && target === max ? edge : dock.top;
       const ready = rect.height > 0 && rect.left >= -1 && rect.right <= window.innerWidth + 1 &&
-        rect.top >= top - 2 && bottom <= dock.top + 1 && Math.abs(main.scrollTop - destination) <= 3;
+        rect.top >= top - 2 && bottom <= visibleBottom + 1 && Math.abs(main.scrollTop - destination) <= 3;
       if (!ready || Math.abs(lastLeft - rect.left) > .5 || Math.abs(lastTop - rect.top) > .5)
         stableSince = 0;
       lastLeft = rect.left;
@@ -204,9 +233,9 @@ export function revealBoardGoals(
       if (ready && (reduced || now - stableSince >= settle)) {
         release();
         // Keep one shared timeline. Later cards start below the earlier
-        // ones and never obscure them. Only the lead card gets a flying bug.
+        // ones and never obscure them. Each card gets its own fly and impact.
         const step = Math.min(125, 420 / Math.max(1, positions.length - 1));
-        const context = { start: dock, dialog, signal, created, reduced, batch: created && !reduced && group.length > 1 };
+        const context = { start: dock, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1 };
         const flights = positions.map((position, i) => land(group[i], position, step * i, context));
         resolve(Promise.all(flights).then(() => {}));
         return;
