@@ -1,315 +1,329 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { BaseSheet } from '@/components/ui/BaseSheet';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { playPop, playSuccess } from '@/lib/catchSounds';
+import { hapticCelebrate, hapticSelect } from '@/lib/haptics';
+import { cn } from '@/lib/utils';
 import { artForDay } from '@/lib/widget/art';
-import { canPinWidget, requestWidgetPin } from '@/lib/widget/bridge';
-import { recordPromptShown, recordWidgetAdded } from '@/lib/widget/prompt';
+import { requestWidgetPin } from '@/lib/widget/bridge';
+import { useWidgetPinStore } from '@/lib/widget/pinStore';
+import {
+  recordPromptShown,
+  recordWidgetAdded,
+  type WidgetMoment,
+} from '@/lib/widget/prompt';
 import { todayKey } from '@/lib/widget/sync';
+import {
+  PromiseStage,
+  STAGE_PRIMARY,
+  STAGE_QUIET,
+  StageCopy,
+  StageSwap,
+  stageFrogSize,
+} from './streak/PromiseCard';
+import { StageOverlay } from './streak/StageOverlay';
+import type { FrogIndices } from './streak/StreakFlow';
+import {
+  HomeScreenMock,
+  type HomeScreenScene,
+  type WidgetTaskPreview,
+} from './widget/HomeScreenMock';
 
-type PreviewTask = { id: string; text: string; completed: boolean };
+type Platform = 'ios' | 'android';
+type Phase = 'offer' | 'steps' | 'added';
 
-type Props = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  userInitiated?: boolean;
-  zIndex?: number;
-  streak: number;
-  /** Today's real list. The preview is the pitch, so it shows their own work. */
-  tasks: PreviewTask[];
-  onPinned: () => void;
+const STEP_MS = 3400;
+const PIN_POLL_MS = 1200;
+const PIN_WATCH_MS = 60_000;
+
+const STEPS: Record<Platform, { scene: HomeScreenScene; title: string; sub: string }[]> = {
+  ios: [
+    { scene: 'hold', title: 'Hold an empty spot', sub: 'On your home screen, until the apps wiggle.' },
+    { scene: 'menu', title: 'Tap Edit, then Add Widget', sub: 'On an older iPhone, tap the + instead.' },
+    { scene: 'search', title: 'Search for Frogress', sub: 'Then tap it.' },
+    { scene: 'place', title: 'Tap Add Widget', sub: 'Pick the size you like first.' },
+  ],
+  android: [
+    { scene: 'hold', title: 'Hold an empty spot', sub: 'On your home screen, until a menu opens.' },
+    { scene: 'menu', title: 'Tap Widgets', sub: 'It may sit at the bottom of the screen.' },
+    { scene: 'search', title: 'Search for Frogress', sub: 'Then tap it.' },
+    { scene: 'place', title: 'Drag it to your home screen', sub: 'Drop it anywhere you like.' },
+  ],
 };
 
-const IOS_STEPS = [
-  'Touch and hold anywhere empty on your home screen.',
-  'Tap the + in the top corner.',
-  'Search for Frogress and pick a size.',
-  'Tap Add Widget, then Done.',
-];
+function offerTitle(moment: WidgetMoment, promiseDays: number | null) {
+  switch (moment) {
+    case 'promise':
+      return promiseDays
+        ? `Keep your ${promiseDays}-day promise in sight`
+        : 'Keep your goals in sight';
+    case 'firstWin':
+      return 'Catch the next one from your home screen';
+    case 'dayDone':
+      return 'All done. Keep tomorrow in sight';
+    case 'streakSaved':
+      return 'Never lose sight of a day';
+    default:
+      return 'Your goals, on your home screen';
+  }
+}
 
-export function WidgetPromptSheet({
-  open,
-  onOpenChange,
-  userInitiated = false,
-  zIndex,
-  streak,
+function WidgetPromptStage({
+  moment,
+  promiseDays,
   tasks,
-  onPinned,
-}: Props) {
+  indices,
+  platform,
+  onClose,
+}: {
+  moment: WidgetMoment;
+  promiseDays: number | null;
+  tasks: WidgetTaskPreview[];
+  indices: FrogIndices;
+  platform: Platform;
+  onClose: () => void;
+}) {
+  const frogRef = useRef<FrogHandle>(null);
+  const split = useMediaQuery('(min-width: 768px)');
+  const shortScreen = useMediaQuery('(max-height: 760px)');
+  const frogSize = stageFrogSize(split, shortScreen);
+  const pinState = useWidgetPinStore((s) => s.pinState);
+  const refreshPinState = useWidgetPinStore((s) => s.refreshPinState);
+  const [phase, setPhase] = useState<Phase>(pinState === 'pinned' ? 'added' : 'offer');
+  const [step, setStep] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [showSteps, setShowSteps] = useState(false);
-  const pinnable = canPinWidget();
-  const stepsRef = useRef<HTMLOListElement | null>(null);
+  const [watching, setWatching] = useState(false);
+  const [notYet, setNotYet] = useState(false);
+  const steps = STEPS[platform];
 
   useEffect(() => {
-    if (open && !userInitiated) recordPromptShown();
-  }, [open, userInitiated]);
+    if (pinState !== 'pinned' || phase === 'added') return;
+    recordWidgetAdded();
+    setWatching(false);
+    setPhase('added');
+    hapticCelebrate();
+    playSuccess();
+    frogRef.current?.fireEmote('tada');
+  }, [pinState, phase]);
 
-  // The steps open below the fold, so without this the only thing that visibly
-  // happens is the button changing its label.
   useEffect(() => {
-    if (!showSteps) return;
-    const frame = requestAnimationFrame(() => {
-      stepsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [showSteps]);
+    if (!watching) return;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - startedAt > PIN_WATCH_MS) {
+        setWatching(false);
+        return;
+      }
+      void refreshPinState();
+    }, PIN_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [watching, refreshPinState]);
 
-  const remaining = tasks.filter((t) => !t.completed).length;
+  useEffect(() => {
+    if (phase !== 'steps' || !autoPlay) return;
+    const timer = window.setTimeout(
+      () => setStep((current) => (current + 1) % steps.length),
+      STEP_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [phase, autoPlay, step, steps.length]);
 
-  // A streak is the most concrete thing we can put on the line, so it wins
-  // when there is one; otherwise lead with why seeing the list matters at all.
-  const headline =
-    streak >= 2
-      ? `Don't let day ${streak} slip`
-      : 'Goals you see are goals you keep';
+  const showSteps = () => {
+    setStep(0);
+    setAutoPlay(true);
+    setPhase('steps');
+    setWatching(true);
+  };
 
-  const handleAdd = async () => {
-    if (!pinnable) {
-      setShowSteps(true);
+  const add = async () => {
+    if (platform === 'ios') {
+      showSteps();
       return;
     }
     setBusy(true);
     const requested = await requestWidgetPin();
     setBusy(false);
-    if (requested) {
-      recordWidgetAdded();
-      onPinned();
-      onOpenChange(false);
-    } else {
-      setShowSteps(true);
-    }
+    if (requested) setWatching(true);
+    else showSteps();
   };
 
-  const handleIosDone = () => {
-    recordWidgetAdded();
-    onPinned();
-    onOpenChange(false);
+  const confirm = async () => {
+    setNotYet(false);
+    setBusy(true);
+    const state = await refreshPinState();
+    setBusy(false);
+    if (state === 'pinned') return;
+    if (state === 'unsupported') {
+      recordWidgetAdded();
+      onClose();
+      return;
+    }
+    setNotYet(true);
   };
+
+  const onCatch = useCallback(() => {
+    frogRef.current?.fireEmote('hop', { soft: true });
+  }, []);
+
+  const current = steps[step];
+  const copy =
+    phase === 'added' ? (
+      <StageCopy title="It’s on your home screen." sub="Tap a fly there and the goal is done." />
+    ) : phase === 'steps' ? (
+      <>
+        <StageCopy
+          title={current.title}
+          sub={
+            notYet ? (
+              <span role="alert" className="font-bold text-[#a3341f] dark:text-[#ffb4a3]">
+                It isn’t there yet. Go to your home screen and follow the steps.
+              </span>
+            ) : (
+              current.sub
+            )
+          }
+        />
+        <div className="mt-2 flex justify-center">
+          {steps.map((entry, index) => (
+            <button
+              key={entry.scene}
+              type="button"
+              aria-label={`Step ${index + 1}: ${entry.title}`}
+              aria-current={index === step ? 'step' : undefined}
+              onClick={() => {
+                setAutoPlay(false);
+                setNotYet(false);
+                setStep(index);
+                hapticSelect();
+                playPop(index);
+              }}
+              className="grid size-12 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1f3d1c]"
+            >
+              <span
+                className={cn(
+                  'grid size-9 place-items-center rounded-full text-[16px] font-black tabular-nums transition-colors duration-200',
+                  index === step
+                    ? 'bg-[#447d3f] text-white shadow-[0_3px_0_0_#2c511a]'
+                    : 'bg-[#fffaf0] text-[#2c511a] shadow-[0_3px_0_0_#e6d6ae]',
+                )}
+              >
+                {index + 1}
+              </span>
+            </button>
+          ))}
+        </div>
+      </>
+    ) : (
+      <StageCopy
+        title={offerTitle(moment, promiseDays)}
+        sub="Tap a fly and the goal is done, without opening the app."
+      />
+    );
+
+  const primary =
+    phase === 'added'
+      ? { label: 'Great', onClick: onClose }
+      : phase === 'steps'
+        ? { label: 'I added it', onClick: () => void confirm() }
+        : {
+            label: busy ? 'Adding…' : platform === 'ios' ? 'Show me how to add it' : 'Add to my home screen',
+            onClick: () => void add(),
+          };
 
   return (
-    <BaseSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      className="max-h-[92dvh] max-w-md sm:max-h-[min(92dvh,780px)]"
-      closeAriaLabel="Not now"
-      zIndex={zIndex}
-    >
-      {({ bindScroll }) => (
-        <div className="flex min-h-0 w-full flex-1 flex-col">
-          <div className="h-11 shrink-0" />
-          <div
-            ref={bindScroll}
-            className="flex min-h-0 flex-1 touch-pan-y flex-col gap-5 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] sm:pb-6"
-          >
-            <HomeScreenPreview art={artForDay(todayKey())} tasks={tasks} />
-
-            <div className="flex shrink-0 flex-col gap-2 text-center">
-              <h2 className="text-[22px] font-black leading-tight tracking-tight text-gray-900 dark:text-white">
-                {headline}
-              </h2>
-              <p className="text-[15px] leading-snug text-gray-600 dark:text-gray-300">
-                You check your phone all day. Now you&apos;ll check your list
-                too — tap a fly and it&apos;s done.
-              </p>
-            </div>
-
-            {showSteps && !pinnable && (
-              <ol
-                ref={stepsRef}
-                className="flex shrink-0 flex-col gap-2 rounded-2xl bg-gray-100 p-4 text-[15px] text-gray-700 dark:bg-white/10 dark:text-gray-200"
-              >
-                {IOS_STEPS.map((step, i) => (
-                  <li key={step} className="flex gap-3">
-                    <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#447d3f] text-sm font-bold text-white">
-                      {i + 1}
-                    </span>
-                    <span className="leading-snug">{step}</span>
-                  </li>
-                ))}
-              </ol>
+    <PromiseStage
+      split={split}
+      frogWidth={frogSize.width}
+      frogHeight={frogSize.height}
+      frog={
+        <Frog
+          ref={frogRef}
+          width={frogSize.width}
+          height={frogSize.height}
+          indices={indices}
+          arrive="rise"
+        />
+      }
+      board={
+        <HomeScreenMock
+          scene={phase === 'added' ? 'added' : phase === 'steps' ? current.scene : 'demo'}
+          platform={platform}
+          art={artForDay(todayKey())}
+          tasks={tasks}
+          onCatch={onCatch}
+          className="h-[20.375rem] [@media(max-height:700px)]:h-[18.625rem]"
+        />
+      }
+      copy={
+        <StageSwap
+          id={phase}
+          className="min-h-[8.5rem] short-screen:min-h-[7.75rem]"
+        >
+          {copy}
+        </StageSwap>
+      }
+      actions={
+        <div className="flex flex-col gap-1.5">
+          <button type="button" onClick={primary.onClick} disabled={busy} className={STAGE_PRIMARY}>
+            {primary.label}
+          </button>
+          <div className="flex min-h-11 flex-col items-center justify-center">
+            {phase !== 'added' && (
+              <button type="button" onClick={onClose} className={STAGE_QUIET}>
+                Not now
+              </button>
             )}
           </div>
-
-          <div className="shrink-0 border-t border-border/40 bg-card px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 sm:pb-5">
-            <button
-              type="button"
-              onClick={showSteps && !pinnable ? handleIosDone : handleAdd}
-              disabled={busy}
-              className="h-14 w-full rounded-2xl bg-[#447d3f] text-lg font-black tracking-tight text-white shadow-[0_4px_0_0_#2c511a] ring-1 ring-[#2c511a]/40 transition-all hover:-translate-y-0.5 hover:shadow-[0_5px_0_0_#2c511a] active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:grayscale"
-            >
-              {showSteps && !pinnable
-                ? "Done, it's on there"
-                : busy
-                  ? 'Adding…'
-                  : 'Add the widget'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="w-full py-3 text-[15px] font-bold text-gray-500 dark:text-gray-400"
-            >
-              Not now
-            </button>
-          </div>
         </div>
-      )}
-    </BaseSheet>
+      }
+    />
   );
 }
 
-/**
- * The widget on a stand-in home screen.
- *
- * Sized in `cqw` off a 338pt container so every measurement is the one from the
- * design rather than a hand-tuned approximation, and the whole thing still
- * shrinks to fit a narrow phone. The art and the fly are the same files the
- * native widgets ship.
- *
- * It draws the user's own list. A mock full of invented errands asks people to
- * imagine the benefit; their own three tasks, already sitting there, just show
- * it — which matters more now that every account starts with tasks in it.
- */
-function HomeScreenPreview({
-  art,
+export function WidgetPromptSheet({
+  open,
+  onOpenChange,
+  moment = 'menu',
+  promiseDays = null,
   tasks,
+  frogIndices,
+  platform = Capacitor.getPlatform() === 'android' ? 'android' : 'ios',
 }: {
-  art: string;
-  tasks: PreviewTask[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  moment?: WidgetMoment;
+  promiseDays?: number | null;
+  tasks: WidgetTaskPreview[];
+  frogIndices?: FrogIndices;
+  platform?: Platform;
 }) {
-  const u = (px: number) => `${(px / 338) * 100}cqw`;
+  const wardrobe = useWardrobeIndices(open && !frogIndices);
+  const close = () => onOpenChange(false);
 
-  // Open work first, exactly as the widget itself orders it.
-  const ordered = [
-    ...tasks.filter((t) => !t.completed),
-    ...tasks.filter((t) => t.completed),
-  ].slice(0, 4);
-  const rows = ordered.length > 0 ? ordered : FALLBACK_ROWS;
-  const remaining = tasks.filter((t) => !t.completed).length;
-  const done = tasks.length - remaining;
-  const percent = tasks.length > 0 ? (done / tasks.length) * 100 : 32;
+  useEffect(() => {
+    if (open && moment !== 'menu') recordPromptShown();
+  }, [open, moment]);
 
   return (
-    <div
-      className="relative shrink-0 overflow-hidden rounded-[34px] p-5 ring-1 ring-black/10 dark:ring-white/10"
-      style={{ backgroundImage: WALLPAPER }}
-      aria-hidden="true"
+    <StageOverlay
+      open={open}
+      label="Add the Frogress widget"
+      closeLabel="Not now"
+      onClose={close}
     >
-      <div className="mx-auto w-full max-w-[338px] [container-type:inline-size]">
-        <div
-          className="relative w-full overflow-hidden bg-white shadow-[0_10px_30px_-6px_rgba(0,0,0,0.45)] dark:bg-[#E3F7EB]"
-          style={{ aspectRatio: '338 / 158', borderRadius: u(27) }}
-        >
-          <img
-            src={`/widgets/frog-${art}.svg`}
-            alt=""
-            className="absolute bottom-0 left-0 -scale-x-100"
-            style={{ width: u(113), height: u(82) }}
-          />
-
-          <div className="absolute inset-0 flex" style={{ padding: u(18) }}>
-            <div className="flex flex-col" style={{ width: u(75), gap: u(4) }}>
-              <span
-                className="font-bold tracking-[0.3px] text-black"
-                style={{ fontSize: u(30), height: u(21), lineHeight: u(21) }}
-              >
-                {remaining}
-              </span>
-              <span
-                className="font-semibold tracking-[0.1px] text-black"
-                style={{ fontSize: u(15.5), height: u(11), lineHeight: u(11) }}
-              >
-                tasks left
-              </span>
-              <div
-                className="w-full overflow-hidden bg-[#D9D9D9] dark:bg-[#B2EBC7]"
-                style={{ height: u(6), borderRadius: u(27) }}
-              >
-                <div
-                  className="h-full rounded-full bg-[#96D367]"
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            </div>
-
-            <div
-              className="flex min-w-0 flex-1 flex-col"
-              style={{ marginLeft: u(28), gap: u(12) }}
-            >
-              {rows.map((row, i) => (
-                <div
-                  key={row.id}
-                  className="flex items-center"
-                  style={{
-                    gap: u(8.88),
-                    // Only the fourth row reaches the add button, so a shorter
-                    // list gives up no width at all.
-                    paddingRight: i === 3 ? u(39.9) : 0,
-                  }}
-                >
-                  <img
-                    src={row.completed ? '/widgets/check-on.png' : '/widgets/check-off.png'}
-                    alt=""
-                    className="flex-none"
-                    style={{ width: u(23.74), height: u(23.74) }}
-                  />
-                  <span
-                    className={`truncate tracking-[0.5px] ${
-                      row.completed
-                        ? 'text-[#0A0A0A]/45 line-through'
-                        : 'text-[#0A0A0A]'
-                    }`}
-                    style={{ fontSize: u(13) }}
-                  >
-                    {row.text}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <img
-            src="/widgets/plus.svg"
-            alt=""
-            className="absolute"
-            style={{
-              width: u(31.9),
-              height: u(31.9),
-              right: u(18),
-              bottom: u(12),
-            }}
-          />
-        </div>
-
-        <p
-          className="pt-2 text-center font-medium text-white/95 [text-shadow:0_1px_3px_rgba(0,0,0,0.35)]"
-          style={{ fontSize: u(12) }}
-        >
-          Frogress
-        </p>
-      </div>
-    </div>
+      <WidgetPromptStage
+        moment={moment}
+        promiseDays={promiseDays}
+        tasks={tasks}
+        indices={frogIndices ?? wardrobe.indices}
+        platform={platform}
+        onClose={close}
+      />
+    </StageOverlay>
   );
 }
-
-/**
- * Stands in for a home screen wallpaper: soft colour blooms over a deep field,
- * the way the stock iOS abstracts look. Fixed in both themes on purpose — a
- * wallpaper does not follow the app's appearance, and holding it still is what
- * makes the panel read as somebody's phone rather than another app surface.
- */
-const WALLPAPER = [
-  'radial-gradient(55% 45% at 18% 12%, rgba(134,222,180,0.95) 0%, rgba(134,222,180,0) 60%)',
-  'radial-gradient(50% 40% at 88% 16%, rgba(125,196,255,0.80) 0%, rgba(125,196,255,0) 62%)',
-  'radial-gradient(65% 55% at 74% 96%, rgba(255,205,130,0.70) 0%, rgba(255,205,130,0) 64%)',
-  'radial-gradient(60% 50% at 26% 92%, rgba(163,143,255,0.55) 0%, rgba(163,143,255,0) 62%)',
-  'linear-gradient(165deg, #3f7f66 0%, #2b5a4c 45%, #1c3a31 100%)',
-].join(', ');
-
-/** Only reachable before the first sync; every account starts with tasks. */
-const FALLBACK_ROWS: PreviewTask[] = [
-  { id: 'a', text: 'Pick up arts & crafts supplies', completed: false },
-  { id: 'b', text: 'Send cookie recipe to Rigo', completed: false },
-  { id: 'c', text: 'Book club prep', completed: false },
-  { id: 'd', text: 'Hike with Darla', completed: false },
-];

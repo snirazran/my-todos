@@ -355,10 +355,12 @@ export function buildLoginStreakView(
       : null,
     goalTiers: config.goalTiers.map((tier) => {
       const repeatIndex = repeatIndexFor(state.goalsCompleted, tier.days);
+      const payoutPercent = repeatPayoutPercent(config, repeatIndex);
       return {
         ...tier,
         repeatIndex,
-        payoutPercent: repeatPayoutPercent(config, repeatIndex),
+        payoutPercent,
+        itemsWithheld: payoutPercent < 100 && config.repeatItemsAtFullOnly,
       };
     }),
     nextTierDays: nextTierDaysFor(config, state.goalsCompleted),

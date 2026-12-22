@@ -15,10 +15,11 @@ import { requestQuickAdd } from '@/lib/widget/quickAdd';
 import {
   PLEDGE_MADE_EVENT,
   TASK_COMPLETED_EVENT,
-  readCompletedEver,
+  readPromptState,
   recordPledgeAsk,
   shouldAskAfterPledge,
   shouldAskForWidget,
+  type WidgetMoment,
 } from '@/lib/widget/prompt';
 import { useSheetStore } from '@/lib/sheetStore';
 import {
@@ -37,10 +38,12 @@ type TasksResponse = {
 };
 
 type StreakResponse = {
-  view?: { count?: number } | null;
+  view?: { goal?: { days: number } | null } | null;
 };
 
-const WIDGET_ASK_WAIT_MS = 10 * 60 * 1000;
+const WIDGET_ASK_WAIT_MS = 30_000;
+const WIDGET_ASK_DELAY_MS = 1600;
+const DAY_DONE_WINDOW_MS = 10_000;
 const PLEDGE_ASK_DELAY_MS = 350;
 
 /**
@@ -78,17 +81,16 @@ export function WidgetSyncProvider() {
   );
 
   const pinState = useWidgetPinStore((s) => s.pinState);
-  const setPinState = useWidgetPinStore((s) => s.setPinState);
   const refreshPinState = useWidgetPinStore((s) => s.refreshPinState);
   const promptRequested = useWidgetPinStore((s) => s.promptRequested);
   const clearPromptRequest = useWidgetPinStore((s) => s.clearPromptRequest);
   const [promptOpen, setPromptOpen] = useState(false);
-  const [userInitiated, setUserInitiated] = useState(false);
+  const [moment, setMoment] = useState<WidgetMoment>('menu');
   const [pledgeAskPending, setPledgeAskPending] = useState(false);
   const sheetOpen = useSheetStore((s) => s.count > 0);
   const wasSignedIn = useRef(false);
 
-  const streak = streakData?.view?.count ?? 0;
+  const promiseDays = streakData?.view?.goal?.days ?? null;
 
   // --- push state out ---------------------------------------------------
   useEffect(() => {
@@ -166,42 +168,65 @@ export function WidgetSyncProvider() {
     void refreshPinState();
   }, [enabled, refreshPinState]);
 
+  const showPrompt = useCallback((next: WidgetMoment) => {
+    setMoment(next);
+    setPromptOpen(true);
+  }, []);
+
   useEffect(() => {
     if (!promptRequested) return;
     clearPromptRequest();
     if (!enabled) return;
-    setUserInitiated(true);
-    setPromptOpen(true);
-  }, [promptRequested, clearPromptRequest, enabled]);
+    if (
+      promptRequested !== 'menu' &&
+      promptRequested !== 'promise' &&
+      !shouldAskForWidget({ moment: promptRequested, pinState })
+    ) {
+      return;
+    }
+    showPrompt(promptRequested);
+  }, [promptRequested, clearPromptRequest, enabled, pinState, showPrompt]);
 
+  const cancelAsk = useRef<(() => void) | null>(null);
+  const askAfterWin = useCallback(
+    (next: 'firstWin' | 'dayDone') => {
+      const allowed = () =>
+        shouldAskForWidget({ moment: next, pinState: useWidgetPinStore.getState().pinState });
+      if (!allowed()) return;
+      cancelAsk.current?.();
+      cancelAsk.current = whenScreenIsFree(
+        () => {
+          cancelAsk.current = null;
+          if (allowed()) showPrompt(next);
+        },
+        { initialDelayMs: WIDGET_ASK_DELAY_MS, dropAfterMs: WIDGET_ASK_WAIT_MS },
+      );
+    },
+    [showPrompt],
+  );
+
+  const lastCompletedAt = useRef(0);
   useEffect(() => {
     if (!enabled) return;
-    let cancelWait: (() => void) | null = null;
-    const shouldAsk = () =>
-      shouldAskForWidget({
-        pinState,
-        completedEver: readCompletedEver(),
-        streak,
-      });
-    const consider = () => {
-      if (cancelWait || !shouldAsk()) return;
-      cancelWait = whenScreenIsFree(
-        () => {
-          cancelWait = null;
-          if (!shouldAsk()) return;
-          setUserInitiated(false);
-          setPromptOpen(true);
-        },
-        { dropAfterMs: WIDGET_ASK_WAIT_MS },
-      );
+    const onCompleted = () => {
+      lastCompletedAt.current = Date.now();
+      if (readPromptState().asks === 0) askAfterWin('firstWin');
     };
-    consider();
-    window.addEventListener(TASK_COMPLETED_EVENT, consider);
+    window.addEventListener(TASK_COMPLETED_EVENT, onCompleted);
     return () => {
-      window.removeEventListener(TASK_COMPLETED_EVENT, consider);
-      cancelWait?.();
+      window.removeEventListener(TASK_COMPLETED_EVENT, onCompleted);
+      cancelAsk.current?.();
+      cancelAsk.current = null;
     };
-  }, [enabled, pinState, streak]);
+  }, [enabled, askAfterWin]);
+
+  const dayDone =
+    !!tasksData?.tasks?.length && tasksData.tasks.every((task) => task.completed);
+  useEffect(() => {
+    if (!enabled || !dayDone) return;
+    if (Date.now() - lastCompletedAt.current > DAY_DONE_WINDOW_MS) return;
+    askAfterWin('dayDone');
+  }, [enabled, dayDone, askAfterWin]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -216,11 +241,10 @@ export function WidgetSyncProvider() {
       setPledgeAskPending(false);
       if (!shouldAskAfterPledge({ pinState, uid })) return;
       recordPledgeAsk(uid);
-      setUserInitiated(false);
-      setPromptOpen(true);
+      showPrompt('promise');
     }, PLEDGE_ASK_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [pledgeAskPending, sheetOpen, pinState, uid]);
+  }, [pledgeAskPending, sheetOpen, pinState, uid, showPrompt]);
 
   if (!native) return null;
 
@@ -228,11 +252,9 @@ export function WidgetSyncProvider() {
     <WidgetPromptSheet
       open={promptOpen}
       onOpenChange={setPromptOpen}
-      userInitiated={userInitiated}
-      zIndex={userInitiated ? 1360 : undefined}
-      streak={streak}
+      moment={moment}
+      promiseDays={promiseDays}
       tasks={tasksData?.tasks ?? []}
-      onPinned={() => setPinState('pinned')}
     />
   );
 }

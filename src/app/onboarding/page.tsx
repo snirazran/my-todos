@@ -49,7 +49,7 @@ import { resetBootstrapCache } from '@/lib/bootstrapFetcher';
 import { useAuth } from '@/components/auth/AuthContext';
 import { primeWardrobeIndicesCache, useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { findStarterSkin } from '@/lib/skins/starterSkins';
-import { prepareFirstStreak } from '@/hooks/useLoginStreak';
+import { prepareFirstStreak, streakKey } from '@/hooks/useLoginStreak';
 import { todayTasksKey } from '@/hooks/useTaskData';
 import { preloadBackgrounds } from '@/hooks/useBackgrounds';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
@@ -162,6 +162,11 @@ export default function OnboardingPage() {
       : undefined;
   }, [hasAccount, wardrobeIndices, starterSkinIndex]);
   const mainRef = useRef<HTMLElement | null>(null);
+  const { data: streakCache } = useSWR<{ view?: { goal?: { days: number } | null } | null }>(
+    widgetOpen ? streakKey() : null,
+    null,
+    { revalidateOnMount: false, revalidateOnFocus: false },
+  );
   const { data: todayTasks } = useSWR<{ tasks?: { id: string; text: string; completed: boolean }[] }>(
     celebrating ? currentTasksKey() : null,
     loadJson,
@@ -659,9 +664,10 @@ export default function OnboardingPage() {
           setWidgetOpen(false);
           router.replace('/');
         }}
-        streak={1}
+        moment="promise"
+        promiseDays={streakCache?.view?.goal?.days ?? null}
+        frogIndices={stageIndices ?? { skin: starterSkinIndex }}
         tasks={todayTasks?.tasks ?? []}
-        onPinned={() => useWidgetPinStore.getState().setPinState('pinned')}
       />
     </main>
   );
