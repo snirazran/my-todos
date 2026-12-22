@@ -199,6 +199,10 @@ test('isolated gift purchases, claims, stickers, expiry and link races', async t
   assert.equal(received.find(s => s.id === publicSticker.id).note, 'You’ve got this!');
   assert.equal(received.find(s => s.id === privateSticker.id).note, undefined);
   assert.deepEqual(Object.keys((await giftInbox('b')).friendsPin).sort(), ['expiresAt', 'id', 'sticker']);
+  const book = (await User.findById('b').select('+stickerBook').lean()).stickerBook;
+  assert.equal(book[stickers[1].id].count, 1);
+  assert.equal(book[stickers[2].id].count, 1);
+  assert.equal(typeof book[stickers[2].id].from, 'string');
   const free = await sendGift('b', order(stickers[0], 'a'));
   await openGift('a', free.id, false);
   const saved = (await giftInbox('a')).stickers[0];
