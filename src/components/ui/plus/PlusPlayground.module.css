@@ -735,3 +735,6 @@
 @container (max-height: 500px) {
   .play[data-moment="leap"] .scene { margin-top: 24px; margin-bottom: 8px; }
 }
+.play:not([data-pass="true"], [data-welcome]) .stage { flex: 0 1 auto; min-height: 0; }
+.play:not([data-pass="true"], [data-welcome]) .scene { flex: 0 1 auto; min-height: 92px; }
+.story, .controls { flex: none; }

@@ -336,8 +336,10 @@
 }
 .medals li[data-in="false"] { visibility: hidden; }
 
-@container (max-height: 500px) {
+@container (max-height: 640px) {
   .friend { bottom: 3%; }
+}
+@container (max-height: 500px) {
   .board { margin-top: 7px; padding: 6px 10px 9px; }
   .boardHead { min-height: 26px; font-size: 14px; }
   .board ul { gap: 4px; margin-top: 4px; }
