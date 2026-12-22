@@ -22,11 +22,11 @@ export type HopResult = {
 
 const emptyDay = (day: string): LocalDay => ({ day, tries: 0, best: 0 });
 
-export function useHopDay(source: string, playing: boolean) {
+export function useHopDay(source: string) {
   const { user, loading } = useAuth();
   const uid = user?.uid;
   const key = 'frogress.hop.' + (uid ?? 'visitor');
-  const today = useFlyData<FlyBoard>('today', uid, !loading && !playing);
+  const today = useFlyData<FlyBoard>('today', uid, !loading);
   const { data: board, mutate: refresh } = today;
   const day = board?.day ?? flyDay().day;
   const [local, setLocal] = useState<LocalDay>(() => readLocal<LocalDay>(key) ?? emptyDay(day));

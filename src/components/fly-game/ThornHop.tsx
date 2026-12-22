@@ -135,8 +135,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const friends = from === 'friends';
   const source = params.has('challenge') ? 'shared_challenge' : from || 'app';
   const [phase, setPhase] = useState<'lobby' | 'play' | 'over'>('lobby');
-  const [flying, setFlying] = useState(false);
-  const daily = useHopDay(source, flying);
+  const daily = useHopDay(source);
   const { user, uid, today, board, best, allTime, tries } = daily;
   const { indices } = useWardrobeIndices(!!user);
   const banner = useFlyBanner(uid);
@@ -197,7 +196,6 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   function finish(stats: HopStats, taps: number[]) {
     const name = sanitizeFlyGameName(nickname);
     const done = daily.finish(course, stats, taps, name);
-    setFlying(false);
     setResult(done);
     setPhase('over');
     if (done.dayBest && done.previous > 0) {
@@ -255,7 +253,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
       {visible && (
         <HopArena seed={course.seed} round={course.round} active={phase !== 'lobby'} resting={phase === 'over'}
           sound={sound && soundsEnabled} best={course.best} rivals={rivals} indices={indices}
-          onStart={() => setFlying(true)} onEnd={finish} />
+          onEnd={finish} />
       )}
 
       {phase === 'play' && live && (

@@ -24,7 +24,6 @@ type Props = {
   best: number;
   rivals: Goal[];
   indices?: Partial<Record<WardrobeSlot, number>>;
-  onStart: () => void;
   onEnd: (stats: HopStats, taps: number[]) => void;
 };
 
@@ -52,7 +51,7 @@ function newScene(seed: number) {
   };
 }
 
-export function HopArena({ seed, round, active, resting, sound, best, rivals, indices, onStart, onEnd }: Props) {
+export function HopArena({ seed, round, active, resting, sound, best, rivals, indices, onEnd }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -66,10 +65,10 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
   const [mode, setMode] = useState<Mode>('ready');
   const [paused, setPaused] = useState(false);
   const scene = useRef<ReturnType<typeof newScene> | null>(null);
-  const live = useRef({ sound, best, rivals, onStart, onEnd, active });
+  const live = useRef({ sound, best, rivals, onEnd, active });
 
   useEffect(() => {
-    live.current = { sound, best, rivals, onStart, onEnd, active };
+    live.current = { sound, best, rivals, onEnd, active };
   });
 
   useEffect(() => {
@@ -206,7 +205,6 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
         s.bank = TICK_MS;
         setMode('play');
         setThorns([[], hop.thorns]);
-        live.current.onStart();
       }
       if (s.mode === 'play') {
         if (s.taps.length) s.bank += dt;
