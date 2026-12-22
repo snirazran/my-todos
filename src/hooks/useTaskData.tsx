@@ -13,6 +13,13 @@ import { syncQuestProgress } from '@/lib/questClaims';
 import Fly from '@/components/ui/fly';
 import { useUIStore } from '@/lib/uiStore';
 import { recordTaskCompleted } from '@/lib/widget/prompt';
+import {
+  beginToggle,
+  endToggle,
+  isLatestToggle,
+  withCompletion,
+  withPendingToggles,
+} from '@/lib/pendingToggles';
 import { syncLeapHop } from '@/components/leap/syncLeapHop';
 import {
   applyAdventureResponse,
@@ -143,6 +150,9 @@ type UseTaskDataOptions = {
 const fetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((res) => res.json());
 
+export const fetchTodayTasks = (url: string) =>
+  fetcher(url).then(withPendingToggles);
+
 /** SWR key for today's list. Shared so cache readers can't drift from it. */
 export function todayTasksKey(dateStr: string, tz: string) {
   return `/api/tasks?date=${dateStr}&timezone=${encodeURIComponent(tz)}`;
@@ -186,7 +196,7 @@ export function useTaskData({
     data: todayData,
     mutate: mutateToday,
     isLoading: isLoadingToday,
-  } = useSWR<TasksResponse>(todayKey, fetcher, {
+  } = useSWR<TasksResponse>(todayKey, fetchTodayTasks, {
     refreshInterval: 0,
     revalidateOnFocus: false,
   });
@@ -209,6 +219,9 @@ export function useTaskData({
   }>(user ? INVENTORY_SUMMARY_KEY : null, bootstrapFetcher, {
     revalidateOnFocus: false,
   });
+
+  const todayDataRef = useRef(todayData);
+  todayDataRef.current = todayData;
 
   // --- External Event Listeners ---
   useEffect(() => {
@@ -330,50 +343,48 @@ export function useTaskData({
    */
   const toggleTask = useCallback(
     async (taskId: string, forceState?: boolean) => {
-      if (!todayData || (includeBacklog && !backlogData)) return;
-      const task = (todayData.tasks || []).find((t) => t.id === taskId);
+      const latest = todayDataRef.current;
+      if (!latest || (includeBacklog && !backlogData)) return;
+      const task = (latest.tasks || []).find((t) => t.id === taskId);
       if (!task) return;
 
       const nextCompleted = forceState ?? !task.completed;
       // Skip if no change
       if (nextCompleted === task.completed) return;
 
-      // Snapshot
-      const prevToday = todayData;
-      const prevBacklog = backlogData;
-
-      // Optimistic Update — also nudge the repeat streak so the fire badge
-      // reacts instantly (the server recomputes the exact value on refetch).
-      const updatedTasks = todayData.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextStreak =
-          t.type === 'weekly'
-            ? Math.max(0, (t.streak ?? 0) + (nextCompleted ? 1 : -1))
-            : t.streak;
-        return { ...t, completed: nextCompleted, streak: nextStreak };
-      });
-
-      const sortedTasks = sortTasks(updatedTasks);
-
-      const hungerBefore = todayData.hungerStatus;
-      let optimisticHunger = hungerBefore;
-      if (nextCompleted && hungerBefore && hungerBefore.maxHunger > 0) {
-        const fed = Math.min(
-          hungerBefore.maxHunger,
-          Math.max(0, hungerBefore.hunger) + TASK_HUNGER_REWARD_MS,
-        );
-        optimisticHunger = {
-          ...hungerBefore,
-          hunger:
-            hungerBefore.maxHunger - fed <= HUNGER_FULL_SNAP_MS
-              ? hungerBefore.maxHunger
-              : fed,
-        };
-      }
+      const toggle = beginToggle(taskId, nextCompleted);
+      let hungerBefore: HungerStatus | undefined;
+      let optimisticHunger: HungerStatus | undefined;
 
       // Revalidate: false to prevent immediate fetch override
       mutateToday(
-        { ...todayData, tasks: sortedTasks, hungerStatus: optimisticHunger },
+        (curr) => {
+          if (!curr) return curr;
+          hungerBefore = curr.hungerStatus;
+          optimisticHunger = hungerBefore;
+          if (nextCompleted && hungerBefore && hungerBefore.maxHunger > 0) {
+            const fed = Math.min(
+              hungerBefore.maxHunger,
+              Math.max(0, hungerBefore.hunger) + TASK_HUNGER_REWARD_MS,
+            );
+            optimisticHunger = {
+              ...hungerBefore,
+              hunger:
+                hungerBefore.maxHunger - fed <= HUNGER_FULL_SNAP_MS
+                  ? hungerBefore.maxHunger
+                  : fed,
+            };
+          }
+          return {
+            ...curr,
+            tasks: sortTasks(
+              curr.tasks.map((t) =>
+                t.id === taskId ? withCompletion(t, nextCompleted) : t,
+              ),
+            ),
+            hungerStatus: optimisticHunger,
+          };
+        },
         { revalidate: false },
       );
       const releaseEnergy = nextCompleted ? countAdventureTask(taskId, dateStr) : undefined;
@@ -587,13 +598,29 @@ export function useTaskData({
         }
       } catch (e) {
         console.error('Toggle failed', e);
-        mutateToday(prevToday, { revalidate: false });
+        if (isLatestToggle(toggle)) {
+          mutateToday(
+            (curr) =>
+              curr && {
+                ...curr,
+                tasks: curr.tasks.map((t) =>
+                  t.id === taskId ? withCompletion(t, !nextCompleted) : t,
+                ),
+                hungerStatus:
+                  curr.hungerStatus === optimisticHunger
+                    ? hungerBefore
+                    : curr.hungerStatus,
+              },
+            { revalidate: false },
+          );
+        }
         if (nextCompleted) refreshAdventure();
       } finally {
+        endToggle(toggle);
         releaseEnergy?.();
       }
     },
-    [dateStr, todayData, backlogData, includeBacklog, mutateToday, tz, sortTasks],
+    [dateStr, backlogData, includeBacklog, mutateToday, tz, sortTasks],
   );
 
   /**
