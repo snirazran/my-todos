@@ -251,6 +251,19 @@
   transition: background 200ms;
 }
 .rank[data-done] { background: #ffd75e; animation: gift-land 520ms cubic-bezier(.3, .7, .4, 1); }
+.placeRank { left: 80%; bottom: 60%; }
+.placePrize { position: absolute; z-index: 3; inset: calc(var(--horizon) + clamp(104px, 18.5dvh, 176px)) 0 auto; display: grid; justify-items: center; }
+.flyBubble { width: clamp(108px, 18dvh, 150px); }
+.flyBubble::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgb(240 252 246 / 42%); }
+.flyBubble[data-popped]::before { display: none; }
+.flyBubble > span:first-child { position: absolute; inset: 0; animation: bob 3.2s ease-in-out infinite; }
+.flyBubble i { position: absolute; left: 30%; top: 12%; width: 40%; aspect-ratio: 1; }
+.flyBubble i + i { left: 12%; top: 46%; width: 34%; }
+.flyBubble i + i + i { left: 53%; top: 50%; }
+.flyBubble[data-popped] > span:first-child { display: none; }
+.flyBubble[data-popped] .bubbleSkin { display: block; animation: bubble-pop 200ms ease-out both; }
+@keyframes bubble-pop { to { transform: scale(1.3); opacity: 0; } }
+.purse { position: absolute; z-index: 5; left: 14px; top: calc(env(safe-area-inset-top) + 12px); }
 .board {
   position: absolute;
   z-index: 3;

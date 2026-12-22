@@ -1,8 +1,9 @@
 import type { TaskDoc } from '@/lib/models/Task';
 import { habitGroupKey, occursOnDate } from '@/lib/taskOccurrence';
 import { startOfWeekYMD, weekDatesFor, type WeekStartDay } from '@/lib/weekStart';
+import { hopKey, hopKeyDate } from './hopKey';
 
-export const HOP_KEY_SEPARATOR = '|';
+export { HOP_KEY_SEPARATOR, hopKey, hopKeyDate } from './hopKey';
 
 export const LEAP_TASK_FIELDS = {
   id: 1,
@@ -41,15 +42,6 @@ export function leapTaskFilter(userId: string, first: string, last: string) {
 
 export function weekKeyFor(dateKey: string, weekStartsOn: WeekStartDay) {
   return startOfWeekYMD(dateKey, weekStartsOn);
-}
-
-export function hopKey(groupKey: string, date: string) {
-  return `${groupKey}${HOP_KEY_SEPARATOR}${date}`;
-}
-
-export function hopKeyDate(key: string) {
-  const index = key.lastIndexOf(HOP_KEY_SEPARATOR);
-  return index < 0 ? '' : key.slice(index + 1);
 }
 
 export type LeapLedger = ReturnType<typeof readLeapWeek>;

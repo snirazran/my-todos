@@ -102,6 +102,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
         event.preventDefault();
         goTo(index + (event.key === 'ArrowLeft' ? -1 : 1));
       }}>
+      <span aria-hidden className={styles.shade} />
       <div dir="ltr" className="w-full cursor-grab select-none overflow-clip [touch-action:pan-y_pinch-zoom] active:cursor-grabbing"
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0 || drag.current || (event.target as Element).closest('button')) return;

@@ -183,6 +183,9 @@ export const LEAP_LAB_RESULTS: Array<{ label: string; result: LeapWeekResult }> 
     ['First week, stayed', 'stay', 0, 0, { firstWeek: true, hops: 1, scheduled: 12, fliesGranted: 0, grantedItemIds: [] }],
     ['Stayed on top', 'top', 4, 4, { hops: 36, scheduled: 40 }],
     ['Week earned', 'stay', 2, 2, { hops: 10, goalMet: true, leagueWeeks: 2 }],
+    ['Finished #2', 'stay', 1, 1, { hops: 24, goalMet: true, leagueWeeks: 1, fliesGranted: 0, grantedItemIds: [], place: { rank: 2, flies: 10 } }],
+    ['Finished #1 and advanced', 'up', 2, 3, { hops: 41, newBest: true, place: { rank: 1, flies: 15 } }],
+    ['Finished #8, gift waiting', 'stay', 0, 0, { hops: 11, goalMet: true, newItemIds: ['gift_box_1'], newFlies: 20, place: { rank: 8, flies: 5 } }],
     ['Partial week', 'stay', 3, 3, { hops: 2, leagueWeeks: 1, fliesGranted: 0, grantedItemIds: [] }],
   ] as Array<[string, LeapWeekOutcome, number, number, Partial<LeapWeekResult>]>
 ).map(([label, outcome, leagueBefore, leagueAfter, extra]) => ({
@@ -219,6 +222,7 @@ export function sampleLeapBoard(view: LeapView): LeapBoardView {
     weekKey: view.week.weekKey,
     league: view.league,
     total: null,
+    placePrizes: true,
     myRank,
     myHops: view.week.hops,
     lastWeekHops: 7,

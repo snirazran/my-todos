@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2] / "public"
-OUT = ROOT / "leap" / "scene"
+OUT = ROOT / "leap" / "water"
 
 SCENES = {
     "tall": {"source": "leap/leap-pond-bg-web.webp", "size": (1000, 1900), "at": (0.52, 0.5), "zoom": 1},
