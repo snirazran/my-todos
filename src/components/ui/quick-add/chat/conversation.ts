@@ -1,5 +1,6 @@
 import { goalQuestion, type GoalQuestion } from '@/lib/goalQuestions';
 import type { Reminder } from '@/lib/chatReminder';
+import { repeatRules, type RepeatKey } from '@/lib/chatRepeat';
 import { editTarget, fitTitle, leadTime, normalizeReminderRequest, removeReminder, taskPhrase } from './natural';
 import {
   matchSuggestionBuckets,
@@ -27,10 +28,14 @@ import {
   type Half,
   type When,
 } from './when';
+import { cleanTitle, clearTasks } from './clear';
+import { unsupportedBy } from './verify';
+import { cap, unwrap, verbLed, wordCount, type Wrapped } from './phrases';
 import {
-  companion,
   friendLabel,
+  findFriend,
   friendLabels,
+  guest,
   inviteRequest,
   matchFriends,
   mentioned,
@@ -85,6 +90,7 @@ export type Turn = {
   wish?: string;
   picks?: number[];
   invite?: Invite;
+  certain?: boolean;
 };
 
 export type FrogAnswer = {
@@ -100,6 +106,8 @@ export type FrogAnswer = {
     emoji?: string;
     reminder: Reminder | 'none' | 'keep';
     notes?: string;
+    repeat?: RepeatKey | 'none';
+    invite?: string;
   }[];
 };
 
@@ -145,23 +153,6 @@ export function ideas() {
   );
 }
 
-const verbs: Record<string, 1> = {};
-'add answer apply approve arrange ask assemble attend backup bake bathe book borrow bring brush build buy call cancel carry change charge check choose clean clear close collect compare complete confirm contact cook copy create cut decide declutter defrost delete deliver deposit design do donate download draft draw drink drive drop dust eat edit email empty exercise feed fetch file fill find finish fix floss fold follow forward get give go grab hang hire install invite iron jog journal learn leave listen load lock look mail make measure meditate meet message mop move mow nap order organize organise pack paint pay phone pick plan plant play post practice practise prep prepare print publish put read rebook record recycle refill register remove renew rent repair replace reply research reschedule reserve respond return review ride run save scan schedule search sell send set sew share shave ship shop shower sign sort start stop stretch study submit sweep swim take talk tell test text throw tidy track transfer translate trim try turn unpack update upload vacuum visit wake walk wash watch water wipe work wrap write train sleep lift hydrate relax rest breathe cycle bike hike dance stand climb pray sing speak code focus unplug'
-  .split(' ')
-  .forEach((verb) => {
-    verbs[verb] = 1;
-  });
-
-function verbLed(text: string) {
-  const first = text.trim().replace(/^to\s+/i, '').split(/\s+/)[0] || '';
-  return (
-    !!verbs[first.toLowerCase().replace(/[^a-z]/g, '')] ||
-    /^ל[א-ת]{3,}$/.test(first)
-  );
-}
-const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
-const cap = (text: string) =>
-  /^[a-z]/.test(text) ? text[0].toUpperCase() + text.slice(1) : text;
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
 const emoji = /(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2190-\u2BFF]|\uFE0F|\u200D)/g;
 function plain(text: string) {
@@ -372,117 +363,6 @@ const topics: Topic[] = [
 const languages =
   /\b(spanish|french|english|german|italian|hebrew|arabic|japanese|chinese|korean|portuguese|russian)\b/i;
 const instruments = /\b(guitar|piano|violin|drums|ukulele|bass)\b/i;
-
-type Wrapped = {
-  text: string;
-  reminder: boolean;
-  asked: boolean;
-  kind: '' | 'must' | 'should' | 'want';
-  changed: boolean;
-};
-function unwrap(input: string): Wrapped {
-  let text = input.trim();
-  let reminder = false;
-  let asked = false;
-  let changed = false;
-  let kind: Wrapped['kind'] = '';
-  const strip = (pattern: RegExp) => {
-    const match = pattern.exec(text);
-    if (!match || match[0].length >= text.length) return false;
-    text = text.slice(match[0].length);
-    changed = true;
-    return true;
-  };
-  const tails = () => {
-    for (let i = 0; i < 3; i += 1) {
-      const next = text
-        .replace(
-          /[,\s]+(?:please|pls|plz|thanks|thank you|thx|for me|בבקשה|תודה)[.!]*$/i,
-          '',
-        )
-        .replace(
-          /\s+(?:to|on|in) (?:my|the|our) (?:list|tasks|to-?do(?: list)?|board|goals)[.!]*$/i,
-          '',
-        );
-      if (next === text) break;
-      text = next;
-      changed = true;
-    }
-  };
-  tails();
-  for (let i = 0; i < 5; i += 1) {
-    if (
-      strip(
-        /^(?:(?:hey |hi |ok |okay )?frog(?:gy)?[,:!]?\s+|please\s+|pls\s+|plz\s+|בבקשה\s+)/i,
-      )
-    )
-      continue;
-    if (
-      strip(
-        /^(?:i think|i guess|i suppose|i feel like|maybe|perhaps|probably)\s+(?=(?:i|we)(?:\s|['’]))/i,
-      )
-    )
-      continue;
-    if (strip(/^(?:can|could|would|will) (?:you|u) (?:please |pls )?(?:also )?/i)) {
-      asked = true;
-      continue;
-    }
-    if (strip(/^i (?:want|need|would like|['’]d like) you to\s+/i)) {
-      asked = true;
-      continue;
-    }
-    if (
-      strip(
-        /^(?:new )?(?:task|todo|to-do|to do|goal|reminder|note|משימה)\s*[:\-–]\s*/i,
-      ) ||
-      strip(/^new (?:task|goal|todo|to-do)\s+/i) ||
-      strip(
-        /^(?:add|create|make|set|put|note|log|save|schedule|תוסיף|תוסיפי|להוסיף)(?: me)?(?: an?| the| my)?(?: new)? (?:task|goal|todo|to-do|to do|habit|item|משימה|מטרה)(?: (?:to|for|called|named|that says|saying))?:?\s+/i,
-      ) ||
-      strip(/^(?:add|תוסיף|תוסיפי|להוסיף)[:,]?\s+(?!.*\sto (?:the|my|our)\s)/i)
-    )
-      continue;
-    if (
-      strip(
-        /^(?:remind me|reminder|set (?:a |an )?(?:reminder|alarm)|תזכיר לי|תזכירי לי|תזכורת)(?:\s+(?:to|that|about|for))?[:,]?\s+/i,
-      )
-    ) {
-      reminder = true;
-      continue;
-    }
-    break;
-  }
-  const going = /^i(?:['’]?m| am) (?:going to|gonna)\s+/i.exec(text);
-  if (going && verbLed(text.slice(going[0].length))) {
-    text = text.slice(going[0].length);
-    changed = true;
-    kind = 'must';
-  } else if (
-    strip(
-      /^(?:i (?:really |just |still |also )?(?:need|have|got|ought) to|i(?:['’]ve| have) got to|i gotta|i must|i(?:['’]ll| will)(?: have to| need to)?|need to|have to|gotta|gonna|got to|must|don['’]?t (?:let me )?forget(?: to)?|do not forget(?: to)?|remember to|make sure (?:to|i|that i)|let['’]?s|time to|i['’]?m supposed to|אני צריך|אני צריכה|צריך|צריכה|אני חייב|אני חייבת|חייב|חייבת|לא לשכוח|אל תשכח|אל תשכחי|לזכור)\s+/i,
-    )
-  )
-    kind = 'must';
-  else if (strip(/^(?:i (?:really |probably )?should(?: probably| really)?|should)\s+/i))
-    kind = 'should';
-  if (
-    (kind === 'must' || kind === 'should') &&
-    strip(/^(?:start|begin|get into|get back (?:in)?to)\s+(?=\w+ing\b)/i)
-  )
-    kind = 'want';
-  else if (
-    strip(
-      /^(?:i (?:really |just |also )?(?:want|wanna|wish|hope|plan|would like|would love)(?: to)?|i['’]d (?:like|love) to|i(?:['’]?m| am) trying to|i(?:['’]ve| have) been (?:meaning|trying|wanting) to|trying to|i keep (?:forgetting|meaning|trying) to|my (?:goal|plan|resolution|aim) is(?: to)?|help me(?: to)?|אני רוצה|(?:אני )?הייתי רוצה|בא לי|אני שוכח|אני שוכחת|תעזור לי|תעזרי לי|המטרה שלי(?: היא)?)\s+/i,
-    )
-  ) {
-    kind = 'want';
-    strip(
-      /^(?:start|try|begin|get into|get back (?:in)?to|get better at|work on|להתחיל)\s+/i,
-    );
-  }
-  tails();
-  return { text: text.trim(), reminder, asked, kind, changed };
-}
 
 function halfOf(value: string): Half | undefined {
   const word = value
@@ -817,9 +697,14 @@ export function adopt(
   // A cached server may still send an unrestricted chat reply. Keep the
   // local goal in that case, even for dictated input.
   if (answer.action === 'reply') return fallback;
-  if (answer.action === 'clarify' && (local.timeQuestion ||
-      (local.goals.length && !local.proposal && (!answer.question || answer.question === 'goal'))))
-    return fallback;
+  if (answer.action === 'clarify') {
+    if (local.timeQuestion) return fallback;
+    const chat = answer.question === 'goal' && wordCount(local.text) <= 4 && local.goals.every((goal) =>
+      !goal.time && !goal.days.length && !goal.every && goal.date === (date || ymdLocal(facts.now ?? new Date())) &&
+      !verbLed(goal.title) && !cleanTitle(goal.title));
+    if (local.goals.length && !local.proposal && !chat && (!answer.question || answer.question === 'goal'))
+      return review(fallback);
+  }
   // Keep editable drafts if a model collapses an entire recording into one
   // title, drops an event or asks for a time we can show for review.
   const today = ymdLocal(facts.now ?? new Date());
@@ -879,11 +764,14 @@ export function adopt(
     const [tag, icon] = classify(item.title);
     const times = !item.days.length && item.times ? item.times : 0;
     if (times) guessed = true;
+    const every = item.repeat && item.repeat !== 'none' ? { ...repeatRules[item.repeat] } : undefined;
     return {
       title: item.title,
       date: item.date || date || today,
       time: item.time,
-      days: times ? suggestedDays(times, facts.weekend) : item.days,
+      days: every && every.freq !== 'weekly' ? []
+        : times ? suggestedDays(times, facts.weekend) : item.days,
+      every,
       reminder: !removeReminder.test(local.text) && item.reminder !== 'none' && item.reminder !== 'keep' && !!item.time && item.reminder,
       notes: item.notes || undefined,
       tag,
@@ -924,6 +812,12 @@ export function adopt(
     return [...history, { ...local, goals: goals.map((goal, i) => ({
       ...goal, every: local.goals[i].every, notes: goal.notes || local.goals[i].notes,
     })) }];
+  const said = [history[history.length - 1]?.pending, local.text].filter(Boolean).join('\n');
+  const doubts = answer.action === 'add' ? unsupportedBy(said, goals, today) : [];
+  const lostFriend = answer.action === 'add' && !!facts.friends?.length &&
+    mentioned(said, facts.friends).length > 0 && !answer.goals.some((goal) => goal.invite?.trim()) &&
+    !goals.some((goal) => mentioned(goal.title + ' ' + (goal.notes ?? ''), facts.friends!).length > 0);
+  if (!guessed && (doubts.length || lostFriend)) return review([...history, { ...turn, goals }]);
   if (guessed) {
     const many = goals.length > 1;
     return [
@@ -944,7 +838,37 @@ export function adopt(
       },
     ];
   }
-  return [...history, { ...turn, goals }];
+  return [...history, inviteFrom(answer, { ...turn, goals }, facts.friends)];
+}
+
+function inviteFrom(answer: FrogAnswer, turn: Turn, friends?: ChatFriend[]): Turn {
+  if (!friends) return turn;
+  for (let at = 0; at < answer.goals.length; at += 1) {
+    const name = answer.goals[at].invite?.trim();
+    if (!name || !turn.goals[at]) continue;
+    const friend = findFriend(name, friends);
+    if (friend)
+      return { ...turn, invite: { step: 'ask', friendId: friend.id, name: friendLabel(friend), at } };
+    if (/invite|share|תזמי|להזמין|תשת|לשתף/i.test(turn.text) && nameIn('with ' + name))
+      return { ...turn, invite: { step: 'link', name: cap(name), at } };
+  }
+  return withGuest(turn, friends);
+}
+
+export function review(next: Turn[]): Turn[] {
+  const turn = next[next.length - 1];
+  if (!turn.goals.length || turn.proposal || turn.updated || turn.certain) return next;
+  return [...next.slice(0, -1), {
+    ...turn, proposal: true, choices: undefined, invite: undefined,
+    picks: turn.goals.length > 1 ? turn.goals.map((_, n) => n) : undefined,
+    reply: turn.goals.length > 1 ? 'Did I get these right?' : 'Did I get this right?',
+  }];
+}
+
+export function unsureTurn(next: Turn[]) {
+  const turn = next[next.length - 1];
+  return !turn.certain && !turn.updated && !turn.proposal &&
+    (turn.goals.length > 1 || turn.goals.some((goal) => !cleanTitle(goal.title)));
 }
 
 export function sourceIndex(history: Turn[], id?: string) {
@@ -2272,6 +2196,45 @@ function inviteTurn(
   return null;
 }
 
+const followUp =
+  /^(?:actually|wait|sorry|no|nope|not|make|move|change|set|and|also|plus|with|instead|oh|remind|rename|call it|only|just|בעצם|רגע|סליחה|לא|וגם|גם|עם|תעבירי?|תזיזי?|תשני?|תזכירי?|ו[א-ת]+)(?=[\s,.!]|$)/i;
+
+function clearTurn(input: string, date: string | undefined, facts: ChatFacts): Turn | null {
+  const now = facts.now ?? new Date();
+  const text = input.trim();
+  const words = plain(text);
+  if ([yes, no, filler, greeting, thanks, laugh, bye, finished, helpWords, howAreYou, whoAreYou, fond,
+    joke, softUndo, another, smaller, bigger, ideaRequest, listQuestion, encouragement, lowEnergy,
+    firstQuestion, past].some((pattern) => pattern.test(words))) return null;
+  if (rude.test(words) || (moodOf(text) && !verbLed(text))) return null;
+  const found = clearTasks(text, {
+    now, base: date, weekend: facts.weekend, friends: facts.friends,
+    taken: facts.tasks?.map((task) => task.text),
+  });
+  if (!found) return null;
+  const goals = found.tasks.map((task): Goal => {
+    const [tag, emoji] = classify(task.raw);
+    return fitTitle({
+      title: task.title, date: task.date ?? date ?? ymdLocal(now), time: task.time,
+      days: task.days, every: task.every, reminder: task.reminder ?? false, tag, emoji, done: false,
+    });
+  });
+  const turn: Turn = { at: Date.now(), text, goals, certain: true, invite: found.invite };
+  const label = goals.length === 1 ? flip(found.tasks[0].when) : undefined;
+  if (label) turn.choices = [label];
+  return turn.invite ? turn : withGuest(turn, facts.friends);
+}
+
+function withGuest(turn: Turn, friends?: ChatFriend[]): Turn {
+  if (!friends?.length || turn.invite || turn.updated || turn.proposal) return turn;
+  for (let at = 0; at < turn.goals.length; at += 1) {
+    const friend = guest(turn.goals[at].title, friends);
+    if (friend)
+      return { ...turn, invite: { step: 'ask', friendId: friend.id, name: friendLabel(friend), at } };
+  }
+  return turn;
+}
+
 export function respond(
   history: Turn[],
   input: string,
@@ -2303,6 +2266,11 @@ export function respond(
   }
   const body = lead?.body;
   if (lead && !body && !editTarget(history)) return ask('Which task should I remind you about?');
+  const waiting = recent && (last.proposal || last.clarification || last.pending || last.pendingOffset ||
+    last.askingAbout || last.offsetChoice || (last.invite && !last.goals.length));
+  const read = facts.literal || waiting || (editTarget(history) && followUp.test(input.trim()))
+    ? null : clearTurn(input, date, facts);
+  if (read) return [...history, read];
   const editing = !!lead && (!body || /^(?:actually|move|make|change|reschedule|בעצם|תעביר)/i.test(body));
   if (!facts.literal && !editing && !removeReminder.test(input)) {
     const list = spokenList(input, lead, date, facts);
@@ -2342,7 +2310,7 @@ export function respond(
     made.invite
   )
     return next;
-  const friend = companion(made.goals[0].title, facts.friends);
+  const friend = guest(made.goals[0].title, facts.friends);
   return friend
     ? [
         ...history,

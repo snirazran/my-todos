@@ -162,12 +162,80 @@ const spokenClock = new RegExp(
   ')( וחצי| ורבע)?(?=$|[,.!?]| (?:בבוקר|בערב|בלילה|אחר הצהריים|היום|מחר|ותזכירי? לי|ל[א-ת]{3,})(?:\\s|$))', 'g',
 );
 
-export function normalize(text: string) {
+const spokenCounts: Record<string, number> = {
+  שתי: 2, שני: 2, שלוש: 3, שלושה: 3, ארבע: 4, ארבעה: 4, חמש: 5, חמישה: 5, שש: 6, שישה: 6,
+  שבע: 7, שבעה: 7, שמונה: 8, תשע: 9, תשעה: 9, עשר: 10, עשרה: 10, 'חמש עשרה': 15, עשרים: 20,
+  שלושים: 30, ארבעים: 40, 'ארבעים וחמש': 45,
+};
+const spokenSpan = new RegExp(
+  '(^|\\s)ב?עוד (' + Object.keys(spokenCounts).sort((a, b) => b.length - a.length).join('|') +
+  ') (?=(?:דקות|שעות|ימים|שבועות|חודשים)(?:\\s|$))', 'g',
+);
+const hebrewMonths = [
+  'ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר',
+];
+const hebrewDate = new RegExp(
+  '(^|\\s)(עד )?(?:ה|ב|ל)?[-־]?\\s*(\\d{1,2}) [בל](' + hebrewMonths.join('|') + ')(?=$|[\\s,.])', 'g',
+);
+const hourWords = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
+const quarterTo = new RegExp(
+  '(^|\\s)ב?רבע ל[-־]?(\\d{1,2}|שתיים עשרה|' + spokenHours.slice(1).reverse().join('|') + ')(?=$|[\\s,.!?])', 'g',
+);
+
+const clockParts: Record<string, string> = {
+  חמישה: '05', עשרה: '10', רבע: '15', עשרים: '20', 'עשרים וחמישה': '25', חצי: '30',
+};
+const clockTail = '(\\d{1,2}|' + spokenHours.slice(1).reverse().join('|') + ') ו(עשרים וחמישה|חמישה|עשרה|רבע|עשרים|חצי)(?=$|[\\s,.!?])';
+const dayLetters = 'אבגדהו';
+
+function slang(text: string) {
+  const day = (letter: string) => hebrew[dayLetters.indexOf(letter)];
+  const clock = (_: string, lead: string, hour: string, part: string) =>
+    lead + 'ב-' + (Number(hour) || spokenHours.indexOf(hour)) + ':' + clockParts[part];
+  return text
+    .replace(/(^|\s)מחר(?:ר+|ת)(?=$|[\s,.])/g, '$1מחר')
+    .replace(/(^|\s)מחרתים(?=$|[\s,.])/g, '$1מחרתיים')
+    .replace(/(^|\s)ב?מוצ(?:["״]?ש|אי שבת|אי ש)(?=$|[\s,.])/g, '$1בשבת בערב')
+    .replace(/(^|\s)(ב?ימי) ([אבגדהו](?:['׳]?(?:\s*[,+]\s*|\s+ו?\s*)[אבגדהו])+)['׳]?(?=$|[\s,.])/g,
+      (_, lead: string, head: string, list: string) => {
+        const letters = list.replace(/(\s)ו\s+(?=[אבגדה])/g, '$1').replace(/(\s)ו(?=[אבגדהו])/g, '$1').match(/[אבגדהו]/g) ?? [];
+        return lead + head + ' ' + letters.map(day).join(', ').replace(/, (?=[^,]*$)/, ' ו');
+      })
+    .replace(/(^|\s)([בלה]?יום) ([אבגדהו])['׳]?(?=$|[\s,.])/g,
+      (_, lead: string, head: string, letter: string) => lead + head.replace(/^יום/, 'ביום') + ' ' + day(letter))
+    .replace(/(^|\s)(\d+|[א-ת]+) דק['׳]?(?=$|[\s,.])/g, '$1$2 דקות')
+    .replace(new RegExp('(^|\\s)(?:בשעה |ב[-־]?\\s?)' + clockTail, 'g'), clock)
+    .replace(new RegExp('((?:^|\\s)(?:היום|מחר|מחרתיים|(?:ב?יום )?' + heDay + ') )' + clockTail, 'g'),
+      (_, lead: string, _day: string, hour: string, part: string) => clock(_, lead, hour, part))
+    .replace(new RegExp('((?:^|\\s)(?!פרק |חלק |ספר |סיבוב |[בלמהו]*יום |שיעור |עונה |ו?ב?כל )[א-ת\'"״׳]+ )(רביעי|חמישי|שישי|שבת)(?= (?:ב[-־]?\\s?\\d|בשעה ))', 'g'), '$1ביום $2')
+    .replace(/(^|\s)((?:0?[1-9]|[12]\d|3[01])[./](?:0?[1-9]|1[0-2]))(?= (?:ב[-־]?\s?\d|בשעה ))/g, '$1ב-$2')
+    .replace(/(^|\s)(?:2nite|2night|tonite)(?=$|[\s,.])/gi, '$1tonight')
+    .replace(/(^|\s)(?:at |around |about )?(\d{1,2})(?:-| )?ish(?=$|[\s,.])/gi, '$1at $2');
+}
+
+export function normalize(input: string) {
+  const text = slang(input);
   const name = (word: string) => weekdays[hebrew.indexOf(word)];
   let value = text
     .replace(/[.!?]+$/, '')
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(spokenSpan, (_, lead: string, word: string) => lead + 'בעוד ' + spokenCounts[word] + ' ')
+    .replace(/(^|\s)עוד (?=(?:חצי שעה|רבע שעה|שעה|שעתיים|יומיים|שבוע|שבועיים|\d+ (?:דקות|שעות|ימים))(?:\s|$))/g, '$1בעוד ')
+    .replace(/(^|\s)בעוד (\d+) שבועות(?=\s|$)/g, '$1in $2 weeks')
+    .replace(/(^|\s)בעוד חודשיים(?=\s|$)/g, '$1in 2 months')
+    .replace(/(^|\s)בעוד (\d+) חודשים(?=\s|$)/g, '$1in $2 months')
+    .replace(new RegExp('((?:^|\\s)[בל]?(?:יום )?' + heDay + ') הקרוב(?:ה)?' + heEnd, 'g'), '$1')
+    .replace(new RegExp('^(רביעי|חמישי|שישי|שבת) (?=[א-ת\\d])'), 'ביום $1 ')
+    .replace(new RegExp('^(ראשון|שני|שלישי) (?=ב(?:בוקר|ערב|לילה|צהריים|שעה|[-־]?\\d))'), 'ביום $1 ')
+    .replace(hebrewDate, (_, lead: string, by: string | undefined, day: string, month: string) =>
+      lead + (by ? 'by ' : 'on ') + day + ' ' + monthKeys[hebrewMonths.indexOf(month)])
+    .replace(quarterTo, (_, lead: string, word: string) =>
+      lead + 'at quarter to ' + (Number(word) || spokenHours.indexOf(word.replace('שתיים עשרה', 'שתים עשרה'))))
+    .replace(new RegExp('(^|\\s)(half|quarter) (past|to) (' + hourWords + ')(?=$|[\\s,])', 'gi'),
+      (_, lead: string, part: string, side: string, word: string) =>
+        lead + part + ' ' + side + ' ' + (hourWords.split('|').indexOf(word.toLowerCase()) + 1))
+    .replace(/(^|\s)הבוקר(?=\s|$)/g, '$1this morning')
     .replace(spokenClock, (_, prefix: string, word: string, fraction: string) => {
       const hour = spokenHours.indexOf(word.replace('שתיים עשרה', 'שתים עשרה'));
       return prefix + 'at ' + hour + (fraction === ' וחצי' ? ':30' : fraction ? ':15' : '');
@@ -252,7 +320,7 @@ export function normalize(text: string) {
       (_match, lead: string, day: string) => lead + 'every ' + name(day),
     )
     .replace(
-      new RegExp('(^|\\s)(?:ו?ב?יום |ו?בימי |ימי |ו?ב)' + heDay + heEnd, 'g'),
+      new RegExp('(^|\\s)(?:ו?[בל]?יום |ו?בימי |ימי |ו?ב)' + heDay + heEnd, 'g'),
       (_match, lead: string, day: string) => lead + name(day),
     )
     .replace(
@@ -350,7 +418,7 @@ export function normalize(text: string) {
     .replace(new RegExp(enDay + ' הבאה?' + heEnd, 'g'), 'next $1')
     .replace(
       new RegExp(
-        '(^|\\s)עד (?=(?:next )?(?:' +
+        '(^|\\s)(?:עד|לפני) (?=(?:next )?(?:' +
           weekdays.join('|') +
           '|tomorrow|today|tonight|this weekend|in \\d|\\d))',
         'g',
@@ -775,7 +843,8 @@ export function parseWhen(
         short &&
         words.length < 2 &&
         !strong &&
-        !(end && /^(?:mon|tues?|weds?|thur?s?|fri)$/i.test(words[0]))
+        !(end && /^(?:mon|tues?|weds?|thur?s?|fri)$/i.test(words[0])) &&
+        !/^,?\s+(?:at\s+\d|@|\d{1,2}(?::\d\d)?\s*[ap]m\b|\d{1,2}:\d\d)/i.test(w.slice(match.index + match[0].length))
       )
         continue;
       const recurring =
@@ -989,7 +1058,7 @@ export function parseWhen(
     ) {
       const a = Number(numeric[3]);
       const b = Number(numeric[5]);
-      const lead = a > 12 ? false : b > 12 ? true : monthFirst();
+      const lead = a > 12 ? false : b > 12 ? true : !/[\u0590-\u05FF]/.test(input) && monthFirst();
       const result = fixed(
         (lead ? a : b) - 1,
         lead ? b : a,
