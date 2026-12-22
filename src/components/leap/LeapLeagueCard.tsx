@@ -333,7 +333,7 @@ function LeapLayout({ mood, header, children }: { mood: LeapMood; header: ReactN
   return (
     <div className={cn('leap-stage', wide && 'lg:mx-auto lg:grid lg:max-w-[68rem] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-16 lg:pt-24')}>
       <header className={cn('leap-pond', wide && 'lg:sticky lg:top-24 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_18px_40px_-20px_rgba(4,24,40,0.55)]')}>
-        <LeapWorld mood={mood} style={{ '--horizon': '31%' } as CSSProperties}>
+        <LeapWorld mood={mood} art="wide" style={{ '--line': 0.31 } as CSSProperties}>
           <div className={cn('mx-auto w-full max-w-[36rem] pb-12 pt-[calc(1.25rem+env(safe-area-inset-top))]', wide && 'md:pb-14 md:pt-24 lg:pb-8 lg:pt-6')}>
             {header}
           </div>

@@ -9,7 +9,6 @@ import { playFlyLand, playPop, playPurchaseFanfare } from '@/lib/catchSounds';
 import { plusWeeksTotal, upcomingPlusWeeks } from '@/lib/leap/plusWeeks';
 import type { LeapView } from '@/lib/leap/types';
 import { weekEndDay } from '../leapCopy';
-import { leapMood } from '../world/LeapWorld';
 import { LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
 import { GiftImage, MomentFrog, Pad, PlusBubble } from './pieces';
 import styles from './Moments.module.css';
@@ -56,7 +55,7 @@ export function PlusMoment({ view, open, onClose }: {
     if (!reduce) frog.current?.fireEmote('hop');
   };
   return (
-    <LeapMoment open={open} label="One more gift with Plus" mood={leapMood(view.league)}
+    <LeapMoment open={open} label="One more gift with Plus" mood="plus"
       onClose={() => onClose(false)} onSkip={done ? undefined : skip}>
       <MomentTitle id="plus" title="There’s one more"
         body={beat >= 2 ? `You already earned it. Join Plus by ${weekEndDay(view.week.weekKey)} to open it.` : ' '} />

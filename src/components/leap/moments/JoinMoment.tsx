@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
 import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
@@ -8,21 +8,32 @@ import { hapticCelebrate, hapticTick } from '@/lib/haptics';
 import { playFlyLand, playLeapLand, playPop, playTick } from '@/lib/catchSounds';
 import type { LeapJoin, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { leagueArt, leapTarget } from '../leapCopy';
+import { leapTarget } from '../leapCopy';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Splash } from './pieces';
+import { GiftImage, MomentFrog, Perch, Splash } from './pieces';
 import styles from './Moments.module.css';
 
 const LILY_FROM = 450;
 const LILY_STEP = 170;
 const PATH = [
-  { x: 50, y: 66, size: 236 },
-  { x: 77, y: 45, size: 132 },
-  { x: 36, y: 33, size: 100 },
-  { x: 63, y: 22, size: 80 },
-  { x: 44, y: 12, size: 66 },
+  { x: 36, y: 80, size: 172 },
+  { x: 66, y: 52, size: 122 },
+  { x: 27, y: 35, size: 92 },
+  { x: 62, y: 19, size: 70 },
+  { x: 36, y: 6, size: 54 },
 ];
+const HOPS = [0.2, 0.32, 0.44, 0.56, 0.68, 0.8];
+
+function hopDots(index: number) {
+  const from = PATH[index - 1];
+  const to = PATH[index];
+  return HOPS.map((t) => ({
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t - 4 * t * (1 - t) * 9,
+    size: (from.size + (to.size - from.size) * t) / 150 + 0.25,
+  }));
+}
 
 export function openJoinGifts(giftIds: string[], view: LeapView) {
   if (!giftIds.length) return;
@@ -103,27 +114,36 @@ export function JoinMoment({ join, view, open, onClose }: {
         {view.leagues.slice(0, count).map((league, i) => {
           const spot = PATH[i];
           return (
-            <motion.span key={league.index} className={styles.pathLily} data-first={!i || undefined}
-              style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: spot.size, zIndex: count - i }}
-              initial={false}
-              animate={lilies > i ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.3, y: 26 }}
-              transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.6, bounce: 0.42 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={leagueArt(i)} alt="" draggable={false} className={!i && landed ? styles.padDip : undefined} />
-              {!i && <Splash on={landed} />}
-              {i > 0 && ruled && (
-                <motion.span className={styles.pathGift} initial={reduce ? false : { opacity: 0, scale: 0 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ type: 'spring', duration: 0.5, bounce: 0.45, delay: reduce ? 0 : 0.1 + i * 0.12 }}>
-                  <GiftImage view={view} rewards={league.weekRewards} />
-                </motion.span>
-              )}
-            </motion.span>
+            <Fragment key={league.index}>
+              {i > 0 && hopDots(i).map((dot, d) => (
+                <span key={d} className={styles.hop} data-on={landed || undefined}
+                  style={{
+                    left: `${dot.x}%`, top: `${dot.y}%`, '--dot': dot.size,
+                    transitionDelay: `${((i - 1) * HOPS.length + d) * 34}ms`,
+                  } as CSSProperties} />
+              ))}
+              <motion.span className={styles.spot}
+                style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: spot.size, zIndex: count - i }}
+                initial={false}
+                animate={lilies > i ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.3, y: 26 }}
+                transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.6, bounce: 0.42 }}>
+                <Perch league={i} dip={!i && landed}>
+                  {!i && <Splash on={landed} />}
+                  {!i && (
+                    <span className={cn(styles.pathFrog, styles.faller)} data-fall={landed ? 'done' : falling ? 'on' : undefined}>
+                      <span className={cn(styles.giftBody, landed && styles.giftLand)}><MomentFrog ref={frog} /></span>
+                    </span>
+                  )}
+                  {i > 0 && ruled && (
+                    <span className={styles.pathGift} style={{ animationDelay: `${i * 130}ms` }}>
+                      <GiftImage view={view} rewards={league.weekRewards} />
+                    </span>
+                  )}
+                </Perch>
+              </motion.span>
+            </Fragment>
           );
         })}
-        <span className={cn(styles.pathFrog, styles.faller)} data-fall={landed ? 'done' : falling ? 'on' : undefined}>
-          <span className={cn(styles.giftBody, landed && styles.giftLand)}><MomentFrog ref={frog} /></span>
-        </span>
       </div>
       <MomentFooter show={ruled || path.done}>
         {ruled && (

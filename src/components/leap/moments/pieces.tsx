@@ -3,14 +3,13 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { RewardFly } from '@/components/ui/FlyAmount';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { prizeFor } from '@/lib/plus/rewards';
 import { prizeName } from '@/lib/plusPaywall';
 import type { BonusReward, BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
+import { leagueArt } from '../leapCopy';
 import { giftRiveIndexFor } from '../leapGifts';
-import { LeapPrizeTile } from '../LeapPrizeTile';
 import styles from './Moments.module.css';
 
 export function MomentFrog({ ref, className }: { ref?: Ref<FrogHandle>; className?: string }) {
@@ -81,35 +80,6 @@ export function GiftImage({ view, rewards, className }: {
   return <img src={src} alt="" draggable={false} className={className} />;
 }
 
-function LootArt({ view, reward }: { view: LeapView; reward: BonusReward }) {
-  if (reward.type === 'FLIES') return <RewardFly size={56} className="size-9" />;
-  if (reward.type === 'BOX') return <GiftImage view={view} rewards={[reward]} className="size-9 object-contain" />;
-  return <LeapPrizeTile reward={reward} view={view} compact className="!w-9" />;
-}
-
-export function Loot({ view, rewards, plus = false, label, onClick }: {
-  view: LeapView;
-  rewards: BonusRewards;
-  plus?: boolean;
-  label: string;
-  onClick?: () => void;
-}) {
-  const items = [...rewards].sort((a, b) => Number(a.type === 'FLIES') - Number(b.type === 'FLIES'));
-  const content = (
-    <>
-      <strong>{label}</strong>
-      <span>
-        {items.map((reward, i) => (
-          <span key={i}><LootArt view={view} reward={reward} />{rewardLabel(view, reward)}</span>
-        ))}
-      </span>
-    </>
-  );
-  return onClick
-    ? <button type="button" className={styles.loot} data-plus={plus || undefined} onClick={onClick}>{content}</button>
-    : <div className={styles.loot} data-plus={plus || undefined}>{content}</div>;
-}
-
 export function PlusBubble({ view, rewards, className, onClick, popped = false }: {
   view: LeapView;
   rewards: BonusRewards;
@@ -138,18 +108,22 @@ export function WeekStamps({ earned, required, fresh }: { earned: number; requir
   );
 }
 
-export function LilyPlace({ league, src, dip, crouch, children }: {
-  league: number;
-  src: string;
-  dip: boolean;
-  crouch: boolean;
+export function Perch({ league = 0, dip = false, crouch = false, className, children }: {
+  league?: number;
+  dip?: boolean;
+  crouch?: boolean;
+  className?: string;
   children?: ReactNode;
 }) {
   return (
-    <span className={styles.lily} data-league={league} data-crouch={crouch || undefined}>
-      <span className={styles.lilyWake} />
+    <span className={cn(styles.perch, className)} data-league={league} data-crouch={crouch || undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" draggable={false} className={dip ? styles.padDip : undefined} />
+      {league > 0 && <img src={leagueArt(league)} alt="" draggable={false} className={styles.garden} />}
+      <span className={cn(styles.landing, dip && styles.padDip)}>
+        <span className={styles.wake} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={leagueArt(0)} alt="" draggable={false} />
+      </span>
       {children}
     </span>
   );

@@ -13,7 +13,7 @@ import type { LeapView } from '@/lib/leap/types';
 import { leagueName, leagueTitle, tasksWord } from '../leapCopy';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { MomentFrog, Pad } from './pieces';
+import { MomentFrog, Perch, Splash } from './pieces';
 import styles from './Moments.module.css';
 
 const START = 700;
@@ -72,12 +72,13 @@ export function ClimbMoment({ view, climb, open, onClose }: {
       <MomentTitle id={arrived ? 'done' : 'go'} title={arrived ? title : 'Look at you go!'}
         body={leagueTitle(leagueName(view))} />
       <div className={styles.stage}>
-        <Pad>
-          <span className={styles.climbFrog}><MomentFrog ref={frog} /></span>
+        <Perch className={styles.stagePerch} dip={arrived}>
+          <Splash on={arrived} />
+          <span className={styles.stageFrog}><MomentFrog ref={frog} /></span>
           <span className={styles.rank} data-done={arrived || undefined}>
             <small>#</small>{shownRank}
           </span>
-        </Pad>
+        </Perch>
       </div>
       <div className={styles.board} style={{ height: ROW * (above.length + steps + 1) + 12 }}>
         {above.map((entry) => (

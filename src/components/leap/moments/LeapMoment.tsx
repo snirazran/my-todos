@@ -8,6 +8,7 @@ import { X } from 'lucide-react';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { cn } from '@/lib/utils';
 import { LeapWorld, type LeapMood } from '../world/LeapWorld';
+import { PlusPond } from './PlusPond';
 import { useLeapDialog } from '../useLeapDialog';
 import styles from './Moments.module.css';
 
@@ -107,7 +108,7 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
   open: boolean;
   onClose: () => void;
   label: string;
-  mood: LeapMood;
+  mood: LeapMood | 'plus';
   onSkip?: () => void;
   children: ReactNode;
   className?: string;
@@ -116,6 +117,14 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
   const reduce = useReducedMotion();
   const { entered, markEntered } = useEntrance(open);
   if (typeof document === 'undefined') return null;
+  const content = (
+    <>
+      <div className={styles.column} onClick={onSkip}>{children}</div>
+      <button type="button" aria-label="Close" onClick={onClose} className={styles.close}>
+        <X className="size-5" strokeWidth={3} />
+      </button>
+    </>
+  );
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -127,12 +136,9 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
           transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
           onAnimationComplete={markEntered}>
           <SheetEnteredContext.Provider value={entered}>
-            <LeapWorld mood={mood} className={cn(styles.moment, className)}>
-              <div className={styles.column} onClick={onSkip}>{children}</div>
-              <button type="button" aria-label="Close" onClick={onClose} className={styles.close}>
-                <X className="size-5" strokeWidth={3} />
-              </button>
-            </LeapWorld>
+            {mood === 'plus'
+              ? <PlusPond className={cn(styles.moment, className)}>{content}</PlusPond>
+              : <LeapWorld mood={mood} className={cn(styles.moment, className)}>{content}</LeapWorld>}
           </SheetEnteredContext.Provider>
         </motion.div>
       )}

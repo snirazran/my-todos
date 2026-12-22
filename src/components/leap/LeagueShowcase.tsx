@@ -6,15 +6,18 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { playTick } from '@/lib/catchSounds';
-import { leagueArt, leagueTitle } from './leapCopy';
-import { LilyPlace, MomentFrog } from './moments/pieces';
+import { leagueTitle } from './leapCopy';
+import { GiftImage, MomentFrog, Perch } from './moments/pieces';
 import styles from './LeagueShowcase.module.css';
 
-function LeagueLily({ league, home }: { league: number; home: boolean }) {
+function LeagueLily({ view, league }: { view: LeapView; league: number }) {
   return (
     <div aria-hidden className={styles.scene}>
-      <LilyPlace league={league} src={leagueArt(league)} dip={false} crouch={false} />
-      {home && <span className={styles.frog}><MomentFrog /></span>}
+      <Perch league={league} className={styles.perch}>
+        {league === view.league
+          ? <span className={styles.frog}><MomentFrog /></span>
+          : <GiftImage view={view} rewards={view.leagues[league].weekRewards} className={styles.gift} />}
+      </Perch>
     </div>
   );
 }
@@ -112,7 +115,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
             const title = leagueTitle(league.label);
             return (
               <div key={i} inert={i !== index} className="w-full shrink-0">
-                <LeagueLily league={i} home={i === view.league} />
+                <LeagueLily view={view} league={i} />
                 <div className="relative z-10 px-4 pb-1">
                   <h1 className="text-[18px] font-black leading-tight tracking-tight narrow:text-base">
                     <button type="button" aria-haspopup="dialog" aria-expanded={expanded} onClick={() => onOpen(i)}

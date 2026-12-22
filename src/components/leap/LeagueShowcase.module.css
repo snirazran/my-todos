@@ -1,4 +1,5 @@
-.scene { position: relative; height: 226px; pointer-events: none; user-select: none; }
-.scene > span:first-child { width: 246px; bottom: 2px; }
-.frog { position: absolute; z-index: 2; left: 50%; bottom: 34px; width: 104px; margin-left: -96px; }
-.arrow { top: 128px; }
+.scene { position: relative; height: 236px; pointer-events: none; user-select: none; }
+.perch { left: 50%; bottom: 14px; width: 188px; margin-left: -108px; }
+.frog { position: absolute; z-index: 2; left: 7%; bottom: 36%; width: 80%; }
+.perch .gift { z-index: 2; left: 24%; bottom: 42%; width: 50%; filter: drop-shadow(0 4px 0 rgb(12 50 23 / 20%)); }
+.arrow { top: 136px; }
