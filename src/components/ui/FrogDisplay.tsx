@@ -69,6 +69,7 @@ type Props = {
   onBellyPress?: () => void;
   hideDeck?: boolean;
   room?: RoomMetrics | null;
+  roomLit?: boolean;
   speechCue?: { text: string; at: number } | null;
   speechOverride?: React.ReactNode;
   onFrogDressed?: () => void;
@@ -104,6 +105,7 @@ export function FrogDisplay({
   onBellyPress,
   hideDeck = false,
   room = null,
+  roomLit = false,
   speechCue = null,
   speechOverride = null,
   onFrogDressed,
@@ -286,7 +288,7 @@ export function FrogDisplay({
     <div
       ref={tapAreaRef}
       data-fly-hero-frog
-      data-room-frog={room ? '' : undefined}
+      data-room-frog={room && !roomLit ? '' : undefined}
       className="pointer-events-auto [&_*]:pointer-events-none"
       onPointerMove={trackHover}
       onPointerLeave={() => {
