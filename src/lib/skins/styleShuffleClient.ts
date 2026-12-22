@@ -26,7 +26,7 @@ const SHUFFLE_API = '/api/skins/shuffle';
 export const SHUFFLE_TIMEOUT_MS = 12000;
 const USED_KEY = 'frogress.shuffleUsedAt';
 
-export type ShuffleEntry = 'dresser' | 'frog' | 'closet' | 'header' | 'menu' | 'settings';
+export type ShuffleEntry = 'frog' | 'closet' | 'header' | 'menu' | 'settings';
 
 type StyleShuffleStore = {
   open: boolean;

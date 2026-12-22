@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
 import { cn } from '@/lib/utils';
+import { hapticTick } from '@/lib/haptics';
 import { Icon } from '@/components/ui/Icon';
 import { HEADER_CONTROL_ICON_BUTTON } from '@/components/ui/MobileHeaderActions';
 import { StyleShuffleSheet } from '@/components/ui/skins/StyleShuffleSheet';
@@ -19,7 +20,7 @@ import {
 const LEGACY_STORAGE_KEY = 'skinRotationInterval';
 const AUTO_CHECK_MS = 15 * 60 * 1000;
 
-export const SHUFFLE_ICON_ON_DARK = cn(
+const SHUFFLE_ICON_ON_DARK = cn(
   'dark:[&_path:nth-child(1)]:fill-[#57a851]',
   'dark:[&_path:nth-child(2)]:fill-[#cfd8d1] dark:[&_path:nth-child(2)]:stroke-[#7d8a80]',
   'dark:[&_path:nth-child(3)]:fill-[#2c7a2a]',
@@ -90,7 +91,7 @@ export function StyleShuffleHeaderButton({
   // Nothing to shuffle between yet — don't spend a header slot on a control
   // that can't do anything. It appears on its own once a 2nd piece is owned.
   if (loaded && !eligible) return null;
-  if (pathname === '/' || pathname?.startsWith('/wardrobe') || pathname?.startsWith('/shop')) return null;
+  if (pathname?.startsWith('/wardrobe') || pathname?.startsWith('/shop')) return null;
 
   return (
     <>
@@ -129,6 +130,27 @@ export function StyleShuffleHeaderButton({
         </span>
       </button>
     </>
+  );
+}
+
+export function StyleShuffleClosetButton() {
+  const { eligible, loaded } = useShuffleInterval();
+  if (!loaded || !eligible) return null;
+  return (
+    <button
+      type="button"
+      data-hint="wardrobe-shuffle"
+      aria-haspopup="dialog"
+      aria-label="Style Shuffle"
+      title="Style Shuffle"
+      onClick={() => {
+        hapticTick();
+        openStyleShuffle('closet');
+      }}
+      className="grid h-11 w-11 place-items-center rounded-full border border-border/60 bg-background/90 text-foreground shadow-sm backdrop-blur-md transition-[background-color,transform] hover:bg-background active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+    >
+      <Icon name="shuffle" className={cn('h-7 w-7', SHUFFLE_ICON_ON_DARK)} />
+    </button>
   );
 }
 
