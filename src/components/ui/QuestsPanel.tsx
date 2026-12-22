@@ -53,6 +53,7 @@ import { GiftRive } from './gift-box/GiftBox';
 import { useInventory } from '@/hooks/useInventory';
 import {
   enqueueQuestRewardReveal,
+  presentRewardHaul,
   useQuestRevealActive,
   type QuestRewardSummary,
   type RevealCatalog,
@@ -426,6 +427,15 @@ export function QuestsPanel({
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || 'Claim failed');
+      const claimedSeason = data?.graceSeason?.id === seasonId ? data.graceSeason : data?.activeSeason;
+      if (tier === undefined && presentRewardHaul(payload, {
+        title: claimedSeason?.name ?? 'Season pass',
+        catalog: (data?.rewardCatalog ?? {}) as RevealCatalog,
+        isPremium: data?.isPremium ?? false,
+      })) {
+        await refreshQuestData();
+        return;
+      }
       queueRewardReveal(payload.rewardSummary, { moment: 'quest_reward', giftsOnly: true });
       const catalog = (data?.rewardCatalog ?? {}) as Record<string, { name?: string; slot?: string }>;
       const added = Array.from(

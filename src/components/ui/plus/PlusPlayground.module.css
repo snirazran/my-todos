@@ -89,6 +89,30 @@
 @media (max-height: 620px) {
   .planPond { display: none; }
 }
+.thanksPond {
+  --far: #505989;
+  --near: #2d4368;
+  --lake: #20455e;
+  --ripple: #467087;
+  --reed: #142f45;
+  --seed: #28334a;
+  --leaf: #81b651;
+  --leaf-edge: #568942;
+  --move-time: 1500ms cubic-bezier(.3, 0, .2, 1);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+}
+.thanksPond .pet { pointer-events: auto; }
+.thanksPond .pet[data-hat] { transform-origin: 50% 78%; scale: .88; }
+.thanksPond .sun { transform: rotate(-96deg); }
+.thanksPond[data-dawn] .sun { transform: rotate(-38deg); }
+.thanksPond .moon { transform: translate(18px, -18px); }
+.thanksPond[data-dawn] .moon { transform: translate(40px, 90px); }
+.thanksPond:not([data-dawn]) .clouds { opacity: 0; }
+.thanksPond:not([data-dawn]) .bank svg g { animation: none; opacity: 0; }
+.thanksPond .dusk { transition: var(--dusk-fade); }
 .skyArt, .water {
   position: absolute;
   inset: 0;
