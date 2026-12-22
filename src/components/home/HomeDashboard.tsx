@@ -11,7 +11,7 @@ import {
   CalendarClock,
   EllipsisVertical,
   Layers,
-  Plus,
+  MessageCirclePlus,
   Sparkles,
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
@@ -1633,7 +1633,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       <div
         data-home-add
         aria-hidden={fabHidden || undefined}
-        className={`fixed right-4 z-[40] rounded-full bg-card/95 p-1 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.3),0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-border/60 backdrop-blur-xl motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
+        className={`fixed right-4 z-[40] motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
           fabHidden ? 'pointer-events-none translate-y-3 scale-90 opacity-0' : 'translate-y-0 opacity-100'
         }`}
         style={
@@ -1648,11 +1648,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       >
         <button
           type="button"
-          aria-label="Add goal"
+          aria-label="Add or change a goal"
           data-board-fab
           aria-expanded={showQuickAdd}
           tabIndex={fabHidden ? -1 : undefined}
-          title="Add goal"
+          title="Add or change a goal"
           data-hint={webLayout || inlineAdd ? undefined : 'add-task'}
           onClick={() => {
             if (!user) {
@@ -1663,9 +1663,13 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
-          className="relative grid size-12 touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="relative grid h-[52px] w-14 touch-manipulation place-items-center rounded-[20px] bg-[#82c953] text-[#143913] shadow-[inset_0_-3px_#509636,0_2px_#336627] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          <Plus aria-hidden className="size-6" strokeWidth={3} />
+          {['left-[3px]', 'right-[3px]'].map((side) => (
+            <span key={side} aria-hidden
+              className={`absolute -top-[5px] size-[19px] rounded-full bg-[radial-gradient(circle_at_45%_43%,white_1.2px,transparent_1.7px),radial-gradient(circle,#192d17_3.6px,#82c953_4.1px)] ${side}`} />
+          ))}
+          <MessageCirclePlus aria-hidden className="mt-1 size-[26px]" strokeWidth={2.6} />
         </button>
       </div>
 

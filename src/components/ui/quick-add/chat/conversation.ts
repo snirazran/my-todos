@@ -45,6 +45,8 @@ import {
   type Invite,
 } from './invite';
 
+import type { Command } from './commands';
+
 export { daily, deviceWeekend, weekdays, workdays };
 export type { ChatFriend, Invite };
 
@@ -70,6 +72,7 @@ export type Turn = {
   text: string;
   reply?: string;
   goals: Goal[];
+  command?: Command;
   proposal?: boolean;
   clarification?: string;
   pending?: string;
@@ -2323,7 +2326,7 @@ export function respond(
 }
 
 const helpLine =
-  'Tell me a goal and I’ll add it, like “call mom tomorrow at 5pm” or “gym every Monday”. Or tell me a habit you want and I’ll pitch a tiny version.';
+  'Tell me a goal and I’ll add it, like “call mom tomorrow at 5pm” or “gym every Monday”. Or change one, like “move gym to Friday” or “add a note to groceries”.';
 const unknownLine = goalQuestion('goal');
 
 export function isCurrent(history: Turn[], index: number) {

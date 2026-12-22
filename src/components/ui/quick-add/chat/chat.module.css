@@ -1448,3 +1448,49 @@
 @media (prefers-reduced-motion:no-preference) {
   .samples { animation: board-reply 180ms var(--ease-out); }
 }
+
+.commandBar {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 22px;
+  color: var(--pond-ink);
+  background: var(--pond-surface-bottom);
+  box-shadow: var(--float);
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.commandBar::-webkit-scrollbar { display: none; }
+.root .commandBar button {
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 6px 4px 7px;
+  border-radius: 17px;
+  background: hsl(var(--card-raised));
+  box-shadow: inset 0 -2px var(--pond-chip-line);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.root .commandBar svg { color: var(--pond-eyebrow); }
+.root .commandBar button[data-kind='delete'] svg { color: #b3384b; }
+:global(.dark) .root .commandBar button[data-kind='delete'] svg { color: #ff9aa8; }
+.taskRows { display: grid; gap: 6px; margin-bottom: 7px; }
+.root[data-inline] .taskRows .card { margin: 0; }
+.root .taskRow {
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 9px 14px;
+  text-align: start;
+}
+.root .taskRow .details { flex: 1; min-width: 0; }
+.goneTitle { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.root .nextValue { color: var(--pond-eyebrow); font-weight: 700; }
+.root .actions .danger { background: #a92d3f; color: white; }
+.root[data-inline] .actions .danger:not(.primary) { background: #a92d3f; color: white; }
+@media (prefers-reduced-motion: no-preference) {
+  .commandBar { animation: board-reply 180ms var(--ease-out); }
+}
