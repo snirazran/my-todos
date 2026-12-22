@@ -1527,7 +1527,7 @@ function MainView({
               title="Add the widget"
               subtitle={`Tap a fly to finish a task, with ${frogName} on your home screen.`}
               actionLabel="Add"
-              onAction={requestWidgetPrompt}
+              onAction={() => requestWidgetPrompt()}
             />
           )}
         </div>
