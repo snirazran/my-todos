@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import {
-  playBoxShake, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSlurp, playSuccess, playTaskAdd, playTongue, playTick,
+  playBoxShake, playCatch, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSuccess, playTaskAdd, playTongue, playTick,
 } from '@/lib/catchSounds';
 import { fieldSize, placeOf, rankText, type Target } from '@/lib/flyRace';
 import type { FlyRung } from '@/lib/flyChallenge';
@@ -14,7 +14,7 @@ import {
   bubbleBurst, drawFlag, drawFly, drawParticles, drawZone, flapPuff, loadFlyArt, looseLeaf,
   sparkle, splash, treeBurst, type FlyArt, type Particle,
 } from './hopPainter';
-import { BACK, GRAB, GULP, HOME, OUT, SHUT_AT, drawTongue, type Tongue } from './hopTongue';
+import { GRAB, GULP, HOME, OUT, SHUT_AT, drawTongue, type Tongue } from './hopTongue';
 import { SKIES, skyAt } from './skies';
 import styles from './ThornHop.module.css';
 
@@ -193,7 +193,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       tongue.age += dt;
       if (tongue.stage === 0 && tongue.age >= OUT) {
         tongue.stage = 1;
-        if (loud) playPop(Math.min(7, s.game.hop.flies - 1));
+        if (loud) playCatch(Math.min(7, s.game.hop.flies - 1));
         hapticImpact();
         s.particles.push(...sparkle(tongue.x, tongue.y, tongue.gold), {
           kind: 'burst', x: tongue.x, y: tongue.y, vx: 0, vy: 0, age: 0, life: 260,
@@ -208,7 +208,6 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       }
       if (tongue.stage === 1 && tongue.age >= OUT + GRAB) {
         tongue.stage = 2;
-        if (loud) playSlurp(BACK / 1000);
       }
       if (tongue.stage === 2 && tongue.age >= HOME) {
         tongue.stage = 3;

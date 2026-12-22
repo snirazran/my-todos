@@ -176,56 +176,12 @@ def ribbit(low, high, length=0.34, vel=1.0):
     return out * vel
 
 
-SHOOT = ([0, 0.12, 0.55, 0.92, 1], [0.8, 1, 0.62, 0.38, 0])
-PULL = ([0, 0.12, 0.6, 0.92, 1], [0, 0.6, 1, 0.75, 0])
-
-
-def smack(vel=1.0, low=320, high=980):
-    out = bubble(low, 0.034, high / low - 1, 1.0)
-    tap = air(0.010, 700, 2600, 0.15) * 0.5
-    out[:len(tap)] += tap
-    return out * vel
-
-
-def droplets(dur, count, low, high, vel, seed, late=1.0):
-    rng = np.random.default_rng(seed)
-    out = np.zeros(int((dur + 0.05) * SR))
-    for i in range(count):
-        u = ((i + rng.uniform(0.1, 0.9)) / count) ** late
-        x = bubble(low * (high / low) ** u * rng.uniform(0.85, 1.18), rng.uniform(0.018, 0.034), rng.uniform(0.4, 1.0), rng.uniform(0.5, 1.0))
-        start = int(u * (dur - 0.02) * SR)
-        out[start:start + len(x)] += x[:len(out) - start]
-    return out * vel
-
-
-def stretch(dur, low, high, vel=1.0, wobble=0.18, bend=0.75, shape=SHOOT):
+def glide(low, high, rise, dur, vel=1.0):
     t = np.arange(int(dur * SR)) / SR
-    u = t / dur
-    f = low * (high / low) ** (u ** bend) * 2 ** (wobble * np.sin(2 * np.pi * 27 * t) * (1 - u) / 3)
-    phase = 2 * np.pi * np.cumsum(f) / SR
-    centre = 480 * (1900 / 480) ** u
-    out = np.zeros(len(t))
-    for k in range(1, 9):
-        out += np.sin(phase * k + 0.4 * k * k) / k ** 0.9 * (0.25 + 1 / (1 + ((f * k - centre) / 330) ** 2)) * (f * k < 4200)
-    return fade(out / np.abs(out).max() * np.interp(u, *shape), 0.004, 0.012) * vel
-
-
-def suck(dur, low, high, vel=1.0, seed=4, gurgle=0.7, shape=SHOOT):
-    rng = np.random.default_rng(seed)
-    n = int(dur * SR)
-    u = np.arange(n) / n
-    noise = rng.normal(0, 1, n)
-    f = low * (high / low) ** (u ** (0.8 if shape is SHOOT else 1.3))
-    damp = np.exp(-np.pi * (110 + 0.10 * f) / SR)
-    turn = 2 * damp * np.cos(2 * np.pi * f / SR)
-    out = np.zeros(n)
-    y1 = y2 = 0.0
-    for i in range(n):
-        out[i] = (1 - damp[i]) * 4 * noise[i] + turn[i] * y1 - damp[i] ** 2 * y2
-        y2, y1 = y1, out[i]
-    beats = int(dur * 62) + 2
-    out *= 1 - gurgle + gurgle * np.interp(np.arange(n), np.linspace(0, n, beats), rng.uniform(0, 1, beats)) ** 1.6
-    return fade(filt(out, 3800, 'low') / np.abs(out).max() * np.interp(u, *shape), 0.004, 0.012) * vel
+    u = np.minimum(1, t / rise)
+    phase = 2 * np.pi * np.cumsum(low * (high / low) ** (1 - (1 - u) ** 2)) / SR
+    env = np.minimum(1, t / 0.012) * np.where(t < rise, 1, np.exp(-(t - rise) / 0.03))
+    return fade((np.sin(phase) + 0.12 * np.sin(2 * phase)) * env, 0.004, dur * 0.3) * vel
 
 
 def room(seconds, bright, seed):
@@ -349,13 +305,9 @@ def build(pond):
             mix.add(pond.drop(pitch(name), 0.7, vel * (1 - 0.07 * i)), at + gap * i, 1, 0.35 * (-1) ** i)
 
     put('whoosh', pond.mix().add(air(0.29, 260, 1100, 0.42)), 0, 0, -20)
-    tongue = pond.mix().add(smack(0.8)).add(stretch(0.29, 190, 640, 0.62), 0.012)
-    tongue.add(suck(0.28, 600, 1700, 0.3), 0.015).add(droplets(0.27, 6, 480, 1250, 0.26, 2), 0.02)
-    put('tongue', tongue, 0.03, 0.05, -33.5)
-    put('flick', pond.mix().add(smack(0.7)).add(stretch(0.085, 260, 760, 0.7, 0), 0.006).add(suck(0.08, 700, 1700, 0.25, 6, 0.2), 0.006), 0.03, 0.05, -33.5)
-    slurp = pond.mix().add(suck(0.33, 380, 1500, 0.75, 8, 0.85, PULL)).add(stretch(0.33, 420, 200, 0.28, 0.1, 1, PULL))
-    slurp.add(droplets(0.33, 9, 330, 900, 0.34, 5, 0.8)).add(smack(0.45, 420, 700), 0.325)
-    put('slurp', slurp, 0.03, 0.05, -36.5)
+    put('tongue', pond.mix().add(glide(pitch('D4'), pitch('G4'), 0.1, 0.2, 0.8)).add(air(0.012, 600, 2200, 0.1) * 0.15), 0.06, 0.07, -34)
+    put('flick', pond.mix().add(glide(pitch('D4'), pitch('G4'), 0.045, 0.09, 0.8)), 0.06, 0.07, -34)
+    put('catch', pond.mix().add(pond.drop(pitch('D5'), 0.24, 0.9)).add(pond.drop(pitch('G4'), 0.16, 0.5)).add(pond.thump(0.45)), 0.06, 0.07, -28)
 
     put('tick', pond.mix().add(bubble(640, 0.05, 0.25, 0.7)).add(b.hit('log', 0.05, 0.4, 1.5)), 0.03, 0.05, -34)
     put('add', pond.mix().add(bubble(380, 0.13, 0.9, 0.8)).add(pond.drop(pitch('D5'), 0.22, 0.6), 0.07), 0.08, 0.08, -31)
