@@ -84,6 +84,7 @@ export function LeapHost() {
   const [stageView, setStageView] = useState<LeapView | null>(null);
   const [climb, setClimb] = useState<Climb | null>(null);
   const [plusQueued, setPlusQueued] = useState(false);
+  const [pitching, setPitching] = useState(false);
   const [retry, setRetry] = useState(0);
   const seen = useRef(new Set<string>());
   if (open && view && stageView !== view) setStageView(view);
@@ -105,7 +106,7 @@ export function LeapHost() {
   };
 
   const revealActive = useQuestRevealActive();
-  const otherSheet = useSheetStore((state) => state.count > 1);
+  const otherSheet = useSheetStore((state) => state.count > 1) && !pitching;
   const cinematic = useUIStore((state) => state.isCinematicActive);
   const hinting = useUIStore((state) => !!state.activeHint);
   const paywall = useUIStore((state) => state.isPremiumModalOpen);
@@ -192,7 +193,7 @@ export function LeapHost() {
   }, [view, open, router]);
 
   useEffect(() => {
-    if (!crowded || !moment) return;
+    if (!crowded || !moment || (otherSheet && useSheetStore.getState().count < 2)) return;
     if (moment.kind === 'join' || moment.kind === 'week' || moment.kind === 'goal') {
       seen.current.forEach((key) => {
         if (key.startsWith(`${moment.kind}:`)) seen.current.delete(key);
@@ -200,7 +201,7 @@ export function LeapHost() {
     }
     setOpen(false);
     setRetry((count) => count + 1);
-  }, [crowded, moment]);
+  }, [crowded, otherSheet, moment]);
 
   const showPlus = () => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view));
 
@@ -220,8 +221,10 @@ export function LeapHost() {
   };
 
   const chooseGoal = async (choice: GoalChoice) => {
+    if (pitching) return;
     if (choice === 'plus') {
-      showPlus();
+      markLeapPlusPitch(week);
+      setPitching(true);
       return;
     }
     const claimed = choice === 'open' ? await requestLeapClaim() : null;
@@ -235,23 +238,30 @@ export function LeapHost() {
     }
   };
 
+  const answerPitch = (unlock: boolean) => {
+    if (!unlock) return;
+    welcomeLeapPlusPitch();
+    window.setTimeout(showPlus, REVEAL_AFTER_CLOSE_MS);
+  };
+
   if (!user || !stageView || !moment) return null;
   switch (moment.kind) {
     case 'join':
       return <JoinMoment join={moment.join} view={stageView} open={open} onClose={closeJoin} />;
     case 'goal':
-      return <GoalMoment view={stageView} open={open} onChoice={chooseGoal} />;
+      return (
+        <>
+          <GoalMoment view={stageView} open={open} onChoice={chooseGoal} />
+          <PlusMoment view={stageView} open={open && pitching}
+            onClose={(unlock) => { setPitching(false); answerPitch(unlock); }} />
+        </>
+      );
     case 'climb':
       return <ClimbMoment view={stageView} climb={moment.climb} open={open} onClose={() => setOpen(false)} />;
     case 'plus':
       return (
         <PlusMoment view={stageView} open={open}
-          onClose={(unlock) => {
-            setOpen(false);
-            if (!unlock) return;
-            welcomeLeapPlusPitch();
-            window.setTimeout(showPlus, REVEAL_AFTER_CLOSE_MS);
-          }}
+          onClose={(unlock) => { setOpen(false); answerPitch(unlock); }}
         />
       );
     case 'week':

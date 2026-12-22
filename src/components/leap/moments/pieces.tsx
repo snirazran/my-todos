@@ -3,12 +3,12 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { Icon } from '@/components/ui/Icon';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { prizeFor } from '@/lib/plus/rewards';
 import { prizeName } from '@/lib/plusPaywall';
 import type { BonusReward, BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { leagueArt } from '../leapCopy';
 import { giftRiveIndexFor } from '../leapGifts';
 import styles from './Moments.module.css';
 
@@ -25,8 +25,8 @@ export function Pad({ children, className }: { children?: ReactNode; className?:
   return (
     <div className={cn(styles.pad, className)}>
       <svg aria-hidden viewBox="0 0 330 104">
-        <ellipse className={styles.wakeOuter} cx="165" cy="58" rx="160" ry="42" />
-        <ellipse className={styles.wakeInner} cx="165" cy="58" rx="148" ry="37" />
+        <path className={styles.wakeOuter} d="M12 74Q38 98 104 103M226 103q58-5 88-27" />
+        <path className={styles.wakeInner} d="M13 58Q18 82 74 93M252 94q56-9 65-34" />
         <path fill="#5e9a39" d="M25 60a140 35 0 1 1 280 0 140 35 0 0 1-126 35l-18-16-29 15Q25 88 25 60" />
         <path fill="#aee05b" d="M25 50a140 35 0 1 1 280 0 140 35 0 0 1-126 35l-18-16-29 15Q25 78 25 50" />
         <ellipse cx="165" cy="50" rx="92" ry="17" fill="#2e633a" opacity=".2" />
@@ -93,7 +93,7 @@ export function PlusBubble({ view, rewards, className, onClick, popped = false }
       aria-label="Your extra gift with Plus" whileTap={{ scale: 0.9 }}>
       <span className={styles.bubbleGift}><GiftImage view={view} rewards={rewards} /></span>
       <span className={styles.bubbleSkin} />
-      <span className={styles.plusTag}>PLUS</span>
+      <Icon name="frogPlus" className={styles.plusTag} />
     </motion.button>
   );
 }
@@ -108,6 +108,8 @@ export function WeekStamps({ earned, required, fresh }: { earned: number; requir
   );
 }
 
+const LILIES = 5;
+
 export function Perch({ league = 0, dip = false, crouch = false, className, children }: {
   league?: number;
   dip?: boolean;
@@ -116,15 +118,21 @@ export function Perch({ league = 0, dip = false, crouch = false, className, chil
   children?: ReactNode;
 }) {
   return (
-    <span className={cn(styles.perch, className)} data-league={league} data-crouch={crouch || undefined}>
+    <span className={cn(styles.perch, className)} data-crouch={crouch || undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {league > 0 && <img src={leagueArt(league)} alt="" draggable={false} className={styles.garden} />}
-      <span className={cn(styles.landing, dip && styles.padDip)}>
-        <span className={styles.wake} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={leagueArt(0)} alt="" draggable={false} />
-      </span>
+      <img src={`/leap/lily/lily-${Math.min(LILIES, Math.max(0, league) + 1)}.webp`} alt="" draggable={false}
+        className={cn(styles.leaf, dip && styles.padDip)} />
       {children}
     </span>
+  );
+}
+
+export function PlusButton({ children, onClick, className }: { children: ReactNode; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" onClick={(event) => { event.stopPropagation(); onClick(); }}
+      className={cn('plus-upgrade-button plus-club', styles.plusButton, className)}>
+      <Icon name="frogPlus" className="plus-cta-frog" />
+      {children}
+    </button>
   );
 }

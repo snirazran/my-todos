@@ -10,7 +10,7 @@ import { plusWeeksTotal, upcomingPlusWeeks } from '@/lib/leap/plusWeeks';
 import type { LeapView } from '@/lib/leap/types';
 import { weekEndDay } from '../leapCopy';
 import { LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Pad, PlusBubble } from './pieces';
+import { GiftImage, MomentFrog, Pad, PlusBubble, PlusButton } from './pieces';
 import styles from './Moments.module.css';
 
 const WEEKS = 4;
@@ -89,7 +89,7 @@ export function PlusMoment({ view, open, onClose }: {
             <small>in {WEEKS} weeks</small>
           </motion.p>
         </div>
-        <button type="button" className={styles.goldButton} onClick={() => onClose(true)}>Open it with Plus</button>
+        <PlusButton onClick={() => onClose(true)}>Open it with Plus</PlusButton>
         <MomentButton quiet onClick={() => onClose(false)}>Not now</MomentButton>
       </MomentFooter>
     </LeapMoment>

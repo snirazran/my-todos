@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
+import { Icon } from '@/components/ui/Icon';
 import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
 import { playLeapLand, playPop, playThwip, playTick } from '@/lib/catchSounds';
@@ -12,7 +13,7 @@ import { tasksWord } from '../leapCopy';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, padTurns, usePadSounds } from './GiftPads';
-import { MomentFrog, Perch, Splash } from './pieces';
+import { MomentFrog, Perch, PlusButton, Splash } from './pieces';
 import styles from './Moments.module.css';
 
 const CROUCH = 750;
@@ -140,12 +141,11 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
           {plus.length > 0 && (
             <motion.div className={styles.plusOffer} initial={false} inert={plusLocal < 0}
               animate={{ opacity: plusLocal >= 0 ? 1 : 0 }} transition={{ duration: reduce ? 0 : 0.24 }}>
-              <strong><b>PLUS</b>{view.isPremium ? 'adds these too' : 'adds these every week'}</strong>
+              <strong><Icon name="frogPlus" />{view.isPremium ? 'Plus adds these too' : 'Plus adds these every week'}</strong>
               <GiftPads view={view} gifts={plus} local={plusLocal} plus small sealed={!view.isPremium}
                 ready={gifts.done} onTap={view.isPremium ? undefined : onPlus} />
               {!view.isPremium && (
-                <button type="button" className={styles.goldButton}
-                  onClick={(event) => { event.stopPropagation(); onPlus(); }}>Get them with Plus</button>
+                <PlusButton onClick={onPlus}>Get them with Plus</PlusButton>
               )}
             </motion.div>
           )}

@@ -48,25 +48,6 @@ function GiftArt({ view, items, plus, large }: {
   );
 }
 
-export function CompactPlusPrizes({ view }: { view: LeapView }) {
-  const rewards = view.week.chest.plusRewards;
-  const items = rewards.filter((r) => r.type !== 'FLIES');
-  const flies = rewards.filter((r) => r.type === 'FLIES');
-  return (
-    <span className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-white/40 px-1.5 text-sm font-black tabular-nums narrow:gap-0 narrow:px-1">
-      <span className="sr-only">{rewards.map((r) => rewardName(view, r)).join(', ')}</span>
-      {items.length > 0 && <GiftArt view={view} items={items} plus large={false} />}
-      {items.length > 0 && flies.length > 0 && <span aria-hidden className="text-[#805805]">+</span>}
-      {flies.length > 0 && (
-        <span aria-hidden className="flex items-center gap-0.5">
-          <RewardFly className="size-8 scale-75" />
-          {flies.reduce((sum, fly) => sum + (fly.amount ?? 0), 0)}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function LeapBundle({ view, rewards, plus = false, claimed, title, large = false, action }: {
   view: LeapView;
   rewards: BonusRewards;

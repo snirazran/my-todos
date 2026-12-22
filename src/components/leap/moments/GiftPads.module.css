@@ -11,11 +11,11 @@
 .item { position: relative; display: flex; flex-direction: column; align-items: center; min-width: var(--size); }
 .item > button { position: relative; display: block; width: var(--size); aspect-ratio: 1; transition: transform 120ms ease-out; }
 .item > button:active:not(:disabled) { transform: scale(.95); }
-.pad { position: absolute; left: 50%; bottom: 0; width: 100%; translate: -50%; }
+.pad { position: absolute; left: 50%; bottom: -5%; width: 134%; translate: -48.5%; }
 .item:not([data-shown]) .pad { opacity: 0; scale: .4; }
 .pad { transition: opacity 160ms, scale 340ms cubic-bezier(.3, 1.5, .5, 1); }
 .row[data-plus] { --ripple: #ffdf74; }
-.art { position: absolute; z-index: 2; left: 17%; right: 17%; bottom: 34%; display: block; }
+.art { position: absolute; z-index: 2; left: 23%; right: 23%; bottom: 21%; display: block; }
 .falling { translate: 0 -72dvh; opacity: 0; }
 .falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 60ms; }
 .falling[data-phase="2"] { translate: 0 0; opacity: 1; }
@@ -23,7 +23,7 @@
 .body { display: grid; place-items: center; transform-origin: 50% 100%; }
 .body img { display: block; width: 100%; filter: drop-shadow(0 4px 0 rgb(12 50 23 / 20%)); }
 .fly { display: block; position: relative; width: 100%; aspect-ratio: 1; }
-.fly > span { position: absolute; left: 50%; top: 56%; width: auto; height: auto; translate: -50% -50%; }
+.fly > span { position: absolute; left: 50%; top: 47%; width: auto; height: auto; translate: -50% -50%; }
 .land { animation: land 520ms cubic-bezier(.3, .7, .4, 1); }
 .burst { animation: burst 620ms cubic-bezier(.25, .8, .35, 1); }
 .wiggle { animation: wiggle 2.6s ease-in-out 700ms infinite; }
@@ -38,22 +38,7 @@
   animation: rays 1.3s ease-out both;
   pointer-events: none;
 }
-.tag {
-  position: absolute;
-  z-index: 4;
-  left: 50%;
-  top: -7%;
-  translate: 14%;
-  rotate: 6deg;
-  padding: 1px 7px 2px;
-  border-radius: 8px;
-  background: #ffd449;
-  box-shadow: 0 2px 0 #c98512;
-  color: #55360a;
-  font-size: 11px;
-  font-weight: 900;
-}
-.extra { min-width: 0; width: calc(var(--size) * .9); }
+.tag { position: absolute; z-index: 4; right: 2%; top: 4%; width: 34%; height: auto; aspect-ratio: 1; }
 .label {
   position: relative;
   z-index: 3;
@@ -73,7 +58,7 @@
 }
 .label[data-on] { opacity: 1; }
 .label[data-new] { animation: label 420ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.row[data-plus] .label { background: #ffe189; color: #57390b; box-shadow: 0 2.5px 0 #b9770f; }
+.row[data-plus] .label { background: #f5c84c; color: #3a2700; box-shadow: 0 2.5px 0 #a87a0e; }
 .row[data-small] .label, .row[data-sealed] .label { font-size: 13px; padding-inline: 9px; }
 .shell {
   position: absolute;

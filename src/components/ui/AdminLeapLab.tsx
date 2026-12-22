@@ -303,7 +303,8 @@ export function AdminLeapLab() {
         />
       )}
       {moment?.kind === 'goal' && goalViews[moment.index] && (
-        <GoalMoment view={goalViews[moment.index]!} open={open} onChoice={close} />
+        <GoalMoment view={goalViews[moment.index]!} open={open}
+          onChoice={(choice) => (choice === 'plus' ? play({ kind: 'plus', index: 0 }) : close())} />
       )}
       {moment?.kind === 'flow' && freeView && (
         <GoalMoment

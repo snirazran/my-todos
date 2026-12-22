@@ -6,19 +6,32 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { playTick } from '@/lib/catchSounds';
-import { leagueTitle } from './leapCopy';
+import { leagueProgress, leagueTitle, nextLeagueName } from './leapCopy';
 import { GiftImage, MomentFrog, Perch } from './moments/pieces';
 import styles from './LeagueShowcase.module.css';
 
-function LeagueLily({ view, league }: { view: LeapView; league: number }) {
+function LeagueLine({ view, league }: { view: LeapView; league: number }) {
+  const next = nextLeagueName(view);
+  const { earned, required, promotes } = leagueProgress(view);
+  if (league < view.league) return 'You already passed this league';
+  if (league > view.league + 1) return 'Further up the pond';
+  if (league > view.league) {
+    const left = Math.max(1, required - earned);
+    return promotes ? 'You move here next week' : `${left} more weekly ${left === 1 ? 'goal' : 'goals'} to get here`;
+  }
+  if (!next || !required) return 'You’re in the top league';
+  if (promotes) return `You move up to ${next} next week`;
   return (
-    <div aria-hidden className={styles.scene}>
-      <Perch league={league} className={styles.perch}>
-        {league === view.league
-          ? <span className={styles.frog}><MomentFrog /></span>
-          : <GiftImage view={view} rewards={view.leagues[league].weekRewards} className={styles.gift} />}
-      </Perch>
-    </div>
+    <span className="inline-flex items-center gap-2">
+      {required <= 6 && (
+        <span aria-hidden className="flex gap-1">
+          {Array.from({ length: required }, (_, i) => (
+            <i key={i} className={cn('size-2.5 rounded-full', i < earned ? 'bg-[#ffd75e]' : 'bg-white/35')} />
+          ))}
+        </span>
+      )}
+      {earned} of {required} weekly {required === 1 ? 'goal' : 'goals'} to {next}
+    </span>
   );
 }
 
@@ -115,16 +128,23 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
             const title = leagueTitle(league.label);
             return (
               <div key={i} inert={i !== index} className="w-full shrink-0">
-                <LeagueLily view={view} league={i} />
-                <div className="relative z-10 px-4 pb-1">
-                  <h1 className="text-[18px] font-black leading-tight tracking-tight narrow:text-base">
+                <div className="px-5">
+                  <h1 className="px-9 leading-tight">
                     <button type="button" aria-haspopup="dialog" aria-expanded={expanded} onClick={() => onOpen(i)}
-                      className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full bg-white py-2 pl-5 pr-2.5 text-[#1b4a3d] shadow-[0_4px_0_rgb(4_34_40/0.36)] focus-visible:outline-white active:translate-y-[3px] active:shadow-none">
-                      <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{i !== view.league && 'Preview · '}{title}</span>
+                      className="inline-flex min-h-11 max-w-full items-center justify-center gap-1 text-[21px] font-black tracking-tight text-white focus-visible:outline-white narrow:text-lg">
+                      <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{title}</span>
                       <span className="sr-only"> · See league goals and gifts</span>
-                      <ChevronDown aria-hidden className="size-6 shrink-0 rounded-full bg-[#1b4a3d]/10 p-0.5" strokeWidth={3} />
+                      <ChevronDown aria-hidden className="size-5 shrink-0 opacity-80" strokeWidth={3} />
                     </button>
                   </h1>
+                  <p className="-mt-1 min-h-5 text-[13.5px] font-bold text-white/90"><LeagueLine view={view} league={i} /></p>
+                </div>
+                <div aria-hidden className={styles.scene}>
+                  <Perch league={i} className={styles.perch}>
+                    {i === view.league
+                      ? <span className={styles.frog}><MomentFrog /></span>
+                      : <GiftImage view={view} rewards={league.weekRewards} className={styles.gift} />}
+                  </Perch>
                 </div>
               </div>
             );
@@ -140,7 +160,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
             aria-label={`Preview ${neighbor.label}`}
             className={cn('absolute z-10 grid size-11 place-items-center rounded-full focus-visible:outline-white active:scale-90',
               styles.arrow, delta < 0 ? 'left-2' : 'right-2')}>
-            <Arrow className="size-8 rounded-full bg-white/85 p-1 text-[#1b4a3d]" strokeWidth={3} />
+            <Arrow className="size-7 rounded-full bg-black/20 p-1 text-white" strokeWidth={3} />
           </button>
         );
       })}

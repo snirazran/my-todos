@@ -1,16 +1,17 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playBoxShake, playFlyLand, playLeapLand, playPop } from '@/lib/catchSounds';
 import type { LeapView } from '@/lib/leap/types';
 import { leagueArt, leagueProgress, leapChestState, nextLeagueName, tasksWord } from '../leapCopy';
+import { LeapPlusButton } from '../LeapPlusButton';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, usePadSounds } from './GiftPads';
-import { MomentFrog, Perch, PlusBubble, WeekStamps } from './pieces';
+import { GiftImage, MomentFrog, Perch, WeekStamps } from './pieces';
 import styles from './Moments.module.css';
 
 export type GoalChoice = 'open' | 'plus' | 'later';
@@ -43,12 +44,11 @@ export function GoalMoment({ view, open, onChoice }: {
   const added = both ? padGifts(view, chest.plusRewards) : [];
   const gifts = [...main, ...added];
   const last = padsEnd(GIFTS, gifts.length);
-  const { beat, done, skip } = useBeats(open, [...COUNTS, ...padBeats(GIFTS, gifts.length), last + 520, last + 980]);
+  const { beat, done, skip } = useBeats(open, [...COUNTS, ...padBeats(GIFTS, gifts.length), last + 620]);
   const counted = Math.min(beat, COUNT_STEPS);
   const count = Math.round((target * counted) / COUNT_STEPS);
   const local = beat - COUNT_STEPS;
   const landed = local >= 2;
-  const bubbled = local > gifts.length * 2;
 
   useEachStep(open && !reduce ? counted : 0, (step) => {
     playFlyLand(((step - 1) / (COUNT_STEPS - 1)) * TOP_NOTE, step === COUNT_STEPS);
@@ -62,7 +62,7 @@ export function GoalMoment({ view, open, onChoice }: {
     burstConfetti();
     if (!reduce) frog.current?.fireEmote('tada');
   });
-  useOnBeat(open && extra && !both && bubbled, () => playPop(4));
+  useOnBeat(open && extra && !both && done, () => playPop(4));
 
   const choose = (choice: GoalChoice) => {
     if (busy) return;
@@ -94,15 +94,7 @@ export function GoalMoment({ view, open, onChoice }: {
         </Perch>
       </div>
       <div className={styles.goalGifts}>
-        <GiftPads {...pads} gifts={main} local={local} plus={plusOnly} small={both}>
-          {extra && !both && (
-            <motion.span className={styles.goalBubble} initial={false}
-              animate={bubbled ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: -120, scale: 0.4 }}
-              transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.8, bounce: 0.38 }}>
-              <PlusBubble view={view} rewards={chest.plusRewards} onClick={() => choose('plus')} />
-            </motion.span>
-          )}
-        </GiftPads>
+        <GiftPads {...pads} gifts={main} local={local} plus={plusOnly} small={both} />
         {both && <GiftPads {...pads} gifts={added} local={local - main.length * 2} plus small />}
       </div>
       <MomentFooter show={done}>
@@ -116,6 +108,11 @@ export function GoalMoment({ view, open, onChoice }: {
           </p>
         )}
         {error && <p role="alert" className={styles.error}>{error}</p>}
+        {extra && !both && (
+          <LeapPlusButton title="You earned a Plus gift too" subtitle="See what’s inside"
+            prizes={<GiftImage view={view} rewards={chest.plusRewards} className="-my-3 size-12 object-contain" />}
+            onClick={() => choose('plus')} />
+        )}
         <MomentButton disabled={busy} onClick={() => choose('open')}>
           {busy ? 'Opening…' : gifts.length > 1 ? 'Open your gifts' : 'Open your gift'}
         </MomentButton>

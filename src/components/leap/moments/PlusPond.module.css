@@ -3,7 +3,7 @@
   --horizon: calc(var(--line) * 100%);
   --ink: #0f3b45;
   --ink-soft: #285661;
-  --halo: rgb(255 255 255 / 45%);
+  --ink-shadow: 0 0 14px rgb(255 255 255 / 55%), 0 0 4px rgb(255 255 255 / 55%);
   --ripple: #e2fdff;
   --reed: #2f9170;
   position: relative;

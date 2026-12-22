@@ -1,7 +1,8 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { Icon } from '@/components/ui/Icon';
 import { RewardFly } from '@/components/ui/FlyAmount';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
 import { playBoxPop, playFlyLand, playPop, playThwip } from '@/lib/catchSounds';
@@ -73,7 +74,7 @@ function GiftArt({ view, reward, small }: { view: LeapView; reward: BonusReward;
   return <LeapPrizeTile reward={reward} view={view} compact className="!w-full" />;
 }
 
-export function GiftPads({ view, gifts, local, sealed = false, plus = false, small = false, ready = false, busy = false, onTap, children }: {
+export function GiftPads({ view, gifts, local, sealed = false, plus = false, small = false, ready = false, busy = false, onTap }: {
   view: LeapView;
   gifts: PadGift[];
   local: number;
@@ -83,9 +84,8 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
   ready?: boolean;
   busy?: boolean;
   onTap?: () => void;
-  children?: ReactNode;
 }) {
-  const compact = small || gifts.length + (children ? 1 : 0) > 3;
+  const compact = small || gifts.length > 3;
   return (
     <ul className={styles.row} data-sealed={sealed || undefined} data-plus={plus || undefined}
       data-small={compact || undefined} style={{ '--count': gifts.length } as CSSProperties}>
@@ -109,7 +109,7 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
                   <GiftArt view={view} reward={shown} small={compact || sealed} />
                 </span>
               </span>
-              {plus && !sealed && landed && !i && <span className={styles.tag}>PLUS</span>}
+              {plus && !sealed && landed && !i && <Icon name="frogPlus" className={styles.tag} />}
               {landed && changed && <span aria-hidden className={styles.rays} />}
             </button>
             <span className={styles.label} data-on={visible || undefined} data-new={(landed && turn >= 0) || undefined}
@@ -119,7 +119,6 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
           </li>
         );
       })}
-      {children && <li className={cn(styles.item, styles.extra)} data-shown>{children}</li>}
     </ul>
   );
 }

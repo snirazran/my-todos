@@ -1,65 +1,29 @@
 'use client';
 
-import { leapFocus } from '@/lib/plus/rewards';
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { LeagueShowcase } from './LeagueShowcase';
 import { LeapLeaguesSheet } from './LeapLeaguesSheet';
-import { LeagueWeeks, LeapTaskTrail } from './LeapTaskTrail';
 import useSWR from 'swr';
 import {
-  Check,
   History,
-  Clock,
 } from 'lucide-react';
 import type { LeapBoardView } from '@/lib/leap/board';
 import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadGiftFile } from '@/lib/riveLoader';
-import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { LeapView } from '@/lib/leap/types';
 import { LeapWorld, leapMood, type LeapMood } from './world/LeapWorld';
-import { LeapChestLanes } from './LeapChestLanes';
-import { LeapSandboxContext, useLeapClaim } from './useLeapClaim';
+import { LeapWeekCard } from './LeapWeekCard';
+import { LeapSandboxContext } from './useLeapClaim';
 import {
   tasksWord,
   leagueName,
   leagueTitle,
-  leapChestState,
   leapTarget,
-  leapLeft,
-  weekdayOf,
 } from './leapCopy';
 import { useLeapView } from './useLeapView';
-
-function WeeklyGifts({ view }: { view: LeapView }) {
-  const setPremiumModalOpen = useUIStore((state) => state.setPremiumModalOpen);
-  const { claim, busy, error } = useLeapClaim();
-  const ref = useRef<HTMLDivElement>(null);
-  const state = leapChestState(view);
-  return (
-    <section aria-label="Weekly gifts" ref={ref} className="flex flex-col gap-2">
-      <LeapChestLanes
-        compactOffer
-        view={view}
-        onPlus={() => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view))}
-        action={
-          <button type="button" disabled={busy} onClick={() => void claim({ source: ref.current })}
-            className="h-11 shrink-0 rounded-[14px] bg-amber-300 px-4 text-sm font-black text-amber-950 shadow-[0_3px_0_#cf8419] active:translate-y-0.5 active:shadow-none disabled:opacity-60 narrow:px-3">
-            {busy ? 'Opening…' : 'Open gift'}
-          </button>
-        }
-      />
-      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-      {state === 'opened' && (
-        <p className="text-center text-xs font-semibold text-muted-foreground">
-          Next gift on {weekdayOf(view.week.weekKey)}
-        </p>
-      )}
-    </section>
-  );
-}
 
 type LeapBoardResponse = { board: LeapBoardView | null };
 
@@ -293,37 +257,6 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
   );
 }
 
-function TaskTrail({ view }: { view: LeapView }) {
-  const { hops, daysLeft, leap } = view.week;
-  const target = leapTarget(view);
-  const goal = !target ? 'A new weekly goal is coming soon'
-    : leap.reached ? 'Weekly goal complete!'
-    : `${tasksWord(leapLeft(view))} to unlock your gift`;
-
-  return (
-    <div className="mx-auto mt-2 max-w-[23rem] text-white">
-      <h2 aria-live="polite" className="text-balance text-center text-xl font-bold leading-tight tracking-tight narrow:text-lg">
-        {goal}
-      </h2>
-      <div className="mt-4 flex items-center justify-between gap-2 text-sm font-bold tabular-nums">
-        <span>
-          {!target || leap.reached ? `${tasksWord(hops)} this week` : `${hops} of ${tasksWord(target)}`}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-[13px]">
-          <Clock className="size-4 text-[#ffda77]" strokeWidth={2.75} />
-          {daysLeft <= 1 ? 'Last day' : `${daysLeft} days left`}
-        </span>
-      </div>
-      {target > 0 && (
-        <>
-          <LeapTaskTrail score={hops} target={target} reached={leap.reached} />
-          <LeagueWeeks view={view} pond />
-        </>
-      )}
-    </div>
-  );
-}
-
 function useLeapWide() {
   return !useContext(LeapSandboxContext);
 }
@@ -333,7 +266,7 @@ function LeapLayout({ mood, header, children }: { mood: LeapMood; header: ReactN
   return (
     <div className={cn('leap-stage', wide && 'lg:mx-auto lg:grid lg:max-w-[68rem] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-16 lg:pt-24')}>
       <header className={cn('leap-pond', wide && 'lg:sticky lg:top-24 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_18px_40px_-20px_rgba(4,24,40,0.55)]')}>
-        <LeapWorld mood={mood} art="wide" style={{ '--line': 0.31 } as CSSProperties}>
+        <LeapWorld mood={mood} art="wide">
           <div className={cn('mx-auto w-full max-w-[36rem] pb-12 pt-[calc(1.25rem+env(safe-area-inset-top))]', wide && 'md:pb-14 md:pt-24 lg:pb-8 lg:pt-6')}>
             {header}
           </div>
@@ -372,40 +305,25 @@ export function LeapPageSkeleton() {
       <LeapLayout
         mood="morning"
         header={
-          <div aria-hidden className="px-5 motion-safe:animate-pulse">
-            <div className="mx-auto h-[222px] w-[230px] bg-white/25 [clip-path:ellipse(44%_22%_at_50%_70%)]" />
-            <div className="mx-auto mt-2 h-11 w-48 rounded-full bg-white/20" />
-            <div className="mx-auto mt-3 max-w-[23rem]">
-              <div className="flex h-[25px] items-center justify-center narrow:h-7">
-                <div className="h-5 w-56 max-w-full rounded-full bg-white/25" />
-              </div>
-              <div className="mt-4 flex h-5 items-center justify-between">
-                <div className="h-3.5 w-20 rounded-full bg-white/20" />
-                <div className="h-3.5 w-24 rounded-full bg-white/20" />
-              </div>
-              <div className="mx-4 mt-4 h-3 rounded-full bg-white/20" />
-              <div className="mx-auto mt-5 flex h-5 w-3/4 items-center gap-2">
-                <div className="size-5 rounded-full bg-white/20" />
-                <div className="h-3 flex-1 rounded-full bg-white/20" />
-              </div>
-            </div>
+          <div aria-hidden className="motion-safe:animate-pulse">
+            <div className="mx-auto mt-2 h-7 w-44 rounded-full bg-white/20" />
+            <div className="mx-auto mt-2 h-4 w-52 rounded-full bg-white/15" />
+            <div className="mx-auto h-[196px] w-[240px] bg-white/15 [clip-path:ellipse(50%_18%_at_50%_70%)]" />
           </div>
         }
       >
-        <div className={cn('flex flex-col gap-2', wide && 'lg:px-4')}>
-          <div className="rounded-[18px] bg-primary/[0.065] px-4 py-3 narrow:px-3">
-            <Skeleton className="my-0.5 h-[15px] w-24 rounded-full" />
-            <div className="mt-1 flex h-11 items-center gap-2">
-              <Skeleton className="size-10 rounded-xl" />
-              <Skeleton className="h-3 w-1/4 rounded-full" />
-              <Skeleton className="ml-3 size-10 rounded-full" />
-              <Skeleton className="h-3 w-1/5 rounded-full" />
+        <div className={cn(wide && 'lg:px-4')}>
+          <div className="rounded-[22px] p-4 ring-1 ring-border/80">
+            <Skeleton className="h-[18px] w-24 rounded-full" />
+            <Skeleton className="mt-4 h-3 w-full rounded-full" />
+            <Skeleton className="mt-4 h-3.5 w-48 rounded-full" />
+            <div className="mt-3 flex gap-2">
+              <Skeleton className="h-[88px] flex-1 rounded-2xl" />
+              <Skeleton className="h-[88px] flex-1 rounded-2xl" />
             </div>
-            <Skeleton className="mt-1.5 h-3.5 w-3/5 rounded-full" />
           </div>
-          <Skeleton className="h-[52px] w-full rounded-2xl" />
         </div>
-        <div className={cn('flex items-center justify-between border-t border-border/60 px-2 pt-4', wide && 'lg:mx-4')}>
+        <div className={cn('flex items-center justify-between px-2 pt-2', wide && 'lg:mx-4')}>
           <Skeleton className="my-1 h-[18px] w-36 rounded-full" />
           <Skeleton className="h-3.5 w-16 rounded-full" />
         </div>
@@ -453,18 +371,13 @@ export function LeapLeaguePage() {
     <LeapLayout
       mood={leapMood(browsing ?? view.league)}
       header={
-        <>
-          <LeagueShowcase key={view.league} view={view} onOpen={setShowGoals} onBrowse={setBrowsing} expanded={showGoals !== null} />
-          <div className="px-5">
-            <TaskTrail view={view} />
-          </div>
-        </>
+        <LeagueShowcase key={view.league} view={view} onOpen={setShowGoals} onBrowse={setBrowsing} expanded={showGoals !== null} />
       }
     >
-      <div className={cn('flex flex-col gap-4 empty:hidden', wide && 'lg:px-4')}>
-        <WeeklyGifts view={view} />
+      <div className={cn(wide && 'lg:px-4')}>
+        <LeapWeekCard view={view} league={browsing ?? view.league} />
       </div>
-      <div className={cn('flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-4', wide && 'lg:mx-4')}>
+      <div className={cn('flex items-center justify-between gap-2 px-2 pt-2', wide && 'lg:mx-4')}>
         <h2 className="text-[17px] font-black tracking-tight">League standings</h2>
         {board && board.myHops > 0 && <span className="text-sm font-bold text-primary">Rank #{board.myRank}</span>}
       </div>

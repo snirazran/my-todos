@@ -17,11 +17,11 @@ import styles from './Moments.module.css';
 const LILY_FROM = 450;
 const LILY_STEP = 170;
 const PATH = [
-  { x: 36, y: 80, size: 172 },
-  { x: 66, y: 52, size: 122 },
-  { x: 27, y: 35, size: 92 },
-  { x: 62, y: 19, size: 70 },
-  { x: 36, y: 6, size: 54 },
+  { x: 38, y: 84, size: 268 },
+  { x: 67, y: 58, size: 200 },
+  { x: 29, y: 39, size: 160 },
+  { x: 64, y: 21, size: 128 },
+  { x: 35, y: 6, size: 104 },
 ];
 const HOPS = [0.2, 0.32, 0.44, 0.56, 0.68, 0.8];
 
@@ -31,7 +31,7 @@ function hopDots(index: number) {
   return HOPS.map((t) => ({
     x: from.x + (to.x - from.x) * t,
     y: from.y + (to.y - from.y) * t - 4 * t * (1 - t) * 9,
-    size: (from.size + (to.size - from.size) * t) / 150 + 0.25,
+    size: (from.size + (to.size - from.size) * t) / 260 + 0.25,
   }));
 }
 
