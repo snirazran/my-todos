@@ -282,6 +282,9 @@
   will-change: transform;
 }
 .arena:is([data-mode=hit], [data-mode=fall], [data-mode=float]) .bubble { animation: burst 130ms 70ms ease-out both }
+.arena:is([data-mode=hit], [data-mode=fall], [data-mode=float]) .wing { transition: translate 140ms 80ms ease-out }
+.arena:is([data-mode=hit], [data-mode=fall], [data-mode=float]) .wing:first-child { translate: calc(var(--h) * -14) calc(var(--h) * 3) }
+.arena:is([data-mode=hit], [data-mode=fall], [data-mode=float]) .wing:nth-child(2) { translate: calc(var(--h) * 14) calc(var(--h) * 3) }
 .frog { position: absolute; left: 0 }
 .shellBoat {
   position: absolute;
