@@ -114,7 +114,7 @@ export function FriendNote({ from, indices, note }: { from: string; indices?: Fr
   if (!note) return <p className={momentLine}>From {from}</p>;
   return (
     <div className="mt-3 flex max-w-full items-center gap-2 short:mt-2">
-      <BuddyFrogFace indices={indices} size={44} className="shrink-0 bg-[#d9efcf] ring-2 ring-white" />
+      {indices && <BuddyFrogFace indices={indices} size={44} className="shrink-0 bg-[#d9efcf] ring-2 ring-white" />}
       <p className="relative min-w-0 rounded-2xl rounded-bl-md bg-white px-3.5 py-2 text-left text-[15px] font-black leading-tight text-[#24452a] shadow-[0_3px_0_rgba(3,28,26,.25)]">
         {note}
         <span className="block text-[12px] font-bold text-[#24452a]/65">{from}</span>
