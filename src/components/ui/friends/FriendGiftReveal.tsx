@@ -7,13 +7,13 @@ import { Check } from 'lucide-react';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { mutateRoomState } from '@/hooks/useFurniture';
-import { playBoxPop, playBoxShake, playCelebrate, playThwip } from '@/lib/catchSounds';
+import { playBoxPop, playBoxShake, playCelebrate, playPop, playThwip } from '@/lib/catchSounds';
 import type { GiftItem, GiftNote, IncomingGift, Sticker, ThankYouNote } from '@/lib/friends/gifts';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import { cn } from '@/lib/utils';
 import { giftAction } from './GiftKit';
-import { Burst, Glow } from './MailFx';
+import { Burst, canCue, Glow } from './MailFx';
 import styles from './Moment.module.css';
 import { FriendNote, MomentArt, MomentCopy, MomentFooter, momentLine, momentPrimary, momentQuiet, MomentStage, useMomentStage } from './MomentStage';
 import { PondSticker } from './PondSticker';
@@ -54,6 +54,11 @@ function GiftSteps({ gift }: { gift: IncomingGift }) {
   const opening = phase === 'opening' || phase === 'rising';
 
   useEffect(() => { setBusy(opening); }, [opening, setBusy]);
+
+  function touchDown() {
+    hapticImpact();
+    if (canCue()) playPop(0);
+  }
 
   async function unwrap() {
     if (requested.current) return;
@@ -170,8 +175,8 @@ function GiftSteps({ gift }: { gift: IncomingGift }) {
         {out && <Burst />}
       </MomentArt>
       <div ref={box} className={styles.box}>
-        <div className={cn(styles.land, 'size-full')}>
-          <span aria-hidden className="absolute inset-x-[8%] top-[82%] h-[9%] rounded-[50%] bg-[#12300f]/45 blur-[4px]" />
+        <span aria-hidden onAnimationEnd={touchDown} className={cn(styles.ground, 'absolute inset-x-[8%] top-[82%] h-[9%] rounded-[50%] bg-[#12300f]/45 blur-[4px]')} />
+        <div className={cn(styles.land, 'relative size-full')}>
           {(!ready || reduce) && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/gift1.webp" alt="" className={cn('absolute bottom-[4.3%] left-[17%] w-[66%] object-contain', out && 'opacity-0')} />

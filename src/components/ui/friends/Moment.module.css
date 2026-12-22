@@ -63,6 +63,10 @@
   animation: land 760ms both;
 }
 
+.ground {
+  animation: ground 410ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+
 .enter {
   animation: enter 260ms ease-out both;
 }
@@ -128,6 +132,13 @@
   }
 }
 
+@keyframes ground {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
 @keyframes swing {
   0%, 62%, 100% { transform: none; }
   70% { transform: rotate(-4deg) translateY(-3px); }
@@ -145,7 +156,8 @@
   .swing,
   .float,
   .deliver,
-  .land {
+  .land,
+  .ground {
     animation: none;
   }
   .rise,
