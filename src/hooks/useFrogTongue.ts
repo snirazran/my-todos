@@ -13,7 +13,9 @@ import {
   playGulp,
   playPop,
   playSlurp,
+  playTaskDone,
   playThwip,
+  type DayProgress,
   primeCatchSounds,
 } from '@/lib/catchSounds';
 import {
@@ -80,6 +82,7 @@ export interface TongueRequest {
   allowGolden?: boolean;
   /** When the tongue is busy, line this catch up instead of dropping it. */
   queueIfBusy?: boolean;
+  progress?: () => DayProgress;
   onPersist: () => Promise<void> | void;
 }
 
@@ -132,6 +135,7 @@ export function useFrogTongue({
     silent?: boolean;
     golden: boolean;
     combo: number;
+    progress?: () => DayProgress;
     reduced: boolean;
     duration: number;
     hitAt: number;
@@ -266,6 +270,7 @@ export function useFrogTongue({
       completed,
       silent = false,
       allowGolden = false,
+      progress,
       onPersist,
     }: TongueRequest,
     chained: boolean,
@@ -275,7 +280,10 @@ export function useFrogTongue({
 
     const flyEl = flyRefs.current[key];
     if (!flyEl || !flyEl.isConnected) {
-      if (completed && !silent) hapticSuccess();
+      if (completed && !silent) {
+        hapticSuccess();
+        playTaskDone(progress?.());
+      }
       await Promise.resolve(onPersist()).catch((error) => {
         console.error('Failed to persist tongue action', error);
       });
@@ -401,6 +409,7 @@ export function useFrogTongue({
       silent,
       golden,
       combo,
+      progress,
       reduced,
       duration: timing.total,
       hitAt: timing.hitAt,
@@ -896,7 +905,10 @@ export function useFrogTongue({
           } else {
             react();
           }
-          playGulp(grab.combo, grab.golden);
+          playGulp(grab.golden);
+          if (grab.completed || grab.progress) {
+            playTaskDone(grab.progress?.(), grab.combo);
+          }
           if (grab.completed) {
             if (grab.golden) hapticCelebrate();
             else hapticSuccess();

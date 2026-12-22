@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/Icon';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/seo';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,10 @@ export async function giftAction<T>(body: Record<string, unknown>): Promise<T> {
   if (!res.ok) throw new Error(data.error || 'Try again in a moment.');
   if (body.action !== 'preview') {
     // A wrapped gift celebrates when its contents appear.
-    if (body.action !== 'open' || data.contents?.kind === 'sticker') hapticSuccess();
+    if (body.action !== 'open' || data.contents?.kind === 'sticker') {
+      hapticSuccess();
+      playSuccess();
+    }
     if (body.action === 'open' || body.action === 'pin' || body.action === 'unpin') void mutate('/api/user');
     if (body.action !== 'pin' && body.action !== 'unpin') mutateInventoryCaches();
     mutateFriendsCaches();

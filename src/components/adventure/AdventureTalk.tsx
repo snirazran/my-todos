@@ -12,7 +12,7 @@ import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { flyFliesToCounter } from '@/lib/flyFlight';
-import { playPop } from '@/lib/catchSounds';
+import { playPop, playSuccess } from '@/lib/catchSounds';
 import { hapticHeavy, hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { useWideStage } from '@/hooks/useWideStage';
 import {
@@ -367,6 +367,7 @@ export function AdventureTalk({
   const pick = (choice: StoryChoice) => {
     if (picked) return;
     hapticSuccess();
+    playSuccess();
     setPicked(choice);
     if (!reduceMotion) frogRef.current?.fireEmote('celebrate');
     answer(choice);

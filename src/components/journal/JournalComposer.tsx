@@ -7,6 +7,7 @@ import { CloseButton } from '@/components/ui/CloseButton';
 import { presentFlyReward } from '@/components/ui/questRewardReveal';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { changeJournalTag, DEFAULT_QUICK_TAGS, JOURNAL_TEXT_MAX, MOODS, type JournalTag, type JournalTagOptions, type Mood } from '@/lib/journal';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
@@ -123,6 +124,7 @@ function Editor({ mode, close, onSaved }: {
       return;
     }
     setStatus('saved');
+    playSuccess();
     onSaved?.();
   }
 

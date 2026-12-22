@@ -20,6 +20,7 @@ import { AdventureTalk } from './AdventureTalk';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
+import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
 
 const ARRIVE_DELAY_MS = 1400;
 const GIFT_COVER_MS = 400;
@@ -95,6 +96,7 @@ export function useHomeAdventure({
       setTransition({ trip: startedAt, mode: reduceMotion ? 'ride' : 'depart' });
       if (!reduceMotion) frogRef.current?.fireEmote('hop');
       hapticSuccess();
+      playTrainDepart();
     };
     const cancel = whenScreenIsFree(() => {
       const main = document.getElementById('main-scroll');
@@ -163,6 +165,7 @@ export function useHomeAdventure({
     setCarriage(false);
     if (lastReturn.current === startedAt) return;
     lastReturn.current = startedAt;
+    playTrainReturn();
     if (!reduceMotion) frogRef.current?.fireEmote('hop');
   }, [returning, startedAt, markReturnSeen, reduceMotion, frogRef]);
 
@@ -185,6 +188,7 @@ export function useHomeAdventure({
   const openTalk = useCallback(() => {
     const current = statusRef.current;
     if (!current?.talk) return;
+    playStoryOpen();
     setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt, home: captureHomeFrame() });
   }, []);
 

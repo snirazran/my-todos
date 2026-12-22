@@ -6,7 +6,7 @@ import {
   useInventory,
 } from '@/hooks/useInventory';
 import { hapticTick, hapticImpact, hapticSelect, hapticSuccess } from '@/lib/haptics';
-import { playEquip } from '@/lib/catchSounds';
+import { playEquip, playPurchaseFanfare } from '@/lib/catchSounds';
 import { frogReact } from '@/lib/frogEmotes';
 import { useMemo, useState, useEffect } from 'react';
 import React from 'react';
@@ -1021,6 +1021,7 @@ function WardrobeManagerContent({
         return { ...curr, wardrobe: { ...curr.wardrobe, inventory, flies: curr.wardrobe.flies - total } };
       }, { revalidate: false });
       hapticSuccess();
+      playPurchaseFanfare(look.length - 1);
       showNotification(look.length === 1 ? 'Added to your closet!' : `${look.length} pieces added to your closet!`);
     } finally {
       setBuyingId(null);

@@ -23,7 +23,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate, hapticSelect } from '@/lib/haptics';
-import { playCelebrate, playPop } from '@/lib/catchSounds';
+import { playPlusWelcome, playPop } from '@/lib/catchSounds';
 import { fetchSeasonOffer, type SeasonOffer } from '@/lib/plus/seasonOffer';
 import { PLUS_PERKS } from '@/lib/plusPaywall';
 import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
@@ -175,7 +175,7 @@ function ThanksDialog({ status, season, onDone }: {
     if (!entered || !dawn || celebrated.current) return;
     celebrated.current = true;
     hapticCelebrate();
-    playCelebrate();
+    playPlusWelcome();
     if (!reduceMotion) frog.current?.fireEmote('loveBurst');
   }, [entered, dawn, reduceMotion]);
 

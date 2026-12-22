@@ -13,7 +13,7 @@ import { useWideStage } from '@/hooks/useWideStage';
 import { useLeapDialog } from './useLeapDialog';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { hapticCelebrate } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { playLeapLand } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
 import type { LeapView } from '@/lib/leap/types';
 import { LeagueShowcase } from './LeagueShowcase';
@@ -333,7 +333,7 @@ export function LeapStageBody({
         setLanded(true);
         if (!celebrate || quiet) return;
         hapticCelebrate();
-        playCelebrate();
+        playLeapLand();
         if (!reduceMotion) {
           const burst = { particleCount: 22, spread: 48, startVelocity: 42, ticks: 100, zIndex: 99999, colors: ['#fbbf24', '#fde68a', '#93df6e', '#4f9a45', '#ffffff'], disableForReducedMotion: true };
           void confetti({ ...burst, angle: 65, origin: { x: 0.05, y: 1.02 } });

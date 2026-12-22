@@ -31,6 +31,7 @@ import { useRiveVisibility } from '@/hooks/useRiveVisibility';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { hapticTick } from '@/lib/haptics';
+import { playFrogVoice } from '@/lib/catchSounds';
 import {
   EMOTE_MS,
   cutsIn,
@@ -980,6 +981,7 @@ const Frog = memo(
       state.count = now - state.last < TAP_STREAK_MS ? state.count + 1 : 1;
       state.last = now;
       hapticTick();
+      playFrogVoice(state.count - 1);
       const sinceWake = now - wokeAtRef.current;
       if (sinceWake < WAKE_SURPRISE_MS) {
         wokeAtRef.current = 0;
