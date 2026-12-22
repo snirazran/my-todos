@@ -21,7 +21,7 @@ import {
 } from './PlusMoments';
 import { Splash, WaterLily } from './PondArt';
 import {
-  playBoxPop, playBoxShake, playCelebrate, playComboChime, playEquip, playFlyLand, playPop, playSuccess, playTaskAdd, playThwip, playTick,
+  playBoxPop, playBoxShake, playCelebrate, playComboChime, playEquip, playFlyLand, playPop, playQuestReady, playSuccess, playTaskDone, playThwip, playTick,
 } from '@/lib/catchSounds';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
@@ -359,7 +359,7 @@ export function PlusPlayground({
     quests: {
       title: demo.quest ? 'Two flies for one quest!' : 'Same quest, double the flies',
       text: demo.quest ? 'Every daily quest pays double, so your next outfit comes sooner.'
-        : 'Water the lily to finish this sample quest.',
+        : 'Finish this goal and see what your daily quest pays.',
     },
     rest: {
       title: demo.covered ? 'Streak saved!' : 'Missed Friday?',
@@ -413,7 +413,7 @@ export function PlusPlayground({
     onChange({ ...demo, scene, done: done.includes(scene) ? done : [...done, scene], ...patch });
     setEffect(n => n + 1);
     hapticSuccess();
-    if (!frozen && scene !== 'quests' && !seasonVisible) frog.current?.fireEmote(
+    if (!frozen && !seasonVisible) frog.current?.fireEmote(
       scene === 'companion' ? tricks[patch.trick ?? 0].emote
         : scene === 'rest' ? 'celebrate' : 'tada',
     );
@@ -492,11 +492,18 @@ export function PlusPlayground({
     hapticSelect();
     setRunning(true);
   };
-  const bloomed = () => finish({ quest: true });
-  const water = () => run(playTaskAdd, bloomed);
-  const landFly = (fly: number) => {
-    playFlyLand(fly * 3, fly === 1);
-    hapticImpact();
+  const questPaid = () => finish({ quest: true });
+  const finishGoal = () => run(playTaskDone, questPaid);
+  const questBeat = (beat: number) => {
+    if (beat === 0) playQuestReady();
+    else if (beat === 1 || beat === 3) {
+      playFlyLand(beat === 1 ? 0 : 3, beat === 3);
+      hapticImpact();
+      if (beat === 1) frog.current?.fireEmote('loveHeartbeat');
+    } else if (beat === 2) {
+      playEquip();
+      hapticHeavy();
+    }
   };
   const rescued = () => {
     playCelebrate();
@@ -572,7 +579,7 @@ export function PlusPlayground({
   const ready = tried[scene];
   const showCoach = coach && scene === 'feature';
   const coachStep = demo.coachStep ?? 0;
-  const showBoard = showCoach || !!boardId || moment === 'refresh' || moment === 'trade';
+  const showBoard = showCoach || !!boardId || moment === 'refresh' || moment === 'trade' || scene === 'quests';
   const stickerIndex = demo.stickerIndex ?? 0;
   const featured = scene === 'feature' && stickers?.[stickerIndex];
   const medals: Medal[] = [
@@ -614,6 +621,7 @@ export function PlusPlayground({
         <div className={styles.stage}>
           {showCoach && <CoachExample step={coachStep} />}
           {boardId && <LimitBoard id={boardId} phase={phase} picked={picked} onBeat={fillSlot} onDone={unveiled} onPick={tryPiece} />}
+          {scene === 'quests' && <QuestExample phase={phase} onFinish={finishGoal} onBeat={questBeat} onDone={questPaid} />}
           {(moment === 'refresh' || moment === 'trade') && <RefreshBoard turn={turn} trade={moment === 'trade'} />}
           <div className={styles.scene}>
             {room ? (
@@ -629,7 +637,7 @@ export function PlusPlayground({
                   )}
                   {next && (showPreview || demo.wearing) && !wearable ? (
                     <div className={styles.bonusPreview}>
-                      <PrizeArt prize={next} className={styles.prize} />
+                      <PrizeArt live prize={next} className={styles.prize} />
                     </div>
                   ) : (
                     (scene !== 'gifts' || opening || !!pair) &&
@@ -657,7 +665,6 @@ export function PlusPlayground({
                       onPlay={() => welcome || scene === 'finale' ? select('companion') : showTrick(nextTrick)} />
                   )}
                   {scene === 'gifts' && <GiftExample choice={demo.gift ?? sample} phase={giftPhase} complete={!!pair} onOpen={openGift} onLid={lidOpened} />}
-                  {scene === 'quests' && <QuestExample phase={phase} water={water} onBloom={() => frog.current?.fireEmote('loveHeartbeat')} onLand={landFly} onDone={bloomed} />}
                   {scene === 'rest' && <StreakExample phase={phase} rescue={rescue} onBeat={chain} onDone={rescued} />}
                   {(moment === 'offer' || moment === 'sale') && offer && (
                     <OfferTile item={offer} sale={moment === 'sale'} phase={phase} onBeat={offerBeat} onDone={unveiled} />
@@ -734,8 +741,8 @@ export function PlusPlayground({
               {firstLanded ? 'Plus bonus' : opening ? 'Opening…' : 'Open sample gift'}
             </button>
           ) : scene === 'quests' ? (
-            <button type="button" role="checkbox" aria-checked="false" aria-disabled={running} className={styles.sampleAction} onClick={water}>
-              <span className={styles.checkbox} data-checked={running}>{running && <Check size={15} strokeWidth={4} aria-hidden />}</span> Water the lily
+            <button type="button" role="checkbox" aria-checked="false" aria-disabled={running} className={styles.sampleAction} onClick={finishGoal}>
+              <span className={styles.checkbox} data-checked={running}>{running && <Check size={15} strokeWidth={4} aria-hidden />}</span> Finish the goal
             </button>
           ) : scene === 'rest' ? (
             <button type="button" className={styles.sampleAction} aria-disabled={running} onClick={rescue}>

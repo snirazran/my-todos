@@ -762,3 +762,4 @@
 .play:not([data-pass="true"], [data-welcome]) .stage { flex: 0 1 auto; min-height: 0; }
 .play:not([data-pass="true"], [data-welcome]) .scene { flex: 0 1 auto; min-height: 92px; }
 .story, .controls { flex: none; }
+.play[data-scene="gifts"] .scene { margin-bottom: clamp(20px, 100cqh - 66cqw - 310px, 15cqw); }

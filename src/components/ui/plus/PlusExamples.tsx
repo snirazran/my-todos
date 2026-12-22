@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { animate, useReducedMotion } from 'framer-motion';
 import { Check, Heart, Infinity as Loop, Pointer, Star } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import Fly from '@/components/ui/fly';
-import { RewardFly } from '@/components/ui/FlyAmount';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { byId } from '@/lib/skins/catalog';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { Sparkles, WateringCan, WaterLily } from './PondArt';
-import { PairStrip, useBeats, type Phase } from './PlusMoments';
+import { Sparkles, WaterLily } from './PondArt';
+import { LaneTag, PrizePair, useBeats, type Phase } from './PlusMoments';
+import { FlyArt } from './PrizeArt';
+import boardStyles from './PlusMoments.module.css';
 import styles from './PlusExamples.module.css';
 
 export function SeasonIcon() {
@@ -173,44 +175,61 @@ export function GiftExample({ choice, phase, complete, onOpen, onLid }: {
           <ItemArt item={phase === 'hat' ? hat : hand} />
         </span>
       )}
-      <PairStrip filled={complete ? 2 : phase === 'first' || phase === 'bonus' ? 1 : 0}
-        free={complete || phase === 'first' || phase === 'bonus' ? { name: pair.hatName, art: <ItemArt item={hat} /> }
-          : { name: '1 prize', art: <Icon name="closetGifts" size="86%" /> }}
-        plus={complete ? { name: pair.handName, art: <ItemArt item={hand} /> }
-          : { name: '1 more prize', art: <Icon name="closetGifts" size="86%" /> }} />
+      <PrizePair free={complete || phase === 'first' || phase === 'bonus' ? { name: pair.hatName, art: <ItemArt item={hat} /> } : undefined}
+        plus={complete ? { name: pair.handName, art: <ItemArt item={hand} /> } : undefined} />
     </>
   );
 }
 
-export function QuestExample({ phase, water, onBloom, onLand, onDone }: {
-  phase: Phase; water: () => void; onBloom: () => void; onLand: (fly: number) => void; onDone: () => void;
+export function QuestExample({ phase, onFinish, onBeat, onDone }: {
+  phase: Phase; onFinish: () => void; onBeat: (beat: number) => void; onDone: () => void;
 }) {
-  const beat = useBeats(phase, [580, 1500, 2160, 2420], (i) => {
-    if (i === 0) onBloom();
-    else if (i < 3) onLand(i - 1);
-  }, onDone);
-  const started = phase !== 'idle';
-  const fly = <span className={styles.pairFly}><RewardFly size={66} /></span>;
+  const beat = useBeats(phase, [620, 1340, 1620, 2340, 2560], onBeat, onDone);
+  const [animated] = useState(phase !== 'done');
+  const source = useRef<HTMLSpanElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const finished = phase !== 'idle';
+  useLayoutEffect(() => {
+    const from = source.current?.getBoundingClientRect();
+    if (!from || phase !== 'run') return;
+    stage.current?.querySelectorAll<HTMLElement>('[data-landing]').forEach(target => {
+      const to = target.getBoundingClientRect();
+      target.style.setProperty('--from-x', `${from.x + from.width / 2 - to.x - to.width / 2}px`);
+      target.style.setProperty('--from-y', `${from.y + from.height / 2 - to.y - to.height / 2}px`);
+    });
+  }, [phase]);
+  const payment = (lane: 'free' | 'plus', launch: number) => (
+    <div className={styles.payment} data-lane={lane} data-landed={beat > launch} data-still={!animated || undefined}>
+      <span className={styles.paper} />
+      <LaneTag lane={lane} />
+      <span className={styles.landing} data-landing data-flying={beat >= launch}>{beat >= launch && <FlyArt live fill={1.5} />}</span>
+      <b>{lane === 'plus' ? '1 more fly' : '1 fly'}</b>
+    </div>
+  );
   return (
     <>
-      <div className={styles.fountain} data-bloom={started}>
-        <button type="button" className={styles.pour} aria-label="Pour water" disabled={started} onClick={water}><WateringCan /></button>
-        {started && <div className={styles.rain} aria-hidden><i/><i/><i/><i/><i/></div>}
-        <button type="button" className={styles.flowerTarget} onClick={water} aria-label={started ? 'Replay the lily quest' : 'Water the lily'}>
-          <WaterLily open={started} className={styles.lotus} />
-          {!started && <Pointer className={styles.point} fill="#fff" aria-hidden />}
+      <div className={`${boardStyles.board} ${styles.questBoard}`} data-board="quest">
+        <button type="button" className={styles.goal} disabled={finished} onClick={onFinish} aria-label="Finish the goal: Take a short walk">
+          <span data-done={finished}>Take a short walk</span>
+          <FlyPad fly={null} done={finished} size={46} />
+          {!finished && <Pointer className={styles.point} fill="#fff" aria-hidden />}
         </button>
-      </div>
-      <div className={styles.payout}>
-        <PairStrip filled={Math.max(0, beat - 1)}
-          free={{ name: '1 fly', art: fly }} plus={{ name: '1 more fly', art: fly }} />
-      </div>
-      {phase === 'run' && (
-        <div aria-hidden className={styles.flyPath}>
-          {beat < 2 && <span><RewardFly size={92} /></span>}
-          {beat < 3 && <span><RewardFly size={92} /></span>}
+        <div className={styles.quest} data-full={beat > 0}>
+          <span ref={source} className={styles.reward} aria-hidden>
+            {beat < 1 ? <FlyArt live fill={1.5} /> : <Check size={25} strokeWidth={3.6} />}
+          </span>
+          <span className={styles.questText}>
+            <small>Daily quest</small>
+            <b>Complete 1 goal</b>
+            <span className={styles.track}><i data-full={finished} /></span>
+          </span>
+          <span className={styles.double} data-on={beat > 2} aria-hidden><Icon name="x2" size={44} /></span>
         </div>
-      )}
+      </div>
+      <div ref={stage} className={styles.payments} aria-live="polite">
+        {payment('free', 1)}
+        {payment('plus', 3)}
+      </div>
     </>
   );
 }

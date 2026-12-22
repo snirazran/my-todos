@@ -17,7 +17,7 @@ import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { byId } from '@/lib/skins/catalog';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 import { LilyPadArt, Sparkles } from './PondArt';
-import { PrizeArt } from './PrizeArt';
+import { FlyArt, PrizeArt } from './PrizeArt';
 import styles from './PlusMoments.module.css';
 
 export type Phase = 'idle' | 'run' | 'done';
@@ -43,22 +43,33 @@ export function useBeats(phase: Phase, times: number[], onBeat: (beat: number) =
   return phase === 'idle' ? 0 : phase === 'done' ? times.length : beat;
 }
 
-export function PairStrip({ free, plus, filled }: {
-  free: { art: ReactNode; name: string };
-  plus: { art: ReactNode; name: string };
-  filled: number;
+export function LaneTag({ lane }: { lane: 'free' | 'plus' }) {
+  return (
+    <span className={styles.laneTag} data-lane={lane}>
+      {lane === 'plus' && <Icon name="frogPlus" size={19} />}{lane === 'plus' ? 'Plus' : 'Free'}
+    </span>
+  );
+}
+
+export function PrizePair({ free, plus }: {
+  free?: { art: ReactNode; name: string };
+  plus?: { art: ReactNode; name: string };
 }) {
   return (
     <div className={styles.pair} aria-live="polite">
-      <span className={styles.half} data-lane="free" data-filled={filled > 0}>
-        <span className={styles.halfArt}>{free.art}</span>
-        <span className={styles.halfText}><small>Free</small><b>{free.name}</b></span>
-      </span>
-      <Plus size={18} strokeWidth={4} aria-hidden />
-      <span className={styles.half} data-lane="plus" data-filled={filled > 1}>
-        <span className={styles.halfArt}>{plus.art}</span>
-        <span className={styles.halfText}><small>Plus adds</small><b>{plus.name}</b></span>
-      </span>
+      {free && (
+        <span className={styles.half} data-lane="free">
+          <LaneTag lane="free" /><span className={styles.halfArt}>{free.art}</span><b>{free.name}</b>
+        </span>
+      )}
+      {plus && (
+        <>
+          <span className={styles.and}><Plus size={17} strokeWidth={4.5} aria-hidden /></span>
+          <span className={styles.half} data-lane="plus">
+            <LaneTag lane="plus" /><span className={styles.halfArt}>{plus.art}</span><b>{plus.name}</b>
+          </span>
+        </>
+      )}
     </div>
   );
 }
@@ -223,8 +234,7 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
             {beat > 0 && <span className={styles.stamp}>{DEFAULT_SHOP_SALES.saleDiscountPercent}%<small>off</small></span>}
             {!!price && (
               <span className={styles.tag}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/fly.svg" alt="" />
+                <span className={styles.tagFly}><FlyArt fill={1.5} /></span>
                 <s data-cut={beat > 0}>{price}</s>
                 {beat > 0 && <b>{salePrice ?? Math.ceil(price / 2)}</b>}
               </span>
@@ -283,7 +293,7 @@ export function LeapGifts({ prizes, landed, phase, onOpen, onBeat, onDone }: {
         {shown.map((prize, i) => beat > i && (
           <li key={i} data-still={phase === 'done' || undefined}
             style={{ '--x': `${spots[shown.length - 1][i][0]}cqw`, '--y': `${spots[shown.length - 1][i][1]}cqw` } as CSSProperties}>
-            <span><PrizeArt prize={prize} className={styles.haulArt} /></span>
+            <span data-fly={prize.reward.type === 'FLIES' || undefined}><PrizeArt live prize={prize} className={styles.haulArt} /></span>
             <b>{prizeName(prize)}</b>
           </li>
         ))}

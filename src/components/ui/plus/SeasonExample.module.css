@@ -252,7 +252,7 @@
   max-width: 100%;
 }
 .prizes strong[data-long="true"] { font-size: clamp(13px, 3.8cqw, 17px); }
-.artwork, .currency {
+.artwork {
   display: flex;
   position: relative;
   justify-content: center;
@@ -273,7 +273,6 @@
   transform: translateY(-21.5%);
 }
 .artwork[data-slot="hat"] .rewardArt { scale: 1.22; }
-.currency > span { width: min(98cqw, 124cqh) !important; height: min(98cqw, 124cqh) !important; translate: 0 -9%; }
 .prizes[data-stack="true"] > * {
   flex-direction: row;
   gap: 1cqw;

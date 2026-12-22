@@ -2100,7 +2100,7 @@ export function SeasonRewardDialog({
                   key={`${tier}-${index}-${reward.type}-${reward.itemId ?? reward.backgroundId ?? ''}`}
                   prize={prizeFor(reward, rewardCatalog)}
                   className={cn(
-                    'drop-shadow-[0_6px_4px_rgba(15,23,42,0.14)]',
+                    reward.type !== 'FLIES' && 'drop-shadow-[0_6px_4px_rgba(15,23,42,0.14)]',
                     rewards.length > 1
                       ? 'size-[min(36vw,18dvh,9rem)]'
                       : 'size-[clamp(7rem,22dvh,12rem)]',
