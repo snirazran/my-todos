@@ -3,7 +3,7 @@ All source recordings used in this folder are public domain (Creative Commons CC
 Every file is composed for Frogress by scripts/sounds/render.py.
   Instruments: VCSL by Versilian Studios (CC0)  https://github.com/sgossner/VCSL
     Marimba, Grand Piano (Kawai), Vibraphone (soft mallets), Ocarina, Slit Drum, Shaker
-  Frog voice, water drops, splashes and air: synthesized by the script
+  Frog voice, water drops, tones, thumps, splashes and air: synthesized by the script
 
 To rebuild:
   git clone --depth 1 https://github.com/sgossner/VCSL

@@ -217,12 +217,12 @@ type Reaction = 'saved' | 'quest' | 'depart' | 'return' | 'day';
 
 const REACTIONS: Record<Reaction, { rank: number; body: number }> = {
   saved: { rank: 0, body: 0.4 },
-  quest: { rank: 1, body: 0.85 },
+  quest: { rank: 1, body: 0.7 },
   depart: { rank: 2, body: 1.5 },
   return: { rank: 2, body: 1.5 },
-  day: { rank: 3, body: 2.1 },
+  day: { rank: 3, body: 1.6 },
 };
-const NOTE_BODY_SECONDS = 0.5;
+const NOTE_BODY_SECONDS = 0.36;
 const SINGLE_VOICE = new Set([
   'done',
   'fly',
