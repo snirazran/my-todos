@@ -321,6 +321,16 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
             </linearGradient>
           </defs>
 
+          <g ref={tipEl} style={{ visibility: 'hidden' }}>
+            <circle r={10} fill="transparent" />
+            <image
+              href="/fly.svg"
+              x={-FLY_PX / 2}
+              y={-FLY_PX / 2}
+              width={FLY_PX}
+              height={FLY_PX}
+            />
+          </g>
           <path
             ref={pathEl}
             d=""
@@ -337,17 +347,6 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-
-          <g ref={tipEl} style={{ visibility: 'hidden' }}>
-            <circle r={10} fill="transparent" />
-            <image
-              href="/fly.svg"
-              x={-FLY_PX / 2}
-              y={-FLY_PX / 2}
-              width={FLY_PX}
-              height={FLY_PX}
-            />
-          </g>
         </svg>
       )}
     </Ctx.Provider>

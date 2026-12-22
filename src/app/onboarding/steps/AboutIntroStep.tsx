@@ -106,7 +106,7 @@ export default function AboutIntroStep({ selections, onSelect, onNext, frogRef, 
           <OnboardingButton onClick={onNext}>Choose my goals</OnboardingButton>
         </OnboardingFooter>
       )}
-      <CatchOverlay catchState={catchState} />
+      <CatchOverlay catchState={catchState} flySize={46} />
     </div>
   );
 }

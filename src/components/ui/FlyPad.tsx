@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils';
 import styles from './FlyPad.module.css';
 
 const LEAF =
-  'M20.1 3.9C19 4.2 18.6 5.2 19 6.2L21.6 13.6C22 14.8 20.7 15.7 19.7 14.9L12.4 9C11.5 8.3 10.4 8.4 9.6 9.2A21 20.4 0 1 0 20.1 3.9Z';
+  'M8.7 9.5Q7.3 11.2 8.1 12.7L10.3 16.8Q10.9 18.1 9.6 18.5L5.1 19.7Q3.4 20.2 3 22.2A21.6 21.6 0 1 0 8.7 9.5Z';
 const CHECK = 'M14.6 26L20.8 32L32.2 20.4';
-const PAD_SIZE = 48;
-const FLY = { size: 44, left: 1.5, top: 0 };
+const PAD_SIZE = 52;
+const FLY = { size: 46, left: 2.1, top: -4.6 };
 
 type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   done?: boolean;
@@ -49,7 +49,7 @@ export function FlyPad({
       style={{ ...style, width: size, height: size }}
     >
       <span aria-hidden className={styles.ripple} />
-      <svg aria-hidden viewBox="0 0 48 48" fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
+      <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
         <path className={styles.lip} d={LEAF} />
         <g className={styles.top}>
           <path className={styles.leaf} d={LEAF} />
@@ -64,7 +64,7 @@ export function FlyPad({
           style={{ left: FLY.left * scale, top: FLY.top * scale }}
         >
           <span aria-hidden className={styles.shadow} />
-          <span className={cn(styles.perch, reopened && styles.returning)}>
+          <span data-fly-perch className={cn(styles.perch, reopened && styles.returning)}>
             {fly ?? (
               <Fly
                 size={Math.round(FLY.size * scale)}
@@ -76,13 +76,13 @@ export function FlyPad({
           </span>
         </span>
       )}
-      <svg aria-hidden viewBox="0 0 48 48" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cn(styles.art, styles.front)}>
-        <circle className={styles.badge} cx="41" cy="40.4" r="8.7" />
+      <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cn(styles.art, styles.front)}>
+        <circle className={styles.badge} cx="45.2" cy="44.4" r="8.2" />
         <path className={styles.check} d={CHECK} />
       </svg>
       {!done && (
         <span className={styles.value}>
-          <FlyValueBadge value={value} side="left" size={size < 44 ? 'sm' : 'md'} />
+          <FlyValueBadge value={value} side="left" size={size < 48 ? 'sm' : 'md'} />
         </span>
       )}
     </span>

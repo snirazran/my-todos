@@ -116,7 +116,7 @@ export function PondDemo({ children }: { children: ReactNode }) {
         </div>
       </div>
     </section>
-    <CatchOverlay catchState={tongue} />
+    <CatchOverlay catchState={tongue} flySize={44} />
     <MarketingFocusPreview reduced={reduced} />
     <WeeklyLeapPreview />
     <MarketingWardrobePreview reduced={reduced} />

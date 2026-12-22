@@ -1331,17 +1331,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               moves only its translate per frame, so the path geometry is
               parsed once instead of every frame. */}
           <g ref={worldGroupEl}>
-            <path
-              ref={tonguePathEl}
-              d="M0 0 L0 0"
-              fill="none"
-              stroke="url(#tongue-grad)"
-              strokeWidth={TONGUE_STROKE}
-              strokeLinecap="round"
-            />
-
-            <g ref={fxGroupEl} />
-
             {/* Tip group is always in the DOM; the RAF loop toggles its
                 visibility and transform directly — no React re-renders. */}
             <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
@@ -1366,6 +1355,17 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 />
               )}
             </g>
+
+            <path
+              ref={tonguePathEl}
+              d="M0 0 L0 0"
+              fill="none"
+              stroke="url(#tongue-grad)"
+              strokeWidth={TONGUE_STROKE}
+              strokeLinecap="round"
+            />
+
+            <g ref={fxGroupEl} />
           </g>
         </svg>
       )}
