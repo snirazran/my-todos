@@ -389,7 +389,7 @@ export function FlyCatchOverlay() {
 
   useEffect(() => {
     const onPop = () => {
-      if (!pushedRef.current) return;
+      if (!pushedRef.current || window.history.state?.flyCatchOverlay) return;
       pushedRef.current = false;
       animateClose();
     };

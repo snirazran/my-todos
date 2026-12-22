@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
@@ -15,6 +15,7 @@ import {
   sparkle, splash, treeBurst, type FlyArt, type Particle,
 } from './hopPainter';
 import { BACK, GRAB, GULP, HOME, OUT, SHUT_AT, drawTongue, type Tongue } from './hopTongue';
+import { measureSeat, type Seat } from './bubbleFit';
 import { SKIES, skyAt } from './skies';
 import styles from './ThornHop.module.css';
 
@@ -47,6 +48,8 @@ const SLOW = { normal: { rate: .3, ms: 70 }, gold: { rate: .2, ms: 130 } };
 const LOBBY_ZOOM = 2.35;
 const LOBBY_Y = 318;
 const SHORE = .885;
+const FULL: Seat = { size: 1, drop: 0 };
+const DRESSING = [0, 150, 400, 900];
 const FLAP_DOWN = 75;
 const FLAP_UP = 260;
 const HIT_FREEZE = 210;
@@ -84,6 +87,9 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
   const rightWing = useRef<HTMLDivElement>(null);
   const crew = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
+  const rider = useRef<HTMLDivElement>(null);
+  const seat = useRef({ ...FULL });
+  const fitted = useRef(FULL);
   const frogBox = useRef<HTMLDivElement>(null);
   const zoom = useRef(LOBBY_ZOOM);
   const frog = useRef<FrogHandle>(null);
@@ -112,6 +118,21 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
     setMode('ready');
     setPaused(false);
   }, [seed, round]);
+
+  const fitting = useRef<number[]>([]);
+  const fitFrog = useCallback(() => {
+    fitting.current.forEach(clearTimeout);
+    fitting.current = DRESSING.map(delay => window.setTimeout(() => {
+      const canvas = frogBox.current?.querySelector('canvas') ?? null;
+      fitted.current = measureSeat(canvas, { width: FROG_WIDTH, height: FROG_HEIGHT, top: FROG_TOP, rim: RIM }) ?? fitted.current;
+    }, delay));
+  }, []);
+
+  const look = [indices?.skin, indices?.hat, indices?.body, indices?.hand_item].join();
+  useEffect(() => {
+    fitFrog();
+    return () => fitting.current.forEach(clearTimeout);
+  }, [look, fitFrog]);
 
   useEffect(() => {
     if (active) setThorns([[], scene.current!.game.hop.thorns]);
@@ -380,6 +401,13 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       crew.current!.style.transform = 'scale(' + wide.toFixed(4) + ',' + tall.toFixed(4) + ')';
       bubble.current!.style.transform = 'scale(' + (zoom.current * (1 + s.puff * .3)).toFixed(4) + ')';
 
+      const goal = s.mode === 'fall' || s.mode === 'float' ? FULL : fitted.current;
+      const settle = Math.min(1, dt / 70);
+      seat.current.size += (goal.size - seat.current.size) * settle;
+      seat.current.drop += (goal.drop - seat.current.drop) * settle;
+      const { size: fit, drop } = seat.current;
+      rider.current!.style.transform = 'translateY(' + (drop * scale).toFixed(2) + 'px) scale(' + fit.toFixed(4) + ')';
+
       const flying = s.mode === 'play' || s.mode === 'hit';
       s.turn += ((flying ? hop.dir : 0) - s.turn) * Math.min(1, dt / 55);
       const wall = hop.dir > 0 ? HOP.width - HOP.trunk - x : x - HOP.trunk;
@@ -436,13 +464,13 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         if (s.tongue) {
           const mx = MOUTH.x * wideFrog, my = (MOUTH.y - RIM) * tallFrog;
           const cos = Math.cos(lean), sin = Math.sin(lean);
-          const mouth = { x: (mx * cos - my * sin) * wide, y: (RIM + mx * sin + my * cos) * tall };
+          const mouth = { x: (mx * cos - my * sin) * fit * wide, y: (drop + (RIM + mx * sin + my * cos) * fit) * tall };
           const dx = s.tongue.x - x, dy = s.tongue.y - y;
           const back = Math.cos(s.tilt), turn = Math.sin(s.tilt);
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(s.tilt);
-          drawTongue(ctx, art, s.tongue, mouth, { x: dx * back + dy * turn, y: dy * back - dx * turn });
+          drawTongue(ctx, art, s.tongue, mouth, { x: dx * back + dy * turn, y: dy * back - dx * turn }, fit);
           ctx.restore();
         }
       }
@@ -553,11 +581,13 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
           <div ref={crew} className={styles.crew}>
             <div ref={leftWing} className={styles.wing} />
             <div ref={rightWing} className={styles.wing} />
-            <div ref={frogBox} className={styles.frog} style={{ top: FROG_TOP * unit, width: FROG_WIDTH * unit, height: FROG_HEIGHT * unit, marginLeft: -FROG_WIDTH * unit / 2, transformOrigin: '50% ' + (RIM - FROG_TOP) * unit + 'px' }}>
-              {layout && <Frog ref={frog} width={Math.round(FROG_WIDTH * unit)} height={Math.round(FROG_HEIGHT * unit)}
-                indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} oversample={active ? 1.25 : LOBBY_ZOOM} />}
+            <div ref={rider} className={styles.crew}>
+              <div ref={frogBox} className={styles.frog} style={{ top: FROG_TOP * unit, width: FROG_WIDTH * unit, height: FROG_HEIGHT * unit, marginLeft: -FROG_WIDTH * unit / 2, transformOrigin: '50% ' + (RIM - FROG_TOP) * unit + 'px' }}>
+                {layout && <Frog ref={frog} width={Math.round(FROG_WIDTH * unit)} height={Math.round(FROG_HEIGHT * unit)}
+                  indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} onDressed={fitFrog} oversample={active ? 1.25 : LOBBY_ZOOM} />}
+              </div>
+              <span className={styles.shellBoat} />
             </div>
-            <span className={styles.shellBoat} />
           </div>
           <span ref={bubble} className={styles.bubble} />
         </div>

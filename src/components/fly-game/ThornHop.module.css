@@ -24,7 +24,7 @@
 
 .header {
   position: absolute;
-  z-index: 6;
+  z-index: 8;
   inset: var(--top) max(14px, env(safe-area-inset-right)) auto max(14px, env(safe-area-inset-left));
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) 46px;

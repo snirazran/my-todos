@@ -196,9 +196,24 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     setEditing(false);
   }
 
+  const openBoard = () => {
+    window.history.pushState({ ...window.history.state, hopScores: true }, '');
+    setBoardOpen(true);
+  };
+  const closeBoard = () => {
+    if (window.history.state?.hopScores) window.history.back();
+    else setBoardOpen(false);
+  };
+
+  useEffect(() => {
+    const pop = () => { if (!window.history.state?.hopScores) setBoardOpen(false); };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
+
   const back = () => {
     if (embedded) onExit?.();
-    else router.push(friends && user ? '/friends' : user ? '/' : '/welcome');
+    else router.replace(friends && user ? '/friends' : user ? '/' : '/welcome');
   };
 
   const live = goals.find(goal => goal.score >= points);
@@ -256,7 +271,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
           {rival && !best ? (
             <p className={styles.today}>Your friend got <b>{rival}</b>. Same course for you.</p>
           ) : board && (board.ladder.length || best) ? (
-            <RaceCard board={board} best={best} indices={indices} onOpen={() => setBoardOpen(true)} />
+            <RaceCard board={board} best={best} indices={indices} onOpen={openBoard} />
           ) : (
             <p className={styles.today}>Eat the flies. Don’t touch the thorns.</p>
           )}
@@ -265,7 +280,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
             <Play size={24} fill="currentColor" /> Play
           </button>
           <div className={styles.pair}>
-            <button type="button" className={QUIET} onClick={() => setBoardOpen(true)}><Trophy size={18} strokeWidth={2.8} /> Scores</button>
+            <button type="button" className={QUIET} onClick={openBoard}><Trophy size={18} strokeWidth={2.8} /> Scores</button>
             {best > 0 && <ShareScore score={best} day={daily.day} />}
           </div>
           {signIn}
@@ -274,12 +289,12 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
 
       {phase === 'over' && result && (
         <ResultCard result={result} best={best} tries={tries} targets={targets} board={board} indices={indices} day={daily.day}
-          onAgain={again} onBoard={() => setBoardOpen(true)}>
+          onAgain={again} onBoard={openBoard}>
           {notes}
         </ResultCard>
       )}
 
-      <BaseSheet open={boardOpen} onOpenChange={setBoardOpen} closeAriaLabel="Close scores">
+      <BaseSheet open={boardOpen} onOpenChange={open => { if (!open) closeBoard(); }} closeAriaLabel="Close scores">
         {({ bindScroll }) => (
           <div ref={bindScroll} className="max-h-[80dvh] overflow-y-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-5">
             {uid && (editing ? (
