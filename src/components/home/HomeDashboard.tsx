@@ -1042,7 +1042,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 className="rounded-[19px] md:h-auto md:w-full md:shrink-0 md:self-stretch group-has-[[data-dock-row]]/dock:rounded-b-none"
               />
             )}
-            {user && !cinematic && !taskCinematic && <TryOnPill />}
+            {user && !cinematic && !taskCinematic && <TryOnPill card={roomDocked} />}
           </StatusDock>
 
           <div
