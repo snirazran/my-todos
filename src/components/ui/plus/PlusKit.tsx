@@ -14,8 +14,10 @@ export function PlusGoldButton({
   children,
   disabled,
   loading,
+  plusIcon,
   className,
 }: {
+  plusIcon?: boolean;
   onClick: () => void | Promise<void>;
   children: React.ReactNode;
   disabled?: boolean;
@@ -32,6 +34,7 @@ export function PlusGoldButton({
         'plus-upgrade-button plus-club relative isolate flex min-h-14 w-full touch-manipulation items-center justify-center overflow-hidden rounded-[18px] px-4 py-3 text-[17px] font-bold leading-tight tracking-[-0.01em] disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none',
         loading && 'disabled:opacity-100',
         className,
+        plusIcon && !loading && 'pl-14 pr-3',
       )}
     >
       {!disabled ? (
@@ -40,6 +43,11 @@ export function PlusGoldButton({
           className="pointer-events-none absolute inset-y-0 -left-[40%] -z-10 w-[35%] bg-gradient-to-r from-transparent via-white/50 to-transparent opacity-0 motion-safe:animate-[plus-cta-shine_4.2s_ease-in-out_1.2s_infinite]"
         />
       ) : null}
+      {plusIcon && !loading && (
+        <span aria-hidden className="absolute inset-y-0 left-3 grid place-items-center">
+          <Icon name="frogPlus" className="plus-cta-frog size-11" />
+        </span>
+      )}
       {children}
     </button>
   );

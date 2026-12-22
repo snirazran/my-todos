@@ -14,13 +14,9 @@ import { FlyArt } from './PrizeArt';
 import boardStyles from './PlusMoments.module.css';
 import styles from './PlusExamples.module.css';
 
-export function SeasonIcon() {
-  return <Icon name="seasonPass" size={32} />;
-}
-
-export function BuddyFly() {
+export function BuddyFly({ size = 66 }: { size?: number }) {
   const frozen = useReducedMotion();
-  return <Fly premium interactive={false} size={66} oversample={1.5} alwaysPlay paused={!!frozen} />;
+  return <Fly premium interactive={false} size={size} oversample={1.5} alwaysPlay paused={!!frozen} />;
 }
 
 function Wings() {
@@ -59,52 +55,90 @@ export const tricks = [
   },
 ] as const;
 
-export function GoldenBuddy({ trick, playId, onPlay, onArrive, trail: drawn }: {
+const perch = { x: 374, y: 60 };
+
+function circle(progress: number, arriving: boolean) {
+  const lead = arriving ? .3 : 0;
+  if (progress < lead) {
+    const left = 1 - progress / lead;
+    return { x: perch.x + 130 * left * left, y: perch.y - 150 * left, depth: 0 };
+  }
+  const angle = 2 * Math.PI * (progress - lead) / (1 - lead);
+  return { x: 220 + 154 * Math.cos(angle), y: perch.y + (angle < Math.PI ? 56 : 32) * Math.sin(angle), depth: Math.sin(angle) };
+}
+
+export function GoldenBuddy({ trick, playId, onPlay, onArrive, trail: drawn, entrance }: {
   trail?: boolean;
+  entrance?: boolean;
   onArrive?: () => void;
   trick?: typeof tricks[number]; playId: number; onPlay: () => void;
 }) {
   const frozen = useReducedMotion();
   const trail = useRef<SVGPathElement>(null);
   const fly = useRef<HTMLButtonElement>(null);
+  const wings = useRef<HTMLSpanElement>(null);
   const arrive = useRef(onArrive);
+  const away = useRef(!!entrance && !trick);
   useEffect(() => { arrive.current = onArrive; });
   useEffect(() => {
     const path = trail.current;
     const target = fly.current;
-    if (!path || !target || !trick || frozen) return;
-    const length = path.getTotalLength();
-    target.dataset.flying = 'true';
-    const flight = animate(0, length, {
-      duration: trick.seconds,
-      ease: [.22, .06, .54, 1],
-      onUpdate(distance) {
-        const { x, y } = path.getPointAtLength(distance);
-        path.style.strokeDashoffset = String(1 - distance / length);
-        target.style.transform = `translate(${(x - 374) / 4.4}cqw, ${(y - 60) / 4.4}cqw)`;
+    const art = wings.current;
+    if (!target || !art || !trick || frozen || (drawn && !path)) return;
+    const arriving = away.current;
+    const length = path?.getTotalLength() ?? 0;
+    const at = (progress: number) => {
+      if (!path) return circle(progress, arriving);
+      const { x, y } = path.getPointAtLength(progress * length);
+      return { x, y, depth: 0 };
+    };
+    let last = at(0);
+    let facing = 1;
+    let tilt = 0;
+    const flight = animate(0, 1, {
+      duration: drawn ? trick.seconds : arriving ? 2.7 : 2.1,
+      ease: drawn ? [.22, .06, .54, 1] : arriving ? [.2, .3, .35, 1] : [.45, .05, .35, 1],
+      onUpdate(progress) {
+        const point = at(progress);
+        const dx = point.x - last.x;
+        const dy = point.y - last.y;
+        last = point;
+        const settling = progress > .93;
+        facing += ((!settling && dx > .4 ? -1 : 1) - facing) * .4;
+        tilt += ((settling ? 0 : Math.max(-16, Math.min(16, -dy * 3))) - tilt) * .18;
+        if (path) path.style.strokeDashoffset = String(1 - progress);
+        target.style.opacity = '1';
+        target.style.zIndex = point.depth < -.12 ? '0' : '4';
+        target.style.transform = `translate(${(point.x - perch.x) / 4.4}cqw, ${(point.y - perch.y) / 4.4}cqw)`;
+        art.style.transform = `scale(${1 + point.depth * .2}) scaleX(${facing}) rotate(${tilt}deg)`;
       },
       onComplete() {
-        delete target.dataset.flying;
+        away.current = false;
+        art.style.transform = '';
         arrive.current?.();
       },
     });
     return () => {
       flight.stop();
-      delete target.dataset.flying;
       target.style.transform = '';
+      target.style.zIndex = '';
+      art.style.transform = '';
     };
-  }, [trick, playId, frozen]);
+  }, [trick, playId, frozen, drawn]);
   return (
     <>
-      {trick && (
-        <svg key={playId} className={styles.flight} data-hidden={!drawn || undefined} viewBox="0 -48 440 303" aria-hidden
+      {drawn && trick && (
+        <svg key={playId} className={styles.flight} viewBox="0 -48 440 303" aria-hidden
           style={{ color: trick.shadow, animationDelay: `${trick.seconds}s` }}>
           <path ref={trail} pathLength="1" strokeDasharray="1" strokeDashoffset={frozen ? 0 : 1}
             d={trick.path} fill="none" stroke={trick.ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
-      <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} aria-label={drawn ? "Say hello to your golden buddy" : "Ask the golden fly for a trick"}>
-        <span className={styles.flyArt}><BuddyFly /></span>
+      <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} data-away={(entrance && !trick && !frozen) || undefined}
+        aria-label={drawn ? "Say hello to your golden buddy" : "Ask the golden fly for a trick"}>
+        <span ref={wings} className={styles.flyArt}>
+          <span className={styles.sway}><span className={styles.bob}><BuddyFly size={80} /></span></span>
+        </span>
       </button>
     </>
   );
@@ -118,7 +152,7 @@ export const giftPairs = [
   { hat: 2, hatName: 'Wizard Hat', hand_item: 27, handName: 'Galaxy', title: 'A little stardust!' },
 ];
 
-export const giftTiming = { hat: 640, pause: 620, bonus: 720 };
+export const giftTiming = { hat: 980, pause: 560, bonus: 980 };
 
 export type GiftPhase = 'idle' | 'opening' | 'hat' | 'first' | 'bonus';
 
@@ -129,7 +163,7 @@ export function GiftExample({ choice, phase, complete, onLid }: {
   const pair = giftPairs[choice];
   return (
     <>
-      {!(frozen && complete) && <span className={styles.gift} data-open={complete || undefined} aria-hidden>
+      {!(frozen && complete) && <span className={styles.gift} data-kick={phase === 'hat' || phase === 'bonus' ? phase : undefined} aria-hidden>
         <LilyPadArt />
         <span className={styles.box}>
           <GiftRive key={choice} color={byId.gift_box_legendary.riveIndex} paused={frozen} className="size-full"
@@ -151,13 +185,13 @@ export function GiftNames({ choice, count }: { choice: number; count: number }) 
   const { hatName, handName } = giftPairs[choice];
   return (
     <div className={styles.names} aria-live="polite">
-      {count > 0 && <PrizeName lane="free"><small>Free</small>{hatName}</PrizeName>}
-      {count > 1 && <PrizeName lane="plus">{handName}</PrizeName>}
+      {count > 0 && <PrizeName lane="free" tag>{hatName}</PrizeName>}
+      {count > 1 && <PrizeName lane="plus" tag>{handName}</PrizeName>}
     </div>
   );
 }
 
-const questBeats = [560, 760, 1420, 1700, 2360, 2520];
+const questBeats = [560, 760, 1720, 2300, 3260, 3440];
 
 export function useQuest(phase: Phase, onBeat: (beat: number) => void, onDone: () => void) {
   const beat = useBeats(phase, questBeats, onBeat, onDone);
@@ -179,13 +213,13 @@ type Quest = ReturnType<typeof useQuest>;
 export function QuestCard({ quest: { beat, reward, phase } }: { quest: Quest }) {
   return (
     <div className={`${boardStyles.board} ${styles.quest}`} data-board="quest">
-      <span ref={reward} className={styles.reward} aria-hidden>
-        {beat < 2 ? <FlyArt live fill={1.5} /> : <Check size={27} strokeWidth={3.6} />}
-      </span>
       <span className={styles.questText}>
         <small>Daily quest</small>
         <b>Complete 1 goal</b>
         <span className={styles.track}><i data-full={phase !== 'idle'} /></span>
+      </span>
+      <span ref={reward} className={styles.reward} data-double={beat > 2 || undefined} aria-hidden>
+        {beat < 2 ? <FlyArt live fill={1.5} /> : beat < 3 ? <Check size={27} strokeWidth={3.6} /> : <Icon name="x2" size={48} />}
       </span>
     </div>
   );
@@ -194,13 +228,13 @@ export function QuestCard({ quest: { beat, reward, phase } }: { quest: Quest }) 
 export function QuestPads({ quest: { beat, pads, phase } }: { quest: Quest }) {
   const [fresh] = useState(phase !== 'done');
   const fly = (launch: number) => (
-    <span className={styles.landing} data-landing data-flying={beat >= launch}>{beat >= launch && <FlyArt live fill={1.35} />}</span>
+    <span className={styles.landing} data-landing data-flying={beat >= launch}>{beat >= launch && <FlyArt live fill={1.4} />}</span>
   );
   return (
     <div ref={pads}>
       <PadRow still={!fresh} prizes={[
-        { lane: 'free', name: '1 fly', shown: beat > 2, pad: beat > 1, art: fly(2) },
-        { lane: 'plus', name: '1 more fly', shown: beat > 4, pad: beat > 3, art: fly(4) },
+        { lane: 'free', tag: true, name: '1 fly', shown: beat > 2, pad: beat > 1, art: fly(2) },
+        { lane: 'plus', tag: true, name: '1 fly', shown: beat > 4, pad: beat > 3, art: fly(4) },
       ]} />
     </div>
   );
@@ -218,7 +252,7 @@ export function StreakCard({ phase, onBeat, onDone }: {
             <span>{day}</span>
             {i !== 4 ? <span className={styles.step} data-lost={i > 4 && beat < 1}><Check aria-label="Done" strokeWidth={3.4} size={19} /></span> : (
               <span className={styles.missing} data-saved={beat > 0} role="img" aria-label={beat > 0 ? 'Covered by a Lily Pad' : 'Missed'}>
-                {phase !== 'idle' && <span className={styles.saved} data-fall={phase === 'run'}><Icon name="lilyPad" size="100%" /></span>}
+                {phase !== 'idle' && <span className={styles.saved} data-fall={phase === 'run'}><Icon name="dayOff" size="100%" /></span>}
               </span>
             )}
           </li>

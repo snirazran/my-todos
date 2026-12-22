@@ -154,6 +154,7 @@ export default function PlusPreview() {
     setSnapshot(samplePreview(ended, empty));
     setOpen(true);
   };
+  const [sampleSeason] = useState(() => samplePreview(false, false));
   const [intro, setIntro] = useState(false);
   const [membership, setMembership] = useState<PlusStatus | null>(null);
   const [welcome, setWelcome] = useState<PlusStatus | null>(null);
@@ -222,7 +223,7 @@ export default function PlusPreview() {
       <PlusUpgradeModal
         open={open}
         onClose={() => { setOpen(false); setSnapshot(undefined); }}
-        previewSnapshot={snapshot}
+        previewSnapshot={snapshot ?? sampleSeason}
         placement={placement === 'room_shop' ? 'shop_plus_slot' : placement}
         focus={wearing ? undefined : SAMPLE_FOCUS[placement]}
         frogName="Pebble"

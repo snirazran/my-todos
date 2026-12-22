@@ -16,6 +16,7 @@
   color: #fff;
 }
 .brand {
+  color: #16372a;
   flex: none;
   width: clamp(138px, 40vw, 166px);
   height: auto;
@@ -36,8 +37,6 @@
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -.03em;
-  -webkit-text-stroke: 8px #0b4a50;
-  paint-order: stroke fill;
 }
 .message p {
   max-width: 340px;

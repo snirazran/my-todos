@@ -10,9 +10,9 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { StarterFrogFrame } from '@/components/ui/StarterFrogFrame';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import Fly from '@/components/ui/fly';
-import { BuddyFly, GiftExample, GiftNames, giftPairs, giftTiming, GoldenBuddy, QuestCard, QuestPads, SeasonIcon, StreakCard, tricks, useQuest, type GiftPhase } from './PlusExamples';
+import { BuddyFly, GiftExample, GiftNames, giftPairs, giftTiming, GoldenBuddy, QuestCard, QuestPads, StreakCard, tricks, useQuest, type GiftPhase } from './PlusExamples';
 import { PhoneArt, needsPhoneArt, SeasonExample } from './SeasonExample';
 import {
   boardLook, boards, leapHaul, LeapGifts, LimitBoard, OfferTile, PerkBoard, RefreshBoard, refreshes, StickerPin,
@@ -32,14 +32,20 @@ import { seasonPrizeAtTier, type PlusFocus, type PreviewPrize } from '@/lib/plus
 import { PreviewStory, PreviewWardrobe } from './PreviewStory';
 import { PrizeArt } from './PrizeArt';
 import { CoachExample } from './CoachExample';
+import momentStyles from './PlusMoments.module.css';
 import styles from './PlusPlayground.module.css';
 
 const RoomPreview = dynamic(() => import('@/components/room/RoomPreview').then((mod) => mod.RoomPreview), { ssr: false });
 
 const friendLook: FrogStampIndices = { skin: 2, hat: 35 };
 const flights = [0, 3];
+const dropTime = 760;
 
-type Scene = 'companion' | 'gifts' | 'quests' | 'rest' | 'feature' | 'finale';
+type Scene = 'companion' | 'gifts' | 'quests' | 'rest' | 'season' | 'feature' | 'finale';
+export const waters = ['blue', 'violet', 'sunset', 'night'] as const;
+const sceneWater: Partial<Record<Scene, typeof waters[number]>> = { companion: 'blue', gifts: 'violet', rest: 'sunset', season: 'night' };
+const momentWater: Partial<Record<Moment, typeof waters[number]>> = { looks: 'violet', wishlist: 'violet', special: 'sunset', offer: 'sunset', sale: 'sunset' };
+
 export type DemoState = {
   scene: Scene | null;
   trick: number | null;
@@ -61,10 +67,10 @@ export type DemoState = {
 export const EMPTY_DEMO: DemoState = { scene: null, trick: null, gift: null, quest: false, covered: false, wearing: false };
 
 const scenes: Array<{ id: Scene; label: string; icon: IconName }> = [
-  { id: 'companion', label: 'Buddy', icon: 'frogPlus' },
+  { id: 'companion', label: 'Buddy', icon: 'goldenFly' },
   { id: 'gifts', label: 'Gifts', icon: 'closetGifts' },
   { id: 'quests', label: 'Quests', icon: 'quests' },
-  { id: 'rest', label: 'Days off', icon: 'lilyPad' },
+  { id: 'rest', label: 'Days off', icon: 'dayOff' },
 ];
 
 type Moment = BoardId | 'offer' | 'sale' | 'refresh' | 'trade' | 'leap' | 'room';
@@ -122,7 +128,8 @@ export function ThanksPond({ look, frog, trick, playId, onPlay }: {
   );
 }
 
-function Pet({ look, frog, frozen, showFly }: {
+function Pet({ look, frog, body, frozen, showFly }: {
+  body?: React.RefObject<HTMLDivElement | null>;
   look: FrogStampIndices;
   frog: React.RefObject<FrogHandle | null>;
   frozen: boolean;
@@ -137,7 +144,7 @@ function Pet({ look, frog, frozen, showFly }: {
     </div>
   );
   return (
-    <div className={styles.pet} data-hat={look.hat || undefined} aria-hidden>
+    <div ref={body} className={styles.pet} data-hat={look.hat || undefined} aria-hidden>
       {frozen ? frame : (
         <Frog ref={frog} indices={look} width="100%" height="100%" visualOffsetY={0} placeholder={frame} />
       )}
@@ -168,6 +175,7 @@ export function PlusPlayground({
 }) {
   const [night, setNight] = React.useState(focus?.kind === 'room' && focus.night);
   const frog = useRef<FrogHandle>(null);
+  const body = useRef<HTMLDivElement>(null);
   const demoPage = useRef<HTMLElement>(null);
   const frozen = !!useReducedMotion();
   const first = context.benefits[0];
@@ -177,38 +185,47 @@ export function PlusPlayground({
   const season = initialSeason && seasonPrizeAtTier(initialSeason, demo.tier, demo.prizeIndex);
   const intro = placement === 'plus_preview_intro';
   const seasonTab = !fromPreview && (!!season || loadingSeason || placement === 'season_plus_track');
-  const coach = first?.id === 'coach' && !focus && !seasonTab && !fromPreview;
+  const seasonFirst = !fromPreview && placement !== 'settings_menu' && (focus?.kind === 'season' || placement === 'season_plus_track');
+  const coach = first?.id === 'coach' && !focus && !seasonFirst && !fromPreview;
   const stickers = focus?.kind === 'stickers' ? focus.stickers : undefined;
-  const feature = !!focus || seasonTab || fromPreview || (placement !== 'settings_menu' && first?.id !== 'gifts' && first?.id !== 'lilyPad');
+  const feature = !seasonFirst && ((!!focus && focus.kind !== 'season') || fromPreview || (placement !== 'settings_menu' && first?.id !== 'gifts' && first?.id !== 'lilyPad'));
   const source = placement.replace(/^(skip_ads|after_ad)_/, '');
-  const scene = demo.scene ?? (feature && (fromPreview || placement !== 'settings_menu') ? 'feature'
+  const scene = demo.scene ?? (seasonFirst ? 'season' : feature ? 'feature'
     : first?.id === 'lilyPad' ? 'rest' : giftPlacements.includes(source) ? 'gifts'
     : questPlacements.includes(source) ? 'quests' : 'companion');
-  const moment: Moment | undefined = scene !== 'feature' || fromPreview || seasonTab || coach || stickers ? undefined
+  const moment: Moment | undefined = scene !== 'feature' || fromPreview || coach || stickers ? undefined
     : focus?.kind === 'room' ? 'room'
     : offer && (first?.id === 'special' || first?.id === 'sale') ? first.id === 'sale' ? 'sale' : 'offer'
     : first?.id ? benefitBoards[first.id] : undefined;
   const boardId = moment && moment in boards ? moment as BoardId : undefined;
-  const options = feature ? [
-    { id: 'feature' as const, icon: fromPreview ? 'frogPlus' : first?.icon ?? 'frogPlus', label: intro ? 'Plus' : stickers ? 'Stickers' : coach ? 'Coach' : first?.id === 'league' ? 'Leap' : seasonTab ? 'Season' : fromPreview ? 'Recap' : 'For you' },
+  const seasonStop = { id: 'season' as const, icon: 'seasonPass' as const, label: 'Season' };
+  const options: typeof scenes = [
+    ...(feature ? [{
+      id: 'feature' as const,
+      icon: stickers ? 'closetAlbum' as const : fromPreview ? 'frogPlus' as const : first?.icon ?? 'frogPlus' as const,
+      label: intro ? 'Plus' : stickers ? 'Stickers' : coach ? 'Coach' : first?.id === 'league' ? 'Leap' : fromPreview ? 'Recap' : 'For you',
+    }] : []),
+    ...(seasonFirst ? [seasonStop] : []),
     ...scenes,
-  ] : scenes;
+    ...(seasonTab && !seasonFirst ? [seasonStop] : []),
+  ];
   const benefitLabels: Record<Scene, string> = {
-    feature: intro ? 'Your Plus gift' : stickers ? 'Animated stickers' : coach ? 'Weekly AI coach' : seasonTab ? 'Season rewards' : fromPreview ? 'Your recap' : 'For you',
+    feature: intro ? 'Your Plus gift' : stickers ? 'Animated stickers' : coach ? 'Weekly AI coach' : fromPreview ? 'Your recap' : 'For you',
     companion: 'Golden fly buddy',
     gifts: 'Two prizes per gift',
     quests: 'Double quest flies',
     rest: 'Streak protection',
+    season: 'Season rewards',
     finale: 'Everything in Plus',
   };
   const showPreview = scene === 'feature' && fromPreview;
+  const seasonVisible = scene === 'season' && season;
   const welcome = showPreview && intro;
   const outfits = recap?.earned.outfits ?? [];
   const count = outfits.length + Number(!!recap?.nextPrize);
   const rewardIndex = Math.min(demo.rewardIndex ?? 0, Math.max(0, count - 1));
   const owned = showPreview ? outfits[rewardIndex] : undefined;
-  const next = season ?? (showPreview && !owned ? recap?.nextPrize : undefined);
-  const seasonVisible = scene === 'feature' && season;
+  const next = seasonVisible || (showPreview && !owned ? recap?.nextPrize : undefined);
   const item = owned ?? next?.item;
   const wearable = item && item.slot !== 'container' && item.slot !== 'background' ? item : null;
   const room = scene === 'feature' && focus?.kind === 'room' ? focus : null;
@@ -223,18 +240,19 @@ export function PlusPlayground({
   const [sample, setSample] = React.useState(0);
   const outfit = pair ? { ...look, hat: pair.hat, hand_item: pair.hand_item }
     : scene === 'gifts' ? { ...look, hat: firstLanded ? giftPairs[sample].hat : 0, hand_item: 0 } : look;
-  const accessory = scene === 'feature' && (demo.wearing || showPreview) ? wearable : null;
+  const [dropping, setDropping] = React.useState(false);
+  const accessory = !dropping && ((scene === 'season' && demo.wearing) || showPreview) ? wearable : null;
   const phone = !!accessory && needsPhoneArt(accessory);
   const turn = demo.turn ?? 0;
   const picked = running ? tryingOn : demo.pick;
   const played = scene === 'feature' && !!demo.played;
   const phase: Phase = running ? 'run' : {
-    companion: demo.trick !== null, gifts: demo.gift !== null, quests: demo.quest, rest: demo.covered, feature: played, finale: true,
+    companion: demo.trick !== null, gifts: demo.gift !== null, quests: demo.quest, rest: demo.covered, season: demo.wearing, feature: played, finale: true,
   }[scene] ? 'done' : 'idle';
   const spins = moment === 'refresh' || moment === 'trade';
   const swatch = spins && turn > 0 ? refreshes[turn][0] : undefined;
   const stickerIndex = demo.stickerIndex ?? 0;
-  const featured = scene === 'feature' && !seasonTab && !fromPreview ? stickers?.[stickerIndex] : undefined;
+  const featured = scene === 'feature' && !fromPreview ? stickers?.[stickerIndex] : undefined;
   const dressed: FrogStampIndices = featured ? friendLook : scene === 'finale' ? { ...look, hat: giftPairs[0].hat, hand_item: giftPairs[0].hand_item }
     : accessory ? { ...outfit, [accessory.slot]: phone ? 0 : accessory.riveIndex }
     : boardId && picked !== undefined ? { ...outfit, ...boardLook(boardId, picked) }
@@ -269,9 +287,10 @@ export function PlusPlayground({
     quests: { title: 'Quests pay double', text: 'One daily quest, twice the flies.' },
     rest: { title: 'Keep your streak', text: 'A free Lily Pad covers one day off a month.' },
     finale: { title: 'Everything in Plus', text: `Same tasks. More for ${pet}.` },
-    feature: season ? { title: prizeName(season), text: tier } : seasonTab ? {
+    season: season ? { title: prizeName(season), text: tier } : {
       title: 'Unlock the Plus track', text: 'Finish tasks and collect extra season rewards.',
-    } : featured ? {
+    },
+    feature: featured ? {
       title: 'Animated stickers', text: `Send ${stickers!.length} new ones to friends every day.`,
     } : coach ? { title: 'Your weekly AI coach', text: 'A plan that fits how your days really go.' } : featureStory,
   }[scene];
@@ -288,6 +307,7 @@ export function PlusPlayground({
     setGiftPhase('idle');
     setRunning(false);
     setTryingOn(undefined);
+    setDropping(false);
     setEffect(0);
     hapticSelect();
     const greet = showPreview && id === 'companion';
@@ -299,12 +319,21 @@ export function PlusPlayground({
       done: greet ? [...seen, id] : seen });
     onStep(`explore_${id}`);
   };
+  const bump = (strength = 1) => {
+    if (frozen) return;
+    body.current?.animate([
+      { transform: 'none' },
+      { transform: `scale(${1 + .07 * strength}, ${1 - .1 * strength})`, offset: .28 },
+      { transform: `scale(${1 - .025 * strength}, ${1 + .045 * strength})`, offset: .62 },
+      { transform: 'none' },
+    ], { duration: 420, easing: 'ease-out' });
+  };
   const finish = (patch: Partial<DemoState>) => {
     setRunning(false);
     onChange({ ...demo, scene, done: done.includes(scene) ? done : [...done, scene], ...patch });
     setEffect(n => n + 1);
     hapticSuccess();
-    if (!frozen && !seasonVisible) frog.current?.fireEmote(scene === 'companion' ? tricks[patch.trick ?? 0].emote : 'loveHeartbeat');
+    if (!frozen && scene !== 'companion') frog.current?.fireEmote('loveHeartbeat');
     onStep(`sample_${scene}`);
   };
   const showTrick = (index: number) => {
@@ -318,6 +347,7 @@ export function PlusPlayground({
     reveal.current = setTimeout(() => {
       setGiftPhase('idle');
       playSuccess();
+      bump(.7);
       finish({ gift: sample });
     }, giftTiming.bonus);
   };
@@ -326,6 +356,7 @@ export function PlusPlayground({
     playBoxPop();
     reveal.current = setTimeout(() => {
       setGiftPhase('first');
+      bump();
       playEquip();
       hapticSelect();
       reveal.current = setTimeout(launchBonus, giftTiming.pause);
@@ -334,7 +365,7 @@ export function PlusPlayground({
   const lidOpened = () => {
     if (giftPhase !== 'opening') return;
     clearTimeout(reveal.current);
-    reveal.current = setTimeout(launchHat, 350);
+    reveal.current = setTimeout(launchHat, 420);
   };
   const openGift = () => {
     if (opening || pair) return;
@@ -345,7 +376,7 @@ export function PlusPlayground({
     hapticSelect();
     setGiftPhase('opening');
     playBoxShake();
-    reveal.current = setTimeout(launchHat, 730);
+    reveal.current = setTimeout(launchHat, 1200);
   };
   const reset = () => {
     if (scene === 'gifts') setSample((sample + 1) % giftPairs.length);
@@ -354,7 +385,8 @@ export function PlusPlayground({
     setEffect(0);
     const initial = { companion: { trick: null }, gifts: { gift: null }, quests: { quest: false },
       rest: { covered: false },
-      feature: { wearing: false, played: false, turn: 0, pick: undefined }, finale: { done: [], scene: journey[0] } };
+      season: { wearing: false },
+      feature: { played: false, turn: 0, pick: undefined }, finale: { done: [], scene: journey[0] } };
     onChange({ ...demo, ...initial[scene] });
   };
   const browseTier = (tier: number) => {
@@ -362,10 +394,21 @@ export function PlusPlayground({
     hapticSelect();
     onChange({ ...demo, scene, tier, prizeIndex: undefined, wearing: false });
   };
-  const tryPrize = (prizeIndex = demo.prizeIndex) => {
-    if (demo.wearing) return reset();
+  const wear = (index = demo.prizeIndex) => {
+    setDropping(false);
     playEquip();
-    finish({ wearing: true, tier: season?.tier, prizeIndex });
+    bump();
+    finish({ wearing: true, tier: season?.tier, prizeIndex: index });
+  };
+  const tryPrize = (index = demo.prizeIndex) => {
+    if (demo.wearing) return reset();
+    const art = season && seasonPrizeAtTier(season, season.tier, index).item;
+    if (frozen || !art || art.slot === 'container' || art.slot === 'background' || art.slot === 'skin' || needsPhoneArt(art)) return wear(index);
+    playThwip();
+    setDropping(true);
+    onChange({ ...demo, scene, wearing: true, tier: season.tier, prizeIndex: index });
+    clearTimeout(reveal.current);
+    reveal.current = setTimeout(() => wear(index), dropTime);
   };
   const run = (begin: () => void, end: () => void) => {
     if (running) return;
@@ -405,6 +448,7 @@ export function PlusPlayground({
   };
   const tryPiece = (pick: number) => {
     playEquip();
+    bump(.6);
     hapticSelect();
     onChange({ ...demo, scene, pick });
     if (!frozen) frog.current?.fireEmote('hop');
@@ -414,7 +458,10 @@ export function PlusPlayground({
       if (moment === 'sale') hapticHeavy();
       playBoxPop();
     } else if (beat === 1) playThwip();
-    else playEquip();
+    else {
+      playEquip();
+      bump();
+    }
   };
   const leapBeat = (beat: number) => {
     if (beat >= leapHaul(leapPrizes).length) return;
@@ -425,6 +472,7 @@ export function PlusPlayground({
     if (played) return reset();
     const next = turn + 1;
     playThwip();
+    bump(.6);
     if (next === refreshes.length - 1) return finish({ turn: next, played: true });
     hapticImpact();
     onChange({ ...demo, scene, turn: next });
@@ -440,16 +488,16 @@ export function PlusPlayground({
     hapticImpact();
   };
   const retry = { companion: 'Next trick', finale: 'Start again', gifts: 'Another sample', quests: 'Replay',
-    rest: 'Replay', feature: season ? 'Back to rewards' : 'Replay' }[scene];
+    rest: 'Replay', season: 'Back to rewards', feature: 'Replay' }[scene];
   const showCoach = coach && scene === 'feature';
   const coachStep = demo.coachStep ?? 0;
   const showBoard = showCoach || !!boardId || spins || scene === 'quests' || scene === 'rest' || scene === 'finale';
   const showRow = scene === 'quests' || scene === 'gifts' || moment === 'leap' || !!featured;
   const perks: Perk[] = [
-    { id: 'companion', art: <Fly premium size={62} y={-7} interactive={false} paused />, value: 'Golden fly', label: 'buddy' },
+    { id: 'companion', art: <Icon name="goldenFly" size={42} />, value: 'Golden fly', label: 'buddy' },
     { id: 'gifts', art: <Icon name="closetGifts" size={40} />, value: '2 prizes', label: 'in every gift' },
     { id: 'quests', art: <Icon name="x2" size={40} />, value: 'Double flies', label: 'on daily quests' },
-    { id: 'rest', art: <Icon name="lilyPad" size={44} />, value: '1 day off', label: 'every month' },
+    { id: 'rest', art: <Icon name="dayOff" size={42} />, value: '1 day off', label: 'every month' },
   ];
   const perksReady = () => {
     playSuccess();
@@ -473,7 +521,8 @@ export function PlusPlayground({
     : scene === 'gifts' ? openGift
     : scene === 'quests' ? payQuest
     : scene === 'rest' ? rescue
-    : scene === 'finale' || showPreview || seasonTab ? undefined
+    : scene === 'season' ? season && demo.tier === undefined ? () => tryPrize() : undefined
+    : scene === 'finale' || showPreview ? undefined
     : featured ? sendSticker
     : showCoach ? nextCoachStep
     : spins ? spin
@@ -482,15 +531,15 @@ export function PlusPlayground({
   const entered = useContext(SheetEnteredContext);
   const autoplay = useRef(play);
   React.useEffect(() => { autoplay.current = play; });
-  const waiting = entered && !!play && phase === 'idle' && !opening;
-  const pause = showCoach ? 2600 : spins && turn > 0 ? 950 : 850;
+  const waiting = entered && !!play && phase === 'idle' && !opening && !dropping;
+  const pause = showCoach || scene === 'season' ? 2600 : scene === 'companion' ? 450 : spins && turn > 0 ? 950 : 850;
   React.useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(() => autoplay.current?.(), pause);
     return () => clearTimeout(timer);
   }, [waiting, pause, scene, stickerIndex, turn, coachStep]);
   return (
-    <div className={styles.play} data-scene={scene} data-preview={showPreview || undefined} data-welcome={welcome || undefined} data-pass={showTicket} data-board={showBoard || undefined} data-row={showRow || undefined} data-moment={moment}>
+    <div className={styles.play} data-scene={scene} data-water={scene === 'feature' ? (moment ? momentWater[moment] : stickers ? 'violet' : coach ? 'night' : undefined) : sceneWater[scene]} data-preview={showPreview || undefined} data-welcome={welcome || undefined} data-pass={showTicket} data-board={showBoard || undefined} data-row={showRow || undefined} data-moment={moment}>
       <section ref={demoPage} className={styles.page}>
         {showPreview ? (
           <PreviewStory intro={intro} ended={ended} pet={pet} endDate={endDate} recap={recap} loading={loadingRecap} />
@@ -520,17 +569,24 @@ export function PlusPlayground({
                       <PrizeArt live prize={next} className={styles.prize} />
                     </div>
                   ) : (
-                    <Pet look={dressed} frog={frog} frozen={frozen}
+                    <Pet look={dressed} frog={frog} body={body} frozen={frozen}
                       showFly={showPreview && !welcome} />
                   )}
                   {featured && <StickerPin sticker={featured} from={stickerIndex - 1} phase={phase} onBeat={stickerBeat} onDone={pinned} />}
                   {(welcome || scene === 'companion') && (
-                    <GoldenBuddy onArrive={() => { playComboChime(2); hapticImpact(); }} trick={trick} playId={effect}
+                    <GoldenBuddy entrance={!welcome} onArrive={() => {
+                      playComboChime(2);
+                      hapticImpact();
+                      frog.current?.fireEmote('loveHeartbeat');
+                    }} trick={trick} playId={effect}
                       onPlay={() => welcome ? select('companion') : showTrick(nextTrick)} />
                   )}
                   {scene === 'gifts' && <GiftExample choice={demo.gift ?? sample} phase={giftPhase} complete={!!pair} onLid={lidOpened} />}
                   {(moment === 'offer' || moment === 'sale') && offer && (
                     <OfferTile item={offer} sale={moment === 'sale'} phase={phase} onBeat={offerBeat} onDone={unveiled} />
+                  )}
+                  {dropping && wearable && wearable.slot !== 'skin' && (
+                    <span className={momentStyles.drop} data-slot={wearable.slot} aria-hidden><ItemArt item={wearable} /></span>
                   )}
                   {phone && <PhoneArt held />}
                 </div>
@@ -557,21 +613,21 @@ export function PlusPlayground({
               playEquip();
               finish({ rewardIndex });
             }} />
-          ) : loadingSeason && scene === 'feature' ? (
+          ) : loadingSeason && scene === 'season' ? (
             <span className={styles.sampleAction} role="status">Loading season rewards…</span>
           ) : showPreview ? (
             <button type="button" className={styles.sampleAction} onClick={() => select('companion')}>
               {meetBuddy}<ArrowRight size={19} strokeWidth={2.6} aria-hidden />
             </button>
-          ) : seasonVisible && !demo.wearing ? (
-            <button type="button" className={styles.sampleAction} onClick={() => tryPrize()}>
-              {wearable ? <Shirt size={19} aria-hidden /> : <Icon name="frogPlus" size={26} />}
-              {wearable ? `Try it on ${pet}` : 'Preview the Plus prize'}
-            </button>
           ) : (
             <>
-              {(play || seasonVisible) && (
-                <button type="button" className={styles.replay} aria-label={retry} disabled={phase !== 'done' && !demo.wearing}
+              {seasonVisible && !demo.wearing ? (
+                <button type="button" className={styles.sampleAction} onClick={() => tryPrize()}>
+                  {wearable && <Shirt size={19} aria-hidden />}
+                  {wearable ? 'Try it on' : 'Preview the prize'}
+                </button>
+              ) : (play || seasonVisible) && (
+                <button type="button" className={styles.replay} aria-label={retry} disabled={phase !== 'done' || dropping}
                   onClick={() => showCoach ? onChange({ ...demo, played: false, coachStep: 0 })
                     : scene === 'companion' ? showTrick(nextTrick) : reset()}>
                   {seasonVisible ? <ChevronLeft size={22} strokeWidth={2.8} aria-hidden /> : <RotateCcw size={20} strokeWidth={2.6} aria-hidden />}
@@ -590,10 +646,7 @@ export function PlusPlayground({
           <button key={id} type="button" aria-pressed={id === scene} onClick={() => select(id)}>
             {id === scene && <motion.span layoutId={frozen ? undefined : 'selected-plus-scene'}
               className={styles.selection} transition={{ duration: 0.18, ease: 'easeOut' }} />}
-            {id === 'feature' && stickers?.[stickerIndex] ? <PondSticker id={stickers[stickerIndex].id} size={30} />
-              : id === 'feature' && seasonTab ? <SeasonIcon /> : id === 'companion' ? (
-              <span aria-hidden className={styles.buddyIcon}><Fly premium size={49} interactive={false} paused /></span>
-            ) : <Icon name={icon} size={30} />}
+            <Icon name={icon} size={32} />
             <span className={styles.shortLabel}>{label}</span>
             <span className={styles.fullLabel}>{benefitLabels[id]}</span>
           </button>

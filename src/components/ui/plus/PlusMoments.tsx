@@ -6,6 +6,7 @@ import { Lock } from 'lucide-react';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { PondSticker } from '@/components/ui/friends/PondSticker';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import type { Sticker } from '@/lib/friends/gifts';
@@ -42,26 +43,26 @@ export function useBeats(phase: Phase, times: number[], onBeat: (beat: number) =
   return phase === 'idle' ? 0 : phase === 'done' ? times.length : beat;
 }
 
-export function PrizeName({ lane, children }: { lane: 'free' | 'plus'; children: ReactNode }) {
+export function PrizeName({ lane, tag, children }: { lane: 'free' | 'plus'; tag?: boolean; children: ReactNode }) {
   return (
     <b className={styles.name} data-lane={lane}>
-      {lane === 'plus' && <Icon name="frogPlus" size={21} />}{children}
+      {lane === 'plus' ? <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" /> : tag && <small>Free</small>}{children}
     </b>
   );
 }
 
-export type PadPrize = { lane: 'free' | 'plus'; art: ReactNode; name: string; shown: boolean; pad?: boolean };
+export type PadPrize = { lane: 'free' | 'plus'; art: ReactNode; name: string; shown: boolean; pad?: boolean; tag?: boolean };
 
 export function PadRow({ prizes, still }: { prizes: PadPrize[]; still?: boolean }) {
   return (
     <ul className={styles.padRow} data-still={still || undefined} aria-live="polite">
-      {prizes.map(({ lane, art, name, shown, pad = shown }, i) => (
+      {prizes.map(({ lane, art, name, shown, pad = shown, tag }, i) => (
         <li key={i} data-pad={pad} data-shown={shown} aria-hidden={!shown}>
           <span className={styles.pad}>
             <LilyPadArt />
             <span className={styles.padArt}>{art}</span>
           </span>
-          <PrizeName lane={lane}>{name}</PrizeName>
+          <PrizeName lane={lane} tag={tag}>{name}</PrizeName>
         </li>
       ))}
     </ul>
@@ -152,7 +153,7 @@ export function LimitBoard({ id, phase, picked, onBeat, onDone, onPick }: {
         <Icon name={board.icon} size={24} />
         <b>{board.title}</b>
         <span className={styles.count} aria-live="off">
-          <small>{added > 0 ? 'Plus' : 'Free'}</small>{count}
+          {added > 0 ? <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" /> : <small>Free</small>}{count}
         </span>
       </div>
       <ul style={{ '--columns': board.columns } as CSSProperties}>
@@ -188,7 +189,7 @@ export function RefreshBoard({ turn, trade }: { turn: number; trade: boolean }) 
       <div className={styles.boardHead}>
         <Icon name={trade ? 'trade' : 'store'} size={24} />
         <b>{trade ? 'Your trade' : 'Today’s picks'}</b>
-        {trade ? <span className={styles.noAds}>No ads</span> : (
+        {trade ? <span className={styles.noAds}><Icon name="frogPlus" size={34} className={styles.plusMark} />No ads</span> : (
           <span className={styles.tokens} role="img" aria-label={`${left} refreshes left`}>
             {refreshes.slice(1).map((_, i) => <i key={i} data-used={i >= left}><Icon name="shuffle" size={17} /></i>)}
           </span>
@@ -216,7 +217,7 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
   onBeat: (beat: number) => void;
   onDone: () => void;
 }) {
-  const beat = useBeats(phase, sale ? [180, 1000, 1640] : [90, 560, 1200], onBeat, onDone);
+  const beat = useBeats(phase, sale ? [180, 1000, 1900] : [90, 560, 1460], onBeat, onDone);
   const { price, salePrice } = item;
   const [fresh] = useState(phase !== 'done');
   return (
@@ -261,10 +262,12 @@ export function LeapGifts({ prizes, phase, onBeat, onDone }: {
 }) {
   const [fresh] = useState(phase !== 'done');
   const shown = leapHaul(prizes);
-  const beat = useBeats(phase, [...shown.map((_, i) => 120 + i * 420), 600 + shown.length * 420], onBeat, onDone);
+  const beat = useBeats(phase, [...shown.map((_, i) => 120 + i * 460), 700 + shown.length * 460], onBeat, onDone);
   return (
     <PadRow still={!fresh} prizes={shown.map((prize, i) => ({
-      lane: 'plus', name: prizeName(prize), shown: beat > i, art: <PrizeArt live prize={prize} className="size-full" />,
+      lane: 'plus', name: prizeName(prize), shown: beat > i, art: prize.item?.slot === 'container' ? (
+        <span className={styles.padGift}><GiftRive color={prize.item.riveIndex} className="size-full" paused /></span>
+      ) : <span className={styles.padPrize} data-flies={prize.reward.type === 'FLIES' || undefined}><PrizeArt live prize={prize} className="size-full" /></span>,
     }))} />
   );
 }

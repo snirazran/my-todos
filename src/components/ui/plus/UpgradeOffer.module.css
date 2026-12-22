@@ -46,17 +46,40 @@
   pointer-events: none;
   background: #0e6663 url(/plus/water.webp) top center / cover;
 }
+.sky span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: top center / cover;
+  transition: opacity .55s ease-out;
+}
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 54%;
+  background: linear-gradient(rgb(0 22 40 / 50%), transparent);
+}
+.sky [data-layer="blue"] { background-image: url(/plus/water-blue.webp); }
+.sky [data-layer="violet"] { background-image: url(/plus/water-violet.webp); }
+.sky [data-layer="sunset"] { background-image: url(/plus/water-sunset.webp); }
+.sky [data-layer="night"] { background-image: url(/plus/water-night.webp); }
+.layout:has([data-water="blue"]) [data-layer="blue"],
+.layout:has([data-water="violet"]) [data-layer="violet"],
+.layout:has([data-water="sunset"]) [data-layer="sunset"],
+.layout:has([data-water="night"]) [data-layer="night"] { opacity: 1; }
 .toolbar {
   position: relative;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 62px;
+  min-height: 66px;
   margin: env(safe-area-inset-top, 0px) 14px 0;
 }
+.brandFrog { color: #6cc04a; }
 .brand {
-  width: clamp(145px, 44vw, 170px);
+  color: #16372a;
+  width: clamp(150px, 46vw, 178px);
   height: auto;
   flex: none;
 }

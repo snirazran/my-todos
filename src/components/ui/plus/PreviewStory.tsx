@@ -40,16 +40,6 @@ export function PreviewStory({ intro, ended, pet, endDate, recap, loading }: {
       <h2>{title}</h2>
       <p>{text}</p>
       <div className={styles.tally} data-gift={intro || undefined}>
-        {intro && (
-          <svg className={styles.bow} viewBox="0 0 60 50" aria-hidden>
-            <g stroke="#b93b50" strokeWidth="2.5" strokeLinejoin="round">
-              <path fill="#f56674" d="M26 19Q21 30 8 37L17 38L18 46Q28 41 30 24Q32 41 42 46L43 38L52 37Q39 30 34 19Z" />
-              <path fill="#ff8490" d="M30 22C13 -7 4 1 3 19Q2 33 30 23Q58 33 57 19C56 1 47 -7 30 22Z" />
-              <path fill="#db495f" d="M29 22Q6 12 6 22Q7 29 29 22M31 22Q54 12 54 22Q53 29 31 22" />
-              <rect fill="#ff9b9a" x="23" y="14" width="14" height="13" rx="5" />
-            </g>
-          </svg>
-        )}
         {loading ? <span role="status">Checking your rewards…</span> : earned ? (
           <>
             {flies > 0 && <span>
@@ -64,7 +54,7 @@ export function PreviewStory({ intro, ended, pet, endDate, recap, loading }: {
           </>
         ) : (
           <>
-            <span><RewardFly size={58} /><span><strong>{PLUS_PERKS.flies.plus}</strong>quest flies</span></span>
+            <span><Icon name="quests" size={42} /><span><strong>{PLUS_PERKS.flies.plus}</strong>quest flies</span></span>
             <span><Icon name="closetGifts" size={42} /><span><strong>{PLUS_PERKS.gifts.plus}</strong>prizes per gift</span></span>
           </>
         )}
