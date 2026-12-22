@@ -12,6 +12,7 @@ import { roomConceptFor } from '@/lib/room/conceptServer';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { areFriends, ensureFriendCode } from './code';
+import { recordFriendMail } from './storyServer';
 import {
   GIFT_NOTES, THANK_YOU_NOTES, STICKER_LIFETIME, dailyStickers, type GiftContents, type GiftInbox, type GiftItem,
   activeStickerPin, type GiftShop, type IncomingGift, type Parcel, type StickerPlace,
@@ -276,6 +277,9 @@ export async function openGift(userId: string, id: string, preview: boolean, dis
   );
   if (!grant.modifiedCount && !await UserModel.exists({ _id: userId, pondReceipts: id })) {
     throw new GiftError('Your inventory changed. Try again.');
+  }
+  if (grant.modifiedCount) {
+    await recordFriendMail(owner._id, userId, parcel).catch((error) => console.error('Could not note this gift:', error));
   }
   await UserModel.updateOne({ _id: owner._id }, { $pull: { pondParcels: { id } } });
   if (pin) await UserModel.updateOne({ _id: userId }, { $pull: { pondStickers: { expiresAt: { $lte: Date.now() } } } });

@@ -285,7 +285,6 @@ export default function FriendsPage() {
       <InviteFriendsModal
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
-        initialStep="overview"
       />
       <FriendDetailModal
         entry={detailTarget}
@@ -298,7 +297,6 @@ export default function FriendsPage() {
           setDetailTarget(null);
           setBuddyTarget(entry);
         }}
-        allFriends={friendsData?.friends}
       />
       <BuddyStartFlow
         open={!!buddyTarget}

@@ -16,6 +16,8 @@ import { STICKERS, dailyStickers } from '@/lib/friends/gifts';
 import { PondSticker } from '@/components/ui/friends/PondSticker';
 import { OpenGift } from '@/components/ui/friends/GiftInbox';
 import type { FriendSummary } from '@/lib/friends/indices';
+import { friendStoryKey } from '@/components/ui/friends/FriendStory';
+import type { FriendStory } from '@/lib/friends/story';
 import { KEEPSAKES, partyKeepsake, type Keepsake, type PondData } from '@/lib/friends/social';
 
 const indices = { skin: 0, hat: 6, body: 1, hand_item: 0 };
@@ -28,6 +30,18 @@ const FRIENDS: FriendSummary[] = [
 const GIFTS = ['skin_blue', 'body_sailor_scarf', 'hat_pirate', 'skin_rainbow'].map(id => { const item = CATALOG.find(item => item.id === id)!; return { id, name: item.name, itemId: id, item }; });
 const PREVIEW_CONFIG = { headline: 'Share Frogress, get rewards!', subheading: 'Invite a friend to gift them an outfit and earn rewards for yourself!', shareTitle: 'Join my pond', shareMessage: 'A welcome gift for you', giftOptions: GIFTS, rewards: ['hat_sailor', 'hat_pirate', 'skin_rainbow'].map((id, index) => { const item = CATALOG.find(item => item.id === id)!; return { tier: index + 1, label: (index + 1) + ['st', 'nd', 'rd'][index] + ' friend', item, itemId: id, rewards: [{ type: 'ITEM', itemId: id }] }; }) };
 const previewCache = () => new Map();
+const STORY: FriendStory = {
+  days: 47, since: '2026-11-05', milestone: { from: 30, target: 50, left: 3 }, goals: 18,
+  focus: { minutes: 95, sessions: 3 }, flies: { received: 74, sent: 51 }, gifts: { received: 1, sent: 2 },
+  stickers: { received: 4, sent: 3, recent: [{ sticker: 'hug', mine: false, at: 0 }] }, pieces: 12,
+  habits: [{ bondId: 'read', text: 'Read 10 pages', schedule: 'Every day', together: 12, streak: 6, mineDone: false, theirsDone: true }],
+  moments: [
+    { id: 'goal-10', kind: 'goals', date: '2026-12-13', title: '10 goals done together', detail: 'Read 10 pages' },
+    { id: 'focus-first', kind: 'focus', date: '2026-12-10', title: 'First focus together', detail: '25 min' },
+    { id: 'days-30', kind: 'days', date: '2026-12-05', title: '30 days as friends' },
+    { id: 'friends', kind: 'friends', date: '2026-11-05', title: 'You became friends' },
+  ],
+};
 const TODAY = new Intl.DateTimeFormat('en-CA').format(new Date());
 const KEEPSAKE_ITEMS: Keepsake[] = [...KEEPSAKES.map((item, index) => ({ ...item, progress: index < 2 ? item.required : 0, earnedAt: index < 2 ? new Date().toISOString() : null, partnerName: 'Maya' })), { ...partyKeepsake(TODAY.slice(0, 7)), earnedAt: null, progress: 2 }];
 
@@ -74,6 +88,7 @@ export function FriendsPreview() {
   };
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const fallback = {
+    ...Object.fromEntries(FRIENDS.map(friend => [friendStoryKey(friend.userId), STORY])),
     ['/api/buddy/shareable?timezone=' + encodeURIComponent(timezone)]: {
       habits: [
         { id: 'walk', text: 'Evening walk', schedule: 'Every day' },
@@ -148,7 +163,7 @@ export function FriendsPreview() {
           onOpenRoom={id => { setSelectedRoom(id ?? null); setRoomOpen(true); }} hasFriends={!!friends.length} paused={roomOpen} />
         <KeepsakeShelf keepsakes={data.keepsakes} pinnedId={pinned} onSelect={setKeepsake} />
       </PondSheet>
-      <FriendDetailModal entry={detail} allFriends={friends} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
+      <FriendDetailModal entry={detail} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <BuddyStartFlow open={goalOpen || !!buddy} friends={friends} indices={indices} presetFriend={buddy} source="friends_pond" onClose={() => { setGoalOpen(false); setBuddy(null); }} />
       <BuddyPickerSheet open={buddyPicker} friends={FRIENDS} onClose={() => setBuddyPicker(false)} onSelect={(friend) => { setBuddyPicker(false); setBuddy(friend); }} />
