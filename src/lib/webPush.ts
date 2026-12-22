@@ -71,7 +71,8 @@ function isTaskSyncEventKind(value: string | undefined): value is TaskSyncEventK
     value === 'task-completed' ||
     value === 'task-uncompleted' ||
     value === 'background-equipped' ||
-    value === 'wardrobe-equipped'
+    value === 'wardrobe-equipped' ||
+    value === 'friend-updated'
   );
 }
 

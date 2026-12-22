@@ -9,6 +9,8 @@ const mocked = new Map([
   ['@/lib/models/User', 'export default globalThis.fakeUsers'],
   ['@/lib/models/Task', 'export default globalThis.fakeTasks'],
   ['@/lib/models/NotificationVisit', 'export default globalThis.fakeVisits'],
+  ['@/lib/models/FriendRequest', 'export default { exists: async () => true }'],
+  ['@/lib/models/TaskBond', 'export default { exists: async ({ bondId }) => bondId !== "expired" }'],
   ['@/lib/firebaseAdmin', 'export function getAdminMessaging() { return globalThis.fakeMessaging }'],
   ['@/lib/analytics/server', 'export async function recordAnalyticsEvent(e) { globalThis.events.push(e) }'],
   ['@/lib/auth', 'export async function requireUserId() { return globalThis.fakeUid }'],
@@ -50,7 +52,13 @@ function user() { return { _id: 'me', notificationPrefs: prefs, frogName: 'Cooki
 globalThis.fakeUsers = {
   findById: () => ({ select: () => ({ lean: async () => user() }) }),
   find: () => ({ select: () => ({ lean: () => Object.assign(Promise.resolve([user()]), { exec: async () => [user()] }) }) }),
+  exists: async () => true,
   findOneAndUpdate: (filter, update) => ({ lean: async () => {
+    if (update.$unset?.['notificationPrefs.socialQueue']) {
+      const before = { ...prefs };
+      delete prefs.socialQueue;
+      return before.socialQueue?.length ? { notificationPrefs: before } : null;
+    }
     if (prefs.lease || (filter['notificationPrefs.lastOptionalDay'] &&
         filter['notificationPrefs.lastOptionalDay'].$ne === prefs.lastOptionalDay)) return null;
     prefs.lease = update.$set['notificationPrefs.lease'];
@@ -58,12 +66,19 @@ globalThis.fakeUsers = {
   } }),
   async updateOne(filter, update) {
     writes.push(update);
+    const stickerGap = filter['notificationPrefs.lastStickerAt'];
+    if (stickerGap && prefs.lastStickerAt > stickerGap.$not.$gt) return { modifiedCount: 0 };
     if (update.$set?.['notificationPrefs.alarmLease'] && prefs.alarmLease) return { modifiedCount: 0 };
     if (update.$unset?.['notificationPrefs.alarmLease']) delete prefs.alarmLease;
     if (update.$unset?.['notificationPrefs.lease']) delete prefs.lease;
-    for (const [k, v] of Object.entries(update.$set ?? {})) prefs[k.replace('notificationPrefs.', '')] = v;
+    for (const [k, v] of Object.entries(update.$set ?? {})) {
+      const [key, nested] = k.replace('notificationPrefs.', '').split('.');
+      prefs[key] = nested ? { ...prefs[key], [nested]: v } : v;
+    }
     if (update.$inc) prefs.reminderIgnoredCount++;
-    if (update.$push) prefs.snoozes = [update.$push['notificationPrefs.snoozes']];
+    const waiting = update.$push?.['notificationPrefs.socialQueue'];
+    if (waiting) prefs.socialQueue = [...prefs.socialQueue ?? [], ...waiting.$each];
+    else if (update.$push) prefs.snoozes = [update.$push['notificationPrefs.snoozes']];
     return { modifiedCount: 1 };
   },
 };
@@ -101,6 +116,7 @@ const { candidateDates, dueGroups, occurrences } = await import('@/lib/notificat
 const { taskNote, timerPhaseEndMessage, streakNote, companionNote, trainNote } = await import('@/lib/notifications/frogVoice');
 const { storyEpisodeAt, TRAIN_STORY } = await import('@/lib/adventure/story');
 const { publicPreferences, preferenceChange } = await import('@/lib/notifications/preferences');
+const { sendBuddyPush } = await import('@/lib/buddy/push');
 const { sendOptional } = await import('@/lib/notifications/optional');
 const { POST: open } = await import('@/app/api/notifications/open/route');
 const { GET: scheduled } = await import('@/app/api/cron/send-scheduled-task-reminders/route');
@@ -341,6 +357,72 @@ test('an open task alone is silent, a reachable train or gift gets a note, only 
   globalThis.played = false;
   await sweep();
   assert.equal(messages[0].data.type, 'fly_catch');
+});
+
+test('gifts and invites name the friend, rotate, respect their switch and open the right item', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const gift = { type: 'friend_gift', path: '/', mail: 'gift:g1', from: 'Dana' };
+  await sendBuddyPush('me', gift);
+  await sendBuddyPush('me', gift);
+  assert.equal(messages.length, 2);
+  assert.equal(messages[0].notification.title, 'A gift from Dana');
+  assert.notEqual(messages[0].notification.body, messages[1].notification.body);
+  assert(!JSON.stringify(events).includes('Dana'));
+  const landing = await (await tap(messages[0].data)).json();
+  assert.equal(landing.mail, 'gift:g1');
+  assert.equal(landing.path, '/');
+  prefs.friendGifts = false;
+  await sendBuddyPush('me', gift);
+  assert.equal(messages.length, 2);
+  await sendBuddyPush('me', { type: 'friend_request', path: '/', mail: 'friend:f1', from: 'Buy now' });
+  assert.equal(messages.length, 3);
+  assert(!JSON.stringify(messages[2]).includes('Buy now'));
+  prefs.socialInvites = false;
+  await sendBuddyPush('me', { type: 'buddy_invite', path: '/', mail: 'buddy:b1', from: 'Dana' });
+  assert.equal(messages.length, 3);
+  delete prefs.friendGifts;
+  const sticker = { type: 'friend_sticker', path: '/', mail: 'gift:s1', from: 'Dana' };
+  await sendBuddyPush('me', sticker);
+  await sendBuddyPush('me', sticker);
+  assert.equal(messages.length, 4);
+  t.mock.timers.tick(31 * MINUTE);
+  await sendBuddyPush('me', sticker);
+  assert.equal(messages.length, 5);
+});
+
+test('friend mail waits out quiet hours and focus, then arrives once as a single note', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now: now + 5 * HOUR });
+  const gift = { type: 'friend_gift', path: '/', mail: 'gift:g1', from: 'Dana' };
+  const invite = { type: 'buddy_invite', path: '/', mail: 'buddy:b1', from: 'Noam' };
+  await sendBuddyPush('me', gift);
+  await sendBuddyPush('me', invite);
+  await sendBuddyPush('me', { ...invite, mail: 'buddy:expired' });
+  await sweep();
+  assert.equal(messages.length, 0);
+  assert.equal(prefs.socialQueue.length, 3);
+  t.mock.timers.tick(10.5 * HOUR);
+  await sweep();
+  await sweep();
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].data.type, 'pond_mail');
+  assert.match(messages[0].notification.body, /^2 things/);
+
+  reset();
+  extra.activeFrogodoroTimer = { status: 'running', endsAt: new Date(Date.now() + 25 * MINUTE).toISOString() };
+  await sendBuddyPush('me', gift);
+  assert.equal(messages.length, 0);
+  extra = {};
+  await sweep();
+  assert.equal(messages[0].notification.title, 'A gift from Dana');
+
+  reset();
+  prefs.socialQueue = [{ ...gift, at: new Date(Date.now() - HOUR) }];
+  prefs.lastActiveAt = new Date(Date.now() - 30 * MINUTE);
+  await sweep();
+  assert.equal(messages.length, 0);
+  assert.equal(prefs.socialQueue, undefined);
 });
 
 test('web service worker handles automatic and manual notifications once and rejects external paths', async () => {

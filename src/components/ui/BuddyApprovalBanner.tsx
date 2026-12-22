@@ -6,6 +6,7 @@ import { Repeat, Check, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useBuddyState } from '@/hooks/useBuddyState';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
+import { useScreenBusy } from '@/lib/popupGate';
 
 /**
  * Shows a small banner when a buddy has requested a schedule change on a shared
@@ -15,6 +16,7 @@ export function BuddyApprovalBanner() {
   const { user } = useAuth();
   const byTaskId = useBuddyState(!!user);
   const [busy, setBusy] = useState(false);
+  const screenBusy = useScreenBusy();
 
   const pending = Object.values(byTaskId).find(
     (s) => s.pendingRepeatChange && !s.pendingRepeatChange.requestedByMe,
@@ -38,7 +40,7 @@ export function BuddyApprovalBanner() {
 
   return (
     <AnimatePresence>
-      {pending && (
+      {pending && !screenBusy && (
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}

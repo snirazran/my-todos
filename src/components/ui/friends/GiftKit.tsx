@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import { ArrowLeft, Check, House, Share2, Users } from 'lucide-react';
@@ -56,6 +56,16 @@ export async function giftAction<T>(body: Record<string, unknown>): Promise<T> {
   return data;
 }
 
+export async function pinAction(body: Record<string, unknown>) {
+  const res = await fetch(GIFT_API, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Try again in a moment.');
+  void mutate('/api/user');
+  mutateFriendsCaches();
+}
+
 export function StickerPlaces({ name, home, friends, busy, onToggle }: {
   name: string; home: boolean; friends: boolean; busy: boolean; onToggle: (place: StickerPlace) => void;
 }) {
@@ -79,8 +89,26 @@ function focusHeading(heading: HTMLHeadingElement | null) {
   heading?.focus({ preventScroll: true });
 }
 
-export function GiftPanel({ title, children, onClose, back, busy, footer }: {
-  title: string; children: ReactNode; onClose: () => void; back?: () => void;
+export function dialogKeys(event: KeyboardEvent<HTMLElement>, busy: boolean, onClose: () => void) {
+  if (event.key === 'Escape') {
+    event.stopPropagation();
+    if (!busy) onClose();
+  }
+  if (event.key !== 'Tab') return;
+  const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href]');
+  const first = controls[0], last = controls[controls.length - 1];
+  if (!first || !last) return;
+  if (event.shiftKey && (event.target === first || event.target instanceof HTMLHeadingElement)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && event.target === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+export function GiftPanel({ title, children, onClose, back, busy, footer, open = true }: {
+  open?: boolean; title: string; children: ReactNode; onClose: () => void; back?: () => void;
   busy?: boolean; footer?: ReactNode;
 }) {
   useEffect(() => {
@@ -90,27 +118,11 @@ export function GiftPanel({ title, children, onClose, back, busy, footer }: {
     };
   }, []);
   return (
-    <BaseSheet open zIndex={1800} onOpenChange={open => { if (!open && !busy) onClose(); }}
+    <BaseSheet open={open} zIndex={1800} onOpenChange={next => { if (!next && !busy) onClose(); }}
       className="max-h-[min(94dvh,740px)] sm:max-w-[420px]" showClose={false}>
       {({ bindScroll }) => (
         <div role="dialog" aria-modal="true" aria-label={title}
-          onKeyDown={event => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              if (!busy) onClose();
-            }
-            if (event.key !== 'Tab') return;
-            const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href]');
-            const first = controls[0], last = controls[controls.length - 1];
-            if (!first || !last) return;
-            if (event.shiftKey && (event.target === first || event.target instanceof HTMLHeadingElement)) {
-              event.preventDefault();
-              last.focus();
-            } else if (!event.shiftKey && event.target === last) {
-              event.preventDefault();
-              first.focus();
-            }
-          }}
+          onKeyDown={event => dialogKeys(event, !!busy, onClose)}
           className="flex min-h-0 flex-col pb-[calc(env(safe-area-inset-bottom)+1.2rem)] sm:pb-6">
           <div className="relative mb-2 grid min-h-11 shrink-0 grid-cols-1 place-items-center px-14 sm:mb-0 sm:min-h-16">
             <h2 key={title} tabIndex={-1} ref={focusHeading}

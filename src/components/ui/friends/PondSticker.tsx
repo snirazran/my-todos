@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import motion from './StickerMotion.module.css';
 import { StickerDetails } from './StickerDetails';
+import { frogReact } from '@/lib/frogEmotes';
+import { flySticker, holdSticker, useStickerFlight } from '@/lib/friends/stickerFlight';
+import { playPop } from '@/lib/catchSounds';
+import { hapticImpact } from '@/lib/haptics';
 import { STICKERS, type Sticker, type StickerPin } from '@/lib/friends/gifts';
 
 const StickerPopup = lazy(() => import('./StickerPopup'));
@@ -18,6 +22,21 @@ export function PinnedSticker({ pin, size, position = 'beside', mine, onManage }
     document.addEventListener('visibilitychange', update);
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', update); };
   }, [pin?.expiresAt]);
+  const held = useStickerFlight(state => !!mine && !!pin && state.id === pin.id);
+  const from = useStickerFlight(state => held ? state.from : undefined);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!from || !button.current) return;
+    return flySticker(button.current, from, {
+      tilt: -12,
+      onImpact: () => {
+        playPop(4);
+        hapticImpact();
+        frogReact('love');
+      },
+      onDone: () => holdSticker(),
+    });
+  }, [from]);
   if (!pin || pin.expiresAt <= now) return null;
   const name = STICKERS.find(s => s.id === pin.sticker)?.name;
   // Leave the strip under the neighboring lily pad clear for its name and status.
@@ -28,8 +47,8 @@ export function PinnedSticker({ pin, size, position = 'beside', mine, onManage }
   if (!mine) return <span role="img" aria-label={name} style={style}
     className={`pointer-events-none absolute z-10 -rotate-12 ${anchor}`}>{art}</span>;
   return <>
-    <button type="button" aria-label={'View sticker, ' + name} aria-haspopup="dialog" style={style}
-      className={`pointer-events-auto absolute z-10 -rotate-12 touch-manipulation rounded-full focus-visible:ring-2 focus-visible:ring-white motion-safe:transition-transform motion-safe:active:scale-95 ${anchor}`}
+    <button ref={button} type="button" aria-label={'View sticker, ' + name} aria-haspopup="dialog" style={style}
+      className={`${held && !from ? 'invisible ' : ''}pointer-events-auto absolute z-10 -rotate-12 touch-manipulation rounded-full focus-visible:ring-2 focus-visible:ring-white motion-safe:transition-transform motion-safe:active:scale-95 ${anchor}`}
       onClick={() => setOpenId(pin.id)}>{art}</button>
     {openId === pin.id && <Suspense fallback={null}>
       <StickerPopup pin={pin} onClose={() => setOpenId(undefined)} onManage={onManage} />

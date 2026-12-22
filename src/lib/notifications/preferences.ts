@@ -9,6 +9,7 @@ export const switches = {
   savedDeals: 'Saved items in the shop',
   buddyUpdates: 'Shared task updates',
   socialInvites: 'Friend and buddy requests',
+  friendGifts: 'Gifts and stickers',
   flyCatch: 'Daily Fly Catch',
   taskPreviews: 'Show task titles in reminders',
 };
@@ -22,6 +23,7 @@ export function publicPreferences(prefs: Partial<NotificationPrefs>, now: number
     savedDeals: prefs.savedDeals === true,
     buddyUpdates: prefs.buddyUpdates !== false,
     socialInvites: prefs.socialInvites !== false,
+    friendGifts: prefs.friendGifts !== false,
     flyCatch: prefs.flyCatch === true,
     taskPreviews: prefs.taskPreviews === true,
     quietFrom: prefs.quietFrom ?? 21,
