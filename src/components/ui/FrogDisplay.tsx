@@ -69,8 +69,10 @@ type Props = {
   onBellyPress?: () => void;
   hideDeck?: boolean;
   room?: RoomMetrics | null;
+  roomLit?: boolean;
   speechCue?: { text: string; at: number } | null;
   speechOverride?: React.ReactNode;
+  onFrogTap?: () => void;
   onFrogDressed?: () => void;
   homeReady?: boolean;
 };
@@ -104,8 +106,10 @@ export function FrogDisplay({
   onBellyPress,
   hideDeck = false,
   room = null,
+  roomLit = false,
   speechCue = null,
   speechOverride = null,
+  onFrogTap,
   onFrogDressed,
   homeReady,
 }: Props) {
@@ -286,7 +290,7 @@ export function FrogDisplay({
     <div
       ref={tapAreaRef}
       data-fly-hero-frog
-      data-room-frog={room ? '' : undefined}
+      data-room-frog={room && !roomLit ? '' : undefined}
       className="pointer-events-auto [&_*]:pointer-events-none"
       onPointerMove={trackHover}
       onPointerLeave={() => {
@@ -295,6 +299,10 @@ export function FrogDisplay({
       }}
       onClick={(e) => {
         if (frogRef.current?.hitTest(e.clientX, e.clientY) === false) return;
+        if (onFrogTap) {
+          onFrogTap();
+          return;
+        }
         setClickedAt(Date.now());
       }}
     >

@@ -1,23 +1,20 @@
 import type { LeapView } from '@/lib/leap/types';
 
-export type LeapPlusPitchKind = 'opened' | 'promoted';
-
 const PITCH_EVENT = 'leap-plus-pitch';
-const PITCH_AT_KEY = 'leap-plus-pitch-at';
-const PITCH_GAP_MS = 7 * 24 * 60 * 60 * 1000;
+const PITCH_KEY = 'leap-plus-pitch';
+const PATIENCE = 2;
+const REST_MS = 28 * 24 * 60 * 60 * 1000;
 
-export function requestLeapPlusPitch(kind: LeapPlusPitchKind) {
+type PitchRecord = { week: string; at: number; passes: number };
+
+export function requestLeapPlusPitch() {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<LeapPlusPitchKind>(PITCH_EVENT, { detail: kind }));
+  window.dispatchEvent(new Event(PITCH_EVENT));
 }
 
-export function onLeapPlusPitch(listener: (kind: LeapPlusPitchKind) => void) {
-  const handler = (event: Event) => {
-    const kind = (event as CustomEvent<LeapPlusPitchKind>).detail;
-    if (kind === 'opened' || kind === 'promoted') listener(kind);
-  };
-  window.addEventListener(PITCH_EVENT, handler);
-  return () => window.removeEventListener(PITCH_EVENT, handler);
+export function onLeapPlusPitch(listener: () => void) {
+  window.addEventListener(PITCH_EVENT, listener);
+  return () => window.removeEventListener(PITCH_EVENT, listener);
 }
 
 export function leapPlusPitchFits(view: LeapView | null | undefined): view is LeapView {
@@ -30,18 +27,34 @@ export function leapPlusPitchFits(view: LeapView | null | undefined): view is Le
   );
 }
 
-export function leapPlusPitchAllowed() {
+function readPitch(): PitchRecord | null {
+  return JSON.parse(window.localStorage.getItem(PITCH_KEY) ?? 'null');
+}
+
+export function leapPlusPitchAllowed(week: string) {
   try {
-    const at = Number(window.localStorage.getItem(PITCH_AT_KEY) || 0);
-    return !at || Date.now() - at >= PITCH_GAP_MS;
+    const last = readPitch();
+    if (!last) return true;
+    if (last.week === week) return false;
+    return last.passes < PATIENCE || Date.now() - last.at >= REST_MS;
   } catch {
     return false;
   }
 }
 
-export function markLeapPlusPitch() {
+export function markLeapPlusPitch(week: string) {
   try {
-    window.localStorage.setItem(PITCH_AT_KEY, String(Date.now()));
+    const last = readPitch();
+    window.localStorage.setItem(PITCH_KEY, JSON.stringify({ week, at: Date.now(), passes: (last?.passes ?? 0) + 1 }));
+  } catch {
+    return;
+  }
+}
+
+export function welcomeLeapPlusPitch() {
+  try {
+    const last = readPitch();
+    if (last) window.localStorage.setItem(PITCH_KEY, JSON.stringify({ ...last, passes: 0 }));
   } catch {
     return;
   }

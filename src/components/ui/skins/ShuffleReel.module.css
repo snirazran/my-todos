@@ -1,0 +1,25 @@
+.strip {
+  animation: reel 0.42s linear infinite;
+}
+
+.strip > span {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  width: 100%;
+}
+
+@keyframes reel {
+  from {
+    transform: translate3d(0, -50%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    animation: none;
+  }
+}

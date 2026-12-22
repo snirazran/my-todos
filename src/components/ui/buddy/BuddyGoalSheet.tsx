@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { ChevronLeft, Loader2, Gift } from 'lucide-react';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { GiftOutfitPreview } from '@/components/ui/friends/GiftOutfitPreview';
 import { RarityBadge } from '@/components/ui/skins/RarityBadge';
 import type { Rarity } from '@/lib/skins/catalog';
@@ -396,9 +397,7 @@ export function BuddyGoalSheet({
             )}
 
             <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[#447d3f]/25 bg-[#447d3f]/[0.07] px-3.5 py-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 dark:bg-card">
-                <img src="/fly.svg" width={30} height={30} alt="" />
-              </span>
+              <FlyPad size={42} paused />
               <p className="text-[13px] font-semibold leading-snug text-foreground">
                 <span className="font-black">You both check it off</span> →{' '}
                 {bonusFlies} bonus flies each

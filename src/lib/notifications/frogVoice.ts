@@ -36,26 +36,22 @@ export function streakNote(name: string, login: number, habits: number[], covere
   ], cursors);
 }
 
-const trainLines: Record<string, [string, string]> = {
-  'train-01': ['A heron took my window seat. I’ve been very clear with my eyes.', 'We passed a whole field of cows like that.'],
-  'train-02': ['A snail checked my ticket. The beetle behind me sighed eleven times.', 'I nearly joined in.'],
-  'train-03': ['A suitcase hummed under my seat. I hummed back.', 'Something inside changed key.'],
+const trainLines: Record<string, string> = {
+  'train-01': 'A heron took my window seat. I’ve been very clear with my eyes.',
+  'train-02': 'A snail checked my ticket. The beetle behind me sighed eleven times.',
+  'train-03': 'A suitcase hummed under my seat. I hummed back.',
 };
 
 export function trainNote(name: string, episode: StoryEpisode, minutes: number): Note {
-  const pair = trainLines[episode.id];
-  if (!pair && minutes > 0) return {
+  const line = trainLines[episode.id];
+  if (!line && minutes > 0) return {
     title: frogTitle(name), template: 'train_boost',
     body: `You got me home ${minutes} minutes early. Want the train news?`,
   };
   return {
     title: frogTitle(name), template: episode.id,
-    body: pair?.[0] ?? `I’m back from the train. ${episode.teaser}`,
+    body: line ?? `I’m back from the train. ${episode.teaser}`,
   };
-}
-
-export function storyContinuation(episode: StoryEpisode) {
-  return trainLines[episode.id]?.[1] ?? episode.story;
 }
 
 const recapLines: Record<RecapArt['name'], string> = {
@@ -128,6 +124,45 @@ export function buddyNote(both: boolean): Note {
     body: both ? 'You both finished your shared task. A small bow seems appropriate.'
       : 'Your buddy finished today’s shared task.',
   };
+}
+
+export type SocialKind = 'friend_gift' | 'friend_sticker' | 'friend_thanks' | 'friend_request' | 'friend_accepted' |
+  'buddy_invite' | 'buddy_accepted' | 'buddy_repeat_request' | 'buddy_repeat_approved';
+
+const socialLines: Record<SocialKind, { title: (from: string) => string; lines: (from: string) => string[] }> = {
+  friend_gift: { title: from => `A gift from ${from}`, lines: () => [
+    'It’s wrapped and everything. I’ve only shaken it twice.',
+    'There’s a ribbon on it. I’m being very brave about not pulling it.',
+    'I put it on the good lily pad. Come see what’s inside.',
+  ] },
+  friend_sticker: { title: from => `A sticker from ${from}`, lines: () => [
+    'I’m holding it by the edges. Come pick a spot for it.',
+    'I looked at it for quite a while. It’s very good.',
+    'I saved it a place right next to me.',
+  ] },
+  friend_thanks: { title: from => `A thank you from ${from}`, lines: () => [
+    'Your gift was a hit. I’m taking a little of the credit.',
+    'There’s a sticker in it for you. I had something in my eye. Pond water.',
+  ] },
+  friend_request: { title: () => 'New friend request', lines: () => ['Someone would like to share daily wins with you.'] },
+  friend_accepted: { title: () => 'Friend request accepted', lines: () => ['You’re friends now. A very good day at the pond.'] },
+  buddy_invite: { title: () => 'Goal Buddy invite', lines: from => [`${from} wants to share a task with you. I already scooted over.`] },
+  buddy_accepted: { title: () => 'You’re Goal Buddies', lines: () => ['Your shared task is ready. I’ll cheer for both of you.'] },
+  buddy_repeat_request: { title: () => 'New schedule proposed', lines: () => ['Your buddy suggested a change. The two of you get to decide.'] },
+  buddy_repeat_approved: { title: () => 'Schedule updated', lines: () => ['Your buddy agreed. You’re on the new schedule together.'] },
+};
+
+export function socialNote(kind: SocialKind, from?: string | null, cursors?: CopyCursors): Note {
+  const name = Array.from(from?.replace(/\s+/g, ' ').trim() || 'a friend').slice(0, 40).join('');
+  const { title, lines } = socialLines[kind];
+  const options = lines(name).map(line => line[0].toUpperCase() + line.slice(1));
+  return options.length > 1 ? rotate(title(name), kind, options, cursors)
+    : { title: title(name), body: options[0], template: kind };
+}
+
+export function pondMailNote(count: number): Note {
+  return { title: 'You’ve got pond mail', template: 'pond_mail',
+    body: `${count} things hopped in from your friends. I kept them all dry.` };
 }
 
 export function wishlistDealMessage(opts: { itemName: string; discountPercent: number; dealPrice: string; fullPrice: string }): Note {

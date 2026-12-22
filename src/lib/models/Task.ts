@@ -50,6 +50,7 @@ export interface TaskDoc {
   savedAt?: Date;
   deletedAt?: Date;
   tags?: string[];
+  autoTagged?: boolean;
   frogodoroSettings?: {
     focusDuration: number;
     breakDuration: number;
@@ -159,6 +160,7 @@ const TaskSchema = new Schema<TaskDoc>(
     savedAt: { type: Date },
     deletedAt: { type: Date },
     tags: { type: [String], default: [] },
+    autoTagged: { type: Boolean, default: undefined },
     frogodoroSettings: {
       type: {
         focusDuration: { type: Number, default: 25 },

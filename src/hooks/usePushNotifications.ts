@@ -31,7 +31,8 @@ function isTaskSyncEventKind(
     value === 'task-completed' ||
     value === 'task-uncompleted' ||
     value === 'background-equipped' ||
-    value === 'wardrobe-equipped'
+    value === 'wardrobe-equipped' ||
+    value === 'friend-updated'
   );
 }
 

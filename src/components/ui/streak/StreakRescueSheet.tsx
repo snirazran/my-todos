@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate, hapticWarning } from '@/lib/haptics';
+import { playStreak } from '@/lib/catchSounds';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
@@ -239,6 +240,7 @@ export function RescueStage({
       setStuck(true);
       frogRef.current?.fireEmote('celebrate');
       hapticCelebrate();
+      playStreak();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [mode]);

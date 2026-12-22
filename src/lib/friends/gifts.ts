@@ -1,4 +1,5 @@
 import type { Rarity, WardrobeSlot } from '@/lib/skins/catalog';
+import type { FrogIndices } from './indices';
 
 export const STICKERS = [
   { id: 'hug', name: 'Big hug', plus: false },
@@ -132,6 +133,7 @@ export type Parcel = {
 };
 export type IncomingGift = Pick<Parcel, 'id' | 'createdAt' | 'thankYouNote'> & {
   from: string;
+  fromIndices?: FrogIndices;
   sticker?: Sticker;
   note?: GiftNote;
 };

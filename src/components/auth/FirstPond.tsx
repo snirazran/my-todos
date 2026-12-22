@@ -3,7 +3,7 @@ import { PondLotus } from '@/components/ui/PondLotus';
 import { PondWordmark as Wordmark } from '@/components/ui/PondWordmark';
 import styles from './FirstPond.module.css';
 
-function Water() {
+export function PondWater() {
   return (
     <>
       <path className={styles.water} d="M32 121C-3 104 42 85 124 88Q147 75 228 78Q302 65 355 83C441 79 510 106 470 126C518 145 477 165 418 165Q417 184 341 184C307 211 192 210 155 191Q76 193 70 169C-2 163-6 138 32 121Z" />
@@ -17,7 +17,7 @@ function Water() {
   );
 }
 
-function Garden({ bloom, secondBloom }: { bloom: boolean; secondBloom: boolean }) {
+export function PondGarden({ bloom, secondBloom }: { bloom: boolean; secondBloom: boolean }) {
   return (
     <g stroke="#224735" strokeWidth="3.5">
       <g transform="translate(66 100)">
@@ -53,7 +53,7 @@ function Dew({ x, y, small = false }: { x: number; y: number; small?: boolean })
   );
 }
 
-function LilyPad() {
+export function PondLilyPad() {
   return (
     <>
       <g stroke="#203b26" strokeWidth="4.5">
@@ -82,12 +82,12 @@ export function FirstPond({ style, scene, progress = 0 }: FirstPondProps) {
   return (
     <span aria-hidden className={styles.scene} data-scene={scene} style={style}>
       <svg className={styles.illustration} viewBox="0 0 500 224" strokeLinecap="round" strokeLinejoin="round">
-        <Water />
-        <Garden
+        <PondWater />
+        <PondGarden
           bloom={!onboarding || progress >= .25}
           secondBloom={scene === 'login' || scene === 'profile' || (onboarding && progress >= .65)}
         />
-        <LilyPad />
+        <PondLilyPad />
       </svg>
     </span>
   );

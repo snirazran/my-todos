@@ -3,8 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ListChecks, Pen, Plus } from 'lucide-react';
-import Fly from '@/components/ui/fly';
-import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { Icon as AppIcon } from '@/components/ui/Icon';
 import { TASK_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { taskFlyWorthNow } from '@/lib/flyValue';
@@ -69,9 +68,6 @@ type Props = {
   onListDrag?: () => void;
   onTabColor?: (color: string | null) => void;
 };
-
-const FLY_SLOT =
-  'rounded-full bg-[#edf6e6] shadow-[inset_0_0_0_1px_rgba(68,125,63,0.13),0_3px_0_0_#d3e7c4] dark:bg-[#b9d3a8] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22),0_3px_0_0_#58774b]';
 
 const TAB_BASE =
   'inline-flex h-11 shrink-0 select-none items-center gap-1.5 rounded-full px-[18px] text-[14.5px] font-extrabold transition-[background-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.96]';
@@ -205,9 +201,9 @@ function IdeaRow({
               }
               animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
               transition={{ type: 'spring', duration: 0.5, bounce: 0.32 }}
-              className={cn('relative grid h-10 w-10 place-items-center', FLY_SLOT)}
+              className="relative"
             >
-              <Fly size={29} y={-3} paused interactive={false} />
+              <FlyPad preview size={42} paused />
               <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-[#447d3f] text-white ring-2 ring-[hsl(var(--card-raised))]">
                 <Check className="h-2.5 w-2.5" strokeWidth={4} />
               </span>
@@ -315,10 +311,7 @@ function SavedRow({
           <Check className="h-4 w-4" strokeWidth={3.5} />
         </span>
       ) : (
-        <span className={cn('relative mr-1 grid h-10 w-10 shrink-0 place-items-center', FLY_SLOT)}>
-          <Fly size={27} y={-3} paused interactive={false} />
-          <FlyValueBadge size="sm" value={taskFlyWorthNow({ checklist: task.checklist })} />
-        </span>
+        <FlyPad preview size={42} paused className="mr-0.5" value={taskFlyWorthNow({ checklist: task.checklist })} />
       )}
     </button>
   );

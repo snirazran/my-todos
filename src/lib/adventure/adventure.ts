@@ -5,6 +5,8 @@ export const ADVENTURE_ENERGY_MAX = 3;
 export const ADVENTURE_TRIP_MS = 4 * 60 * 60 * 1000;
 export const ADVENTURE_TASK_BOOST_MS = 30 * 60 * 1000;
 export const ADVENTURE_REWARD_FLIES = 3;
+export const TICKETS_PER_GIFT = 5;
+export const TICKET_GIFT_ID = 'gift_box_1';
 
 export type AdventureJourney = 'train';
 
@@ -19,22 +21,22 @@ export type AdventureRecord = {
   returnSeen?: boolean;
   fuelTaskIds?: string[];
   talk?: { episode: string; choice: StoryChoiceId; at: string | Date };
+  payOnReturn?: boolean;
+  skipped?: boolean;
+  test?: boolean;
+  payout?: { flies: number; giftId: string | null };
   backPushed?: boolean;
 };
 
 export type AdventureBook = {
   tickets?: Partial<Record<AdventureJourney, number>>;
+  card?: number;
   story?: { next?: number; last?: StoryPick | null };
 };
 
-export type AdventureTalk = {
-  episode: string;
-  carry: StoryPick | null;
-  task: string | null;
-  taskKind: 'boost' | 'fuel' | null;
-  boosts: number;
-  boostMinutes: number;
-};
+export type AdventureTalk = { episode: string };
+
+export type AdventurePayout = { flies: number; balance: number; giftId: string | null };
 
 export type AdventureCharge = { day: string; taskIds: string[] };
 
@@ -58,7 +60,8 @@ export type AdventureStatus = {
   returnSeen: boolean;
   talk: AdventureTalk | null;
   episode?: string;
-  tickets: number;
+  card: number;
+  payout?: AdventurePayout;
 };
 
 export type AdventureResponse = AdventureStatus | { enabled: false };
@@ -135,6 +138,23 @@ export function adventureTickets(book: AdventureBook | null | undefined) {
   return typeof count === 'number' && Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
 }
 
+export function adventureCard(book: AdventureBook | null | undefined) {
+  const card = book?.card;
+  return typeof card === 'number' && Number.isFinite(card)
+    ? Math.max(0, Math.floor(card))
+    : adventureTickets(book) % TICKETS_PER_GIFT;
+}
+
+export function addTicketToCard(card: number, canTrade: boolean) {
+  const filled = card + 1;
+  const trades = canTrade && filled >= TICKETS_PER_GIFT;
+  return { card: trades ? filled - TICKETS_PER_GIFT : filled, gift: trades };
+}
+
+export function ticketSlots(card: number) {
+  return Math.min(card, TICKETS_PER_GIFT - 1);
+}
+
 export function isAdventureActive(record: AdventureRecord | null | undefined, now: number) {
   return !!record && now < adventureEndsAt(record);
 }
@@ -169,7 +189,8 @@ export function buildAdventureStatus(args: {
   now: number;
   talk?: AdventureTalk | null;
   episode?: string;
-  tickets?: number;
+  card?: number;
+  payout?: AdventurePayout;
 }): AdventureStatus {
   const { record, charge, flyDaily, today, now } = args;
   const counted = countedTaskIds(charge, flyDaily, today);
@@ -197,12 +218,13 @@ export function buildAdventureStatus(args: {
     startedAt: record ? adventureStartedAt(record) : null,
     endsAt: record ? adventureEndsAt(record) : null,
     boosts: record?.boostTaskIds?.length ?? 0,
-    reward: record?.reward ?? ADVENTURE_REWARD_FLIES,
+    reward: !record || record.payOnReturn ? record?.reward ?? ADVENTURE_REWARD_FLIES : 0,
     startSeen: record ? !!record.startSeen : true,
     returnSeen: record ? !!record.returnSeen : true,
     talk: args.talk ?? null,
     episode: args.episode,
-    tickets: args.tickets ?? 0,
+    card: args.card ?? 0,
+    ...(args.payout ? { payout: args.payout } : {}),
   };
 }
 

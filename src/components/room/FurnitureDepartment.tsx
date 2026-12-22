@@ -31,6 +31,7 @@ import {
   furnitureColourHex,
   furnitureFamilyKey,
   furnitureImageUrl,
+  furnitureShopArtUrl,
   groupFurnitureFamilies,
   isFreeFurniture,
   isFurnitureBuyable,
@@ -99,23 +100,29 @@ export function DepartmentSwitch({
 }
 
 export function FurnitureArt({ item, faded = false }: { item: FurnitureItem; faded?: boolean }) {
-  const src = furnitureImageUrl(item);
+  const original = furnitureImageUrl(item);
   const wide = FURNITURE_WIDE_SPOTS.has(item.spot);
-  if (!src) return null;
+  const shadowed = wide || item.spot === 'doormat' ? null : furnitureShopArtUrl(item);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!original) return null;
+  const baked = shadowed && shadowed !== failed ? shadowed : null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={baked ?? original}
       alt=""
       draggable={false}
       loading="lazy"
+      onError={baked ? () => setFailed(baked) : undefined}
       className={cn(
         'pointer-events-none absolute select-none transition-[filter,opacity] duration-300',
         wide
           ? 'inset-0 h-full w-full object-cover'
           : item.spot === 'doormat'
             ? 'inset-x-[12%] top-1/2 h-auto w-[76%] -translate-y-1/2 object-contain'
-            : 'inset-[11%] h-[78%] w-[78%] object-contain drop-shadow-[0_3px_3px_rgba(15,23,42,0.18)]',
+            : baked
+              ? 'inset-0 h-full w-full object-contain'
+              : 'inset-[11%] h-[78%] w-[78%] object-contain',
         faded && 'opacity-50 grayscale',
       )}
     />

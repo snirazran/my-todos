@@ -14,7 +14,7 @@ import {
 const stages = [
   { id: 'account', icon: 'home' },
   { id: 'plan', icon: 'planner' },
-  { id: 'streak', icon: 'date' },
+  { id: 'pond', icon: 'lilyPad' },
 ] as const;
 
 export type SavePhase = typeof stages[number]['id'];
@@ -34,7 +34,7 @@ export default function SavingStep({
     account: 'Saving your spot in the pond…',
     plan: goalCount === 0 ? 'Preparing your task list…'
       : goalCount === 1 ? 'Saving your first goal…' : `Saving your ${goalCount} goals…`,
-    streak: 'Getting your first stamp…',
+    pond: 'Getting the pond ready…',
   };
   return (
     <div className={cn('relative flex flex-1 flex-col', ONBOARDING_SPLIT_STEP_CLASS)}>
