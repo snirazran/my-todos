@@ -10,7 +10,6 @@ import { roomButton, RoomPuzzleIcon } from '@/components/room/RoomControls';
 import { PuzzleFlight, type PuzzleOrigin } from './PuzzleFlight';
 import { mutateInventoryCaches, patchInventoryFlies, useInventory } from '@/hooks/useInventory';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
-import { playMilestone, playPuzzlePiece } from '@/lib/catchSounds';
 import { syncQuestProgress } from '@/lib/questClaims';
 import { GALA, puzzleOffer, type Drop, type PuzzleAction, type PuzzleView } from '@/lib/quests/puzzle';
 import { whenScreenIsFree } from '@/lib/popupGate';
@@ -382,8 +381,6 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
         return;
       }
       hapticSuccess();
-      if (puzzle.complete && !view.complete) playMilestone();
-      else if (puzzle.pieces.length > view.pieces.length) playPuzzlePiece();
       setAdded(puzzle.pieces.length - view.pieces.length);
       if (action === 'wear' || action === 'dismiss') return close();
       if (action === 'reveal') {
