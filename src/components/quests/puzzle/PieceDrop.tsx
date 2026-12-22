@@ -1,7 +1,7 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { hapticHeavy, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
-import { playBoxPop, playSuccess, playThwip } from '@/lib/catchSounds';
+import { playPuzzlePiece, playSuccess, playThwip } from '@/lib/catchSounds';
 import type { Drop } from '@/lib/quests/puzzle';
 import { PieceBack, PieceFront, PieceShape } from './PuzzlePiece';
 import styles from './Puzzle.module.css';
@@ -98,7 +98,7 @@ export function PieceDrop({ drop, phase, setPhase, scene, dock, findSlot, onLand
       await Promise.all([animate(y, spot.y - middle.y, slam), animate(scale, fit, slam)]);
     }
     hapticHeavy();
-    playBoxPop();
+    playPuzzlePiece();
     onLand();
   }, [findSlot, onLand, reduced, scene, setPhase, x, y, scale]);
 
