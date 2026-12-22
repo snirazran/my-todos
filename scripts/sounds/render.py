@@ -323,7 +323,7 @@ def build(theme):
     for i, name in enumerate(['D5', 'F#5', 'A5', 'D6']):
         quest.add(theme.lead(hz(name), 0.8, 0.75 + 0.08 * i), 0.126 + 0.085 * i, 1, -0.3 + 0.2 * i)
     quest.add(theme.spark(hz('A6') / 1, 0.9, 0.35), 0.47, 1, 0.3)
-    put('quest', quest, 0.6, 0.4, -20, True)
+    put('quest', quest, 0.6, 0.4, -23, True)
 
     def phrase(m, at=0.0, gap=0.15, vel=1.0, up=1.0):
         steps = [('A4', 0), ('D5', 1), ('F#5', 2), ('E5', 3), ('A5', 4), ('D6', 6)]
@@ -339,7 +339,7 @@ def build(theme):
     for i, name in enumerate(['A5', 'D6', 'F#6', 'A6']):
         reward.add(theme.spark(hz(name), 1.2, 0.55), 0.46 + 0.07 * i, 1, 0.4 - 0.25 * i)
     reward.add(theme.sweep(1.5, 0.4), 0.42)
-    put('reward', reward, 0.7, 0.45, -19, True)
+    put('reward', reward, 0.7, 0.45, -22, True)
 
     day = theme.mix().add(theme.call(hz('A4'), hz('D5'), 0.32, 1.0)).add(theme.bass(hz('D4'), 0.6, 0.7), 0.134)
     end = phrase(day, 0.0, 0.145)
@@ -350,7 +350,7 @@ def build(theme):
     for i, name in enumerate(['F#5', 'A5', 'D6', 'F#6', 'A6']):
         day.add(theme.spark(hz(name), 1.5, 0.5), end + 0.06 * i, 1, -0.4 + 0.2 * i)
     day.add(theme.sweep(2.0, 0.5), end - 0.1)
-    put('day', day, 0.9, 0.5, -18, True)
+    put('day', day, 0.9, 0.5, -21, True)
 
     streak = theme.mix()
     for i, name in enumerate(['D4', 'A4', 'D5', 'E5', 'F#5', 'A5']):
@@ -360,7 +360,7 @@ def build(theme):
     streak.add(theme.pad([hz('D5'), hz('A5')], 1.0, 0.6), 0.46).add(theme.call(hz('D5'), hz('F#5'), 0.3, 0.9), 0.66)
     for i, name in enumerate(['A5', 'D6', 'F#6']):
         streak.add(theme.spark(hz(name), 1.3, 0.55), 0.46 + 0.075 * i, 1, 0.3 - 0.3 * i)
-    put('streak', streak, 0.8, 0.45, -19, True)
+    put('streak', streak, 0.8, 0.45, -22, True)
 
     mile = theme.mix().add(theme.call(hz('A4'), hz('D5'), 0.32, 1.0)).add(theme.sweep(1.6, 0.4), 0.2)
     first = phrase(mile, 0.0, 0.14, 0.9)
@@ -377,7 +377,7 @@ def build(theme):
     for i, name in enumerate(['D6', 'F#6', 'A6', 'D7', 'A6', 'D7']):
         mile.add(theme.spark(hz(name), 1.6, 0.45), top + 0.06 + 0.08 * i, 1, 0.5 - 0.2 * i)
     mile.add(theme.sweep(2.4, 0.6), top)
-    put('milestone', mile, 1.1, 0.5, -17.5, True)
+    put('milestone', mile, 1.1, 0.5, -20.5, True)
 
     leap = theme.mix()
     leap.add(splash(0.5, 0.7), 0.0).add(bubble(260, 0.16, 1.2, 0.8), 0.0).add(theme.bass(hz('D4'), 0.9, 0.9), 0.02)
@@ -386,7 +386,7 @@ def build(theme):
     leap.add(theme.call(hz('A4'), hz('D5'), 0.3, 1), 0.34)
     for i, name in enumerate(['F#6', 'A6']):
         leap.add(theme.spark(hz(name), 1.2, 0.55), 0.46 + 0.08 * i)
-    put('leap', leap, 0.7, 0.45, -19, True)
+    put('leap', leap, 0.7, 0.45, -22, True)
 
     shake = theme.mix()
     for i, (at, rate) in enumerate([(0, 1.5), (0.11, 1.72), (0.22, 1.5), (0.33, 1.9)]):
@@ -403,7 +403,7 @@ def build(theme):
         depart.add(b.hit('log', 0.1, 0.3 * (1 - i * 0.09), 1.3 if i % 2 else 1.05), 0.55 + 0.16 * i * (1 - i * 0.022), 1, -0.4 + 0.12 * i)
     for i, name in enumerate(['D5', 'E5', 'F#5', 'A5', 'D6']):
         depart.add(theme.lead(hz(name), 0.7, 0.7), 0.87 + 0.12 * i)
-    put('depart', depart, 0.6, 0.35, -20, True)
+    put('depart', depart, 0.6, 0.35, -23, True)
 
     home = theme.mix().add(toot([hz('D5'), hz('A5')], 0.34, 0.8))
     for i, name in enumerate(['A5', 'F#5', 'E5', 'D5']):
@@ -432,7 +432,7 @@ def build(theme):
         if tier >= 4:
             for i, name in enumerate(['D6', 'A6', 'F#6', 'D7']):
                 m.add(theme.spark(hz(name), 1.4, 0.5), 0.075 * count + 0.35 + 0.09 * i, 1, -0.4 + 0.27 * i)
-        put(f'buy-{tier + 1}', m, 0.35 + 0.1 * tier, 0.35, -22 + 0.8 * tier, tier >= 2)
+        put(f'buy-{tier + 1}', m, 0.35 + 0.1 * tier, 0.35, -23.5 + 0.7 * tier, tier >= 2)
 
     put('piece', theme.mix().add(b.hit('wood', 0.06, 0.5, 0.8)).add(b.hit('log', 0.12, 0.4, 1.7), 0.012).add(theme.lead(hz('A5'), 0.6, 0.8), 0.05).add(theme.spark(hz('E6'), 0.7, 0.3), 0.13), 0.3, 0.3, -22)
 
@@ -444,14 +444,14 @@ def build(theme):
     for i, name in enumerate(['A5', 'D6', 'F#6', 'A6', 'D7']):
         plus.add(theme.spark(hz(name), 1.7, 0.5), end + 0.09 * i, 1, -0.4 + 0.2 * i)
     plus.add(theme.sweep(2.2, 0.55), end - 0.05)
-    put('plus', plus, 1.1, 0.55, -18, True)
+    put('plus', plus, 1.1, 0.55, -21, True)
 
     if theme.name == 'pond':
         sad = voice([(0, hz('A4') / 2), (0.3, hz('A4') / 2), (1, hz('E4') / 2)], [(0, 'o'), (1, 'oo')], 0.24, 0, 1, 0.5)
     else:
         sad = b.note('ocarina', hz('A4'), 0.22, 0.4, ([0, 0.05, 0.22], [0, 0, -4]))
     put('miss', theme.mix().add(bubble(420, 0.12, -0.4, 0.8)).add(sad, 0.05), 0.12, 0.2, -26)
-    put('chime', theme.mix().add(theme.lead(hz('A5'), 0.8, 0.8)).add(theme.lead(hz('D6'), 1.2, 0.8), 0.16).add(theme.call(hz('A4'), hz('D5'), 0.32, 0.6), 0.03), 0.6, 0.45, -19)
+    put('chime', theme.mix().add(theme.lead(hz('A5'), 0.8, 0.8)).add(theme.lead(hz('D6'), 1.2, 0.8), 0.16).add(theme.call(hz('A4'), hz('D5'), 0.32, 0.6), 0.03), 0.6, 0.45, -21)
 
     pairs = [('A4', 'D5', 0.3), ('D5', 'B4', 0.28), ('B4', 'E5', 0.34)]
     for i, (low, high, length) in enumerate(pairs):
