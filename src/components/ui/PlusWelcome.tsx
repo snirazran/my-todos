@@ -8,7 +8,6 @@ import { create } from 'zustand';
 import useSWR, { mutate } from 'swr';
 import { Bell } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthContext';
-import { RewardFly } from '@/components/ui/FlyAmount';
 import type { FrogHandle } from '@/components/ui/frog';
 import { Icon } from '@/components/ui/Icon';
 import { PondWordmark } from '@/components/ui/PondWordmark';
@@ -51,10 +50,10 @@ type Act = 'night' | 'flight' | 'dawn' | 'settled';
 type Exit = 'season' | 'shop' | 'done' | 'later';
 
 const PERKS = [
-  { value: PLUS_PERKS.flies.plus, label: 'quest flies', art: <RewardFly size={52} /> },
+  { value: PLUS_PERKS.flies.plus, label: 'quest flies', art: <Icon name="quests" size={40} /> },
   { value: PLUS_PERKS.gifts.plus, label: 'prizes per gift', art: <Icon name="closetGifts" size={40} /> },
   { value: PLUS_PERKS.special.plus, label: 'Special picks a day', art: <Icon name="store" size={40} /> },
-  { value: PLUS_PERKS.lilyPad.plus, label: 'free Lily Pad a month', art: <Icon name="lilyPad" size={40} /> },
+  { value: PLUS_PERKS.lilyPad.plus, label: 'free Lily Pad a month', art: <Icon name="dayOff" size={40} /> },
 ];
 
 const usePlusWelcomeStore = create<{
@@ -250,14 +249,13 @@ function ThanksDialog({ status, season, onDone }: {
             transition={fade}
             onAnimationComplete={() => { if (open) setEntered(true); }}
             onClick={() => { if (entered && !settled) setAct('settled'); }}
-            data-dawn={dawn || undefined}
             data-settled={settled || undefined}
             className={cn(offer.dialog, styles.screen, !open && 'pointer-events-none')}
             style={{ '--panel-height': `${panelHeight}px` } as React.CSSProperties}
           >
-            <div className={offer.sky} aria-hidden><span /><span /><span /><span /></div>
+            <div className={offer.sky} aria-hidden />
             <div className={styles.hero}>
-              <PondWordmark plus className={styles.brand} />
+              <PondWordmark plus outline="#fff" className={styles.brand} frogClassName={offer.brandFrog} />
               <div className={styles.message}>
                 <Dialog.Title asChild><h2>Thank you!</h2></Dialog.Title>
                 <Dialog.Description asChild>
@@ -269,7 +267,7 @@ function ThanksDialog({ status, season, onDone }: {
                 </Dialog.Description>
               </div>
               <div className={styles.pond}>
-                <ThanksPond look={indices} frog={frog} dawn={dawn} trick={shownTrick} playId={playId} onPlay={playTrick} />
+                <ThanksPond look={indices} frog={frog} trick={shownTrick} playId={playId} onPlay={playTrick} />
               </div>
             </div>
             <ThanksPanel

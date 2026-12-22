@@ -1,34 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { animate, useReducedMotion } from 'framer-motion';
-import { Check, Heart, Infinity as Loop, Pointer, Star } from 'lucide-react';
+import { Check, Heart, Infinity as Loop, Star } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import Fly from '@/components/ui/fly';
-import { RewardFly } from '@/components/ui/FlyAmount';
 import { byId } from '@/lib/skins/catalog';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
-import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { Sparkles, WateringCan, WaterLily } from './PondArt';
-import { PairStrip, useBeats, type Phase } from './PlusMoments';
+import { LilyPadArt } from './PondArt';
+import { PadRow, PrizeName, useBeats, type Phase } from './PlusMoments';
+import { FlyArt } from './PrizeArt';
+import boardStyles from './PlusMoments.module.css';
 import styles from './PlusExamples.module.css';
 
-export function SeasonIcon() {
-  return <Icon name="seasonPass" size={32} />;
-}
-
-export function Talk({ line, hat }: { line: string; hat: boolean }) {
-  return (
-    <div className={styles.chat} data-hat={hat} aria-live="polite">
-      <FrogSpeechBubble rate={0} done={0} total={0} fixedMessage={line} />
-    </div>
-  );
-}
-
-export function BuddyFly() {
+export function BuddyFly({ size = 66 }: { size?: number }) {
   const frozen = useReducedMotion();
-  return <Fly premium interactive={false} size={66} oversample={1.5} alwaysPlay paused={!!frozen} />;
+  return <Fly premium interactive={false} size={size} oversample={1.5} alwaysPlay paused={!!frozen} />;
 }
 
 function Wings() {
@@ -42,92 +30,115 @@ function Wings() {
 // Each path starts and ends at the fly's perch in the 440 × 255 pond.
 export const tricks = [
   {
-    title: 'A heart for you!', glyph: '♥', emote: 'loveHeartbeat', seconds: 1.75,
+    title: 'A heart for you!', emote: 'loveHeartbeat', seconds: 1.75,
     icon: <Heart size={19} fill="#fc8293" color="#973f5c" aria-hidden />,
-    ink: '#fff9ca', shadow: '#d47725', spark: '#ff6d84',
+    ink: '#fff9ca', shadow: '#d47725',
     path: 'M374 60 C374 -27 279 -54 220 13 C161 -54 66 -27 66 60 C66 156 136 176 220 211 C304 176 374 156 374 60Z',
   },
   {
-    title: 'Loop the loop!', glyph: '✦', emote: 'dizzy', seconds: 1.95,
+    title: 'Loop the loop!', emote: 'dizzy', seconds: 1.95,
     icon: <Loop size={22} color="#087d88" strokeWidth={2.6} aria-hidden />,
-    ink: '#d4fffb', shadow: '#19888b', spark: '#31b9bd',
+    ink: '#d4fffb', shadow: '#19888b',
     path: 'M374 60 C412 -8 337 -73 220 27 C103 127 28 62 66 -6 C90 -49 153 -30 220 27 C287 84 350 103 374 60Z',
   },
   {
-    title: 'Butterfly wings!', glyph: '✿', emote: 'hop', seconds: 2.15,
+    title: 'Butterfly wings!', emote: 'hop', seconds: 2.15,
     icon: <Wings />,
-    ink: '#ffe3ed', shadow: '#b64b76', spark: '#f07ba6',
+    ink: '#ffe3ed', shadow: '#b64b76',
     path: 'M374 60 C406 -40 298 -55 220 37 C142 -55 34 -40 66 60 Q76 88 100 100 C10 148 99 248 191 189 L220 173 L249 189 C341 248 430 148 340 100 Q364 88 374 60Z',
   },
   {
-    title: 'Make a wish!', glyph: '★', emote: 'celebrate', seconds: 2.1,
+    title: 'Make a wish!', emote: 'celebrate', seconds: 2.1,
     icon: <Star size={20} color="#975309" fill="#ffcf46" aria-hidden />,
-    ink: '#fff7a9', shadow: '#b76412', spark: '#ffb42a',
+    ink: '#fff7a9', shadow: '#b76412',
     path: 'M374 60 Q390 44 366 41 L278 35 L232 -21 Q220 -37 208 -21 L162 35 L74 41 Q50 44 66 60 L114 118 L96 194 Q91 217 113 208 L220 173 L327 208 Q349 217 344 194 L326 118Z',
   },
 ] as const;
 
-export function GoldenBuddy({ trick, playId, onPlay, onArrive, hat, welcome, quiet }: {
-  welcome?: boolean;
-  quiet?: boolean;
+const perch = { x: 374, y: 60 };
+
+function circle(progress: number, arriving: boolean) {
+  const lead = arriving ? .3 : 0;
+  if (progress < lead) {
+    const left = 1 - progress / lead;
+    return { x: perch.x + 130 * left * left, y: perch.y - 150 * left, depth: 0 };
+  }
+  const angle = 2 * Math.PI * (progress - lead) / (1 - lead);
+  return { x: 220 + 154 * Math.cos(angle), y: perch.y + (angle < Math.PI ? 56 : 32) * Math.sin(angle), depth: Math.sin(angle) };
+}
+
+export function GoldenBuddy({ trick, playId, onPlay, onArrive, trail: drawn, entrance }: {
+  trail?: boolean;
+  entrance?: boolean;
   onArrive?: () => void;
-  trick?: typeof tricks[number]; playId: number; onPlay: () => void; hat: boolean;
+  trick?: typeof tricks[number]; playId: number; onPlay: () => void;
 }) {
   const frozen = useReducedMotion();
   const trail = useRef<SVGPathElement>(null);
   const fly = useRef<HTMLButtonElement>(null);
+  const wings = useRef<HTMLSpanElement>(null);
   const arrive = useRef(onArrive);
+  const away = useRef(!!entrance && !trick);
   useEffect(() => { arrive.current = onArrive; });
-  const [sparks, setSparks] = useState<{ x: number; y: number }[]>([]);
   useEffect(() => {
     const path = trail.current;
     const target = fly.current;
-    if (!path || !target || !trick || frozen) return;
-    const length = path.getTotalLength();
-    target.dataset.flying = 'true';
-    const flight = animate(0, length, {
-      duration: trick.seconds,
-      ease: [.22, .06, .54, 1],
-      onUpdate(distance) {
-        const { x, y } = path.getPointAtLength(distance);
-        path.style.strokeDashoffset = String(1 - distance / length);
-        target.style.transform = `translate(${(x - 374) / 4.4}cqw, ${(y - 60) / 4.4}cqw)`;
+    const art = wings.current;
+    if (!target || !art || !trick || frozen || (drawn && !path)) return;
+    const arriving = away.current;
+    const length = path?.getTotalLength() ?? 0;
+    const at = (progress: number) => {
+      if (!path) return circle(progress, arriving);
+      const { x, y } = path.getPointAtLength(progress * length);
+      return { x, y, depth: 0 };
+    };
+    let last = at(0);
+    let facing = 1;
+    let tilt = 0;
+    const flight = animate(0, 1, {
+      duration: drawn ? trick.seconds : arriving ? 2.7 : 2.1,
+      ease: drawn ? [.22, .06, .54, 1] : arriving ? [.2, .3, .35, 1] : [.45, .05, .35, 1],
+      onUpdate(progress) {
+        const point = at(progress);
+        const dx = point.x - last.x;
+        const dy = point.y - last.y;
+        last = point;
+        const settling = progress > .93;
+        facing += ((!settling && dx > .4 ? -1 : 1) - facing) * .4;
+        tilt += ((settling ? 0 : Math.max(-16, Math.min(16, -dy * 3))) - tilt) * .18;
+        if (path) path.style.strokeDashoffset = String(1 - progress);
+        target.style.opacity = '1';
+        target.style.zIndex = point.depth < -.12 ? '0' : '4';
+        target.style.transform = `translate(${(point.x - perch.x) / 4.4}cqw, ${(point.y - perch.y) / 4.4}cqw)`;
+        art.style.transform = `scale(${1 + point.depth * .2}) scaleX(${facing}) rotate(${tilt}deg)`;
       },
       onComplete() {
-        delete target.dataset.flying;
-        setSparks(Array.from({ length: 16 }, (_, i) => {
-          const { x, y } = path.getPointAtLength(length * i / 16);
-          return { x, y };
-        }));
+        away.current = false;
+        art.style.transform = '';
         arrive.current?.();
       },
     });
     return () => {
-      setSparks([]);
       flight.stop();
-      delete target.dataset.flying;
       target.style.transform = '';
+      target.style.zIndex = '';
+      art.style.transform = '';
     };
-  }, [trick, playId, frozen]);
+  }, [trick, playId, frozen, drawn]);
   return (
     <>
-      {!welcome && !quiet && !trick && <Talk line="Want to see a trick?" hat={hat} />}
-      {trick && (
+      {drawn && trick && (
         <svg key={playId} className={styles.flight} viewBox="0 -48 440 303" aria-hidden
           style={{ color: trick.shadow, animationDelay: `${trick.seconds}s` }}>
           <path ref={trail} pathLength="1" strokeDasharray="1" strokeDashoffset={frozen ? 0 : 1}
             d={trick.path} fill="none" stroke={trick.ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
-      {trick && sparks.map(({ x, y }, i) => (
-        <i key={`${playId}-${i}`} aria-hidden className={styles.spark} style={{
-          left: `${x / 4.4}%`, top: `${y / 2.55}%`, color: i % 2 ? trick.ink : trick.spark,
-          '--away-x': `${(x - 220) / 26}cqw`, '--away-y': `${(y - 80) / 22 - 2}cqw`,
-          animationDelay: `${i * 26}ms`,
-        } as CSSProperties}>{trick.glyph}</i>
-      ))}
-      <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} aria-label={welcome ? "Say hello to your golden buddy" : "Ask the golden fly for a trick"}>
-        <span className={styles.flyArt}><BuddyFly /></span>
+      <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} data-away={(entrance && !trick && !frozen) || undefined}
+        aria-label={drawn ? "Say hello to your golden buddy" : "Ask the golden fly for a trick"}>
+        <span ref={wings} className={styles.flyArt}>
+          <span className={styles.sway}><span className={styles.bob}><BuddyFly size={80} /></span></span>
+        </span>
       </button>
     </>
   );
@@ -141,99 +152,112 @@ export const giftPairs = [
   { hat: 2, hatName: 'Wizard Hat', hand_item: 27, handName: 'Galaxy', title: 'A little stardust!' },
 ];
 
-export const giftTiming = { move: 360, hat: 640, pause: 520, bonus: 720 };
+export const giftTiming = { hat: 980, pause: 560, bonus: 980 };
 
-export type GiftPhase = 'idle' | 'move' | 'opening' | 'hat' | 'first' | 'bonus';
+export type GiftPhase = 'idle' | 'opening' | 'hat' | 'first' | 'bonus';
 
-export function GiftExample({ choice, phase, complete, onOpen, onLid }: {
-  choice: number; phase: GiftPhase; complete: boolean; onOpen: () => void; onLid: () => void;
+export function GiftExample({ choice, phase, complete, onLid }: {
+  choice: number; phase: GiftPhase; complete: boolean; onLid: () => void;
 }) {
   const frozen = !!useReducedMotion();
   const pair = giftPairs[choice];
-  const hat = { slot: 'hat', riveIndex: pair.hat };
-  const hand = { slot: 'hand_item', riveIndex: pair.hand_item };
   return (
     <>
-      {!complete && (
-        <button type="button" className={styles.present} onClick={onOpen}
-          style={{ animationDuration: phase === 'move' ? `${giftTiming.move}ms` : undefined }}
-          aria-label={phase === 'first' ? 'Open the bonus prize' : 'Unwrap the Legendary Gift'}
-          aria-disabled={phase !== 'idle' && phase !== 'first'} data-phase={phase}>
-          <span className={styles.box}>
-            <GiftRive color={byId.gift_box_legendary.riveIndex} paused={frozen} className="size-full"
-              ambient="jump" onOpenStart={onLid} triggerOpen={phase !== 'idle' && phase !== 'move'} />
-          </span>
-          <Sparkles />
-        </button>
-      )}
+      {!(frozen && complete) && <span className={styles.gift} data-kick={phase === 'hat' || phase === 'bonus' ? phase : undefined} aria-hidden>
+        <LilyPadArt />
+        <span className={styles.box}>
+          <GiftRive key={choice} color={byId.gift_box_legendary.riveIndex} paused={frozen} className="size-full"
+            onOpenStart={onLid} triggerOpen={phase !== 'idle'} />
+        </span>
+      </span>}
       {(phase === 'hat' || phase === 'bonus') && (
         <span key={phase} aria-hidden className={styles.flyingPrize} data-prize={phase}
           data-art={phase === 'hat' ? pair.hat : pair.hand_item}
           style={{ animationDuration: `${giftTiming[phase]}ms` }}>
-          <ItemArt item={phase === 'hat' ? hat : hand} />
+          <ItemArt item={phase === 'hat' ? { slot: 'hat', riveIndex: pair.hat } : { slot: 'hand_item', riveIndex: pair.hand_item }} />
         </span>
       )}
-      <PairStrip filled={complete ? 2 : phase === 'first' || phase === 'bonus' ? 1 : 0}
-        free={complete || phase === 'first' || phase === 'bonus' ? { name: pair.hatName, art: <ItemArt item={hat} /> }
-          : { name: '1 prize', art: <Icon name="closetGifts" size="86%" /> }}
-        plus={complete ? { name: pair.handName, art: <ItemArt item={hand} /> }
-          : { name: '1 more prize', art: <Icon name="closetGifts" size="86%" /> }} />
     </>
   );
 }
 
-export function QuestExample({ phase, water, onBloom, onLand, onDone }: {
-  phase: Phase; water: () => void; onBloom: () => void; onLand: (fly: number) => void; onDone: () => void;
-}) {
-  const beat = useBeats(phase, [580, 1500, 2160, 2420], (i) => {
-    if (i === 0) onBloom();
-    else if (i < 3) onLand(i - 1);
-  }, onDone);
-  const started = phase !== 'idle';
-  const fly = <span className={styles.pairFly}><RewardFly size={66} /></span>;
+export function GiftNames({ choice, count }: { choice: number; count: number }) {
+  const { hatName, handName } = giftPairs[choice];
   return (
-    <>
-      <div className={styles.fountain} data-bloom={started}>
-        <button type="button" className={styles.pour} aria-label="Pour water" disabled={started} onClick={water}><WateringCan /></button>
-        {started && <div className={styles.rain} aria-hidden><i/><i/><i/><i/><i/></div>}
-        <button type="button" className={styles.flowerTarget} onClick={water} aria-label={started ? 'Replay the lily quest' : 'Water the lily'}>
-          <WaterLily open={started} className={styles.lotus} />
-          {!started && <Pointer className={styles.point} fill="#fff" aria-hidden />}
-        </button>
-      </div>
-      <div className={styles.payout}>
-        <PairStrip filled={Math.max(0, beat - 1)}
-          free={{ name: '1 fly', art: fly }} plus={{ name: '1 more fly', art: fly }} />
-      </div>
-      {phase === 'run' && (
-        <div aria-hidden className={styles.flyPath}>
-          {beat < 2 && <span><RewardFly size={92} /></span>}
-          {beat < 3 && <span><RewardFly size={92} /></span>}
-        </div>
-      )}
-    </>
+    <div className={styles.names} aria-live="polite">
+      {count > 0 && <PrizeName lane="free" tag>{hatName}</PrizeName>}
+      {count > 1 && <PrizeName lane="plus" tag>{handName}</PrizeName>}
+    </div>
   );
 }
 
-export function StreakExample({ phase, rescue, onBeat, onDone }: {
-  phase: Phase; rescue: () => void; onBeat: (beat: number) => void; onDone: () => void;
-}) {
-  const beat = useBeats(phase, [640, ...[0, 1, 2, 3, 4, 5, 6].map(i => 860 + i * 105), 1760], onBeat, onDone);
+const questBeats = [560, 760, 1720, 2300, 3260, 3440];
+
+export function useQuest(phase: Phase, onBeat: (beat: number) => void, onDone: () => void) {
+  const beat = useBeats(phase, questBeats, onBeat, onDone);
+  const reward = useRef<HTMLSpanElement>(null);
+  const pads = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const from = reward.current?.getBoundingClientRect();
+    if (!from || phase !== 'run') return;
+    pads.current?.querySelectorAll<HTMLElement>('[data-landing]').forEach(target => {
+      const to = target.getBoundingClientRect();
+      target.style.setProperty('--from-x', `${from.x + from.width / 2 - to.x - to.width / 2}px`);
+      target.style.setProperty('--from-y', `${from.y + from.height / 2 - to.y - to.height / 2}px`);
+    });
+  }, [phase]);
+  return { beat, reward, pads, phase };
+}
+type Quest = ReturnType<typeof useQuest>;
+
+export function QuestCard({ quest: { beat, reward, phase } }: { quest: Quest }) {
   return (
-    <ol className={styles.week} aria-label="Sample streak" data-saved={beat > 0} data-lit={beat > 7}>
-      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, i) => (
-        <li key={day} data-broken={i > 4 && beat < 1} data-lit={beat > i + 1}>
-          <span>{day}</span>
-          {i !== 4 ? <span className={styles.step}><Check aria-label="Done" strokeWidth={3} size={20} /></span>
-            : (
-              <span className={styles.gap}>
-                {beat < 1 && <button type="button" aria-label="Cover Friday with a Lily Pad" className={styles.missing}
-                  disabled={phase !== 'idle'} onClick={rescue}>+</button>}
-                {phase !== 'idle' && <span className={styles.saved} data-fall={phase === 'run'} role="img" aria-label="Protected"><WaterLily /></span>}
+    <div className={`${boardStyles.board} ${styles.quest}`} data-board="quest">
+      <span className={styles.questText}>
+        <small>Daily quest</small>
+        <b>Complete 1 goal</b>
+        <span className={styles.track}><i data-full={phase !== 'idle'} /></span>
+      </span>
+      <span ref={reward} className={styles.reward} data-double={beat > 2 || undefined} aria-hidden>
+        {beat < 2 ? <FlyArt live fill={1.5} /> : beat < 3 ? <Check size={27} strokeWidth={3.6} /> : <Icon name="x2" size={48} />}
+      </span>
+    </div>
+  );
+}
+
+export function QuestPads({ quest: { beat, pads, phase } }: { quest: Quest }) {
+  const [fresh] = useState(phase !== 'done');
+  const fly = (launch: number) => (
+    <span className={styles.landing} data-landing data-flying={beat >= launch}>{beat >= launch && <FlyArt live fill={1.4} />}</span>
+  );
+  return (
+    <div ref={pads}>
+      <PadRow still={!fresh} prizes={[
+        { lane: 'free', tag: true, name: '1 fly', shown: beat > 2, pad: beat > 1, art: fly(2) },
+        { lane: 'plus', tag: true, name: '1 fly', shown: beat > 4, pad: beat > 3, art: fly(4) },
+      ]} />
+    </div>
+  );
+}
+
+export function StreakCard({ phase, onBeat, onDone }: {
+  phase: Phase; onBeat: (beat: number) => void; onDone: () => void;
+}) {
+  const beat = useBeats(phase, [560, 1000], onBeat, onDone);
+  return (
+    <div className={boardStyles.board} data-board="streak">
+      <ol className={styles.week} aria-label="Sample streak">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, i) => (
+          <li key={day}>
+            <span>{day}</span>
+            {i !== 4 ? <span className={styles.step} data-lost={i > 4 && beat < 1}><Check aria-label="Done" strokeWidth={3.4} size={19} /></span> : (
+              <span className={styles.missing} data-saved={beat > 0} role="img" aria-label={beat > 0 ? 'Covered by a Lily Pad' : 'Missed'}>
+                {phase !== 'idle' && <span className={styles.saved} data-fall={phase === 'run'}><Icon name="dayOff" size="100%" /></span>}
               </span>
             )}
-        </li>
-      ))}
-    </ol>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

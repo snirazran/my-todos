@@ -1,24 +1,9 @@
 .screen {
-  --sunrise: 1;
-  --midday: 0;
-  --sunset: 1;
-  --night: 1;
-  --sky-text: #e9edff;
-  --time-fade: opacity 800ms cubic-bezier(.3, 0, .3, 1);
-  --dusk-fade: opacity 900ms 450ms cubic-bezier(.3, 0, .3, 1);
-  --ink-fade: color 320ms 300ms ease-out;
   --settle: 760ms cubic-bezier(.22, 1, .36, 1);
   z-index: 10011;
   display: flex;
   flex-direction: column;
 }
-.screen[data-dawn] {
-  --night: 0;
-  --sunset: 0;
-  --sky-text: #456153;
-}
-:global(.dark) .screen[data-dawn] { --sky-text: #30353e; }
-.screen > :first-child span:nth-child(3) { transition: var(--dusk-fade); }
 .hero {
   position: relative;
   flex: 1;
@@ -29,10 +14,9 @@
   padding-top: env(safe-area-inset-top, 0px);
   text-align: center;
   color: #fff;
-  transition: var(--ink-fade);
 }
-.screen[data-dawn] .hero { color: #1b3a2c; }
 .brand {
+  color: #16372a;
   flex: none;
   width: clamp(138px, 40vw, 166px);
   height: auto;
@@ -52,16 +36,15 @@
   font-size: clamp(38px, 11.4vw, 50px);
   font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -.045em;
+  letter-spacing: -.03em;
 }
 .message p {
   max-width: 340px;
   margin: 10px auto 0;
-  color: var(--sky-text);
+  color: #fff;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.42;
-  transition: var(--ink-fade);
 }
 .pond {
   flex: 0 1 min(58vw, 290px);

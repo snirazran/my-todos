@@ -21,9 +21,11 @@ import Community from '../../../public/icons/Community.svg';
 import Compass from '../../../public/icons/Compass.svg';
 import DarkMode from '../../../public/icons/DarkMode.svg';
 import DateIcon from '../../../public/icons/Date.svg';
+import DayOff from '../../../public/icons/DayOff.svg';
 import Discount from '../../../public/icons/Discount.svg';
 import Filter from '../../../public/icons/Filter.svg';
 import FrogPlus from '../../../public/frogPlus.svg';
+import GoldenFly from '../../../public/icons/GoldenFly.svg';
 import GoogleCalendar from '../../../public/icons/GoogleCalendar.svg';
 import Home from '../../../public/icons/Home.svg';
 import InviteFriends from '../../../public/icons/InviteFriends.svg';
@@ -60,9 +62,11 @@ const ICONS = {
   compass: Compass,
   darkMode: DarkMode,
   date: DateIcon,
+  dayOff: DayOff,
   discount: Discount,
   filter: Filter,
   frogPlus: FrogPlus,
+  goldenFly: GoldenFly,
   googleCalendar: GoogleCalendar,
   home: Home,
   inviteFriends: InviteFriends,

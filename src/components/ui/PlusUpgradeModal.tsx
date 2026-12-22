@@ -10,7 +10,6 @@ import { Capacitor } from '@capacitor/core';
 import { PondWordmark } from './PondWordmark';
 import { Icon } from '@/components/ui/Icon';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
-import Fly from './fly';
 import { PlusComparison } from './plus/PlusComparison';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
@@ -36,8 +35,7 @@ import {
   type TrialPeriod,
 } from '@/lib/plusPaywall';
 import type { PlusFocus } from '@/lib/plus/rewards';
-import { EMPTY_DEMO, PlanPond, PlusPlayground } from './plus/PlusPlayground';
-import { SeasonIcon } from './plus/PlusExamples';
+import { EMPTY_DEMO, PlanPond, PlusPlayground, waters } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
@@ -588,8 +586,8 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const ended = placement === 'plus_preview_ended' ||
     (fromPreview && (preview?.phase === 'offer' || preview?.phase === 'ended'));
   const { data: previewData, isLoading: loadingPreview } = useSWR<PlusPreviewPayload>(
-    user && open && !intro && (fromPreview || showSeason)
-      ? previewCacheKey(user.uid, showSeason ? 'settings' : ended ? 'ended' : 'active')
+    user && open && !intro && props.focus?.kind !== 'season'
+      ? previewCacheKey(user.uid, !fromPreview ? 'settings' : ended ? 'ended' : 'active')
       : null,
     fetchPlusPreview,
     { revalidateOnFocus: false },
@@ -612,8 +610,8 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const unavailable = pricingFailed && !pricingLoading;
   const benefits = !unavailable && (
     <ul className={styles.promise} aria-label="Included with either plan">
-      <li><span aria-hidden><Fly premium interactive={false} paused size={44} y={-4} /></span>Golden fly buddy</li>
-      <li><SeasonIcon />Season rewards</li>
+      <li><Icon name="goldenFly" size={29} />Golden fly buddy</li>
+      <li><Icon name="seasonPass" size={29} />Season rewards</li>
       <li><Icon name="closetGifts" size={29} />2 prizes per gift</li>
       <li><Icon name="quests" size={29} />2× quest flies</li>
     </ul>
@@ -695,7 +693,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
             </Dialog.Description>
             <SheetEnteredContext.Provider value={entered}>
               <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
-                {exploring && <div className={styles.sky} aria-hidden><span /><span /><span /><span /></div>}
+                {exploring && <div className={styles.sky} aria-hidden>{waters.map(water => <span key={water} data-layer={water} />)}</div>}
                 <header className={styles.toolbar}>
                   {!exploring && (
                     <button type="button" aria-label="Back" disabled={purchasing} className={styles.back}
@@ -703,7 +701,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                       <ChevronLeft aria-hidden />
                     </button>
                   )}
-                  <PondWordmark plus className={styles.brand} />
+                  <PondWordmark plus outline="#fff" className={styles.brand} frogClassName={styles.brandFrog} />
                   <Dialog.Close asChild>
                     <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
                       aria-label="Close Plus" className={styles.close}>
@@ -756,7 +754,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                   ) : (
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
                       offer={offer}
-                      demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={showSeason ? data?.nextPrize : undefined}
+                      demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={fromPreview ? undefined : data?.nextPrize}
                       loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
                       recap={recap} fromPreview={fromPreview} ended={ended} placement={placement}
                       endDate={endDate} loadingRecap={!intro && loadingPreview && !recap} />
@@ -765,12 +763,12 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                 <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined}>
                   {intro ? (
                     <>
-                      <PlusGoldButton onClick={onClose} className={styles.action}>Let’s go</PlusGoldButton>
+                      <PlusGoldButton plusIcon onClick={onClose} className={styles.action}>Let’s go</PlusGoldButton>
                       <p className={styles.terms}>Free{endDate && ` until ${endDate}`}. No card, nothing to cancel.</p>
                     </>
                   ) : view === 'compare' || !onPlans ? (
                     <>
-                      <PlusGoldButton onClick={showPlans} className={styles.action}>
+                      <PlusGoldButton plusIcon onClick={showPlans} className={styles.action}>
                         {onPlans ? 'Back to plans'
                           : yearlyDeal ? `See plans · ${discount}% off yearly`
                           : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
@@ -785,7 +783,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     <>
                       {!unavailable && (
                         <>
-                          <PlusGoldButton className={styles.action} onClick={startPurchase}
+                          <PlusGoldButton plusIcon className={styles.action} onClick={startPurchase}
                             disabled={purchasing || pricingLoading || !selected} loading={pricingLoading || purchasing}>
                             {purchasing || pricingLoading ? (
                               <><Loader2 className="size-5 motion-safe:animate-spin" aria-hidden />

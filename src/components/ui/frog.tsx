@@ -301,6 +301,7 @@ const Frog = memo(
       if (!rive) return;
       const el = wrapperRef.current;
       if (!el) return;
+      let applied = '';
       const resize = () => {
         const canvas = el.querySelector('canvas');
         if (!(canvas instanceof HTMLCanvasElement)) return;
@@ -308,7 +309,9 @@ const Frog = memo(
         const width = Math.round(el.clientWidth * dpr);
         const height = Math.round(el.clientHeight * dpr);
         if (!width || !height) return;
-        if (canvas.width === width && canvas.height === height) return;
+        const size = `${width}x${height}`;
+        if (canvas.width === width && canvas.height === height && applied === size) return;
+        applied = size;
         canvas.width = width;
         canvas.height = height;
         rive.resizeToCanvas();
