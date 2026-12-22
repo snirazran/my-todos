@@ -10,7 +10,7 @@ export const switches = {
   buddyUpdates: 'Shared task updates',
   socialInvites: 'Friend and buddy requests',
   friendGifts: 'Gifts and stickers',
-  flyCatch: 'Daily Fly Catch',
+  flyCatch: 'Thorn Hop',
   taskPreviews: 'Show task titles in reminders',
 };
 

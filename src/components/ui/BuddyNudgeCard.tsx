@@ -1,7 +1,7 @@
 'use client';
 
-import { Icon } from '@/components/ui/Icon';
-import { ActivityRow } from '@/components/home/ActivityRow';
+import { ActivityCard } from '@/components/home/ActivityCard';
+import { BuddyScene } from '@/components/home/ActivityScenes';
 import React, { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -113,16 +113,19 @@ export function BuddyNudgeCard() {
     { revalidateOnFocus: false },
   );
   const friends = data?.friends;
+  const buddy = friends?.reduce<FriendSummary | undefined>(
+    (best, friend) => (friend.tasksToday ?? 0) > (best?.tasksToday ?? -1) ? friend : best, undefined);
 
   if (!user) return null;
 
   return (
     <>
       {show && (
-        <ActivityRow
-          art={<Icon name="buddyUp" className="size-full" />}
+        <ActivityCard
+          look="buddy"
+          scene={<BuddyScene indices={resolvedIndices} friendIndices={buddy?.indices} />}
           title="Share a goal"
-          detail={`Earn ${bonusFlies} ${bonusFlies === 1 ? 'fly' : 'flies'} each`}
+          detail={<>Finish it together and you each get {bonusFlies} {bonusFlies === 1 ? 'fly' : 'flies'}.</>}
           action="Buddy up"
           onOpen={() => setFlowOpen(true)}
           dismissLabel="Dismiss buddy suggestion"

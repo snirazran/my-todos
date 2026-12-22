@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { TASK_CARD_SURFACE } from '@/components/ui/taskSurfaces';
@@ -10,14 +9,12 @@ export function AddTaskComposerRow({
   disabled,
   hint = true,
   firstGoal = false,
-  footer,
   onClick,
 }: {
   label?: string;
   disabled?: boolean;
   hint?: boolean;
   firstGoal?: boolean;
-  footer?: ReactNode;
   onClick: () => void;
 }) {
   const desktop = useMediaQuery('(min-width: 768px)');
@@ -38,7 +35,6 @@ export function AddTaskComposerRow({
           <span className="flex-1 text-[16px] leading-tight tracking-tight md:text-[17px]">{label}</span>
           <ChevronRight aria-hidden className="mr-1.5 size-5 text-primary" strokeWidth={2.6} />
         </button>
-        {footer}
       </div>
     );
   }

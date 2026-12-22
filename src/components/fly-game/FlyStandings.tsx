@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, ChevronDown, Crown, Globe2, RefreshCw, Trophy, Users } from 'lucide-react';
+import { Bell, BellRing, Crown, Globe2, Users } from 'lucide-react';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
-import type { FlyBoard } from '@/lib/flyChallenge';
+import type { FlyBoard, FlyPlayer } from '@/lib/flyChallenge';
+import { beatenShare, fieldSize, placeOf, raceCall, rankText } from '@/lib/flyRace';
+import { Face } from './Race';
 import { GameError, postGame, useFlyData } from './flyClient';
-import styles from './FlyCatchGame.module.css';
+import { cn } from '@/lib/utils';
 
 export function ResetClock({ board }: { board: FlyBoard }) {
   const [seconds, setSeconds] = useState(0);
@@ -19,7 +21,7 @@ export function ResetClock({ board }: { board: FlyBoard }) {
   }, [board]);
   const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(n => String(n).padStart(2, '0')).join(':');
-  return <span className="tabular-nums">Next swarm in {time}</span>;
+  return <span className="tabular-nums">New thorns in {time}</span>;
 }
 
 export function FlyReminder({ board, onChange }: { board: FlyBoard; onChange: (value: boolean) => void }) {
@@ -53,81 +55,117 @@ export function FlyReminder({ board, onChange }: { board: FlyBoard; onChange: (v
     }
   }
   return (
-    <div className={styles.reminder}>
-      <button type="button" role="switch" aria-checked={board.reminder} disabled={busy} onClick={toggle}>
-        {board.reminder ? <BellRing size={19} /> : <Bell size={19} />}
-        <span>{board.reminder ? 'Daily reminder on' : 'Remind me if I haven’t played'}</span>
-        <span className={styles.toggle} />
+    <div className="mt-3">
+      <button type="button" role="switch" aria-checked={board.reminder} disabled={busy} onClick={toggle}
+        className="flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-muted px-4 text-left text-sm font-bold disabled:opacity-60">
+        {board.reminder ? <BellRing size={18} className="text-primary" /> : <Bell size={18} className="text-muted-foreground" />}
+        <span className="flex-1">Remind me if I haven’t played</span>
+        <span className={cn('h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors', board.reminder ? 'bg-primary' : 'bg-foreground/20')}>
+          <span className={cn('block size-5 rounded-full bg-white shadow-sm transition-transform', board.reminder && 'translate-x-4')} />
+        </span>
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-[13px] font-semibold text-destructive">{error}</p>}
     </div>
   );
 }
 
 type Data = ReturnType<typeof useFlyData<FlyBoard>>;
 
-export function FlyStandings({ today, uid, startWithFriends, login }: {
+function gapText(score: number, mine: number | undefined) {
+  if (mine === undefined) return null;
+  const gap = score - mine;
+  return gap ? Math.abs(gap) + (gap > 0 ? ' ahead of you' : ' behind you') : 'Tied with you';
+}
+
+function PlayerRow({ player, mine }: { player: FlyPlayer; mine: number | undefined }) {
+  const { score, rank, me } = player;
+  const gap = me || score === null ? null : gapText(score, mine);
+  return (
+    <li className={cn('flex min-h-[60px] items-center gap-3 rounded-2xl px-3', me && 'bg-primary/10 ring-2 ring-inset ring-primary/40', score === null && 'opacity-60')}>
+      <span className="grid w-9 shrink-0 place-items-center text-[13px] font-black tabular-nums text-muted-foreground">
+        {rank === 1 ? <Crown size={22} fill="#ffce47" color="#d99a1c" aria-label="First place" /> : rank?.toLocaleString('en-US')}
+      </span>
+      <Face indices={player.indices} size={42} />
+      <span className="min-w-0 flex-1">
+        <bdi className="block truncate text-[15px] font-bold">{me ? 'You' : player.name}</bdi>
+        {score === null ? <span className="block text-[13px] font-semibold text-muted-foreground">Hasn’t played yet</span>
+          : gap && <span className={cn('block text-[13px] font-semibold', score > mine! ? 'text-[#b4531a] dark:text-[#f2a56f]' : 'text-primary')}>{gap}</span>}
+      </span>
+      {score !== null && <strong className="font-display text-2xl font-normal tabular-nums">{score}</strong>}
+    </li>
+  );
+}
+
+export function FlyStandings({ today, uid, best, indices, login }: {
   today: Data;
   uid?: string;
-  startWithFriends: boolean;
+  best: number;
+  indices?: FlyPlayer['indices'];
   login: string;
 }) {
   const [past, setPast] = useState(false);
-  const [friends, setFriends] = useState(startWithFriends);
+  const [choice, setChoice] = useState<'friends' | 'everyone' | null>(null);
   const yesterday = useFlyData<FlyBoard>('yesterday', uid, past);
   const { data, error, isValidating, mutate } = past ? yesterday : today;
-  const board = friends ? data?.friends : data?.everyone;
+  const friends = choice ? choice === 'friends' : !!data?.friends && data.friends.some(friend => !friend.me);
+  const mine = past ? data?.result?.score : best > 0 || data?.attempted ? best : undefined;
+  const share = data && mine !== undefined ? beatenShare(data.ladder, mine) : null;
+  const call = past ? null : raceCall(data, best);
+  const info = 'px-3 py-8 text-center text-sm font-semibold text-muted-foreground';
+  const pill = (on: boolean) => cn(
+    'flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-black transition-colors',
+    on ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground',
+  );
+  const self = (player: FlyPlayer) => player.me ? { ...player, indices: player.indices ?? indices } : player;
+  const lonely = data?.friends && !data.friends.some(friend => !friend.me);
   return (
-    <section className={styles.board} aria-label="Daily leaderboard">
-      <h2 className="font-display"><Trophy size={29} fill="#ffce47" color="#ffec98" aria-hidden />Leaderboard</h2>
-      <div className={styles.boardTitle}>
-        <div className={styles.boardDay}>
-          <select value={past ? 'past' : 'today'} onChange={e => setPast(e.target.value === 'past')} aria-label="Leaderboard day">
-            <option value="today">Today</option>
-            <option value="past">Yesterday</option>
-          </select>
-          <ChevronDown size={15} aria-hidden />
-        </div>
-        <button type="button" aria-label="Refresh standings" onClick={() => void mutate()} disabled={isValidating}>
-          <RefreshCw size={16} className={isValidating ? 'motion-safe:animate-spin' : ''} />
+    <section aria-label="Daily scores">
+      <div className="flex items-baseline gap-3 pr-10">
+        <h2 className="text-xl font-black tracking-tight">{past ? 'Yesterday' : 'Today'}</h2>
+        <button type="button" className="min-h-9 text-sm font-bold text-primary" onClick={() => setPast(!past)}>
+          {past ? 'Back to today' : 'See yesterday'}
         </button>
       </div>
-      <div className={styles.filters} role="group" aria-label="Leaderboard audience">
-        <button type="button" aria-pressed={!friends} onClick={() => setFriends(false)}><Globe2 size={17} /> Everyone</button>
-        <button type="button" aria-pressed={friends} onClick={() => setFriends(true)}><Users size={17} /> Friends</button>
-      </div>
-      {error && <p role="status" className={styles.info}>Scores couldn’t refresh. <button type="button" onClick={() => void mutate()}>Retry</button></p>}
-      {!data ? (!error && <p className={styles.info}>Checking scores…</p>) :
-        !board ? <p className={styles.info}><Link href={login}>Sign in</Link> to see your friends.</p> : (
-        <>
-          {board.total > 0 && (
-            <>
-              <div className={styles.legend}>
-                <span>{board.total} {board.total === 1 ? 'player' : 'players'}</span>
-                <span>Combo</span><span>Points</span>
-              </div>
-              <ol>
-                {board.leaders.map((entry, i) => (
-                  <li key={i} data-me={entry.me} data-rank={entry.rank}>
-                    <span className={styles.place}>
-                      {entry.rank === 1 ? <Crown fill="#ffce47" color="#ffe791" aria-label="Rank 1" size={21} /> : '#' + entry.rank}
-                    </span>
-                    <span className="flex min-w-0 items-center gap-1.5"><bdi className="truncate">{entry.name}</bdi>{entry.me && <small>You</small>}</span>
-                    <span className={styles.combo}>{entry.maxCombo}×</span>
-                    <strong>{entry.score}</strong>
-                  </li>
-                ))}
-              </ol>
-              <p className={styles.foot}>Best combo breaks a tie. Equal combos share a rank.</p>
-            </>
-          )}
-          {(!board.total || (friends && board.total === 1 && board.rank)) && (
-            <p className={styles.info}>{friends
-              ? past ? 'No friends played yesterday.' : 'Your friends haven’t posted a score yet.'
-              : past ? 'No scores yesterday.' : 'The first spot is up for grabs.'}</p>
-          )}
-        </>
+      {data && mine !== undefined && data.ladder.length > 0 && (
+        <div className="mt-2 flex items-center gap-3 rounded-[22px] bg-primary/10 p-3">
+          <Face indices={indices} size={54} />
+          <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-muted-foreground">
+            <b className="font-display block text-[26px] font-normal leading-none text-foreground">
+              {rankText(placeOf(data.ladder, mine))} <span className="text-[15px]">of {(fieldSize(data.ladder) + 1).toLocaleString('en-US')}</span>
+            </b>
+            <span className="mt-1 block">{call ? [call.title, call.detail].filter(Boolean).join(' · ') : share !== null && 'You were ahead of ' + share + '% of players.'}</span>
+          </p>
+          <strong className="font-display pr-1 text-4xl font-normal tabular-nums text-primary">{mine}</strong>
+        </div>
       )}
+      <div className="mt-3 flex gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="Whose scores">
+        <button type="button" className={pill(friends)} aria-pressed={friends} onClick={() => setChoice('friends')}><Users size={16} /> Friends</button>
+        <button type="button" className={pill(!friends)} aria-pressed={!friends} onClick={() => setChoice('everyone')}><Globe2 size={16} /> Everyone</button>
+      </div>
+      {error && <p role="status" className={info}>Scores couldn’t refresh. <button type="button" className="font-black text-primary" disabled={isValidating} onClick={() => void mutate()}>Retry</button></p>}
+      {!data ? (!error && <p className={info}>Checking scores…</p>)
+        : friends && !data.friends ? <p className={info}><Link className="font-black text-primary" href={login}>Sign in</Link> to race your friends.</p>
+        : friends ? (
+          <>
+            <ol className="mt-3 space-y-1">
+              {data.friends!.map((player, i) => <PlayerRow key={i} player={self(player)} mine={mine} />)}
+            </ol>
+            {lonely && (
+              <p className={info}>Racing friends is the best part. <Link className="font-black text-primary" href="/friends">Add a friend</Link></p>
+            )}
+          </>
+        ) : (
+          <>
+            <ol className="mt-3 space-y-1">
+              {data.leaders.map((player, i) => <PlayerRow key={i} player={self(player)} mine={mine} />)}
+              {data.near.length > 0 && data.near[0].rank !== data.leaders.at(-1)!.rank! + 1 && (
+                <li className="py-1 text-center text-lg font-black leading-none tracking-[.3em] text-muted-foreground" aria-hidden>···</li>
+              )}
+              {data.near.map((player, i) => <PlayerRow key={'near' + i} player={self(player)} mine={mine} />)}
+            </ol>
+            {!data.total && <p className={info}>{past ? 'No scores yesterday.' : 'First place is open.'}</p>}
+          </>
+        )}
     </section>
   );
 }
