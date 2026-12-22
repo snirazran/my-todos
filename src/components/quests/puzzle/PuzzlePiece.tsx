@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { PIECE_PATHS, PIECE_VIEWBOX } from '@/lib/quests/puzzleShape';
 import styles from './Puzzle.module.css';
 
@@ -5,6 +6,8 @@ const BACKS = [
   { face: '#9a70fa', edge: '#5f35c4', mark: '#dccbff' },
   { face: '#7f54ec', edge: '#4c2aa8', mark: '#cbb6ff' },
 ];
+
+const SEAM = '#4a2aa6';
 
 export function pieceImage(tile: number) {
   return `/gala/piece-${tile}.webp`;
@@ -29,17 +32,29 @@ export function PieceShape({ tile, className, dy = 0 }: { tile: number; classNam
   );
 }
 
-export function PieceBack({ tile, flat = false }: { tile: number; flat?: boolean }) {
+export function PieceBack({ tile, raised = false }: { tile: number; raised?: boolean }) {
+  const id = useId();
   const { face, edge, mark } = BACKS[(Math.floor(tile / 3) + tile % 3) % 2];
   const path = PIECE_PATHS[tile];
   return (
     <svg aria-hidden viewBox={PIECE_VIEWBOX}>
-      {!flat && <path d={path} transform="translate(0 6)" fill={edge} />}
-      <path d={path} fill={edge} />
-      <path d={path} fill={face} transform="translate(50 50) scale(.985) translate(-50 -50)" />
-      <path d={path} fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="2.6"
-        transform="translate(50 50.6) scale(.945) translate(-50 -50)" />
+      <clipPath id={id}><path d={path} /></clipPath>
+      {raised && <path d={path} transform="translate(0 6)" fill={edge} />}
+      <g clipPath={`url(#${id})`} strokeLinejoin="round">
+        <path d={path} fill={face} stroke="#b496ff" strokeWidth="6.4" />
+        <path d={path} fill="none" stroke={SEAM} strokeWidth="1.8" />
+      </g>
       <FrogMark fill={mark} eyes={face} />
+    </svg>
+  );
+}
+
+export function PieceBase() {
+  return (
+    <svg aria-hidden viewBox="0 0 300 300" className={styles.base}>
+      {PIECE_PATHS.map((path, tile) => (
+        <path key={tile} d={path} transform={`translate(${tile % 3 * 100} ${Math.floor(tile / 3) * 100 + 6})`} />
+      ))}
     </svg>
   );
 }
@@ -57,7 +72,7 @@ export function PieceFront({ tile, raised = false }: { tile: number; raised?: bo
 export function PuzzlePiece({ tile, back = false, raised = true }: { tile: number; back?: boolean; raised?: boolean }) {
   return (
     <span aria-hidden className={styles.piece}>
-      {back ? <PieceBack tile={tile} /> : <PieceFront tile={tile} raised={raised} />}
+      {back ? <PieceBack tile={tile} raised={raised} /> : <PieceFront tile={tile} raised={raised} />}
     </span>
   );
 }

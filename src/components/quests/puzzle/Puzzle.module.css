@@ -43,6 +43,7 @@
   max-width: none;
 }
 .edge { fill: #38227f; }
+.base { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: #4a2aa6; }
 
 .frog { position: relative; width: min(74%, 34dvh); margin-inline: auto; }
 .frogArt { position: relative; display: block; aspect-ratio: 1400 / 1182; background: center / contain no-repeat; }
@@ -70,14 +71,13 @@
   width: 100%;
   aspect-ratio: 1;
   border-radius: 4.4%;
-  background: #57409f;
+  background: #3b2387;
 }
 .slot { position: relative; -webkit-tap-highlight-color: transparent; }
 .slot[data-state=placed] { z-index: 1; }
 .slot[data-state=target] { z-index: 0; }
 .slotPiece { position: absolute; inset: 0; }
 .slotPiece[data-rain] { z-index: 1; }
-.slot[data-state=locked] .piece { transform: scale(.985); }
 .well { fill: #2b1c66; stroke: #ffd668; stroke-width: 3; }
 .picture {
   position: absolute;
@@ -376,6 +376,7 @@
 
   .introTitle > * { animation: rise .45s cubic-bezier(.22, 1, .36, 1) both; }
   .introTitle > :nth-child(2) { animation-delay: .08s; }
+  .base { animation: settle .3s ease-out .75s both; }
   .flipDrop { animation: deal .5s cubic-bezier(.3, 1.3, .5, 1) calc(var(--i) * 55ms + 120ms) both; }
   .flip:active .flipDrop { scale: .94; }
   .intro:not([data-phase=how]) .flip[data-open=false] .flipper { animation: invite 2.8s ease-in-out calc(var(--wave) * 130ms + 1.4s) infinite; }
@@ -425,6 +426,7 @@
 @keyframes gleam { from { opacity: .9; } }
 @keyframes stamp { from { opacity: 0; transform: translateY(18px) scale(.2) rotate(-16deg); } }
 @keyframes glitter { 0% { opacity: 0; transform: scale(.2); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px) scale(1.15) rotate(50deg); } }
+@keyframes settle { from { opacity: 0; } }
 @keyframes deal { from { opacity: 0; transform: translateY(-60px) rotate(-14deg) scale(.7); } }
 @keyframes invite { 0%, 26%, 100% { rotate: y 0deg; } 10% { rotate: y 16deg; } 18% { rotate: y -8deg; } }
 @keyframes pop { from { opacity: 0; transform: scale(.72); } }

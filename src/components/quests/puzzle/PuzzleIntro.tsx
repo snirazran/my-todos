@@ -6,7 +6,7 @@ import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playCelebrate, playPop, playThwip } from '@/lib/catchSounds';
 import { GALA } from '@/lib/quests/puzzle';
 import { Fireworks } from './GalaSky';
-import { PieceBack, PieceFront, PuzzlePiece } from './PuzzlePiece';
+import { PieceBack, PieceBase, PieceFront, PuzzlePiece } from './PuzzlePiece';
 import styles from './Puzzle.module.css';
 
 const tiles = Array.from({ length: GALA.tiles }, (_, i) => i);
@@ -72,6 +72,7 @@ export function PuzzleIntro({ action, onDone }: { action: string; onDone: () => 
       </div>
       <div className={styles.introBoard}>
         <div className={styles.grid}>
+          <PieceBase />
           {tiles.map(tile => {
             const open = flipped.includes(tile);
             return (

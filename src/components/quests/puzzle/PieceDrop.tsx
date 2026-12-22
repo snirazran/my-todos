@@ -148,7 +148,7 @@ export function PieceDrop({ drop, phase, setPhase, scene, dock, findSlot, onLand
               ))}
               <span className={styles.face}><PieceFront tile={drop.tile} raised /></span>
               {(phase === 'wrapped' || phase === 'spin') &&
-                <span className={styles.face} data-back><PieceBack tile={drop.tile} /></span>}
+                <span className={styles.face} data-back><PieceBack tile={drop.tile} raised /></span>}
             </motion.span>
             {phase === 'spin' && <Ribbon half="front" />}
             {phase === 'shown' && <span aria-hidden className={styles.gleam}><PieceShape tile={drop.tile} /></span>}

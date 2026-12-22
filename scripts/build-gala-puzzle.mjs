@@ -69,9 +69,8 @@ await Promise.all(PIECE_PATHS.map(async (path, tile) => {
     <clipPath id="cut"><path d="${path}"/></clipPath>
     <g clip-path="url(#cut)">
       <image href="data:image/png;base64,${scene.toString('base64')}" x="${-(tile % 3) * 100}" y="${-Math.floor(tile / 3) * 100}" width="300" height="300"/>
-      <path d="${path}" transform="translate(0 1.3)" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.6"/>
-      <path d="${path}" transform="translate(0 -1)" fill="none" stroke="#150c3a" stroke-opacity=".34" stroke-width="2.4"/>
-      <path d="${path}" fill="none" stroke="#1b1244" stroke-width="1.5"/>
+      <path d="${path}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="5" stroke-linejoin="round"/>
+      <path d="${path}" fill="none" stroke="#1b1244" stroke-width="1.8" stroke-linejoin="round"/>
     </g>
   </svg>`;
   await sharp(Buffer.from(svg), { unlimited: true }).webp({ quality: 88, alphaQuality: 100, effort: 6 }).toFile(`${DIR}piece-${tile}.webp`);
