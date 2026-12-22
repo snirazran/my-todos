@@ -53,6 +53,8 @@ import {
   preview,
   repeatText,
   respond,
+  review,
+  unsureTurn,
   sourceIndex,
   wantsUndo,
   weekdays,
@@ -918,7 +920,7 @@ export default function ChatSheet({
   }
   function target(i: number) {
     const turn = history[i];
-    const goal = turn?.goals[0];
+    const goal = turn?.goals[turn.invite?.at ?? 0];
     const id = turn?.invite?.goalId ?? goal?.id;
     const live = chat.tasks.find((task) => task.id === id);
     return id
@@ -1101,12 +1103,13 @@ export default function ChatSheet({
     const duplicateEdit = local.updated && answer?.action === 'add' &&
       (offset || /^(?:actually|move|make|reschedule|change|בעצם)/i.test(text));
     if (!answer || lostReminder || duplicateEdit) {
-      applyTurn(fallback);
+      applyTurn(!answer && unsureTurn(fallback) ? review(fallback) : fallback);
       return;
     }
     applyTurn(adopt(fallback, answer, defaultDateKey, {
       tasks: chat.tasks,
       weekend: deviceWeekend(),
+      friends: circle?.friends,
     }));
   }
   function place(next: Turn[], emoji?: string) {

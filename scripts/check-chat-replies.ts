@@ -524,7 +524,7 @@ const friendCases: [string[], string, ChatFriend[]][] = [
   [['Buy cake', 'Invite Dana', 'Add as a goal'], 'ADD {Invite Dana | 12-16}', pals],
   [['Buy cake', 'Invite Dana', 'yes'], 'SAY send(Dana)', pals],
   [['Buy cake', 'Invite Maya'], 'ADD {Invite Maya | 12-16}', pals],
-  [['Buy cake', 'Invite Dana to dinner friday'], 'ADD {Invite Dana to dinner | 12-18}', pals],
+  [['Buy cake', 'Invite Dana to dinner friday'], 'ADD {Invite Dana to dinner | 12-18} ask(Dana)', pals],
   [['Buy cake', 'invite everyone to the party'], 'ADD {invite everyone to the party | 12-16}', pals],
   [['Buy cake', 'send it to mom'], 'ADD {send it to mom | 12-16}', pals],
   [['Buy cake', 'add milk to it'], 'ADD {Milk to it | 12-16}', pals],
@@ -653,7 +653,7 @@ function checkNaturalChat() {
   assert.equal(local('לקנות חלב ולחם')[0].goals.length, 1);
   assert.equal(local('לפגוש את דנה באזור 18:00 ולשחק טניס ב-19:00 ותזכירי לי רבע שעה לפני')[0].goals[1].reminder, '15m');
   assert.equal(needsModel('Buy milk', [], local('Buy milk')), false);
-  assert.equal(needsModel('Buy milk', [], local('Buy milk'), true), true);
+  assert.equal(needsModel('Buy milk', [], local('Buy milk'), true), false);
   assert.equal(local('I want to run more')[0].proposal, true);
   for (const text of ['I need some motivation', 'Hey, hype me up!', "I don’t feel like doing anything"]) {
     const support = local(text);
@@ -693,7 +693,7 @@ function checkNaturalChat() {
   ];
   for (const [text, title, time, offset] of requests) {
     const next = local(text);
-    assert.equal(needsModel(text, [], next), true);
+    assert.equal(needsModel(text, [], next), /^Can you/.test(text), text);
     assert.equal(!!next[0].proposal, false);
     assert.deepEqual(next[0].goals.map(g => [g.title, g.time, g.reminder]), [[title, time, offset]]);
   }
@@ -782,7 +782,11 @@ function checkNaturalChat() {
   assert.equal(ambiguous[0].goals.length, 0);
   assert.equal(local('Evening', ambiguous)[1].goals[0].time, '20:00');
   const draft = local('I want to read more');
-  const interpreted = adopt(draft, { action: 'add', reply: '', goals: [
+  const invented = adopt(draft, { action: 'add', reply: '', goals: [
+    { title: 'Read', date: '', time: '12:00', days: [], reminder: 'at_time', notes: 'Chapter 3' },
+  ] }, undefined, facts);
+  assert.ok(invented[0].proposal);
+  const interpreted = adopt(local('I want to read more, remind me at noon'), { action: 'add', reply: '', goals: [
     { title: 'Read', date: '', time: '12:00', days: [], reminder: 'at_time', notes: 'Chapter 3' },
   ] }, undefined, facts);
   assert.ok(!interpreted[0].proposal);
