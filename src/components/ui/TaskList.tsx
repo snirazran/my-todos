@@ -1757,7 +1757,6 @@ function DayClearedState({
 
 export default function TaskList({
   tasks,
-  firstGoalFooter,
   toggle,
   showConfetti,
   renderBullet,
@@ -1800,7 +1799,6 @@ export default function TaskList({
   onReorderSections,
 }: {
   tasks: Task[];
-  firstGoalFooter?: React.ReactNode;
   toggle: (id: string, completed?: boolean, onComplete?: () => void) => void;
   showConfetti: boolean;
   renderBullet?: (task: Task, isVisuallyDone: boolean, paused: boolean) => React.ReactNode;
@@ -3193,7 +3191,6 @@ export default function TaskList({
             <AddTaskComposerRow
               label="Add your first goal"
               firstGoal
-              footer={firstGoalFooter}
               onClick={() =>
                 onAddRequested('', null, { preselectToday: true })
               }

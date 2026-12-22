@@ -82,6 +82,7 @@ import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { useFirstTaskEntrance } from './useFirstTaskEntrance';
 import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
+import activityStyles from '@/components/home/ActivityCard.module.css';
 import { PondMeter } from '@/components/ui/PondMeter';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
@@ -1126,11 +1127,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   )}
                   todayContent={
                 <TaskList
-                  firstGoalFooter={emptyToday && (
-                    <div className="border-t border-border/60 empty:hidden">
-                      <TodayFlyCatch paused={cinematic} />
-                    </div>
-                  )}
                   tasks={data}
                   header={
                     <>
@@ -1308,8 +1304,8 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 />
                   }
                 >
-                  <HomeActivities cleared={!peekDate && dayCleared}>
-                    {!peekDate && !emptyToday && <TodayFlyCatch paused={cinematic} />}
+                  <HomeActivities>
+                    {!peekDate && <TodayFlyCatch />}
                     <BuddyNudgeCard />
                   </HomeActivities>
                 </DaySlider>
@@ -1694,18 +1690,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   );
 }
 
-function HomeActivities({ children, cleared }: { children: React.ReactNode; cleared: boolean }) {
+function HomeActivities({ children }: { children: React.ReactNode }) {
   const selecting = useSelectModeActive();
   return (
-    <section
-      aria-label="Rewards and activities"
-      hidden={selecting}
-      data-cleared={cleared}
-      className={cn(
-        'group/activities mx-1.5 divide-y divide-foreground/[0.07] rounded-[20px] empty:hidden md:mx-4',
-        cleared ? 'bg-card shadow-sm' : 'bg-card/80',
-      )}
-    >
+    <section aria-label="Rewards and activities" hidden={selecting} className={activityStyles.activities}>
       {children}
     </section>
   );
