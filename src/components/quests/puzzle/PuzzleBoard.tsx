@@ -15,6 +15,15 @@ export function slotOf(board: HTMLElement | null, tile: number) {
   return board?.querySelector<HTMLElement>(`[data-slot="${tile}"]`) ?? null;
 }
 
+function Paw() {
+  return (
+    <svg aria-hidden className={styles.paw} viewBox="0 0 60 46">
+      <path fill="#90dc72" stroke="#050505" strokeWidth="5" strokeLinejoin="round"
+        d="M5 21C5 8 17 3 30 3S55 8 55 21V31C55 41 42 43 39 34C38 45 22 45 21 34C18 43 5 41 5 31Z" />
+    </svg>
+  );
+}
+
 function nudge(cell: HTMLElement, placed: boolean) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   cell.firstElementChild?.animate(placed ? [
@@ -63,6 +72,8 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
     <div className={styles.boardWrap} data-landed={landed !== undefined} data-fused={fused}>
       <GalaFrog className={styles.peek} />
       <div ref={frame} className={styles.frame}>
+        <Paw />
+        <Paw />
         <div ref={ref} className={styles.grid} role="img" aria-label={`${pieces.length} of ${GALA.tiles} pieces placed`}>
           {tiles.map(tile => {
             const placed = pieces.includes(tile);
