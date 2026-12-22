@@ -24,9 +24,8 @@ import React, {
 } from 'react';
 import { hapticImpact } from '@/lib/haptics';
 import {
-  playPop,
-  playSlurp,
-  playThwip,
+  playCatch,
+  playTongue,
   primeCatchSounds,
 } from '@/lib/catchSounds';
 import {
@@ -142,7 +141,7 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
     const timing = tongueTiming(distance);
 
     primeCatchSounds();
-    playThwip({ duration: timing.extend / 1000, reach: distance / 600 });
+    playTongue({ duration: timing.extend / 1000, reach: distance / 600 });
     busyRef.current = true;
     setGrab({
       key,
@@ -184,7 +183,6 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
     }
 
     let hitDone = false;
-    let slurpDone = false;
     let raf = 0;
 
     const tick = () => {
@@ -210,11 +208,6 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
 
       const pose = tongueFrame(t, timing, { lively: !reduced });
       const { sinceHit, retractU, bulge } = pose;
-
-      if (!slurpDone && t > timing.holdEnd) {
-        slurpDone = true;
-        playSlurp(timing.retract / 1000);
-      }
 
       const shape = tongueShape(p0, aim, target, pose.reach, {
         bulge,
@@ -257,7 +250,7 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
       if (!hitDone && t >= timing.hitAt) {
         hitDone = true;
         hapticImpact();
-        playPop();
+        playCatch();
         setHidden((prev) => new Set(prev).add(grab.key));
         if (tipEl.current) tipEl.current.style.visibility = 'visible';
       }

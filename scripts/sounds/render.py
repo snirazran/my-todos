@@ -176,6 +176,14 @@ def ribbit(low, high, length=0.34, vel=1.0):
     return out * vel
 
 
+def glide(low, high, rise, dur, vel=1.0):
+    t = np.arange(int(dur * SR)) / SR
+    u = np.minimum(1, t / rise)
+    phase = 2 * np.pi * np.cumsum(low * (high / low) ** (1 - (1 - u) ** 2)) / SR
+    env = np.minimum(1, t / 0.012) * np.where(t < rise, 1, np.exp(-(t - rise) / 0.03))
+    return fade((np.sin(phase) + 0.12 * np.sin(2 * phase)) * env, 0.004, dur * 0.3) * vel
+
+
 def room(seconds, bright, seed):
     rng = np.random.default_rng(seed)
     t = np.arange(int(seconds * SR)) / SR
@@ -297,7 +305,9 @@ def build(pond):
             mix.add(pond.drop(pitch(name), 0.7, vel * (1 - 0.07 * i)), at + gap * i, 1, 0.35 * (-1) ** i)
 
     put('whoosh', pond.mix().add(air(0.29, 260, 1100, 0.42)), 0, 0, -20)
-    put('slurp', pond.mix().add(air(0.36, 280, 1000, 0.7, 0.5, 8)).add(bubble(230, 0.2, 0.7, 0.3), 0.14), 0, 0, -20)
+    put('tongue', pond.mix().add(glide(pitch('D4'), pitch('G4'), 0.1, 0.2, 0.8)).add(air(0.012, 600, 2200, 0.1) * 0.15), 0.06, 0.07, -34)
+    put('flick', pond.mix().add(glide(pitch('D4'), pitch('G4'), 0.045, 0.09, 0.8)), 0.06, 0.07, -34)
+    put('catch', pond.mix().add(pond.drop(pitch('D5'), 0.24, 0.9)).add(pond.drop(pitch('G4'), 0.16, 0.5)).add(pond.thump(0.45)), 0.06, 0.07, -28)
 
     put('tick', pond.mix().add(bubble(640, 0.05, 0.25, 0.7)).add(b.hit('log', 0.05, 0.4, 1.5)), 0.03, 0.05, -34)
     put('add', pond.mix().add(bubble(380, 0.13, 0.9, 0.8)).add(pond.drop(pitch('D5'), 0.22, 0.6), 0.07), 0.08, 0.08, -31)
