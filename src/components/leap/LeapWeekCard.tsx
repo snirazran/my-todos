@@ -86,18 +86,6 @@ export function LeapWeekCard({ view, league, board, onGifts }: {
   const { hops, chest, weekKey } = view.week;
   const entry = view.leagues[league];
 
-  if (league !== view.league) {
-    return (
-      <section aria-label={`Gifts in ${entry.label}`} className="px-3 pb-1 pt-2">
-        <GiftRow onClick={onGifts} label={`See the gifts in ${entry.label}`}
-          gifts={<GiftPair view={view} rewards={entry.weekRewards} plusRewards={entry.plusWeekRewards} />}>
-          <h2 className="text-[18px] font-bold leading-tight tracking-tight">{entry.label} gifts</h2>
-          <p className="mt-0.5 text-[14px] font-semibold text-muted-foreground">{tasksWord(entry.taskGoal)} a week</p>
-        </GiftRow>
-      </section>
-    );
-  }
-
   const state = leapChestState(view);
   const target = leapTarget(view);
   const left = leapLeft(view);
@@ -106,8 +94,14 @@ export function LeapWeekCard({ view, league, board, onGifts }: {
   return (
     <section aria-label="Your week" className="px-3 pb-1 pt-2">
       <Place view={view} board={board} />
-      <div ref={ref} className="mt-4">
-        {ready ? (
+      <div ref={ref} className="mt-4 flex min-h-14 flex-col justify-center">
+        {league !== view.league ? (
+          <GiftRow onClick={onGifts} label={`See the gifts in ${entry.label}`}
+            gifts={<GiftPair view={view} rewards={entry.weekRewards} plusRewards={entry.plusWeekRewards} />}>
+            <span className="block text-[15.5px] font-bold leading-tight">{entry.label} gifts</span>
+            <span className="mt-1 block text-[14px] font-semibold text-muted-foreground">Finish {tasksWord(entry.taskGoal)} a week</span>
+          </GiftRow>
+        ) : ready ? (
           <button type="button" disabled={busy} onClick={() => void claim({ source: ref.current })}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-[17px] font-bold text-primary-foreground shadow-[0_4px_0_#2c511a] active:translate-y-0.5 active:shadow-none disabled:opacity-60">
             <GiftImage view={view} rewards={state === 'plusReady' ? chest.plusRewards : chest.rewards} className="-my-2 size-11 object-contain" />

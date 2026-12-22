@@ -31,7 +31,7 @@ function LeagueLine({ view, league }: { view: LeapView; league: number }) {
           ))}
         </span>
       )}
-      {earned} of {required} weekly {required === 1 ? 'goal' : 'goals'} to {next}
+      {earned} of {required} {required === 1 ? 'goal' : 'goals'} to {next}
     </span>
   );
 }

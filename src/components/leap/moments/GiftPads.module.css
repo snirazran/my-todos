@@ -17,8 +17,8 @@
 .pad { transition: opacity 160ms, scale 340ms cubic-bezier(.3, 1.5, .5, 1); }
 .row[data-plus] { --ripple: #ffdf74; }
 .art { position: absolute; z-index: 2; left: 22%; right: 22%; bottom: 17%; display: block; }
-.falling { translate: 0 -72dvh; opacity: 0; }
-.falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 60ms; }
+.falling { translate: 0 -40dvh; opacity: 0; }
+.falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 90ms; }
 .falling[data-phase="2"] { translate: 0 0; opacity: 1; }
 .art[data-grow] { animation: grow 420ms cubic-bezier(.5, 0, .8, .4) both; }
 .body { display: grid; place-items: center; transform-origin: 50% 100%; }
