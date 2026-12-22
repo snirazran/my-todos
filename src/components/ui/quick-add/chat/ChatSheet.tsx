@@ -72,11 +72,12 @@ import { useChatSheet, reduceMotion } from './useChatSheet';
 import s from './chat.module.css';
 
 import { createPortal } from 'react-dom';
-import useSWR from 'swr';
+import useSWR, { mutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { TOAST_SURFACE_STYLE } from '@/components/providers/NotificationProvider';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
-import type { QuickAddSheetProps } from '../types';
+import { autoTag } from '@/lib/tags/autoTagClient';
+import type { QuickAddSheetProps, SavedTag } from '../types';
 import {
   askFrog,
   ChatRateLimit,
@@ -84,9 +85,9 @@ import {
   createAction,
   editGoal,
   frogThinks,
-  resolveTag,
   sendInvite,
   undoBatch,
+  withTags,
   type ChatContext,
 } from './taskActions';
 import { BuddyTaskInvite } from '@/components/ui/buddy/BuddyTaskInvite';
@@ -94,8 +95,11 @@ import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 
-function SaveNotice({ turn, busy, undo, dismiss }: {
+type Filed = { batchId?: string; tags: SavedTag[]; fresh: boolean };
+
+function SaveNotice({ turn, filed, busy, undo, dismiss }: {
   turn: Turn;
+  filed: Filed | null;
   busy: boolean;
   undo: () => void;
   dismiss: () => void;
@@ -137,14 +141,23 @@ function SaveNotice({ turn, busy, undo, dismiss }: {
       node.removeEventListener('pointerdown', pause);
       node.removeEventListener('pointerleave', start);
     };
-  }, [busy]);
-  const summary = turn.updated ? 'Goal updated'
+  }, [busy, filed]);
+  const [tag] = filed?.tags ?? [];
+  const more = (filed?.tags.length ?? 0) - 1;
+  const summary = filed?.fresh && !more ? 'New tag' : turn.updated ? 'Goal updated'
     : turn.goals.length > 1 ? turn.goals.length + ' goals added' : 'Goal added';
   return (
     <div ref={ref} className={s.saveNotice} style={TOAST_SURFACE_STYLE} dir="ltr">
       <span role="status">
         {!busy && <Check className="size-6 rounded-full bg-[#dcf6ad] p-1 text-[#27542c]" strokeWidth={4} aria-hidden />}
         {busy ? 'Undoing…' : summary}
+        {!busy && tag && (
+          <span className={s.filed} style={{ '--tag-color': tag.color } as CSSProperties}>
+            <i aria-hidden />
+            <bdi>{tag.name}</bdi>
+            {more > 0 && <small>+{more}</small>}
+          </span>
+        )}
       </span>
       <button type="button" disabled={busy} onClick={undo}
         className="h-11 rounded-[14px] bg-primary/10 px-3.5 text-sm font-bold text-primary transition-colors hover:bg-primary/15 active:bg-primary/20 disabled:opacity-50">
@@ -286,6 +299,8 @@ function mirror(items: Turn[], goal: Goal) {
       : item,
   );
 }
+const sameTurn = (a?: Turn | null, b?: Turn | null) =>
+  !!a && !!b && a.at === b.at && a.batchId === b.batchId;
 const withinMinutes = (turn: Turn | undefined, minutes: number) =>
   !!turn && Date.now() - turn.at < minutes * 60 * 1000;
 const FRESH_AFTER = 60 * 60 * 1000;
@@ -324,9 +339,6 @@ export default function ChatSheet({
   initialText = '',
   defaultDateKey,
   defaultSectionId,
-  sections = [],
-  categoryTagMap,
-  focusCategoryIds,
   daysOrder,
   onOpenChange,
 }: Props) {
@@ -352,6 +364,7 @@ export default function ChatSheet({
   const inline = !!chat.board && !thread;
   const [undone, setUndone] = useState(false);
   const [notice, setNotice] = useState<Turn | null>(null);
+  const [filed, setFiled] = useState<Filed | null>(null);
   const firstBoardGoal = useRef<Turn | null>(null);
   const arrival = useRef<Promise<void> | undefined>(undefined);
   const [quiet, setQuiet] = useState(open);
@@ -523,8 +536,8 @@ export default function ChatSheet({
     if (!inline || !speaker) return;
     if (!open) {
       // Leave a successful reply readable while the input gives way to Undo.
-      if (!notice || notice !== recent || job) return;
-      const firstGoal = notice === firstBoardGoal.current;
+      if (!notice || !sameTurn(notice, recent) || job) return;
+      const firstGoal = sameTurn(notice, firstBoardGoal.current);
       speaker(firstGoal ? 'When you’re done, tap the fly. I’ll catch it!' : boardReply(notice));
       const timer = window.setTimeout(() => speaker(null), firstGoal ? 3500 : 1800);
       return () => {
@@ -781,6 +794,28 @@ export default function ChatSheet({
         ? next[next.length - 1].goals.map((g) => g.id!)
         : undefined,
     );
+    if (action.created && !chat.practice) void tagGoals(saved);
+    if (action.undo && !chat.practice) void mutate('/api/tags');
+  }
+
+  async function tagGoals(turn: Turn) {
+    const { assigned, created } = await autoTag(
+      turn.goals.flatMap((goal) => (goal.id && !goal.tagId ? [goal.id] : [])),
+    );
+    if (!assigned.length) return;
+    const tags = new Map(assigned.map(({ taskId, tag }) => [taskId, tag]));
+    setThread((current) => {
+      const data = { history: current.history.map((item) => withTags(item, tags)) };
+      try {
+        localStorage.setItem(key, JSON.stringify({ history: endQuestion(data.history) }));
+      } catch {}
+      return data;
+    });
+    setFiled({
+      batchId: turn.batchId,
+      tags: Array.from(new Map(assigned.map(({ tag }) => [tag.id, tag])).values()),
+      fresh: created.length > 0,
+    });
   }
 
   // Wait until the header frog has mounted on the first message. History
@@ -1112,20 +1147,13 @@ export default function ChatSheet({
   function place(next: Turn[], emoji?: string) {
     const turn = next[next.length - 1];
     if (turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
-    const eligible = (categoryTagMap ?? [])
-      .filter((m) => focusCategoryIds?.includes(m.categoryId))
-      .flatMap((m) => m.tagIds);
-    turn.goals = turn.goals.map((g) => {
-      const goal = resolveTag(g, chat.tags, eligible);
-      const section = sections.find(
-        (s) => goal.tagId && s.tagIds?.includes(goal.tagId),
-      );
-      return {
-        ...goal,
-        sectionId: defaultSectionId ?? section?.id,
-        emoji: emoji || goal.emoji,
-      };
-    });
+    turn.goals = turn.goals.map((goal) => ({
+      ...goal,
+      tagId: undefined,
+      tag: '',
+      sectionId: defaultSectionId ?? undefined,
+      emoji: emoji || goal.emoji,
+    }));
     if (turn.proposal || !turn.goals.length) {
       persist(next);
       hapticTick();
@@ -1237,8 +1265,8 @@ export default function ChatSheet({
   );
   if (!open) return (
     <>
-      {notice && recent === notice && !link?.open && createPortal(
-        <SaveNotice turn={notice} busy={!!job} undo={undo} dismiss={() => setNotice(null)} />,
+      {notice && sameTurn(recent, notice) && !link?.open && createPortal(
+        <SaveNotice turn={notice} filed={filed?.batchId === notice.batchId ? filed : null} busy={!!job} undo={undo} dismiss={() => setNotice(null)} />,
         document.body,
       )}
       {linkSheet}

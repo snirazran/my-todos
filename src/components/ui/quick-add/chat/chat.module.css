@@ -1346,6 +1346,24 @@
   white-space: nowrap;
 }
 .saveNotice span { display: inline-flex; align-items: center; gap: 8px; }
+.saveNotice .filed {
+  gap: 6px;
+  max-width: 148px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tag-color) 15%, transparent);
+  font-size: 13px;
+  animation: filed-in 220ms cubic-bezier(.23,1,.32,1);
+}
+.filed i { width: 8px; height: 8px; flex: none; border-radius: 999px; background: var(--tag-color); }
+.filed bdi { overflow: hidden; text-overflow: ellipsis; }
+.filed small { font-size: 12px; opacity: .7; }
+@keyframes filed-in {
+  from { opacity: 0; transform: scale(.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .saveNotice .filed { animation: none; }
+}
 @media (min-width: 768px) {
   .saveNotice { bottom: 26px; }
 }

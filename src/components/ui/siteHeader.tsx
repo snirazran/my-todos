@@ -60,7 +60,7 @@ import {
   useMotionValue,
   useTransform,
 } from 'framer-motion';
-import { ChevronRight, ShieldCheck } from 'lucide-react';
+import { ChevronRight, ShieldCheck, Tags } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
 import Fly from '@/components/ui/fly';
 import { FlyCounter } from '@/components/ui/FlyCounter';
@@ -1772,6 +1772,10 @@ function PreferencesView({
         <WeekStartRow />
       </MenuSection>
 
+      <MenuSection title="Goals">
+        <SmartTagsRow />
+      </MenuSection>
+
       <MenuSection title="Feedback">
         <HapticsToggleRow />
         <CatchSoundsToggleRow />
@@ -1886,6 +1890,45 @@ function WeekStartRow() {
         ))}
       </div>
     </div>
+  );
+}
+
+function SmartTagsRow() {
+  const { data } = useSWR<{ smartTags?: boolean }>('/api/user', bootstrapFetcher, {
+    revalidateOnFocus: false,
+  });
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const enabled = picked ?? data?.smartTags ?? true;
+
+  const toggle = async () => {
+    const next = !enabled;
+    setPicked(next);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/user', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ smartTags: next }),
+      });
+      if (!res.ok) throw new Error('save failed');
+      await swrMutate('/api/user');
+    } catch {
+      setPicked(!next);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <MenuRow
+      icon={<Tags className="size-7 text-primary" />}
+      label="Smart tags"
+      description="Your frog files new goals by what they mean"
+      checked={enabled}
+      busy={saving || !data}
+      onClick={() => void toggle()}
+    />
   );
 }
 
