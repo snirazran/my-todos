@@ -11,6 +11,17 @@ const silentEntrances = new Set<string>();
 const playedIds = new Set<string>();
 const playedRows = new WeakSet<Element>();
 
+const solidMounts = new Set<string>();
+
+export function skipMountFadeFor(ids: ReadonlyArray<string>) {
+  ids.forEach((id) => solidMounts.add(id));
+  window.setTimeout(() => ids.forEach((id) => solidMounts.delete(id)), FRESH_TTL_MS);
+}
+
+export function skipsMountFade(id: string) {
+  return solidMounts.has(id);
+}
+
 let holdingEntrances = false;
 const heldIds: string[] = [];
 

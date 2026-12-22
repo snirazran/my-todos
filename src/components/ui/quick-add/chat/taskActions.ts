@@ -1,4 +1,5 @@
 import { reminderKey } from '@/lib/chatReminder';
+import { skipMountFadeFor } from '@/lib/taskEntrance';
 import { randomUUID } from '@/lib/uuid';
 import type { QuickAddSubmit, SavedTag } from '../types';
 import type { FrogAnswer, Goal, Turn } from './conversation';
@@ -85,6 +86,7 @@ export function createAction(turn: Turn, accountId: string, onCreated?: (tasks: 
     });
     if (!batchId || !Array.isArray(ids) || ids.length !== tasks.length)
       throw new Error('Check the tasks on your board');
+    skipMountFadeFor(ids);
     if (Array.isArray(created)) onCreated?.(created);
     return {
       ...turn,
