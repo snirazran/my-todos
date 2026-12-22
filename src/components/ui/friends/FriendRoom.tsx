@@ -8,6 +8,7 @@ import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
+import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 import type { roomBannerMetrics } from '@/lib/room/geometry';
 import type { FriendSummary } from '@/lib/friends/indices';
@@ -43,7 +44,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   return (
     <>
       <div className="absolute inset-0 z-0 overflow-hidden">
-        <RoomScene metrics={metrics} look={entry.roomLook ?? DEFAULT_ROOM_LOOK} safeTop
+        <RoomScene metrics={metrics} centerX={room.centerX} look={entry.roomLook ?? DEFAULT_ROOM_LOOK} safeTop
           active={entered && !covered} className="absolute inset-0" />
       </div>
       {landed && !reduceMotion && (
@@ -55,6 +56,10 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
           left: guest.left, top: `calc(env(safe-area-inset-top) + ${guest.top}px)`,
           width: guest.width, height: guest.height,
         }}>
+          {(landed || reduceMotion) && (
+            <span className={cn('absolute left-[10%] h-[9%] w-[80%] bg-[radial-gradient(closest-side,rgba(20,45,45,.42),rgba(20,45,45,.26)_55%,transparent)] transition-opacity duration-200',
+              visited || reduceMotion ? 'opacity-100' : 'opacity-0')} style={{ top: guest.floor - guest.height * 0.05 }} />
+          )}
           {reduceMotion ? (
             <FrogSnapshot width={guest.width} height={guest.height} visualOffsetY={0} indices={myIndices} />
           ) : landed && (
