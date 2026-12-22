@@ -1,18 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Check, X } from 'lucide-react';
-import Frog from '@/components/ui/frog';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
+import { EMOTE_MS, purchaseEmotes } from '@/lib/frogEmotes';
+import { celebratePurchase } from '@/lib/purchaseCelebration';
 import type { DailyDeal } from '@/lib/skins/dailyDeal';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { CLOSET_TONE } from '@/components/ui/skins/DressingRoom';
-import type { ItemDef, WardrobeSlot } from '@/lib/skins/catalog';
+import { rarityRank, type ItemDef, type WardrobeSlot } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 
 export type ShopLook = {
@@ -39,6 +41,8 @@ export function ShopTryOn({ look, onView, deals, inventory, isPremium, isGuest, 
   const [review, setReview] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const frogRef = useRef<FrogHandle>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const lines = items.map(item => {
     const deal = deals.find(d => d.itemId === item.id);
     return { item, owned: inventory[item.id] > 0, locked: !!deal?.plusOnly && !isPremium,
@@ -66,6 +70,11 @@ export function ShopTryOn({ look, onView, deals, inventory, isPremium, isGuest, 
     try {
       await look.buy(toBuy.map(({ item, price }) => ({ itemId: item.id, price })));
       setReview(false);
+      const best = toBuy.map(({ item }) => item).sort((a, b) => rarityRank[b.rarity] - rarityRank[a.rarity])[0];
+      const [first, encore] = purchaseEmotes(best.rarity, true);
+      celebratePurchase({ id: best.id, name: best.name, rarity: best.rarity }, stageRef.current);
+      frogRef.current?.fireEmote(first);
+      window.setTimeout(() => frogRef.current?.fireEmote(encore), EMOTE_MS[first] + 200);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not buy this look.');
     } finally {
@@ -75,12 +84,12 @@ export function ShopTryOn({ look, onView, deals, inventory, isPremium, isGuest, 
   return (
     <section aria-label="Outfit preview"
       className="grid min-h-[160px] grid-cols-[44%_1fr] items-center gap-3 narrow:gap-2 short:min-h-[136px] md:grid-cols-[1fr_1fr] md:gap-6 lg:grid-cols-1 lg:gap-4">
-      <div className="relative flex h-full min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#cbe6c6] lg:h-[244px]">
+      <div ref={stageRef} className="relative flex h-full min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#cbe6c6] lg:h-[244px]">
         {/* Keep the shop window behind the frog while the shelves scroll. */}
         <div aria-hidden className="absolute inset-0 bg-[url('/shop/shop-interior.webp?v=3')] bg-cover bg-[center_80%] dark:brightness-75" />
         <span aria-hidden className="absolute bottom-[9%] h-[10%] w-3/4 max-w-32 rounded-[50%] bg-[#683d19]/40 blur-[2px]" />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center short:scale-[0.8] [@media(max-width:350px)]:scale-[0.78] lg:scale-[1.48]">
-          <Frog indices={indices} visualOffsetY={5} width={180} height={203} oversample={1.5} className="shrink-0" />
+          <Frog ref={frogRef} indices={indices} visualOffsetY={5} width={180} height={203} oversample={1.5} className="shrink-0" />
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-2 short:gap-1 lg:gap-3">

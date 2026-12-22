@@ -1,15 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Heart,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Loader2,
-  Repeat,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Clock, Heart, Loader2, Plus, Repeat } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { SendGift } from '@/components/ui/friends/SendGift';
 import { giftButton } from '@/components/ui/friends/GiftKit';
@@ -17,41 +10,44 @@ import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
-import { BAR_TONE, CLOSET_TONE } from '@/components/ui/skins/DressingRoom';
-import { VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
-import { FittingRack, FittingStage, type FittingRoom } from './FittingRoom';
-import { ItemArt } from './ItemArt';
-import { hapticSelect } from '@/lib/haptics';
-import { PurchaseBurst } from '@/components/ui/skins/PurchaseBurst';
-import { cn } from '@/lib/utils';
-import { useUIStore } from '@/lib/uiStore';
-import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
-import { celebratePurchase } from '@/lib/purchaseCelebration';
-import { useWishlist } from '@/hooks/useWishlist';
-import { useTradeConfig } from '@/hooks/useTradeConfig';
 import { Icon } from '@/components/ui/Icon';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { RoomPreview } from '@/components/room/RoomPreview';
+import { BAR_TONE, CLOSET_TONE } from '@/components/ui/skins/DressingRoom';
+import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
+import { PurchaseBurst } from '@/components/ui/skins/PurchaseBurst';
+import { VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/shop/purchase/PurchaseButtons';
+import { Glints, Studio } from '@/components/ui/shop/purchase/Studio';
+import styles from '@/components/ui/shop/purchase/Studio.module.css';
+import { useWishlistPin } from '@/components/ui/shop/purchase/useWishlistPin';
+import { useRoomLook } from '@/hooks/useRoom';
+import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
+import { playEquip } from '@/lib/catchSounds';
+import { EMOTE_MS, pickEmote, purchaseEmotes } from '@/lib/frogEmotes';
+import { hapticSelect } from '@/lib/haptics';
+import { celebratePurchase } from '@/lib/purchaseCelebration';
+import type { RoomLook } from '@/lib/room/catalog';
+import { placeFurniture, type FurnitureItem, type FurnitureSpot } from '@/lib/room/furniture';
+import { isRoomNight } from '@/lib/room/roomStore';
+import { isTradeOnlyRarity, type ItemDef, type Rarity, type WardrobeSlot } from '@/lib/skins/catalog';
 import type { WishlistKind } from '@/lib/skins/wishlist';
-import { isTradeOnlyRarity, type ItemDef, type Rarity } from '@/lib/skins/catalog';
+import { useUIStore } from '@/lib/uiStore';
+import { cn } from '@/lib/utils';
 
 const RARITY: Record<Rarity, { label: string; chip: string }> = {
   common: { label: 'Common', chip: 'bg-muted text-muted-foreground' },
-  uncommon: {
-    label: 'Uncommon',
-    chip: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  },
+  uncommon: { label: 'Uncommon', chip: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
   rare: { label: 'Rare', chip: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
-  epic: {
-    label: 'Epic',
-    chip: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
-  },
-  legendary: {
-    label: 'Legendary',
-    chip: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  },
+  epic: { label: 'Epic', chip: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
+  legendary: { label: 'Legendary', chip: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
 };
 
-const CARD_SURFACE =
-  'bg-popover ring-1 ring-border/80 shadow-[0_3px_0_0_rgba(0,0,0,0.18)]';
+const BACKDROP_KEY = 'frogress.shopBackdrop';
+const SWIPE_PX = 36;
+
+type FrogIndices = Partial<Record<WardrobeSlot, number>>;
+type Phase = 'confirm' | 'success' | 'using';
 
 export type PurchaseTarget = {
   id: string;
@@ -63,18 +59,65 @@ export type PurchaseTarget = {
   kind?: WishlistKind;
   inShopToday?: boolean;
   giftKind?: 'item' | 'furniture';
+  plus?: boolean;
   plusLocked?: boolean;
   plusSale?: { price: number; percent: number };
+  leavesAt?: string;
+  notInShop?: boolean;
 };
+
+export type PurchaseScene =
+  | { kind: 'wear'; indices: FrogIndices; before?: FrogIndices }
+  | { kind: 'room'; look: RoomLook; spot: FurnitureSpot; frogIndices?: FrogIndices; art: React.ReactNode };
+
+export type LookPiece = {
+  id: string;
+  name: string;
+  rarity: Rarity;
+  price: number;
+  art: React.ReactNode;
+  locked?: boolean;
+  wear?: { slot: WardrobeSlot; riveIndex: number };
+  furniture?: FurnitureItem;
+};
+
+export type LookOffer = {
+  title: string;
+  mode: 'add' | 'browse';
+  pieces: LookPiece[];
+  set?: { owned: number; total: number } | null;
+  onOpen: (piece: LookPiece) => void;
+};
+
+export type PurchaseNeighbor = {
+  id: string;
+  name: string;
+  rarity: Rarity;
+  plus?: boolean;
+  art: React.ReactNode;
+  open: () => void;
+};
+
+function storedBackdrop() {
+  try {
+    const value = window.localStorage.getItem(BACKDROP_KEY);
+    return value === 'room' || value === 'plain' ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 export function PurchaseSheet({
   open,
   onClose,
   target,
   preview,
-  fitting,
+  scene,
+  look,
+  neighbors,
   balance: liveBalance,
   ownedCount,
+  equipped = false,
   isGuest,
   isPremium = false,
   onBuy,
@@ -82,6 +125,7 @@ export function PurchaseSheet({
   onGoToTrade,
   onUpgrade,
   onUnlockPlus,
+  onVisitShop,
   equipLabel = 'Equip now',
   previewWide = false,
   variants,
@@ -93,17 +137,21 @@ export function PurchaseSheet({
   open: boolean;
   onClose: () => void;
   target: PurchaseTarget | null;
-  preview: React.ReactNode;
-  fitting?: FittingRoom;
+  preview?: React.ReactNode;
+  scene?: PurchaseScene;
+  look?: LookOffer;
+  neighbors?: { prev?: PurchaseNeighbor; next?: PurchaseNeighbor };
   balance: number;
   ownedCount: number;
+  equipped?: boolean;
   isGuest: boolean;
   isPremium?: boolean;
-  onBuy: () => Promise<boolean>;
-  onEquip: () => Promise<void>;
+  onBuy: (extras: LookPiece[]) => Promise<boolean>;
+  onEquip: (extras: LookPiece[]) => Promise<void>;
   onGoToTrade?: () => void;
   onUpgrade?: () => void;
   onUnlockPlus?: () => void;
+  onVisitShop?: () => void;
   equipLabel?: string;
   previewWide?: boolean;
   variants?: { item: ItemDef; owned: boolean }[];
@@ -112,757 +160,575 @@ export function PurchaseSheet({
   repeatable?: boolean;
   error?: string | null;
 }) {
-  const [phase, setPhase] = useState<'confirm' | 'success'>('confirm');
+  const [phase, setPhase] = useState<Phase>('confirm');
   const [busy, setBusy] = useState(false);
   const [gifting, setGifting] = useState(false);
-  const giftMode = useGiftMode();
   const [buying, setBuying] = useState<{ balance: number; ownedCount: number } | null>(null);
-  const [balanceRowAtBuy, setBalanceRowAtBuy] = useState(false);
-  const [tradeInfoOpen, setTradeInfoOpen] = useState(false);
-  const [beforeId, setBeforeId] = useState<string | null>(null);
-  const comparing = !!fitting && !fitting.equipped && beforeId === target?.id;
-  const primaryRef = useRef<HTMLButtonElement>(null);
-  const tileRef = useRef<HTMLDivElement>(null);
+  const [extraIds, setExtraIds] = useState<string[]>([]);
+  const [won, setWon] = useState<LookPiece[]>([]);
+  const [before, setBefore] = useState(false);
+  const [backdrop, setBackdrop] = useState<'room' | 'plain' | null>(null);
+  const [itemView, setItemView] = useState(false);
+  const [night, setNight] = useState(false);
+  const giftMode = useGiftMode();
+  const roomLook = useRoomLook();
   const openFlyShop = useUIStore((s) => s.openFlyShop);
-  const {
-    has: onWishlist,
-    add: addToWishlist,
-    remove: removeFromWishlist,
-    slots: wishlistSlots,
-    isFull: wishlistFull,
-    busy: wishlistBusy,
-    error: wishlistError,
-  } = useWishlist(open && !isGuest && wishlist);
-  const modifiers = useTradeConfig(open && !isGuest);
-  const plusSlots = modifiers.wishlistSlotsPlus;
-  const isPinned = !!target && onWishlist(target.id, target.kind ?? 'item');
-  const wishlistLocked = !isPinned && wishlistFull;
-  const wishlistUpsell = wishlistLocked && !isPremium && !!onUpgrade;
-  const toggleWishlist = async () => {
-    if (!target) return;
-    if (wishlistUpsell) {
-      onUpgrade?.();
-      return;
-    }
-    if (wishlistLocked) return;
-    const kind = target.kind ?? 'item';
-    if (isPinned) {
-      await removeFromWishlist(target.id, kind);
-      return;
-    }
-    const ok = await addToWishlist(target.id, kind);
-    if (ok) emitCampaignTrigger('wishlist_pinned');
-  };
-  const wishlistLabel = (base: string) =>
-    wishlistUpsell
-      ? `Wishlist full — get ${plusSlots} slots`
-      : wishlistLocked
-        ? 'Wishlist full'
-        : base;
-  const wishlistHint = wishlistError
-    ? wishlistError
-    : wishlistLocked
-      ? wishlistUpsell
-        ? 'Or free a slot by removing one.'
-        : 'Remove one to save this instead.'
-      : null;
-  const slotsTrailing =
-    !isPinned && !wishlistUpsell && wishlistSlots.max > 0
-      ? `${wishlistSlots.used}/${wishlistSlots.max}`
-      : undefined;
+  const frogRef = useRef<FrogHandle>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cheerTimer = useRef(0);
+  const pin = useWishlistPin({
+    target, open: open && !isGuest, enabled: wishlist, isPremium, onUpgrade,
+  });
 
   useEffect(() => {
-    if (open) {
-      setPhase('confirm');
-      setGifting(false);
-      setBeforeId(null);
-      setBusy(false);
-      setBuying(null);
-      setTradeInfoOpen(false);
-    }
+    if (!open) return;
+    setPhase('confirm');
+    setGifting(false);
+    setBusy(false);
+    setBuying(null);
+    setBefore(false);
+    setExtraIds([]);
+    setWon([]);
+    setItemView(false);
+    return () => window.clearTimeout(cheerTimer.current);
   }, [open, target?.id]);
+  useEffect(() => {
+    if (!open) return;
+    setBackdrop(storedBackdrop());
+    setNight(isRoomNight());
+  }, [open]);
 
-  const rarity = target ? RARITY[target.rarity] : RARITY.common;
+  const extras = phase === 'confirm'
+    ? look?.mode === 'add' ? look.pieces.filter((piece) => extraIds.includes(piece.id)) : []
+    : won;
   const price = target?.price ?? 0;
   const balance = buying ? buying.balance : liveBalance;
   const owned = !giftMode && (buying ? buying.ownedCount : ownedCount) > 0;
-  const giftable = !isGuest && !!target?.giftKind && !target.plusLocked && price > 0;
-  const tradeOnly = !!target && isTradeOnlyRarity(target.rarity) && !target.inShopToday;
-  const canAfford = !isGuest && balance >= price;
+  const total = (owned ? 0 : price) + extras.reduce((sum, piece) => sum + piece.price, 0);
+  const due = extras.length ? total : price;
+  const canAfford = !isGuest && balance >= due;
+  const shortBy = Math.max(0, due - balance);
   const plusLocked = !!target?.plusLocked && !isPremium && !owned && !!onUnlockPlus;
+  const notInShop = !!target?.notInShop && !plusLocked;
+  const giftable = !isGuest && !notInShop && !!target?.giftKind && !target.plusLocked && price > 0;
+  const tradeOnly = !!target && isTradeOnlyRarity(target.rarity) && !target.inShopToday;
   const plusSale = !owned && !isGuest && !isPremium && onUnlockPlus ? target?.plusSale : undefined;
-  const compactOffer = !!fitting || !!plusSale;
-  const showGift = phase === 'confirm' && !giftMode && !comparing && giftable;
-  const pairActions = showGift && canAfford && !owned && !tradeOnly && !plusSale && !plusLocked &&
-    !(fitting?.equipped && fitting.pairsWith);
-  const giftAction = showGift && (
-    <button type="button" className={cn(giftButton, 'w-full')} disabled={busy}
-      aria-label="Buy as a gift" onClick={() => setGifting(true)}>
-      <Icon name="closetGifts" className="size-9 shrink-0 rotate-6" />
-      {pairActions ? 'Gift' : 'Buy as a gift'}
-    </button>
-  );
-  const shortBy = Math.max(0, price - balance);
+  const gilded = !!target?.plus || !!target?.plusLocked;
   const onDeal = !!target?.originalPrice && target.originalPrice > price;
-  const savedPercent = onDeal
-    ? Math.round((1 - price / (target?.originalPrice ?? price)) * 100)
-    : 0;
-  const progress = price > 0 ? Math.min(100, (balance / price) * 100) : 0;
-  const showFoil =
-    !!target && (target.rarity === 'epic' || target.rarity === 'legendary');
-  const showBalance = !fitting && (phase === 'success' ? balanceRowAtBuy : owned);
-  const showGoal =
-    phase === 'confirm' && !owned && !tradeOnly && !canAfford && !isGuest && !plusLocked;
+  const savedPercent = onDeal ? Math.round((1 - price / (target?.originalPrice ?? price)) * 100) : 0;
+  const showGoal = phase === 'confirm' && !notInShop && !owned && !tradeOnly && !canAfford && !isGuest && !plusLocked && !giftMode;
+  const showLook = !!look?.pieces.length && !giftMode && !(notInShop && !owned) && !isGuest && !(owned && !equipped && phase === 'confirm');
+  const lookComplete = phase !== 'confirm' && !!look?.set && look.set.owned === look.set.total;
+  const inRoom = scene?.kind === 'room' ? !itemView : (backdrop ?? (gilded ? 'plain' : 'room')) === 'room';
+  const countdown = useCountdown(open ? target?.leavesAt : undefined);
+  const leaves = target?.leavesAt && phase === 'confirm' && !owned ? countdown.split(':') : [];
 
   useEffect(() => {
-    if (!open || !target || isGuest || canAfford || owned || tradeOnly || plusLocked || plusSale) return;
+    if (!open || !target || isGuest || canAfford || owned || tradeOnly || notInShop || plusLocked || plusSale) return;
     emitCampaignTrigger('insufficient_flies', { gap: shortBy });
-  }, [open, target?.id, isGuest, canAfford, owned, shortBy, tradeOnly, plusLocked, plusSale]);
+  }, [open, target?.id, isGuest, canAfford, owned, shortBy, tradeOnly, notInShop, plusLocked, plusSale]);
+
+  const wornKey = `${target?.id}|${extraIds.join()}`;
+  useEffect(() => {
+    if (open && phase === 'confirm') frogRef.current?.fireEmote(pickEmote('tryOn'), { soft: true });
+  }, [open, phase, wornKey]);
+
+  const dressed = useMemo(() => {
+    if (scene?.kind !== 'wear') return undefined;
+    if (before) return scene.before ?? scene.indices;
+    return {
+      ...scene.indices,
+      ...Object.fromEntries(extras.flatMap(({ wear }) => (wear ? [[wear.slot, wear.riveIndex]] : []))),
+    };
+  }, [scene, before, extras]);
+  const furnished = useMemo(
+    () => scene?.kind === 'room'
+      ? extras.reduce((next, { furniture }) => (furniture ? placeFurniture(next, furniture) : next), scene.look)
+      : roomLook,
+    [scene, extras, roomLook],
+  );
+
+  const cheer = (rarity: Rarity, complete: boolean) => {
+    const [first, encore] = purchaseEmotes(rarity, complete);
+    frogRef.current?.fireEmote(first);
+    window.clearTimeout(cheerTimer.current);
+    cheerTimer.current = window.setTimeout(() => frogRef.current?.fireEmote(encore), EMOTE_MS[first] + 200);
+  };
 
   const handleBuy = async () => {
-    if (busy) return;
+    if (busy || !target) return;
+    const added = extras;
+    const finishes = !!look?.set && look.mode === 'add'
+      && look.set.owned + (owned ? 0 : 1) + added.length >= look.set.total;
     setBusy(true);
+    setBefore(false);
     setBuying({ balance: liveBalance, ownedCount });
-    setBalanceRowAtBuy(showBalance);
-    const ok = await onBuy();
+    const ok = await onBuy(added);
     setBusy(false);
     setBuying(null);
-    if (ok && target) {
-      celebratePurchase(
-        { id: target.id, name: target.name, rarity: target.rarity },
-        tileRef.current,
-      );
-      setPhase('success');
-    }
+    if (!ok) return;
+    setWon(added);
+    setExtraIds([]);
+    setPhase('success');
+    celebratePurchase({ id: target.id, name: target.name, rarity: target.rarity }, stageRef.current);
+    cheer(target.rarity, finishes);
   };
 
   const handleEquip = async () => {
     if (busy) return;
     setBusy(true);
-    await onEquip();
+    await onEquip(phase === 'confirm' ? [] : won);
     setBusy(false);
-    if (fitting) setPhase('confirm');
-    else onClose();
+    if (!scene) {
+      onClose();
+      return;
+    }
+    frogRef.current?.fireEmote(pickEmote('equip'));
+    setPhase('using');
   };
 
-  const getFlies = () =>
-    target && openFlyShop(shortBy, undefined, { name: target.name, price });
+  const getFlies = () => target && openFlyShop(shortBy, undefined, { name: target.name, price: due });
 
-  const wishlistButton = (label: string, pinnedLabel: string, trailing?: string) => !wishlist || fitting ? null : (
-    <WishlistButton
-      isPinned={isPinned}
-      upsell={wishlistUpsell}
-      disabled={wishlistBusy || (wishlistLocked && !wishlistUpsell)}
-      onClick={toggleWishlist}
-      pinnedLabel={pinnedLabel}
-      label={wishlistLabel(label)}
-      trailing={trailing}
-    />
+  const tapPiece = (piece: LookPiece) => {
+    if (!look || busy) return;
+    if (look.mode === 'browse' || phase !== 'confirm') {
+      look.onOpen(piece);
+      return;
+    }
+    setBefore(false);
+    hapticSelect();
+    if (extraIds.includes(piece.id)) {
+      setExtraIds(extraIds.filter((id) => id !== piece.id));
+      return;
+    }
+    playEquip();
+    setExtraIds([...extraIds, piece.id]);
+  };
+
+  const chooseBackdrop = (next: 'room' | 'plain') => {
+    hapticSelect();
+    if (scene?.kind === 'room') {
+      setItemView(next === 'plain');
+      return;
+    }
+    setBackdrop(next);
+    try {
+      window.localStorage.setItem(BACKDROP_KEY, next);
+    } catch {}
+  };
+
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipe = {
+    onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+      if (busy || !event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return;
+      swipeStart.current = { x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    onPointerCancel: () => { swipeStart.current = null; },
+    onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => {
+      const start = swipeStart.current;
+      swipeStart.current = null;
+      if (!start || busy) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      (dx < 0 ? neighbors?.next : neighbors?.prev)?.open();
+    },
+  };
+
+  const burst = phase === 'success' && target && <PurchaseBurst rarity={target.rarity} size={520} />;
+  const giftAction = phase === 'confirm' && !giftMode && giftable && !owned && !extras.length && (
+    <button type="button" className={cn(giftButton, 'w-full')} disabled={busy}
+      aria-label="Buy as a gift" onClick={() => setGifting(true)}>
+      <Icon name="closetGifts" className="size-9 shrink-0 rotate-6" />
+      Gift
+    </button>
   );
 
-  const hint = (text: string | null) =>
-    text ? (
-      <p className="px-4 text-center text-xs font-bold text-muted-foreground">
-        {text}
-      </p>
-    ) : null;
+  const actions = !target ? null : giftMode && !plusLocked ? (
+    <PrimaryButton onClick={() => setGifting(true)} busy={busy} disabled={!giftMode.friend || !giftable}>
+      <Icon name="closetGifts" className="size-8 shrink-0" />
+      <span className="truncate">
+        {!giftable ? 'Unavailable as a gift' : !giftMode.friend ? 'Friend unavailable'
+          : `Gift to ${giftMode.friend.name || giftMode.friend.frogName}`}
+      </span>
+      <FlyPriceChip amount={price} />
+    </PrimaryButton>
+  ) : phase === 'success' ? (
+    <>
+      <PrimaryButton onClick={handleEquip} busy={busy}>{equipLabel}</PrimaryButton>
+      <SecondaryButton onClick={onClose} disabled={busy}>Keep shopping</SecondaryButton>
+    </>
+  ) : phase === 'using' ? (
+    <PrimaryButton onClick={onClose}>{look || neighbors ? 'Keep shopping' : 'Done'}</PrimaryButton>
+  ) : plusLocked || plusSale ? (
+    <>
+      <button type="button" disabled={busy}
+        onClick={() => {
+          onClose();
+          onUnlockPlus?.();
+        }}
+        aria-label={plusSale
+          ? `Explore Plus for ${plusSale.percent}% off ${target.name}, ${plusSale.price} flies instead of ${price}`
+          : `Explore Plus to buy ${target.name} for ${price} flies`}
+        className="plus-upgrade-button plus-club relative flex h-[60px] w-full touch-manipulation flex-col items-center justify-center rounded-[20px] pl-12 pr-8 focus-visible:outline-none short:h-[52px]">
+        <Icon name="frogPlus" className="plus-cta-frog pointer-events-none absolute -top-2 left-2 h-16 w-16 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]" />
+        <span className="relative flex items-center gap-1.5 text-[17px] font-black leading-tight narrow:text-base">
+          {plusSale ? <><FlyAmount amount={plusSale.price} size={20} /> with Plus</> : 'Get it with Plus'}
+        </span>
+        <span className="plus-club-sub relative mt-0.5 text-xs font-bold leading-tight">
+          {plusSale ? `Upgrade to save ${plusSale.percent}%` : `${price.toLocaleString()} flies for members`}
+        </span>
+        <ChevronRight aria-hidden className="absolute right-3 size-5" strokeWidth={3} />
+      </button>
+      {plusSale && (
+        <SecondaryButton onClick={canAfford ? handleBuy : getFlies} disabled={busy}>
+          {busy ? <Loader2 className="size-5 animate-spin" /> : canAfford
+            ? <>{extras.length ? 'Buy look for' : 'Buy for'} <FlyAmount amount={due} size={16} /></>
+            : <>Get <FlyAmount amount={shortBy} size={16} /> more</>}
+        </SecondaryButton>
+      )}
+    </>
+  ) : notInShop && !owned ? (
+    <>
+      {wishlist && !isGuest && (
+        <PrimaryButton onClick={pin.toggle} busy={pin.busy} disabled={pin.disabled}>
+          <Heart className="h-5 w-5" strokeWidth={3} fill={pin.pinned ? 'currentColor' : 'none'} />
+          {pin.label(pin.pinned ? 'Saved for later' : 'Save for later')}
+        </PrimaryButton>
+      )}
+      {onVisitShop && (wishlist && !isGuest
+        ? <SecondaryButton onClick={onVisitShop}>Visit the shop</SecondaryButton>
+        : <PrimaryButton onClick={onVisitShop}>Visit the shop</PrimaryButton>)}
+    </>
+  ) : tradeOnly && !owned ? (
+    <PrimaryButton onClick={() => {
+      onClose();
+      onGoToTrade?.();
+    }}>
+      <Repeat className="h-5 w-5" strokeWidth={3} /> Trade for it
+    </PrimaryButton>
+  ) : extras.length ? (
+    <PrimaryButton onClick={canAfford ? handleBuy : getFlies} busy={busy}>
+      {canAfford
+        ? <>{owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip amount={due} size={17} className="px-2.5 py-1 shadow-none" /></>
+        : <>Get <FlyAmount amount={shortBy} size={17} /> more</>}
+    </PrimaryButton>
+  ) : owned ? (
+    <>
+      {equipped
+        ? <PrimaryButton onClick={onClose}>Keep shopping</PrimaryButton>
+        : <PrimaryButton onClick={handleEquip} busy={busy}>{equipLabel}</PrimaryButton>}
+      {repeatable && !tradeOnly && !notInShop && (
+        <SecondaryButton onClick={canAfford ? handleBuy : getFlies} disabled={busy || (isGuest && !canAfford)}>
+          {canAfford
+            ? <>Buy another <FlyAmount amount={price} size={15} className="text-muted-foreground" /></>
+            : isGuest ? 'Not enough flies' : <>Get <FlyAmount amount={shortBy} size={15} /> more</>}
+        </SecondaryButton>
+      )}
+    </>
+  ) : canAfford ? (
+    <div className={cn(giftAction && 'grid grid-cols-[1.7fr_1fr] gap-3')}>
+      <PrimaryButton onClick={handleBuy} busy={busy}>
+        Buy <FlyPriceChip amount={price} size={17} className="px-2.5 py-1 shadow-none" />
+      </PrimaryButton>
+      {giftAction}
+    </div>
+  ) : isGuest ? (
+    <button type="button" disabled
+      className="flex h-14 w-full items-center justify-center gap-2.5 rounded-[22px] bg-muted text-[16px] font-black text-muted-foreground">
+      Sign in to buy
+      <FlyPriceChip amount={price} size={20} className="bg-background py-[3px] pl-2 text-muted-foreground shadow-none" />
+    </button>
+  ) : (
+    <PrimaryButton onClick={getFlies}>Get <FlyAmount amount={shortBy} size={17} /> more</PrimaryButton>
+  );
 
   return (
     <BaseSheet
       open={open && !!target}
-      onOpenChange={(v) => {
-        if (!v) onClose();
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
-      className="max-h-[92dvh] select-none !border-0 !bg-transparent !shadow-none sm:max-w-[420px]"
+      className="h-[100dvh] select-none !rounded-none !border-0 !bg-popover !shadow-none sm:h-[min(680px,92dvh)] sm:max-w-[900px] sm:!rounded-[28px] sm:!shadow-2xl"
       zIndex={1200}
       hideHandle
       showClose={false}
       closeAriaLabel="Close purchase"
     >
-      {({ entered, bindScroll, dragControls }) =>
-        target ? (
-          <div className={cn(
-            'flex min-h-0 flex-1 flex-col',
-            fitting
-              ? 'mx-2.5 mb-[calc(env(safe-area-inset-bottom)+10px)] mt-1 rounded-[28px] bg-popover pb-5 shadow-xl sm:m-1'
-              : 'gap-3 px-3 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-1 sm:px-1.5 sm:pb-3',
-          )}>
-            <div
-              className={cn(
-                'relative flex min-h-0 flex-col overflow-hidden rounded-[28px] sm:shadow-[0_3px_0_0_rgba(0,0,0,0.18),0_24px_56px_-18px_rgba(0,0,0,0.45)]',
-                fitting ? 'rounded-b-none sm:shadow-none' : CARD_SURFACE,
-              )}
-            >
-              <div
-                onPointerDown={(e) => dragControls.start(e)}
-                className="flex h-7 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing sm:hidden"
-              >
-                <div className="h-1.5 w-10 rounded-full bg-muted-foreground/25" />
-              </div>
-              <CloseButton
-                onClick={onClose}
-                ariaLabel="Close purchase"
-                className={cn('hidden sm:flex', fitting && 'right-5 top-5 bg-popover')}
-              />
+      {({ entered, bindScroll, dragControls }) => target ? (
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          <div ref={stageRef} data-swipe-preview {...swipe}
+            className="relative min-h-[212px] flex-1 touch-pan-y overflow-hidden [container-type:size]">
+            {scene?.kind === 'room' ? (
+              itemView
+                ? <Studio rarity={target.rarity} plus={gilded}>{burst}<span className="relative block h-full w-full">{scene.art}</span></Studio>
+                : <RoomPreview look={furnished} spot={extras.length ? 'room' : scene.spot} frogIndices={scene.frogIndices}
+                    frogRef={frogRef} fidget night={night} onNightChange={setNight} behindFrog={burst}
+                    nightButtonClassName="bottom-9 right-4 h-10 w-10 sm:bottom-4" />
+            ) : scene && inRoom ? (
+              <RoomPreview look={roomLook} spot="frog" frogIndices={dressed} frogRef={frogRef} fidget night={night} behindFrog={burst} />
+            ) : scene ? (
+              <Studio rarity={target.rarity} plus={gilded} pad>
+                {burst}
+                {entered && <Frog ref={frogRef} fidget indices={dressed} width="100%" height="100%" visualOffsetY={0} arrive="pop" />}
+              </Studio>
+            ) : previewWide ? (
+              <div className="absolute inset-0">{entered && preview}</div>
+            ) : (
+              <Studio rarity={target.rarity} plus={gilded}>{burst}{entered && preview}</Studio>
+            )}
+            {gilded && scene && inRoom && (
+              <div aria-hidden className={styles.plusVeil}><Glints gold /></div>
+            )}
 
-              <div
-                ref={bindScroll}
-                className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-4 pt-px sm:pt-3', fitting && 'px-4 narrow:px-3')}
-              >
-                <div className="relative">
-                <div
-                  ref={tileRef}
-                  className={cn(
-                    'closet-tile relative z-[1] flex w-full shrink-0 items-center justify-center rounded-[22px]',
-                    previewWide ? 'aspect-[16/10] overflow-hidden'
-                      : fitting ? 'h-[clamp(148px,min(55vw,26dvh),218px)]' : 'h-[min(232px,27dvh)]',
-                  )}
-                >
-                  <div
-                    aria-hidden
-                    className={cn(
-                      'pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden rounded-[22px]',
-                      CLOSET_TONE[target.rarity],
-                      showFoil && phase === 'confirm' && 'closet-foil',
-                      target.rarity === 'legendary' && phase === 'confirm' && 'closet-foil-gold',
-                    )}
-                  >
-                    {phase === 'success' && (
-                      <PurchaseBurst rarity={target.rarity} size={320} />
-                    )}
-                  </div>
-                  {fitting ? (
-                    <FittingStage
-                      room={fitting}
-                      comparing={comparing}
-                      onCompare={() => {
-                        hapticSelect();
-                        setBeforeId(comparing ? null : target.id);
-                      }}
-                      disabled={busy || phase === 'success'}
-                      balance={isGuest ? undefined : balance}
-                    >
-                      {entered && (comparing ? fitting.before : preview)}
-                    </FittingStage>
-                  ) : (
-                    <motion.div
-                      key={phase}
-                      initial={phase === 'success' ? { scale: 0.9 } : false}
-                      animate={
-                        phase === 'success' ? { scale: [0.9, 1.06, 1] } : { scale: 1 }
-                      }
-                      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                      className={cn(
-                        'relative flex h-full items-center justify-center',
-                        previewWide ? 'w-full' : 'aspect-square',
-                      )}
-                    >
-                      {entered && (
-                        <motion.div
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ duration: 0.25 }}
-                          className={cn('flex h-full w-full items-center justify-center', !previewWide && 'translate-y-[2px]')}
-                        >
-                          {preview}
-                        </motion.div>
-                      )}
-                    </motion.div>
-                  )}
-
-                  <AnimatePresence>
-                    {!fitting && phase === 'success' && (
-                      <motion.div
-                        initial={{ scale: 0, rotate: -25 }}
-                        animate={{ scale: 1, rotate: 0 }}
-                        transition={{ type: 'spring', stiffness: 500, damping: 18, delay: 0.08 }}
-                        className="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#447d3f] text-white shadow-[0_2px_0_0_#2c511a]"
-                      >
-                        <Check className="h-5 w-5 stroke-[4]" />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-                </div>
-
-                <div className={cn('pt-3.5', !fitting && 'px-1.5')}>
-                  <div className={cn(fitting && 'flex items-center gap-2.5 min-[370px]:gap-3')}>
-                    {fitting && (
-                      <span aria-hidden className={cn('relative h-14 w-14 shrink-0 rounded-2xl', CLOSET_TONE[target.rarity])}>
-                        <ItemArt key={target.id} item={fitting.item} />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1" aria-live="polite" aria-atomic>
-                      <motion.h2
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.28, delay: 0.05 }}
-                        className="text-balance text-[22px] font-black leading-tight tracking-tight text-foreground"
-                      >
-                        {target.name}
-                      </motion.h2>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-full pl-2 pr-2.5 text-[12.5px] font-black', rarity.chip)}>
-                          <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', BAR_TONE[target.rarity])} />
-                          {rarity.label}
-                        </span>
-                        {target.slotLabel && (
-                          <span className="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-[12.5px] font-bold text-muted-foreground">
-                            {target.slotLabel}
-                          </span>
-                        )}
-                        {plusLocked && !fitting && (
-                          <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#f5c84c]/25 pl-1 pr-2.5 text-[12.5px] font-black text-[#7a5410] dark:bg-[#f5c84c]/15 dark:text-[#fde68a]">
-                            <Icon name="frogPlus" className="h-5 w-5" />
-                            Plus pick
-                          </span>
-                        )}
-                        {phase === 'success' && (
-                          <span className="yours-seal flex items-center gap-1 rounded-full bg-[#447d3f] px-2.5 py-0.5 text-[12px] font-black text-white">
-                            <Check className="h-3 w-3 stroke-[4]" />
-                            It&apos;s yours
-                          </span>
-                        )}
-                        {owned && phase === 'confirm' && (
-                          <span className="flex items-center gap-1 rounded-full bg-[#447d3f]/10 px-2.5 py-0.5 text-[12px] font-black text-[#3d7a38] dark:text-emerald-400">
-                            <Check className="h-3 w-3 stroke-[4]" />
-                            {fitting?.equipped ? 'Equipped' : 'Owned'}{ownedCount > 1 ? ` ×${ownedCount}` : ''}
-                          </span>
-                        )}
-                        {!owned && onDeal && (
-                          <span className="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-black text-amber-700 dark:text-amber-300">
-                            −{savedPercent}%
-                            <span className="font-bold tabular-nums line-through decoration-2 opacity-70">
-                              {target.originalPrice?.toLocaleString()}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-
-                    </div>
-                    {!giftMode && fitting && wishlist && !owned && !isGuest && phase === 'confirm' && (
-                      <button
-                        type="button"
-                        aria-label={wishlistLabel(isPinned ? 'Remove from wishlist' : 'Save for later')}
-                        aria-pressed={isPinned}
-                        disabled={busy || wishlistBusy || (wishlistLocked && !wishlistUpsell)}
-                        onClick={toggleWishlist}
-                        className={cn(
-                          'grid h-11 w-11 shrink-0 place-items-center rounded-2xl border-2 border-border/80 shadow-[0_2px_0_hsl(var(--border))] transition-transform active:scale-95 disabled:opacity-60',
-                          isPinned && 'text-rose-500',
-                        )}
-                      >
-                        {wishlistBusy ? <Loader2 className="h-5 w-5 animate-spin" /> :
-                          <Heart className="h-[22px] w-[22px]" strokeWidth={2.6} fill={isPinned ? 'currentColor' : 'none'} />}
-                      </button>
-                    )}
-                  </div>
-                  {!giftMode && fitting && wishlistLocked && !isGuest && !owned && wishlist && (
-                    <p className="mt-2 text-xs font-bold text-muted-foreground">{wishlistLabel('')}</p>
-                  )}
-                  {variants && variants.length > 1 && (
-                    <div role="group" aria-label="Colors" className="mt-3 flex flex-wrap gap-2.5">
-                      {variants.map((variant) => (
-                        <VariantSwatchButton
-                          key={variant.item.id}
-                          item={variant.item}
-                          selected={variant.item.id === target.id}
-                          marked={!giftMode && variant.owned}
-                          onSelect={() => {
-                            if (busy || variant.item.id === target.id) return;
-                            setBeforeId(null);
-                            hapticSelect();
-                            onPickVariant?.(variant.item.id);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {phase === 'confirm' && !owned && tradeOnly && (
-                    <div className="mt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setTradeInfoOpen((v) => !v)}
-                        className="flex items-center gap-1.5 rounded-full bg-amber-500/15 py-1.5 pl-3 pr-2.5 text-[13px] font-black text-amber-700 transition-colors hover:bg-amber-500/25 dark:text-amber-300"
-                      >
-                        <Repeat className="h-3.5 w-3.5" strokeWidth={3} />
-                        Not sold in the shop
-                        <ChevronDown
-                          className={cn(
-                            'h-3.5 w-3.5 transition-transform duration-200',
-                            tradeInfoOpen && 'rotate-180',
-                          )}
-                          strokeWidth={3}
-                        />
-                      </button>
-                      <AnimatePresence initial={false}>
-                        {tradeInfoOpen && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-                            className="overflow-hidden"
-                          >
-                            <p className="pt-2.5 text-[13px] font-medium leading-snug text-muted-foreground">
-                              There are two ways to get it: trade up your spare
-                              items, or open a gift. Add it to your wishlist and
-                              both are likelier to land on this piece.
-                            </p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  )}
-                </div>
-
-                {fitting && phase === 'confirm' && (
-                  <FittingRack
-                    room={fitting}
-                    comparing={comparing}
-                    disabled={busy}
-                    onTryCurrent={() => setBeforeId(null)}
-                  />
-                )}
-
-                {(showBalance || showGoal) && (
-                  <div className="mx-1.5 mt-3.5 h-px bg-border/60" />
-                )}
-
-                {showBalance && (
-                  <div className="flex items-center gap-2 px-1.5 pt-3 text-[13px] font-bold text-muted-foreground">
-                    Balance
-                    <FlyAmount
-                      size={15}
-                      className="font-black text-foreground"
-                      amount={<AnimatedNumber value={balance} haptics />}
-                    />
-                  </div>
-                )}
-
-                {showGoal && (
-                  <div className="px-1.5 pt-3">
-                    <div className="relative h-2.5 overflow-hidden rounded-full bg-foreground/[0.07] shadow-[inset_0_1px_2px_rgba(0,0,0,0.10)]">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${Math.max(5, progress)}%` }}
-                        transition={{ duration: 0.75, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-b from-amber-300 to-amber-400"
-                      >
-                        <span className="absolute inset-x-[3px] top-px h-[35%] rounded-full bg-white/50" />
-                      </motion.div>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-[13px] font-bold text-muted-foreground">
-                      <FlyAmount
-                        size={14}
-                        className="font-black text-foreground"
-                        amount={
-                          <>
-                            {balance.toLocaleString()}
-                            <span className="ml-1 text-muted-foreground">
-                              / {price.toLocaleString()}
-                            </span>
-                          </>
-                        }
-                      />
-                      <span className="tabular-nums">
-                        {shortBy.toLocaleString()} to go
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
+            <div onPointerDown={(event) => {
+              event.stopPropagation();
+              dragControls.start(event);
+            }}
+              className="absolute inset-x-0 top-0 z-10 flex h-[calc(env(safe-area-inset-top)+22px)] touch-none items-end justify-center pb-2 sm:hidden">
+              <span className="h-1.5 w-11 rounded-full bg-black/25" />
+            </div>
+            <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+26px)] z-10 flex items-start justify-between sm:top-4">
+              {!isGuest ? (
+                <span className="flex h-10 items-center rounded-full bg-popover px-3.5 font-black shadow-[0_2px_0_rgba(15,23,42,0.12)]">
+                  <span className="sr-only">Fly balance</span>
+                  <FlyAmount size={16} amount={<AnimatedNumber value={balance} haptics />} />
+                </span>
+              ) : <span />}
+              <CloseButton onClick={onClose} ariaLabel="Close purchase"
+                className="pointer-events-auto static h-10 w-10 bg-popover text-foreground shadow-[0_2px_0_rgba(15,23,42,0.12)] sm:hidden" />
             </div>
 
-            <div className={cn('flex shrink-0 flex-col gap-3.5', fitting && 'px-4 pt-1 narrow:px-3')}>
-              {hint(error)}
-              {giftMode && !plusLocked && !comparing ? (
-                <PrimaryButton onClick={() => setGifting(true)} busy={busy} disabled={!giftMode.friend || !giftable}>
-                  <Icon name="closetGifts" className="size-8 shrink-0" />
-                  <span className="truncate">{!giftable ? 'Unavailable as a gift' : !giftMode.friend ? 'Friend unavailable' :
-                    'Gift to ' + (giftMode.friend.name || giftMode.friend.frogName)}</span>
-                  <FlyPriceChip amount={price} />
-                </PrimaryButton>
-              ) : comparing ? (
-                <PrimaryButton ref={primaryRef} onClick={() => setBeforeId(null)} busy={busy}>
-                  Try on {target.name}
-                </PrimaryButton>
-              ) : phase === 'success' ? (
-                <>
-                  <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
-                    {equipLabel}
-                  </PrimaryButton>
-                  <SecondaryButton onClick={onClose} disabled={busy}>
-                    Keep shopping
-                  </SecondaryButton>
-                </>
-              ) : fitting?.equipped && fitting.pairsWith ? (
-                <PrimaryButton ref={primaryRef} onClick={onClose} busy={busy}>
-                  Keep shopping
-                </PrimaryButton>
-              ) : owned && tradeOnly ? (
-                <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
-                  {equipLabel}
-                </PrimaryButton>
-              ) : plusLocked || plusSale ? (
-                <>
-                  <button
-                    ref={primaryRef}
-                    type="button"
+            {phase === 'confirm' && neighbors?.prev && <NeighborButton side="left" neighbor={neighbors.prev} disabled={busy} />}
+            {phase === 'confirm' && neighbors?.next && <NeighborButton side="right" neighbor={neighbors.next} disabled={busy} />}
+
+            {scene && (
+              <div className="pointer-events-none absolute inset-x-4 bottom-9 z-10 flex items-end justify-between sm:bottom-4">
+                <BackdropSwitch room={inRoom} plainLabel={scene.kind === 'room' ? 'Item' : 'Plain'} onChange={chooseBackdrop} />
+                {scene.kind === 'wear' && scene.before && !equipped && phase === 'confirm' && (
+                  <button type="button" aria-pressed={before} disabled={busy}
                     onClick={() => {
-                      onClose();
-                      onUnlockPlus?.();
+                      hapticSelect();
+                      setBefore(!before);
                     }}
-                    disabled={busy}
-                    aria-label={plusSale
-                      ? `Explore Plus for ${plusSale.percent}% off ${target.name}, ${plusSale.price} flies instead of ${price}`
-                      : fitting ? `Explore Plus to buy ${target.name} for ${price} flies` : `Unlock Plus to buy ${target.name}`}
-                    className={cn('plus-upgrade-button plus-club relative flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[20px] focus-visible:outline-none short:h-12', plusSale ? 'pl-12 pr-8' : fitting && 'pl-9 pr-1')}
-                  >
-                    <Icon
-                      name="frogPlus"
-                      className={cn('plus-cta-frog pointer-events-none absolute drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]',
-                        compactOffer ? '-top-1 left-1 h-12 w-12 min-[370px]:left-2 min-[370px]:h-14 min-[370px]:w-14' : '-top-6 left-3 h-16 w-16')}
-                    />
-                    {plusSale ? (
-                      <>
-                        <span className="relative flex items-center gap-1.5 text-[17px] font-black leading-tight narrow:text-base">
-                          <FlyAmount amount={plusSale.price} size={20} />
-                          <span>with Plus</span>
-                        </span>
-                        <span className="plus-club-sub relative mt-0.5 text-xs font-bold leading-tight">
-                          Upgrade to save {plusSale.percent}%
-                        </span>
-                        <ChevronRight aria-hidden className="absolute right-3 size-5" strokeWidth={3} />
-                      </>
-                    ) : (
-                      <>
-                        <span className="relative text-[16px] font-black leading-tight">
-                          {fitting ? 'Explore Plus' : 'Get it with Plus'}
-                        </span>
-                        <span className="plus-club-sub relative mt-0.5 text-[11.5px] font-bold leading-tight">
-                          {fitting ? `Members can buy for ${price.toLocaleString()} flies` : 'Every Special pick, every day'}
-                        </span>
-                      </>
-                    )}
+                    className={cn('pointer-events-auto flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-black shadow-[0_2px_0_rgba(15,23,42,0.12)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                      before ? 'bg-foreground text-background' : 'bg-popover text-foreground')}>
+                    <ArrowRightLeft className="h-4 w-4" strokeWidth={2.75} />
+                    {before ? 'After' : 'Before'}
                   </button>
-                  {plusSale && (
-                    <SecondaryButton onClick={canAfford ? handleBuy : getFlies} disabled={busy}>
-                      {busy ? <Loader2 className="size-5 animate-spin" /> : canAfford ? (
-                        <>Buy for <FlyAmount amount={price} size={16} /></>
-                      ) : (
-                        <>Get <FlyAmount amount={shortBy} size={16} /> more</>
-                      )}
-                    </SecondaryButton>
-                  )}
-                  {wishlistButton('Save for later', 'On your wishlist')}
-                  {hint(wishlistHint)}
-                </>
-              ) : tradeOnly ? (
-                <>
-                  <PrimaryButton
-                    ref={primaryRef}
-                    onClick={() => {
-                      onClose();
-                      onGoToTrade?.();
-                    }}
-                  >
-                    <Repeat className="h-5 w-5" strokeWidth={3} />
-                    Trade for it
-                  </PrimaryButton>
-                  {!isGuest && (
-                    <>
-                      {wishlistButton('Add to wishlist', 'On your wishlist', slotsTrailing)}
-                      {hint(
-                        wishlistHint ??
-                          (isPinned ? 'Trades now favour this one at its tier.' : null),
-                      )}
-                    </>
-                  )}
-                </>
-              ) : owned && !repeatable ? (
-                <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
-                  {equipLabel}
-                </PrimaryButton>
-              ) : owned ? (
-                <>
-                  <PrimaryButton ref={primaryRef} onClick={handleEquip} busy={busy}>
-                    {equipLabel}
-                  </PrimaryButton>
-                  <SecondaryButton
-                    onClick={canAfford ? handleBuy : getFlies}
-                    disabled={busy || (isGuest && !canAfford)}
-                  >
-                    {canAfford ? (
-                      <>
-                        Buy another
-                        <FlyAmount amount={price} size={15} className="text-muted-foreground" />
-                      </>
-                    ) : isGuest ? (
-                      'Not enough flies'
-                    ) : (
-                      <>
-                        Get
-                        <FlyAmount amount={shortBy} size={15} />
-                        more
-                      </>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="relative z-10 -mt-6 flex max-h-[62dvh] shrink-0 flex-col rounded-t-[28px] bg-popover sm:mt-0 sm:max-h-none sm:w-[380px] sm:rounded-none">
+            <CloseButton onClick={onClose} ariaLabel="Close purchase" className="hidden sm:flex" />
+            <div ref={bindScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-5 narrow:px-4 sm:pt-14">
+              <div key={target.id + phase} className={styles.rise}>
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1" aria-live="polite" aria-atomic>
+                    {phase !== 'confirm' && (
+                      <p className={cn(styles.stamp, 'mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#447d3f] py-1 pl-2 pr-3 text-[14px] font-black text-white')}>
+                        <Check className="h-4 w-4" strokeWidth={4} />
+                        {lookComplete ? 'Look complete!' : phase === 'using' ? 'Looking good!' : won.length > 1 ? `All ${won.length + 1} are yours!` : won.length ? 'Both are yours!' : 'It’s yours!'}
+                      </p>
                     )}
-                  </SecondaryButton>
-                </>
-              ) : canAfford ? (
-                <>
-                  <div className={cn(pairActions && 'grid grid-cols-[1.35fr_1fr] gap-3')}>
-                    <PrimaryButton ref={primaryRef} onClick={handleBuy} busy={busy}>
-                      Buy <FlyPriceChip amount={price} size={16} className="px-2.5 py-1 shadow-none" />
-                    </PrimaryButton>
-                    {pairActions && giftAction}
+                    <h2 className="text-balance text-[24px] font-black leading-[1.1] tracking-tight text-foreground narrow:text-[21px]">{target.name}</h2>
                   </div>
-                  {wishlistButton('Save for later', 'On your wishlist')}
-                  {hint(wishlistHint)}
-                </>
-              ) : isGuest ? (
-                <button
-                  ref={primaryRef}
-                  type="button"
-                  disabled
-                  className="flex h-14 w-full items-center justify-center gap-2.5 rounded-[22px] bg-muted text-[16px] font-black text-muted-foreground"
-                >
-                  Sign in to buy
-                  <FlyPriceChip
-                    amount={price}
-                    size={20}
-                    className="py-[3px] pl-2 bg-background text-muted-foreground shadow-none"
-                  />
-                </button>
-              ) : (
-                <>
-                  <PrimaryButton ref={primaryRef} onClick={getFlies}>
-                    Get
-                    <FlyAmount amount={shortBy} size={17} />
-                    more
-                  </PrimaryButton>
-                  {wishlistButton('Track it instead', 'Tracking this', slotsTrailing)}
-                  {wishlist &&
-                    hint(
-                      wishlistHint ??
-                        (isPinned
-                          ? 'Pinned to your wishlist — we’ll count it down as you earn.'
-                          : 'Pin it and we’ll count it down as you earn.'),
+                  {!giftMode && wishlist && !owned && !isGuest && !notInShop && phase === 'confirm' && (
+                    <button type="button" aria-pressed={pin.pinned} disabled={busy || pin.disabled} onClick={pin.toggle}
+                      aria-label={pin.label(pin.pinned ? 'Remove from wishlist' : 'Save for later')}
+                      className={cn('-my-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border-2 border-border/80 shadow-[0_2px_0_hsl(var(--border))] transition-transform active:scale-95 disabled:opacity-60',
+                        pin.pinned && 'text-rose-500')}>
+                      {pin.busy ? <Loader2 className="h-5 w-5 animate-spin" />
+                        : <Heart className="h-[22px] w-[22px]" strokeWidth={2.6} fill={pin.pinned ? 'currentColor' : 'none'} />}
+                    </button>
+                  )}
+                </div>
+
+                {phase === 'confirm' && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {gilded && (
+                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#f5c84c] pl-1 pr-2.5 text-[12.5px] font-black text-[#3a2700]">
+                        <Icon name="frogPlus" className="size-6" /> Plus pick
+                      </span>
                     )}
-                </>
+                    <span className={cn('inline-flex h-7 items-center gap-1.5 rounded-full pl-2 pr-2.5 text-[12.5px] font-black', RARITY[target.rarity].chip)}>
+                      <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', BAR_TONE[target.rarity])} />
+                      {RARITY[target.rarity].label}
+                    </span>
+                    {target.slotLabel && !(leaves.length === 3 && gilded) && (
+                      <span className="inline-flex h-7 items-center rounded-full bg-muted px-2.5 text-[12.5px] font-bold text-muted-foreground">{target.slotLabel}</span>
+                    )}
+                    {owned && (
+                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#447d3f]/10 px-2.5 text-[12.5px] font-black text-[#3d7a38] dark:text-emerald-400">
+                        <Check className="h-3 w-3" strokeWidth={4} />
+                        {equipped ? 'In use' : 'Owned'}{ownedCount > 1 ? ` ×${ownedCount}` : ''}
+                      </span>
+                    )}
+                    {!owned && onDeal && (
+                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 text-[12.5px] font-black text-amber-700 dark:text-amber-300">
+                        −{savedPercent}%
+                        <span className="font-bold tabular-nums line-through decoration-2 opacity-70">{target.originalPrice?.toLocaleString()}</span>
+                      </span>
+                    )}
+                    {leaves.length === 3 && (
+                      <span className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[12.5px] font-bold tabular-nums text-muted-foreground">
+                        <Clock className="h-3.5 w-3.5" strokeWidth={2.75} />
+                        {Number(leaves[0]) > 0 ? `${leaves[0]}h ${Number(leaves[1])}m left` : `${Number(leaves[1])}m left`}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {phase === 'confirm' && variants && variants.length > 1 && (
+                  <div role="group" aria-label="Colors" className="mt-3.5 flex flex-wrap gap-2.5">
+                    {variants.map((variant) => (
+                      <VariantSwatchButton key={variant.item.id} item={variant.item}
+                        selected={variant.item.id === target.id} marked={!giftMode && variant.owned}
+                        onSelect={() => {
+                          if (busy || variant.item.id === target.id) return;
+                          hapticSelect();
+                          onPickVariant?.(variant.item.id);
+                        }} />
+                    ))}
+                  </div>
+                )}
+                {phase === 'confirm' && pin.hint && wishlist && !isGuest && !owned && !giftMode && (
+                  <p className="mt-2 text-xs font-bold text-muted-foreground">{pin.hint}</p>
+                )}
+              </div>
+
+              {notInShop && !owned && phase === 'confirm' && (
+                <p className="mt-3.5 text-[15px] font-bold leading-snug text-muted-foreground">
+                  Not in the shop today. It comes back now and then{wishlist && !isGuest ? ', and saving it brings it back sooner.' : '.'}
+                </p>
               )}
-              {phase === 'confirm' && !comparing && giftable && target.giftKind && (
-                <>
-                  {!pairActions && giftAction}
-                  {gifting && <SendGift friend={giftMode?.friend} target={{ id: target.id, kind: target.giftKind }}
-                    onClose={() => setGifting(false)} onDone={() => { setGifting(false); onClose(); giftMode?.exit(); }} />}
-                </>
+
+              {showLook && look && (
+                <LookRow look={look} phase={phase} added={extraIds} busy={busy} onTap={tapPiece} />
+              )}
+
+              {showGoal && (
+                <div className="pt-4">
+                  <div className="relative h-3 overflow-hidden rounded-full bg-foreground/[0.07]">
+                    <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(5, Math.min(100, (balance / due) * 100))}%` }}
+                      transition={{ duration: 0.75, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-b from-amber-300 to-amber-400" />
+                  </div>
+                  <p className="mt-1.5 text-[13px] font-bold tabular-nums text-muted-foreground">
+                    {balance.toLocaleString()} of {due.toLocaleString()} flies
+                  </p>
+                </div>
               )}
             </div>
+
+            <div className="flex shrink-0 flex-col gap-3 px-5 pb-[calc(env(safe-area-inset-bottom)+18px)] pt-1.5 narrow:px-4 sm:pb-5">
+              {error && <p role="alert" className="text-center text-[13px] font-bold text-destructive">{error}</p>}
+              {actions}
+            </div>
+            {gifting && target.giftKind && (
+              <SendGift friend={giftMode?.friend} target={{ id: target.id, kind: target.giftKind }}
+                onClose={() => setGifting(false)}
+                onDone={() => {
+                  setGifting(false);
+                  onClose();
+                  giftMode?.exit();
+                }} />
+            )}
           </div>
-        ) : null
-      }
+        </div>
+      ) : null}
     </BaseSheet>
   );
 }
 
-function WishlistButton({
-  isPinned,
-  disabled,
-  onClick,
-  label,
-  pinnedLabel,
-  upsell,
-  trailing,
-}: {
-  isPinned: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  label: string;
-  pinnedLabel: string;
-  upsell?: boolean;
-  trailing?: string;
+function BackdropSwitch({ room, plainLabel, onChange }: {
+  room: boolean;
+  plainLabel: string;
+  onChange: (next: 'room' | 'plain') => void;
 }) {
   return (
-    <SecondaryButton
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        isPinned && 'text-[#3d7a38] dark:text-emerald-400',
-        upsell && 'text-amber-700 dark:text-amber-300',
-      )}
-    >
-      {isPinned ? (
-        <>
-          <Heart fill="currentColor" className="h-5 w-5" strokeWidth={2.75} />
-          {pinnedLabel}
-        </>
-      ) : upsell ? (
-        <>
-          <Icon name="frogPlus" label="Plus" className="h-6 w-6" />
-          {label}
-        </>
-      ) : (
-        <>
-          <Heart className="h-5 w-5" strokeWidth={2.75} />
-          {label}
-        </>
-      )}
-      {trailing && (
-        <span className="absolute right-3 rounded-full bg-foreground/[0.07] px-2 py-0.5 text-[11px] font-black tabular-nums text-muted-foreground">
-          {trailing}
-        </span>
-      )}
-    </SecondaryButton>
+    <div role="group" aria-label="Background" className="pointer-events-auto grid grid-cols-2 rounded-full bg-popover p-1 shadow-[0_2px_0_rgba(15,23,42,0.12)]">
+      {([['room', 'My room'], ['plain', plainLabel]] as const).map(([id, label]) => {
+        const active = (id === 'room') === room;
+        return (
+          <button key={id} type="button" aria-pressed={active} onClick={() => !active && onChange(id)}
+            className={cn('h-8 rounded-full px-3.5 text-[13px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
-const PrimaryButton = React.forwardRef<
-  HTMLButtonElement,
-  {
-    onClick: () => void;
-    busy?: boolean;
-    disabled?: boolean;
-    children: React.ReactNode;
-  }
->(function PrimaryButton({ onClick, busy, disabled, children }, ref) {
+function NeighborButton({ side, neighbor, disabled }: {
+  side: 'left' | 'right';
+  neighbor: PurchaseNeighbor;
+  disabled: boolean;
+}) {
+  const Chevron = side === 'left' ? ChevronLeft : ChevronRight;
   return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onClick}
-      disabled={busy || disabled}
-      className="flex h-[52px] w-full min-w-0 touch-manipulation items-center justify-center gap-2.5 rounded-2xl bg-[#447d3f] px-3 text-[17px] font-black tracking-tight text-white shadow-[0_4px_0_#294e24] transition-[transform,box-shadow,filter] duration-150 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:translate-y-[3px] active:shadow-[0_1px_0_#294e24] disabled:pointer-events-none disabled:opacity-75 motion-reduce:transition-none short:h-12 narrow:gap-1.5 narrow:px-2 narrow:text-[15px]"
-    >
-      {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
+    <button type="button" disabled={disabled} onClick={neighbor.open}
+      aria-label={`${side === 'left' ? 'Previous' : 'Next'}: ${neighbor.name}${neighbor.plus ? ', Plus pick' : ''}`}
+      className={cn('absolute top-[42%] z-10 flex h-14 w-[62px] -translate-y-1/2 touch-manipulation items-center bg-popover shadow-[0_2px_0_rgba(15,23,42,0.12)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        side === 'left' ? 'left-0 flex-row rounded-r-[20px] pr-1' : 'right-0 flex-row-reverse rounded-l-[20px] pl-1',
+        neighbor.plus && 'bg-[#ffe08a]')}>
+      <Chevron aria-hidden className="size-4 shrink-0 text-foreground/60" strokeWidth={3.5} />
+      <span className={cn('relative size-11 shrink-0 overflow-hidden rounded-[14px]', CLOSET_TONE[neighbor.rarity])}>{neighbor.art}</span>
     </button>
   );
-});
+}
 
-function SecondaryButton({
-  onClick,
-  disabled,
-  className,
-  children,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  className?: string;
-  children: React.ReactNode;
+function LookRow({ look, phase, added, busy, onTap }: {
+  look: LookOffer;
+  phase: Phase;
+  added: string[];
+  busy: boolean;
+  onTap: (piece: LookPiece) => void;
 }) {
+  const adding = look.mode === 'add' && phase === 'confirm';
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        'relative flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-card text-[15px] font-black text-foreground shadow-[0_3px_0_0_rgba(15,23,42,0.08)] ring-1 ring-border/70 transition-[transform,box-shadow] duration-150 ease-out active:translate-y-[3px] active:shadow-none disabled:pointer-events-none disabled:opacity-60 short:h-11 short:text-[14px]',
-        className,
-      )}
-    >
-      {children}
-    </button>
+    <section aria-label={look.title} className="mt-4 border-t border-border/60 pt-3.5">
+      <div className="mb-2.5 flex items-center justify-between gap-3">
+        <h3 className="text-[16px] font-black leading-tight tracking-tight">{look.title}</h3>
+        {look.set && look.set.owned < look.set.total && (
+          <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-black tabular-nums text-muted-foreground">
+            {look.set.total <= 5 && (
+              <span aria-hidden className="flex gap-1">
+                {Array.from({ length: look.set.total }, (_, index) => (
+                  <span key={index} className={cn('h-2 w-4 rounded-full', index < look.set!.owned ? 'bg-[#447d3f]' : 'bg-foreground/15')} />
+                ))}
+              </span>
+            )}
+            {look.set.owned}/{look.set.total}
+          </span>
+        )}
+      </div>
+      <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 pt-1 [scrollbar-width:none] narrow:-mx-4 narrow:px-4 [&::-webkit-scrollbar]:hidden">
+        {look.pieces.map((piece) => {
+          const on = adding && added.includes(piece.id);
+          return (
+            <button key={piece.id} type="button" disabled={busy} aria-pressed={adding ? on : undefined} onClick={() => onTap(piece)}
+              aria-label={`${adding ? (on ? 'Remove' : 'Add') : 'View'} ${piece.name}, ${piece.locked ? 'Plus pick' : `${piece.price} flies`}`}
+              className={cn('relative flex w-[92px] shrink-0 touch-manipulation flex-col items-center rounded-[18px] pb-2 pt-1.5 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary short:w-[80px]',
+                CLOSET_TONE[piece.rarity], on && 'ring-[2.5px] ring-inset ring-[#447d3f] dark:ring-green-400')}>
+              <span aria-hidden className="relative h-[58px] w-full overflow-hidden rounded-[14px] short:h-[46px]">{piece.art}</span>
+              <span aria-hidden className="mt-1 flex h-4 items-center text-[13px] font-black">
+                {piece.locked ? <><Icon name="frogPlus" className="mr-0.5 size-5" />Plus</> : <FlyAmount size={13} amount={piece.price} />}
+              </span>
+              {adding && (
+                <span aria-hidden className={cn('absolute -right-1 -top-1 grid size-6 place-items-center rounded-full border-2 border-popover text-white', on ? 'bg-[#447d3f]' : 'bg-foreground/45')}>
+                  {on ? <Check className="size-3.5" strokeWidth={4} /> : <Plus className="size-3.5" strokeWidth={4} />}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
