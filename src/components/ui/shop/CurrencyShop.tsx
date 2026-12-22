@@ -11,6 +11,8 @@ import { Icon } from '@/components/ui/Icon';
 import { useUIStore } from '@/lib/uiStore';
 import { useInventory, patchInventoryFlies } from '@/hooks/useInventory';
 import { creditRewardedAd, rewardedAdFailureMessage, rewardedAdsAvailable, showRewardedAd } from '@/lib/ads';
+import { markFliesFlown } from '@/lib/flyEarn';
+import { flyFliesToCounter, holdFlyCounter } from '@/lib/flyFlight';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { hapticSuccess } from '@/lib/haptics';
 import { playSuccess } from '@/lib/catchSounds';
@@ -22,6 +24,7 @@ import { prefetchStoreBundleBytes } from '@/lib/riveLoader';
 import { emitCampaignTrigger, markCampaignConverted } from '@/lib/campaigns/orchestrator';
 import { BundleArt } from './BundleArt';
 
+const CONFETTI_LAYER = 10040;
 const PACK_TONES = [
   'from-slate-100/80 to-slate-50 dark:from-slate-800 dark:to-slate-900',
   'from-lime-100/80 to-emerald-50 dark:from-emerald-950 dark:to-slate-900',
@@ -52,6 +55,29 @@ type AdFlyStatus = {
   available?: boolean;
   isPremium?: boolean;
 };
+type DeliverFlies = {
+  source: Element | null;
+  counter: Element | null;
+  amount: number;
+  balance: number;
+  onLanded?: () => void;
+};
+
+function deliverFlies({ source, counter, amount, balance, onLanded }: DeliverFlies) {
+  const from = source?.getBoundingClientRect();
+  const to = counter?.querySelector('[data-fly-counter]');
+  if (!from || !to) {
+    patchInventoryFlies(balance);
+    onLanded?.();
+    return;
+  }
+  const release = holdFlyCounter();
+  window.setTimeout(release, 4000);
+  markFliesFlown(amount);
+  patchInventoryFlies(balance);
+  flyFliesToCounter({ from, to, count: amount, onFirstLand: release, onAllLanded: onLanded });
+}
+
 type PurchaseStatus = { text: string; tone: 'muted' | 'success' | 'error' };
 
 export function CurrencyShop() {
@@ -75,10 +101,14 @@ export function CurrencyShop() {
   const [status, setStatus] = useState<PurchaseStatus | null>(null);
   if (!open && status) setStatus(null);
   if (!open && storePrices) setStorePrices(undefined);
+  const [heldNeed, setHeldNeed] = useState<number | null>(null);
+  if (!open && heldNeed !== null) setHeldNeed(null);
   const openedRef = useRef(false);
   const boughtRef = useRef(false);
   const purchaseInFlight = useRef(false);
   const sessionRef = useRef(0);
+  const counterRef = useRef<HTMLDivElement>(null);
+  const packRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     sessionRef.current += 1;
@@ -127,14 +157,30 @@ export function CurrencyShop() {
           const payload = await res.json();
           const flies = payload?.wardrobe?.flies;
           if (typeof flies !== 'number' || flies <= balance) continue;
-          patchInventoryFlies(flies);
+          if (sameSession()) {
+            setHeldNeed(remaining);
+            deliverFlies({
+              source: packRef.current,
+              counter: counterRef.current,
+              amount: selected.amount,
+              balance: flies,
+              onLanded: () => {
+                if (!target || flies < target.price) {
+                  setHeldNeed(null);
+                  return;
+                }
+                window.setTimeout(() => { if (sameSession()) setOpen(false); }, 600);
+              },
+            });
+          } else {
+            patchInventoryFlies(flies);
+          }
           void revalidateAll(() => true);
           hapticSuccess();
           playSuccess();
           if (sameSession()) {
-            if (target && flies >= target.price) setOpen(false);
-            else setStatus({text: `${selected.amount.toLocaleString()} flies added`, tone: 'success'});
-            confetti({particleCount: 50, spread: 65, origin: {y: 0.65}, zIndex: 99999, colors: ['#4ade80', '#22c55e', '#fbbf24']});
+            setStatus({text: `${selected.amount.toLocaleString()} flies added`, tone: 'success'});
+            confetti({particleCount: 50, spread: 65, origin: {y: 0.65}, zIndex: CONFETTI_LAYER, colors: ['#4ade80', '#22c55e', '#fbbf24']});
           }
           return;
         } catch { /* Retry while the store receipt is being credited. */ }
@@ -149,9 +195,10 @@ export function CurrencyShop() {
   };
 
   return <FlyShopPanel open={open} setOpen={setOpen} target={target} remaining={remaining}
-    balance={inventoryData?.wardrobe?.flies} hasGoal={!!target || !!need} focusPackId={focusPackId}
+    layoutNeed={heldNeed ?? remaining} balance={inventoryData?.wardrobe?.flies} hasGoal={!!target || !!need} focusPackId={focusPackId}
     storePrices={storePrices} pricesLoading={pricesLoading} priceError={priceError}
     retry={() => { setStorePrices(undefined); setPriceAttempt(attempt => attempt + 1); }}
+    counterRef={counterRef} packRef={packRef}
     status={status} clearStatus={() => setStatus(null)}
     busy={busy} buy={buy} />;
 }
@@ -161,6 +208,7 @@ type PanelProps = {
   setOpen: (open: boolean) => void;
   target: { name: string; price: number } | null;
   remaining: number;
+  layoutNeed?: number;
   balance?: number;
   hasGoal: boolean;
   focusPackId?: string | null;
@@ -173,11 +221,13 @@ type PanelProps = {
   busy?: boolean;
   buy: (pack: typeof FLY_PACKS[number]) => void;
   demo?: boolean;
+  counterRef?: React.RefObject<HTMLDivElement | null>;
+  packRef?: React.RefObject<HTMLSpanElement | null>;
 };
 
 export function FlyShopPanel({
-  open, setOpen, target, remaining, balance, hasGoal, focusPackId, storePrices = {},
-  pricesLoading, priceError, retry, status, clearStatus, busy, buy, demo,
+  open, setOpen, target, remaining, layoutNeed = remaining, balance, hasGoal, focusPackId, storePrices = {},
+  pricesLoading, priceError, retry, status, clearStatus, busy, buy, demo, counterRef, packRef,
 }: PanelProps) {
   const [selectedId, setSelectedId] = useState<FlyPackId | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -185,12 +235,12 @@ export function FlyShopPanel({
   const priceFor = (id: FlyPackId) => demo ? 'Demo' : !pricesLoading && !priceError ? storePrices[id]?.formatted : undefined;
   const best = !pricesLoading && !priceError ? bestRate(storePrices) : undefined;
   const availablePacks = FLY_PACKS.filter((pack) => pricesLoading || priceFor(pack.id));
-  const suggested = availablePacks.find((pack) => pack.amount >= remaining) ?? availablePacks[availablePacks.length - 1] ?? FLY_PACKS[0];
+  const suggested = availablePacks.find((pack) => pack.amount >= layoutNeed) ?? availablePacks[availablePacks.length - 1] ?? FLY_PACKS[0];
   const defaultPack = availablePacks.find((pack) => pack.id === focusPackId) ?? suggested;
   const selected = availablePacks.find((pack) => pack.id === selectedId) ?? defaultPack;
-  const focused = remaining > 0 && !showAll && availablePacks.length > 0;
+  const focused = layoutNeed > 0 && !showAll && availablePacks.length > 0;
   const visiblePacks = focused
-    ? [defaultPack, ...availablePacks.filter((pack) => pack.id !== defaultPack.id && pack.amount >= remaining)].slice(0, 2)
+    ? [defaultPack, ...availablePacks.filter((pack) => pack.id !== defaultPack.id && pack.amount >= layoutNeed)].slice(0, 2)
     : availablePacks.length ? availablePacks : FLY_PACKS;
   const goalReached = hasGoal && balance !== undefined && remaining === 0;
 
@@ -207,7 +257,9 @@ export function FlyShopPanel({
           <div className="shrink-0 px-4 pb-3 sm:px-6 sm:pt-5">
             <div className="flex items-center justify-between gap-2 pr-10">
               <h2 className="text-[25px] font-black leading-tight tracking-tight narrow:text-xl">Fly shop</h2>
-              <FlyCounter balance={balance ?? 0} variant="desktop" alwaysCelebrate />
+              <div ref={counterRef}>
+                <FlyCounter key={balance === undefined ? 'loading' : 'ready'} balance={balance ?? 0} variant="desktop" alwaysCelebrate flyTarget />
+              </div>
             </div>
             <p className="mt-1 text-sm font-semibold leading-snug text-muted-foreground narrow:text-xs">
               {goalReached ? 'You have enough flies!' : remaining > 0 ? (
@@ -230,14 +282,14 @@ export function FlyShopPanel({
                 {visiblePacks.map((pack) => {
                   const index = FLY_PACKS.findIndex((entry) => entry.id === pack.id);
                   const checked = selected.id === pack.id;
-                  const covers = remaining > 0 && pack.id === suggested.id && pack.amount >= remaining;
+                  const covers = layoutNeed > 0 && pack.id === suggested.id && pack.amount >= layoutNeed;
                   const badge = covers ? 'Covers it' : pack.id === best ? 'Best value' : null;
                   const price = priceFor(pack.id);
                   return (
                     <label key={pack.id} className="group relative min-w-0 cursor-pointer">
                       <input type="radio" name="fly-pack" value={pack.id} checked={checked && !!price} disabled={!price}
                         onChange={() => {setSelectedId(pack.id); clearStatus?.();}} className="peer sr-only" />
-                      <span className={cn('relative flex h-full flex-col items-center rounded-[20px] border-2 bg-gradient-to-b px-1.5 pb-2 pt-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:cursor-default narrow:rounded-2xl narrow:px-1',
+                      <span ref={checked ? packRef : undefined} className={cn('relative flex h-full flex-col items-center rounded-[20px] border-2 bg-gradient-to-b px-1.5 pb-2 pt-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:cursor-default narrow:rounded-2xl narrow:px-1',
                         PACK_TONES[index], checked && !priceError ? 'border-primary shadow-[0_3px_0_hsl(var(--primary))]' : 'border-transparent shadow-[0_2px_0_#142b1914] group-hover:border-primary/30')}>
                         {badge && <span className={cn('absolute -top-3 z-10 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-black leading-tight narrow:text-[10px]',
                           covers ? 'bg-[#447d3f] text-white' : 'bg-[#ffd34f] text-[#543200] shadow-[0_2px_0_#d59616]')}>
@@ -265,7 +317,7 @@ export function FlyShopPanel({
                 See all {availablePacks.length} packs <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
             )}
-            {!demo && <FreeFliesCard open={open} onMode={setFreeMode} />}
+            {!demo && <FreeFliesCard open={open} onMode={setFreeMode} counterRef={counterRef} />}
             {freeMode !== 'none' && !remaining && <PlusFliesCard />}
           </div>
 
@@ -310,10 +362,13 @@ function PlusFliesCard() {
 function FreeFliesCard({
   open,
   onMode,
+  counterRef,
 }: {
   open: boolean;
   onMode: (mode: FreeMode) => void;
+  counterRef?: React.RefObject<HTMLDivElement | null>;
 }) {
+  const fliesRef = useRef<HTMLSpanElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -384,7 +439,12 @@ function FreeFliesCard({
         mutate();
         return;
       }
-      patchInventoryFlies(payload.balance);
+      deliverFlies({
+        source: fliesRef.current,
+        counter: counterRef?.current ?? null,
+        amount: payload.reward ?? reward,
+        balance: payload.balance,
+      });
       mutate(
         {
           reward: payload.reward,
@@ -402,7 +462,7 @@ function FreeFliesCard({
         spread: 70,
         startVelocity: 32,
         origin: { y: 0.35 },
-        zIndex: 99999,
+        zIndex: CONFETTI_LAYER,
         colors: ['#4ade80', '#22c55e', '#bbf7d0'],
       });
       hapticSuccess();
@@ -438,6 +498,7 @@ function FreeFliesCard({
         )}
       >
         <span
+          ref={fliesRef}
           aria-hidden
           className={cn(
             'relative h-14 w-14 shrink-0 rounded-full',
