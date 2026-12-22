@@ -40,7 +40,9 @@ export default function FrogChatPreview() {
   const room = useRoomMetrics('home');
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(true);
-  const { board, speech } = useBoardChat(open, frog, day, selectDay);
+  const board = useRef(tasks);
+  useEffect(() => { board.current = tasks; }, [tasks]);
+  const { board: chatBoard, speech } = useBoardChat(open, frog, day, selectDay);
   const today = todayYmd();
   const date = day ?? today;
   const visible = tasks.filter(t => (t.date || today) === date);
@@ -57,8 +59,19 @@ export default function FrogChatPreview() {
       // Keep the preview isolated from live transcription and paid interpretation.
       if (url.includes('/api/chat/interpret')) return json({ ok: false, reason: 'preview' });
       if (url.includes('/api/chat/transcribe')) return json({ available: false });
+      if (url.includes('/api/chat/command')) {
+        if (init?.method === 'POST') return json({ ok: false, reason: 'preview' });
+        const id = new URL(url, location.href).searchParams.get('task');
+        const row = board.current.find(t => t.id === id);
+        if (id) return json({ task: { type: 'regular', date: row?.date, notes: '', checklist: [], startTime: row?.time ?? '', endTime: '', reminder: '' } });
+        return json({ tasks: board.current.filter(t => !t.completed)
+          .map(t => ({ id: t.id, title: t.text, date: t.date ?? todayYmd(), time: t.time ?? '' })) });
+      }
       if (url.indexOf('/api/tasks') >= 0) {
         const body = JSON.parse(String(init?.body ?? '{}'));
+        if (body.move) setTasks(prev => prev.map(t => t.id === body.taskId ? { ...t, date: body.move.date } : t));
+        if (body.schedule) setTasks(prev => prev.map(t => t.id === body.taskId ? { ...t, time: body.schedule.startTime } : t));
+        if (body.dateKey) setTasks(prev => prev.filter(t => t.id !== body.taskId));
         const batchId = crypto.randomUUID();
         const rows: PreviewTask[] = (body.tasks ?? []).map((t: {
           text: string; dates: string[]; startTime?: string; repeatRule?: Goal['every'] & { byWeekday?: number[] }
@@ -136,7 +149,7 @@ export default function FrogChatPreview() {
             accountId: 'goal-preview',
             tags: [],
             tasks,
-            board,
+            board: chatBoard,
             onChange: () => {},
           }}
         />

@@ -62,6 +62,32 @@ import {
 } from './conversation';
 import { GoalEditor, dateLabel, type EditorView } from './GoalEditor';
 import {
+  adoptAnswer,
+  advance,
+  answerCommand,
+  chooseTask,
+  commandExample,
+  detectCommand,
+  fillCommand,
+  reask,
+  setScope,
+  soundsLikeCommand,
+  startCommand,
+  type BoardTask,
+  type Command,
+  type CommandReply,
+} from './commands';
+import {
+  afterChange,
+  askAboutBoard,
+  commandAction,
+  CommandError,
+  fetchBoardTasks,
+  revertAction,
+  settled,
+} from './commandActions';
+import { CommandBar, CommandCards } from './CommandCards';
+import {
   hapticError,
   hapticSelect,
   hapticSuccess,
@@ -138,18 +164,19 @@ function SaveNotice({ turn, busy, undo, dismiss }: {
       node.removeEventListener('pointerleave', start);
     };
   }, [busy]);
-  const summary = turn.updated ? 'Goal updated'
-    : turn.goals.length > 1 ? turn.goals.length + ' goals added' : 'Goal added';
+  const summary = turn.command?.done ?? (turn.updated ? 'Goal updated'
+    : turn.goals.length > 1 ? turn.goals.length + ' goals added' : 'Goal added');
+  const undoable = !turn.command || !!turn.command.undo?.length;
   return (
     <div ref={ref} className={s.saveNotice} style={TOAST_SURFACE_STYLE} dir="ltr">
       <span role="status">
         {!busy && <Check className="size-6 rounded-full bg-[#dcf6ad] p-1 text-[#27542c]" strokeWidth={4} aria-hidden />}
         {busy ? 'Undoing…' : summary}
       </span>
-      <button type="button" disabled={busy} onClick={undo}
+      {undoable ? <button type="button" disabled={busy} onClick={undo}
         className="h-11 rounded-[14px] bg-primary/10 px-3.5 text-sm font-bold text-primary transition-colors hover:bg-primary/15 active:bg-primary/20 disabled:opacity-50">
         Undo
-      </button>
+      </button> : <span className="h-11 w-2" aria-hidden />}
     </div>
   );
 }
@@ -276,6 +303,17 @@ const EXAMPLES = [
   { text: 'I want to run more', icon: 'run' },
   { text: 'Dentist tomorrow at 3pm', detail: 'Remind me 15 min before', icon: 'alarm' },
 ] as const;
+const ANSWERS: Record<NonNullable<Command['ask']>, string> = {
+  which: 'Or say its name…',
+  same: 'Yes or no…',
+  date: 'Or say a day…',
+  time: 'Or say a time…',
+  reminder: 'Or say how early…',
+  note: 'Write the note…',
+  steps: 'Milk, eggs, bread…',
+  scope: 'This one or every time…',
+  confirm: 'Yes or no…',
+};
 const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
 function mirror(items: Turn[], goal: Goal) {
   return items.map((item) =>
@@ -299,7 +337,7 @@ function stale(items: Turn[]) {
 function endQuestion(history: Turn[]): Turn[] {
   const last = history[history.length - 1];
   if (!last || last.batchId || last.invite?.bondId ||
-      !(last.clarification || last.pending || last.askingAbout || last.offsetChoice || last.reviewSchedule))
+      !(last.command?.ask || last.clarification || last.pending || last.askingAbout || last.offsetChoice || last.reviewSchedule))
     return history;
   return [...history.slice(0, -1), { at: last.at, text: last.text, reply: last.reply, goals: [] }];
 }
@@ -507,17 +545,26 @@ export default function ChatSheet({
   } | null>(null);
   useRegisterOpenSheet(open && (!inline || !!edit));
   const recent = history[last];
+  const { data: boardTasks, mutate: refreshTasks } = useSWR<BoardTask[]>(
+    open && chat.board ? 'chat-board-tasks:' + chat.accountId : null,
+    fetchBoardTasks,
+    { revalidateOnFocus: false },
+  );
+  const asked = quiet ? undefined : recent?.command?.ask;
   const speaker = chat.board?.speak;
-  const showExamples = inline && examples && !recent && !initialText && !hasDraft && !job && !thinking &&
+  const hasGoals = !!chat.board && (!!boardTasks?.length || chat.tasks.some((task) => !task.completed));
+  const showExamples = inline && examples && !hasGoals && !recent && !initialText && !hasDraft && !job && !thinking &&
     !recording && !browse && !warning;
   useEffect(() => {
     if (chat.practice || !open || !showExamples) return;
     try { localStorage.setItem(examplesKey, '1'); } catch { /* Session only. */ }
   }, [open, showExamples, examplesKey, chat.practice]);
-  const awaitingChoice = recent && (recent.proposal || recent.invite?.step === 'ask' ||
+  const awaitingChoice = recent && (recent.proposal || !!recent.command?.ask || recent.invite?.step === 'ask' ||
     recent.invite?.step === 'who' || recent.invite?.step === 'link' || (!recent.batchId && (
       recent.askingAbout || recent.clarification || recent.pending || recent.choices?.length)));
   const continuing = recent && !quiet;
+  const showActions = inline && hasGoals && !showExamples && !hasDraft && !job && !thinking &&
+    !recording && !browse && !warning && !undone && !notice && !(recent && !quiet && awaitingChoice);
   const showAnswer = !!continuing && !undone && !hasDraft && !recording && !job && !thinking && !browse;
   useLayoutEffect(() => {
     if (!inline || !speaker) return;
@@ -532,14 +579,16 @@ export default function ChatSheet({
         speaker(null);
       };
     }
-    const reply = recording ? 'I’m listening…'
+    const example = commandExample(boardTasks ?? []);
+    const reply = recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
       : undone ? 'Poof. Undone.'
       : continuing ? boardReply(recent)
       : showExamples ? 'Pick an example to edit, or type your own goal.'
+      : hasGoals ? 'Tell me what to add, move or change.'
       : recent && quiet ? 'What’s next?' : 'What’s on your mind?';
     speaker(reply);
     return () => speaker(null);
-  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job]);
+  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job, boardTasks, hasGoals]);
 
   // A confirmed creation hands off to the board immediately. Keep a new
   // draft or an unanswered prompt intact if it arrived during the request.
@@ -549,7 +598,7 @@ export default function ChatSheet({
   useLayoutEffect(() => {
     if (!open || !inline || edit || browse || job || thinking || recording || hasDraft ||
         warning || awaitingChoice || quiet || (!undone && !notice)) return;
-    if (notice && !notice.updated && !undone) {
+    if (notice && !notice.updated && !notice.command && !undone) {
       if (!input.current?.value.trim() && !voiceDraft.current) close(true);
       return;
     }
@@ -756,6 +805,12 @@ export default function ChatSheet({
     if (action.undo) setUndone(true);
     setJob(null);
     const saved = next[next.length - 1];
+    const changed = action.undo ? undefined : saved?.command;
+    if (changed?.done) {
+      setNotice(saved);
+      void refreshTasks((tasks) => afterChange(tasks, changed));
+      if (changed.rest) fill(changed.rest);
+    } else void refreshTasks();
     if (inline && !action.undo && saved?.batchId && (action.created || saved.updated) && !saved.proposal) {
       // Only coach a first, simple goal the user can actually see on Today.
       const [goal] = saved.goals;
@@ -765,7 +820,7 @@ export default function ChatSheet({
       setNotice(saved);
     }
     if (dialog.current?.dataset.inline === 'true' && !action.undo) {
-      const goals = action.edited ? [action.edited] : action.created || saved?.updated ? saved?.goals : undefined;
+      const goals = changed?.done ? landed(changed) : action.edited ? [action.edited] : action.created || saved?.updated ? saved?.goals : undefined;
       arrival.current = chat.board?.reveal(goals, !!action.created);
     }
     if (action.created) {
@@ -835,6 +890,19 @@ export default function ChatSheet({
   }
   function undo() {
     const turn = history[last];
+    if (!job && turn?.command?.undo?.length) {
+      const revert = revertAction(turn.command.undo);
+      void commit({
+        label: 'Undo',
+        undo: true,
+        status: 'Undoing that change…',
+        run: async () => {
+          await revert();
+          return history.slice(0, -1);
+        },
+      });
+      return;
+    }
     const sent = turn?.invite;
     if (!job && sent?.bondId) {
       const bondId = sent.bondId;
@@ -954,7 +1022,112 @@ export default function ChatSheet({
     setLink({ taskId: goal.id, title: goal.title, open: true });
     close();
   }
-  function send(value: string, emoji?: string, voice = voiceDraft.current) {
+  function landed(command: Command): Goal[] {
+    return command.changes.filter(({ patch }) => !patch.remove).map(({ task, patch }) => ({
+      id: task.id, title: task.title, date: patch.date ?? task.date ?? ymdLocal(new Date()),
+      time: patch.time ?? task.time, days: [], tag: '', emoji: '', done: false,
+    }));
+  }
+  function settle({ command, reply }: CommandReply, text: string) {
+    const turn: Turn = { at: new Date().getTime(), text, goals: [], reply, command };
+    if (!command?.done) {
+      persist([...history, turn]);
+      hapticTick();
+      nextReaction.current = 'question';
+      if (dialog.current?.dataset.inline === 'true') void chat.board?.reveal();
+      return;
+    }
+    const apply = commandAction(command);
+    void commit({
+      label: text,
+      status: command.changes.some(({ patch }) => patch.remove) ? 'Deleting…' : 'Changing your goal…',
+      run: async () => {
+        try {
+          const applied = await apply();
+          return [...history, {
+            ...turn, command: applied,
+            reply: applied.problem ? applied.done + '. Then I got stuck: ' + applied.problem
+              : command.rest ? reply + ' And add this?' : reply,
+          }];
+        } catch (error) {
+          if (!(error instanceof CommandError)) throw error;
+          return [...history, { ...turn, command: undefined, reply: error.message }];
+        }
+      },
+    });
+  }
+  function respondTo(command: CommandReply, said: string) {
+    if (job || busy.current) return;
+    hapticSelect();
+    latest();
+    settle(command, said);
+  }
+  function commandFocus() {
+    const turn = withinMinutes(recent, 30) ? recent : undefined;
+    const change = turn?.command?.changes.length === 1 ? turn.command.changes[0] : undefined;
+    if (change && !(turn?.command?.done && change.patch.remove)) {
+      const next = turn?.command?.done ? settled(change) : change.task;
+      return { focus: boardTasks?.find((task) => task.title === next.title && (task.id === next.id || task.repeats)) ?? next };
+    }
+    const goal = turn?.batchId && turn.goals.length === 1 ? turn.goals[0] : undefined;
+    return goal?.id ? {
+      created: { id: goal.id, title: goal.title, date: goal.date, time: goal.time,
+        ...(goal.days.length || goal.every ? { repeats: true } : {}) },
+    } : {};
+  }
+  async function consider(text: string, voice: boolean, fallback: CommandReply | null) {
+    const request = Symbol();
+    interpretation.current = request;
+    busy.current = true;
+    setThinking(text);
+    const { focus } = commandFocus();
+    const answer = frogThinks ? await askAboutBoard({
+      text, dictated: voice || undefined, viewed: defaultDateKey, lastTask: focus?.id,
+    }, retryAfter) : null;
+    if (request !== interpretation.current) return;
+    interpretation.current = null;
+    busy.current = false;
+    setThinking('');
+    const reply = answer ? adoptAnswer(answer, text) : fallback;
+    if (reply) settle(reply, text);
+    else send(text, undefined, voice, true);
+  }
+  function command(text: string, voice: boolean) {
+    if (!chat.board) return false;
+    const context = {
+      tasks: boardTasks ?? [], weekend: deviceWeekend(), viewed: defaultDateKey, ...commandFocus(),
+    };
+    const open = asked && withinMinutes(recent, 30) ? recent?.command : undefined;
+    if (open) {
+      const reply = answerCommand(open, text, context);
+      if (reply) {
+        fill('');
+        settle(reply, text);
+        return true;
+      }
+    }
+    if (!boardTasks && soundsLikeCommand(text)) {
+      fill('');
+      setThinking(text);
+      busy.current = true;
+      void refreshTasks().catch(() => undefined).then((tasks) => {
+        busy.current = false;
+        setThinking('');
+        const found = detectCommand(text, { ...context, tasks: tasks ?? [] });
+        if (!found) send(text, undefined, voice, true);
+        else if ('think' in found) void consider(text, voice, found.fallback);
+        else settle(found, text);
+      });
+      return true;
+    }
+    const found = detectCommand(text, context) ?? (open ? reask(open, text, recent?.reply ?? '') : null);
+    if (!found) return false;
+    fill('');
+    if ('think' in found) void consider(text, voice, found.fallback);
+    else settle(found, text);
+    return true;
+  }
+  function send(value: string, emoji?: string, voice = voiceDraft.current, asNew = false) {
     const text = value.trim();
     if (!text || job || busy.current) return;
     if (text.length > 1500) {
@@ -966,8 +1139,10 @@ export default function ChatSheet({
     setMenu(false);
     const undoWord = wantsUndo(text);
     const undoable =
-      (!!history[last]?.batchId || !!history[last]?.invite?.bondId) &&
+      (!!history[last]?.batchId || !!history[last]?.invite?.bondId || !!history[last]?.command?.undo?.length) &&
       (undoWord === 'undo' || withinMinutes(history[last], 10));
+    const removing = /^(?:delete|remove|תמחק)/i.test(text) && !!history[last]?.command;
+    if (!emoji && !asNew && undoWord !== 'undo' && !(undoWord && undoable && !removing) && command(text, voice)) return;
     if (undoWord && undoable) {
       fill('');
       undo();
@@ -977,10 +1152,10 @@ export default function ChatSheet({
       setWarning('No recent action to undo.');
       return;
     }
-    const asked = history[last]?.invite;
+    const invited = history[last]?.invite;
     if (
       !emoji &&
-      asked?.step === 'link' &&
+      invited?.step === 'link' &&
       !history[last].goals.length &&
       agrees(text)
     ) {
@@ -1249,7 +1424,7 @@ export default function ChatSheet({
       {createPortal(
     <dialog
       ref={dialog}
-      aria-label="Add a goal"
+      aria-label="Add or change a goal"
       className={'pond-panel ' + s.root}
       data-inline={inline || undefined}
       data-editing={!!edit || undefined}
@@ -1407,6 +1582,7 @@ export default function ChatSheet({
                   {[
                     'Dentist Friday at 3pm, remind me 15 minutes before',
                     'Stretch every Monday and Friday',
+                    commandExample(boardTasks ?? []) ?? 'Move gym to Friday',
                     'I want to read more',
                   ].map((example) => (
                     <button
@@ -1614,6 +1790,31 @@ export default function ChatSheet({
                     )}
                   </>
                 )}
+                {turn.command?.ask && i === last && (
+                  <CommandCards command={turn.command} weekend={deviceWeekend()} disabled={!!job}
+                    choose={(task) => respondTo(chooseTask(turn.command!, task), task.title)}
+                    fill={(patch, said) => respondTo(fillCommand(turn.command!, patch), said)}
+                    scope={(every, said) => respondTo(setScope(turn.command!, every), said)}
+                    agree={() => respondTo(advance({ ...turn.command!, agreed: turn.command!.ask === 'confirm' }), 'Yes')}
+                    keep={() => respondTo({ reply: 'Okay, leaving it as it is.' }, 'Never mind')}
+                    reopen={boardTasks?.length ? () => respondTo(advance({
+                      ...turn.command!, changes: [], patch: turn.command!.changes[0].patch,
+                      options: boardTasks.slice(0, 12), agreed: undefined,
+                    }), 'A different goal') : undefined}
+                    asNew={turn.command.text ? () => send(turn.command!.text, undefined, false, true) : undefined} />
+                )}
+                {!inline && turn.command?.done && (
+                  <div data-response className={s.receipt}>
+                    <Check size={16} />
+                    <span>{turn.command.done}</span>
+                    {i === last && !!turn.command.undo?.length && (
+                      <button className={s.undo} disabled={!!job} onClick={undo}>
+                        <Undo2 size={14} />
+                        Undo
+                      </button>
+                    )}
+                  </div>
+                )}
                 {turn.invite?.step === 'sent' && (
                   <div data-response className={s.receipt}>
                     <Check size={16} />
@@ -1737,6 +1938,10 @@ export default function ChatSheet({
           </p>
         )}
         {showExamples && samples}
+        {showActions && <CommandBar onPick={(kind, say) => {
+          if (boardTasks) respondTo(startCommand(kind, boardTasks, defaultDateKey), say);
+          else void refreshTasks();
+        }} />}
         {browse && (
           <div className={s.ideas}>
             <header>
@@ -1763,7 +1968,7 @@ export default function ChatSheet({
             ))}
           </div>
         )}
-        {peek && !browse && (!inline || hasDraft) && (
+        {peek && !browse && !asked && (!inline || hasDraft) && (
           <div className={s.meta + ' ' + s.peek} role="status">
             {(peek.repeat || peek.date) && (
               <span>
@@ -1814,12 +2019,14 @@ export default function ChatSheet({
             rows={1}
             defaultValue={initialText}
             maxLength={1500}
-            aria-label={inline ? 'Add a goal' : 'Message'}
+            aria-label={inline ? 'Add or change a goal' : 'Message'}
             placeholder={
-              inline
+              asked
+                ? ANSWERS[asked]
+                : inline
                 ? defaultDateKey && defaultDateKey !== ymdLocal(new Date())
                   ? 'Goal for ' + dateLabel(defaultDateKey) + '…'
-                  : 'Add a goal…'
+                  : hasGoals ? 'Add or change a goal…' : 'Add a goal…'
                 : profile?.frogName ? 'Message ' + name + '…' : 'Message your frog…'
             }
             enterKeyHint="send"
