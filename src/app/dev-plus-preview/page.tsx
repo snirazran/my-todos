@@ -118,7 +118,8 @@ export default function PlusPreview() {
       <button id="dev-open-trial" onClick={() => openMembership('trial')}>Membership: trial</button>
       <button id="dev-open-active" onClick={() => openMembership('active')}>Membership: member</button>
       <button id="dev-open-preview" onClick={() => openMembership('preview')}>Membership: preview</button>
-      <button id="dev-open-welcome" onClick={() => setWelcome(mockStatus('trial'))}>Welcome</button>
+      <button id="dev-open-welcome" onClick={() => setWelcome(mockStatus('trial'))}>Welcome: trial</button>
+      <button id="dev-open-welcome-paid" onClick={() => setWelcome(mockStatus('active'))}>Welcome: member</button>
       <div id="dev-buttons" className="flex w-full max-w-sm flex-col gap-5 pt-6">
         <button
           type="button"

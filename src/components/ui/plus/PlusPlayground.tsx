@@ -87,7 +87,7 @@ function Pond() {
           <g id={shore}>
             <path fill="var(--far)" d="M0 43Q78 26 139 72T270 80Q366 21 440 45V130H0Z" />
             <path fill="var(--near)" d="M0 64C93 54 126 117 262 92S370 57 440 68V130H0Z" />
-            <path fill="var(--lake)" d="M0 99Q110 107 223 100T440 100V510H0Z" />
+            <path fill="var(--lake)" d="M0 99Q110 107 223 100T440 100V1100H0Z" />
             <g fill="none" stroke="var(--ripple)" strokeLinecap="round" strokeWidth="4">
               <path className={styles.ripples} d="M42 121h50m-25 10h18m246-15h41m-15 9h28M9 192h44m324 11h39m-86 21h32M55 215h39" />
               <ellipse className={styles.wake} cx="220" cy="168" rx="162" ry="39" />
@@ -149,6 +149,28 @@ export function PlanPond({ look, sticker, membership }: { look: FrogStampIndices
   );
 }
 
+export function ThanksPond({ look, frog, dawn, trick, playId, onPlay }: {
+  look: FrogStampIndices;
+  frog: React.RefObject<FrogHandle | null>;
+  dawn: boolean;
+  trick: number | null;
+  playId: number;
+  onPlay: () => void;
+}) {
+  const frozen = !!useReducedMotion();
+  return (
+    <div className={styles.thanksPond} data-dawn={dawn || undefined}>
+      <Pond />
+      <div className={styles.actors} data-loop={(trick !== null && tricks[trick].emote === 'dizzy') || undefined}>
+        {dawn && !frozen && <div className={styles.rays}><PurchaseBurst rarity="legendary" size={450} /></div>}
+        <Pet look={look} frog={frog} frozen={frozen} showFly={false} />
+        <GoldenBuddy welcome trick={trick === null ? undefined : tricks[trick]} playId={playId} hat={!!look.hat} onPlay={onPlay} />
+        {dawn && !frozen && <Splash hearts />}
+      </div>
+    </div>
+  );
+}
+
 function Pet({ look, frog, frozen, showFly }: {
   look: FrogStampIndices;
   frog: React.RefObject<FrogHandle | null>;
@@ -164,7 +186,7 @@ function Pet({ look, frog, frozen, showFly }: {
     </div>
   );
   return (
-    <div className={styles.pet} aria-hidden>
+    <div className={styles.pet} data-hat={look.hat || undefined} aria-hidden>
       {frozen ? frame : (
         <Frog ref={frog} indices={look} width="100%" height="100%" visualOffsetY={0} placeholder={frame} />
       )}
