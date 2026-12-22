@@ -17,7 +17,7 @@ export type Particle = {
 export type FlyArt = { wings: HTMLImageElement; normal: HTMLImageElement; gold: HTMLImageElement };
 
 const INK = '#16382a';
-const ZONE = HOP.reach - 27;
+const ZONE = HOP.reach - HOP.bubble;
 
 export function loadFlyArt(): FlyArt {
   const load = (name: string) => {
@@ -199,6 +199,20 @@ export function treeBurst(side: number, y: number): Particle[] {
     kind: 'leaf', x: x - side * 3, y: y + between(-12, 12), vx: -side * between(40, 130), vy: between(-130, 30),
     age: 0, life: between(420, 700), size: between(3.4, 6), spin: between(-1.6, 1.6), color: i % 3 ? '#a3d145' : '#d8a35c',
   }));
+}
+
+export function bubbleBurst(x: number, y: number, at: readonly [number, number]): Particle[] {
+  return [
+    { kind: 'burst', x: at[0], y: at[1], vx: 0, vy: 0, age: 0, life: 300, size: 34, spin: Math.random(), color: '#ffffff' },
+    ...Array.from({ length: 14 }, (_, i): Particle => {
+      const angle = i / 14 * Math.PI * 2, speed = between(70, 170);
+      return {
+        kind: i % 2 ? 'spark' : 'drop', x: x + Math.cos(angle) * HOP.bubble, y: y + Math.sin(angle) * HOP.bubble,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        age: -80, life: between(300, 520), size: between(2, 3.6), spin: 0, color: i % 4 ? '#ffffff' : '#bff3f5',
+      };
+    }),
+  ];
 }
 
 export function sparkle(x: number, y: number, gold: boolean): Particle[] {

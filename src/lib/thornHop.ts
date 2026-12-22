@@ -4,21 +4,18 @@ export const HOP = {
   width: 360,
   height: 640,
   trunk: 32,
-  hero: 1.15,
-  halfWidth: 30,
-  above: 25,
-  below: 28.5,
+  hero: 1.08,
+  bubble: 33,
   gravity: 1500,
   kick: 425,
-  speed: 184,
-  speedGain: 3,
+  speed: 190,
+  speedGain: 4,
   topSpeed: 320,
   top: 40,
   water: 604,
   slots: 12,
   thorn: 33,
-  thornBase: 9.2,
-  reach: 50,
+  reach: 54,
   flyEvery: 2,
   goldTicks: 330,
   maxTicks: 36_000,
@@ -29,9 +26,10 @@ export const FLY_POINTS = { normal: 3, gold: 6 };
 export const TREE_POINTS = 1;
 
 const DT = 1 / 60;
-const LEFT = HOP.trunk + HOP.halfWidth;
+const LEFT = HOP.trunk + HOP.bubble;
 const RIGHT = HOP.width - LEFT;
 
+type Point = readonly [number, number];
 export type HopStats = { score: number; trees: number; flies: number; gold: number; ticks: number };
 export type HopFly = { id: number; x: number; y: number; gold: boolean; tree: number; from: number };
 export type HopEnd = 'thorn' | 'vine' | 'water';
@@ -39,32 +37,24 @@ export type HopEvent =
   | { type: 'kick' }
   | { type: 'tree'; close: boolean }
   | { type: 'fly'; fly: HopFly }
-  | { type: 'end'; cause: HopEnd };
+  | { type: 'end'; cause: HopEnd; at: Point; slot: number | null };
 
 export const thornY = (slot: number) => HOP.top + (slot + .5) * SLOT;
 
 const stream = (seed: number, salt: number, index: number) =>
   seededFlyGameRandom((seed ^ Math.imul(index + 1, 0x9e3779b1) ^ salt) >>> 0);
 
-export const gapSize = (tree: number) => tree < 4 ? 4 : tree < 16 ? 3 : 2;
-
-export function thornCount(tree: number) {
-  return Math.min(HOP.slots - gapSize(tree), 5 + Math.floor(tree / 2));
-}
+export const gapSize = (tree: number) => tree < 1 ? 5 : tree < 4 ? 4 : tree < 12 ? 3 : 2;
 
 export function wallFor(seed: number, tree: number, previous: number) {
   const random = stream(seed, 0x51ab, tree);
   const size = gapSize(tree);
   const drift = tree ? size > 2 ? 4 : 3 : 1;
-  const low = Math.max(0, previous - drift), high = Math.min(HOP.slots - size, previous + drift);
+  const edge = size > 2 ? 0 : 1;
+  const low = Math.max(edge, previous - drift), high = Math.min(HOP.slots - size - edge, previous + drift);
   const gap = low + Math.floor(random() * (high - low + 1));
-  const free: number[] = [];
-  for (let i = 0; i < HOP.slots; i++) if (i < gap || i >= gap + size) free.push(i);
-  const thorns: number[] = [];
-  for (let left = thornCount(tree); left > 0; left--) {
-    thorns.push(free.splice(Math.floor(random() * free.length), 1)[0]);
-  }
-  return { gap, thorns: thorns.sort((a, b) => a - b) };
+  const thorns = Array.from({ length: HOP.slots }, (_, slot) => slot).filter(slot => slot < gap || slot >= gap + size);
+  return { gap, thorns };
 }
 
 function flyFor(seed: number, id: number, tree: number): HopFly {
@@ -76,37 +66,10 @@ function flyFor(seed: number, id: number, tree: number): HopFly {
   };
 }
 
-type Point = readonly [number, number];
-
-const SIDE: Point[] = [[15.5, -22], [17.5, -15], [20, -6], [25.6, 0], [24, 6], [22.4, 12], [18.4, 18], [14.7, 21], [6.7, 24.5]];
-const HALF = SIDE.map(([x, y]): Point => [x * HOP.hero, y * HOP.hero]);
-const BODY: Point[] = [...HALF, ...HALF.map(([x, y]): Point => [-x, y]).reverse()];
-
-function turned(points: Point[], x: number, y: number, turn: number): Point[] {
-  const sin = turn - turn * turn * turn / 6, cos = 1 - turn * turn / 2 + turn * turn * turn * turn / 24;
-  return points.map(([px, py]): Point => [x + px * cos - py * sin, y + px * sin + py * cos]);
-}
-
-function toSegment([px, py]: Point, [ax, ay]: Point, [bx, by]: Point) {
+function nearestOn([px, py]: Point, [ax, ay]: Point, [bx, by]: Point): Point {
   const dx = bx - ax, dy = by - ay;
   const u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-  const x = px - ax - dx * u, y = py - ay - dy * u;
-  return Math.sqrt(x * x + y * y);
-}
-
-const side = ([ax, ay]: Point, [bx, by]: Point, [px, py]: Point) => (bx - ax) * (py - ay) - (by - ay) * (px - ax) > 0;
-
-function shapeGap(body: Point[], thorn: Point[]) {
-  let nearest = Infinity;
-  for (let i = 0; i < body.length; i++) {
-    const a = body[i], b = body[(i + 1) % body.length];
-    for (let j = 0; j + 1 < thorn.length; j++) {
-      const c = thorn[j], d = thorn[j + 1];
-      if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) return 0;
-      nearest = Math.min(nearest, toSegment(a, c, d), toSegment(c, a, b), toSegment(d, a, b));
-    }
-  }
-  return nearest;
+  return [ax + dx * u, ay + dy * u];
 }
 
 export function createHop(seed: number) {
@@ -116,23 +79,26 @@ export function createHop(seed: number) {
     ...wallFor(seed, 0, 4), fly: flyFor(seed, 0, 1), over: false, nearest: Infinity,
   };
 
-  function thornGap() {
+  function nearestThorn() {
     const wall = hop.dir > 0 ? HOP.width - HOP.trunk : HOP.trunk;
     const tip = wall - hop.dir * HOP.thorn;
-    if ((wall - hop.x) * hop.dir > HOP.thorn + 36) return Infinity;
-    const body = turned(BODY, hop.x, hop.y, hop.tilt);
-    let nearest = Infinity;
-    for (const slot of hop.thorns) {
-      const y = thornY(slot);
-      if (Math.abs(hop.y - y) > 46) continue;
-      nearest = Math.min(nearest, shapeGap(body, [[wall, y - HOP.thornBase], [tip, y], [wall, y + HOP.thornBase]]));
+    let gap = Infinity, slot = -1, at: Point = [tip, hop.y];
+    if ((wall - hop.x) * hop.dir > HOP.thorn + HOP.bubble + 6) return { gap, slot, at };
+    for (const each of hop.thorns) {
+      const y = thornY(each);
+      for (const base of [y - SLOT / 2, y + SLOT / 2]) {
+        const point = nearestOn([hop.x, hop.y], [wall, base], [tip, y]);
+        const dx = point[0] - hop.x, dy = point[1] - hop.y;
+        const away = Math.sqrt(dx * dx + dy * dy) - HOP.bubble;
+        if (away < gap) [gap, slot, at] = [away, each, point];
+      }
     }
-    return nearest;
+    return { gap, slot, at };
   }
 
-  function end(events: HopEvent[], cause: HopEnd) {
+  function end(events: HopEvent[], cause: HopEnd, at: Point, slot: number | null = null) {
     hop.over = true;
-    events.push({ type: 'end', cause });
+    events.push({ type: 'end', cause, at, slot });
     return events;
   }
 
@@ -149,10 +115,10 @@ export function createHop(seed: number) {
     hop.x += hop.dir * hop.speed * DT;
     hop.tilt += ((.1 + Math.max(-.2, Math.min(.26, hop.vy / 2200))) * hop.dir - hop.tilt) * .22;
 
-    if (hop.y - HOP.above <= HOP.top) return end(events, 'vine');
-    if (hop.y + HOP.below >= HOP.water) return end(events, 'water');
-    const gap = thornGap();
-    if (gap <= 0) return end(events, 'thorn');
+    if (hop.y - HOP.bubble <= HOP.top) return end(events, 'vine', [hop.x, HOP.top]);
+    if (hop.y + HOP.bubble >= HOP.water) return end(events, 'water', [hop.x, HOP.water]);
+    const { gap, slot, at } = nearestThorn();
+    if (gap <= 0) return end(events, 'thorn', at, slot);
     hop.nearest = Math.min(hop.nearest, gap);
 
     const { fly } = hop;
@@ -209,7 +175,7 @@ export function replayHop(seed: number, taps: unknown): HopStats | null {
 
 export function hopSeed(day: string) {
   let hash = 0x811c9dc5;
-  for (const char of 'thorn-hop-v4:' + day) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  for (const char of 'thorn-hop-v5:' + day) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
   hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
   return (hash ^ (hash >>> 13)) >>> 0;
 }

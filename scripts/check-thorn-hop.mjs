@@ -10,9 +10,9 @@ registerHooks({
   },
 });
 const { flyDay, flyStreak } = await import('../src/lib/flyChallenge.ts');
-const { flyGameReward, sanitizeFlyGameName, seededFlyGameRandom } = await import('../src/lib/flyGame.ts');
+const { flyGameReward, sanitizeFlyGameName } = await import('../src/lib/flyGame.ts');
 const { beatenShare, placeOf, raceCall, raceRows, raceTargets } = await import('../src/lib/flyRace.ts');
-const { HOP, SLOT, createHop, gapSize, hopSeed, replayHop, thornCount, wallFor } = await import('../src/lib/thornHop.ts');
+const { HOP, SLOT, createHop, gapSize, hopSeed, replayHop, wallFor } = await import('../src/lib/thornHop.ts');
 
 const end = Date.parse('2026-12-31T23:59:59.999Z');
 assert.equal(flyDay(end).resetsAt, end + 1);
@@ -26,53 +26,57 @@ assert.equal(flyGameReward(1), 5);
 assert.equal(flyGameReward(999), 15);
 assert.equal(sanitizeFlyGameName('  <Jelly>  '), 'Jelly');
 
-function crossing(game, random, taps) {
-  const { hop } = game;
-  const tree = hop.trees;
-  const early = 90 + random() * 460, late = random() < .4 ? early : 90 + random() * 460;
-  const turn = 60 + random() * 180, slack = 14 + random() * 26;
-  const free = random() < .6;
-  let last = -99, next = hop.tick + Math.floor(random() * 30);
-  while (!hop.over && hop.trees === tree) {
-    const aim = (hop.x - 180) * hop.dir + 122 < turn ? early : late;
-    const tap = !hop.tick || (free ? hop.tick >= next : hop.y > aim + slack && hop.vy > -120 && hop.tick - last >= 7);
-    if (tap) {
-      taps.push(last = hop.tick);
-      next = last + 8 + Math.floor(random() * 28);
-    }
-    game.step(tap);
-  }
-  return !hop.over;
+const SPARE = 3;
+const REST = 6;
+const FREE = [HOP.top + HOP.bubble + SPARE, HOP.water - HOP.bubble - SPARE];
+
+function clear(x, y, wall, tip, slot) {
+  if (slot < 0 || slot >= HOP.slots) return true;
+  const middle = HOP.top + (slot + .5) * SLOT;
+  return [middle - SLOT / 2, middle + SLOT / 2].every(base => {
+    const dx = tip - wall, dy = middle - base;
+    const along = Math.max(0, Math.min(1, ((x - wall) * dx + (y - base) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(wall + dx * along - x, base + dy * along - y) > HOP.bubble + SPARE;
+  });
 }
 
-export function solve(seed, trees, options = 24) {
-  const game = createHop(seed);
-  const random = seededFlyGameRandom(seed + 1);
-  const trail = [];
-  let state = { ...game.hop }, taps = [], work = 0;
-  while (game.hop.trees < trees) {
-    assert(++work < 6000, 'No way through seed ' + seed + ' past tree ' + game.hop.trees);
-    let best = null;
-    for (let i = 0; i < options * (best ? 1 : 6); i++) {
-      Object.assign(game.hop, state);
-      const added = [];
-      if (!crossing(game, random, added)) continue;
-      const middle = HOP.top + (game.hop.gap + gapSize(game.hop.trees) / 2) * SLOT;
-      const worth = random() * 40 - Math.abs(game.hop.y - middle) - Math.abs(game.hop.vy) / 40;
-      if (!best || worth > best.worth) best = { worth, state: { ...game.hop }, taps: added };
+function opening(x, dir, { gap, thorns }) {
+  const wall = dir > 0 ? HOP.width - HOP.trunk : HOP.trunk;
+  if ((wall - x) * dir > HOP.thorn + HOP.bubble + SPARE) return FREE;
+  const size = HOP.slots - thorns.length, tip = wall - dir * HOP.thorn;
+  const range = [HOP.top + (gap + size / 2) * SLOT, HOP.top + (gap + size / 2) * SLOT];
+  while (range[0] > FREE[0] && clear(x, range[0] - 1, wall, tip, gap - 1)) range[0]--;
+  while (range[1] < FREE[1] && clear(x, range[1] + 1, wall, tip, gap + size)) range[1]++;
+  return range;
+}
+
+function solve(seed, trees) {
+  let x = HOP.width / 2, dir = 1, tree = 0, wall = wallFor(seed, 0, 4);
+  let states = [{ y: 330, vy: 0, since: REST, tap: null }];
+  for (let tick = 0; ; tick++) {
+    x += dir * Math.min(HOP.topSpeed, HOP.speed + tree * HOP.speedGain) / 60;
+    const [low, high] = opening(x, dir, wall);
+    const next = new Map();
+    for (const state of states) {
+      for (const tap of tick ? state.since >= REST ? [false, true] : [false] : [true]) {
+        const vy = (tap ? -HOP.kick : state.vy) + HOP.gravity / 60, y = state.y + vy / 60;
+        if (y < low || y > high) continue;
+        const key = Math.round(y / 6) * 100 + Math.round(vy / 60);
+        if (!next.has(key)) next.set(key, { y, vy, since: tap ? 1 : state.since + 1, tap: tap ? { tick, before: state.tap } : state.tap });
+      }
     }
-    if (best) {
-      trail.push({ state, count: taps.length });
-      state = best.state;
-      taps.push(...best.taps);
-    } else {
-      const back = trail.splice(-2 - Math.floor(random() * 5))[0] ?? { state: { ...createHop(seed).hop }, count: 0 };
-      state = back.state;
-      taps.length = back.count;
-    }
-    Object.assign(game.hop, state);
+    states = [...next.values()];
+    assert(states.length, 'No way through seed ' + seed + ' past tree ' + tree);
+    const edge = HOP.trunk + HOP.bubble;
+    if (dir > 0 ? x < HOP.width - edge : x > edge) continue;
+    x = dir > 0 ? HOP.width - edge : edge;
+    dir = -dir;
+    if (++tree === trees) break;
+    wall = wallFor(seed, tree, wall.gap);
   }
-  return { taps, stats: game.stats() };
+  const taps = [];
+  for (let tap = states[0].tap; tap; tap = tap.before) taps.unshift(tap.tick);
+  return taps;
 }
 
 const seeds = new Set();
@@ -81,20 +85,19 @@ for (let i = 0; i < 366; i++) {
   const seed = hopSeed(day);
   assert(!seeds.has(seed));
   seeds.add(seed);
-  let gap = 5;
+  let gap = 4;
   for (let tree = 0; tree < 120; tree++) {
     const wall = wallFor(seed, tree, gap);
     const { thorns } = wall;
-    assert(wall.gap >= gap - 4 && wall.gap <= gap + 5);
+    assert(wall.gap >= gap - 4 && wall.gap <= gap + 4);
     gap = wall.gap;
-    assert.equal(new Set(thorns).size, thornCount(tree));
-    assert(thorns.every(slot => slot >= 0 && slot < HOP.slots));
-    assert(Array.from({ length: HOP.slots - 1 }, (_, slot) => slot)
-      .some(slot => !thorns.includes(slot) && !thorns.includes(slot + 1)));
+    const size = gapSize(tree);
+    assert(size >= 2 && gap >= 0 && gap + size <= HOP.slots);
+    assert.deepEqual(thorns, Array.from({ length: HOP.slots }, (_, slot) => slot).filter(slot => slot < gap || slot >= gap + size));
   }
-  const { taps, stats } = solve(seed, 80);
+  const taps = solve(seed, 80);
   const replayed = replayHop(seed, taps);
-  assert(replayed.score >= stats.score);
+  assert(replayed.trees >= 80);
   assert.deepEqual(replayed, replayHop(seed, taps));
 }
 
@@ -116,4 +119,4 @@ assert.equal(replayHop(seed, [0]).score <= 1, true);
 for (const bad of [null, {}, [], [1], [0, 0], [0, 5, 4], [0, 1.5], [0, '9'], [0, HOP.maxTicks], [0, 5000], Array(7000).fill(0)]) {
   assert.equal(replayHop(seed, bad), null);
 }
-console.log('Thorn Hop checks passed: 366 daily courses are open for 80 trees, replays match, bad runs are refused.');
+console.log('Thorn Hop checks passed: 366 daily courses can be passed for 80 trees with room to spare, replays match, bad runs are refused.');

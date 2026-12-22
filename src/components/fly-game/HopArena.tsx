@@ -11,7 +11,7 @@ import { fieldSize, placeOf, rankText, type Target } from '@/lib/flyRace';
 import type { FlyRung } from '@/lib/flyChallenge';
 import { FLY_POINTS, HOP, TICK_MS, TREE_POINTS, createHop, thornY, type HopEnd, type HopEvent, type HopStats } from '@/lib/thornHop';
 import {
-  drawFlag, drawFly, drawParticles, drawZone, flapPuff, loadFlyArt, looseLeaf,
+  bubbleBurst, drawFlag, drawFly, drawParticles, drawZone, flapPuff, loadFlyArt, looseLeaf,
   sparkle, splash, treeBurst, type FlyArt, type Particle,
 } from './hopPainter';
 import { BACK, GRAB, GULP, HOME, OUT, SHUT_AT, drawTongue, type Tongue } from './hopTongue';
@@ -49,7 +49,7 @@ const LOBBY_Y = 318;
 const SHORE = .885;
 const FLAP_DOWN = 75;
 const FLAP_UP = 260;
-const HIT_FREEZE = 120;
+const HIT_FREEZE = 210;
 const CARD_DELAY = 520;
 const TOP_SPACE = 62;
 const BOTTOM_SPACE = 18;
@@ -82,12 +82,15 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
   const hero = useRef<HTMLDivElement>(null);
   const leftWing = useRef<HTMLDivElement>(null);
   const rightWing = useRef<HTMLDivElement>(null);
+  const crew = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
   const frogBox = useRef<HTMLDivElement>(null);
   const zoom = useRef(LOBBY_ZOOM);
   const frog = useRef<FrogHandle>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [score, setScore] = useState(0);
   const [thorns, setThorns] = useState(freshThorns);
+  const [struck, setStruck] = useState<{ side: number; slot: number } | null>(null);
   const [sky, setSky] = useState(0);
   const [toast, setToast] = useState<{ id: number; text: string; tone: 'plain' | 'gold' } | null>(null);
   const [mode, setMode] = useState<Mode>('ready');
@@ -103,6 +106,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
     scene.current = newScene(seed);
     setScore(0);
     setThorns(freshThorns());
+    setStruck(null);
     setSky(0);
     setToast(null);
     setMode('ready');
@@ -276,7 +280,9 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
             vy: event.cause === 'thorn' ? -250 : event.cause === 'vine' ? 60 : hop.vy,
             spin: event.cause === 'water' ? 0 : -hop.dir * 7,
           });
-          if (loud) playMiss();
+          s.particles.push(...bubbleBurst(hop.x, hop.y, event.at));
+          if (event.slot !== null) setStruck({ side: hop.dir > 0 ? 1 : 0, slot: event.slot });
+          if (loud) playPop();
           hapticError();
           setMode('hit');
         }
@@ -322,6 +328,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         s.freeze -= dt;
         if (s.freeze > 0) return;
         s.mode = 'fall';
+        if (live.current.sound) playMiss();
         setMode('fall');
       }
       const { body } = s;
@@ -367,12 +374,14 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       const wide = (1 - s.stretch * .35) * zoom.current, tall = (1 + s.stretch) * zoom.current;
       zoom.current += ((live.current.active ? 1 : LOBBY_ZOOM) - zoom.current) * Math.min(1, dt / 95);
       hero.current!.style.transform = 'translate3d(' + (left + x * scale).toFixed(2) + 'px,' + (top + y * scale).toFixed(2)
-        + 'px,0) rotate(' + s.tilt.toFixed(4) + 'rad) scale(' + wide.toFixed(4) + ',' + tall.toFixed(4) + ')';
+        + 'px,0) rotate(' + s.tilt.toFixed(4) + 'rad)';
+      crew.current!.style.transform = 'scale(' + wide.toFixed(4) + ',' + tall.toFixed(4) + ')';
+      bubble.current!.style.transform = 'scale(' + (zoom.current * (1 + s.puff * .3)).toFixed(4) + ')';
 
       const flying = s.mode === 'play' || s.mode === 'hit';
       s.turn += ((flying ? hop.dir : 0) - s.turn) * Math.min(1, dt / 55);
       const wall = hop.dir > 0 ? HOP.width - HOP.trunk - x : x - HOP.trunk;
-      const tuck = flying ? Math.max(0, Math.min(1, (112 - wall) / 44)) : 0;
+      const tuck = flying ? Math.max(0, Math.min(1, (134 - wall) / 36)) : 0;
       const limp = s.mode === 'fall' ? 24 + Math.sin(s.clock / 38) * 14 : s.mode === 'float' ? -22 : null;
       const angle = limp ?? wingAngle(s.clock - s.flapped, s.mode === 'play' ? hop.vy : 0);
       for (const [side, wing] of [[-1, leftWing.current!], [1, rightWing.current!]] as const) {
@@ -531,21 +540,24 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         )}
         {(['left', 'right'] as const).map((side, index) => (
           <div key={side} className={styles.tree} data-side={side} aria-hidden>
-            <span className={styles.trunk} />
             {Array.from({ length: HOP.slots }, (_, slot) => (
-              <span key={slot} className={styles.thorn} data-on={thorns[index].includes(slot)} data-flip={slot % 2 === 1}
+              <span key={slot} className={styles.thorn} data-on={thorns[index].includes(slot)} data-hit={struck?.side === index && struck.slot === slot}
                 style={{ top: (layout?.top ?? 0) + thornY(slot) * unit }} />
             ))}
+            <span className={styles.trunk} />
           </div>
         ))}
         <div ref={hero} className={styles.hero}>
-          <div ref={leftWing} className={styles.wing} />
-          <div ref={rightWing} className={styles.wing} />
-          <div ref={frogBox} className={styles.frog} style={{ top: FROG_TOP * unit, width: FROG_WIDTH * unit, height: FROG_HEIGHT * unit, marginLeft: -FROG_WIDTH * unit / 2, transformOrigin: '50% ' + (RIM - FROG_TOP) * unit + 'px' }}>
-            {layout && <Frog ref={frog} width={Math.round(FROG_WIDTH * unit)} height={Math.round(FROG_HEIGHT * unit)}
-              indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} oversample={active ? 1.25 : LOBBY_ZOOM} />}
+          <div ref={crew} className={styles.crew}>
+            <div ref={leftWing} className={styles.wing} />
+            <div ref={rightWing} className={styles.wing} />
+            <div ref={frogBox} className={styles.frog} style={{ top: FROG_TOP * unit, width: FROG_WIDTH * unit, height: FROG_HEIGHT * unit, marginLeft: -FROG_WIDTH * unit / 2, transformOrigin: '50% ' + (RIM - FROG_TOP) * unit + 'px' }}>
+              {layout && <Frog ref={frog} width={Math.round(FROG_WIDTH * unit)} height={Math.round(FROG_HEIGHT * unit)}
+                indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} oversample={active ? 1.25 : LOBBY_ZOOM} />}
+            </div>
+            <span className={styles.shellBoat} />
           </div>
-          <span className={styles.shellBoat} />
+          <span ref={bubble} className={styles.bubble} />
         </div>
         <span className={styles.vine} aria-hidden />
         <div className={styles.water} aria-hidden>
