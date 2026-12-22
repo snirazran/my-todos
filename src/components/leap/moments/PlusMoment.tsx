@@ -9,10 +9,12 @@ import { playFlyLand, playPop, playPurchaseFanfare } from '@/lib/catchSounds';
 import { plusWeeksTotal, upcomingPlusWeeks } from '@/lib/leap/plusWeeks';
 import type { LeapView } from '@/lib/leap/types';
 import { weekEndDay } from '../leapCopy';
+import { LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Perch, PlusBubble, PlusButton } from './pieces';
+import { GiftImage, MomentFrog, PlusBubble } from './pieces';
 import styles from './Moments.module.css';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 const WEEKS = 4;
 const ARRIVE = 420;
@@ -56,19 +58,19 @@ export function PlusMoment({ view, open, onClose }: {
     if (!reduce) frog.current?.fireEmote('hop');
   };
   return (
-    <LeapMoment open={open} label="One more gift with Plus" mood={leapMood(view.league)}
+    <LeapMoment open={open} label="One more gift with Plus" mood={leapMood(view.league)} className={styles.pitching}
       onClose={() => onClose(false)} onSkip={done ? undefined : skip}>
       <MomentTitle id="plus" title="One more gift for you"
         body={beat >= 2 ? `You earned it with your weekly goal. Join Plus by ${weekEndDay(view.week.weekKey)} to open it.` : ' '} />
       <div className={styles.stage}>
-        <Perch league={view.league} className={styles.stagePerch}>
+        <LeapThrone league={view.league} className={styles.stageThrone}>
           <motion.span className={styles.plusHero} initial={false}
             animate={beat >= 1 ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: '-30dvh', scale: 0.5 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', duration: 1, bounce: 0.3 }}>
             <PlusBubble view={view} rewards={view.week.chest.plusRewards} onClick={poke} />
           </motion.span>
-          <span className={styles.plusFrog}><MomentFrog ref={frog} /></span>
-        </Perch>
+          <span className={styles.seat}><MomentFrog ref={frog} /></span>
+        </LeapThrone>
       </div>
       <MomentFooter show={beat >= WEEK_BEAT}>
         <div className={styles.weeks}>
@@ -90,7 +92,7 @@ export function PlusMoment({ view, open, onClose }: {
             <small>in {WEEKS} weeks</small>
           </motion.p>
         </div>
-        <PlusButton onClick={() => onClose(true)}>Open it with Plus</PlusButton>
+        <PlusButton title="Open it with Plus" onClick={(event) => { event.stopPropagation(); onClose(true); }} />
         <MomentButton quiet onClick={() => onClose(false)}>Not now</MomentButton>
       </MomentFooter>
     </LeapMoment>

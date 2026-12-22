@@ -7,7 +7,8 @@ import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { playTick } from '@/lib/catchSounds';
 import { leagueProgress, leagueTitle, nextLeagueName } from './leapCopy';
-import { GiftImage, MomentFrog, Perch } from './moments/pieces';
+import { GiftImage, MomentFrog } from './moments/pieces';
+import { LeapThrone } from './world/LeapThrone';
 import styles from './LeagueShowcase.module.css';
 
 function LeagueLine({ view, league }: { view: LeapView; league: number }) {
@@ -123,7 +124,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
           position.set(clamp(gesture.origin + offset));
         }}
         onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-        <motion.div ref={track} className="mx-auto flex w-[min(100%,calc(50%+10rem))] will-change-transform" style={{ transform }}>
+        <motion.div ref={track} className="mx-auto flex w-full will-change-transform" style={{ transform }}>
           {view.leagues.map((league, i) => {
             const title = leagueTitle(league.label);
             return (
@@ -131,20 +132,20 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
                 <div className="px-5">
                   <h1 className="px-9 leading-tight">
                     <button type="button" aria-haspopup="dialog" aria-expanded={expanded} onClick={() => onOpen(i)}
-                      className="inline-flex min-h-11 max-w-full items-center justify-center gap-1 text-[21px] font-black tracking-tight text-white focus-visible:outline-white narrow:text-lg">
+                      className="inline-flex min-h-11 max-w-full items-center justify-center gap-1 text-[21px] font-bold tracking-tight text-white focus-visible:outline-white narrow:text-lg">
                       <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{title}</span>
                       <span className="sr-only"> · See league goals and gifts</span>
                       <ChevronDown aria-hidden className="size-5 shrink-0 opacity-80" strokeWidth={3} />
                     </button>
                   </h1>
-                  <p className="-mt-1 min-h-5 text-[13.5px] font-bold text-white/90"><LeagueLine view={view} league={i} /></p>
+                  <p className="-mt-1 min-h-5 text-[14px] font-semibold text-white"><LeagueLine view={view} league={i} /></p>
                 </div>
                 <div aria-hidden className={styles.scene}>
-                  <Perch league={i} className={styles.perch}>
+                  <LeapThrone league={i} className={styles.throne}>
                     {i === view.league
                       ? <span className={styles.frog}><MomentFrog /></span>
                       : <GiftImage view={view} rewards={league.weekRewards} className={styles.gift} />}
-                  </Perch>
+                  </LeapThrone>
                 </div>
               </div>
             );

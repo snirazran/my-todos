@@ -9,9 +9,10 @@ import { playFlyLand, playLeapLand, playPop, playTick } from '@/lib/catchSounds'
 import type { LeapJoin, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leapTarget } from '../leapCopy';
+import { LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Perch, Splash } from './pieces';
+import { GiftImage, MomentFrog, Splash } from './pieces';
 import styles from './Moments.module.css';
 
 const LILY_FROM = 450;
@@ -127,10 +128,10 @@ export function JoinMoment({ join, view, open, onClose }: {
                 initial={false}
                 animate={lilies > i ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.3, y: 26 }}
                 transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.6, bounce: 0.42 }}>
-                <Perch league={i} dip={!i && landed}>
+                <LeapThrone league={i} className={styles.pathThrone} dip={!i && landed}>
                   {!i && <Splash on={landed} />}
                   {!i && (
-                    <span className={cn(styles.pathFrog, styles.faller)} data-fall={landed ? 'done' : falling ? 'on' : undefined}>
+                    <span className={cn(styles.seat, styles.faller)} data-fall={landed ? 'done' : falling ? 'on' : undefined}>
                       <span className={cn(styles.giftBody, landed && styles.giftLand)}><MomentFrog ref={frog} /></span>
                     </span>
                   )}
@@ -139,7 +140,7 @@ export function JoinMoment({ join, view, open, onClose }: {
                       <GiftImage view={view} rewards={league.weekRewards} />
                     </span>
                   )}
-                </Perch>
+                </LeapThrone>
               </motion.span>
             </Fragment>
           );

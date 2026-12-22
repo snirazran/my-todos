@@ -95,7 +95,7 @@ function ScenarioData({ view, children }: { view: LeapView; children: ReactNode 
     <SWRConfig
       value={{
         provider: () => new Map(),
-        fallback: { [leapViewKey()]: view, '/api/leap/board': { board: sampleLeapBoard(view) } },
+        fallback: { [leapViewKey()]: view, '/api/leap/board?near=1': { board: sampleLeapBoard(view) } },
         revalidateOnMount: false,
         revalidateIfStale: false,
         revalidateOnFocus: false,

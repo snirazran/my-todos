@@ -12,10 +12,10 @@ import { cn } from '@/lib/utils';
 import { leagueArt, leagueProgress, leapPlusChestWaiting, tasksWord } from './leapCopy';
 import { LeagueWeeks } from './LeapTaskTrail';
 import { LeapBundle } from './LeapBundle';
-import { LeapPlusButton } from './LeapPlusButton';
 import { LeapPondArt } from './LeapPondArt';
 import { useLeapDialog } from './useLeapDialog';
 import { useLeapClaim } from './useLeapClaim';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 function LeagueGifts({ view, focus, onClose }: {
   view: LeapView;
@@ -104,8 +104,8 @@ function LeagueGifts({ view, focus, onClose }: {
               Explore your extra Plus gift
             </button>
           ) : (
-            <LeapPlusButton title={waiting ? 'Unlock your Plus gift' : 'Explore Plus'}
-              subtitle={waiting ? 'Your weekly goal is complete' : 'One weekly goal, two gifts'}
+            <PlusButton title={waiting ? 'Unlock your Plus gift' : 'Explore Plus'}
+              sub={waiting ? 'Your weekly goal is complete' : 'One weekly goal, two gifts'}
               onClick={upgrade} className="mt-5" />
           ))}
           <p className="mx-auto mt-4 max-w-[34ch] text-center text-xs font-medium leading-relaxed text-muted-foreground">

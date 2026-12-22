@@ -2,7 +2,7 @@
   --size: min(118px, calc((100vw - 44px) / 3.1), 15dvh);
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   list-style: none;
 }
@@ -11,11 +11,12 @@
 .item { position: relative; display: flex; flex-direction: column; align-items: center; min-width: var(--size); }
 .item > button { position: relative; display: block; width: var(--size); aspect-ratio: 1; transition: transform 120ms ease-out; }
 .item > button:active:not(:disabled) { transform: scale(.95); }
-.pad { position: absolute; left: 50%; bottom: -5%; width: 134%; translate: -48.5%; }
+.pad { --reach: .27; position: absolute; left: 50%; bottom: 2%; width: 104%; translate: -50%; }
+.pad :global(svg) { overflow: visible; }
 .item:not([data-shown]) .pad { opacity: 0; scale: .4; }
 .pad { transition: opacity 160ms, scale 340ms cubic-bezier(.3, 1.5, .5, 1); }
 .row[data-plus] { --ripple: #ffdf74; }
-.art { position: absolute; z-index: 2; left: 23%; right: 23%; bottom: 21%; display: block; }
+.art { position: absolute; z-index: 2; left: 22%; right: 22%; bottom: 17%; display: block; }
 .falling { translate: 0 -72dvh; opacity: 0; }
 .falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 60ms; }
 .falling[data-phase="2"] { translate: 0 0; opacity: 1; }

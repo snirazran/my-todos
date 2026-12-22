@@ -7,12 +7,13 @@ import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playBoxShake, playFlyLand, playLeapLand, playPop } from '@/lib/catchSounds';
 import type { LeapView } from '@/lib/leap/types';
 import { leagueArt, leagueProgress, leapChestState, nextLeagueName, tasksWord } from '../leapCopy';
-import { LeapPlusButton } from '../LeapPlusButton';
+import { LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, usePadSounds } from './GiftPads';
-import { GiftImage, MomentFrog, Perch, WeekStamps } from './pieces';
+import { GiftImage, MomentFrog, WeekStamps } from './pieces';
 import styles from './Moments.module.css';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 export type GoalChoice = 'open' | 'plus' | 'later';
 
@@ -86,12 +87,12 @@ export function GoalMoment({ view, open, onChoice }: {
         <MomentTitle id="done" title="You did it!"
           body={plusOnly ? 'Your Plus gift is ready to open.' : `${tasksWord(Math.max(hops, target))} done. You reached your weekly goal and won:`} />
       ) : (
-        <MomentTitle id="count" title={<span className={styles.count}>{count}<small>/{target}</small></span>} body="tasks this week" />
+        <MomentTitle id="count" title={<span className={styles.count}>{count}</span>} body={`of ${tasksWord(target)} this week`} />
       )}
       <div className={styles.stage}>
-        <Perch league={view.league} className={styles.stagePerch}>
-          <span className={styles.stageFrog}><MomentFrog ref={frog} /></span>
-        </Perch>
+        <LeapThrone league={view.league} className={styles.stageThrone}>
+          <span className={styles.seat}><MomentFrog ref={frog} /></span>
+        </LeapThrone>
       </div>
       <div className={styles.goalGifts}>
         <GiftPads {...pads} gifts={main} local={local} plus={plusOnly} small={both} />
@@ -109,9 +110,9 @@ export function GoalMoment({ view, open, onChoice }: {
         )}
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {extra && !both && (
-          <LeapPlusButton title="One more with Plus" subtitle="See your extra gift"
-            prizes={<GiftImage view={view} rewards={chest.plusRewards} className="-my-3 size-11 object-contain" />}
-            onClick={() => choose('plus')} />
+          <PlusButton title="One more with Plus" sub="See your extra gift"
+            trailing={<GiftImage view={view} rewards={chest.plusRewards} className="size-11 object-contain" />}
+            onClick={(event) => { event.stopPropagation(); choose('plus'); }} />
         )}
         <MomentButton disabled={busy} onClick={() => choose('open')}>
           {busy ? 'Opening…' : gifts.length > 1 ? 'Open your gifts' : 'Open your gift'}

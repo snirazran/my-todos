@@ -1,150 +1,147 @@
 'use client';
 
 import { useRef, type ReactNode } from 'react';
-import { Check, Clock } from 'lucide-react';
-import { FlyIcon, RewardFly } from '@/components/ui/FlyAmount';
+import { Check, ChevronRight, Clock } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { useUIStore } from '@/lib/uiStore';
 import { leapFocus } from '@/lib/plus/rewards';
+import type { LeapBoardView } from '@/lib/leap/board';
 import type { BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { LeapPrizeTile } from './LeapPrizeTile';
-import { GiftImage, rewardLabel } from './moments/pieces';
-import { leapChestState, leapLeft, leapPlusChestWaiting, leapTarget, tasksWord, weekdayOf } from './leapCopy';
+import { GiftImage } from './moments/pieces';
+import { leagueName, leapChestState, leapLeft, leapPlusChestWaiting, leapTarget, tasksWord, weekdayOf } from './leapCopy';
 import { useLeapClaim } from './useLeapClaim';
 
-function Prizes({ view, rewards, small = false }: { view: LeapView; rewards: BonusRewards; small?: boolean }) {
-  const ordered = [...rewards].sort((a, b) => Number(a.type === 'FLIES') - Number(b.type === 'FLIES'));
-  return (
-    <ul className={cn('flex', small ? 'flex-wrap gap-x-2.5' : 'mt-3 gap-2')}>
-      {ordered.map((reward, i) => (
-        <li key={i} className={cn('flex min-w-0 items-center',
-          small ? 'gap-1 whitespace-nowrap text-[13px] font-bold' : 'flex-1 flex-col gap-1 rounded-2xl bg-foreground/[0.045] px-1 pb-2 pt-2.5 text-center text-[12.5px] font-bold leading-tight dark:bg-white/[0.06]')}>
-          <span aria-hidden className={cn('grid shrink-0 place-items-center', small ? 'size-6' : 'size-12')}>
-            {reward.type === 'FLIES' ? small ? <FlyIcon textPx={15} /> : <RewardFly size={56} className="size-full -translate-y-1" />
-              : reward.type === 'BOX' ? <GiftImage view={view} rewards={[reward]} className="size-full object-contain" />
-              : <LeapPrizeTile reward={reward} view={view} compact className="!w-full" />}
-          </span>
-          <span className={cn(!small && 'max-w-full [overflow-wrap:anywhere]')}>{rewardLabel(view, reward)}</span>
-        </li>
-      ))}
-    </ul>
-  );
+export const MEDAL_TONE = [
+  'bg-[#ffc531] text-[#7a4b00] shadow-[inset_0_-2px_0_#e0a100]',
+  'bg-[#d5dde6] text-[#4a5868] shadow-[inset_0_-2px_0_#aab6c3]',
+  'bg-[#f2a66b] text-[#6e3611] shadow-[inset_0_-2px_0_#d07f40]',
+];
+
+function placeLine(view: LeapView, board: LeapBoardView) {
+  if (!board.myHops) return 'Finish a task to get on the board';
+  if (board.myRank === 1) return `You’re leading ${leagueName(view)}`;
+  const ahead = [...(board.near ?? []), ...board.top]
+    .filter((entry) => !entry.isMe && entry.hops > board.myHops)
+    .sort((a, b) => a.hops - b.hops)[0];
+  return ahead ? `${tasksWord(ahead.hops - board.myHops)} to catch ${ahead.frogName}` : leagueName(view);
 }
 
-function PlusStrip({ view, rewards, title, action, onClick }: {
-  view: LeapView;
-  rewards: BonusRewards;
-  title: string;
-  action?: string;
-  onClick?: () => void;
-}) {
+function Place({ view, board }: { view: LeapView; board: LeapBoardView | null | undefined }) {
+  const { daysLeft } = view.week;
+  const placed = !!board && board.myHops > 0;
   return (
-    <div className="flex items-center gap-3 border-t border-border/70 px-4 py-3 narrow:gap-2 narrow:px-3">
-      <Icon name="frogPlus" label="Plus" className="size-9 shrink-0" />
+    <div className="flex items-center gap-3">
+      <span className={cn('grid h-14 min-w-14 shrink-0 place-items-center rounded-[18px] px-2.5 text-[23px] font-bold tabular-nums tracking-tight',
+        placed && board.myRank <= 3 ? MEDAL_TONE[board.myRank - 1] : 'bg-primary/[0.12] text-primary dark:bg-primary/20')}>
+        {placed ? `#${board.myRank}` : <Icon name="leap" className="size-9" />}
+      </span>
       <div className="min-w-0 flex-1">
-        <h3 className="text-[13.5px] font-bold leading-tight">{title}</h3>
-        <div className="mt-0.5 text-muted-foreground"><Prizes view={view} rewards={rewards} small /></div>
+        <h2 className="text-[18px] font-bold leading-tight tracking-tight">{placed ? 'Your place' : 'This week'}</h2>
+        <p className="mt-0.5 truncate text-[14px] font-semibold text-muted-foreground">{board === undefined ? ' ' : board ? placeLine(view, board) : leagueName(view)}</p>
       </div>
-      {action && (
-        <button type="button" onClick={onClick}
-          className="plus-upgrade-button plus-club min-h-10 shrink-0 rounded-xl px-3.5 text-[13.5px] font-black">
-          {action}
-        </button>
-      )}
+      <span className="inline-flex shrink-0 items-center gap-1 self-start pt-1 text-[13px] font-semibold text-muted-foreground">
+        <Clock aria-hidden className="size-3.5" strokeWidth={2.5} />
+        {daysLeft <= 1 ? 'Last day' : `${daysLeft} days`}
+      </span>
     </div>
   );
 }
 
-function Card({ label, children, plus }: { label: string; children: ReactNode; plus?: ReactNode }) {
+function GiftPair({ view, rewards, plusRewards }: { view: LeapView; rewards: BonusRewards; plusRewards: BonusRewards }) {
   return (
-    <section aria-label={label} className="overflow-hidden rounded-[22px] bg-card ring-1 ring-border/80">
-      <div className="p-4 narrow:p-3">{children}</div>
-      {plus}
-    </section>
+    <span aria-hidden className="flex shrink-0 items-center">
+      <GiftImage view={view} rewards={rewards} className="size-12 object-contain" />
+      {plusRewards.length > 0 && (
+        <span className="relative -ml-1.5">
+          <GiftImage view={view} rewards={plusRewards} className="size-10 object-contain" />
+          <Icon name="frogPlus" className="absolute -right-1.5 -top-1.5 size-[22px]" />
+        </span>
+      )}
+    </span>
   );
 }
 
-export function LeapWeekCard({ view, league }: { view: LeapView; league: number }) {
+function GiftRow({ onClick, label, gifts, children }: { onClick: () => void; label: string; gifts: ReactNode; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={label}
+      className="flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-offset-4 active:opacity-80">
+      <span className="min-w-0 flex-1">{children}</span>
+      {gifts}
+      <ChevronRight aria-hidden className="-ml-1.5 size-4 shrink-0 text-muted-foreground/60" strokeWidth={3} />
+    </button>
+  );
+}
+
+export function LeapWeekCard({ view, league, board, onGifts }: {
+  view: LeapView;
+  league: number;
+  board: LeapBoardView | null | undefined;
+  onGifts: () => void;
+}) {
   const setPremiumModalOpen = useUIStore((state) => state.setPremiumModalOpen);
   const { claim, busy, error } = useLeapClaim();
   const ref = useRef<HTMLDivElement>(null);
-  const { hops, daysLeft, chest, weekKey } = view.week;
-  const state = leapChestState(view);
-  const target = leapTarget(view);
-  const left = leapLeft(view);
-  const explore = () => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view, league));
+  const { hops, chest, weekKey } = view.week;
+  const entry = view.leagues[league];
 
   if (league !== view.league) {
-    const entry = view.leagues[league];
     return (
-      <Card label={`Gifts in ${entry.label}`} plus={entry.plusWeekRewards.length > 0 && (
-        <PlusStrip view={view} rewards={entry.plusWeekRewards} title={view.isPremium ? 'Your Plus gift adds' : 'Plus adds every week'}
-          action={view.isPremium ? undefined : 'Get Plus'} onClick={explore} />
-      )}>
-        <h2 className="text-[17px] font-black leading-tight tracking-tight">Gifts in {entry.label}</h2>
-        <p className="mt-1 text-[13.5px] font-semibold text-muted-foreground">
-          Every week you finish {tasksWord(entry.taskGoal)}.
-        </p>
-        <Prizes view={view} rewards={entry.weekRewards} />
-      </Card>
+      <section aria-label={`Gifts in ${entry.label}`} className="px-3 pb-1 pt-2">
+        <GiftRow onClick={onGifts} label={`See the gifts in ${entry.label}`}
+          gifts={<GiftPair view={view} rewards={entry.weekRewards} plusRewards={entry.plusWeekRewards} />}>
+          <h2 className="text-[18px] font-bold leading-tight tracking-tight">{entry.label} gifts</h2>
+          <p className="mt-0.5 text-[14px] font-semibold text-muted-foreground">{tasksWord(entry.taskGoal)} a week</p>
+        </GiftRow>
+      </section>
     );
   }
 
+  const state = leapChestState(view);
+  const target = leapTarget(view);
+  const left = leapLeft(view);
   const ready = state === 'ready' || state === 'plusReady';
-  const opened = state === 'opened';
   const waiting = leapPlusChestWaiting(view);
-  const shown = state === 'plusReady' ? chest.plusRewards : chest.rewards;
-  const plusLeft = chest.plusRewards.length > 0 && !chest.plusClaimed && state !== 'plusReady';
   return (
-    <Card label="This week" plus={plusLeft && (
-      <PlusStrip view={view} rewards={chest.plusRewards}
-        title={view.isPremium ? 'Your Plus gift adds' : waiting ? 'Also yours with Plus' : 'Plus adds every week'}
-        action={view.isPremium ? undefined : waiting ? 'Unlock' : 'Get Plus'} onClick={explore} />
-    )}>
-      <div ref={ref}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[17px] font-black leading-tight tracking-tight">
-            {!target ? 'A new goal is coming soon' : ready ? 'You reached your goal!' : opened ? 'Done for this week' : 'This week'}
-          </h2>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-muted-foreground">
-            <Clock aria-hidden className="size-3.5" strokeWidth={2.75} />
-            {daysLeft <= 1 ? 'Last day' : `${daysLeft} days left`}
-          </span>
-        </div>
-        {target > 0 && (
-          <div className="mt-3 flex items-center gap-3">
-            <div className="h-3 flex-1 overflow-hidden rounded-full bg-foreground/[0.09]"
+    <section aria-label="Your week" className="px-3 pb-1 pt-2">
+      <Place view={view} board={board} />
+      <div ref={ref} className="mt-4">
+        {ready ? (
+          <button type="button" disabled={busy} onClick={() => void claim({ source: ref.current })}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-[17px] font-bold text-primary-foreground shadow-[0_4px_0_#2c511a] active:translate-y-0.5 active:shadow-none disabled:opacity-60">
+            <GiftImage view={view} rewards={state === 'plusReady' ? chest.plusRewards : chest.rewards} className="-my-2 size-11 object-contain" />
+            {busy ? 'Opening…' : state === 'plusReady' ? 'Open your Plus gift' : 'Open your weekly gift'}
+          </button>
+        ) : state === 'opened' ? (
+          <div className="flex items-center gap-3">
+            <Check aria-hidden strokeWidth={3.5} className="size-6 shrink-0 rounded-full bg-primary p-1 text-primary-foreground" />
+            <p className="min-w-0 flex-1 text-[14.5px] font-semibold text-muted-foreground">
+              Goal reached. Next gift from {weekdayOf(weekKey)}.
+            </p>
+            {waiting && (
+              <PlusButton shape="small" title="One more" aria-label="Get one more gift with Plus" className="shrink-0"
+                onClick={() => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view, league))} />
+            )}
+          </div>
+        ) : target > 0 ? (
+          <GiftRow onClick={onGifts} label={`${tasksWord(left)} to this week’s gift. See the gifts`}
+            gifts={<GiftPair view={view} rewards={chest.rewards} plusRewards={chest.plusRewards} />}>
+            <span className="block text-[14.5px] font-semibold text-muted-foreground">
+              <b className="font-bold text-foreground">{tasksWord(left)}</b> to your gift
+            </span>
+            <span className="mt-2 block h-3.5 overflow-hidden rounded-full bg-foreground/[0.09]"
               role="progressbar" aria-label="Weekly task goal" aria-valuemin={0} aria-valuemax={target}
               aria-valuenow={Math.min(hops, target)} aria-valuetext={`${hops} of ${target} tasks completed`}>
-              <div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
-                style={{ width: `${Math.max(hops ? 5 : 0, Math.min(100, (hops / target) * 100))}%` }} />
-            </div>
-            <span className="shrink-0 text-[14px] font-black tabular-nums">{hops > target ? tasksWord(hops) : `${hops} of ${target}`}</span>
-          </div>
-        )}
-        {opened ? (
-          <p className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-muted-foreground">
-            <Check aria-hidden strokeWidth={3.5} className="size-5 shrink-0 rounded-full bg-primary p-1 text-primary-foreground" />
-            Gift opened. The next one starts on {weekdayOf(weekKey)}.
-          </p>
-        ) : target > 0 && (
-          <>
-            <p className="mt-3 text-[14px] font-semibold text-muted-foreground">
-              {state === 'plusReady' ? 'Your Plus gift is ready to open.' : ready ? 'These are yours now.'
-                : <>Finish <b className="font-black text-foreground">{left} more {left === 1 ? 'task' : 'tasks'}</b> to get:</>}
-            </p>
-            <Prizes view={view} rewards={shown} />
-          </>
-        )}
-        {ready && (
-          <button type="button" disabled={busy} onClick={() => void claim({ source: ref.current })}
-            className="mt-3.5 min-h-12 w-full rounded-2xl bg-primary text-[15.5px] font-black text-primary-foreground shadow-[0_3px_0_#2c511a] active:translate-y-0.5 active:shadow-none disabled:opacity-60">
-            {busy ? 'Opening…' : 'Open gift'}
-          </button>
+              <span className="block h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+                style={{ width: `${Math.max(hops ? 7 : 0, Math.min(100, (hops / target) * 100))}%` }} />
+            </span>
+          </GiftRow>
+        ) : (
+          <p className="text-[14.5px] font-semibold text-muted-foreground">A new goal is coming soon.</p>
         )}
         {error && <p role="alert" className="mt-2 text-sm font-semibold text-destructive">{error}</p>}
       </div>
-    </Card>
+    </section>
   );
 }

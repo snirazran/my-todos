@@ -63,12 +63,11 @@ export function MomentTitle({ id, title, body }: { id: string; title: ReactNode;
   const reduce = useReducedMotion();
   return (
     <div className={styles.heading} aria-live="polite">
-      <AnimatePresence mode="popLayout" initial={!reduce}>
+      <AnimatePresence initial={!reduce}>
         <motion.div key={id}
-          initial={reduce ? false : { opacity: 0, y: 14, scale: 0.94 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, transition: { duration: 0.14 } }}
-          transition={{ type: 'spring', duration: 0.5, bounce: 0.32 }}>
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.24, delay: 0.12, ease: 'easeOut' } }}
+          exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.12, ease: 'easeOut' } }}>
           <h2>{title}</h2>
           {body && <p>{body}</p>}
         </motion.div>

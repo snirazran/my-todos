@@ -93,27 +93,15 @@ export function WeekStamps({ earned, required, fresh }: { earned: number; requir
   );
 }
 
-export function Perch({ league = 0, dip = false, crouch = false, className, children }: {
-  league?: number;
+export function Perch({ dip = false, className, children }: {
   dip?: boolean;
-  crouch?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
   return (
-    <span className={cn(styles.perch, className)} data-crouch={crouch || undefined}>
-      <LeapLily league={league} className={cn(styles.leaf, dip && styles.padDip)} />
+    <span className={cn(styles.perch, className)}>
+      <LeapLily className={cn(styles.leaf, dip && styles.padDip)} />
       {children}
     </span>
-  );
-}
-
-export function PlusButton({ children, onClick, className }: { children: ReactNode; onClick: () => void; className?: string }) {
-  return (
-    <button type="button" onClick={(event) => { event.stopPropagation(); onClick(); }}
-      className={cn('plus-upgrade-button plus-club', styles.plusButton, className)}>
-      <Icon name="frogPlus" className="plus-cta-frog" />
-      {children}
-    </button>
   );
 }
