@@ -14,6 +14,7 @@ import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
+import { captureHomeFrame, type HomeFrame } from './homeFrame';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
@@ -23,7 +24,7 @@ import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene
 const ARRIVE_DELAY_MS = 1400;
 const GIFT_COVER_MS = 400;
 
-type TalkSnapshot = { episode: string; card: number; startedAt: number | null };
+type TalkSnapshot = { episode: string; card: number; startedAt: number | null; home: HomeFrame | null };
 
 export function useHomeAdventure({
   enabled,
@@ -184,7 +185,7 @@ export function useHomeAdventure({
   const openTalk = useCallback(() => {
     const current = statusRef.current;
     if (!current?.talk) return;
-    setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt });
+    setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt, home: captureHomeFrame() });
   }, []);
 
   const arrival = usePushGreeting(s => s.arrival);
@@ -194,7 +195,7 @@ export function useHomeAdventure({
     if (!current?.talk || current.startedAt !== arrival.trip || current.talk.episode !== arrival.episode ||
         Date.now() - arrival.at > 60_000) return;
     usePushGreeting.setState({ arrival: null });
-    setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt });
+    setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt, home: captureHomeFrame() });
   }, [arrival, ready, talkWaiting, talkOpen, startedAt, status?.talk]);
 
   const answerTalk = useCallback(async (choice: StoryChoice) => {
@@ -237,7 +238,6 @@ export function useHomeAdventure({
       <TalkBubble
         text={episode?.teaser ?? "Guess what happened!"}
         tickets={ticketSlots(status.card)}
-        flies={status.reward}
         label={`Open the conversation with ${frogName ?? 'your frog'}`}
         onOpen={openTalk}
       />
@@ -277,6 +277,7 @@ export function useHomeAdventure({
           frogName={frogName}
           episodeId={talkOpen.episode}
           card={talkOpen.card}
+          home={talkOpen.home}
           indices={indices}
           onAnswer={answerTalk}
           onClose={closeTalk}

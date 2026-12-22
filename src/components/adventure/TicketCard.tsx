@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { TrainFront } from 'lucide-react';
+import { TrainMarker } from '@/components/ui/PondMeter';
 import { TICKETS_PER_GIFT } from '@/lib/adventure/adventure';
 import { cn } from '@/lib/utils';
 
@@ -10,7 +10,7 @@ export function MiniTicket({ className }: { className?: string }) {
   return (
     <span aria-hidden className={cn('mini-ticket talk-ticket block', className)}>
       <span className="mini-ticket-sheet flex h-full w-full flex-col items-center justify-evenly">
-        <TrainFront className="w-[46%] shrink-0" strokeWidth={2.4} />
+        <TrainMarker className="h-auto w-[66%] shrink-0" />
         <span className="w-[62%] border-t-2 border-dashed border-[color:var(--ticket-rule)]" />
         <span className="flex w-[46%] flex-col gap-[3px]">
           <span className="h-[3px] rounded-full bg-[color:var(--ticket-rule)]" />

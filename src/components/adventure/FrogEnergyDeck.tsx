@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Check, ChevronRight, ChevronsRight, Clock3, MessageCircle, TrainFront, Zap } from 'lucide-react';
-import { PondMeter } from '@/components/ui/PondMeter';
+import { Check, ChevronRight, ChevronsRight, Clock3, MessageCircle, Zap } from 'lucide-react';
+import { PondMeter, TrainMarker } from '@/components/ui/PondMeter';
 import { cn } from '@/lib/utils';
 import {
   ADVENTURE_TASK_BOOST_MS,
@@ -123,7 +123,7 @@ export function FrogEnergyDeck({
             ))}
           </div>
           <span className="w-[2em] text-right tabular-nums text-amber-200">{status.energy}/{status.max}</span>
-          <TrainFront aria-hidden className="h-4 w-4 shrink-0" />
+          <TrainMarker className="h-5 w-6 shrink-0" />
         </>
       ) : phase === 'rested' ? (
         <>

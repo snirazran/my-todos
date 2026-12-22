@@ -48,7 +48,6 @@ export default function AdventureTalkPreview() {
         <TalkBubble
           text={story.teaser}
           tickets={ticketSlots(card)}
-          flies={FLIES}
           label="Open the conversation with Pickle"
           onOpen={() => setOpen(true)}
         />

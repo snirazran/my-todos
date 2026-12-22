@@ -4203,6 +4203,41 @@ body.dragging {
   .ticket-card-full .ticket-card-gift {
     animation: ticket-gift-call 1.5s 0.35s ease-in-out infinite;
   }
+
+  .trade-gift-call {
+    transform-origin: 50% 96%;
+    animation: ticket-gift-call 1.7s 0.9s ease-in-out infinite;
+  }
+
+  .trade-ticket-wave {
+    animation: trade-ticket-wave 1.9s ease-in-out infinite;
+  }
+
+  .trade-button-call {
+    animation: trade-button-call 1.9s 1.1s ease-in-out infinite;
+  }
+}
+
+@keyframes trade-ticket-wave {
+  0%,
+  36%,
+  100% {
+    transform: translateY(0);
+  }
+  14% {
+    transform: translateY(-13px);
+  }
+}
+
+@keyframes trade-button-call {
+  0%,
+  40%,
+  100% {
+    scale: 1;
+  }
+  18% {
+    scale: 1.035;
+  }
 }
 
 @keyframes ticket-gift-call {

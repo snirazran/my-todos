@@ -25,38 +25,79 @@ import { findFrogTrait } from '@/lib/frogTraits';
 import { cn } from '@/lib/utils';
 import { ticketSlots, type AdventurePayout } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
+import type { HomeFrame } from './homeFrame';
 import { TicketCard } from './TicketCard';
 import { TicketTrade } from './TicketTrade';
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const ROOM_SPAN = 1000;
 const FROG_BASE_WIDTH = 240;
-const REACTION_MS = 1100;
-const FLIES_MS = 1500;
+const REACTION_MS = 750;
+const FLIES_MS = 1150;
+const STAMP_MS = 420;
+const GLIDE_MS = 560;
+const GLIDE_DELAY_MS = 90;
+const GLIDE_BACK_MS = 320;
+const GLIDE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const STILL_LINGER_MS = 320;
+const FROG_LINGER_MS = 220;
 const HOLD_REASON = 'adventure-talk';
 const FROG_FALLBACK_MS = 1200;
 
 type FrogLook = Partial<Record<WardrobeSlot, number>>;
 
+function Still({ canvas }: { canvas: HTMLCanvasElement }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    ref.current?.replaceChildren(canvas);
+  }, [canvas]);
+  return <span ref={ref} aria-hidden className="absolute inset-0 block" />;
+}
+
+type Glide = { element: HTMLElement; away: string };
+
 const TalkRoom = React.memo(function TalkRoom({
   indices,
   frogRef,
   footGap,
+  home,
+  wide,
+  glideRef,
 }: {
   indices?: FrogLook;
   frogRef: React.RefObject<FrogHandle | null>;
   footGap: number;
+  home: HomeFrame | null;
+  wide: boolean;
+  glideRef: React.RefObject<Glide | null>;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const layerRef = useRef<HTMLDivElement | null>(null);
   const reduceMotion = useReducedMotion();
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number; left: number; top: number } | null>(null);
   const [roomReady, setRoomReady] = useState(false);
+  const [stillGone, setStillGone] = useState(false);
+  const [dressed, setDressed] = useState(false);
+  const [frogLive, setFrogLive] = useState(false);
   const markRoomReady = useCallback(() => setRoomReady(true), []);
+  const markDressed = useCallback(() => setDressed(true), []);
 
   useEffect(() => {
     const timer = window.setTimeout(markRoomReady, FROG_FALLBACK_MS);
     return () => window.clearTimeout(timer);
   }, [markRoomReady]);
+
+  useEffect(() => {
+    if (!roomReady) return;
+    const timer = window.setTimeout(() => setStillGone(true), STILL_LINGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [roomReady]);
+
+  useEffect(() => {
+    if (!dressed) return;
+    const timer = window.setTimeout(() => setFrogLive(true), FROG_LINGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [dressed]);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -65,9 +106,11 @@ const TalkRoom = React.memo(function TalkRoom({
       const width = box.clientWidth;
       const height = box.clientHeight;
       if (width <= 0 || height <= 0) return;
-      setSize((prev) =>
-        prev && prev.width === width && prev.height === height ? prev : { width, height },
-      );
+      setSize((prev) => {
+        if (prev && prev.width === width && prev.height === height) return prev;
+        const { left, top } = prev ?? box.getBoundingClientRect();
+        return { width, height, left, top };
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -75,58 +118,110 @@ const TalkRoom = React.memo(function TalkRoom({
     return () => observer.disconnect();
   }, []);
 
-  const metrics = useMemo<RoomMetrics | null>(() => {
+  const view = useMemo(() => {
     if (!size) return null;
     const scale = Math.max(size.width / ROOM_SPAN, size.height / ROOM_HEIGHT);
     const anchored = size.height - footGap - ROOM_FROG_ART_BOTTOM * scale;
     const top = Math.min(0, Math.max(size.height - ROOM_HEIGHT * scale, anchored));
     const frog = roomFrogBox(scale, top);
-    return {
+    const frogLeft = size.width / 2 - frog.frogWidth / 2;
+    const from = home && {
+      x: home.frogBox.left - size.left - frogLeft,
+      y: home.frogBox.top - size.top - frog.frogTop,
+      scale: home.frogBox.width / frog.frogWidth,
+    };
+    const near =
+      !!home &&
+      !!from &&
+      home.frogBox.bottom > 0 &&
+      home.frogBox.top < window.innerHeight &&
+      (wide || Math.abs(from.y) < size.height * 0.7);
+    const bleed = near && !wide ? Math.ceil(Math.abs(from.y) + size.width * 0.1) : 0;
+    const metrics: RoomMetrics = {
       placement: 'closet',
       wide: false,
       sides: false,
       scale,
-      top,
-      sheetTop: size.height,
       ...frog,
+      top: top + bleed,
+      frogTop: frog.frogTop + bleed,
+      sheetTop: size.height,
       frogScale: frog.frogWidth / FROG_BASE_WIDTH,
       bubbleTop: 0,
     };
-  }, [size, footGap]);
+    const roomStill =
+      home?.room && home.roomBox && from
+        ? {
+            left: bleed + frogLeft + (home.roomBox.left - home.frogBox.left) / from.scale,
+            top: metrics.frogTop + (home.roomBox.top - home.frogBox.top) / from.scale,
+            width: home.roomBox.width / from.scale,
+            height: home.roomBox.height / from.scale,
+          }
+        : null;
+    return {
+      metrics,
+      bleed,
+      roomStill,
+      origin: `${bleed + frogLeft}px ${metrics.frogTop}px`,
+      away: near ? `translate(${from.x}px, ${from.y}px) scale(${from.scale})` : null,
+    };
+  }, [size, footGap, home, wide]);
+
+  const glided = useRef(false);
+  useLayoutEffect(() => {
+    if (!view || glided.current) return;
+    glided.current = true;
+    const element = wide ? boxRef.current?.parentElement : layerRef.current;
+    if (!element || !view.away || reduceMotion) return;
+    element.style.transformOrigin = view.origin;
+    glideRef.current = { element, away: view.away };
+    const glide = element.animate(
+      [{ transform: view.away }, { transform: 'none' }],
+      { duration: GLIDE_MS, delay: GLIDE_DELAY_MS, easing: GLIDE_EASE, fill: 'backwards' },
+    );
+    glide.finished.then(() => frogRef.current?.fireEmote('hop'), () => undefined);
+  }, [view, wide, reduceMotion, glideRef, frogRef]);
 
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden bg-[#fbe3c8] dark:bg-[#2a2433]">
-      {metrics && (
-        <>
+      {view && (
+        <div ref={layerRef} className="absolute" style={{ inset: -view.bleed }}>
           <RoomScene
-            metrics={metrics}
+            metrics={view.metrics}
             onReady={markRoomReady}
             className="absolute inset-0"
           />
-          {roomReady && (
+          {home?.room && view.roomStill && !stillGone && (
+            <div className="absolute" style={view.roomStill}>
+              <Still canvas={home.room} />
+            </div>
+          )}
+          {(roomReady || home) && (
             <div
               data-room-frog
               className="pointer-events-none absolute"
               style={{
-                top: metrics.frogTop,
-                left: `calc(50% - ${metrics.frogWidth / 2}px)`,
-                width: metrics.frogWidth,
-                height: metrics.frogHeight,
+                top: view.metrics.frogTop,
+                left: `calc(50% - ${view.metrics.frogWidth / 2}px)`,
+                width: view.metrics.frogWidth,
+                height: view.metrics.frogHeight,
               }}
             >
               <Frog
                 ref={frogRef}
-                width={metrics.frogWidth}
-                height={metrics.frogHeight}
+                width={view.metrics.frogWidth}
+                height={view.metrics.frogHeight}
                 visualOffsetY={0}
                 indices={indices}
-                arrive="pop"
-                greet={reduceMotion ? null : 'hop'}
+                onDressed={markDressed}
+                arrive={home ? undefined : 'pop'}
+                greet={reduceMotion || home ? null : 'hop'}
                 stage
               />
+              {home && !frogLive && <Still canvas={home.frog} />}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );
@@ -138,12 +233,13 @@ const FLY_LINES = [
   (flies: string) => `I saved you ${flies}. I only ate one.`,
 ];
 
-type Beat = 'reaction' | 'flies' | 'ticket';
+type Beat = 'reaction' | 'flies' | 'card' | 'ticket';
 
 export function AdventureTalk({
   frogName,
   episodeId,
   card,
+  home = null,
   indices,
   onAnswer,
   onClose,
@@ -151,6 +247,7 @@ export function AdventureTalk({
   frogName: string | null;
   episodeId: string;
   card: number;
+  home?: HomeFrame | null;
   indices?: FrogLook;
   onAnswer: (choice: StoryChoice) => Promise<AdventurePayout | null>;
   onClose: (giftId?: string) => void;
@@ -162,8 +259,22 @@ export function AdventureTalk({
   const counterRef = useRef<HTMLDivElement | null>(null);
   const slotsRef = useRef<HTMLDivElement | null>(null);
   const { entered, markEntered } = useEntrance(true);
-  const closeRef = useRef(onClose);
-  useLayoutEffect(() => { closeRef.current = onClose; }, [onClose]);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const glideRef = useRef<Glide | null>(null);
+  const leave = useCallback(() => {
+    const glide = glideRef.current;
+    if (glide) {
+      const timing = { duration: GLIDE_BACK_MS, easing: GLIDE_EASE, fill: 'forwards' } as const;
+      glide.element.animate([{ transform: 'none' }, { transform: glide.away }], timing);
+      panelRef.current?.animate(
+        [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(32px)' }],
+        { ...timing, duration: 200 },
+      );
+    }
+    onClose();
+  }, [onClose]);
+  const closeRef = useRef(leave);
+  useLayoutEffect(() => { closeRef.current = leave; }, [leave]);
   useRegisterOpenSheet(true);
   useAutoPopupHold(HOLD_REASON, true);
 
@@ -197,7 +308,7 @@ export function AdventureTalk({
 
   useEffect(() => {
     if (!payout || beat !== 'reaction') return;
-    const timer = window.setTimeout(() => setBeat(payout.flies > 0 ? 'flies' : 'ticket'), REACTION_MS);
+    const timer = window.setTimeout(() => setBeat(payout.flies > 0 ? 'flies' : 'card'), REACTION_MS);
     return () => window.clearTimeout(timer);
   }, [payout, beat]);
 
@@ -216,13 +327,19 @@ export function AdventureTalk({
         count: payout.flies,
         onFirstLand: () => setFliesLanded(true),
       });
-    }, 260);
-    const next = window.setTimeout(() => setBeat('ticket'), FLIES_MS);
+    }, 220);
+    const next = window.setTimeout(() => setBeat('card'), FLIES_MS);
     return () => {
       window.clearTimeout(launch);
       window.clearTimeout(next);
     };
   }, [payout, beat, reduceMotion]);
+
+  useEffect(() => {
+    if (beat !== 'card') return;
+    const timer = window.setTimeout(() => setBeat('ticket'), STAMP_MS);
+    return () => window.clearTimeout(timer);
+  }, [beat]);
 
   const stamp = useCallback(() => {
     hapticHeavy();
@@ -234,6 +351,7 @@ export function AdventureTalk({
   const who = frogName ?? 'Your frog';
   const giftId = payout?.giftId ?? null;
   const settled = beat === 'ticket';
+  const cardShown = settled || beat === 'card';
 
   const answer = (choice: StoryChoice) => {
     setFailed(false);
@@ -260,27 +378,28 @@ export function AdventureTalk({
       answer(picked);
       return;
     }
-    if (!payout) return;
-    if (!settled) {
-      setFliesLanded(true);
-      setBeat('ticket');
-      return;
-    }
+    if (!payout || !settled) return;
     if (giftId) {
       const slots = slotsRef.current?.querySelectorAll('[data-ticket-slot]') ?? [];
       setTrade(Array.from(slots, (slot) => slot.getBoundingClientRect()));
       return;
     }
-    onClose();
+    leave();
   };
 
-  const rise = (delay = 0) =>
+  const skip = () => {
+    if (!payout || settled) return;
+    setFliesLanded(true);
+    setBeat('ticket');
+  };
+
+  const rise = (shown = true, delay = 0) =>
     reduceMotion
-      ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.2 } }
+      ? { initial: { opacity: 0 }, animate: { opacity: shown ? 1 : 0 }, transition: { duration: 0.2 } }
       : {
-          initial: { opacity: 0, y: 14 },
-          animate: { opacity: 1, y: 0 },
-          transition: { delay, type: 'spring' as const, duration: 0.45, bounce: 0.2 },
+          initial: { opacity: 0, y: 18 },
+          animate: shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 },
+          transition: { delay, type: 'spring' as const, duration: 0.45, bounce: 0.25 },
         };
 
   const scene = (
@@ -293,7 +412,14 @@ export function AdventureTalk({
       )}
     >
       <SheetEnteredContext.Provider value={entered}>
-        <TalkRoom indices={indices} frogRef={frogRef} footGap={wide ? 118 : 62} />
+        <TalkRoom
+          indices={indices}
+          frogRef={frogRef}
+          footGap={wide ? 118 : 62}
+          home={home}
+          wide={wide}
+          glideRef={glideRef}
+        />
       </SheetEnteredContext.Provider>
       <AnimatePresence>
         {payout && payout.flies > 0 && (
@@ -354,14 +480,14 @@ export function AdventureTalk({
   );
 
   const reward = picked && (
-    <motion.div key="reward" className="flex w-full flex-col">
+    <motion.div key="reward" onClick={skip} className="flex w-full flex-col">
       <motion.h2
         {...rise()}
         className={cn('text-balance font-black leading-[1.15] tracking-[-0.015em] text-foreground', wide ? 'text-[30px]' : 'text-[25px] short-screen:text-[22px]')}
       >
         {picked.reaction}
       </motion.h2>
-      <div aria-live="polite" className="mt-3 flex min-h-10 items-center">
+      <div aria-live="polite" className="mt-2 flex min-h-14 items-center">
         {failed ? (
           <p className="text-[16px] font-bold text-foreground/80">That didn’t save. Check your connection.</p>
         ) : payout && payout.flies > 0 && beat !== 'reaction' ? (
@@ -371,7 +497,7 @@ export function AdventureTalk({
           </motion.p>
         ) : null}
       </div>
-      <motion.div {...rise(0.08)} className="mt-3">
+      <motion.div {...rise(cardShown)} aria-hidden={!cardShown} className="mt-2">
         <TicketCard before={before} stamped={settled} slotsRef={slotsRef} onStamp={stamp} />
       </motion.div>
     </motion.div>
@@ -386,16 +512,15 @@ export function AdventureTalk({
     </>
   );
 
-  const action = picked && (
+  const action = picked && (failed || settled) && (
     <motion.button
-      key={settled && giftId ? 'trade' : 'next'}
-      {...rise(settled && giftId ? 0.35 : 0)}
+      key={failed ? 'retry' : 'next'}
+      {...rise(true, failed ? 0 : 0.4)}
       type="button"
       onClick={next}
-      disabled={!payout && !failed}
-      className={settled && giftId ? 'talk-gold-button' : 'talk-green-button'}
+      className={giftId ? 'talk-gold-button' : 'talk-green-button'}
     >
-      {failed ? 'Try again' : settled && giftId ? 'Trade for a gift' : 'Done'}
+      {failed ? 'Try again' : giftId ? 'Trade for a gift' : 'Done'}
     </motion.button>
   );
 
@@ -403,7 +528,7 @@ export function AdventureTalk({
     <button
       type="button"
       aria-label="Close"
-      onClick={() => onClose()}
+      onClick={leave}
       className={cn(
         'absolute z-20 grid h-11 w-11 place-items-center rounded-full transition-[color,transform] duration-150 ease-out active:scale-95',
         wide
@@ -415,6 +540,14 @@ export function AdventureTalk({
     </button>
   );
 
+  const enter = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: wide ? 20 : 56 },
+        animate: { opacity: 1, y: 0 },
+        transition: { delay: wide && home ? 0.32 : 0.06, type: 'spring' as const, duration: 0.5, bounce: 0.12 },
+      };
+
   return createPortal(
     <motion.div
       ref={rootRef}
@@ -424,35 +557,35 @@ export function AdventureTalk({
       aria-label={`${who} is back from the trip`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.2, ease: 'easeOut' } }}
-      transition={{ duration: 0.28, ease: EASE_OUT }}
+      exit={{ opacity: 0, transition: { duration: 0.18, delay: home && !trade && !reduceMotion ? 0.2 : 0, ease: 'easeOut' } }}
+      transition={{ duration: 0.18, ease: EASE_OUT }}
       onAnimationComplete={markEntered}
-      className="fixed inset-0 z-[10002] flex select-none flex-col overflow-hidden bg-background outline-none"
+      className="fixed inset-0 z-[10002] flex select-none flex-col overflow-clip bg-background outline-none"
     >
       {wide ? (
         <div className="no-scrollbar relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-12 py-10">
           <div className="m-auto grid w-full max-w-[64rem] grid-cols-[1.15fr_1fr] items-center gap-16">
             {scene}
-            <div className="flex min-h-[400px] w-full max-w-[26rem] flex-col justify-self-center pt-8">
+            <motion.div ref={panelRef} {...enter} className="flex min-h-[400px] w-full max-w-[26rem] flex-col justify-self-center pt-8">
               {panel}
               <div className="mt-6 min-h-[3.5rem]">{action}</div>
-            </div>
+            </motion.div>
           </div>
           {close}
         </div>
       ) : (
         <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">
           {scene}
-          <div className="relative z-10 -mt-8 shrink-0 rounded-t-[32px] bg-background px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] short-screen:pt-5">
+          <motion.div ref={panelRef} {...enter} className="relative z-10 -mt-8 shrink-0 rounded-t-[32px] bg-background px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] short-screen:pt-5">
             <span
               aria-hidden
               className="absolute bottom-full left-1/2 h-0 w-0 -translate-x-1/2 border-x-[13px] border-b-[12px] border-x-transparent border-b-background"
             />
             <div className="relative mx-auto flex min-h-[20.5rem] w-full max-w-sm flex-col short-screen:min-h-[18.5rem]">
               {panel}
-              {action && <div className="mt-auto pt-5">{action}</div>}
+              {picked && <div className="mt-auto min-h-[4.625rem] pt-5">{action}</div>}
             </div>
-          </div>
+          </motion.div>
           {close}
         </div>
       )}
