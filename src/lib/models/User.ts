@@ -147,6 +147,10 @@ const UserSchema = new Schema<UserDoc>(
       type: Schema.Types.Mixed,
       default: undefined,
     },
+    flyGamePrize: {
+      type: Schema.Types.Mixed,
+      default: undefined,
+    },
     quests: {
       type: Schema.Types.Mixed,
       default: undefined,

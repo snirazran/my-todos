@@ -1,4 +1,5 @@
 import type { FrogIndices } from './friends/indices';
+import type { FlyPrize } from './flyPrize';
 import type { HopStats } from './thornHop';
 
 export const DAY_MS = 86_400_000;
@@ -53,4 +54,4 @@ export type FlyBoard = ReturnType<typeof flyDay> & {
   reminder: boolean;
   rewardClaimed: boolean;
 };
-export type FlyStatus = { day: string; resetsAt: number; serverNow: number; attempted: boolean; score?: number };
+export type FlyStatus = { day: string; resetsAt: number; serverNow: number; attempted: boolean; score?: number; prize?: FlyPrize | null };

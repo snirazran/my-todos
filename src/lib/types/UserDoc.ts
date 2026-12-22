@@ -7,6 +7,7 @@ import type {
 } from '@/lib/skins/styleShuffle';
 import type { WishlistPin } from '@/lib/skins/wishlist';
 import type { DealReroll } from '@/lib/skins/dailyDeal';
+import type { FlyPrize } from '@/lib/flyPrize';
 import type { SavedLook } from '@/lib/skins/looks';
 import type { FocusProfile } from '@/lib/quests/types';
 import type { SocialKind } from '@/lib/notifications/frogVoice';
@@ -286,6 +287,7 @@ export type UserDoc = {
   } | null;
   // One-time gift earned in the /try ad-landing funnel, banked at sign-in.
   funnelGift?: { itemId: string; grantedAt: Date | string } | null;
+  flyGamePrize?: FlyPrize & { claimedAt: Date | string };
   flyGameReward?: {
     runId: string;
     score: number;

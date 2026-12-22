@@ -5,17 +5,20 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Flame, Pencil, Play, RotateCcw, Share2, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
+import { FlyAmount } from '@/components/ui/FlyAmount';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { playCelebrate, primeCatchSounds, useCatchSoundsEnabled } from '@/lib/catchSounds';
 import { sanitizeFlyGameName } from '@/lib/flyGame';
 import { hapticCelebrate } from '@/lib/haptics';
+import { useAutoPopupHold } from '@/lib/popupGate';
 import { containsProfanity } from '@/lib/profanity';
 import { shareLink } from '@/lib/share';
 import { cn } from '@/lib/utils';
 import type { FlyBoard, FlyRung } from '@/lib/flyChallenge';
 import type { HopStats } from '@/lib/thornHop';
+import { placePrize } from '@/lib/flyPrize';
 import { beatenShare, fieldSize, placeOf, raceRows, raceTargets, rankText, type RaceRow, type Target } from '@/lib/flyRace';
 import { HopArena } from './HopArena';
 import { Face, RaceCard, RaceLadder } from './Race';
@@ -216,6 +219,8 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     else router.replace(friends && user ? '/friends' : user ? '/' : '/welcome');
   };
 
+  useAutoPopupHold('thorn-hop', phase !== 'lobby');
+
   const live = goals.find(goal => goal.score >= points);
   const signIn = !uid && !daily.loading && (
     <Link href={login} className={styles.signIn}
@@ -223,8 +228,15 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
       {daily.reward ? 'Sign in to keep ' + daily.reward + ' flies' : 'Sign in to join today’s scores'} <ChevronRight size={16} strokeWidth={3} aria-hidden />
     </Link>
   );
+  const crowd = board ? fieldSize(board.ladder) : 0;
+  const place = board ? placeOf(board.ladder, best) : 0;
   const notes = (
     <>
+      {!!uid && !!board && best > 0 && !daily.reward && (
+        <p className={cn(styles.note, styles.prize)}>
+          This place pays <FlyAmount amount={placePrize(place, crowd + 1)} size={15} /> tomorrow
+        </p>
+      )}
       {!!daily.reward && !!uid && <p className={styles.note}><b>+{daily.reward} starter flies are yours!</b></p>}
       {daily.notice && <p role="status" className={styles.note}>{daily.notice}</p>}
       {signIn}
