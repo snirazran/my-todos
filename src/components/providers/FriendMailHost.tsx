@@ -34,7 +34,7 @@ export function FriendMailHost() {
 }
 
 function MailOnToday({ uid }: { uid: string }) {
-  const { mail, inbox } = useFriendMail(uid);
+  const { mail } = useFriendMail(uid);
   const [seen, setSeen] = useState(() => readSeen(uid));
   const [shown, setShown] = useState<FriendMail[]>();
   const [open, setOpen] = useState(false);
@@ -78,8 +78,8 @@ function MailOnToday({ uid }: { uid: string }) {
   }
 
   if (!shown?.length) return null;
-  if (shown.length > 1) return <PondMailSheet mail={mail} inbox={inbox} open={open} onClose={close} />;
+  if (shown.length > 1) return <PondMailSheet mail={mail} open={open} onClose={close} />;
   const [item] = shown;
-  if (item.kind === 'gift') return open ? <OpenGift sealed gift={item.gift} onClose={close} /> : null;
+  if (item.kind === 'gift') return open ? <OpenGift gift={item.gift} onClose={close} /> : null;
   return <InvitePopup key={item.key} mail={item} open={open} onClose={close} />;
 }

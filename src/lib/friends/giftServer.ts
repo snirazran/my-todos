@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import UserModel, { type UserDoc } from '@/lib/models/User';
 import { ensureShopSalesConfig } from '@/lib/models/ShopSalesConfig';
 import { isPremiumActive } from '@/lib/skins/dailyDeal';
-import { getFullCatalog } from '@/lib/skins/getCatalog';
+import { buildById, getCachedCatalog, getFullCatalog } from '@/lib/skins/getCatalog';
 import { loadShopRotation } from '@/lib/skins/shopRotationServer';
 import { isTradeOnlyRarity } from '@/lib/skins/catalog';
 import { isObtainableAt } from '@/lib/skins/availability';
@@ -13,6 +13,7 @@ import { notifyFriendUpdate } from '@/lib/taskSync';
 import { sendBuddyPush } from '@/lib/buddy/push';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { areFriends, ensureFriendCode } from './code';
+import { equippedToIndices } from './indices';
 import {
   GIFT_NOTES, THANK_YOU_NOTES, STICKER_LIFETIME, dailyStickers, type GiftContents, type GiftInbox, type GiftItem,
   activeStickerPin, type GiftShop, type IncomingGift, type Parcel, type StickerPlace,
@@ -66,16 +67,18 @@ export async function loadGiftShop(userId: string, timezone: string) {
 
 export async function giftInbox(userId: string): Promise<GiftInbox> {
   const [rows, me] = await Promise.all([
-    UserModel.aggregate<{ name: string; frogName?: string; parcels: Parcel[] }>([
+    UserModel.aggregate<{ name: string; frogName?: string; wardrobe?: { equipped?: Partial<Record<string, string | null>> }; parcels: Parcel[] }>([
       { $match: { 'pondParcels.to': userId } },
-      { $project: { name: 1, frogName: 1, parcels: {
+      { $project: { name: 1, frogName: 1, 'wardrobe.equipped': 1, parcels: {
         $filter: { input: '$pondParcels', as: 'p', cond: { $eq: ['$$p.to', { $literal: userId }] } },
       } } },
     ]),
     UserModel.findById(userId).select('friendCode pondPin +pondParcels +pondStickers').lean(),
   ]);
+  const byId = rows.length ? buildById(await getCachedCatalog()) : {};
   const incoming: IncomingGift[] = rows.flatMap(row => row.parcels.map(p => ({
     id: p.id, from: row.name || row.frogName || 'A friend', createdAt: p.createdAt,
+    fromIndices: equippedToIndices(row.wardrobe?.equipped, byId),
     ...(p.contents.kind === 'sticker' && { sticker: p.contents, note: p.note, thankYouNote: p.thankYouNote }),
   })));
   const links = (me?.pondParcels ?? []).filter(p => p.to === null);

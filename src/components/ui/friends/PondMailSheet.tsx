@@ -1,47 +1,105 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { BuddySheet } from '@/components/ui/buddy/BuddySheet';
-import { FriendAlertsSection } from '@/components/ui/FriendRequestsInbox';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/quick-add/kit';
 import type { FriendMail } from '@/hooks/useFriendMail';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import type { GiftInbox } from '@/lib/friends/gifts';
+import { playSuccess, playTick } from '@/lib/catchSounds';
+import type { IncomingGift } from '@/lib/friends/gifts';
+import { answerBuddyInvite, answerFriendRequest, type InviteAnswer } from '@/lib/friends/respond';
+import { hapticSuccess, hapticTick } from '@/lib/haptics';
 import { useSheetStore } from '@/lib/sheetStore';
-import { PondGifts } from './GiftInbox';
+import { OpenGift } from './GiftInbox';
+import { MailRow, mailLine } from './MailRow';
 
-export function PondMailSheet({ mail, inbox, open, onClose }: {
-  mail: FriendMail[]; inbox?: GiftInbox; open: boolean; onClose: () => void;
-}) {
+export function PondMailSheet({ mail, open, onClose }: { mail: FriendMail[]; open: boolean; onClose: () => void }) {
   const { resolvedIndices } = useWardrobeIndices(true);
   const covered = useSheetStore(state => state.count > 1);
-  const [partner] = useState(() => mail.map(item => item.kind === 'friend' ? item.request.indices
-    : item.kind === 'buddy' ? item.invite.withIndices : undefined).find(Boolean));
+  const [rows, setRows] = useState(mail);
+  const [done, setDone] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState('');
+  const [gift, setGift] = useState<IncomingGift>();
   const [cheers, setCheers] = useState(0);
-  const waiting = mail.length > 0;
-  return (
-    <BuddySheet
-      open={open}
-      onClose={onClose}
-      covered={covered}
-      step="mail"
-      indices={resolvedIndices}
-      partner={partner}
-      arrive
-      cheers={cheers}
-      title={waiting ? 'You’ve got pond mail' : 'All caught up!'}
-      subtitle={waiting ? 'A few things hopped in from your friends.' : 'Your friends will be happy to hear from you.'}
-      footer={
-        <button type="button" className={waiting ? SECONDARY_BUTTON : PRIMARY_BUTTON} onClick={onClose}>
-          {waiting ? 'Later' : 'Done'}
-        </button>
+
+  useEffect(() => {
+    setRows(current => {
+      const added = mail.filter(item => !current.some(row => row.key === item.key));
+      return added.length ? [...current, ...added] : current;
+    });
+  }, [mail]);
+
+  const waiting = rows.filter(row => !done.includes(row.key)).length;
+
+  async function answer(item: FriendMail, action: InviteAnswer) {
+    if (busy || item.kind === 'gift') return;
+    hapticTick();
+    playTick();
+    setBusy(item.key);
+    setError('');
+    try {
+      if (item.kind === 'friend') await answerFriendRequest(item.request.id, action);
+      else await answerBuddyInvite(item.invite.bondId, action);
+      if (action === 'accept') {
+        hapticSuccess();
+        playSuccess();
+        setDone(current => [...current, item.key]);
+        setCheers(count => count + 1);
+      } else {
+        setRows(current => current.filter(row => row.key !== item.key));
       }
-    >
-      <div className="flex flex-col gap-5">
-        <PondGifts inbox={{ incoming: inbox?.incoming ?? [], links: [], stickers: [] }} stickersFirst={false}>
-          <FriendAlertsSection active={open} onAccept={() => setCheers(count => count + 1)} />
-        </PondGifts>
-      </div>
-    </BuddySheet>
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  function closeGift() {
+    if (gift && !mail.some(item => item.kind === 'gift' && item.gift.id === gift.id)) {
+      setDone(current => [...current, 'gift:' + gift.id]);
+      setCheers(count => count + 1);
+    }
+    setGift(undefined);
+  }
+
+  return (
+    <>
+      <BuddySheet
+        open={open}
+        onClose={onClose}
+        covered={covered}
+        step="mail"
+        indices={resolvedIndices}
+        letters={waiting}
+        cheers={cheers}
+        title={waiting ? 'You’ve got pond mail' : 'All caught up!'}
+        subtitle={waiting ? 'Anything you skip stays on your Friends page.' : 'Your friends will be happy to hear from you.'}
+        footer={
+          <button type="button" className={waiting ? SECONDARY_BUTTON : PRIMARY_BUTTON} onClick={onClose}>
+            {waiting ? 'Later' : 'Done'}
+          </button>
+        }
+      >
+        <ul className="flex flex-col gap-2.5 pb-1">
+          <AnimatePresence initial={false}>
+            {rows.map(item => (
+              <MailRow key={item.key} line={mailLine(item)} done={done.includes(item.key)} busy={busy === item.key} blocked={!!busy}
+                onAction={() => {
+                  if (item.kind !== 'gift') return void answer(item, 'accept');
+                  hapticTick();
+                  playTick();
+                  setGift(item.gift);
+                }}
+                onDecline={item.kind === 'gift' ? undefined : () => void answer(item, 'decline')} />
+            ))}
+          </AnimatePresence>
+        </ul>
+        {error && <p role="alert" className="mt-3 text-center text-sm font-bold text-destructive">{error}</p>}
+      </BuddySheet>
+      {gift && <OpenGift gift={gift} onClose={closeGift} />}
+    </>
   );
 }

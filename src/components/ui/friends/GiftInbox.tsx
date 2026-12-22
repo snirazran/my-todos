@@ -3,20 +3,20 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
-import { Icon } from '@/components/ui/Icon';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { STICKERS, type GiftInbox, type IncomingGift, type Parcel, type StickerPlace } from '@/lib/friends/gifts';
 import { cn } from '@/lib/utils';
 import { PondSectionHeader, POND_ROW, POND_ROW_PRESS } from './PondSocial';
 import { giftAction, GiftArt, GiftMoment, GiftPanel, primary, quiet, ShareGift, StickerPlaces } from './GiftKit';
 import { rowExit } from './MailFx';
+import { giftLine, MailRow } from './MailRow';
 import { PondSticker } from './PondSticker';
 import { FriendGiftReveal } from './FriendGiftReveal';
-import { OpenSticker } from './OpenSticker';
+import { StickerMoment } from './StickerSteps';
 
-export function OpenGift({ gift, sealed, onClose }: { gift: IncomingGift; sealed?: boolean; onClose: () => void }) {
+export function OpenGift({ gift, onClose }: { gift: IncomingGift; onClose: () => void }) {
   return gift.sticker
-    ? <OpenSticker key={gift.id} id={gift.id} from={gift.from} note={gift.thankYouNote ?? gift.note} sticker={gift.sticker} sealed={sealed} onClose={onClose} />
+    ? <StickerMoment key={gift.id} gift={gift} sticker={gift.sticker} onClose={onClose} />
     : <FriendGiftReveal key={gift.id} gift={gift} onClose={onClose} />;
 }
 
@@ -66,20 +66,11 @@ export function PondGifts({ inbox, children, stickersFirst }: {
     <AnimatePresence initial={false}>
     {incoming.length > 0 && <motion.section key="incoming" exit={rowExit(reduce, 20)}>
       <PondSectionHeader title="Gifts & stickers" count={String(incoming.length)} />
-      <div className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
         <AnimatePresence initial={false}>
-        {incoming.map(p => <motion.div key={p.id} exit={rowExit(reduce, 8)}>
-          <button type="button" className={row} onClick={() => setGift(p)}>
-          {p.sticker ? <PondSticker id={p.sticker.id} size={54} /> : <Icon name="closetGifts" className="size-14 shrink-0" />}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-black">{p.thankYouNote ?? p.sticker?.name ?? 'A gift for you!'}</span>
-            <span className="block truncate text-[13px] font-semibold text-muted-foreground">From {p.from}</span>
-          </span>
-          <span className="text-sm font-black text-primary">{p.sticker ? 'View' : 'Open'}</span>
-          </button>
-        </motion.div>)}
+          {incoming.map(p => <MailRow key={p.id} line={giftLine(p)} onAction={() => setGift(p)} />)}
         </AnimatePresence>
-      </div>
+      </ul>
     </motion.section>}
     </AnimatePresence>
     {children}

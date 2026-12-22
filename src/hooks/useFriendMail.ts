@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import useSWR from 'swr';
 import { useGiftInbox } from '@/components/ui/friends/GiftKit';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
-import type { GiftInbox, IncomingGift } from '@/lib/friends/gifts';
+import type { IncomingGift } from '@/lib/friends/gifts';
 import type { BuddyInviteAlert, FriendRequestAlert } from '@/lib/friends/respond';
 
 export type InviteMail =
@@ -12,7 +12,7 @@ export type FriendMail = { key: string; kind: 'gift'; gift: IncomingGift } | Inv
 
 const options = { revalidateOnFocus: false };
 
-export function useFriendMail(uid: string): { mail: FriendMail[]; inbox?: GiftInbox } {
+export function useFriendMail(uid: string): { mail: FriendMail[] } {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { data: pond } = useSWR<{ giftWaiting?: boolean }>(
     `/api/friends?tz=${encodeURIComponent(timezone)}`, bootstrapFetcher, options,
@@ -31,5 +31,5 @@ export function useFriendMail(uid: string): { mail: FriendMail[]; inbox?: GiftIn
     ...(invites?.incoming ?? []).map(invite => ({ key: 'buddy:' + invite.bondId, kind: 'buddy' as const, invite })),
   ], [inbox, requests, invites]);
 
-  return { mail, inbox };
+  return { mail };
 }
