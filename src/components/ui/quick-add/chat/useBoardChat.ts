@@ -11,7 +11,7 @@ import { revealBoardGoals } from './boardArrival';
 
 export type BoardChat = {
   speak: (text: string | null) => void;
-  reveal: (goals?: Goal[], created?: boolean) => Promise<void>;
+  reveal: (goals?: Goal[], created?: boolean, onLand?: () => void) => Promise<void>;
 };
 
 // A recurrence is stored with an anchor date that can precede its first task.
@@ -138,7 +138,7 @@ export function useBoardChat(
     if (open) current.current?.abort();
   }, [open]);
   useLayoutEffect(() => () => current.current?.abort(), []);
-  const reveal = useCallback(async (goals: Goal[] = [], created = false) => {
+  const reveal = useCallback(async (goals: Goal[] = [], created = false, onLand?: () => void) => {
     const goal = goals[0];
     current.current?.abort();
     const controller = new AbortController();
@@ -156,7 +156,7 @@ export function useBoardChat(
     if (!ids.length) return;
     const day = date === today ? null : date;
     if (day !== viewed.current) selectDay(day);
-    await revealBoardGoals(main, ids, day ?? 'today', created, signal);
+    await revealBoardGoals(main, ids, day ?? 'today', created, signal, onLand);
     // Let the impact sparks and reduced-motion focus ring finish, then
     // release listeners and temporary markers even if the board stays idle.
     const cleanup = window.setTimeout(() => controller.abort(), 1100);

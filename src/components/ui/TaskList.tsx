@@ -49,6 +49,7 @@ import {
   captureListFlip,
   hasPendingFreshTasks,
   isFreshTask,
+  skipsMountFade,
   playListFlip,
   playTaskEntrance,
   revealRows,
@@ -470,7 +471,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
     }: TaskRowBodyProps,
   ) {
     const [skipMountFade] = useState(
-      () => revealingRowIds.has(task.id) || isFreshTask(task.id),
+      () => revealingRowIds.has(task.id) || isFreshTask(task.id) || skipsMountFade(task.id),
     );
     const checklist = task.checklist ?? [];
     const checklistPayoutState = React.useMemo(

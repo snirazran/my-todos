@@ -1401,6 +1401,15 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           indices: frogIndices,
           tags,
           tasks,
+          onCreated: (created) => {
+            const today = format(new Date(), 'yyyy-MM-dd');
+            const added = created.filter((task) => task.type === 'regular' && task.date === today);
+            if (!added.length) return;
+            void mutateToday((curr) => curr && {
+              ...curr,
+              tasks: [...curr.tasks, ...added.filter(({ id }) => !curr.tasks.some((task) => task.id === id))],
+            }, false);
+          },
           onChange: () => {
             window.dispatchEvent(new Event('board-refresh'));
             void Promise.allSettled([mutateToday(), mutateBacklog(), syncQuestProgress()]);
