@@ -47,7 +47,15 @@ const COMBO_MAX = 7;
 const FLINCH_AT = 0.4;
 const MOUTH_OPEN_LEAD_MS = 50;
 const MIN_LAUNCH_LEAD_MS = 70;
-const MOUTH_CLOSE_LEAD_MS = 30;
+const SWALLOW_MS = 130;
+const GULP_AT = 0.45;
+const APPROACH_AT = 0.62;
+const MOUTH_FLY_SIZE = 0.5;
+const SWALLOWED_FLY_SIZE = 0.38;
+const SWALLOW_DROP = 12;
+const SHUT_AT = 0.8;
+const FLY_HANG = 7;
+const LIP = { halfWidth: 5.6, corner: -2.2, bottom: 1.5 };
 const BITS_COLORS = ['#fb7185', '#86efac', '#fde68a', '#7dd3fc'];
 const GOLDEN_CHANCE = 0.05;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -60,6 +68,8 @@ const ROOT_SHADE_STOPS: [number, number][] = [
   [1, 0],
 ];
 let rootShadeSeq = 0;
+const smoothstep = (x: number) => x * x * (3 - 2 * x);
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 const FOLLOW_EASE = (t: number) =>
   0.5 * followExtendEase(t) + 0.5 * t * t * (3 - 2 * t);
@@ -140,6 +150,7 @@ export function useFrogTongue({
     duration: number;
     hitAt: number;
     holdEnd: number;
+    homeAt: number;
     originDoc: { x: number; y: number };
     targetDoc: { x: number; y: number };
     startAt: number;
@@ -163,6 +174,9 @@ export function useFrogTongue({
     hidImpact: boolean;
     thwipDone: boolean;
     slurpDone: boolean;
+    released: boolean;
+    braced: boolean;
+    gulped: boolean;
     flinched: boolean;
     raf: number;
   } | null>(null);
@@ -255,6 +269,20 @@ export function useFrogTongue({
     else delete el.dataset.tongueQueued;
   };
 
+  const setClaimedMark = useCallback(
+    (key: string, on: boolean) => {
+      const el = flyRefs.current[key];
+      if (!el) return;
+      if (on) {
+        el.dataset.tongueClaimed = '';
+      } else {
+        delete el.dataset.tongueClaimed;
+        delete el.dataset.tongueHit;
+      }
+    },
+    [flyRefs],
+  );
+
   const drainNext = useCallback(async () => {
     const next = queueRef.current.shift();
     if (next) {
@@ -277,6 +305,7 @@ export function useFrogTongue({
   ) => {
     busyRef.current = true;
     setQueuedMark(key, false);
+    if (!silent) setClaimedMark(key, true);
 
     const flyEl = flyRefs.current[key];
     if (!flyEl || !flyEl.isConnected) {
@@ -368,6 +397,7 @@ export function useFrogTongue({
       Math.hypot(targetDoc.x - originDoc.x, targetDoc.y - originDoc.y),
       durationMs / TONGUE_MS,
       follow ? FOLLOW_EXTEND_STRETCH : 1,
+      SWALLOW_MS,
     );
 
     const offset = chained
@@ -414,6 +444,7 @@ export function useFrogTongue({
       duration: timing.total,
       hitAt: timing.hitAt,
       holdEnd: timing.holdEnd,
+      homeAt: timing.homeAt,
       originDoc,
       targetDoc,
       startAt,
@@ -449,6 +480,7 @@ export function useFrogTongue({
         ) {
           queueRef.current.push(req);
           setQueuedMark(key, true);
+          setClaimedMark(key, true);
         }
         return;
       }
@@ -488,15 +520,20 @@ export function useFrogTongue({
     const phase = {
       hitAt: grab.hitAt,
       holdEnd: grab.holdEnd,
+      homeAt: grab.homeAt,
       total: grab.duration,
     };
     const extendMs = grab.hitAt * grab.duration;
-    const retractMs = (1 - grab.holdEnd) * grab.duration;
+    const retractMs = (grab.homeAt - grab.holdEnd) * grab.duration;
+    const swallowMs = (1 - grab.homeAt) * grab.duration;
 
     runRef.current = {
       hidImpact: false,
       thwipDone: false,
       slurpDone: false,
+      released: false,
+      braced: false,
+      gulped: false,
       flinched: false,
       raf: 0,
     };
@@ -506,7 +543,31 @@ export function useFrogTongue({
     let glossNode: SVGPathElement | null = null;
     let rootGrad: SVGRadialGradientElement | null = null;
     let rootNode: SVGPathElement | null = null;
-    let rootLen = ROOT_SHADE_LEN * 1.9;
+    let lipClip: SVGClipPathElement | null = null;
+    let lipPath: SVGPathElement | null = null;
+
+    const frogBox = frogRef.current?.getBoxRect();
+    const frogScale =
+      frogBox && frogBox.width > 0 && frogBox.height > 0
+        ? Math.min(
+            frogBox.width / FROG_ARTBOARD.width,
+            frogBox.height / FROG_ARTBOARD.height,
+          )
+        : 1.9;
+    const rootLen = ROOT_SHADE_LEN * frogScale;
+
+    if (world && !grab.silent) {
+      const lipId = `tongue-lip-${++rootShadeSeq}`;
+      lipClip = document.createElementNS(SVG_NS, 'clipPath');
+      lipClip.setAttribute('id', lipId);
+      lipPath = document.createElementNS(SVG_NS, 'path');
+      lipClip.appendChild(lipPath);
+      world.appendChild(lipClip);
+    }
+
+    if (!grab.silent) {
+      dressTip(tipGroupEl.current, flyRefs.current[grab.key]);
+    }
 
     if (pathNode) {
       pathNode.style.fill = pathNode.getAttribute('stroke') || '#f43f5e';
@@ -524,21 +585,12 @@ export function useFrogTongue({
       glossNode.setAttribute('stroke-linejoin', 'round');
       pathNode.parentNode?.insertBefore(glossNode, pathNode.nextSibling);
 
-      const frogBox = frogRef.current?.getBoxRect();
-      const frogScale =
-        frogBox && frogBox.width > 0 && frogBox.height > 0
-          ? Math.min(
-              frogBox.width / FROG_ARTBOARD.width,
-              frogBox.height / FROG_ARTBOARD.height,
-            )
-          : 1.9;
       const rootId = `tongue-root-shade-${++rootShadeSeq}`;
       rootGrad = document.createElementNS(SVG_NS, 'radialGradient');
       rootGrad.setAttribute('id', rootId);
       rootGrad.setAttribute('gradientUnits', 'userSpaceOnUse');
       rootGrad.setAttribute('cx', '0');
       rootGrad.setAttribute('cy', '0');
-      rootLen = ROOT_SHADE_LEN * frogScale;
       rootGrad.setAttribute('r', `${ROOT_SHADE_ACROSS}`);
       for (const [offset, opacity] of ROOT_SHADE_STOPS) {
         const stop = document.createElementNS(SVG_NS, 'stop');
@@ -589,7 +641,8 @@ export function useFrogTongue({
         c.setAttribute('r', '7');
         c.setAttribute('fill', 'none');
         c.setAttribute('stroke', golden ? '#fbbf24' : '#fb7185');
-        c.setAttribute('stroke-width', '3');
+        c.setAttribute('stroke-width', '2');
+        c.setAttribute('vector-effect', 'non-scaling-stroke');
       } else {
         c.setAttribute('cx', `${x + (Math.random() - 0.5) * 16}`);
         c.setAttribute('cy', `${y + (Math.random() - 0.5) * 16}`);
@@ -615,8 +668,8 @@ export function useFrogTongue({
             : kind === 'ring'
             ? c.animate(
                 [
-                  { opacity: 0.9, transform: 'scale(0.4)' },
-                  { opacity: 0, transform: 'scale(2.8)' },
+                  { opacity: 0.8, transform: 'scale(0.8)' },
+                  { opacity: 0, transform: 'scale(3.6)' },
                 ],
                 { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
               )
@@ -664,12 +717,13 @@ export function useFrogTongue({
       ) {
         run.flinched = true;
         const flyEl = flyRefs.current[grab.key];
+        const startled = flyEl?.closest('[data-fly-pad]') ? null : flyEl;
         try {
-          flyEl?.animate(
+          startled?.animate(
             [
               { transform: 'scale(1) rotate(0deg)' },
               { transform: 'scale(1.16) rotate(-9deg)', offset: 0.45 },
-              { transform: 'scale(1.1) rotate(7deg)' },
+              { transform: 'scale(1) rotate(0deg)' },
             ],
             {
               duration: (extendMs * (1 - FLINCH_AT)) / speedRef.current,
@@ -718,17 +772,18 @@ export function useFrogTongue({
         caught: !grab.silent,
         follow: grab.follow,
       });
-      const { sinceHit, retractU, bulge } = pose;
+      const { sinceHit, retractU, swallowU, bulge } = pose;
 
       if (tRaw < 0) {
         frogRef.current?.openMouthIn?.(
           (-tRaw * grab.duration) / speedRef.current - MOUTH_OPEN_LEAD_MS,
         );
       } else {
-        frogRef.current?.closeMouthIn?.(
-          ((1 - Math.min(1, tRaw)) * grab.duration) / speedRef.current -
-            MOUTH_CLOSE_LEAD_MS,
-        );
+        const left =
+          ((1 - Math.min(1, tRaw)) * grab.duration) / speedRef.current;
+        const shutting = swallowMs / speedRef.current;
+        if (left > shutting) frogRef.current?.closeMouthIn?.(left - shutting);
+        else frogRef.current?.shutMouthIn?.(left - shutting * (1 - SHUT_AT));
       }
 
       /* ---------------------------------------------------------------
@@ -757,7 +812,15 @@ export function useFrogTongue({
         world.setAttribute('transform', `translate(${-offX} ${-offY})`);
       }
 
-      const shape = tongueShape(p0Doc, control, target, pose.reach, {
+      const reachDx = target.x - control.x;
+      const reachDy = target.y - control.y;
+      const reachLen = Math.hypot(reachDx, reachDy) || 1;
+      const grip = grab.silent ? 0 : FLY_HANG;
+      const contact = {
+        x: target.x - (reachDx / reachLen) * grip,
+        y: target.y - (reachDy / reachLen) * grip,
+      };
+      const shape = tongueShape(p0Doc, control, contact, pose.reach, {
         bulge,
         push: pose.push,
         arc: pose.arc,
@@ -793,33 +856,64 @@ export function useFrogTongue({
         let rot = 0;
         let squashX = 1;
         let squashY = 1;
-        let size = 1 + 0.12 * bulge;
+        let size = 1;
+        let drop = 0;
+        let fade = 1;
         if (!grab.reduced && sinceHit >= 0) {
           const squash = impactSquash(sinceHit);
           squashX = 1 - 0.24 * squash;
           squashY = 1 + 0.2 * squash;
           if (retractU > 0) {
-            rot = Math.sin(retractU * Math.PI * 2) * 9 * (1 - retractU);
-            if (retractU > 0.78) {
-              const into = (retractU - 0.78) / 0.22;
-              size *= 1 - 0.42 * into * into;
-            }
+            const yank = Math.sin(Math.PI * Math.min(1, retractU / 0.6));
+            squashX += 0.14 * yank;
+            squashY -= 0.1 * yank;
+            rot = Math.sin(retractU * Math.PI * 2) * 11 * (1 - retractU);
           }
         }
+        if (retractU > APPROACH_AT) {
+          const near = smoothstep((retractU - APPROACH_AT) / (1 - APPROACH_AT));
+          size = 1 - (1 - MOUTH_FLY_SIZE) * near;
+        }
+        if (swallowU > 0) {
+          size -= (MOUTH_FLY_SIZE - SWALLOWED_FLY_SIZE) * swallowU;
+          drop = SWALLOW_DROP * (frogScale / 1.9) * swallowU * swallowU;
+          fade = clamp01((SHUT_AT + 0.05 - swallowU) / 0.2);
+        }
         const heading = (Math.atan2(shape.dir.y, shape.dir.x) * 180) / Math.PI;
+        const hang = grab.silent ? 0 : FLY_HANG * size * (1 - swallowU);
+        const flyX = shape.tip.x + shape.dir.x * hang;
+        const flyY = shape.tip.y + shape.dir.y * hang + drop;
         tipGroupEl.current.setAttribute(
           'transform',
-          `translate(${shape.tip.x}, ${shape.tip.y}) rotate(${rot}) rotate(${heading}) scale(${squashX}, ${squashY}) rotate(${-heading}) scale(${size})`,
+          `translate(${flyX}, ${flyY}) rotate(${rot + heading}) scale(${squashX}, ${squashY}) rotate(${-heading}) scale(${size})`,
         );
+        tipGroupEl.current.style.opacity = `${fade}`;
+        if (lipClip && lipPath && retractU > APPROACH_AT) {
+          const half = LIP.halfWidth * frogScale;
+          const corner = p0Doc.y + LIP.corner * frogScale;
+          const bottom = p0Doc.y + LIP.bottom * frogScale;
+          const left = p0Doc.x - half;
+          const right = p0Doc.x + half;
+          const deep = bottom + 80;
+          lipPath.setAttribute(
+            'd',
+            `M${left - 400} ${corner - 800}H${right + 400}V${deep}H${right + half}V${corner}H${right}Q${p0Doc.x + half * 0.55} ${bottom} ${p0Doc.x} ${bottom}Q${p0Doc.x - half * 0.55} ${bottom} ${left} ${corner}H${left - half}V${deep}H${left - 400}Z`,
+          );
+          lipPath.setAttribute(
+            'transform',
+            `scale(${1 / size}) rotate(${heading}) scale(${1 / squashX}, ${1 / squashY}) rotate(${-rot - heading}) translate(${-flyX}, ${-flyY})`,
+          );
+          tipGroupEl.current.setAttribute('clip-path', `url(#${lipClip.id})`);
+        }
       }
 
       if (!run.hidImpact && t >= grab.hitAt) {
         run.hidImpact = true;
         const flyEl = flyRefs.current[grab.key];
-        if (flyEl) flyEl.style.visibility = 'hidden';
-        window.setTimeout(() => {
-          setVisuallyDone((prev) => new Set(prev).add(grab.key));
-        }, 30);
+        if (flyEl) {
+          flyEl.style.visibility = 'hidden';
+          flyEl.dataset.tongueHit = '';
+        }
         if (tipGroupEl.current) {
           tipGroupEl.current.style.visibility = 'visible';
         }
@@ -868,11 +962,49 @@ export function useFrogTongue({
         }
       }
 
+      if (!run.released && t >= grab.holdEnd) {
+        run.released = true;
+        setVisuallyDone((prev) => new Set(prev).add(grab.key));
+      }
+
+      if (!run.braced && t >= grab.homeAt && !grab.silent) {
+        run.braced = true;
+        if (!grab.reduced && !reactAfterSwallow) {
+          pulseFrog(
+            [
+              { transform: 'scale(1, 1)', easing: 'ease-out' },
+              {
+                transform: 'scale(0.98, 1.035)',
+                offset: 0.14,
+                easing: 'ease-in-out',
+              },
+              {
+                transform: 'scale(1.065, 0.915)',
+                offset: 0.38,
+                easing: 'ease-in-out',
+              },
+              {
+                transform: 'scale(0.98, 1.025)',
+                offset: 0.68,
+                easing: 'ease-in-out',
+              },
+              { transform: 'scale(1, 1)' },
+            ],
+            { duration: (swallowMs * 3) / speedRef.current },
+          );
+        }
+      }
+
+      if (!run.gulped && swallowU >= GULP_AT && !grab.silent) {
+        run.gulped = true;
+        playGulp(grab.golden);
+      }
+
       if (
         grab.golden &&
         !grab.reduced &&
         t > grab.holdEnd &&
-        t < 1 &&
+        t < grab.homeAt &&
         frame % 3 === 0
       ) {
         spawnFx(tipDocX, tipDocY, 'sparkle', true);
@@ -905,7 +1037,6 @@ export function useFrogTongue({
           } else {
             react();
           }
-          playGulp(grab.golden);
           if (grab.completed || grab.progress) {
             playTaskDone(grab.progress?.(), grab.combo);
           }
@@ -919,17 +1050,6 @@ export function useFrogTongue({
             if (mouth) showComboLabel(mouth.x, mouth.y, grab.combo, grab.reduced);
           }
           lastCatchEndRef.current = performance.now();
-          if (!grab.reduced && !reactAfterSwallow) {
-            pulseFrog(
-              [
-                { transform: 'scale(1, 1)' },
-                { transform: 'scale(1.07, 0.91)', offset: 0.3 },
-                { transform: 'scale(0.96, 1.05)', offset: 0.65 },
-                { transform: 'scale(1, 1)' },
-              ],
-              { duration: 280, easing: 'ease-out' },
-            );
-          }
         }
 
         const persist = Promise.resolve(grab.onPersist()).catch((error) => {
@@ -937,6 +1057,7 @@ export function useFrogTongue({
         });
 
         const finishAnimation = () => {
+          setClaimedMark(grab.key, false);
           setVisuallyDone((prev) => {
             const s = new Set(prev);
             s.delete(grab.key);
@@ -983,6 +1104,7 @@ export function useFrogTongue({
       glossNode?.remove();
       rootNode?.remove();
       rootGrad?.remove();
+      lipClip?.remove();
       if (fxGroupEl.current) {
         fxGroupEl.current.replaceChildren();
       }
@@ -997,6 +1119,7 @@ export function useFrogTongue({
     grab,
     keepTargetHiddenUntilPersist,
     reactAfterSwallow,
+    setClaimedMark,
     trackMovingTarget,
   ]);
 
@@ -1017,6 +1140,30 @@ export function useFrogTongue({
     visuallyDone,
     speedUpTongue,
   };
+}
+
+function dressTip(
+  tip: SVGGElement | null,
+  flyEl: HTMLElement | null | undefined,
+) {
+  const image = tip?.querySelector('image');
+  const canvas = flyEl?.querySelector('canvas');
+  if (!image || !flyEl || !canvas?.width || !canvas.offsetWidth) return;
+  try {
+    const slot = flyEl.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
+    const w = canvas.offsetWidth;
+    const h = canvas.offsetHeight;
+    const dx = box.left + box.width / 2 - slot.left - slot.width / 2;
+    const dy = box.top + box.height / 2 - slot.top - slot.height / 2;
+    image.setAttribute('href', canvas.toDataURL());
+    image.setAttribute('x', `${dx - w / 2}`);
+    image.setAttribute('y', `${dy - h / 2}`);
+    image.setAttribute('width', `${w}`);
+    image.setAttribute('height', `${h}`);
+  } catch {
+    // ignore
+  }
 }
 
 function pulseBox(

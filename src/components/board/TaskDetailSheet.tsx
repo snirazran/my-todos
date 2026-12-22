@@ -24,6 +24,7 @@ import { Icon as AppIcon } from '@/components/ui/Icon';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { TimerClockIcon } from '@/components/ui/TimerClockIcon';
 import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import type { ChecklistItem } from '@/hooks/useTaskData';
 import type { RepeatMode, RepeatRule } from '@/components/ui/quick-add/utils';
 import {
@@ -797,9 +798,7 @@ export default function TaskDetailSheet({
                       ].join(' ')}
                     >
                       <span className="relative z-10 flex items-center justify-center gap-2.5">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/90 shadow-sm short:h-8 short:w-8 narrow:h-8 narrow:w-8">
-                          <Fly size={30} y={-2} interactive={false} />
-                        </span>
+                        <FlyPad size={36} />
                         <span>{onComplete ? 'Complete' : 'Upcoming'}</span>
                         {!!onComplete && taskFlies > 1 && (
                           <span

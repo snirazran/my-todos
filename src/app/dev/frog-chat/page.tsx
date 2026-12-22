@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { notFound } from 'next/navigation';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import type { FrogHandle } from '@/components/ui/frog';
 import { RoomPoster } from '@/components/room/RoomPoster';
 import { useRoomMetrics } from '@/hooks/useRoom';
-import { TASK_CARD_SURFACE, TASK_FLY_SLOT } from '@/components/ui/taskSurfaces';
+import { TASK_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { todayYmd } from '@/components/board/helpers';
 import { useBoardChat, firstTaskDate } from '@/components/ui/quick-add/chat/useBoardChat';
 import { dateLabel } from '@/components/ui/quick-add/chat/GoalEditor';
@@ -122,9 +122,9 @@ export default function FrogChatPreview() {
           <div className="grid gap-3">
             {visible.map(t => <div key={t.id} data-task-id={t.id} className="relative">
               <div data-task-card className={'relative flex flex-row-reverse items-center gap-3 p-3 ' + TASK_CARD_SURFACE}>
-                <button data-fly-slot aria-label={'Toggle ' + t.text} className={TASK_FLY_SLOT + ' grid h-11 w-11 shrink-0 place-items-center'}
+                <button aria-label={'Toggle ' + t.text} className="shrink-0"
                   onClick={() => setTasks(rows => rows.map(row => row.id === t.id ? { ...row, completed: !row.completed } : row))}>
-                  {t.completed ? <Check size={17}/> : <Fly size={25} />}
+                  <FlyPad done={t.completed} />
                 </button>
                 <div className="min-w-0 flex-1 break-words text-sm font-semibold"><span className={t.completed ? 'line-through opacity-60' : ''}>{t.text}</span>
                   {t.time && <div className="text-xs text-muted-foreground">{t.time}</div>}</div>

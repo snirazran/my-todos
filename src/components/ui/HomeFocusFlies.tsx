@@ -357,15 +357,6 @@ export function HomeFocusFlies({
               </linearGradient>
             </defs>
             <g ref={ownTongue.worldGroupEl}>
-              <path
-                ref={ownTongue.tonguePathEl}
-                d="M0 0 L0 0"
-                fill="none"
-                stroke="url(#home-focus-tongue-grad)"
-                strokeWidth={TONGUE_STROKE}
-                strokeLinecap="round"
-              />
-              <g ref={ownTongue.fxGroupEl} />
               <g ref={ownTongue.tipGroupEl} style={{ visibility: 'hidden' }}>
                 <circle r={10} fill="transparent" />
                 {!ownTongue.grab.silent && (
@@ -378,6 +369,15 @@ export function HomeFocusFlies({
                   />
                 )}
               </g>
+              <path
+                ref={ownTongue.tonguePathEl}
+                d="M0 0 L0 0"
+                fill="none"
+                stroke="url(#home-focus-tongue-grad)"
+                strokeWidth={TONGUE_STROKE}
+                strokeLinecap="round"
+              />
+              <g ref={ownTongue.fxGroupEl} />
             </g>
           </svg>,
           document.body,

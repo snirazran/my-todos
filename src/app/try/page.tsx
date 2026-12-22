@@ -928,17 +928,6 @@ export default function TryPage() {
           </defs>
 
           <g ref={worldGroupEl}>
-            <path
-              ref={tonguePathEl}
-              d="M0 0 L0 0"
-              fill="none"
-              stroke="url(#try-tongue-grad)"
-              strokeWidth={TONGUE_STROKE}
-              strokeLinecap="round"
-            />
-
-            <g ref={fxGroupEl} />
-
             <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
               <circle r={10} fill="transparent" />
               <image
@@ -949,6 +938,16 @@ export default function TryPage() {
                 height={FLY_PX}
               />
             </g>
+            <path
+              ref={tonguePathEl}
+              d="M0 0 L0 0"
+              fill="none"
+              stroke="url(#try-tongue-grad)"
+              strokeWidth={TONGUE_STROKE}
+              strokeLinecap="round"
+            />
+
+            <g ref={fxGroupEl} />
           </g>
         </svg>
       )}

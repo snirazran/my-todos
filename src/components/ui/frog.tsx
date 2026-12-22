@@ -129,6 +129,7 @@ const HUNGRY_MOOD_INDEX = 1;
 const MOUTH_HUNGRY_Y_ADJ = 3;
 const MOUTH_OPEN_MS = 230;
 const MOUTH_HOLD_END_MS = 1200;
+const MOUTH_SHUT_MS = 1330;
 const MOUTH_CLIP_MS = 1470;
 const MOUTH_SYNC_MAX_DT_MS = 50;
 const MOUTH_FRAME_MS = 16;
@@ -169,6 +170,7 @@ export interface FrogHandle {
   openMouth?: () => void;
   openMouthIn?: (ms: number) => void;
   closeMouthIn?: (ms: number) => void;
+  shutMouthIn?: (ms: number) => void;
 }
 
 type MouthMachine = {
@@ -620,6 +622,11 @@ const Frog = memo(
         paceMouthClip(MOUTH_HOLD_END_MS, ms);
       },
       [mouthClipAt, paceMouthClip, skipMouthClip],
+    );
+
+    const shutMouthIn = React.useCallback(
+      (ms: number) => paceMouthClip(MOUTH_SHUT_MS, ms),
+      [paceMouthClip],
     );
 
     useEffect(() => {
@@ -1090,6 +1097,7 @@ const Frog = memo(
       },
       openMouthIn,
       closeMouthIn,
+      shutMouthIn,
     }));
 
     const arrivedRef = useRef(false);
