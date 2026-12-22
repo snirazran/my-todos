@@ -20,7 +20,7 @@
 .hero:disabled, .small:disabled { pointer-events: none; opacity: 0.75; }
 .face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: linear-gradient(180deg, #569a4c, #447d3f 62%); }
 .face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 2px 0 #ffffff3d; }
-.glow { position: absolute; left: -22px; top: -32px; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle, #d8f79a 0 34%, #b5e36f99 52%, #8fce5a00 70%); }
+.glow { position: absolute; left: -30px; top: -22px; width: 112px; height: 112px; border-radius: 50%; background: #5fa550; }
 .shine { position: absolute; top: -20%; bottom: -20%; left: 0; width: 44px; background: #ffffff38; transform: translateX(-90px) skewX(-18deg); }
 .art { position: absolute; left: 4px; bottom: 1px; width: 88px; height: 88px; pointer-events: none; }
 .copy { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }

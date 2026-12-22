@@ -142,8 +142,8 @@ export function ShopCard({
             </span>
           ) : hidePrice ? <PlusLockTag /> : (
             <FlyPriceChip size={price >= 1000 ? 13 : 15}
-              amount={<>{price.toLocaleString()}{plusPrice && <Icon name="frogPlus" className="-my-1.5 -mr-1 ml-1 size-[22px] shrink-0" />}</>}
-              className={!affordable ? 'text-[#66736a]' : discount && !plusPrice ? 'text-emerald-700' : undefined} />
+              amount={<>{price.toLocaleString()}{plusPrice && <Icon name="frogPlus" className="absolute -right-3.5 -top-[9px] size-11 rotate-6" />}</>}
+              className={cn(plusPrice && 'relative mr-2 pr-[30px]', !affordable ? 'text-[#66736a]' : discount && !plusPrice && 'text-emerald-700')} />
           )}
         </span>
       </TileArt>
