@@ -7,6 +7,7 @@ export const TRAIN_FROG_ART_BOTTOM = 979;
 export const ROOM_FROG_ART_WIDTH = 334;
 
 export const ROOM_LAMP_BOX = { left: 1060, top: 210, width: 280, height: 200 };
+export const ROOM_DRESSER_BOX = { left: 737, top: 568, width: 326, height: 205 };
 
 export const ROOM_PHONE_SPAN = 1050;
 

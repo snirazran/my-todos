@@ -92,6 +92,8 @@ import {
   useRoomNight,
 } from '@/hooks/useRoom';
 import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
+import { DresserShuffleButton } from '@/components/room/DresserShuffleButton';
+import { useStyleMoment } from '@/components/home/useStyleMoment';
 import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
 import { TRAIN_FROG_ART_BOTTOM, withFrogArtBottom } from '@/lib/room/geometry';
@@ -796,6 +798,21 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const [frogDressed, setFrogDressed] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
   const markFrogDressed = useCallback(() => setFrogDressed(true), []);
+  const styleMoment = useStyleMoment({
+    enabled:
+      roomDocked &&
+      frogDressed &&
+      !adventure.carriageVisible &&
+      !adventure.talkBubble &&
+      chatSpeech === null &&
+      !grab &&
+      !cinematic,
+    frogRef,
+  });
+  const speechCue =
+    (styleMoment.speechCue?.at ?? 0) > (adventure.speechCue?.at ?? 0)
+      ? styleMoment.speechCue
+      : adventure.speechCue;
   const markRoomReady = useCallback(() => setRoomReady(true), []);
   const showingSkeleton = sessionLoading || (!!user && isLoading && tasks.length === 0);
   const launchReady =
@@ -953,6 +970,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           />
           {adventure.scene}
           {!adventure.carriageVisible && <RoomLampButton metrics={room} className="z-40" />}
+          {user && !adventure.carriageVisible && (
+            <DresserShuffleButton metrics={room} entry="dresser" className="z-40" />
+          )}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 bg-[hsl(var(--board-list))] dark:hidden"
@@ -1010,10 +1030,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               hunger={roomConcept ? undefined : user ? hungerStatus.hunger : 1000}
               maxHunger={roomConcept ? undefined : user ? hungerStatus.maxHunger : 10000}
               animateHunger={!!user}
-              speechCue={adventure.speechCue}
+              speechCue={speechCue}
               fixedSpeech={chatSpeech}
               showSpeechBubble={chatSpeech !== ''}
-              speechOverride={chatSpeech !== null ? null : adventure.talkBubble}
+              speechOverride={chatSpeech !== null ? null : (adventure.talkBubble ?? styleMoment.bubble)}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}
               isGuest={!user}

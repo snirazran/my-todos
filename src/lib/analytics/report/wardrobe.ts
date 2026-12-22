@@ -212,6 +212,12 @@ export async function buildWardrobe(context: ReportContext): Promise<StatSection
             follow_through: rate(context.events('tryon_kept'), context.events('tryon_shown')),
           },
           {
+            surface: 'Style Shuffle',
+            events: context.events('style_shuffle_opened'),
+            users: context.users('style_shuffle_opened'),
+            follow_through: rate(context.events('style_shuffle_used'), context.events('style_shuffle_opened')),
+          },
+          {
             surface: 'Saved looks',
             events: context.events('look_saved'),
             users: context.users('look_saved'),

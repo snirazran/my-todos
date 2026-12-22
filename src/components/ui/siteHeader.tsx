@@ -47,9 +47,9 @@ import IntegrationsPanel, {
 import { useAiConnections } from '@/components/ui/AiConnectionsSection';
 import {
   SkinRotationRow,
-  SkinRotationDialog,
   StyleShuffleHeaderButton,
 } from '@/components/ui/SkinRotation';
+import { openStyleShuffle } from '@/lib/skins/styleShuffleClient';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import useSWR, { mutate as swrMutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -2120,7 +2120,6 @@ function ShortcutGrid({
   onOpenPatterns: () => void;
   onOpenQuestFocus: () => void;
 }) {
-  const [rotationOpen, setRotationOpen] = useState(false);
   const { user } = useAuth();
   const router = useRouter();
   // Share one in-flight request with Today and Patterns while the menu is visible.
@@ -2130,7 +2129,7 @@ function ShortcutGrid({
   const shortcuts: { icon: Parameters<typeof Icon>[0]['name']; label: string; onClick: () => void }[] = [
     { icon: 'clock', label: 'Focus timer', onClick: onOpenFocusTimer },
     { icon: 'patterns', label: 'Your patterns', onClick: onOpenPatterns },
-    { icon: 'shuffle', label: 'Style Shuffle', onClick: () => setRotationOpen(true) },
+    { icon: 'shuffle', label: 'Style Shuffle', onClick: () => openStyleShuffle('menu') },
     { icon: 'compass', label: 'Areas', onClick: onOpenQuestFocus },
   ];
 
@@ -2152,7 +2151,6 @@ function ShortcutGrid({
           </span>
         </button>
       ))}
-      <SkinRotationDialog open={rotationOpen} onClose={() => setRotationOpen(false)} />
     </div>
   );
 }

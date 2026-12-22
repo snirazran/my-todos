@@ -9,10 +9,14 @@ export function TalkBubble({
   text,
   label,
   onOpen,
+  action,
+  leaving = false,
 }: {
   text: string;
   label: string;
   onOpen: () => void;
+  action?: React.ReactNode;
+  leaving?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   return (
@@ -22,7 +26,7 @@ export function TalkBubble({
           type="button"
           aria-description={label}
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
+          animate={leaving ? { opacity: 0, scale: reduceMotion ? 1 : 0.94, y: 0 } : { opacity: 1, scale: 1, y: 0 }}
           whileTap={reduceMotion ? undefined : { scale: 0.96 }}
           transition={{
             opacity: { duration: 0.14, ease: 'easeOut' },
@@ -40,9 +44,13 @@ export function TalkBubble({
           <span className="flex max-w-[min(13.5rem,70vw)] flex-col items-center gap-1 rounded-[18px] bg-card px-3.5 py-2 text-balance text-center text-sm font-bold leading-tight text-foreground group-focus-visible:ring-2 group-focus-visible:ring-primary">
             {text}
             <span className="inline-flex items-center gap-1 rounded-full bg-[#e6f4de] px-2.5 py-1 text-xs font-extrabold leading-none text-[#33652c] group-hover:underline dark:bg-[#30492f] dark:text-[#c6efb0]">
-              <Pointer aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
-              <span className="[@media(pointer:fine)]:hidden">Tap to chat</span>
-              <span className="hidden [@media(pointer:fine)]:inline">Click to chat</span>
+              {action ?? (
+                <>
+                  <Pointer aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <span className="[@media(pointer:fine)]:hidden">Tap to chat</span>
+                  <span className="hidden [@media(pointer:fine)]:inline">Click to chat</span>
+                </>
+              )}
             </span>
           </span>
           <svg aria-hidden width="22" height="9" viewBox="0 0 30 12" className="-mt-px block fill-card">

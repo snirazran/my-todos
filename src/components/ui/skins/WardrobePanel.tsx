@@ -58,7 +58,6 @@ import { WishlistButton } from './WishlistButton';
 import { WishlistSheet } from './WishlistSheet';
 import { SavedLooksButton } from './LooksRow';
 import { SaveOutfitButton, SavedOutfitsGrid, useOutfitSaver } from './SavedOutfits';
-import { StyleShufflePill } from '@/components/ui/SkinRotation';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { TradePanelSkeleton, WardrobeGridSkeleton } from '@/components/ui/Skeleton';
@@ -1451,7 +1450,6 @@ function WardrobeManagerContent({
                     {...stagePillMotion(1)}
                     className="fixed right-4 top-[calc(88px+env(safe-area-inset-top))] flex origin-right flex-col items-center gap-4 md:absolute md:right-0 md:top-[172px] md:gap-3"
                   >
-                    <StyleShufflePill iconOnly />
                     <SaveOutfitButton saved={outfits.saved} onClick={outfits.saveNow} />
                   </motion.div>
                 )}

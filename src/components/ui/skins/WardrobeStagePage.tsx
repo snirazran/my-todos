@@ -14,6 +14,7 @@ import { pickEmote } from '@/lib/frogEmotes';
 import { byId as staticById, type WardrobeSlot } from '@/lib/skins/catalog';
 import { BackgroundCrossfade } from '@/components/ui/BackgroundCrossfade';
 import { RoomScene } from '@/components/room/RoomScene';
+import { DresserShuffleButton } from '@/components/room/DresserShuffleButton';
 import { useRoomMetrics } from '@/hooks/useRoom';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useFurniture } from '@/hooks/useFurniture';
@@ -231,6 +232,9 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
           </div>
           <PremiumFrogAura />
         </div>
+        {user && !furnitureMode && (
+          <DresserShuffleButton metrics={room} safeTop entry="closet" hint="wardrobe-shuffle" />
+        )}
       </div>
     </div>
   ) : (
