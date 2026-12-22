@@ -173,17 +173,13 @@ function TaskCheckRow({
       onClick={onToggle}
       aria-pressed={done}
       className={cn(
-        'relative flex w-full items-center gap-3 rounded-[20px] border-2 px-3.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 active:translate-y-[2px] active:shadow-none',
+        'relative flex w-full items-center gap-3 rounded-[20px] border-2 pl-4 pr-3 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 active:translate-y-[2px] active:shadow-none',
         big ? 'min-h-[64px] py-3' : 'min-h-[54px] py-2',
         done
           ? 'border-primary/45 bg-primary/10 shadow-[0_3px_0_0_hsl(var(--primary)/0.25)]'
           : 'border-border bg-card shadow-[0_3px_0_0_hsl(var(--border))] hover:bg-muted/40',
       )}
     >
-      <span className="relative grid shrink-0 place-items-center">
-        <FlyPad done={done} size={big ? 46 : 40} paused />
-        {done && <Burst count={6} radius={big ? 26 : 22} delay={0} size={5} />}
-      </span>
       <span className="min-w-0 flex-1">
         <span className="relative inline-block max-w-full align-middle">
           <span
@@ -204,6 +200,10 @@ function TaskCheckRow({
             transition={{ duration: 0.28, ease: SOFT_EASE }}
           />
         </span>
+      </span>
+      <span className="relative grid shrink-0 place-items-center">
+        <FlyPad done={done} size={big ? 46 : 40} paused />
+        {done && <Burst count={6} radius={big ? 26 : 22} delay={0} size={5} />}
       </span>
     </button>
   );
