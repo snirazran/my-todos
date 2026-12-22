@@ -12,13 +12,13 @@ import type { AdventureTalk as TalkData } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
 import { hapticSuccess } from '@/lib/haptics';
-import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
 import type { RoomMetrics } from '@/lib/room/geometry';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
+import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
 
 const ARRIVE_DELAY_MS = 1400;
 
