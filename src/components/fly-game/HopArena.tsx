@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import {
-  playBoxShake, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSlurp, playSuccess, playTaskAdd, playThwip, playTick,
+  playBoxShake, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSlurp, playSuccess, playTaskAdd, playTongue, playTick,
 } from '@/lib/catchSounds';
 import { fieldSize, placeOf, rankText, type Target } from '@/lib/flyRace';
 import type { FlyRung } from '@/lib/flyChallenge';
@@ -269,7 +269,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
           if (!s.gaping) frog.current?.openMouth?.();
           s.gaping = false;
           s.puffSpeed -= 2.4;
-          if (loud) playThwip({ duration: OUT / 1000, reach: .5 });
+          if (loud) playTongue({ duration: OUT / 1000, reach: .5 });
           hapticTick();
         } else {
           s.mode = 'hit';

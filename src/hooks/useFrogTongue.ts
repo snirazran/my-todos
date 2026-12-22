@@ -15,7 +15,7 @@ import {
   playPop,
   playSlurp,
   playTaskDone,
-  playThwip,
+  playTongue,
   type DayProgress,
   primeCatchSounds,
 } from '@/lib/catchSounds';
@@ -740,7 +740,7 @@ export function useFrogTongue({
       if (!run.thwipDone && t > 0) {
         run.thwipDone = true;
         if (!grab.silent) {
-          playThwip({
+          playTongue({
             duration: extendMs / 1000 / speedRef.current,
             reach:
               Math.hypot(target.x - p0Doc.x, target.y - p0Doc.y) / 600,

@@ -26,7 +26,7 @@ import { hapticImpact } from '@/lib/haptics';
 import {
   playPop,
   playSlurp,
-  playThwip,
+  playTongue,
   primeCatchSounds,
 } from '@/lib/catchSounds';
 import {
@@ -142,7 +142,7 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
     const timing = tongueTiming(distance);
 
     primeCatchSounds();
-    playThwip({ duration: timing.extend / 1000, reach: distance / 600 });
+    playTongue({ duration: timing.extend / 1000, reach: distance / 600 });
     busyRef.current = true;
     setGrab({
       key,
