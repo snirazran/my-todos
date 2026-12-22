@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
+import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import FlyGameRun, { type FlyGameRunDoc } from '@/lib/models/FlyGameRun';
 import Friendship from '@/lib/models/Friendship';
 import User from '@/lib/models/User';
 import { sanitizeFlyGameName } from './flyGame';
-import { flyDay, flyStreak, type FlyBoard, type FlyPlayer, type FlyRung } from './flyChallenge';
+import { DAY_MS, SAVE_WINDOW_MS, flyDay, flyStreak, type FlyBoard, type FlyPlayer, type FlyRung } from './flyChallenge';
+import { PRIZE_DAYS, placePrize, type FlyPrize, type FlyPrizeClaim } from './flyPrize';
 import { fieldSize, placeOf } from './flyRace';
 import { equippedToIndices } from './friends/indices';
 import { buildById, getCachedCatalog } from './skins/getCatalog';
@@ -141,4 +143,36 @@ export async function flyBoard(uid: string | undefined, yesterday: boolean): Pro
     reminder: !!user?.notificationPrefs?.flyCatch,
     rewardClaimed: !!user?.flyGameReward?.claimedAt,
   };
+}
+
+export async function waitingPrize(uid: string, day?: string): Promise<FlyPrize | null> {
+  const settled = Date.now() - SAVE_WINDOW_MS;
+  const window = { $lt: flyDay(settled).day, $gte: flyDay(settled - PRIZE_DAYS * DAY_MS).day };
+  const run = await FlyGameRun.findOne({
+    ownerUserId: uid, verified: true, game: 'hop', score: { $gt: 0 }, day: day ? { ...window, $eq: day } : window,
+  }).select('day score').sort({ day: -1 }).lean();
+  if (!run) return null;
+  const user = await User.findById(uid).select('flyGamePrize').lean();
+  if (!user || (user.flyGamePrize && user.flyGamePrize.day >= run.day!)) return null;
+  const field = dayRuns(run.day!);
+  const [ahead, total] = await Promise.all([
+    FlyGameRun.countDocuments({ ...field, score: { $gt: run.score! } }),
+    FlyGameRun.countDocuments(field),
+  ]);
+  return { day: run.day!, rank: ahead + 1, total, amount: placePrize(ahead + 1, total) };
+}
+
+export async function claimPrize(uid: string, day: string): Promise<FlyPrizeClaim | null> {
+  const prize = await waitingPrize(uid, day);
+  if (!prize) return null;
+  const user = await User.findOneAndUpdate(
+    { _id: uid, $or: [{ 'flyGamePrize.day': { $exists: false } }, { 'flyGamePrize.day': { $lt: day } }] },
+    { $inc: { 'wardrobe.flies': prize.amount }, $set: { flyGamePrize: { ...prize, claimedAt: new Date() } } },
+    { new: true },
+  ).select('wardrobe.flies').lean();
+  if (!user) return null;
+  await recordAnalyticsEvent({
+    userId: uid, name: 'fly_earned', properties: { source: 'fly_game', fly_amount: prize.amount },
+  });
+  return { ...prize, balance: user.wardrobe?.flies ?? prize.amount };
 }

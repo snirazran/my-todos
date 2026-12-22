@@ -6,7 +6,7 @@ import User from '@/lib/models/User';
 import FlyGameRun from '@/lib/models/FlyGameRun';
 import { flyGameReward, sanitizeFlyGameName } from '@/lib/flyGame';
 import { DAY_MS, SAVE_WINDOW_MS, flyDay } from '@/lib/flyChallenge';
-import { dailyRunId, flyBoard, runFields, storedStats } from '@/lib/flyChallengeServer';
+import { claimPrize, dailyRunId, flyBoard, runFields, storedStats, waitingPrize } from '@/lib/flyChallengeServer';
 import { hopSeed, replayHop } from '@/lib/thornHop';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 
@@ -34,8 +34,11 @@ export async function GET(req: NextRequest) {
   const query = req.nextUrl.searchParams;
   if (query.get('view') === 'status') {
     const clock = flyDay();
-    const run = uid ? await FlyGameRun.findById(dailyRunId(clock.day, uid)).select('score').lean() : null;
-    return json({ ...clock, attempted: !!run, score: run?.score });
+    const [run, prize] = uid ? await Promise.all([
+      FlyGameRun.findById(dailyRunId(clock.day, uid)).select('score').lean(),
+      waitingPrize(uid),
+    ]) : [null, null];
+    return json({ ...clock, attempted: !!run, score: run?.score, prize });
   }
   return json(await flyBoard(uid, query.get('day') === 'yesterday'));
 }
@@ -57,6 +60,13 @@ export async function POST(req: NextRequest) {
     }, { $set: { 'notificationPrefs.flyCatch': body.enabled } });
     if (!updated.matchedCount) return json({ error: 'Enable notifications in settings first.' }, 409);
     return json({ reminder: body.enabled });
+  }
+
+  if (action === 'prize') {
+    if (!uid) return json({ error: 'Sign in to bank your flies.' }, 401);
+    if (typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day)) return json({ error: 'Invalid day.' }, 400);
+    const prize = await claimPrize(uid, body.day);
+    return prize ? json(prize) : json({ error: 'Nothing to collect.' }, 409);
   }
 
   if (typeof token !== 'string' || token.length < 32 || token.length > 160) {

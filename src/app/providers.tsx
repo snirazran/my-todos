@@ -19,6 +19,7 @@ import { DeepLinkHandler } from '@/components/providers/DeepLinkHandler';
 import { TaskSyncProvider } from '@/components/providers/TaskSyncProvider';
 import { StreakCheckInProvider } from '@/components/providers/StreakCheckInProvider';
 import { CrossGiftProvider } from '@/components/providers/CrossGiftProvider';
+import { HopPrizeHost } from '@/components/fly-game/HopPrizeHost';
 import { LeapHost } from '@/components/leap/LeapHost';
 import { OnboardingGate } from '@/components/providers/OnboardingGate';
 import { AnalyticsProvider } from '@/components/providers/AnalyticsProvider';
@@ -75,6 +76,7 @@ export default function Providers({ children }: { children: ReactNode }) {
             <StreakCheckInProvider />
             <LeapHost />
             <FriendMailHost />
+            <HopPrizeHost />
             <CrossGiftProvider />
             <OnboardingGate />
             <HintCoach />

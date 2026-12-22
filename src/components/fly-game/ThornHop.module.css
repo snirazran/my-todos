@@ -24,7 +24,7 @@
 
 .header {
   position: absolute;
-  z-index: 6;
+  z-index: 8;
   inset: var(--top) max(14px, env(safe-area-inset-right)) auto max(14px, env(safe-area-inset-left));
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) 46px;
@@ -452,6 +452,7 @@
 .next i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(#b6e85c, #63b23a); transform-origin: left; animation: fill 700ms 220ms var(--snap) backwards }
 .note { margin-top: 12px; font-size: 13px; font-weight: 600; color: #5f6b4e }
 .note b { color: #2f7a35 }
+.prize { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px }
 .card .signIn { color: #2f7a35; margin-bottom: -8px }
 
 @keyframes roll { from { transform: translateY(60%); opacity: 0 } }

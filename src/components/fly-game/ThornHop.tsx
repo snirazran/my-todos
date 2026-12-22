@@ -5,17 +5,20 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Flame, Pencil, Play, RotateCcw, Share2, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
+import { FlyAmount } from '@/components/ui/FlyAmount';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { playCelebrate, primeCatchSounds, useCatchSoundsEnabled } from '@/lib/catchSounds';
 import { sanitizeFlyGameName } from '@/lib/flyGame';
 import { hapticCelebrate } from '@/lib/haptics';
+import { useAutoPopupHold } from '@/lib/popupGate';
 import { containsProfanity } from '@/lib/profanity';
 import { shareLink } from '@/lib/share';
 import { cn } from '@/lib/utils';
 import type { FlyBoard, FlyRung } from '@/lib/flyChallenge';
 import type { HopStats } from '@/lib/thornHop';
+import { placePrize } from '@/lib/flyPrize';
 import { beatenShare, fieldSize, placeOf, raceRows, raceTargets, rankText, type RaceRow, type Target } from '@/lib/flyRace';
 import { HopArena } from './HopArena';
 import { Face, RaceCard, RaceLadder } from './Race';
@@ -196,10 +199,27 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     setEditing(false);
   }
 
+  const openBoard = () => {
+    window.history.pushState({ ...window.history.state, hopScores: true }, '');
+    setBoardOpen(true);
+  };
+  const closeBoard = () => {
+    if (window.history.state?.hopScores) window.history.back();
+    else setBoardOpen(false);
+  };
+
+  useEffect(() => {
+    const pop = () => { if (!window.history.state?.hopScores) setBoardOpen(false); };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
+
   const back = () => {
     if (embedded) onExit?.();
-    else router.push(friends && user ? '/friends' : user ? '/' : '/welcome');
+    else router.replace(friends && user ? '/friends' : user ? '/' : '/welcome');
   };
+
+  useAutoPopupHold('thorn-hop', phase !== 'lobby');
 
   const live = goals.find(goal => goal.score >= points);
   const signIn = !uid && !daily.loading && (
@@ -208,8 +228,15 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
       {daily.reward ? 'Sign in to keep ' + daily.reward + ' flies' : 'Sign in to join today’s scores'} <ChevronRight size={16} strokeWidth={3} aria-hidden />
     </Link>
   );
+  const crowd = board ? fieldSize(board.ladder) : 0;
+  const place = board ? placeOf(board.ladder, best) : 0;
   const notes = (
     <>
+      {!!uid && !!board && best > 0 && !daily.reward && (
+        <p className={cn(styles.note, styles.prize)}>
+          This place pays <FlyAmount amount={placePrize(place, crowd + 1)} size={15} /> tomorrow
+        </p>
+      )}
       {!!daily.reward && !!uid && <p className={styles.note}><b>+{daily.reward} starter flies are yours!</b></p>}
       {daily.notice && <p role="status" className={styles.note}>{daily.notice}</p>}
       {signIn}
@@ -256,7 +283,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
           {rival && !best ? (
             <p className={styles.today}>Your friend got <b>{rival}</b>. Same course for you.</p>
           ) : board && (board.ladder.length || best) ? (
-            <RaceCard board={board} best={best} indices={indices} onOpen={() => setBoardOpen(true)} />
+            <RaceCard board={board} best={best} indices={indices} onOpen={openBoard} />
           ) : (
             <p className={styles.today}>Eat the flies. Don’t touch the thorns.</p>
           )}
@@ -265,7 +292,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
             <Play size={24} fill="currentColor" /> Play
           </button>
           <div className={styles.pair}>
-            <button type="button" className={QUIET} onClick={() => setBoardOpen(true)}><Trophy size={18} strokeWidth={2.8} /> Scores</button>
+            <button type="button" className={QUIET} onClick={openBoard}><Trophy size={18} strokeWidth={2.8} /> Scores</button>
             {best > 0 && <ShareScore score={best} day={daily.day} />}
           </div>
           {signIn}
@@ -274,12 +301,12 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
 
       {phase === 'over' && result && (
         <ResultCard result={result} best={best} tries={tries} targets={targets} board={board} indices={indices} day={daily.day}
-          onAgain={again} onBoard={() => setBoardOpen(true)}>
+          onAgain={again} onBoard={openBoard}>
           {notes}
         </ResultCard>
       )}
 
-      <BaseSheet open={boardOpen} onOpenChange={setBoardOpen} closeAriaLabel="Close scores">
+      <BaseSheet open={boardOpen} onOpenChange={open => { if (!open) closeBoard(); }} closeAriaLabel="Close scores">
         {({ bindScroll }) => (
           <div ref={bindScroll} className="max-h-[80dvh] overflow-y-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-5">
             {uid && (editing ? (
