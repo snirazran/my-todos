@@ -84,7 +84,7 @@ export function PreviewWardrobe({ recap, index, change }: {
   const next = owned ? undefined : nextPrize;
   const set = next && seasonSet && seasonSet.total > 0 ? ` · Set ${seasonSet.have}/${seasonSet.total}` : '';
   return (
-    <div className={`${styles.stickerControl} ${styles.wardrobe}`} role="group" aria-label="Plus rewards">
+    <div className={styles.wardrobe} role="group" aria-label="Plus rewards">
       {count > 1 && <button type="button" aria-label="Previous reward" onClick={() => change((index + count - 1) % count)}>
         <ChevronLeft aria-hidden size={20} strokeWidth={3} />
       </button>}

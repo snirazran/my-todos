@@ -223,11 +223,29 @@
   letter-spacing: -.03em;
 }
 .controls .wardrobe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #fff;
+  color: #1b4a3d;
+  box-shadow: 0 4px 0 rgb(4 34 40 / 40%);
+  font-weight: 700;
+  font-size: 15px;
   width: min(100%, 316px);
   min-height: 56px;
   border-radius: 22px;
   padding: 4px;
 }
+.wardrobe button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.wardrobe button:active { background: #dcefcf; }
 .wardrobe > span { flex: 1; line-height: 1.3; overflow-wrap: anywhere; }
 .wardrobe small { display: block; font-size: 12px; font-weight: 600; color: #506851; }
 .play[data-preview] .scene {
