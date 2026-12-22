@@ -6,7 +6,7 @@ import { Check, RotateCcw } from 'lucide-react';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { TaskDoneToast, DONE_TOAST_MS } from '@/components/ui/TaskDoneToast';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { FlyIcon } from '@/components/ui/FlyAmount';
+import Fly from '@/components/ui/fly';
 import { FlyShopPanel } from '@/components/ui/shop/CurrencyShop';
 import { roomButton, RoomMenuIcon, RoomJournalIcon } from '@/components/room/RoomControls';
 import { puzzleOrigin, type PuzzleOrigin } from '@/components/quests/PuzzleFlight';
@@ -132,7 +132,7 @@ function FirstTaskDemo() {
             className="flex min-h-16 items-center justify-between gap-2 rounded-[18px] bg-card py-2 pl-4 pr-3 text-left font-bold shadow-sm">
             <span className={finished ? 'text-muted-foreground line-through' : ''}>{task}</span>
             <span className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-[#85b45b] bg-[#d7f2b7] text-[#366322]">
-              {finished ? <Check size={22} strokeWidth={3} /> : <FlyIcon textPx={24} alwaysPlay />}
+              {finished ? <Check size={22} strokeWidth={3} /> : <Fly size={42} y={-4} alwaysPlay interactive={false} oversample={1.5} />}
             </span>
           </button>;
         })}

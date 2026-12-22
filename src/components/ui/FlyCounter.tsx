@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
-import Fly from '@/components/ui/fly';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { useSheetStore } from '@/lib/sheetStore';
 import { isFlyEarnActive } from '@/lib/flyEarn';
@@ -173,7 +173,7 @@ export function FlyCounter({
       className={cn(
         'relative flex shrink-0 items-center border bg-[#ecf3eb] text-[#254622] dark:bg-[#25392e] dark:text-[#e1f9d6]',
         isMobile && onClick ? 'h-11 rounded-[14px]' : 'h-10 rounded-2xl',
-        ringRatio !== null ? 'gap-1.5 pl-1' : 'gap-0.5 pl-0.5',
+        ringRatio !== null ? 'gap-1.5 pl-1' : 'gap-1 pl-1',
         goalReached ? 'border-amber-400' : 'border-transparent',
         onClick ? 'pr-10 motion-safe:transition-transform active:translate-y-px' : 'pr-3',
         rewardGain && 'h-12 gap-1.5 rounded-full border-2 border-white bg-[#fffdf3] pl-1.5 pr-1.5 text-[#21381e] shadow-[0_3px_0_#d8ad43,0_6px_16px_#17200e40] dark:bg-[#fffdf3] dark:text-[#21381e]',
@@ -227,21 +227,14 @@ export function FlyCounter({
             ringRatio !== null ? 'size-[26px]' : 'size-8',
           )}
         >
-          <Fly
-            size={ringRatio !== null ? 26 : rewardGain ? 42 : isMobile ? 36 : 32}
-            oversample={1.5}
-            paused
-            y={ringRatio !== null ? -3 : rewardGain ? -5 : -4}
-            className="absolute"
-            interactive={false}
-          />
+          <FlyMark size={ringRatio !== null ? 21 : rewardGain ? 32 : 28} />
         </span>
       </span>
 
       <AnimatedNumber
         value={balance}
         haptics
-        className={cn('relative text-[15px] font-black leading-none tabular-nums tracking-tight', rewardGain && 'text-[17px]')}
+        className={cn('relative text-[16px] font-black leading-none tabular-nums tracking-tight', rewardGain && 'text-[17px]')}
       />
       {!!rewardGain && (
         <span className="ml-1 rounded-full bg-[#41793a] px-2.5 py-1.5 text-sm font-black leading-tight tabular-nums text-white">

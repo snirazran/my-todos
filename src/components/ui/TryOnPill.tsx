@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ItemArt, TILE_TONE } from '@/components/ui/skins/ItemArt';
-import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FlyPriceChip } from '@/components/ui/FlyAmount';
 import { STATUS_DOCK_CARD } from '@/components/home/StatusDock';
 import { useTryOnStore } from '@/lib/tryOnStore';
 import { useInventory } from '@/hooks/useInventory';
@@ -136,7 +136,7 @@ export function TryOnPill({
                 {canAfford ? (
                   <>
                     Keep
-                    <FlyAmount amount={offer.price} size={14} className="text-white" />
+                    <FlyPriceChip inset amount={offer.price} size={13} />
                   </>
                 ) : (
                   'Save for it'

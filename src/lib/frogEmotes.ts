@@ -139,6 +139,17 @@ const RARITY_EMOTE: Record<Rarity, FrogEmote> = {
 export const rarityEmote = (rarity: Rarity | null | undefined): FrogEmote =>
   (rarity && RARITY_EMOTE[rarity]) || 'love';
 
+const PURCHASE_EMOTES: Record<Rarity, readonly [FrogEmote, FrogEmote]> = {
+  common: ['celebrate', 'loveShy'],
+  uncommon: ['celebrate', 'love'],
+  rare: ['tada', 'love'],
+  epic: ['tada', 'loveBurst'],
+  legendary: ['celebrate', 'loveBurst'],
+};
+
+export const purchaseEmotes = (rarity: Rarity, completesLook: boolean): readonly [FrogEmote, FrogEmote] =>
+  completesLook ? ['tada', 'loveBurst'] : PURCHASE_EMOTES[rarity];
+
 const FROG_REACT_EVENT = 'frogress:frog-react';
 
 export function frogReact(emote: FrogEmote) {

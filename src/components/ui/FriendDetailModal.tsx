@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { MoreVertical, X, UserMinus, Check, Loader2, Clock } from 'lucide-react';
 import useSWR from 'swr';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { FriendActions } from '@/components/ui/friends/SendGift';
 import { FriendRoom } from '@/components/ui/friends/FriendRoom';
 import { FriendLook, friendFurniture } from '@/components/ui/friends/FriendLook';
@@ -301,7 +302,7 @@ function FriendFacts({ entry, pieces }: { entry: FriendSummary; pieces: number }
       {streak > 0 && <span className={chip}><StreakFlame className="text-orange-500 dark:text-orange-400" />{streak} day streak</span>}
       {entry.fliesToday > 0 && (
         // eslint-disable-next-line @next/next/no-img-element
-        <span className={chip}><img src="/fly.svg" alt="" width={22} height={22} />{entry.fliesToday} today</span>
+        <span className={chip}><FlyMark size={22} />{entry.fliesToday} today</span>
       )}
       {pieces > 0 && (
         <span className={chip}><Icon name="wardrobe" className="-ml-1 size-6" />{pieces} {pieces === 1 ? 'piece' : 'pieces'}</span>

@@ -240,7 +240,7 @@
 .offer .wallet { width: 100%; }
 .offer .wallet + .wallet { margin-bottom: 6px; }
 .wallet { display: flex; align-items: center; justify-content: space-between; font-weight: 750; }
-.flies { display: inline-flex; align-items: center; gap: 4px; font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flies { display: inline-flex; align-items: center; font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wallet .flies { padding: 7px 13px; background: hsl(var(--muted)); border-radius: 20px; font-size: 14px; }
 .packs { display: flex; gap: 12px; justify-content: center; min-height: 210px; }
 .packs button {
