@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Pin, RefreshCw } from 'lucide-react';
+import { Check, Pin } from 'lucide-react';
 import useSWR from 'swr';
 import { useUIStore } from '@/lib/uiStore';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { usePlan } from './useReport';
 import styles from './Patterns.module.css';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 type Note = {
   locked?: boolean;
@@ -80,8 +81,7 @@ export function WeeklyCoachCard(props: WeekProps & { timezone: string; actionFor
     <section id="weekly-coach" className={styles.coach} data-expanded={!!note}>
       <div className={styles.coachHeading}>
         <h2>Weekly AI coach</h2>
-        {note && <button type="button" className={'plus-upgrade-button plus-club ' + styles.gold} disabled={requested}
-          onClick={() => void ask(true)}><span className={styles.plus} role="img" aria-label="Frogress Plus" /><RefreshCw size={16} />{requested ? 'Updating…' : 'Update'}</button>}
+        {note && <PlusButton shape="small" busy={requested} title={requested ? 'Updating…' : 'Update'} onClick={() => void ask(true)} />}
       </div>
       {refreshError && <p role="alert">{refreshError}</p>}
       {!note && isLoading ? <p role="status">{requested ? 'Reading your week…' : 'Checking your weekly note…'}</p>
@@ -98,13 +98,12 @@ export function WeeklyCoachCard(props: WeekProps & { timezone: string; actionFor
           {note.findings && props.actionFor?.(note.findings[0].detail)}
           <p><strong>At week’s end</strong> · {note.findings?.[2].detail}</p>
         </> : <p>Get a personal plan and a shortcut for busy days. Task names stay private.</p>}
-      {!isLoading && !note && !data?.limited && <button type="button" className={'plus-upgrade-button plus-club ' + styles.gold} onClick={() => {
-        if (data?.locked) return upgrade(true, 'insights_weekly');
-        void ask();
-      }}>
-        <span className={styles.plus} role="img" aria-label="Frogress Plus" />
-        {data?.locked ? 'Unlock with Plus' : failed ? 'Try again' : 'Read my week'}
-      </button>}
+      {!isLoading && !note && !data?.limited && <PlusButton className="mt-5"
+        title={data?.locked ? 'Unlock with Plus' : failed ? 'Try again' : 'Read my week'}
+        onClick={() => {
+          if (data?.locked) return upgrade(true, 'insights_weekly');
+          void ask();
+        }} />}
     </section>
   );
 }

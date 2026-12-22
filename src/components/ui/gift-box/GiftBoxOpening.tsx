@@ -448,7 +448,6 @@ export default function GiftBoxOpening({
                         giftAds ? (
                           <SkipAdsLink
                             key="plus"
-                            featured
                             label="2× rewards with Plus"
                             placement="gift_double"
                             disabled={adBusy}

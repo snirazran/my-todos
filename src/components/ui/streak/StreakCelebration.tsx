@@ -12,6 +12,7 @@ import { SkipAdsLink } from '@/components/ui/gift-box/RewardCard';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/DressingRoom';
 import { byId as catalogById } from '@/lib/skins/catalog';
@@ -181,31 +182,24 @@ export function StreakCelebration({
                   <RewardChips summary={goal.rewardSummary} flies={flies} />
                   {claimId && !doubled && baseFlies > 0 && (
                     <>
-                      <button
-                        type="button"
-                        onClick={handleDouble}
-                        disabled={doubling}
-                        className="mx-auto flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/20 px-5 text-[13px] font-black text-white backdrop-blur transition-colors hover:bg-white/30 disabled:opacity-60"
-                      >
-                        {!doubling &&
-                          (mode === 'ad' ? (
-                            <AdPlayIcon className="h-4 w-4" strokeWidth={2.5} />
-                          ) : (
-                            <Icon name="frogPlus" label="Plus" className="h-5 w-5" />
-                          ))}
-                        {doubling
-                          ? mode === 'ad'
-                            ? 'Loading ad…'
-                            : 'Doubling…'
-                          : mode === 'ad'
-                            ? 'Double the flies'
-                            : 'Double the flies with Plus'}
-                      </button>
+                      {mode === 'ad' ? (
+                        <button
+                          type="button"
+                          onClick={handleDouble}
+                          disabled={doubling}
+                          className="mx-auto flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/20 px-5 text-[13px] font-black text-white backdrop-blur transition-colors hover:bg-white/30 disabled:opacity-60"
+                        >
+                          {!doubling && <AdPlayIcon className="h-4 w-4" strokeWidth={2.5} />}
+                          {doubling ? 'Loading ad…' : 'Double the flies'}
+                        </button>
+                      ) : (
+                        <PlusButton shape="small" className="mx-auto" onClick={handleDouble} busy={doubling}
+                          title={doubling ? 'Doubling…' : 'Double the flies with Plus'} />
+                      )}
                       {mode === 'ad' && (
                         <SkipAdsLink
                           label="Double it with Plus"
                           placement="streak_commitment_double"
-                          tone="light"
                           disabled={doubling}
                           onClick={() => skipAds(grantDouble)}
                           className="max-w-[260px]"

@@ -6,7 +6,7 @@ import { Heart, Check, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { DragScrollRow } from '@/components/ui/DragScrollRow';
-import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { useLooks } from '@/hooks/useLooks';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import { LOOK_SLOTS, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
@@ -122,14 +122,7 @@ export function SaveFitButton({
   if (isFull) {
     if (isPremium) return null;
     return (
-      <button
-        type="button"
-        onClick={onUpgrade}
-        className="plus-upgrade-button plus-club-soft ml-auto inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-[12px] font-black tracking-wide"
-      >
-        <Icon name="frogPlus" label="Plus" className="-my-1 h-6 w-6" />
-        {SAVED_LOOKS_PLUS} look slots
-      </button>
+      <PlusButton shape="small" title={`${SAVED_LOOKS_PLUS} looks with Plus`} onClick={onUpgrade} className="ml-auto" />
     );
   }
 
@@ -306,18 +299,8 @@ export function LooksRow({
         })}
 
         {isFull && !isPremium && (
-          <button
-            type="button"
-            onClick={onUpgrade}
-            className={cn('plus-upgrade-button plus-club-soft flex shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center', inDialog ? 'aspect-square w-full' : 'h-[104px] w-[84px]')}
-          >
-            <Icon name="frogPlus" label="Plus" className="h-10 w-10" />
-            <span className="text-[10px] font-black leading-tight">
-              {SAVED_LOOKS_PLUS} slots
-              <br />
-              with Plus
-            </span>
-          </button>
+          <PlusButton shape="tile" title={`${SAVED_LOOKS_PLUS} looks with Plus`} onClick={onUpgrade}
+            className={cn(!inDialog && 'aspect-auto h-[104px] w-[84px] shrink-0')} />
         )}
       </LooksLayout>
     </div>

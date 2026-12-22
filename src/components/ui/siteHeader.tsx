@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { CloseButton } from './CloseButton';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 import {
@@ -60,7 +61,7 @@ import {
   useMotionValue,
   useTransform,
 } from 'framer-motion';
-import { ChevronRight, ShieldCheck, Tags } from 'lucide-react';
+import { ShieldCheck, Tags } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
 import Fly from '@/components/ui/fly';
 import { FlyCounter } from '@/components/ui/FlyCounter';
@@ -1543,25 +1544,9 @@ function MainView({
       )}
 
       {!isPremium && (
-        <button
-          type="button"
-          onClick={onOpenPlus}
-          aria-label={hasPreviewRecap ? 'Your Plus recap and plans' : 'Unlock Frogress Plus'}
-          className="plus-upgrade-button plus-club-soft group flex min-h-16 w-full items-center gap-2.5 rounded-[18px] py-2 pl-2 pr-3 text-left"
-        >
-          <span className="-my-2 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-6">
-            <Icon name="frogPlus" className="size-[58px]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-black leading-tight tracking-tight">
-              {hasPreviewRecap ? 'Your Plus recap' : plusTrialOffered() === false ? 'Get Frogress Plus' : 'Try Plus free'}
-            </span>
-            <span className="mt-0.5 block break-words text-[12.5px] font-semibold leading-snug">
-              {hasPreviewRecap ? 'See your rewards and Plus plans' : `Twice the goodies for ${frogName}`}
-            </span>
-          </span>
-          <ChevronRight aria-hidden className="h-5 w-5 shrink-0 opacity-70" strokeWidth={3} />
-        </button>
+        <PlusButton onClick={onOpenPlus}
+          title={hasPreviewRecap ? 'Your Plus recap' : plusTrialOffered() === false ? 'Get Frogress Plus' : 'Try Plus free'}
+          sub={hasPreviewRecap ? 'See your rewards and Plus plans' : `Twice the goodies for ${frogName}`} />
       )}
 
       {isDesktop ? (

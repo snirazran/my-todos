@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
-import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { TagsView } from './quick-add/TagsView';
 import { useTagManager } from './quick-add/useTagManager';
@@ -260,23 +260,7 @@ function FocusTagLimitDialog({
             >
               Confirm
             </button>
-            <button
-              type="button"
-              onClick={onUpgrade}
-              aria-label="Unlock multiple focus tags with Frog Plus"
-              className="plus-upgrade-button plus-club group relative isolate flex h-14 w-full items-center justify-center gap-2.5 rounded-[20px] px-4"
-            >
-              <Icon
-                name="frogPlus"
-                className="-my-8 -ml-1 h-[72px] w-[72px]"
-              />
-              <span className="text-sm font-black">
-                More tags with
-              </span>
-              <span className="plus-club-chip rounded-lg px-2.5 py-1.5 text-[13px] leading-none">
-                Plus
-              </span>
-            </button>
+            <PlusButton title="More tags with Plus" onClick={onUpgrade} />
           </div>
         </div>
       )}

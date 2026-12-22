@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { Check, LockKeyhole } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { useInventory } from '@/hooks/useInventory';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
@@ -107,12 +108,15 @@ export function StickerPicker({ purpose, onClose }: { purpose: Purpose; onClose:
   return <GiftPanel title={title} busy={busy} back={purpose.kind === 'send' ? undefined : onClose} onClose={onClose}
     footer={<>
       {error && <p role="alert" className="mb-2 text-center text-sm font-semibold text-destructive">{error}</p>}
-      <button type="button" className={cn(primary, locked && 'plus-club plus-upgrade-button')}
-        disabled={busy || !selected || (selected.plus && !data)} onClick={() => void send()}>
-        {busy ? 'Sending…' : !selected ? 'Choose a sticker' : locked ?
-          <><Icon name="frogPlus" className="size-7" />Unlock with Plus</> :
-          purpose.kind === 'thanks' ? 'Send thank you' : (purpose.kind === 'attach' ? 'Add “' : 'Send “') + selected.name + '”'}
-      </button>
+      {locked && selected && !busy ? (
+        <PlusButton title="Unlock with Plus" disabled={!!selected.plus && !data} onClick={() => void send()} />
+      ) : (
+        <button type="button" className={primary}
+          disabled={busy || !selected || (selected.plus && !data)} onClick={() => void send()}>
+          {busy ? 'Sending…' : !selected ? 'Choose a sticker'
+            : purpose.kind === 'thanks' ? 'Send thank you' : (purpose.kind === 'attach' ? 'Add “' : 'Send “') + selected.name + '”'}
+        </button>
+      )}
     </>}>
     {purpose.kind === 'send' ? <div className="relative mb-4 short:mb-2">
       <NoteChoices options={GIFT_NOTES} note={greeting} setNote={setGreeting} label="Add a note (optional)" busy={busy} />

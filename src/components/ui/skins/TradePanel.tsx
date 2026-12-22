@@ -921,7 +921,6 @@ export function TradePanel({
                           <>
                             {!isPremium && rewardedAdsAvailable() && (
                               <SkipAdsLink
-                                featured
                                 label="Free rerolls with Plus"
                                 placement="trade_reroll"
                                 disabled={rerollBusy}
