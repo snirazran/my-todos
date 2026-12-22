@@ -5,9 +5,9 @@ import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playComboChime, playFlyLand, playMiss, playSuccess, playTaskAdd, playThwip, playTick } from '@/lib/catchSounds';
-import { HOP, SLOT, TICK_MS, createHop, type HopEnd, type HopEvent, type HopStats } from '@/lib/thornHop';
+import { HOP, TICK_MS, createHop, thornY, type HopEnd, type HopEvent, type HopStats } from '@/lib/thornHop';
 import {
-  TONGUE_BACK, TONGUE_OUT, drawFly, drawPad, drawParticles, drawTongue, kickPuff, loadFlyArt,
+  TONGUE_BACK, TONGUE_OUT, drawFly, drawParticles, drawTongue, flapPuff, loadFlyArt, looseLeaf,
   sparkle, splash, treeBurst, type FlyArt, type Particle, type Tongue,
 } from './hopPainter';
 import { SKIES, skyAt } from './skies';
@@ -29,12 +29,20 @@ type Props = {
 };
 
 type Mode = 'ready' | 'play' | 'hit' | 'fall' | 'float';
-type Layout = { scale: number; left: number; top: number; width: number; height: number };
+type Layout = {
+  scale: number; left: number; top: number; width: number; height: number; sceneTop: number; sceneHeight: number;
+};
 
-const FROG_WIDTH = 82;
+const FROG_WIDTH = 68;
 const FROG_HEIGHT = FROG_WIDTH * FROG_ARTBOARD.height / FROG_ARTBOARD.width;
-const FROG_CENTER = { x: .5, y: 91.7 / FROG_ARTBOARD.height };
-const MOUTH_DROP = -7;
+const RIM = -2.75;
+const FROG_TOP = RIM - FROG_HEIGHT * 106.5 / FROG_ARTBOARD.height;
+const MOUTH_DROP = -15;
+const LOBBY_ZOOM = 2.7;
+const LOBBY_Y = 318;
+const SHORE = .885;
+const FLAP_DOWN = 75;
+const FLAP_UP = 260;
 const HIT_FREEZE = 120;
 const CARD_DELAY = 520;
 const TOP_SPACE = 62;
@@ -42,13 +50,21 @@ const BOTTOM_SPACE = 18;
 
 const freshThorns = (): [number[], number[]] => [[], []];
 
+function wingAngle(since: number, vy: number) {
+  const rest = -6 + Math.max(-10, Math.min(34, vy / 12));
+  if (since < FLAP_DOWN) return 30 - 88 * Math.sin(since / FLAP_DOWN * Math.PI / 2);
+  if (since > FLAP_DOWN + FLAP_UP) return rest;
+  const back = (since - FLAP_DOWN) / FLAP_UP;
+  return -58 + (rest + 58) * (1 - (1 - back) ** 3);
+}
+
 function newScene(seed: number) {
   const game = createHop(seed);
   return {
     game, taps: [] as number[], mode: 'ready' as Mode, clock: 0, bank: 0, tapped: false, paused: false,
-    from: { x: game.hop.x, y: game.hop.y }, body: { x: game.hop.x, y: game.hop.y, vx: 0, vy: 0, spin: 0, turn: 0 },
+    from: { x: game.hop.x, y: game.hop.y, tilt: 0 }, body: { x: game.hop.x, y: game.hop.y, vx: 0, vy: 0, spin: 0, turn: 0 },
     stretch: 0, stretchSpeed: 0, tilt: 0, particles: [] as Particle[], tongue: null as Tongue | null,
-    freeze: 0, cause: 'thorn' as HopEnd, step: 0, wet: false, ended: 0,
+    freeze: 0, cause: 'thorn' as HopEnd, ended: 0, flapped: -999, turn: 0,
   };
 }
 
@@ -56,7 +72,10 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
   const root = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const frogBox = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLDivElement>(null);
+  const leftWing = useRef<HTMLDivElement>(null);
+  const rightWing = useRef<HTMLDivElement>(null);
+  const zoom = useRef(LOBBY_ZOOM);
   const frog = useRef<FrogHandle>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [score, setScore] = useState(0);
@@ -89,10 +108,13 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
       const inset = getComputedStyle(probe.current!);
       const above = TOP_SPACE + parseFloat(inset.paddingTop), below = BOTTOM_SPACE + parseFloat(inset.paddingBottom);
       const scale = Math.min(width / HOP.width, (height - above - below) / HOP.height, 1.6);
+      const top = above + Math.max(0, height - above - below - HOP.height * scale) * .55;
+      const shore = top + HOP.water * scale;
+      const sceneHeight = Math.max(shore / SHORE, (height - shore) / (1 - SHORE));
       setLayout({
-        scale, width, height,
+        scale, width, height, top, sceneHeight,
         left: (width - HOP.width * scale) / 2,
-        top: above + Math.max(0, height - above - below - HOP.height * scale) * .55,
+        sceneTop: shore - sceneHeight * SHORE,
       });
     };
     measure();
@@ -121,13 +143,15 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
       let cheer = false;
       for (const event of events) {
         if (event.type === 'kick') {
-          s.stretch = -.2;
-          s.stretchSpeed = 5.5;
-          s.particles.push(...kickPuff(hop.x, hop.y, hop.dir));
+          s.stretch = -.14;
+          s.stretchSpeed = 4;
+          s.flapped = s.clock;
+          s.particles.push(...flapPuff(hop.x, hop.y, hop.dir));
+          if (s.taps.length % 3 === 0) s.particles.push(looseLeaf(hop.x, hop.y, hop.dir));
           if (loud) playTick();
           hapticTick();
         } else if (event.type === 'tree') {
-          s.stretch = .24;
+          s.stretch = .18;
           s.stretchSpeed = 0;
           s.particles.push(...treeBurst(-hop.dir, hop.y));
           if (loud) playFlyLand((hop.trees - 1) % 8);
@@ -135,7 +159,7 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
           setThorns(sides => hop.dir > 0 ? [[], hop.thorns] : [hop.thorns, []]);
           if (event.close) {
             s.particles.push({
-              kind: 'text', x: hop.x + hop.dir * 34, y: hop.y - 30, vx: 0, vy: -46, age: 0, life: 720,
+              kind: 'text', x: hop.x + hop.dir * 40, y: hop.y - 48, vx: 0, vy: -40, age: 0, life: 720,
               size: 17, spin: 0, color: '#ffffff', label: 'Phew!',
             });
           }
@@ -199,8 +223,10 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
       const { hop } = game;
       if (s.mode === 'ready') {
         if (!s.tapped) {
+          const beat = 760;
           s.from.x = s.body.x = hop.x;
-          s.body.y = hop.y + (reduced.matches ? 0 : Math.sin(s.clock / 420) * 5);
+          s.body.y = (live.current.active ? hop.y : LOBBY_Y) + (reduced.matches ? 0 : Math.cos(s.clock / beat * Math.PI * 2) * 5);
+          if (!reduced.matches && s.clock - s.flapped >= beat) s.flapped = Math.floor(s.clock / beat) * beat;
           return;
         }
         s.mode = 'play';
@@ -214,6 +240,7 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
           s.bank -= TICK_MS;
           s.from.x = hop.x;
           s.from.y = hop.y;
+          s.from.tilt = hop.tilt;
           const tap = s.tapped;
           s.tapped = false;
           if (tap) s.taps.push(hop.tick);
@@ -224,8 +251,7 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
         const part = Math.min(1, s.bank / TICK_MS);
         s.body.x = s.from.x + (hop.x - s.from.x) * part;
         s.body.y = s.from.y + (hop.y - s.from.y) * part;
-        const lean = Math.max(-.3, Math.min(.42, hop.vy / 1500)) * hop.dir;
-        s.tilt += (lean - s.tilt) * Math.min(1, dt / 70);
+        s.tilt = s.from.tilt + (hop.tilt - s.from.tilt) * part;
         return;
       }
       if (s.mode === 'hit') {
@@ -238,10 +264,10 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
       const step = dt / 1000;
       if (s.mode === 'fall') {
         body.vy += HOP.gravity * step;
-        body.x = Math.max(HOP.trunk + 24, Math.min(HOP.width - HOP.trunk - 24, body.x + body.vx * step));
+        body.x = Math.max(HOP.trunk + 28, Math.min(HOP.width - HOP.trunk - 28, body.x + body.vx * step));
         body.y += body.vy * step;
         body.turn += body.spin * step;
-        if (body.y >= HOP.water + 6) {
+        if (body.y >= HOP.water - 8) {
           s.mode = 'float';
           setMode('float');
           s.particles.push(...splash(body.x));
@@ -252,7 +278,7 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
           frog.current?.fireEmote('dizzy');
         }
       } else {
-        const rest = HOP.water + 2 + (reduced.matches ? 0 : Math.sin(s.clock / 460) * 2.4);
+        const rest = HOP.water - 12 + (reduced.matches ? 0 : Math.sin(s.clock / 460) * 2.4);
         body.vy += ((rest - body.y) * 62 - body.vy * 7) * step;
         body.y += body.vy * step;
         body.turn += -body.turn * Math.min(1, dt / 180);
@@ -270,17 +296,27 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
         s.stretchSpeed += (-s.stretch * 420 - s.stretchSpeed * 21) * h;
         s.stretch += s.stretchSpeed * h;
       }
-      const wide = 1 - s.stretch * .75, tall = 1 + s.stretch;
-      const box = frogBox.current!;
-      box.style.transform = 'translate3d(' + (left + (x - FROG_WIDTH * FROG_CENTER.x) * scale).toFixed(2) + 'px,'
-        + (top + y * scale - FROG_HEIGHT * scale * FROG_CENTER.y).toFixed(2) + 'px,0) rotate(' + s.tilt.toFixed(4)
-        + 'rad) scale(' + wide.toFixed(4) + ',' + tall.toFixed(4) + ')';
+      const wide = (1 - s.stretch * .35) * zoom.current, tall = (1 + s.stretch) * zoom.current;
+      zoom.current += ((live.current.active ? 1 : LOBBY_ZOOM) - zoom.current) * Math.min(1, dt / 95);
+      hero.current!.style.transform = 'translate3d(' + (left + x * scale).toFixed(2) + 'px,' + (top + y * scale).toFixed(2)
+        + 'px,0) rotate(' + s.tilt.toFixed(4) + 'rad) scale(' + wide.toFixed(4) + ',' + tall.toFixed(4) + ')';
+
+      const flying = s.mode === 'play' || s.mode === 'hit';
+      s.turn += ((flying ? hop.dir : 0) - s.turn) * Math.min(1, dt / 55);
+      const wall = hop.dir > 0 ? HOP.width - HOP.trunk - x : x - HOP.trunk;
+      const tuck = flying ? Math.max(0, Math.min(1, (112 - wall) / 44)) : 0;
+      const limp = s.mode === 'fall' ? 24 + Math.sin(s.clock / 38) * 14 : s.mode === 'float' ? -22 : null;
+      const angle = limp ?? wingAngle(s.clock - s.flapped, s.mode === 'play' ? hop.vy : 0);
+      for (const [side, wing] of [[-1, leftWing.current!], [1, rightWing.current!]] as const) {
+        const lead = Math.max(0, s.turn * side);
+        const size = 1 - lead * tuck * .9, width = size * (1 - lead * .4);
+        wing.style.transform = 'scale(' + (-side * width).toFixed(3) + ',' + size.toFixed(3) + ') rotate(' + angle.toFixed(2) + 'deg)';
+      }
 
       ctx.setTransform(density, 0, 0, density, 0, 0);
       ctx.clearRect(0, 0, layout!.width, layout!.height);
       ctx.translate(left, top);
       ctx.scale(scale, scale);
-      if (s.mode === 'ready') drawPad(ctx, x, y + 19, 74);
       const { fly } = hop;
       const age = hop.tick - fly.from;
       if (s.mode === 'play' && age >= 0 && !(fly.gold && age > HOP.goldTicks - 80 && age % 14 < 5)) {
@@ -304,7 +340,7 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
       const dt = Math.min(64, Math.max(0, now - last));
       last = now;
       const s = scene.current;
-      if (!s || s.paused || !live.current.active) return;
+      if (!s || s.paused) return;
       s.clock += dt;
       advance(s, dt);
       paint(s, dt);
@@ -362,56 +398,52 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
   }, [active, resting]);
 
   const unit = layout?.scale ?? 1;
-  const gutter = layout ? layout.left : 0;
+  const vars = {
+    '--u': unit + 'px', '--gutter': (layout?.left ?? 0) + 'px', '--stage-top': (layout?.top ?? 0) + 'px',
+    '--scene-top': (layout?.sceneTop ?? 0) + 'px', '--scene-height': (layout?.sceneHeight ?? 0) + 'px',
+  } as React.CSSProperties;
+  const scenery = SKIES.map((item, index) => (
+    <i key={item.id} data-on={index <= sky} style={{ backgroundImage: index <= sky + 1 ? 'url(/thorn-hop/' + item.id + '.webp)' : undefined }} />
+  ));
   return (
-    <div ref={root} className={styles.arena} data-sky={SKIES[sky].id} data-mode={mode}
-      style={{ '--u': unit + 'px', '--gutter': gutter + 'px', '--stage-top': (layout?.top ?? 0) + 'px' } as React.CSSProperties}
-      role="application" aria-label="Thorn Hop. Tap or press space to hop.">
+    <div ref={root} className={styles.arena} data-sky={SKIES[sky].id} data-mode={mode} data-lobby={!active} style={vars}
+      role="application" aria-label="Thorn Hop. Tap or press space to flap.">
       <div ref={probe} className={styles.probe} aria-hidden />
-      <svg aria-hidden width="0" height="0" className="absolute">
-        <linearGradient id="thorn-tip" gradientUnits="userSpaceOnUse" x1="0" x2="21" y1="0" y2="0">
-          <stop offset=".3" stopColor="#fff3d6" /><stop offset=".85" stopColor="#f0526b" />
-        </linearGradient>
-      </svg>
       <div className={styles.world} data-shake={mode === 'hit'}>
-        {SKIES.map((item, index) => (
-          <span key={item.id} aria-hidden className={styles.backdrop} data-on={index <= sky}
-            style={{ backgroundImage: index <= sky + 1 ? 'url(/thorn-hop/' + item.id + '.webp)' : undefined }} />
-        ))}
+        <div className={styles.scenery} aria-hidden>{scenery}</div>
         <strong key={score} data-score className={'font-display ' + styles.score} data-idle={mode === 'ready'} aria-live="off">{score}</strong>
         {(['left', 'right'] as const).map((side, index) => (
           <div key={side} className={styles.tree} data-side={side} aria-hidden>
             <span className={styles.trunk} />
             {Array.from({ length: HOP.slots }, (_, slot) => (
-              <svg key={slot} viewBox="0 0 24 46" className={styles.thorn} data-on={thorns[index].includes(slot)}
-                style={{ top: (HOP.top + slot * SLOT) * unit, height: SLOT * unit, width: 24 * unit }}>
-                <g stroke="#2b2333" strokeWidth="2.4" strokeLinejoin="round" fill="url(#thorn-tip)">
-                  <path d="M-5 -1Q4 1 9 5Q3 8 -5 10Z" />
-                  <path d="M-5 36Q3 38 9 42Q4 45 -5 47Z" />
-                  <path d="M-5 7Q9 11 21.500 23Q9 34 -5 39Z" />
-                </g>
-                <path d="M1 13Q6 15 10 19" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <span key={slot} className={styles.thorn} data-on={thorns[index].includes(slot)} data-flip={slot % 2 === 1}
+                style={{ top: (layout?.top ?? 0) + thornY(slot) * unit }} />
             ))}
           </div>
         ))}
-        <span className={styles.canopy} aria-hidden />
-        <span className={styles.bramble} aria-hidden />
-        <div ref={frogBox} className={styles.hopper} style={{ width: FROG_WIDTH * unit, height: FROG_HEIGHT * unit }}>
-          {layout && <Frog ref={frog} width={Math.round(FROG_WIDTH * unit)} height={Math.round(FROG_HEIGHT * unit)}
-            indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} paused={!active} oversample={1.25} />}
+        <div ref={hero} className={styles.hero}>
+          <div ref={leftWing} className={styles.wing} />
+          <div ref={rightWing} className={styles.wing} />
+          <div className={styles.frog} style={{ top: FROG_TOP * unit, width: FROG_WIDTH * unit, height: FROG_HEIGHT * unit, marginLeft: -FROG_WIDTH * unit / 2 }}>
+            {layout && <Frog ref={frog} width={Math.round(FROG_WIDTH * unit)} height={Math.round(FROG_HEIGHT * unit)}
+              indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} oversample={active ? 1.25 : LOBBY_ZOOM} />}
+          </div>
+          <span className={styles.shellBoat} />
         </div>
-        <span className={styles.water} aria-hidden><i /><i /></span>
+        <span className={styles.vine} aria-hidden />
+        <div className={styles.water} aria-hidden>
+          <div>{scenery}</div>
+          <span /><span />
+        </div>
         <canvas ref={canvas} className={styles.canvas} aria-hidden />
       </div>
       {toast && <b key={toast.id} role="status" data-tone={toast.tone} className={'font-display ' + styles.toast}>{toast.text}</b>}
       {active && !resting && (mode === 'ready' || paused) && (
-        <p className={styles.hint}>
-          <svg viewBox="0 0 44 52" aria-hidden><path d="M15 25V9a5 5 0 0 1 10 0v13l10 3q5 1 4 7l-2 10q-1 7-8 7H21q-4 0-7-4L6 33q-2-4 1-6 4-2 8 4Z" fill="#fff" stroke="#223a2a" strokeWidth="3.4" strokeLinejoin="round" /></svg>
-          {paused ? 'Tap to continue' : 'Tap to hop'}
+        <p className={'font-display ' + styles.hint}>
+          <svg viewBox="0 0 44 52" aria-hidden><path d="M15 25V9a5 5 0 0 1 10 0v13l10 3q5 1 4 7l-2 10q-1 7-8 7H21q-4 0-7-4L6 33q-2-4 1-6 4-2 8 4Z" fill="#fffbea" stroke="#16382a" strokeWidth="3.6" strokeLinejoin="round" /></svg>
+          {paused ? 'Tap to continue' : 'Tap to flap'}
         </p>
       )}
     </div>
   );
 }
-

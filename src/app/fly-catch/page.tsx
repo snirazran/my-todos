@@ -6,12 +6,12 @@ import { openGraphFor } from '@/lib/seo';
 export const metadata: Metadata = {
   title: 'Thorn Hop: the daily frog game',
   description:
-    'Hop your frog from tree to tree, grab the flies and don’t touch the thorns. Everyone gets the same course each day, and your best run counts.',
+    'Fly your frog from tree to tree, grab the flies and don’t touch the thorns. Everyone gets the same course each day, and your best run counts.',
   alternates: { canonical: '/fly-catch' },
   openGraph: {
     ...openGraphFor({
       title: 'Can you beat my Thorn Hop score?',
-      description: 'Same thorns for everyone today. Tap to hop.',
+      description: 'Same thorns for everyone today. Tap to flap.',
       path: '/fly-catch',
     }),
   },
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 export default function FlyCatchPage() {
   return (
-    <Suspense fallback={<div className="min-h-[100dvh] bg-[#386830]" />}>
+    <Suspense fallback={<div className="min-h-[100dvh] bg-[#2c5a50]" />}>
       <ThornHop />
     </Suspense>
   );

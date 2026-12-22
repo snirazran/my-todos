@@ -1,7 +1,7 @@
 import { HOP } from '@/lib/thornHop';
 
 export type Particle = {
-  kind: 'drop' | 'leaf' | 'spark' | 'ring' | 'pad' | 'text';
+  kind: 'drop' | 'leaf' | 'spark' | 'ring' | 'puff' | 'text';
   x: number;
   y: number;
   vx: number;
@@ -18,7 +18,7 @@ export type Tongue = { x: number; y: number; age: number; gold: boolean };
 
 export type FlyArt = { wings: HTMLImageElement; normal: HTMLImageElement; gold: HTMLImageElement };
 
-const INK = '#223a2a';
+const INK = '#16382a';
 export const TONGUE_OUT = 55;
 export const TONGUE_BACK = 105;
 
@@ -29,28 +29,6 @@ export function loadFlyArt(): FlyArt {
     return image;
   };
   return { wings: load('fly-wings'), normal: load('fly'), gold: load('fly-gold') };
-}
-
-export function drawPad(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, squash = 1) {
-  const height = width * .3 * squash;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.lineWidth = 2;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = '#65ae47';
-  ctx.beginPath();
-  ctx.ellipse(0, height * .28, width / 2, height / 2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#b1e764';
-  ctx.beginPath();
-  ctx.moveTo(width * .06, 0);
-  ctx.ellipse(0, 0, width / 2, height / 2, 0, .95, Math.PI * 2 + .5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
 }
 
 export function drawFly(ctx: CanvasRenderingContext2D, art: FlyArt, x: number, y: number, size: number, time: number, gold: boolean, tilt = 0) {
@@ -130,13 +108,12 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, p.size * open, p.size * open * .26, 0, 0, Math.PI * 2);
       ctx.stroke();
-    } else if (p.kind === 'pad') {
-      p.vy += 620 * step;
-      ctx.globalAlpha = 1 - Math.max(0, (t - .55) / .45);
-      const press = p.age < 90 ? .55 + .45 * (p.age / 90) : 1;
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.spin * t);
-      drawPad(ctx, 0, 0, p.size * (p.age < 90 ? 1.12 : 1.12 - .45 * t), press);
+    } else if (p.kind === 'puff') {
+      ctx.globalAlpha = (1 - t) * .55;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (.5 + t * .9), 0, Math.PI * 2);
+      ctx.fill();
     } else {
       p.vy += (p.kind === 'leaf' ? 260 : p.kind === 'drop' ? 900 : 0) * step;
       ctx.globalAlpha = 1 - t * t;
@@ -144,14 +121,16 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
       ctx.rotate(p.spin * p.age / 160);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      if (p.kind === 'leaf') ctx.ellipse(0, 0, p.size, p.size * .5, 0, 0, Math.PI * 2);
-      else ctx.arc(0, 0, p.size * (1 - t * .5), 0, Math.PI * 2);
-      ctx.fill();
       if (p.kind === 'leaf') {
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = INK;
+        ctx.scale(1, .45 + .55 * Math.abs(Math.cos(p.age / 190)));
+        ctx.moveTo(-p.size * 1.3, 0);
+        ctx.quadraticCurveTo(-p.size * .1, -p.size, p.size * 1.3, 0);
+        ctx.quadraticCurveTo(-p.size * .1, p.size, -p.size * 1.3, 0);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#2f5d2c';
         ctx.stroke();
-      }
+      } else ctx.arc(0, 0, p.size * (1 - t * .5), 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -159,21 +138,25 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 
-export function kickPuff(x: number, y: number, dir: number): Particle[] {
-  const pad: Particle = {
-    kind: 'pad', x: x - dir * 3, y: y + 17, vx: -dir * 26, vy: 40, age: 0, life: 420, size: 40, spin: -dir * .5, color: '',
+export function flapPuff(x: number, y: number, dir: number): Particle[] {
+  return [-1, 1, 0].map((side): Particle => ({
+    kind: 'puff', x: x + side * 24 - dir * 5, y: y + 16 + (side ? 0 : 14), vx: side * 26 - dir * 20, vy: between(50, 90),
+    age: 0, life: between(260, 380), size: side ? 7 : 5, spin: 0, color: '#f6fff2',
+  }));
+}
+
+export function looseLeaf(x: number, y: number, dir: number): Particle {
+  return {
+    kind: 'leaf', x: x - dir * 30, y: y - 8, vx: -dir * between(20, 60), vy: between(-60, -20),
+    age: 0, life: between(700, 1000), size: between(4.4, 6), spin: between(-1, 1), color: '#b4dc4e',
   };
-  return [pad, ...Array.from({ length: 4 }, (): Particle => ({
-    kind: 'drop', x: x + between(-14, 14), y: y + 20, vx: between(-70, 70), vy: between(-40, 90),
-    age: 0, life: between(240, 360), size: between(1.6, 3), spin: 0, color: '#d9fbf3',
-  }))];
 }
 
 export function treeBurst(side: number, y: number): Particle[] {
   const x = side > 0 ? HOP.width - HOP.trunk : HOP.trunk;
   return Array.from({ length: 6 }, (_, i): Particle => ({
     kind: 'leaf', x: x - side * 3, y: y + between(-12, 12), vx: -side * between(40, 130), vy: between(-130, 30),
-    age: 0, life: between(420, 700), size: between(3, 5.4), spin: between(-2, 2), color: i % 3 ? '#8fcb5b' : '#c08a52',
+    age: 0, life: between(420, 700), size: between(3.4, 6), spin: between(-1.6, 1.6), color: i % 3 ? '#a3d145' : '#d8a35c',
   }));
 }
 

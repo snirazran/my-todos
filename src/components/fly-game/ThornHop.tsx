@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Flame, Pencil, Play, RotateCcw, Share2, Trophy, Volume2, VolumeX } from 'lucide-react';
-import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
@@ -25,9 +24,8 @@ import { useFlyBanner } from './useFlyBanner';
 import { useHopDay, type HopResult } from './useHopDay';
 import styles from './ThornHop.module.css';
 
-const ROUND_BUTTON = 'grid size-11 place-items-center rounded-full bg-card/95 text-foreground shadow-[0_2px_0_rgba(34,58,42,.35)] transition-transform active:translate-y-0.5 active:shadow-none';
-const PRIMARY = 'flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#447d3f] text-lg font-black tracking-tight text-white shadow-[0_4px_0_#2c511a] transition-[transform,box-shadow] active:translate-y-1 active:shadow-none disabled:opacity-60';
-const QUIET = 'flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#e2f2d7] text-[15px] font-black text-[#34622e] shadow-[0_3px_0_#c1dbaf] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none dark:bg-[#28472d] dark:text-[#c5ebae] dark:shadow-[0_3px_0_#172f1b]';
+const PRIMARY = cn('font-display', styles.button, styles.primary);
+const QUIET = cn(styles.button, styles.quiet);
 
 type Target = { score: number; text: string; passed: string };
 
@@ -73,7 +71,7 @@ function ShareScore({ score, day }: { score: number; day: string }) {
   }
   return (
     <button type="button" className={QUIET} onClick={share}>
-      {state === 'copied' ? <><Check size={18} /> Copied</> : state === 'failed' ? 'Try again' : <><Share2 size={17} strokeWidth={2.6} /> Challenge</>}
+      {state === 'copied' ? <><Check size={19} strokeWidth={3} /> Copied</> : state === 'failed' ? 'Try again' : <><Share2 size={18} strokeWidth={2.8} /> Challenge</>}
     </button>
   );
 }
@@ -89,34 +87,32 @@ function ResultCard({ result, best, tries, targets, rank, day, onAgain, onBoard,
   onBoard: () => void;
   children?: React.ReactNode;
 }) {
-  const { score, trees, flies } = result.stats;
+  const { score } = result.stats;
   const goal = nextGoal(score, targets.filter(target => target.passed !== 'New record!' || target.score > score));
-  const missing = goal ? goal.at - score : 0;
+  const title = result.record ? 'New record!' : result.dayBest && result.previous > 0 ? 'New best today!' : 'Try ' + tries;
   return (
-    <section className={cn(styles.result, 'rounded-[28px] bg-card p-4 text-center text-foreground shadow-[0_6px_0_rgba(34,58,42,.35)]')} aria-live="polite">
-      <p className={cn('text-sm font-black', result.dayBest ? 'text-primary' : 'text-muted-foreground')}>
-        {result.record ? 'New record!' : result.dayBest && result.previous > 0 ? 'New best today!' : 'Try ' + tries}
-      </p>
-      <strong className="font-display mt-2 block h-[58px] text-[68px] font-normal leading-none">{score}</strong>
-      <p className="mt-1 text-[13px] font-semibold text-muted-foreground">
-        {trees} {trees === 1 ? 'tree' : 'trees'} · {flies} {flies === 1 ? 'fly' : 'flies'}
-        {!result.dayBest && ' · Best today ' + best}
-        {rank ? ' · #' + rank : ''}
-      </p>
-      {goal && (
-        <div className="mt-3 rounded-2xl bg-primary/10 px-4 py-2.5">
-          <p className="text-[15px] font-bold"><b className="text-primary">{missing} more</b> {goal.text}</p>
-          <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-primary/15">
-            <span className="block h-full rounded-full bg-gradient-to-b from-[#82cf56] to-[#419146]" style={{ width: Math.max(5, 100 * score / goal.at) + '%' }} />
-          </span>
-        </div>
-      )}
-      <button type="button" className={cn(PRIMARY, 'mt-3.5')} onClick={onAgain}><RotateCcw size={20} strokeWidth={3} /> Again</button>
-      <div className="mt-3 flex gap-2.5">
-        <button type="button" className={QUIET} onClick={onBoard}><Trophy size={18} strokeWidth={2.6} /> Scores</button>
+    <section className={styles.result} aria-live="polite">
+      <div className={styles.card}>
+        <p className={cn('font-display', styles.ribbon)} data-gold={result.record || (result.dayBest && result.previous > 0)}>{title}</p>
+        <strong className={cn('font-display', styles.total)}>{score}</strong>
+        <dl className={styles.facts}>
+          <div><dt>Best today</dt><dd>{best}</dd></div>
+          {!!rank && <div><dt>Rank</dt><dd>#{rank}</dd></div>}
+          <div><dt>Flies</dt><dd>{result.stats.flies}</dd></div>
+        </dl>
+        {goal && (
+          <div className={styles.next}>
+            <p><b>{goal.at - score} more</b> {goal.text}</p>
+            <span><i style={{ width: Math.max(8, 100 * score / goal.at) + '%' }} /></span>
+          </div>
+        )}
+        {children}
+      </div>
+      <button type="button" className={PRIMARY} onClick={onAgain}><RotateCcw size={24} strokeWidth={3.4} /> Again</button>
+      <div className={styles.pair}>
+        <button type="button" className={QUIET} onClick={onBoard}><Trophy size={18} strokeWidth={2.8} /> Scores</button>
         <ShareScore score={best} day={day} />
       </div>
-      {children}
     </section>
   );
 }
@@ -139,7 +135,6 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const { user, uid, today, board, best, allTime, tries } = daily;
   const { indices } = useWardrobeIndices(!!user);
   const banner = useFlyBanner(uid);
-  const frog = useRef<FrogHandle>(null);
   const run = useRef(daily.begin);
   const [course, setCourse] = useState(() => ({ day: daily.day, seed: 0, best: 0, round: 0 }));
   const [result, setResult] = useState<HopResult | null>(null);
@@ -167,12 +162,6 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   useEffect(() => {
     if (visible) trackAnalyticsEvent('fly_game_viewed', { source, challenge_score: rival });
   }, [source, visible, rival]);
-
-  useEffect(() => {
-    if (!visible || phase !== 'lobby') return;
-    const timer = window.setTimeout(() => frog.current?.fireEmote('hop'), 700);
-    return () => window.clearTimeout(timer);
-  }, [visible, phase]);
 
   const again = () => {
     primeCatchSounds();
@@ -220,34 +209,36 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const live = goals.find(goal => goal.score >= points);
   const rivals: Goal[] = goals.map(goal => ({ score: goal.score, label: goal.passed }));
   const signIn = !uid && !daily.loading && (
-    <Link href={login} className="mt-3 flex min-h-9 items-center justify-center gap-1 text-sm font-black text-primary"
+    <Link href={login} className={styles.signIn}
       onClick={() => trackAnalyticsEvent('fly_game_signup_clicked', { score: best, fly_amount: daily.reward })}>
       {daily.reward ? 'Sign in to keep ' + daily.reward + ' flies' : 'Sign in to join today’s scores'} <ChevronRight size={16} strokeWidth={3} aria-hidden />
     </Link>
   );
   const notes = (
     <>
-      {!!daily.reward && !!uid && <p className="mt-3 text-sm font-bold text-primary">+{daily.reward} starter flies are yours!</p>}
-      {daily.notice && <p role="status" className="mt-3 text-[13px] font-semibold text-muted-foreground">{daily.notice}</p>}
+      {!!daily.reward && !!uid && <p className={styles.note}><b>+{daily.reward} starter flies are yours!</b></p>}
+      {daily.notice && <p role="status" className={styles.note}>{daily.notice}</p>}
       {signIn}
     </>
   );
 
   return (
     <div className={styles.shell} data-entering={!visible}>
+      <div className={styles.backdrop} aria-hidden data-fly-game-bg />
       <header className={styles.header} data-fly-game-hud>
-        <button type="button" aria-label="Back to Frogress" className={ROUND_BUTTON} onClick={back}>
-          <ArrowLeft size={21} strokeWidth={2.8} />
+        <button type="button" aria-label="Back to Frogress" className={styles.round} onClick={back}>
+          <ArrowLeft size={22} strokeWidth={3} />
         </button>
         {phase === 'lobby' && !!board?.streak && (
-          <span className="flex h-9 items-center gap-1.5 rounded-full bg-card/95 px-3.5 text-sm font-black text-foreground shadow-[0_2px_0_rgba(34,58,42,.35)]">
-            <Flame size={17} fill="#ffae29" color="#e8871e" />{board.streak} day{board.streak === 1 ? '' : 's'}
-          </span>
+          <span className={styles.chip}><Flame size={17} fill="#ffb52e" color="#f08a24" />{board.streak} day{board.streak === 1 ? '' : 's'}</span>
+        )}
+        {phase === 'play' && live && (
+          <span className={styles.chip}><Trophy size={15} strokeWidth={3} color="#ffd75e" /><span className="truncate">{live.score + 1} {live.text}</span></span>
         )}
         {soundsEnabled && (
-          <button type="button" aria-label={sound ? 'Mute game sounds' : 'Turn on game sounds'} className={ROUND_BUTTON}
+          <button type="button" aria-label={sound ? 'Mute game sounds' : 'Turn on game sounds'} className={styles.round}
             onClick={() => { if (!sound) primeCatchSounds(); setSound(!sound); }}>
-            {sound ? <Volume2 size={21} strokeWidth={2.4} /> : <VolumeX size={21} strokeWidth={2.4} />}
+            {sound ? <Volume2 size={22} strokeWidth={2.8} /> : <VolumeX size={22} strokeWidth={2.8} />}
           </button>
         )}
       </header>
@@ -258,54 +249,26 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
           onScore={setPoints} onEnd={finish} />
       )}
 
-      {phase === 'play' && live && (
-        <p className={cn(styles.goal, 'flex h-8 items-center gap-1.5 rounded-full bg-card/95 px-3 text-[13px] font-black text-foreground shadow-[0_2px_0_rgba(34,58,42,.35)]')}>
-          <Trophy size={14} strokeWidth={2.8} className="shrink-0 text-primary" /><span className="truncate">{live.score + 1} {live.text}</span>
-        </p>
-      )}
-
       <div className={styles.lobby} data-open={phase === 'lobby'}>
-        <div className={styles.pond} aria-hidden data-fly-game-bg>
+        <h1 className={styles.title}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" src="/pond/pond-wide.webp" className={styles.pondWide} draggable={false} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" src="/pond/pond-scene.webp" className={styles.pondArt} draggable={false} />
-        </div>
-        <h1 className={'font-display relative z-[2] ' + styles.title}>Thorn <span>Hop</span></h1>
-        <div className={cn(styles.lobbyFrog, 'z-[2]')} data-fly-game-frog>
-          <Frog ref={frog} width={240} height={270} indices={indices} visualOffsetY={0} ignoreIdlePause
-            pokeable={phase === 'lobby'} fidget={phase === 'lobby'} paused={phase !== 'lobby'} />
-        </div>
-        <div className={cn(styles.panel, 'z-[3] rounded-[28px] bg-card p-4 text-center text-foreground shadow-[0_6px_0_rgba(34,58,42,.35)]')} data-fly-game-card>
-          {best > 0 ? (
-            <p className="text-[15px] font-bold">Best today <b className="text-primary">{best}</b>{rank ? ' · #' + rank + (friends ? ' among friends' : '') : ''}</p>
-          ) : (
-            <p className="text-balance text-[15px] font-bold">
-              {rival ? 'Your friend got ' + rival + '. Same thorns for you.' : 'Hop from tree to tree. Don’t touch the thorns.'}
-            </p>
-          )}
-          {pastLink && <p className="mt-1 text-[13px] font-semibold text-muted-foreground">That course is gone. Today’s thorns are new.</p>}
-          <button type="button" className={cn(PRIMARY, 'mt-3')} disabled={invalidName || !visible} onClick={again}>
-            <Play size={20} fill="currentColor" /> Play
+          <img src="/thorn-hop/logo.webp" alt="Thorn Hop" width={1000} height={593} draggable={false} />
+        </h1>
+        <div className={styles.lobbyFrog} data-fly-game-frog />
+        <div className={styles.panel} data-fly-game-card>
+          <p className={styles.today}>
+            {best > 0 ? (
+              <>Best today <b>{best}</b>{rank ? <> · <b>#{rank}</b>{friends ? ' among friends' : ''}</> : ''}</>
+            ) : rival ? <>Your friend got <b>{rival}</b>. Same thorns for you.</> : 'Fly from tree to tree. Don’t touch the thorns.'}
+          </p>
+          {pastLink && <p className={styles.today}>That course is gone. Today’s thorns are new.</p>}
+          <button type="button" className={PRIMARY} disabled={invalidName || !visible} onClick={again}>
+            <Play size={24} fill="currentColor" /> Play
           </button>
-          <div className="mt-3 flex gap-2.5">
-            <button type="button" className={QUIET} onClick={() => setBoardOpen(true)}><Trophy size={18} strokeWidth={2.6} /> Scores</button>
+          <div className={styles.pair}>
+            <button type="button" className={QUIET} onClick={() => setBoardOpen(true)}><Trophy size={18} strokeWidth={2.8} /> Scores</button>
             {best > 0 && <ShareScore score={best} day={daily.day} />}
           </div>
-          {uid && (editing ? (
-            <label className="mt-3 flex items-center gap-2 text-left text-[13px] font-bold">
-              <span className="shrink-0">Public name</span>
-              <input autoFocus value={nickname} maxLength={22} aria-invalid={invalidName}
-                className="h-10 min-w-0 flex-1 select-text rounded-xl border border-input bg-background px-3 text-base font-semibold"
-                onChange={event => setAlias(event.target.value)} onBlur={saveName}
-                onKeyDown={event => { if (event.key === 'Enter') saveName(); }} />
-            </label>
-          ) : (
-            <button type="button" className="mx-auto mt-2 flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-muted-foreground" onClick={() => setEditing(true)}>
-              Playing as <bdi className="font-black text-foreground">{nickname}</bdi><Pencil size={13} />
-            </button>
-          ))}
-          {editing && invalidName && <p className="mt-1 text-[13px] font-semibold text-destructive">Choose a friendly name.</p>}
           {signIn}
         </div>
       </div>
@@ -320,6 +283,20 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
       <BaseSheet open={boardOpen} onOpenChange={setBoardOpen} closeAriaLabel="Close scores">
         {({ bindScroll }) => (
           <div ref={bindScroll} className="max-h-[80dvh] overflow-y-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-5">
+            {uid && (editing ? (
+              <label className="mb-3 flex items-center gap-2 pr-10 text-left text-[13px] font-bold">
+                <span className="shrink-0">Public name</span>
+                <input autoFocus value={nickname} maxLength={22} aria-invalid={invalidName}
+                  className="h-10 min-w-0 flex-1 select-text rounded-xl border border-input bg-background px-3 text-base font-semibold"
+                  onChange={event => setAlias(event.target.value)} onBlur={saveName}
+                  onKeyDown={event => { if (event.key === 'Enter') saveName(); }} />
+              </label>
+            ) : (
+              <button type="button" className="mb-1 flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-muted-foreground" onClick={() => setEditing(true)}>
+                Playing as <bdi className="font-black text-foreground">{nickname}</bdi><Pencil size={13} />
+              </button>
+            ))}
+            {editing && invalidName && <p className="mb-2 text-[13px] font-semibold text-destructive">Choose a friendly name.</p>}
             <FlyStandings today={today} uid={uid} startWithFriends={friends} login={login} />
             {board && <p className="mt-4 text-center text-[13px] font-semibold text-muted-foreground"><ResetClock board={board} /></p>}
             {board && <FlyReminder board={board} onChange={reminder => void today.mutate({ ...board, reminder }, false)} />}
