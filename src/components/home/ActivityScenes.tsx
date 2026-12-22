@@ -1,6 +1,6 @@
 'use client';
 
-import Fly from '@/components/ui/fly';
+import { Trophy } from 'lucide-react';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { PondLotus } from '@/components/ui/PondLotus';
 import type { FrogIndices } from '@/lib/friends/indices';
@@ -33,15 +33,41 @@ function PondSeat({ indices, flip, empty, className }: {
   );
 }
 
-export function FlyCatchScene({ indices, live }: { indices?: Partial<FrogIndices>; live: boolean }) {
+export function ThornHopScene({ indices, rival }: {
+  indices?: Partial<FrogIndices>;
+  rival?: { name: string; score: number };
+}) {
   return (
     <>
-      <span className={styles.rays} />
-      <span className={styles.shore} />
-      <PondSeat className={styles.player} indices={indices} />
-      <span className={styles.rival}><img src="/quest-bonus-fly.svg" alt="" width={58} height={58} /></span>
-      <span className={styles.flyA}><Fly size={34} paused={!live} interactive={false} /></span>
-      <span className={styles.flyB}><Fly size={26} paused={!live} interactive={false} /></span>
+      <svg className={styles.woods} viewBox="0 0 362 108" preserveAspectRatio="xMidYMax slice">
+        <path d="M58 0H76Q74 60 84 108H50Q60 60 58 0ZM126 0H137Q136 60 143 108H121Q127 60 126 0ZM232 0H243Q242 60 249 108H227Q233 60 232 0ZM288 0H306Q304 60 314 108H280Q290 60 288 0ZM0 108V96Q24 84 52 95T112 93T180 96T250 92T314 95T362 92V108Z" />
+      </svg>
+      <span className={styles.trunk} data-side="left" />
+      <span className={styles.trunk} data-side="right" />
+      <span className={styles.thorn} data-side="left" />
+      <span className={styles.thorn} data-side="right" />
+      {rival && (
+        <>
+          <svg className={styles.trail} viewBox="0 0 34 24" fill="none" strokeWidth="4.5" strokeLinecap="round">
+            <path d="M3 20Q12 6 31 4" strokeDasharray="0.1 9" />
+          </svg>
+          <span className={styles.rival}>
+            <Trophy size={13} strokeWidth={2.8} />
+            <span>{rival.name}</span>
+            <b>{rival.score}</b>
+          </span>
+        </>
+      )}
+      <span className={styles.flier}>
+        <span className={styles.boat}>
+          <i className={styles.wing} />
+          <i className={styles.wing} />
+          <span className={styles.pilot}>
+            <FrogSnapshot width="100%" height="100%" visualOffsetY={0} indices={indices} />
+          </span>
+          <i className={styles.nut} />
+        </span>
+      </span>
     </>
   );
 }
