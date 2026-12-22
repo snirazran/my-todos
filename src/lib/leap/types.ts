@@ -80,6 +80,8 @@ export type LeapWeekOutcome =
   | 'down'
   | 'quiet';
 
+export type LeapPlace = { rank: number; flies: number };
+
 export type LeapWeekResult = {
   weekKey: string;
   outcome: LeapWeekOutcome;
@@ -101,6 +103,7 @@ export type LeapWeekResult = {
   newItemIds?: string[];
   newBackgroundIds?: string[];
   newFlies?: number;
+  place?: LeapPlace | null;
 };
 
 export type LeapJoin = { weekKey: string; giftIds: string[]; held?: boolean };

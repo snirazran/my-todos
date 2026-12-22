@@ -319,6 +319,7 @@ export function AdminLeapLab() {
       {moment?.kind === 'plus' && openedView && <PlusMoment view={openedView} open={open} onClose={close} />}
       {moment?.kind === 'week' && resultView && LEAP_LAB_RESULTS[moment.index] && (
         <WeekMoment
+          key={moment.index}
           result={LEAP_LAB_RESULTS[moment.index].result}
           view={resultView}
           open={open}

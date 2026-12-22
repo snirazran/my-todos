@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useSWRConfig } from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useQuestRevealActive } from '@/components/ui/questRewardReveal';
-import { mutateInventoryCaches } from '@/hooks/useInventory';
+import { INVENTORY_SUMMARY_KEY, mutateInventoryCaches } from '@/hooks/useInventory';
+import { markFliesFlown } from '@/lib/flyEarn';
 import { warmImage } from '@/lib/imageWarmup';
 import type { LeapBoardView } from '@/lib/leap/board';
 import { climbCheckDue, markClimbShown, noteClimb } from '@/lib/leap/climb';
@@ -77,6 +79,7 @@ export function LeapHost() {
   const onLeapPage = pathname === '/leap';
   const welcome = onLeapPage || pathname === '/';
   const { data, mutate } = useLeapView(!!user);
+  const { cache } = useSWRConfig();
   const view = data?.enabled ? data : null;
   const setPremiumModalOpen = useUIStore((state) => state.setPremiumModalOpen);
 
@@ -119,6 +122,10 @@ export function LeapHost() {
     if (!weekResultWorthShowing(result)) {
       void patchLeap({ resultSeen: true });
       return;
+    }
+    if (result.place) {
+      markFliesFlown(result.place.flies);
+      mutateInventoryCaches();
     }
     [result.leagueBefore, result.leagueAfter].flatMap(throneArt).forEach((src) => warmImage(src, 'high'));
   }, [result]);
@@ -203,6 +210,7 @@ export function LeapHost() {
     setRetry((count) => count + 1);
   }, [crowded, otherSheet, moment]);
 
+  const flyBalance = (): number | undefined => cache.get(INVENTORY_SUMMARY_KEY)?.data?.wardrobe?.flies;
   const showPlus = () => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view));
 
   const closeJoin = async (openGift: boolean) => {
@@ -269,7 +277,7 @@ export function LeapHost() {
         <WeekMoment result={moment.result} view={stageView} open={open} onPlus={showPlus}
           onClose={(openPrize) => {
             setOpen(false);
-            if (openPrize) window.setTimeout(() => revealWeekPrizes(moment.result, stageView), REVEAL_AFTER_CLOSE_MS);
+            if (openPrize) window.setTimeout(() => revealWeekPrizes(moment.result, stageView, flyBalance()), REVEAL_AFTER_CLOSE_MS);
             void patchLeap({ resultSeen: true }).then(() => mutate());
           }}
         />

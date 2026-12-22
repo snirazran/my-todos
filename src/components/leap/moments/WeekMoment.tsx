@@ -10,12 +10,13 @@ import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
 import { playLeapLand, playPop, playThwip, playTick } from '@/lib/catchSounds';
 import type { LeapView, LeapWeekResult } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { tasksWord } from '../leapCopy';
+import { leagueTitle, tasksWord } from '../leapCopy';
 import { flowerSeat, LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, padTurns, usePadSounds } from './GiftPads';
 import { MomentFrog, Splash } from './pieces';
+import { CollectButton, PlacePrize, PlaceTag, useWeekPlace } from './WeekPlace';
 import styles from './Moments.module.css';
 
 const CROUCH = 750;
@@ -33,13 +34,14 @@ export function weekResultPrizes(result: LeapWeekResult) {
 }
 
 export function weekResultWorthShowing(result: LeapWeekResult) {
-  return result.outcome === 'up' || weekResultPrizes(result) > 0;
+  return result.outcome === 'up' || !!result.place || weekResultPrizes(result) > 0;
 }
 
-export function revealWeekPrizes(result: LeapWeekResult, view: LeapView) {
+export function revealWeekPrizes(result: LeapWeekResult, view: LeapView, flyBalance?: number) {
   enqueueQuestRewardReveal(
     {
       fliesGranted: Math.max(0, result.newFlies ?? 0),
+      flyBalanceAfter: flyBalance,
       grantedItemIds: result.newItemIds ?? [],
       grantedBackgroundIds: result.newBackgroundIds ?? [],
     },
@@ -56,10 +58,17 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
 }) {
   const reduce = useReducedMotion();
   const frog = useRef<FrogHandle>(null);
-  const [page, setPage] = useState<'leap' | 'gifts'>('leap');
-  const { beat, done, skip } = useBeats(open, BEATS);
+  const place = result.place ?? null;
+  const firstPage = place ? 'place' : 'leap';
+  const [page, setPage] = useState<'place' | 'leap' | 'gifts'>(firstPage);
+  const placing = page === 'place' && !!place;
+  const { beat, done, skip } = useBeats(open && !placing, BEATS);
   const up = result.outcome === 'up';
   const prizes = weekResultPrizes(result) > 0;
+  const placed = useWeekPlace({
+    active: open && placing, place, frog,
+    onCollected: () => (up || prizes ? setPage('leap') : onClose(false)),
+  });
   const jumped = up && beat >= 2;
   const landed = beat >= 3;
   const league = view.leagues[result.leagueAfter];
@@ -79,15 +88,15 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
   const target = league?.taskGoal;
 
   useEffect(() => {
-    if (!open) setPage('leap');
-  }, [open]);
+    if (!open) setPage(firstPage);
+  }, [open, firstPage]);
   usePadSounds(open && gifting, free, gifts.beat);
   usePadSounds(open && gifting, plus, plusLocal, !view.isPremium);
   useOnBeat(open && up && beat >= 2, () => {
     playThwip({ duration: 0.26, reach: 1 });
     hapticImpact();
   });
-  useOnBeat(open && landed, () => {
+  useOnBeat(open && !placing && landed, () => {
     if (!up) {
       playPop(3);
       if (!reduce) frog.current?.fireEmote('love');
@@ -99,7 +108,7 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
     if (!reduce) frog.current?.fireEmote('tada');
   });
 
-  const places = up ? [result.leagueBefore, result.leagueAfter] : [result.leagueAfter];
+  const places = placing ? [result.leagueBefore] : up ? [result.leagueBefore, result.leagueAfter] : [result.leagueAfter];
   const track = (layer: 'back' | 'front') => (
     <div className={styles.track} data-jumped={jumped || undefined} data-layer={layer}>
       {places.map((place, i) => (
@@ -116,12 +125,17 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
       {prizes ? 'Open last week’s gift' : 'Start the new week'}
     </MomentButton>
   );
+  const flow = placing ? placed : gifting ? gifts : { done, skip };
   return (
-    <LeapMoment open={open} label={up ? `Welcome to ${league?.label}` : 'Last week’s gift'}
-      mood={leapMood(jumped ? result.leagueAfter : up ? result.leagueBefore : result.leagueAfter)}
+    <LeapMoment open={open} label={placing ? `You finished #${place.rank}` : up ? `Welcome to ${league?.label}` : 'Last week’s gift'}
+      mood={leapMood(placing ? result.leagueBefore : jumped ? result.leagueAfter : up ? result.leagueBefore : result.leagueAfter)}
       className={cn(gifting && styles.gifting)}
-      onClose={() => onClose(false)} onSkip={gifting ? (gifts.done ? undefined : gifts.skip) : done ? undefined : skip}>
-      {gifting ? (
+      onClose={() => onClose(false)} onSkip={flow.done ? undefined : flow.skip}>
+      {placing ? (
+        <MomentTitle id={placed.ranked ? 'ranked' : 'ranking'}
+          title={placed.ranked ? `You finished #${place.rank} in ${before?.label}` : 'Last week’s results'}
+          body={placed.ranked ? `You won ${place.flies} flies.` : leagueTitle(before?.label)} />
+      ) : gifting ? (
         <MomentTitle id="gifts" title="Your gifts got better"
           body={target ? `Finish ${tasksWord(target)} a week to win these.` : 'Reach your weekly goal to win these.'} />
       ) : up ? (
@@ -138,10 +152,12 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
           <span className={styles.leaper} data-flower={flowerSeat(jumped || !up ? result.leagueAfter : result.leagueBefore) || undefined}
             data-pose={up ? POSES[beat] : undefined}>
             <MomentFrog ref={frog} />
+            {placing && <PlaceTag state={placed} />}
           </span>
           {track('front')}
         </div>
       )}
+      {placing && <PlacePrize state={placed} flies={place.flies} stillWrapped={Math.max(0, result.newFlies ?? 0)} />}
       {gifting && (
         <div className={styles.weekGifts}>
           <GiftPads view={view} gifts={free} local={gifts.beat} />
@@ -158,8 +174,10 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
           )}
         </div>
       )}
-      <MomentFooter show={gifting ? gifts.done : done}>
-        {up && league && !gifting
+      <MomentFooter show={placing ? placed.ready : flow.done}>
+        {placing
+          ? <CollectButton state={placed} flies={place.flies} />
+          : up && league && !gifting
           ? <MomentButton onClick={() => { playTick(); setPage('gifts'); }}>See your new gifts</MomentButton>
           : finish}
       </MomentFooter>
