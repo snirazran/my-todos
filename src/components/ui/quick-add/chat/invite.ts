@@ -8,6 +8,7 @@ export type Invite = {
   name?: string;
   bondId?: string;
   raw?: string;
+  at?: number;
 };
 
 export type InviteRequest = {
@@ -42,6 +43,49 @@ export function friendLabels(friends: ChatFriend[]) {
   );
 }
 
+const hebrewSounds: Record<string, string> = {
+  ב: 'b', ג: 'g', ד: 'd', ז: 'z', ח: 'k', ט: 't', כ: 'k', ך: 'k', ל: 'l', מ: 'm', ם: 'm', נ: 'n',
+  ן: 'n', ס: 's', פ: 'p', ף: 'p', צ: 'z', ץ: 'z', ק: 'k', ר: 'r', ש: 's', ת: 't',
+};
+function sound(word: string) {
+  if (/[\u05d0-\u05ea]/.test(word)) {
+    const letters = word.replace(/['’׳]/g, '').split('');
+    return letters
+      .map((letter, i) => {
+        if (i === 0 && /[אע]/.test(letter)) return '*';
+        if (i === 0 && letter === 'י') return 'y';
+        if (i === 0 && letter === 'ו') return 'b';
+        if (i === 0 && letter === 'ה') return 'h';
+        if (i === letters.length - 1 && /[אהע]/.test(letter)) return 'A';
+        if (i === letters.length - 1 && letter === 'י') return 'I';
+        if (i === letters.length - 1 && letter === 'ו') return 'O';
+        return hebrewSounds[letter] ?? '';
+      })
+      .join('')
+      .replace(/([a-z])\1+/g, '$1');
+  }
+  const value = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!value) return '';
+  const end = /(?:a|ah|e|eh)$/.test(value) ? 'A' : /(?:i|y|ie|ey|ee)$/.test(value) ? 'I' : /(?:o|u|oo)$/.test(value) ? 'O' : '';
+  const body = value
+    .replace(/(?:ah|eh|ie|ey|ee|oo|[aeiouy])$/, '')
+    .replace(/tch|tz|ts/g, 'z').replace(/sh|sch/g, 's').replace(/ch|kh|ck/g, 'k')
+    .replace(/ph/g, 'p').replace(/th/g, 't')
+    .replace(/[cqx]/g, 'k').replace(/f/g, 'p').replace(/[vw]/g, 'b').replace(/j/g, 'g');
+  return (
+    (/^[aeiou]/.test(body) || (!body && end) ? '*' : '') +
+    body.replace(/^y/, 'Y').replace(/[aeiouy]/g, '').replace(/(.)h/g, '$1').replace('Y', 'y').replace(/([a-z])\1+/g, '$1') +
+    end
+  );
+}
+const otherScript = (a: string, b: string) =>
+  /[\u05d0-\u05ea]/.test(a) !== /[\u05d0-\u05ea]/.test(b);
+export function soundsAlike(a: string, b: string) {
+  if (!otherScript(a, b)) return false;
+  const key = sound(a);
+  return key.length >= 2 && key === sound(b);
+}
+
 const personKeys = (friend: ChatFriend) =>
   [fold(friend.name), first(friend.name)].filter((key) => key.length >= 2);
 const frogKey = (friend: ChatFriend) => fold(friend.frogName ?? '');
@@ -52,7 +96,11 @@ export function matchFriends(said: string, friends: ChatFriend[]) {
   const people = friends.filter((f) => personKeys(f).indexOf(key) >= 0);
   if (people.length) return people;
   const frogs = friends.filter((f) => frogKey(f) === key);
-  if (frogs.length || key.length < 3 || key.indexOf(' ') >= 0) return frogs;
+  if (frogs.length) return frogs;
+  const alike = friends.filter((f) =>
+    soundsAlike(first(said), first(f.name)) &&
+    (key.indexOf(' ') < 0 || soundsAlike(key.split(' ')[1], fold(f.name).split(' ')[1] ?? '')));
+  if (alike.length || key.length < 3 || key.indexOf(' ') >= 0) return alike;
   return friends.filter((f) => {
     const name = first(f.name);
     return (
@@ -78,7 +126,7 @@ const notNames =
 
 export function nameIn(title: string) {
   const match =
-    /(?:^|\s)(?:with|w\/|meet(?:ing)?|עם|לפגוש את)\s+([A-Za-z\u0590-\u05FF][A-Za-z\u0590-\u05FF'’-]{1,20})/i.exec(
+    /(?:^|\s)(?:with|w\/?|meet(?:ing)?|עם|לפגוש את)\s+([A-Za-z\u0590-\u05FF][A-Za-z\u0590-\u05FF'’-]{1,20})/i.exec(
       title,
     );
   return match && !notNames.test(match[1]) ? match[1] : '';
@@ -93,6 +141,28 @@ export function companion(title: string, friends: ChatFriend[]) {
   const said = fold(nameIn(title));
   if (!said) return undefined;
   const found = friends.filter((f) => personKeys(f).indexOf(said) >= 0);
+  const alike = found.length ? found : friends.filter((f) => soundsAlike(said, first(f.name)));
+  return alike.length === 1 ? alike[0] : undefined;
+}
+
+export function guest(title: string, friends: ChatFriend[]) {
+  const invited =
+    /^(?:invite\s+(\S+)(?:\s+and\s+\S+)?\s+(?:to|for|over)\b|להזמין את (\S+)(?:\s+ו\S+)?\s+ל)/i.exec(title.trim());
+  return invited ? findFriend(invited[1] ?? invited[2], friends) : companion(title, friends);
+}
+
+export function findFriend(said: string, friends: ChatFriend[], inTitle = false) {
+  if (inTitle) {
+    const pool = mentioned(said, friends);
+    return pool.length === 1 ? pool[0] : companion(said, friends);
+  }
+  const key = fold(said);
+  if (key.length < 2) return undefined;
+  const people = friends.filter((f) => personKeys(f).indexOf(key) >= 0);
+  const pool = people.length ? people : friends.filter((f) => frogKey(f) === key);
+  const found = pool.length
+    ? pool
+    : friends.filter((f) => key.indexOf(' ') < 0 && soundsAlike(key, first(f.name)));
   return found.length === 1 ? found[0] : undefined;
 }
 

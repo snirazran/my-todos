@@ -9,6 +9,7 @@ import type { WishlistPin } from '@/lib/skins/wishlist';
 import type { DealReroll } from '@/lib/skins/dailyDeal';
 import type { SavedLook } from '@/lib/skins/looks';
 import type { FocusProfile } from '@/lib/quests/types';
+import type { SocialKind } from '@/lib/notifications/frogVoice';
 import type { FrogTraits } from '@/lib/frogTraits';
 import type { RoomLook } from '@/lib/room/catalog';
 import type {
@@ -197,6 +198,7 @@ export type UserDoc = {
   skins?: UserSkins;
   statistics?: UserStatistics;
   tags?: UserTag[];
+  smartTags?: { off?: boolean; dismissed?: string[] };
   premiumUntil?: Date;
   plusSubscription?: Record<string, unknown>;
   plusEarned?: Record<string, unknown>;
@@ -380,6 +382,9 @@ export type NotificationPrefs = {
   buddyUpdates?: boolean;
   buddyQueue?: { id: string; date: string; at: Date }[];
   socialInvites?: boolean;
+  friendGifts?: boolean;
+  socialQueue?: { type: SocialKind; path: string; mail?: string; from?: string; at: Date }[];
+  lastStickerAt?: Date;
   taskPreviews?: boolean;
   snoozes?: { id: string; date: string; key: string; due: Date }[];
   eveningMinutes?: number | null;

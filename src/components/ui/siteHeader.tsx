@@ -47,9 +47,9 @@ import IntegrationsPanel, {
 import { useAiConnections } from '@/components/ui/AiConnectionsSection';
 import {
   SkinRotationRow,
-  SkinRotationDialog,
   StyleShuffleHeaderButton,
 } from '@/components/ui/SkinRotation';
+import { openStyleShuffle } from '@/lib/skins/styleShuffleClient';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import useSWR, { mutate as swrMutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -60,7 +60,7 @@ import {
   useMotionValue,
   useTransform,
 } from 'framer-motion';
-import { ChevronRight, ShieldCheck } from 'lucide-react';
+import { ChevronRight, ShieldCheck, Tags } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
 import Fly from '@/components/ui/fly';
 import { FlyCounter } from '@/components/ui/FlyCounter';
@@ -1772,6 +1772,10 @@ function PreferencesView({
         <WeekStartRow />
       </MenuSection>
 
+      <MenuSection title="Goals">
+        <SmartTagsRow />
+      </MenuSection>
+
       <MenuSection title="Feedback">
         <HapticsToggleRow />
         <CatchSoundsToggleRow />
@@ -1886,6 +1890,45 @@ function WeekStartRow() {
         ))}
       </div>
     </div>
+  );
+}
+
+function SmartTagsRow() {
+  const { data } = useSWR<{ smartTags?: boolean }>('/api/user', bootstrapFetcher, {
+    revalidateOnFocus: false,
+  });
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const enabled = picked ?? data?.smartTags ?? true;
+
+  const toggle = async () => {
+    const next = !enabled;
+    setPicked(next);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/user', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ smartTags: next }),
+      });
+      if (!res.ok) throw new Error('save failed');
+      await swrMutate('/api/user');
+    } catch {
+      setPicked(!next);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <MenuRow
+      icon={<Tags className="size-7 text-primary" />}
+      label="Smart tags"
+      description="Your frog files new goals by what they mean"
+      checked={enabled}
+      busy={saving || !data}
+      onClick={() => void toggle()}
+    />
   );
 }
 
@@ -2120,7 +2163,6 @@ function ShortcutGrid({
   onOpenPatterns: () => void;
   onOpenQuestFocus: () => void;
 }) {
-  const [rotationOpen, setRotationOpen] = useState(false);
   const { user } = useAuth();
   const router = useRouter();
   // Share one in-flight request with Today and Patterns while the menu is visible.
@@ -2130,7 +2172,7 @@ function ShortcutGrid({
   const shortcuts: { icon: Parameters<typeof Icon>[0]['name']; label: string; onClick: () => void }[] = [
     { icon: 'clock', label: 'Focus timer', onClick: onOpenFocusTimer },
     { icon: 'patterns', label: 'Your patterns', onClick: onOpenPatterns },
-    { icon: 'shuffle', label: 'Style Shuffle', onClick: () => setRotationOpen(true) },
+    { icon: 'shuffle', label: 'Style Shuffle', onClick: () => openStyleShuffle('menu') },
     { icon: 'compass', label: 'Areas', onClick: onOpenQuestFocus },
   ];
 
@@ -2152,7 +2194,6 @@ function ShortcutGrid({
           </span>
         </button>
       ))}
-      <SkinRotationDialog open={rotationOpen} onClose={() => setRotationOpen(false)} />
     </div>
   );
 }

@@ -9,10 +9,9 @@ import type {
   MacroCategoryId,
 } from '@/lib/quests/types';
 import type { ChecklistItem } from './types';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { cn } from '@/lib/utils';
 import { taskFlyWorthNow } from '@/lib/flyValue';
-import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { fetcher } from './utils';
 import { useDragScroll } from './useDragScroll';
 
@@ -242,10 +241,7 @@ export function SuggestionTabs({
                 </span>
               )}
             </span>
-            <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-card">
-              <Fly size={28} y={-3} paused />
-              <FlyValueBadge size="sm" value={taskFlyWorthNow({ checklist: t.checklist })} />
-            </span>
+            <FlyPad preview size={40} paused value={taskFlyWorthNow({ checklist: t.checklist })} />
           </button>
         );
       })}

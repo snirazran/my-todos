@@ -20,6 +20,9 @@ export function statusDockRowClass(
   );
 }
 
+export const STATUS_DOCK_CARD =
+  'w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)]';
+
 export function StatusDock({
   children,
   className,
@@ -53,26 +56,28 @@ export function StatusDock({
         />
       )}
       {header && <div className="relative -mt-[44px] mb-2">{header}</div>}
-      <div
-        className={cn(
-          'group/dock relative flex flex-col md:flex-row md:flex-wrap md:items-stretch',
-          header &&
-            'mb-1 mt-3 [&:not(:has([data-dock-row]))]:hidden [&_[data-dock-row]>div]:border-t-0',
-          flat && tinted
-            ? 'w-full rounded-[20px] bg-[hsl(var(--card-raised))] shadow-[0_0_0_1px_rgba(15,23,42,0.035),0_2px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_0_0_rgba(0,0,0,0.35)]'
-            : flat
-            ? 'w-full rounded-[20px] bg-foreground/[0.045] dark:bg-white/[0.06]'
-            : 'rounded-[20px] border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-18px_rgba(15,23,42,0.35)] dark:shadow-[0_12px_28px_-16px_rgba(0,0,0,0.8)]',
-        )}
-      >
+      {header ? (
+        children
+      ) : (
         <div
           className={cn(
-            'pointer-events-none absolute inset-x-6 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/20',
-            flat && 'hidden',
+            'group/dock relative flex flex-col md:flex-row md:flex-wrap md:items-stretch',
+            flat && tinted
+              ? STATUS_DOCK_CARD
+              : flat
+              ? 'w-full rounded-[20px] bg-foreground/[0.045] dark:bg-white/[0.06]'
+              : 'rounded-[20px] border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-18px_rgba(15,23,42,0.35)] dark:shadow-[0_12px_28px_-16px_rgba(0,0,0,0.8)]',
           )}
-        />
-        {children}
-      </div>
+        >
+          <div
+            className={cn(
+              'pointer-events-none absolute inset-x-6 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/20',
+              flat && 'hidden',
+            )}
+          />
+          {children}
+        </div>
+      )}
     </div>
   );
 }

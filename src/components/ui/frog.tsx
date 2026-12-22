@@ -31,6 +31,7 @@ import { useRiveVisibility } from '@/hooks/useRiveVisibility';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { hapticTick } from '@/lib/haptics';
+import { playFrogVoice } from '@/lib/catchSounds';
 import {
   EMOTE_MS,
   cutsIn,
@@ -128,6 +129,7 @@ const HUNGRY_MOOD_INDEX = 1;
 const MOUTH_HUNGRY_Y_ADJ = 3;
 const MOUTH_OPEN_MS = 230;
 const MOUTH_HOLD_END_MS = 1200;
+const MOUTH_SHUT_MS = 1330;
 const MOUTH_CLIP_MS = 1470;
 const MOUTH_SYNC_MAX_DT_MS = 50;
 const MOUTH_FRAME_MS = 16;
@@ -168,6 +170,7 @@ export interface FrogHandle {
   openMouth?: () => void;
   openMouthIn?: (ms: number) => void;
   closeMouthIn?: (ms: number) => void;
+  shutMouthIn?: (ms: number) => void;
 }
 
 type MouthMachine = {
@@ -621,6 +624,11 @@ const Frog = memo(
       [mouthClipAt, paceMouthClip, skipMouthClip],
     );
 
+    const shutMouthIn = React.useCallback(
+      (ms: number) => paceMouthClip(MOUTH_SHUT_MS, ms),
+      [paceMouthClip],
+    );
+
     useEffect(() => {
       if (mouthOpen) {
         wasMouthOpenRef.current = true;
@@ -980,6 +988,7 @@ const Frog = memo(
       state.count = now - state.last < TAP_STREAK_MS ? state.count + 1 : 1;
       state.last = now;
       hapticTick();
+      playFrogVoice(state.count - 1);
       const sinceWake = now - wokeAtRef.current;
       if (sinceWake < WAKE_SURPRISE_MS) {
         wokeAtRef.current = 0;
@@ -1088,6 +1097,7 @@ const Frog = memo(
       },
       openMouthIn,
       closeMouthIn,
+      shutMouthIn,
     }));
 
     const arrivedRef = useRef(false);

@@ -1,9 +1,9 @@
 import { Icon } from './Icon';
 import { cn } from '@/lib/utils';
 
-export function TrainMarker() {
+export function TrainMarker({ className = 'h-6 w-8' }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 36 30" className="h-6 w-8" fill="white" stroke="#6C6C6C" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden viewBox="0 0 36 30" className={className} fill="white" stroke="#6C6C6C" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M23 12V6H29V12" />
       <path d="M5 21V6H17V11H26Q32 11 32 17V21Z" />
       <rect x="8" y="9" width="6" height="6" rx="1.5" fill="#70B548" stroke="none" />

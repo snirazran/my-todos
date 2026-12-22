@@ -2,16 +2,19 @@
 
 import React, { useEffect, useId, useRef } from 'react';
 import { ChevronLeft, Heart, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet';
 import { cn } from '@/lib/utils';
-import Frog from '@/components/ui/frog';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { StarterFrogFrame } from '@/components/ui/StarterFrogFrame';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import type { FrogIndices } from '@/lib/friends/indices';
+import { PondNeighbors } from '@/components/ui/friends/PondNeighbors';
+import { FRONT_PADS } from '@/components/ui/friends/pondPads';
+import { MiniEnvelope } from '@/components/ui/friends/StickerEnvelope';
 import { GoalArt } from './GoalArt';
 
 type Props = {
@@ -28,7 +31,15 @@ type Props = {
   zIndex?: number;
   indices?: Partial<FrogIndices>;
   partner?: Partial<FrogIndices>;
+  letters?: number;
+  cheers?: number;
 };
+
+const LETTERS: React.CSSProperties[] = [
+  { left: '68%', top: '62%', rotate: '9deg' },
+  { left: '15%', top: '61.5%', rotate: '-10deg' },
+  { left: '26%', top: '64.5%', rotate: '6deg' },
+];
 
 const inviteBuddy: Partial<FrogIndices> = { skin: 2 };
 
@@ -72,8 +83,13 @@ export function BuddySheet(props: Props) {
   );
 }
 
-function PondBuddy({ look, paused }: { look: Partial<FrogIndices>; paused?: boolean }) {
+function PondBuddy({ look, paused, cheers = 0 }: { look: Partial<FrogIndices>; paused?: boolean; cheers?: number }) {
   const reduced = useReducedMotion();
+  const frog = useRef<FrogHandle>(null);
+  useEffect(() => {
+    if (cheers) frog.current?.fireEmote('celebrate');
+  }, [cheers]);
+
   const src = starterImage(look);
   const frame = src ? <StarterFrogFrame src={src} /> : (
     <div className="absolute inset-0">
@@ -82,17 +98,18 @@ function PondBuddy({ look, paused }: { look: Partial<FrogIndices>; paused?: bool
   );
   if (reduced) return frame;
   return (
-    <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame} />
+    <Frog ref={frog} width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame} />
   );
 }
 
 function Content({
-  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner,
+  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner, letters, cheers,
 }: Props & Pick<BaseSheetRenderProps, 'bindScroll'>) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reduce = useReducedMotion();
+  const solo = letters !== undefined;
 
   useEffect(() => {
     const launcher = document.activeElement;
@@ -142,28 +159,35 @@ function Content({
     >
       <div aria-hidden className="pointer-events-none relative aspect-[2.1] max-h-[29dvh] w-full shrink-0 overflow-hidden bg-[#70bbbc] [@media(max-height:620px)]:aspect-[2.65] [@media(max-height:480px)]:hidden">
         {/* Anchor the feet to the two middle lily pads, even when the top is cropped. */}
-        <div className="absolute bottom-0 left-1/2 aspect-[1170/2089] w-[83%] -translate-x-1/2 translate-y-[41%]">
+        <div className={cn('absolute bottom-0 left-1/2 aspect-[1170/2089] -translate-x-1/2', solo ? 'w-[72%] translate-y-[25%]' : 'w-[83%] translate-y-[41%]')}>
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
-          {[indices, partner ?? inviteBuddy].map((look, i) => look && (
-            <div key={i} className={cn('absolute top-[56%] aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', i ? 'left-[78%] -scale-x-100' : 'left-[22.8%]')}>
+          {solo && <PondNeighbors pads={FRONT_PADS} />}
+          {(solo ? [indices] : [indices, partner ?? inviteBuddy]).map((look, i) => look && (
+            <div key={i} className={cn('absolute aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', solo ? 'left-1/2 top-[69%] w-[44%]' : i ? 'left-[78%] top-[56%] -scale-x-100' : 'left-[22.8%] top-[56%]')}>
               <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
-              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} />
+              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} cheers={cheers} />
             </div>
           ))}
-          <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
+          {solo ? (
+            <AnimatePresence initial={false}>
+              {LETTERS.slice(0, letters).map((spot, i) => (
+                <motion.span key={i} className="absolute w-[17%]" style={spot} exit={reduce ? { scale: 0 } : { y: '-160%', scale: 0.3, rotate: 40, transition: { duration: 0.34, ease: 'easeIn' } }}>
+                  <MiniEnvelope className="w-full drop-shadow-[0_3px_2px_rgba(23,59,21,.35)]" />
+                </motion.span>
+              ))}
+            </AnimatePresence>
+          ) : (
+            <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
+          )}
         </div>
       </div>
       <div className="relative z-10 -mt-4 flex min-h-0 flex-col rounded-t-[24px] bg-card [@media(max-height:480px)]:mt-9">
         <div key={step} ref={bindScroll} data-buddy-scroll className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-3 pt-5 sm:px-6 [@media(max-height:620px)]:py-2">
-          <motion.div
-            initial={reduce ? false : { opacity: 0.55, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div className="roll-rise-in">
             <h2 id={id} ref={heading} tabIndex={-1} className="text-balance break-words text-center text-[23px] font-bold leading-tight tracking-tight text-[#1d3929] outline-none dark:text-foreground">{title}</h2>
             {subtitle && <div className="mx-auto mt-1.5 max-w-[21rem] text-balance break-words text-center text-[14px] font-medium leading-snug text-foreground/70">{subtitle}</div>}
             <div className="mt-4 [@media(max-height:620px)]:mt-2">{children}</div>
-          </motion.div>
+          </div>
         </div>
         <div className={cn('shrink-0 px-5 sm:px-6', footer ? 'pb-[calc(env(safe-area-inset-bottom)+1.4rem)] pt-1' : 'pb-[calc(env(safe-area-inset-bottom)+0.5rem)]')}>{footer}</div>
       </div>

@@ -1,11 +1,12 @@
 type Props = {
   className?: string;
   pupilsClassName?: string;
+  frogClassName?: string;
   curved?: boolean;
   plus?: boolean;
 };
 
-export function PondWordmark({ className, pupilsClassName, plus = false, curved = plus }: Props) {
+export function PondWordmark({ className, pupilsClassName, frogClassName, plus = false, curved = plus }: Props) {
   // Rotate each letter along the same shallow arc, keeping the eyes on the O.
   const arc = (x: number) => {
     if (!curved) return;
@@ -18,7 +19,7 @@ export function PondWordmark({ className, pupilsClassName, plus = false, curved 
       <g stroke="currentColor" strokeWidth="10.5" strokeLinecap="round" strokeLinejoin="round" fill="none">
         <path transform={arc(21)} d="M8 52V12h27M8 32h21" />
         <path transform={arc(52)} d="M45 52V24m0 14q3-15 15-15" />
-        <g transform={arc(90)}>
+        <g transform={arc(90)} stroke="currentColor" className={frogClassName}>
           <circle cx="90" cy="38" r="15" />
           <g stroke="none" fill="currentColor">
             <circle cx="80" cy="22" r="10" /><circle cx="100" cy="22" r="10" />
@@ -28,7 +29,7 @@ export function PondWordmark({ className, pupilsClassName, plus = false, curved 
               <circle cx="100" cy="22" r="6" fill="white" />
               <circle cx="100" cy="23" r="3.4" fill="#14382e" className={pupilsClassName} />
             </g>
-            <path data-wink="" d="M94 24q6-7 12 0" fill="none" stroke="white" strokeWidth="3.5" opacity="0" />
+            <path data-wink="" d="M94 24q6-7 12 0" fill="none" stroke="#14382e" strokeWidth="3.5" opacity="0" />
           </g>
         </g>
         <g transform={arc(135)}>

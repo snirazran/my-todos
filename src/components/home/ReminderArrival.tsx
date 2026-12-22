@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight, X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
+import { FlyPad } from '@/components/ui/FlyPad';
+import { taskFlyWorthNow } from '@/lib/flyValue';
 import { greet, usePushGreeting, type Arrival } from '@/lib/notifications/pushGreeting';
+import type { ChecklistItem } from '@/lib/checklist';
 import { getZonedYMD } from '@/lib/utils';
 
 type Props = {
-  tasks: { id: string; text: string; completed?: boolean }[];
+  tasks: { id: string; text: string; completed?: boolean; checklist?: ChecklistItem[] }[];
   onDate: (date: string | null) => void;
   onDone: (id: string, completed: boolean) => Promise<void>;
   refresh: () => unknown;
@@ -96,14 +99,16 @@ function ReminderList({ arrival, tasks, onDate, onDone, refresh }: Props & { arr
                 </span>
                 <ChevronRight size={15} className="shrink-0 text-muted-foreground" />
               </button>
-              {done ? <span className="flex items-center gap-1 text-sm font-bold text-primary"><Check size={16} />Done</span>
+              {done ? <span role="img" aria-label="Done" className="grid size-12 shrink-0 place-items-center"><FlyPad done size={44} /></span>
                 : current && <div className="ml-auto flex items-center gap-2">
                   {alarm && <button type="button" disabled={!!busy || snoozed.includes(item.id)}
                     className="min-h-11 px-1 text-xs font-bold text-muted-foreground" onClick={() => act(item.id, true)}>
                     {snoozed.includes(item.id) ? 'Snoozed' : 'Snooze 10m'}
                   </button>}
                   <button type="button" disabled={!!busy} aria-label={`Mark ${name} done`} onClick={() => act(item.id, false)}
-                    className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">Done</button>
+                    className="grid size-12 shrink-0 touch-manipulation place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <FlyPad size={44} paused value={taskFlyWorthNow({ checklist: current.checklist })} />
+                  </button>
                 </div>}
             </li>
           );

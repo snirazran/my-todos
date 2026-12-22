@@ -1,7 +1,7 @@
 'use client';
 
 import { leapFocus } from '@/lib/plus/rewards';
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { LeagueShowcase } from './LeagueShowcase';
 import { LeapLeaguesSheet } from './LeapLeaguesSheet';
 import { LeagueWeeks, LeapTaskTrail } from './LeapTaskTrail';
@@ -19,7 +19,7 @@ import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { LeapView } from '@/lib/leap/types';
-import { LeapPondArt, usePreloadLeapPond } from './LeapPondArt';
+import { LeapWorld, leapMood, type LeapMood } from './world/LeapWorld';
 import { LeapChestLanes } from './LeapChestLanes';
 import { LeapSandboxContext, useLeapClaim } from './useLeapClaim';
 import {
@@ -328,17 +328,16 @@ function useLeapWide() {
   return !useContext(LeapSandboxContext);
 }
 
-function LeapLayout({ header, children }: { header: ReactNode; children: ReactNode }) {
-  usePreloadLeapPond();
+function LeapLayout({ mood, header, children }: { mood: LeapMood; header: ReactNode; children: ReactNode }) {
   const wide = useLeapWide();
   return (
     <div className={cn('leap-stage', wide && 'lg:mx-auto lg:grid lg:max-w-[68rem] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-16 lg:pt-24')}>
-      <header className={cn('leap-pond relative isolate overflow-hidden ', wide && 'lg:sticky lg:top-24 lg:rounded-[32px] lg:shadow-[0_18px_40px_-20px_rgba(4,24,40,0.55)]')}>
-        <LeapPondArt shade="marsh" className="-z-20" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,#00475015,#06455199_22%,#043a3fc4_47%,#053837aa_72%,#0d474055)]" />
-        <div className={cn('mx-auto w-full max-w-[36rem] pb-12 pt-[calc(0.5rem+env(safe-area-inset-top))]', wide && 'md:pb-14 md:pt-20 lg:pb-8 lg:pt-5')}>
-          {header}
-        </div>
+      <header className={cn('leap-pond', wide && 'lg:sticky lg:top-24 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_18px_40px_-20px_rgba(4,24,40,0.55)]')}>
+        <LeapWorld mood={mood} art="wide" style={{ '--line': 0.31 } as CSSProperties}>
+          <div className={cn('mx-auto w-full max-w-[36rem] pb-12 pt-[calc(1.25rem+env(safe-area-inset-top))]', wide && 'md:pb-14 md:pt-24 lg:pb-8 lg:pt-6')}>
+            {header}
+          </div>
+        </LeapWorld>
       </header>
       <div className={cn('relative z-10 -mt-6 rounded-t-[28px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]', wide && 'lg:mt-0 lg:overflow-hidden lg:rounded-[28px] lg:bg-card lg:shadow-none lg:ring-1 lg:ring-border')}>
         <div className={cn('mx-auto flex w-full max-w-[36rem] flex-col gap-4 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3', wide && 'md:px-6 md:pb-16 lg:max-w-none lg:px-0 lg:pb-4 lg:pt-4')}>
@@ -371,9 +370,10 @@ export function LeapPageSkeleton() {
     <div role="status" aria-busy="true" className="[&_.skeleton]:bg-foreground/[0.08] dark:[&_.skeleton]:bg-foreground/10">
       <span className="sr-only">Loading your league</span>
       <LeapLayout
+        mood="morning"
         header={
           <div aria-hidden className="px-5 motion-safe:animate-pulse">
-            <div className="mx-auto h-[142px] w-[164px] bg-white/20 [clip-path:ellipse(36%_28%_at_50%_62%)]" />
+            <div className="mx-auto h-[222px] w-[230px] bg-white/25 [clip-path:ellipse(44%_22%_at_50%_70%)]" />
             <div className="mx-auto mt-2 h-11 w-48 rounded-full bg-white/20" />
             <div className="mx-auto mt-3 max-w-[23rem]">
               <div className="flex h-[25px] items-center justify-center narrow:h-7">
@@ -419,6 +419,7 @@ export function LeapLeaguePage() {
   const wide = useLeapWide();
   const { data: view, error } = useLeapView();
   const [showGoals, setShowGoals] = useState<number | null>(null);
+  const [browsing, setBrowsing] = useState<number | null>(null);
   const enabled = !!view?.enabled && !!view.leagues.length;
   const { data: boardData, error: boardError } = useLeapBoard();
   const board = boardError ? null : boardData?.board;
@@ -450,9 +451,10 @@ export function LeapLeaguePage() {
 
   return (
     <LeapLayout
+      mood={leapMood(browsing ?? view.league)}
       header={
         <>
-          <LeagueShowcase key={view.league} view={view} onOpen={setShowGoals} expanded={showGoals !== null} />
+          <LeagueShowcase key={view.league} view={view} onOpen={setShowGoals} onBrowse={setBrowsing} expanded={showGoals !== null} />
           <div className="px-5">
             <TaskTrail view={view} />
           </div>

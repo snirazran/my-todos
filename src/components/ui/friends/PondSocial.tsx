@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, Loader2 } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { StreakPill } from '@/components/ui/TaskAdornments';
 import { QuestTrack } from '@/components/ui/QuestTrack';
@@ -171,14 +172,13 @@ function HabitRow({
         }}
         aria-label={'Complete ' + habit.text}
         className={cn(
-          POND_PAD,
-          'touch-manipulation transition-[transform,background-color] active:scale-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(hover:hover)]:hover:bg-primary/25',
+          'grid size-12 shrink-0 touch-manipulation place-items-center rounded-full disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         )}
       >
         {busy ? (
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
         ) : (
-          <Check className="h-5 w-5" strokeWidth={3} aria-hidden />
+          <FlyPad size={48} paused />
         )}
       </button>
     </div>
@@ -380,9 +380,7 @@ export function TogetherSection({
             {!due.length && doneToday > 0 && (
               <motion.div key="done" layout={reduceMotion ? false : 'position'} {...rowMotion}>
                 <div className={cn('flex items-center gap-3 py-3 pl-3.5 pr-3.5 md:pl-4', POND_ROW)}>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#68b85c] to-[#447d3f] text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]">
-                    <Check className="h-5 w-5" strokeWidth={3.5} aria-hidden />
-                  </span>
+                  <FlyPad done size={40} />
                   <span className="min-w-0 flex-1 text-[15px] font-bold leading-tight text-foreground md:text-[16px]">
                     Your part is done today
                   </span>

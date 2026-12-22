@@ -2,14 +2,9 @@
 
 import React from 'react';
 import { Check, ChevronRight } from 'lucide-react';
-import Frog from '@/components/ui/frog';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
-import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { Icon } from '@/components/ui/Icon';
-import type { FrogEmote } from '@/lib/frogEmotes';
-import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import { INCLUDED, NOT_INCLUDED, type PlusPerk } from '@/lib/plusPaywall';
 import type { EarnedOutfit } from '@/lib/plus/rewards';
 import { cn } from '@/lib/utils';
@@ -153,88 +148,6 @@ export function PerkLedger({
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-const STAGE_STARS = [
-  { left: '9%', top: '20%', size: 16, delay: '0s' },
-  { left: '21%', top: '54%', size: 10, delay: '0.9s' },
-  { left: '84%', top: '16%', size: 14, delay: '0.4s' },
-  { left: '76%', top: '50%', size: 9, delay: '1.3s' },
-  { left: '64%', top: '10%', size: 8, delay: '1.7s' },
-];
-
-export function PlusStage({
-  look,
-  greet = 'tada',
-  size = 'lg',
-  fly = true,
-  className,
-  children,
-}: {
-  look: FrogStampIndices;
-  greet?: FrogEmote | null;
-  size?: 'lg' | 'sm';
-  fly?: boolean;
-  className?: string;
-  children?: React.ReactNode;
-}) {
-  const entered = React.useContext(SheetEnteredContext);
-  const [landed, setLanded] = React.useState(false);
-  const big = size === 'lg';
-  const width = big ? 170 : 128;
-  const height = big ? 180 : 136;
-  return (
-    <div
-      className={cn(
-        'relative z-10 flex shrink-0 items-end justify-center',
-        big ? 'h-[204px] short:h-[172px]' : 'h-[148px]',
-        className,
-      )}
-    >
-      <div aria-hidden className="plus-stage absolute inset-0 -z-10 overflow-hidden">
-        <span className="plus-stage-rays absolute left-1/2 top-[70%] h-[640px] w-[640px]" />
-        {STAGE_STARS.map((star) => (
-          <svg
-            key={star.left}
-            viewBox="0 0 24 24"
-            width={star.size}
-            height={star.size}
-            className="plus-stage-star absolute"
-            style={{ left: star.left, top: star.top, animationDelay: star.delay }}
-          >
-            <path fill="#f5c84c" d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z" />
-          </svg>
-        ))}
-        <span
-          className={cn(
-            'plus-stage-podium absolute left-1/2 -translate-x-1/2 rounded-[50%]',
-            big ? '-bottom-[34px] h-[78px] w-[250px]' : '-bottom-[28px] h-[62px] w-[196px]',
-          )}
-        />
-      </div>
-      <div className="relative" style={{ width, height, marginBottom: -(1 + Math.round(height * 0.045)) }}>
-        {entered ? (
-          <Frog
-            width={width}
-            height={height}
-            indices={look}
-            greet={greet}
-            arrive="hop"
-            onArrived={() => setLanded(true)}
-          />
-        ) : null}
-        {fly && landed ? (
-          <PremiumFrogAura
-            show
-            alwaysPlay
-            flySize={big ? 42 : 34}
-            className="[--premium-fly-top:34%] [--premium-fly-x-max:44px] [--premium-fly-x-min:-52px] [--premium-fly-y-max:8px] [--premium-fly-y-min:-6px]"
-          />
-        ) : null}
-      </div>
-      {children}
     </div>
   );
 }

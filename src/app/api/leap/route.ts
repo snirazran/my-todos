@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
+import { claimLeapJoin } from '@/lib/leap/join';
 import { getLeapView } from '@/lib/leap/view';
 
 export async function GET(req: NextRequest) {
@@ -36,14 +37,12 @@ export async function PATCH(req: NextRequest) {
   }
   const body = await req.json().catch(() => ({}));
   await connectMongo();
-  const set: Record<string, unknown> = {};
-  if (body.resultSeen === true) set['quests.leap.pendingResult'] = null;
-  if (body.joinSeen === true) set['quests.leap.pendingJoin'] = null;
-  if (Object.keys(set).length) {
+  if (body.resultSeen === true) {
     await UserModel.updateOne(
       { _id: userId, 'quests.leap.v': 2 },
-      { $set: set },
+      { $set: { 'quests.leap.pendingResult': null } },
     );
   }
-  return NextResponse.json({ ok: true });
+  const joinGiftIds = body.joinSeen === true ? await claimLeapJoin(userId) : [];
+  return NextResponse.json({ ok: true, joinGiftIds });
 }

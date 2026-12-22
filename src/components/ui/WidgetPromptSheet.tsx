@@ -247,37 +247,12 @@ function HomeScreenPreview({
                     paddingRight: i === 3 ? u(39.9) : 0,
                   }}
                 >
-                  {row.completed ? (
-                    <span
-                      className="flex flex-none items-center justify-center rounded-full bg-[#00A53C]"
-                      style={{ width: u(23.74), height: u(23.74) }}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        style={{ width: u(13), height: u(13) }}
-                      >
-                        <path
-                          d="M5 12.5L10 17.5L19 7"
-                          stroke="#E3F7EB"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
-                  ) : (
-                    <span
-                      className="flex flex-none items-center justify-center rounded-full border border-[#EFEFEF] bg-[#FAFAFA] dark:border-[#B2EBC7] dark:bg-[#E3F7EB]"
-                      style={{ width: u(23.74), height: u(23.74) }}
-                    >
-                      <img
-                        src="/widgets/Fly.svg"
-                        alt=""
-                        style={{ width: u(12.5), height: u(11.2) }}
-                      />
-                    </span>
-                  )}
+                  <img
+                    src={row.completed ? '/widgets/check-on.png' : '/widgets/check-off.png'}
+                    alt=""
+                    className="flex-none"
+                    style={{ width: u(23.74), height: u(23.74) }}
+                  />
                   <span
                     className={`truncate tracking-[0.5px] ${
                       row.completed

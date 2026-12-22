@@ -442,15 +442,6 @@ export function FocusScene({
               </linearGradient>
             </defs>
             <g ref={worldGroupEl}>
-              <path
-                ref={tonguePathEl}
-                d="M0 0 L0 0"
-                fill="none"
-                stroke="url(#focus-tongue-grad)"
-                strokeWidth={TONGUE_STROKE}
-                strokeLinecap="round"
-              />
-              <g ref={fxGroupEl} />
               <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
                 <circle r={10} fill="transparent" />
                 {!missMode && (
@@ -463,6 +454,15 @@ export function FocusScene({
                   />
                 )}
               </g>
+              <path
+                ref={tonguePathEl}
+                d="M0 0 L0 0"
+                fill="none"
+                stroke="url(#focus-tongue-grad)"
+                strokeWidth={TONGUE_STROKE}
+                strokeLinecap="round"
+              />
+              <g ref={fxGroupEl} />
             </g>
           </svg>,
           document.body,

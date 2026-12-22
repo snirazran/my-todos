@@ -11,7 +11,9 @@ const ts = require('typescript');
 const mongoose = require('mongoose');
 const root = path.resolve(__dirname, '../src');
 const loaded = new Map();
+const pushes = [];
 const mocks = {
+  '@/lib/buddy/push': { sendBuddyPush: async (to, push) => { pushes.push({ to, ...push }); } },
   '@/lib/mongoose': { default: async () => mongoose, __esModule: true },
   '@/lib/taskSync': { notifyFriendUpdate: async () => {} },
   '@/lib/analytics/server': { recordAnalyticsEvent: async () => {} },
@@ -211,4 +213,9 @@ test('isolated gift purchases, claims, stickers, expiry and link races', async t
   await assert.rejects(pinSticker('a', saved.id, false), /expired/);
   assert.equal((await giftInbox('a')).stickers.length, 0);
   assert.equal((await get('a')).wardrobe.flies, 10000 - chair.price - outfit.price);
+  const pushed = (type, mail) => pushes.filter(p => p.type === type && p.mail === 'gift:' + mail);
+  assert.deepEqual(pushed('friend_gift', id), [{ to: 'b', type: 'friend_gift', path: '/', mail: 'gift:' + id, from: 'a' }]);
+  assert.equal(pushed('friend_thanks', thanks[0].id)[0].to, 'a');
+  assert.equal(pushed('friend_sticker', premium.id)[0].to, 'b');
+  assert.ok(!pushes.some(p => p.mail === 'gift:' + link.id || p.mail === 'gift:' + cancelled.id));
 });

@@ -20,7 +20,7 @@ const BASE: AdventureStatus = {
   startSeen: true,
   returnSeen: false,
   talk: null,
-  tickets: 0,
+  card: 0,
 };
 const DECKS: { name: string; phase: AdventurePhase; status: AdventureStatus; talk?: boolean }[] = [
   { name: 'Empty', phase: 'charging', status: BASE },

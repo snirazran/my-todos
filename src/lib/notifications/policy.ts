@@ -59,11 +59,18 @@ export function routinePaused(prefs: Partial<NotificationPrefs>, now: number) {
 }
 
 type Timer = { status?: string; endsAt?: string | null; finished?: boolean };
+export function inQuietHours(prefs: Partial<NotificationPrefs>, { minute }: Clock) {
+  return minute < 9 * 60 || minute >= (prefs.quietFrom ?? 21) * 60;
+}
+
+export function isFocusing(now: number, timer?: Timer | null) {
+  return timer?.status === 'running' && !timer.finished && (!timer.endsAt || Date.parse(timer.endsAt) > now);
+}
+
 export function canInterrupt(prefs: NotificationPrefs, clock: Clock, timer?: Timer | null) {
-  const { now, minute } = clock;
+  const { now } = clock;
   return prefs.enabled === true && !!prefs.fcmTokens?.length &&
-    minute >= 9 * 60 && minute < (prefs.quietFrom ?? 21) * 60 &&
-    !(timer?.status === 'running' && !timer.finished && (!timer.endsAt || Date.parse(timer.endsAt) > now)) &&
+    !inQuietHours(prefs, clock) && !isFocusing(now, timer) &&
     elapsed(now, prefs.lastActiveAt) >= 30 * MINUTE &&
     elapsed(now, prefs.lastScheduledAt) > 30 * MINUTE &&
     elapsed(now, prefs.lastBuddyAt) >= 4 * HOUR &&

@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     await connectMongo();
     
     const user = await UserModel.findById(uid)
-      .select('createdAt premiumUntil plusSubscription plusPreview calendarSyncEnabled calendarAccessToken name frogName birthday onboardingCompleted weekStartsOn pondPin')
+      .select('createdAt premiumUntil plusSubscription plusPreview calendarSyncEnabled calendarAccessToken name frogName birthday onboardingCompleted weekStartsOn pondPin smartTags.off')
       .lean();
 
     if (!user) {
@@ -71,6 +71,7 @@ export async function GET(req: NextRequest) {
       stickerPin: activeStickerPin(user.pondPin, 'home'),
       birthday: user.birthday ?? null,
       onboardingCompleted: user.onboardingCompleted ?? null,
+      smartTags: !user.smartTags?.off,
       weekStartsOn: normalizeWeekStart((user as { weekStartsOn?: unknown }).weekStartsOn),
       adOffers: adOffersFrom(economy.rewardedAds),
       plusPreview: plusPreviewState(user, now.getTime()),
@@ -235,6 +236,9 @@ export async function PATCH(req: NextRequest) {
           );
         }
       }
+    }
+    if (typeof body.smartTags === 'boolean') {
+      updates['smartTags.off'] = !body.smartTags;
     }
     if (typeof calendarSyncEnabled === 'boolean') {
       updates.calendarSyncEnabled = calendarSyncEnabled;

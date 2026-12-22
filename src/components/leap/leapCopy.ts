@@ -1,5 +1,5 @@
 import { promotionProgress } from '@/lib/leap/targets';
-import type { LeapView, LeapWeekResult } from '@/lib/leap/types';
+import type { LeapView } from '@/lib/leap/types';
 import { LILY_LADDER_ART } from './LeapRail';
 
 export function leapCompeting(view: LeapView) {
@@ -74,37 +74,4 @@ export const tasksWord = (count: number) => `${count} task${count === 1 ? '' : '
 
 export function leagueTitle(label: string | null | undefined) {
   return `${label ?? 'Lily'} League`;
-}
-
-export function leapRule(view: LeapView): string {
-  const next = nextLeagueName(view);
-  if (view.week.leap.reached) {
-    if (!next) return 'You won the top gift this week!';
-    return leagueProgress(view).promotes ? `Next week we hop to ${next}!` : 'Weekly goal complete!';
-  }
-  const left = leapLeft(view);
-  if (!view.week.leap.available) return 'A new weekly goal is coming soon.';
-  if (!view.week.hops) return `Finish ${tasksWord(left)} this week to unlock your gift.`;
-  return `Finish ${left} more task${left === 1 ? '' : 's'} to unlock your weekly gift.`;
-}
-
-export function resultFrogLine(result: LeapWeekResult): string {
-  const short = (result.moveUpAt ?? 0) - result.hops;
-  switch (result.outcome) {
-    case 'up':
-      return result.firstWeek
-        ? 'Week one and we moved up!'
-        : 'My legs hurt. Worth it!';
-    case 'top':
-      return 'I could get used to this.';
-    case 'covered':
-      return 'Phew! That was close.';
-    case 'down':
-      return "We'll hop back!";
-    default:
-      if (result.goalMet) return 'One week closer!';
-      if (result.firstWeek) return 'Every hop counts!';
-      if (short > 0 && result.hops > 0) return 'So close! This week?';
-      return 'Fresh week, fresh hops!';
-  }
 }

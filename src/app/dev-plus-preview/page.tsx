@@ -5,12 +5,16 @@ import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { PlusPreviewIntro } from '@/components/ui/PlusPreview';
 import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
 import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
+import { presentRewardHaul } from '@/components/ui/questRewardReveal';
 import { Icon } from '@/components/ui/Icon';
 import { LeapPlusButton } from '@/components/leap/LeapPlusButton';
-import type { EarnedOutfit } from '@/lib/plus/rewards';
+import type { EarnedOutfit, PlusFocus, Prize } from '@/lib/plus/rewards';
+import type { SeasonOffer } from '@/lib/plus/seasonOffer';
+import { CATALOG, byId, sortByRarity } from '@/lib/skins/catalog';
 import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
 import type { PlusStatus } from '@/lib/plusStatus';
 import { dailyStickers } from '@/lib/friends/gifts';
+import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 
 const PLACEMENTS = [
   'settings_menu',
@@ -20,13 +24,51 @@ const PLACEMENTS = [
   'season_plus_track',
   'shop_plus_slot',
   'shop_plus_sale',
+  'room_shop',
   'leap_leagues',
   'streak_rescue',
   'wardrobe_looks',
+  'wishlist_slots',
+  'shop_reroll',
+  'trade_reroll',
+  'gift_double',
+  'quest_reward_double',
   'quick_add_tag_limit',
   'plus_preview_ended',
   'plus_preview_active',
 ];
+
+const gift = (id: 'gift_box_rare' | 'gift_box_legendary', name: string): Prize => ({
+  reward: { type: 'BOX', itemId: id, amount: 1 }, item: { ...byId[id], name, slot: 'container' },
+});
+const outfit = (name: string, slot: 'hat' | 'body' | 'hand_item', riveIndex: number): Prize => ({
+  reward: { type: 'ITEM', itemId: name, amount: 1 }, item: { name, slot, riveIndex },
+});
+const flies = (amount: number): Prize => ({ reward: { type: 'FLIES', amount } });
+const tiers = [
+  { tier: 4, free: [flies(20)], plus: [outfit('Wizard Hat', 'hat', 2)] },
+  { tier: 5, free: [flies(25)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 6, free: [gift('gift_box_rare', 'Fancy Gift')], plus: [outfit('Aurora Crown', 'hat', 44)] },
+  { tier: 7, free: [flies(40)], plus: [outfit('Aurora Staff', 'hand_item', 44)] },
+];
+
+const season: PlusFocus = {
+  kind: 'season', name: 'Starry Night', tier: 6, reached: false, ready: 1, prizes: tiers[2].plus,
+  track: { currentTier: 4, tiers, free: tiers[2].free, plus: tiers[2].plus },
+};
+
+const SAMPLE_FOCUS: Record<string, PlusFocus> = {
+  settings_menu: season,
+  friend_stickers: { kind: 'stickers', stickers: dailyStickers().stickers.filter((s) => s.plus) },
+  season_plus_track: season,
+  room_shop: {
+    kind: 'room', name: 'Seashell Bed', spot: 'bed', night: false, look: { ...DEFAULT_ROOM_LOOK, bed: { theme: 'seashell-cove' } },
+  },
+  leap_leagues: {
+    kind: 'leap', league: 'Lily Garden', current: true, landed: true, target: 20, days: 3,
+    prizes: [gift('gift_box_legendary', 'Amazing Gift'), gift('gift_box_rare', 'Fancy Gift'), flies(4)],
+  },
+};
 
 const DAY = 86_400_000;
 const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
@@ -84,6 +126,26 @@ function samplePreview(ended: boolean, empty: boolean): PlusPreviewPayload {
   };
 }
 
+const OUTFITS = sortByRarity(CATALOG.filter(({ slot }) => slot !== 'container')).reverse();
+const GIFTS = ['gift_box_legendary', 'gift_box_rare', 'gift_box_rare', 'gift_box_1'];
+
+const SEASON: SeasonOffer = {
+  id: 'sample', kind: 'active', name: 'Starry Night', count: 13,
+  prizes: [...OUTFITS.slice(0, 3), byId.gift_box_legendary, byId.gift_box_rare].map((item) => ({
+    reward: { type: item.slot === 'container' ? 'BOX' : 'ITEM', itemId: item.id, amount: 1 }, item,
+  })),
+};
+
+function sampleClaim(outfits: number, gifts: number) {
+  const items = OUTFITS.slice(0, outfits).map(({ id }) => id);
+  const boxes = GIFTS.slice(0, gifts);
+  return {
+    rewardSummary: { fliesGranted: 640, flyBalanceAfter: 1880, grantedItemIds: [...items, ...boxes], shieldsGranted: 2 },
+    plusSummary: { fliesGranted: 400, grantedItemIds: [...items.filter((_, i) => i % 2 === 0), ...boxes.slice(0, 2)] },
+    rewardCatalog: byId,
+  };
+}
+
 export default function PlusPreview() {
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<PlusPreviewPayload>();
@@ -95,6 +157,13 @@ export default function PlusPreview() {
   const [intro, setIntro] = useState(false);
   const [membership, setMembership] = useState<PlusStatus | null>(null);
   const [welcome, setWelcome] = useState<PlusStatus | null>(null);
+  const [season, setSeason] = useState<SeasonOffer | null>(null);
+  const showWelcome = (kind: 'trial' | 'active', offer: SeasonOffer | null = null) => {
+    setSeason(offer);
+    setWelcome(mockStatus(kind));
+  };
+  const showHaul = (outfits: number, gifts: number) =>
+    presentRewardHaul(sampleClaim(outfits, gifts), { title: SEASON.name, isPremium: true });
   const [wearing, setWearing] = useState(false);
   const [placement, setPlacement] = useState(PLACEMENTS[0]);
   const [endsAt] = useState(() => at(3));
@@ -118,7 +187,13 @@ export default function PlusPreview() {
       <button id="dev-open-trial" onClick={() => openMembership('trial')}>Membership: trial</button>
       <button id="dev-open-active" onClick={() => openMembership('active')}>Membership: member</button>
       <button id="dev-open-preview" onClick={() => openMembership('preview')}>Membership: preview</button>
-      <button id="dev-open-welcome" onClick={() => setWelcome(mockStatus('trial'))}>Welcome</button>
+      <button id="dev-open-welcome" onClick={() => showWelcome('trial')}>Welcome: trial</button>
+      <button id="dev-open-welcome-paid" onClick={() => showWelcome('active')}>Welcome: member</button>
+      <button id="dev-open-welcome-season" onClick={() => showWelcome('active', SEASON)}>Welcome: season</button>
+      <button id="dev-open-welcome-season-trial" onClick={() => showWelcome('trial', SEASON)}>Welcome: season trial</button>
+      <button id="dev-open-haul" onClick={() => showHaul(7, 4)}>Haul</button>
+      <button id="dev-open-haul-small" onClick={() => showHaul(2, 0)}>Haul: small</button>
+      <button id="dev-open-haul-big" onClick={() => showHaul(18, 4)}>Haul: big</button>
       <div id="dev-buttons" className="flex w-full max-w-sm flex-col gap-5 pt-6">
         <button
           type="button"
@@ -148,14 +223,14 @@ export default function PlusPreview() {
         open={open}
         onClose={() => { setOpen(false); setSnapshot(undefined); }}
         previewSnapshot={snapshot}
-        placement={placement}
-        focus={placement === 'friend_stickers' ? { kind: 'stickers', stickers: dailyStickers().stickers.filter(s => s.plus) } : undefined}
+        placement={placement === 'room_shop' ? 'shop_plus_slot' : placement}
+        focus={wearing ? undefined : SAMPLE_FOCUS[placement]}
         frogName="Pebble"
-        previewItem={wearing ? { slot: 'hat', riveIndex: 2 } : null}
+        previewItem={wearing ? { slot: 'hat', riveIndex: 44, name: 'Aurora Crown', price: 480, salePrice: 240 } : null}
       />
       <PlusPreviewIntro frogName="Pebble" open={intro} endsAt={endsAt} onClose={() => setIntro(false)} />
       <PlusMembershipSheet open={!!membership} previewStatus={membership} onClose={() => setMembership(null)} />
-      <PlusWelcomeCelebration open={!!welcome} status={welcome} onDone={() => setWelcome(null)} />
+      <PlusWelcomeCelebration open={!!welcome} status={welcome} season={season} onDone={() => setWelcome(null)} />
     </main>
   );
 }

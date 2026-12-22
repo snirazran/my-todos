@@ -16,66 +16,15 @@ import { QuestTrack } from '@/components/ui/QuestTrack';
 import { QuestRewardTileBadge } from '@/lib/questClaims';
 import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
 import { GrowPondCard } from './GrowPondCard';
+import { FRIEND_PADS, MY_PAD, pickSeats, readSeen, SIGN_SRC, writeSeen, type Pad } from './pondPads';
 import { PondStage, POND_BANNER } from './PondStage';
 import { keepsakeEmoji } from '@/lib/friends/social';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
 
-const SIGN_SRC = '/pond/pond-sign.webp';
 const NO_CATALOG = {};
-
-type Pad = { x: number; y: number; w: number; cy: number };
-const MY_PAD: Pad = { x: 49.6, y: 71.2, w: 0.52, cy: 64 };
-const FRIEND_PADS: Pad[] = [
-  { x: 22.8, y: 54.4, w: 0.29, cy: 51.6 },
-  { x: 78, y: 54.4, w: 0.29, cy: 51.6 },
-  { x: 25, y: 42.4, w: 0.18, cy: 40.6 },
-  { x: 76, y: 42.4, w: 0.18, cy: 40.6 },
-];
 const FRIEND_SLOTS = FRIEND_PADS.length;
-
-const SEEN_KEY = 'pond-seat-seen';
-const ACTIVE_SEATS = 2;
-
-function activeRank(friend: FriendSummary) {
-  if (friend.focusing) return 2;
-  return (friend.tasksToday ?? 0) > 0 ? 1 : 0;
-}
-
-function readSeen(): Record<string, number> {
-  try {
-    const raw = localStorage.getItem(SEEN_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeSeen(seen: Record<string, number>, keep: Set<string>) {
-  const next: Record<string, number> = {};
-  for (const [id, at] of Object.entries(seen)) if (keep.has(id)) next[id] = at;
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(next));
-  } catch {}
-}
-
-export function pickSeats(friends: FriendSummary[], seen: Record<string, number>, slots: number) {
-  if (friends.length <= slots) {
-    return [...friends].sort((a, b) => activeRank(b) - activeRank(a) || (b.tasksToday ?? 0) - (a.tasksToday ?? 0));
-  }
-  const active = friends
-    .filter((friend) => activeRank(friend) > 0)
-    .sort((a, b) => activeRank(b) - activeRank(a) || (seen[a.userId] ?? 0) - (seen[b.userId] ?? 0) || (b.tasksToday ?? 0) - (a.tasksToday ?? 0))
-    .slice(0, ACTIVE_SEATS);
-  const taken = new Set(active.map((friend) => friend.userId));
-  const rest = friends
-    .filter((friend) => !taken.has(friend.userId))
-    .sort((a, b) => (seen[a.userId] ?? 0) - (seen[b.userId] ?? 0) || (a.name || a.frogName).localeCompare(b.name || b.frogName))
-    .slice(0, slots - active.length);
-  return [...active, ...rest];
-}
 
 function usePondSeats(friends: FriendSummary[], slots: number) {
   const [seatIds, setSeatIds] = React.useState<string[]>([]);

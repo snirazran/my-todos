@@ -13,6 +13,7 @@ import { GlobalSkinRotation } from '@/components/ui/SkinRotation';
 import { ReferralClaimer } from '@/components/providers/ReferralClaimer';
 import { FriendLinkClaimer } from '@/components/providers/FriendLinkClaimer';
 import { GiftLinkClaimer } from '@/components/providers/GiftLinkClaimer';
+import { FriendMailHost } from '@/components/providers/FriendMailHost';
 import { BuddyApprovalBanner } from '@/components/ui/BuddyApprovalBanner';
 import { DeepLinkHandler } from '@/components/providers/DeepLinkHandler';
 import { TaskSyncProvider } from '@/components/providers/TaskSyncProvider';
@@ -73,6 +74,7 @@ export default function Providers({ children }: { children: ReactNode }) {
             <DeepLinkHandler />
             <StreakCheckInProvider />
             <LeapHost />
+            <FriendMailHost />
             <CrossGiftProvider />
             <OnboardingGate />
             <HintCoach />

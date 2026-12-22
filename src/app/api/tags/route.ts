@@ -6,6 +6,7 @@ import TaskModel from '@/lib/models/Task';
 import QuestCategoryModel from '@/lib/models/QuestCategory';
 import { getZonedToday } from '@/lib/utils';
 import { v4 as uuid } from 'uuid';
+import { tagKey } from '@/lib/tags/smartTags';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 
 export const dynamic = 'force-dynamic';
@@ -290,7 +291,7 @@ export async function PATCH(req: NextRequest) {
     }
     await connectMongo();
 
-    const set: Record<string, unknown> = {};
+    const set: Record<string, unknown> = { 'tags.$[t].auto': false };
     if (typeof color === 'string' && color.trim()) {
       set['tags.$[t].color'] = color.trim();
     }
@@ -304,7 +305,7 @@ export async function PATCH(req: NextRequest) {
       }
       set['tags.$[t].name'] = trimmed;
     }
-    if (Object.keys(set).length === 0) {
+    if (Object.keys(set).length === 1) {
       return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });
     }
 
@@ -344,6 +345,7 @@ export async function POST(req: NextRequest) {
     const user = await UserModel.findById(userId, {
       tags: 1,
       premiumUntil: 1,
+      smartTags: 1,
     }).lean();
 
     const now = new Date();
@@ -367,7 +369,18 @@ export async function POST(req: NextRequest) {
       color,
     };
 
-    await UserModel.updateOne({ _id: userId }, { $push: { tags: newTag } });
+    const revived = (user?.smartTags?.dismissed ?? []).filter(
+      (dismissed) => tagKey(dismissed) === tagKey(trimmedName),
+    );
+    await UserModel.updateOne(
+      { _id: userId },
+      {
+        $push: { tags: newTag },
+        ...(revived.length
+          ? { $pull: { 'smartTags.dismissed': { $in: revived } } }
+          : {}),
+      },
+    );
 
     return NextResponse.json({ tag: newTag });
   } catch {
@@ -426,7 +439,19 @@ export async function DELETE(req: NextRequest) {
         { $pull: { tags: { $in: [id, tagToRemove?.name].filter(Boolean) } } },
       ),
       // 2. Remove the tag definition from the user
-      UserModel.updateOne({ _id: userId }, { $pull: { tags: { id } } }),
+      UserModel.updateOne(
+        { _id: userId },
+        {
+          $pull: { tags: { id } },
+          ...(tagToRemove?.name
+            ? {
+                $push: {
+                  'smartTags.dismissed': { $each: [tagToRemove.name], $slice: -30 },
+                },
+              }
+            : {}),
+        },
+      ),
       // 3. Unlink it from any focus area it powered
       ...(mapChanged
         ? [

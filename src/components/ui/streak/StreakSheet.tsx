@@ -10,7 +10,7 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticCelebrate, hapticImpact, hapticSelect } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { playMilestone, playStreak } from '@/lib/catchSounds';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -688,7 +688,8 @@ export function RevealStep({
       });
     }
     hapticCelebrate();
-    playCelebrate();
+    if (kept || newBest) playMilestone();
+    else playStreak();
   }, [readyToPop, popped, kept, newBest]);
 
   useEffect(() => {
