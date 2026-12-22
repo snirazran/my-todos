@@ -5,9 +5,12 @@ import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { PlusPreviewIntro } from '@/components/ui/PlusPreview';
 import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
 import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
+import { presentRewardHaul } from '@/components/ui/questRewardReveal';
 import { Icon } from '@/components/ui/Icon';
 import { LeapPlusButton } from '@/components/leap/LeapPlusButton';
 import type { EarnedOutfit } from '@/lib/plus/rewards';
+import type { SeasonOffer } from '@/lib/plus/seasonOffer';
+import { CATALOG, byId, sortByRarity } from '@/lib/skins/catalog';
 import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
 import type { PlusStatus } from '@/lib/plusStatus';
 import { dailyStickers } from '@/lib/friends/gifts';
@@ -84,6 +87,26 @@ function samplePreview(ended: boolean, empty: boolean): PlusPreviewPayload {
   };
 }
 
+const OUTFITS = sortByRarity(CATALOG.filter(({ slot }) => slot !== 'container')).reverse();
+const GIFTS = ['gift_box_legendary', 'gift_box_rare', 'gift_box_rare', 'gift_box_1'];
+
+const SEASON: SeasonOffer = {
+  id: 'sample', kind: 'active', name: 'Starry Night', count: 13,
+  prizes: [...OUTFITS.slice(0, 3), byId.gift_box_legendary, byId.gift_box_rare].map((item) => ({
+    reward: { type: item.slot === 'container' ? 'BOX' : 'ITEM', itemId: item.id, amount: 1 }, item,
+  })),
+};
+
+function sampleClaim(outfits: number, gifts: number) {
+  const items = OUTFITS.slice(0, outfits).map(({ id }) => id);
+  const boxes = GIFTS.slice(0, gifts);
+  return {
+    rewardSummary: { fliesGranted: 640, flyBalanceAfter: 1880, grantedItemIds: [...items, ...boxes], shieldsGranted: 2 },
+    plusSummary: { fliesGranted: 400, grantedItemIds: [...items.filter((_, i) => i % 2 === 0), ...boxes.slice(0, 2)] },
+    rewardCatalog: byId,
+  };
+}
+
 export default function PlusPreview() {
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<PlusPreviewPayload>();
@@ -95,6 +118,13 @@ export default function PlusPreview() {
   const [intro, setIntro] = useState(false);
   const [membership, setMembership] = useState<PlusStatus | null>(null);
   const [welcome, setWelcome] = useState<PlusStatus | null>(null);
+  const [season, setSeason] = useState<SeasonOffer | null>(null);
+  const showWelcome = (kind: 'trial' | 'active', offer: SeasonOffer | null = null) => {
+    setSeason(offer);
+    setWelcome(mockStatus(kind));
+  };
+  const showHaul = (outfits: number, gifts: number) =>
+    presentRewardHaul(sampleClaim(outfits, gifts), { title: SEASON.name, isPremium: true });
   const [wearing, setWearing] = useState(false);
   const [placement, setPlacement] = useState(PLACEMENTS[0]);
   const [endsAt] = useState(() => at(3));
@@ -118,8 +148,13 @@ export default function PlusPreview() {
       <button id="dev-open-trial" onClick={() => openMembership('trial')}>Membership: trial</button>
       <button id="dev-open-active" onClick={() => openMembership('active')}>Membership: member</button>
       <button id="dev-open-preview" onClick={() => openMembership('preview')}>Membership: preview</button>
-      <button id="dev-open-welcome" onClick={() => setWelcome(mockStatus('trial'))}>Welcome: trial</button>
-      <button id="dev-open-welcome-paid" onClick={() => setWelcome(mockStatus('active'))}>Welcome: member</button>
+      <button id="dev-open-welcome" onClick={() => showWelcome('trial')}>Welcome: trial</button>
+      <button id="dev-open-welcome-paid" onClick={() => showWelcome('active')}>Welcome: member</button>
+      <button id="dev-open-welcome-season" onClick={() => showWelcome('active', SEASON)}>Welcome: season</button>
+      <button id="dev-open-welcome-season-trial" onClick={() => showWelcome('trial', SEASON)}>Welcome: season trial</button>
+      <button id="dev-open-haul" onClick={() => showHaul(7, 4)}>Haul</button>
+      <button id="dev-open-haul-small" onClick={() => showHaul(2, 0)}>Haul: small</button>
+      <button id="dev-open-haul-big" onClick={() => showHaul(18, 4)}>Haul: big</button>
       <div id="dev-buttons" className="flex w-full max-w-sm flex-col gap-5 pt-6">
         <button
           type="button"
@@ -156,7 +191,7 @@ export default function PlusPreview() {
       />
       <PlusPreviewIntro frogName="Pebble" open={intro} endsAt={endsAt} onClose={() => setIntro(false)} />
       <PlusMembershipSheet open={!!membership} previewStatus={membership} onClose={() => setMembership(null)} />
-      <PlusWelcomeCelebration open={!!welcome} status={welcome} onDone={() => setWelcome(null)} />
+      <PlusWelcomeCelebration open={!!welcome} status={welcome} season={season} onDone={() => setWelcome(null)} />
     </main>
   );
 }

@@ -14,13 +14,17 @@ import { Icon } from '@/components/ui/Icon';
 import { PondWordmark } from '@/components/ui/PondWordmark';
 import { tricks } from '@/components/ui/plus/PlusExamples';
 import { PlusGoldButton } from '@/components/ui/plus/PlusKit';
+import { PrizeArt } from '@/components/ui/plus/PrizeArt';
 import { ThanksPond } from '@/components/ui/plus/PlusPlayground';
+import { enqueueQuestRewardReveal, presentRewardHaul, type SeasonClaimPayload } from '@/components/ui/questRewardReveal';
+import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate, hapticSelect } from '@/lib/haptics';
 import { playCelebrate, playPop } from '@/lib/catchSounds';
+import { fetchSeasonOffer, type SeasonOffer } from '@/lib/plus/seasonOffer';
 import { PLUS_PERKS } from '@/lib/plusPaywall';
 import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
 import {
@@ -30,6 +34,7 @@ import {
   prefetchPlusStatus,
   type PlusStatus,
 } from '@/lib/plusStatus';
+import { OPEN_SEASON_KEY, syncQuestProgress } from '@/lib/questClaims';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 import offer from './plus/UpgradeOffer.module.css';
@@ -43,6 +48,7 @@ const DAWN_MS = FLIGHT_DELAY_MS + tricks[HEART].seconds * 1000;
 const SETTLE_MS = DAWN_MS + 1900;
 
 type Act = 'night' | 'flight' | 'dawn' | 'settled';
+type Exit = 'season' | 'shop' | 'done' | 'later';
 
 const PERKS = [
   { value: PLUS_PERKS.flies.plus, label: 'quest flies', art: <RewardFly size={52} /> },
@@ -54,21 +60,21 @@ const PERKS = [
 const usePlusWelcomeStore = create<{
   open: boolean;
   status: PlusStatus | null;
-}>(() => ({ open: false, status: null }));
+  season: SeasonOffer | null;
+}>(() => ({ open: false, status: null, season: null }));
 
 let pending = false;
 
 export function showPlusWelcome() {
   if (pending) return;
   pending = true;
-  void prefetchPlusStatus()
-    .catch(() => null)
-    .then((status) => {
+  void Promise.all([prefetchPlusStatus().catch(() => null), fetchSeasonOffer()])
+    .then(([status, season]) => {
       if (status) void mutate(PLUS_STATUS_KEY, status, { revalidate: false });
       whenScreenIsFree(
         () => {
           pending = false;
-          usePlusWelcomeStore.setState({ open: true, status });
+          usePlusWelcomeStore.setState({ open: true, status, season });
         },
         { initialDelayMs: 1200 },
       );
@@ -76,11 +82,12 @@ export function showPlusWelcome() {
 }
 
 export function PlusWelcomeHost() {
-  const { open, status } = usePlusWelcomeStore();
+  const { open, status, season } = usePlusWelcomeStore();
   return (
     <PlusWelcomeCelebration
       open={open}
       status={status}
+      season={season}
       onDone={() => usePlusWelcomeStore.setState({ open: false })}
     />
   );
@@ -101,19 +108,25 @@ export function PlusWelcomeCelebration({
   open = true,
   onDone,
   status,
+  season,
 }: {
   open?: boolean;
   onDone: () => void;
   status?: PlusStatus | null;
+  season?: SeasonOffer | null;
 }) {
   return (
     <AnimatePresence>
-      {open && <ThanksDialog status={status} onDone={onDone} />}
+      {open && <ThanksDialog status={status} season={season} onDone={onDone} />}
     </AnimatePresence>
   );
 }
 
-function ThanksDialog({ status, onDone }: { status?: PlusStatus | null; onDone: () => void }) {
+function ThanksDialog({ status, season, onDone }: {
+  status?: PlusStatus | null;
+  season?: SeasonOffer | null;
+  onDone: () => void;
+}) {
   const open = useIsPresent();
   const reduceMotion = useReducedMotion();
   const router = useRouter();
@@ -131,6 +144,8 @@ function ThanksDialog({ status, onDone }: { status?: PlusStatus | null; onDone: 
   const [act, setAct] = useState<Act>('night');
   const [trick, setTrick] = useState<number | null>(null);
   const [playId, setPlayId] = useState(0);
+  const [collecting, setCollecting] = useState(false);
+  const [error, setError] = useState('');
   const [panelHeight, setPanelHeight] = useState(340);
   const frog = useRef<FrogHandle>(null);
   const celebrated = useRef(false);
@@ -164,10 +179,40 @@ function ThanksDialog({ status, onDone }: { status?: PlusStatus | null; onDone: 
     if (!reduceMotion) frog.current?.fireEmote('loveBurst');
   }, [entered, dawn, reduceMotion]);
 
-  const finish = (action: 'shop' | 'done' | 'later') => {
+  const finish = (action: Exit) => {
     trackAnalyticsEvent('plus_welcome_step', { action, status: trial ? 'trial' : 'paid' });
     onDone();
     if (action === 'shop') router.push('/shop');
+    if (action === 'season') router.push('/quests');
+  };
+  const collectSeason = async () => {
+    if (!season || collecting) return;
+    setCollecting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/quests/season/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          seasonId: season.id,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      });
+      if (!res.ok) throw new Error('Claim failed');
+      const payload: SeasonClaimPayload = await res.json();
+      try {
+        sessionStorage.setItem(OPEN_SEASON_KEY, season.kind);
+      } catch {}
+      if (!presentRewardHaul(payload, { title: season.name, isPremium: true })) {
+        enqueueQuestRewardReveal(payload.rewardSummary, { catalog: payload.rewardCatalog ?? {}, isPremium: true });
+        mutateInventoryCaches();
+      }
+      finish('season');
+      void syncQuestProgress();
+    } catch {
+      setCollecting(false);
+      setError('Couldn’t collect your rewards. Try again.');
+    }
   };
   const playTrick = () => {
     if (!settled) return;
@@ -229,6 +274,10 @@ function ThanksDialog({ status, onDone }: { status?: PlusStatus | null; onDone: 
             </div>
             <ThanksPanel
               trial={trial}
+              season={season}
+              collecting={collecting}
+              error={error}
+              onCollect={collectSeason}
               inShop={inShop}
               settled={settled}
               onHeight={setPanelHeight}
@@ -241,12 +290,16 @@ function ThanksDialog({ status, onDone }: { status?: PlusStatus | null; onDone: 
   );
 }
 
-function ThanksPanel({ trial, inShop, settled, onHeight, onFinish }: {
+function ThanksPanel({ trial, season, collecting, error, onCollect, inShop, settled, onHeight, onFinish }: {
   trial: ReturnType<typeof trialInfo>;
+  season?: SeasonOffer | null;
+  collecting: boolean;
+  error: string;
+  onCollect: () => void;
   inShop: boolean;
   settled: boolean;
   onHeight: (height: number) => void;
-  onFinish: (action: 'shop' | 'done' | 'later') => void;
+  onFinish: (action: Exit) => void;
 }) {
   const notifications = useNotificationStatus();
   const panel = useRef<HTMLDivElement>(null);
@@ -254,8 +307,20 @@ function ThanksPanel({ trial, inShop, settled, onHeight, onFinish }: {
     if (panel.current) onHeight(panel.current.offsetHeight);
   }, [onHeight]);
   return (
-    <div ref={panel} className={styles.panel} inert={!settled || undefined}>
-      <h3>Yours with Plus</h3>
+    <div ref={panel} className={styles.panel} data-season={!!season || undefined} inert={!settled || undefined}>
+      {season && (
+        <div className={styles.season}>
+          <h3>Your {season.name} Plus prizes are ready</h3>
+          <ul aria-hidden>
+            {season.prizes.map((prize, i) => (
+              <li key={i} className={styles.art} style={{ '--i': i } as React.CSSProperties}>
+                <PrizeArt prize={prize} className="size-full" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!season && <h3>Yours with Plus</h3>}
       <ul className={styles.perks}>
         {PERKS.map(({ value, label, art }, i) => (
           <li key={label}>
@@ -276,11 +341,18 @@ function ThanksPanel({ trial, inShop, settled, onHeight, onFinish }: {
           <Bell size={16} strokeWidth={2.75} aria-hidden /> Remind me before it ends
         </button>
       ))}
-      <PlusGoldButton onClick={() => onFinish(inShop ? 'done' : 'shop')}>
-        {inShop ? 'Let’s go' : 'See today’s Plus shop'}
-      </PlusGoldButton>
-      {!inShop && (
-        <button type="button" className={styles.later} onClick={() => onFinish('later')}>Later</button>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {season ? (
+        <PlusGoldButton onClick={onCollect} disabled={collecting} loading={collecting}>
+          {collecting ? 'Collecting…' : `Collect ${season.count} ${season.count === 1 ? 'reward' : 'rewards'}`}
+        </PlusGoldButton>
+      ) : (
+        <PlusGoldButton onClick={() => onFinish(inShop ? 'done' : 'shop')}>
+          {inShop ? 'Let’s go' : 'See today’s Plus shop'}
+        </PlusGoldButton>
+      )}
+      {(season || !inShop) && (
+        <button type="button" className={styles.later} disabled={collecting} onClick={() => onFinish('later')}>Later</button>
       )}
       <p className={styles.manage}>Manage or cancel anytime in Settings → Frogress Plus.</p>
     </div>

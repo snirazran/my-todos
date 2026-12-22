@@ -83,6 +83,7 @@
   color: var(--ink);
   text-align: center;
 }
+.season h3 { text-wrap: balance; }
 .panel h3 {
   font-size: 17px;
   font-weight: 800;
@@ -121,6 +122,43 @@
   line-height: 1.05;
   letter-spacing: -.03em;
   font-variant-numeric: tabular-nums;
+}
+.season ul {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  max-width: 372px;
+  margin: 12px auto 0;
+}
+.season li {
+  flex: 0 1 62px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 1px;
+  border: 2px solid #f1c64a;
+  border-radius: 16px;
+  background: #fff8df;
+}
+:global(.dark) .season li { border-color: #a37a1d; background: #3a3118; }
+.panel[data-season] .perks {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-block: 16px 14px;
+  text-align: center;
+}
+.panel[data-season] .perks li {
+  flex-direction: column;
+  gap: 0;
+  font-size: 11.5px;
+}
+.panel[data-season] .perks strong { font-size: 18px; }
+.panel[data-season] .perks .art { width: 40px; height: 40px; scale: .82; }
+.error {
+  margin-bottom: 10px;
+  color: hsl(var(--destructive));
+  font-size: 13.5px;
+  font-weight: 700;
 }
 .trial {
   margin: 0 auto 14px;
@@ -196,10 +234,16 @@ p.remind { min-height: 30px; }
   .perks { gap: 8px 10px; margin-block: 8px 12px; }
   .art { width: 40px; height: 40px; }
   .perks strong { font-size: 22px; }
+  .season li { flex-basis: 54px; }
+  .panel[data-season] .perks { margin-block: 10px; }
   .trial { margin-bottom: 10px; }
   .later { margin-top: 3px; }
 }
 @media (max-height: 600px) {
+  .season li { flex-basis: 48px; border-radius: 13px; }
+  .season ul { margin-top: 8px; }
+  .panel[data-season] .perks { display: none; }
+  .panel[data-season] .season { margin-bottom: 12px; }
   .brand { display: none; }
   .pond { margin-block: 14px 16px; }
   .message h2 { font-size: 29px; }
