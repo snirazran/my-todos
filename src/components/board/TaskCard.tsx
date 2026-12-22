@@ -550,7 +550,7 @@ export default function TaskCard({
               onToggleComplete();
           }}
           aria-label={isDone ? 'Mark not done' : 'Mark done'}
-          className={`relative shrink-0 rounded-full ${
+          className={`relative shrink-0 rounded-[50%] ${
             selectionMode ? 'pointer-events-none' : 'cursor-pointer'
           }`}
         >

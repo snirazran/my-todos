@@ -7,8 +7,11 @@ import { cn } from '@/lib/utils';
 import styles from './FlyPad.module.css';
 
 const LEAF =
-  'M27.9 3.9C29 4.2 29.4 5.2 29 6.2L26.4 13.6C26 14.8 27.3 15.7 28.3 14.9L35.6 9C36.5 8.3 37.6 8.4 38.4 9.2A21 20.4 0 1 1 27.9 3.9Z';
-const CHECK = 'M14.6 26L20.8 32L32.2 20.4';
+  'M29.5 3.7C46 2.8 63.6 10 63.6 23.6C63.6 36 50 43.8 33 43.8C16 43.8 2.4 36 2.4 23.6C2.4 14.4 8.6 8.4 16.2 5.8C17.3 5.4 18.4 5.9 18.8 7L20.8 12.6C21.3 13.9 23.1 13.6 23.2 12.2L23.5 5.7C23.5 4.7 24.2 4 25.2 3.9C26.6 3.8 28 3.7 29.5 3.7Z';
+const CHECK = 'M9.8 26.4L15 31.4L24.4 21.4';
+const HEIGHT = 48;
+const WIDTH = 66;
+const FLY = { size: 44, left: 23.5, top: -3 };
 
 type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   done?: boolean;
@@ -22,7 +25,7 @@ type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
 
 export function FlyPad({
   done = false,
-  size = 48,
+  size = HEIGHT,
   value = 1,
   paused = false,
   alwaysPlay = false,
@@ -32,6 +35,8 @@ export function FlyPad({
   style,
   ...rest
 }: FlyPadProps) {
+  const scale = size / HEIGHT;
+  const hasFly = fly !== null;
   const [reopened, setReopened] = useState(done);
   if (done && !reopened) setReopened(true);
 
@@ -40,25 +45,34 @@ export function FlyPad({
       {...rest}
       data-fly-pad
       data-done={done || undefined}
+      data-solo={done || !hasFly || undefined}
       className={cn(styles.pad, className)}
-      style={{ ...style, width: size, height: size }}
+      style={{ ...style, width: WIDTH * scale, height: size }}
     >
       <span aria-hidden className={styles.ripple} />
-      <svg aria-hidden viewBox="0 0 48 48" fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
+      <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
         <path className={styles.lip} d={LEAF} />
         <g className={styles.top}>
           <path className={styles.leaf} d={LEAF} />
-          <path className={styles.groove} d={CHECK} />
+          <path className={cn(styles.mark, styles.groove)} d={CHECK} />
           <path className={styles.fill} d={LEAF} />
-          <path className={styles.check} d={CHECK} pathLength={1} />
+          <g className={styles.mark}>
+            <path className={styles.check} d={CHECK} pathLength={1} />
+          </g>
         </g>
       </svg>
-      {!done && fly !== null && (
-        <span ref={flyRef} data-fly-slot className={styles.fly}>
+      {!done && hasFly && (
+        <span
+          ref={flyRef}
+          data-fly-slot
+          className={styles.fly}
+          style={{ left: FLY.left * scale, top: FLY.top * scale }}
+        >
+          <span aria-hidden className={styles.shadow} />
           <span className={cn(styles.perch, reopened && styles.returning)}>
             {fly ?? (
               <Fly
-                size={Math.round(size * 0.7)}
+                size={Math.round(FLY.size * scale)}
                 paused={paused}
                 alwaysPlay={alwaysPlay}
                 interactive={false}

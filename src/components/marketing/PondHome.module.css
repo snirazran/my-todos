@@ -151,7 +151,7 @@
 .details strong { display: block; overflow-wrap: anywhere; font-weight: 600; letter-spacing: -.015em; }
 .details small { display: flex; align-items: center; gap: 5px; color: var(--muted-ink); font-weight: 500; margin-top: 2px; font-size: 12px; }
 .details small svg:nth-of-type(2) { margin-left: 4px; }
-.fly { width: 48px; height: 48px; flex: none; }
+.fly { flex: none; }
 .row[data-done=true] strong { color: var(--muted-ink); text-decoration: line-through; }
 .hint { position: absolute; top: 12%; left: 103%; width: 30%; text-align: center; color: var(--leaf); font: 550 22px var(--display); }
 .hint svg { width: 76%; margin-top: 2px; }
@@ -334,7 +334,7 @@
 @media (max-width: 360px) {
   .tabs button { font-size: 12px; }
 }
-.flyFallback { background: url(/fly.svg) center / 32px no-repeat; }
+.flyFallback { background: url(/fly.svg) center / 40px no-repeat; }
 .tabs button { min-height: 44px; border-radius: 13px; font-weight: 600; }
 .tabs [aria-pressed=true] { background: var(--tint); color: var(--leaf); padding-inline: 10px; }
 .timer {

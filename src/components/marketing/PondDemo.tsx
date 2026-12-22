@@ -28,7 +28,7 @@ function TaskFly() {
   const [loaded, setLoaded] = useState(false);
   return (
     <span className={loaded ? undefined : s.flyFallback}>
-      <Fly size={34} interactive={false} paused alwaysPlay onFirstFrame={() => setLoaded(true)} />
+      <Fly size={44} interactive={false} paused alwaysPlay onFirstFrame={() => setLoaded(true)} />
     </span>
   );
 }
