@@ -129,13 +129,13 @@ export function GiftExample({ choice, phase, complete, onLid }: {
   const pair = giftPairs[choice];
   return (
     <>
-      <span className={styles.gift} data-open={complete || undefined} aria-hidden>
+      {!(frozen && complete) && <span className={styles.gift} data-open={complete || undefined} aria-hidden>
         <LilyPadArt />
         <span className={styles.box}>
           <GiftRive key={choice} color={byId.gift_box_legendary.riveIndex} paused={frozen} className="size-full"
             onOpenStart={onLid} triggerOpen={phase !== 'idle'} />
         </span>
-      </span>
+      </span>}
       {(phase === 'hat' || phase === 'bonus') && (
         <span key={phase} aria-hidden className={styles.flyingPrize} data-prize={phase}
           data-art={phase === 'hat' ? pair.hat : pair.hand_item}

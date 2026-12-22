@@ -352,6 +352,7 @@
     margin: auto;
   }
   .planPond[data-membership] .actors { height: 100%; width: auto; }
+  .planPond { background: none; }
   .planPond::after { display: none; }
   .play:not(.planPond) {
     grid-area: 1 / 1 / -1 / -1;
