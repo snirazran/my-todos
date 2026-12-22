@@ -4,14 +4,19 @@ import { chatInput, chatRequest, readAnswer } from '../src/lib/chatInterpret';
 import { main } from './task-understanding/cases';
 import { combos } from './task-understanding/combos';
 import { fresh } from './task-understanding/fresh';
+import { human } from './task-understanding/human';
+import { rough, unseen } from './task-understanding/rough';
 import { problems, readLocally, readWithModel } from './task-understanding/score';
 import { friends, today, type Case } from './task-understanding/cases';
 import { adopt, respond, review, unsureTurn } from '../src/components/ui/quick-add/chat/conversation';
 import { needsModel } from '../src/components/ui/quick-add/chat/natural';
 
 const verbose = process.argv.includes('--verbose');
+const only = process.argv.find((arg) => arg.startsWith('--set='))?.slice(6);
+const sets = ([['main', main], ['fresh', fresh], ['human', human], ['rough', rough], ['unseen', unseen], ['combos', combos()]] as [string, Case[]][])
+  .filter(([name]) => !only || only.split(',').includes(name));
 let silent = 0;
-for (const [name, cases] of [['main', main], ['fresh', fresh], ['combos', combos()]] as const) {
+for (const [name, cases] of sets) {
   const rows = cases.map((item) => ({ item, ...readLocally(item) }));
   const count = (test: (row: (typeof rows)[number]) => boolean) => rows.filter(test).length;
   const missed = rows.filter((row) => row.wrong.length && !row.paid);
@@ -59,7 +64,7 @@ guards();
 
 async function live() {
   const everything = process.argv.includes('--all');
-  const cases: Case[] = [...main, ...fresh].filter((item) => everything || readLocally(item).paid);
+  const cases: Case[] = sets.filter(([name]) => name !== 'combos').flatMap(([, cases]) => cases).filter((item) => everything || readLocally(item).paid);
   const client = new Anthropic({ maxRetries: 2, timeout: 30_000 });
   let input = 0;
   let output = 0;

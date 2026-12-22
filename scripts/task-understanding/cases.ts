@@ -7,7 +7,13 @@ export type Want = {
   reminder?: string;
   invite?: string;
 };
-export type Case = { text: string; want: Want[] | 'ask'; group: string; voice?: boolean };
+export type Case = {
+  text: string;
+  want: Want[] | 'ask';
+  or?: (Want[] | 'ask')[];
+  group: string;
+  voice?: boolean;
+};
 
 export const today = new Date(2026, 11, 16, 10, 0);
 export const friends = [

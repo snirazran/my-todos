@@ -8,6 +8,11 @@ const fold = (text: string) =>
 const same = (a: number[] = [], b: number[] = []) => a.join() === b.join();
 
 export function problems(item: Case, turn: Turn): string[] {
+  const main = against(item, turn);
+  return main.length && (item.or ?? []).some((want) => !against({ ...item, want }, turn).length) ? [] : main;
+}
+
+function against(item: Case, turn: Turn): string[] {
   if (item.want === 'ask')
     return turn.goals.length && !turn.proposal ? ['saved instead of asking'] : [];
   if (turn.goals.length !== item.want.length)
@@ -15,8 +20,8 @@ export function problems(item: Case, turn: Turn): string[] {
   return item.want.flatMap((want, i) => {
     const goal = turn.goals[i];
     const out: string[] = [];
-    const titles = ([] as string[]).concat(want.title).map(fold);
-    if (titles.indexOf(fold(goal.title)) < 0) out.push('title "' + goal.title + '"');
+    const titles = ([] as string[]).concat(want.title).map((title) => title === '*' ? title : fold(title));
+    if (titles[0] !== '*' && titles.indexOf(fold(goal.title)) < 0) out.push('title "' + goal.title + '"');
     if (!want.days && !want.every && goal.date !== want.date) out.push('date ' + goal.date);
     if (goal.time !== (want.time ?? '')) out.push('time ' + (goal.time || 'missing'));
     if (!same(goal.days, want.days ?? []) && !(want.days?.length === 1 && goal.days.length === 1 && want.days[0] === 0))

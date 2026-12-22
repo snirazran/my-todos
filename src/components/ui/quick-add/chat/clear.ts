@@ -34,8 +34,11 @@ const doubtful = [
   /\b(?:next|this|last) (?:week|month|year|morning|afternoon|evening|night)\b/i,
   /\b(?:remind\w*|alert\w*|notify|notification|heads[- ]up|alarm|ping)\b/i,
   /\S\s+(?:and\s+)?invite\b/i,
+  /\b(?:sun|mon|tues?|weds?|thur?s?|fri|sat|eow|eod|ish|first thing)\b/i,
+  /\bmay (?:i|be|not|have|need|want)\b/i,
+  /\b(?:oh|ok|okay|omg|lol|btw|idk|dunno|what|how|why|when|where|who|which|said|says|asked|promised|still|sure|guess|think|hope|wake me|scratch|make that|forget|skip|out of (?!the\b)|ran out)\b/i,
   /\b(?:i|we|he|she|they|you|it|me|us|them|him|that|these|those|i['’](?:m|ve|ll|d))\b/i,
-  /\b(?:is|are|was|were|has|have|had|will|would|should|could|can|may|might|must|need|needs|want|wants|wanna|gonna|gotta|forgot|don['’]?t|not|no|but|because|if|or|maybe|actually|instead|wait|sorry|please|also|then|ugh|hmm|um|uh|like to|so)\b/i,
+  /\b(?:is|are|was|were|has|have|had|will|would|should|could|can|might|must|need|needs|want|wants|wanna|gonna|gotta|forgot|don['’]?t|not|no|but|because|if|or|maybe|actually|instead|wait|sorry|please|also|then|ugh|hmm|um|uh|like to|so)\b/i,
   he('[הל]?יום(?! (?:הולדת|עיון|כיף|הזיכרון|העצמאות|נישואין))|[הל]?מחר|[הל]?מחרתיים|להיום|אתמול|הערב|הלילה|הבוקר|השבוע|החודש|השנה|הבאה?|חודש|שבוע|סוף|כל|פעם|פעמיים|פעמים|בחצות'),
   he('ב?עוד|עד(?! ה?בית)|לפני|אחרי|אחר|כש[א-ת]+|מתי|כבר|עכשיו|אחרת|ואז|בערך|בסביבות|באזור|בשעה'),
   he('[בל]?(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)'),
@@ -46,7 +49,21 @@ const doubtful = [
   he('אני|אנחנו|אתה|את[םן]|הוא|היא|הם|לי|אותו|אותה|אותם|אותן|זה|זאת|אלה|יש|אין|היה|היתה|יהיה|תהיה'),
   he('צריך|צריכה|צריכים|חייב|חייבת|חייבים|רוצה|רוצים|אולי|כדאי|נראה|אפשר|בבקשה|תקשיבי?|היי|אהלן|אבל|כי|אם|או|גם|לא|אל|פשוט|ממש|אז|כאילו|אה+|אמ+|ש(?:הוא|היא|אני|זה|אין|יש)'),
   he('מה|למה|איך|איפה|מי|האם|כמה'),
+  he('עזוב|עזבי|תעזבי?|תשכחי?|סתם|סבבה|אוקיי?|יאללה|אוף|וואי+|נו|בודקת?|שכחתי|הבטחתי|חושבת?|יודעת?|מקווה|בטוחה?|עדיין|מתישהו|בקרוב|בהקדם|ב?חצי'),
+  he('ביקשה?|אמרה?|סיפרה?|אליו|אליה|אליהם|אליי|אלי|ממנו|ממנה|איתו|איתה|עליו|עליה'),
+  he('נגמר(?:ה|ו)?|חסר(?:ה|ים|ות)?|נשבר(?:ה|ו)?|התקלקל(?:ה|ו)?|דולפת?|מטפטפת?|תקועה?|הפסיקה?'),
+  he('תעירי?|תגידי?|תצעקי?|תשימי?|תקבעי?|תבדקי?|תבדוק|תמצאי?|תארגני?|תכיני?|תשאלי?|תבקשי?|תקנה|תקני|תתקשרי?'),
+  /(?:^|\s)(?:ובערב|ובבוקר|ובצהריים|ובלילה|ואחרי|ואחר|ומחר|והיום|קודם)(?=\s|$)/,
+  /(?:^|\s)(?:לסוף|בסוף|תחילת|בתחילת|אמצע|באמצע)(?=\s|$)/,
+  /\d{1,2}[./]\d{1,2}(?!\d)/,
+  /\b\d{1,2}(?:st|nd|rd|th)$|^(?:early|late)\s|(?:^|\s)(?:מוקדם|מאוחר)\s+ל/i,
 ];
+const harmless =
+  /[$€£₪]\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d+)?\s?(?:₪|%|ש["״]?ח|שקל(?:ים)?|ק["״]?מ|ק["״]?ג|קילו|ליטר|km|kg|usd)(?=$|[\s,])|(?:^|(?<=[\s-])|(?<=(?:^|\s)ל))(?:0\d{8,9}|0\d{1,2}-?\d{3}-?\d{4}|\d{3}-\d{4})(?=$|\s)|^remind (?!me\b|us\b|him\b|her\b|them\b)[a-z]+(?= (?:to|about)\s)|^להזכיר(?= ל(?!י\s)\S{2,}\s)/gi;
+const errands = 'לקנות|להתקשר|לשלוח|לשלם|להזמין|לתקן|להחזיר|לאסוף|לנקות|לכבס|להכין|לבשל|לשטוף|לסדר|לקבוע|להוציא|לזרוק|לבטל|להדפיס|לארוז';
+const opens = /^(?:ללכת|לנסוע|לצאת|לחזור|לבוא|לקפוץ|לעבור|לעזור|לבקש|להזכיר|להגיד|לשאול|להספיק|להתחיל|להמשיך|לנסות|לסיים|להפסיק|לזכור|לדאוג|להבטיח|לשכנע|ללמוד|להירשם|לתת)(?=\s)/;
+const runOn = new RegExp('^(?:' + errands + ')\\s.*\\s(?:' + errands + ')(?=\\s|$)');
+const dayName = /\b(?:the|a|an|my|our|his|her)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\s+[a-z]|\b(?:the|a|an)\s+\d{1,2}(?:(?::\d\d)?\s*[ap]m|:\d\d)\s+[a-z]|\sשל (?:ה?שעה )?\d{1,2}(?::\d\d)?(?=\s|$)/i;
 const pastFirst = /^[א-ת]{2,}תי(?=\s|$)/;
 export const wishful =
   /\b(?:more|less|better|regularly|often|healthier|healthy|earlier|consistently|habit|routine|in shape|fit)\b|יותר|פחות|באופן קבוע|בריא|בכושר/i;
@@ -56,8 +73,10 @@ const oneOff =
   /^(?:buy|call|send|email|pay|book|pick up|schedule|order|fix|return|cancel|renew|submit|text|visit|go to|meet|bring|clean|wash)\b|^ל(?:קנות|התקשר|שלוח|שלם|הזמין|תקן|החזיר|סיים|בקר|קבוע|אסוף|הביא|נקות|כבס|הכין|לכת)(?=\s|$)|^ללכת/i;
 
 export function cleanTitle(value: string) {
-  const title = value.replace(/^לא (?=ל[א-ת]{3,})/, '');
-  if (!/[a-z\u05d0-\u05ea]/i.test(title) || title.length > 80) return false;
+  const whole = value.replace(/^לא (?=ל[א-ת]{3,})/, '');
+  const title = whole.replace(harmless, 'x1');
+  if (!/[a-z\u05d0-\u05ea]/i.test(whole) || whole.length > 80) return false;
+  if (runOn.test(whole) && !opens.test(whole)) return false;
   if (doubtful.some((pattern) => pattern.test(title)) || pastFirst.test(title)) return false;
   if (/\s(?:and|&)\s+(\S+)/i.test(title)) {
     const joined = title.split(/\s+(?:and|&)\s+/i);
@@ -66,7 +85,7 @@ export function cleanTitle(value: string) {
   if (/\sול[א-ת]{3,}(?=\s|$)/.test(title) &&
       (title.match(/\sו(ל[א-ת]{3,})(?=\s|$)/g) ?? []).some((word) => verbLed(word.trim().slice(1)))) return false;
   if (/\s(?:at|on|in|by|for|to|with|and|the|a|of|עם|את|של|על|ב|ל)$/i.test(title)) return false;
-  return wordCount(title) <= (verbLed(title) ? 9 : 4);
+  return wordCount(whole) <= (verbLed(whole) || /^remind /i.test(whole) ? 9 : 4);
 }
 
 const reminderOnly =
@@ -79,6 +98,7 @@ const hosted =
 const recurring = /\b(?:every|each|weekly|daily)\b|days\b|(?:^|\s)(?:ב?כל|בימי|ימי)(?=\s)/i;
 
 const weekdayWord = /^(?:יום )?(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)$/;
+const dayList = /^(?:ב?כל (?:יום )?|ב?ימי )(?:(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:\s*,\s*)?)+$/;
 const dayPart = /^(בבוקר|בצהריים|בערב|בלילה|אחר הצהריים|in the (?:morning|afternoon|evening)|at night),?\s+(\S.*)$/i;
 
 const ahead =
@@ -108,8 +128,12 @@ export function clearTasks(input: string, options: Options): ClearTasks | null {
   const read = (text: string) =>
     parseWhen(text, { now: options.now, base: options.base, weekend: options.weekend });
   const source = normalizeReminderRequest(input.trim())
+    .replace(/([א-ת]{2})\.(?=[א-ת]{2})/g, '$1. ')
+    .replace(/(^|\s)(?:אה+|אמ+|um+|uh+|erm)[,.]*(?=\s)/gi, '$1')
+    .trim()
+    .replace(/^(?:(?:אוף|וואי+|יאללה|טוב|נו|אוקיי?|סבבה|תקשיבי?|תראי?|אז|ugh|omg|ok|okay|so|oh|well|hmm+)[,!.]*\s+)+(?=\S+\s+\S)/i, '')
     .replace(/^(?:היי|הי|שלום|אהלן|בוקר טוב|צהריים טובים|ערב טוב|hi|hey|hello|good (?:morning|evening))[,!.]\s*(?=\S+\s+\S)/i, '');
-  if (!source || source.length > 600 || /\?/.test(source)) return null;
+  if (!source || source.length > 600 || /\?/.test(source) || dayName.test(source)) return null;
   const lines = source.split(/[\n;]+/).map(cleanBulkTaskLine).filter(Boolean);
   let heading: string | undefined;
   const headed = /^([^:,]{2,24}):(?:\s+(.+))?$/.exec(lines[0] ?? '');
@@ -153,6 +177,10 @@ export function clearTasks(input: string, options: Options): ClearTasks | null {
           continue;
         }
         clauses.push({ text });
+        continue;
+      }
+      if (dayList.test(previous.text)) {
+        previous.text += part.sep + part.text;
         continue;
       }
       const joined = text.replace(/^ו(?=[א-ת])/, '');

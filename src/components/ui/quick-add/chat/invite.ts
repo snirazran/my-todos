@@ -126,7 +126,7 @@ const notNames =
 
 export function nameIn(title: string) {
   const match =
-    /(?:^|\s)(?:with|w\/|meet(?:ing)?|עם|לפגוש את)\s+([A-Za-z\u0590-\u05FF][A-Za-z\u0590-\u05FF'’-]{1,20})/i.exec(
+    /(?:^|\s)(?:with|w\/?|meet(?:ing)?|עם|לפגוש את)\s+([A-Za-z\u0590-\u05FF][A-Za-z\u0590-\u05FF'’-]{1,20})/i.exec(
       title,
     );
   return match && !notNames.test(match[1]) ? match[1] : '';

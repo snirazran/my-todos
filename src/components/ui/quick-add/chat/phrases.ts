@@ -57,7 +57,8 @@ export function unwrap(input: string): Wrapped {
   tails();
   strip(/^(?:היי|הי|שלום|אהלן|בוקר טוב|צהריים טובים|ערב טוב)[,!.\s]+(?=\S+\s+\S)/);
   for (let i = 0; i < 5; i += 1) {
-    if (strip(/^(?:תוסיפי?|תרשום|תרשמי|תכתוב|תכתבי|תכניסי?|להוסיף)(?: לי)?(?: (?:ש(?:אני )?(?:צריכה?|חייבת?)))?[:,]?\s+(?=\S+\s+\S|ל[א-ת]{3,})/)) continue;
+    if (strip(/^(?:תוסיפי?|תרשום|תרשמי|תכתוב|תכתבי|תכניסי?)(?: לי)? (?:לרשימה|למשימות|ליומן)(?: שלי)?(?: את)?[:,]?\s+(?=\S)/)) continue;
+    if (strip(/^(?:תוסיפי?|תרשום|תרשמי|תכתוב|תכתבי|תכניסי?|להוסיף)(?: לי)?(?: (?:ש(?:אני )?(?:צריך|צריכה|חייבת?)))?[:,]?\s+(?=\S+\s+\S|ל[א-ת]{3,})/)) continue;
     if (
       strip(
         /^(?:(?:hey |hi |ok |okay )?frog(?:gy)?[,:!]?\s+|please\s+|pls\s+|plz\s+|בבקשה\s+)/i,
@@ -106,7 +107,7 @@ export function unwrap(input: string): Wrapped {
     kind = 'must';
   } else if (
     strip(
-      /^(?:i (?:really |just |still |also )?(?:need|have|got|ought) to|i(?:['’]ve| have) got to|i gotta|i must|i(?:['’]ll| will)(?: have to| need to)?|need to|have to|gotta|gonna|got to|must|don['’]?t (?:let me )?forget(?: to)?|do not forget(?: to)?|remember to|make sure (?:to|i|that i)|let['’]?s|time to|i['’]?m supposed to|אני צריך|אני צריכה|צריך|צריכה|צריכים|אנחנו צריכים|אני חייב|אני חייבת|חייב|חייבת|חייבים|אנחנו חייבים|לא לשכוח|אל תשכח|אל תשכחי|לזכור)\s+/i,
+      /^(?:i (?:really |just |still |also )?(?:need|have|got|ought) to|i(?:['’]ve| have) got to|i gotta|i must|i(?:['’]ll| will)(?: have to| need to)?|need to|have to|gotta|gonna|got to|must|don['’]?t (?:let me )?forget(?: to)?|do not forget(?: to)?|remember to|make sure (?:to|i|that i)|let['’]?s|time to|i['’]?m supposed to|(?:i )?(?:(?:totally|completely|almost) )?forgot to|(?:(?:אני|אנחנו) )?(?:(?:ממש|כבר|גם) )?(?:צריך|צריכה|צריכים|חייב|חייבת|חייבים)(?: (?:כבר|ממש|גם|פשוט))?|שכחתי(?: (?:לגמרי|שוב))?(?= ל[א-ת]{3,})|לא לשכוח|אל תשכח|אל תשכחי|לזכור)\s+/i,
     )
   )
     kind = 'must';
