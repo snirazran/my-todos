@@ -29,7 +29,7 @@ export function PlusGoldButton({
       disabled={disabled}
       aria-busy={loading || undefined}
       className={cn(
-        'plus-upgrade-button relative isolate flex min-h-[54px] w-full touch-manipulation items-center justify-center overflow-hidden rounded-2xl bg-[var(--plus-cta)] px-4 py-3 text-[17px] font-black text-[var(--plus-cta-ink)] [--plus-button-base:var(--plus-cta-edge)] hover:bg-[var(--plus-cta-hover)] disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none',
+        'plus-upgrade-button plus-club relative isolate flex min-h-14 w-full touch-manipulation items-center justify-center overflow-hidden rounded-[18px] px-4 py-3 text-[17px] font-bold leading-tight tracking-[-0.01em] disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none',
         loading && 'disabled:opacity-100',
         className,
       )}

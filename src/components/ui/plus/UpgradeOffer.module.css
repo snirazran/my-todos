@@ -4,10 +4,8 @@
   --muted-foreground: 151 12% 37%;
   --foreground: 159 42% 17%;
   --background: 0 0% 100%;
-  --plus-cta: #ffda57;
-  --plus-cta-hover: #ffe47b;
-  --plus-cta-edge: #d08a16;
-  --plus-cta-ink: #402c11;
+  --plus-cta: #f5c84c;
+  --plus-cta-ink: #3a2700;
   --chosen: #f1fae8;
   --stroke: #dce5db;
   --gutter: clamp(16px, 5.2vw, 26px);
