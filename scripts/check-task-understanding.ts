@@ -67,6 +67,10 @@ function guards() {
   assert.ok(at('להתקשר לבנק לפני 5', {}).proposal, 'dropped number');
   assert.ok(at('יום ב טיפול בשש ולצאת בחמש', { date: '2026-12-21', time: '18:00' }).proposal, 'dropped spoken hour');
   assert.ok(!at('טכנאי מזגנים מגיע מחר בין 8 ל12', { time: '08:00' }).proposal);
+  assert.ok(at('כדורגל עם יוסי ועומר שבת', { title: 'לשחק כדורגל', date: '2026-12-19' }).proposal, 'dropped friend');
+  assert.ok(at('ספר ראשון ב4', { title: 'ספר ראשון', date: '2026-12-16', time: '16:00' }).proposal, 'day left in title');
+  assert.ok(at('tuesday: school play 5pm, wed: dentist 10am', { date: '2026-12-16', time: '10:00' }).proposal, 'named day read as today');
+  assert.ok(at('אנטיביוטיקה כל 8 שעות', { title: 'לקחת אנטיביוטיקה', date: '2026-12-16', notes: 'כל 8 שעות' }).proposal, 'dropped interval');
   for (const text of ['סתם בודק', 'ok cool', 'לא צריך כלום']) {
     const chat = respond([], text, undefined, facts);
     const turn = adopt(chat, { action: 'clarify', question: 'goal', reply: '', goals: [] } as never, undefined, facts).slice(-1)[0];

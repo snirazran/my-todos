@@ -813,8 +813,11 @@ export function adopt(
       ...goal, every: local.goals[i].every, notes: goal.notes || local.goals[i].notes,
     })) }];
   const said = [history[history.length - 1]?.pending, local.text].filter(Boolean).join('\n');
-  const doubts = answer.action === 'add' ? unsupportedBy(said, goals) : [];
-  if (!guessed && doubts.length) return review([...history, { ...turn, goals }]);
+  const doubts = answer.action === 'add' ? unsupportedBy(said, goals, today) : [];
+  const lostFriend = answer.action === 'add' && !!facts.friends?.length &&
+    mentioned(said, facts.friends).length > 0 && !answer.goals.some((goal) => goal.invite?.trim()) &&
+    !goals.some((goal) => mentioned(goal.title + ' ' + (goal.notes ?? ''), facts.friends!).length > 0);
+  if (!guessed && (doubts.length || lostFriend)) return review([...history, { ...turn, goals }]);
   if (guessed) {
     const many = goals.length > 1;
     return [
