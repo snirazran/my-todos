@@ -5,11 +5,11 @@ import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import {
-  playBoxShake, playFlyLand, playGulp, playMiss, playPop, playSlurp, playSuccess, playTaskAdd, playThwip, playTick,
+  playBoxShake, playComboChime, playFlyLand, playGulp, playMiss, playPop, playSlurp, playSuccess, playTaskAdd, playThwip, playTick,
 } from '@/lib/catchSounds';
 import { fieldSize, placeOf, rankText, type Target } from '@/lib/flyRace';
 import type { FlyRung } from '@/lib/flyChallenge';
-import { FLY_POINTS, HOP, TICK_MS, createHop, thornY, type HopEnd, type HopEvent, type HopStats } from '@/lib/thornHop';
+import { FLY_POINTS, HOP, TICK_MS, TREE_POINTS, createHop, thornY, type HopEnd, type HopEvent, type HopStats } from '@/lib/thornHop';
 import {
   drawFlag, drawFly, drawParticles, drawZone, flapPuff, loadFlyArt, looseLeaf,
   sparkle, splash, treeBurst, type FlyArt, type Particle,
@@ -36,15 +36,15 @@ type Layout = {
   scale: number; left: number; top: number; width: number; height: number; sceneTop: number; sceneHeight: number;
 };
 
-const FROG_WIDTH = 68;
+const FROG_WIDTH = 68 * HOP.hero;
 const FROG_HEIGHT = FROG_WIDTH * FROG_ARTBOARD.height / FROG_ARTBOARD.width;
-const RIM = -2.75;
+const RIM = -2.75 * HOP.hero;
 const FROG_TOP = RIM - FROG_HEIGHT * 106.5 / FROG_ARTBOARD.height;
 const MOUTH = { x: FROG_WIDTH * .5 / FROG_ARTBOARD.width, y: FROG_TOP + FROG_HEIGHT * 80 / FROG_ARTBOARD.height };
-const NOTICE = 44;
+const NOTICE = 36;
 const MOUTH_OPEN_MS = 90;
 const SLOW = { normal: { rate: .3, ms: 70 }, gold: { rate: .2, ms: 130 } };
-const LOBBY_ZOOM = 2.7;
+const LOBBY_ZOOM = 2.35;
 const LOBBY_Y = 318;
 const SHORE = .885;
 const FLAP_DOWN = 75;
@@ -69,7 +69,7 @@ function newScene(seed: number) {
   return {
     game, taps: [] as number[], mode: 'ready' as Mode, clock: 0, bank: 0, tapped: false, paused: false,
     from: { x: game.hop.x, y: game.hop.y, tilt: 0 }, body: { x: game.hop.x, y: game.hop.y, vx: 0, vy: 0, spin: 0, turn: 0 },
-    stretch: 0, stretchSpeed: 0, tilt: 0, particles: [] as Particle[], tongue: null as Tongue | null,
+    seen: { x: game.hop.x, y: game.hop.y }, stretch: 0, stretchSpeed: 0, tilt: 0, particles: [] as Particle[], tongue: null as Tongue | null,
     freeze: 0, cause: 'thorn' as HopEnd, ended: 0, flapped: -999, turn: 0,
     points: 0, slow: 0, slowRate: 1, lean: 0, leanSpeed: 0, puff: 0, puffSpeed: 0, gaping: false,
   };
@@ -108,6 +108,10 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
     setMode('ready');
     setPaused(false);
   }, [seed, round]);
+
+  useEffect(() => {
+    if (active) setThorns([[], scene.current!.game.hop.thorns]);
+  }, [active, seed, round]);
 
   useEffect(() => {
     const box = root.current!;
@@ -154,13 +158,17 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
     };
 
     function reward(s: Scene, tongue: Tongue) {
+      s.particles.push({
+        kind: 'text', x: s.body.x, y: s.body.y - 58, vx: 0, vy: -46, age: 0, life: 720,
+        size: tongue.gold ? 36 : 29, spin: 0, color: tongue.gold ? '#ffe066' : '#ffffff', label: '+' + tongue.points,
+      });
+      gain(s, tongue.points);
+    }
+
+    function gain(s: Scene, points: number) {
       const { sound: loud, targets: marks } = live.current;
       const before = s.points;
-      s.points += tongue.points;
-      s.particles.push({
-        kind: 'text', x: s.body.x, y: s.body.y - 52, vx: 0, vy: -46, age: 0, life: 720,
-        size: tongue.gold ? 34 : 27, spin: 0, color: tongue.gold ? '#ffe066' : '#ffffff', label: '+' + tongue.points,
-      });
+      s.points += points;
       setScore(s.points);
       live.current.onScore(s.points);
       const passed = marks.filter(mark => before <= mark.score && s.points > mark.score).at(-1);
@@ -203,7 +211,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         s.puffSpeed += tongue.gold ? 7.6 : 6;
         if (loud) {
           playGulp(tongue.gold);
-          playFlyLand((s.game.hop.flies - 1) % 8);
+          playComboChime(tongue.gold ? 5 : 1);
         }
         hapticTick();
         reward(s, tongue);
@@ -231,7 +239,11 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
           s.stretch = .18;
           s.stretchSpeed = 0;
           s.particles.push(...treeBurst(-hop.dir, hop.y));
-          if (loud) playBoxShake();
+          if (loud) {
+            playBoxShake();
+            playFlyLand((hop.trees - 1) % 8);
+          }
+          gain(s, TREE_POINTS);
           hapticTick();
           setThorns(sides => hop.dir > 0 ? [[], hop.thorns] : [hop.thorns, []]);
           if (event.close) {
@@ -285,7 +297,6 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         s.mode = 'play';
         s.bank = TICK_MS;
         setMode('play');
-        setThorns([[], hop.thorns]);
       }
       if (s.mode === 'play') {
         if (s.taps.length) s.bank += s.slow > 0 ? dt * s.slowRate : dt;
@@ -375,15 +386,14 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       ctx.translate(left, top);
       ctx.scale(scale, scale);
       const { fly } = hop;
-      const age = s.mode === 'ready' ? s.clock / TICK_MS - 20 : hop.tick - fly.from + (fly.id ? 0 : 60);
-      const hunting = live.current.active && (s.mode === 'ready' || s.mode === 'play');
-      if (hunting && age >= 0) {
+      const age = hop.tick - fly.from;
+      if (s.mode === 'play' && hop.trees >= fly.tree) {
         const far = Math.hypot(fly.x - x, fly.y - y);
         const near = Math.max(0, Math.min(1, 1 - (far - HOP.reach) / 90));
         const pop = Math.min(1, age / 10);
         const sway = swayOf(s, near);
         const leaving = fly.gold && age > HOP.goldTicks - 80 && age % 14 < 5;
-        if (s.mode === 'play' && !s.tongue && !s.gaping && far < HOP.reach + NOTICE) {
+        if (!s.tongue && !s.gaping && far < HOP.reach + NOTICE) {
           s.gaping = true;
           frog.current?.openMouth?.();
         } else if (s.gaping) {
@@ -399,7 +409,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         const worth = s.points + (s.tongue && s.tongue.stage < 3 ? s.tongue.points : 0);
         const prize = worth + (fly.gold ? FLY_POINTS.gold : FLY_POINTS.normal);
         const mark = live.current.targets.filter(item => worth <= item.score && prize > item.score).at(-1);
-        if (mark) drawFlag(ctx, fly.x, fly.y, mark.flag, font, pop);
+        if (mark) drawFlag(ctx, fly.x, fly.y, mark.flag, font, pop * Math.max(0, Math.min(1, 2.2 - near * 3)));
       }
 
       const room = flying ? Math.max(.2, Math.min(1, (wall - 44) / 50)) : 1;
@@ -407,6 +417,10 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       const wideFrog = 1 + puff, tallFrog = 1 - puff * .8;
       frogBox.current!.style.transform = 'rotate(' + lean.toFixed(4) + 'rad) scale(' + wideFrog.toFixed(4) + ',' + tallFrog.toFixed(4) + ')';
       if (s.tongue) {
+        if (s.tongue.stage > 0) {
+          s.tongue.x += x - s.seen.x;
+          s.tongue.y += y - s.seen.y;
+        }
         lick(s, s.tongue, dt);
         if (s.tongue) {
           const mx = MOUTH.x * wideFrog, my = (MOUTH.y - RIM) * tallFrog;
@@ -421,6 +435,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
           ctx.restore();
         }
       }
+      s.seen = { x, y };
       drawParticles(ctx, s.particles, dt, font);
     }
 
@@ -496,7 +511,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
 
   const unit = layout?.scale ?? 1;
   const vars = {
-    '--u': unit + 'px', '--gutter': (layout?.left ?? 0) + 'px', '--stage-top': (layout?.top ?? 0) + 'px',
+    '--u': unit + 'px', '--h': unit * HOP.hero + 'px', '--gutter': (layout?.left ?? 0) + 'px', '--stage-top': (layout?.top ?? 0) + 'px',
     '--scene-top': (layout?.sceneTop ?? 0) + 'px', '--scene-height': (layout?.sceneHeight ?? 0) + 'px',
   } as React.CSSProperties;
   const scenery = SKIES.map((item, index) => (
@@ -543,7 +558,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
       {active && !resting && (mode === 'ready' || paused) && (
         <p className={'font-display ' + styles.hint}>
           <svg viewBox="0 0 44 52" aria-hidden><path d="M15 25V9a5 5 0 0 1 10 0v13l10 3q5 1 4 7l-2 10q-1 7-8 7H21q-4 0-7-4L6 33q-2-4 1-6 4-2 8 4Z" fill="#fffbea" stroke="#16382a" strokeWidth="3.6" strokeLinejoin="round" /></svg>
-          {paused ? 'Tap to continue' : 'Tap to flap, eat the flies'}
+          {paused ? 'Tap to continue' : 'Tap to flap'}
         </p>
       )}
     </div>

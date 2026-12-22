@@ -12,7 +12,7 @@ registerHooks({
 const { flyDay, flyStreak } = await import('../src/lib/flyChallenge.ts');
 const { flyGameReward, sanitizeFlyGameName, seededFlyGameRandom } = await import('../src/lib/flyGame.ts');
 const { beatenShare, placeOf, raceCall, raceRows, raceTargets } = await import('../src/lib/flyRace.ts');
-const { HOP, createHop, hopSeed, replayHop, thornCount, wallFor } = await import('../src/lib/thornHop.ts');
+const { HOP, SLOT, createHop, gapSize, hopSeed, replayHop, thornCount, wallFor } = await import('../src/lib/thornHop.ts');
 
 const end = Date.parse('2026-12-31T23:59:59.999Z');
 assert.equal(flyDay(end).resetsAt, end + 1);
@@ -31,11 +31,15 @@ function crossing(game, random, taps) {
   const tree = hop.trees;
   const early = 90 + random() * 460, late = random() < .4 ? early : 90 + random() * 460;
   const turn = 60 + random() * 180, slack = 14 + random() * 26;
-  let last = -99;
+  const free = random() < .6;
+  let last = -99, next = hop.tick + Math.floor(random() * 30);
   while (!hop.over && hop.trees === tree) {
     const aim = (hop.x - 180) * hop.dir + 122 < turn ? early : late;
-    const tap = !hop.tick || (hop.y > aim + slack && hop.vy > -120 && hop.tick - last >= 7);
-    if (tap) taps.push(last = hop.tick);
+    const tap = !hop.tick || (free ? hop.tick >= next : hop.y > aim + slack && hop.vy > -120 && hop.tick - last >= 7);
+    if (tap) {
+      taps.push(last = hop.tick);
+      next = last + 8 + Math.floor(random() * 28);
+    }
     game.step(tap);
   }
   return !hop.over;
@@ -49,11 +53,12 @@ export function solve(seed, trees, options = 24) {
   while (game.hop.trees < trees) {
     assert(++work < 6000, 'No way through seed ' + seed + ' past tree ' + game.hop.trees);
     let best = null;
-    for (let i = 0; i < options; i++) {
+    for (let i = 0; i < options * (best ? 1 : 6); i++) {
       Object.assign(game.hop, state);
       const added = [];
       if (!crossing(game, random, added)) continue;
-      const worth = game.hop.score * 100 - Math.abs(game.hop.y - 320) / 4 - Math.abs(game.hop.vy) / 40;
+      const middle = HOP.top + (game.hop.gap + gapSize(game.hop.trees) / 2) * SLOT;
+      const worth = random() * 40 - Math.abs(game.hop.y - middle) - Math.abs(game.hop.vy) / 40;
       if (!best || worth > best.worth) best = { worth, state: { ...game.hop }, taps: added };
     }
     if (best) {
@@ -61,7 +66,7 @@ export function solve(seed, trees, options = 24) {
       state = best.state;
       taps.push(...best.taps);
     } else {
-      const back = trail.splice(-2)[0] ?? { state: { ...createHop(seed).hop }, count: 0 };
+      const back = trail.splice(-2 - Math.floor(random() * 5))[0] ?? { state: { ...createHop(seed).hop }, count: 0 };
       state = back.state;
       taps.length = back.count;
     }

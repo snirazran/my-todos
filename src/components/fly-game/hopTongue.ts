@@ -3,15 +3,15 @@ import { drawFly, type FlyArt } from './hopPainter';
 
 export type Tongue = { x: number; y: number; age: number; gold: boolean; points: number; stage: 0 | 1 | 2 | 3 };
 
-export const OUT = 85;
+export const OUT = 60;
 export const GRAB = 60;
-export const BACK = 165;
+export const BACK = 150;
 export const GULP = 120;
 export const HOME = OUT + GRAB + BACK;
 export const SHUT_AT = .7;
 
-const FINE = .72;
-const LIP = { half: 3.1, corner: -1.2, bottom: .9 };
+const FINE = .6;
+const LIP = { half: 3.6, corner: -1.4, bottom: 1 };
 const FLY = { normal: 33, gold: 38 };
 const GRIP = 6;
 
@@ -70,7 +70,7 @@ export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: T
   const fine = (point: Pt) => ({ x: point.x / FINE, y: point.y / FINE });
   const root = fine(mouth), end = fine(contact);
   const shape = tongueShape(root, fine(control), end, reach, {
-    width: 9, bulge, push, stretch, plump, arc: since > 0 ? 1 + impactBoing(since) * 2 : 1, side: lightSide(root, end),
+    width: 7.4, bulge, push, stretch, plump, arc: since > 0 ? 1 + impactBoing(since) * 2 : 1, side: lightSide(root, end),
   });
 
   if (since < 0) {
@@ -83,7 +83,7 @@ export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: T
     ctx.globalAlpha = clamp((SHUT_AT - gulp) / .15);
     ctx.scale(FINE, FINE);
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = 2.8;
     ctx.strokeStyle = '#7d1535';
     ctx.stroke(body);
     ctx.fillStyle = '#ff6683';

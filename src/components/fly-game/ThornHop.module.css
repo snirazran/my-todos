@@ -249,10 +249,10 @@
 .tree[data-side=right] .trunk { bottom: calc(var(--u) * -130) }
 .thorn {
   position: absolute;
-  left: calc(100% - var(--u) * 5.3);
-  width: calc(var(--u) * 35.3);
-  height: calc(var(--u) * 25);
-  margin-top: calc(var(--u) * -11.9);
+  left: calc(100% - var(--u) * 5.8);
+  width: calc(var(--u) * 38.8);
+  height: calc(var(--u) * 28.4);
+  margin-top: calc(var(--u) * -13.5);
   transform: scale(0);
   transform-origin: 12% 50%;
   transition: transform 90ms cubic-bezier(.5, 0, 1, 1);
@@ -265,29 +265,29 @@
   background: url(/thorn-hop/thorn.webp) center / 100% 100% no-repeat;
   transform: scaleX(-1);
 }
-.thorn[data-flip=true] { margin-top: calc(var(--u) * -13.1) }
+.thorn[data-flip=true] { margin-top: calc(var(--u) * -14.9) }
 .thorn[data-flip=true]::before { transform: scale(-1, -1) }
 
 .hero { position: absolute; top: 0; left: 0; width: 0; height: 0; will-change: transform }
 .wing {
   position: absolute;
-  left: calc(var(--u) * -36.5);
-  top: calc(var(--u) * -40.6);
-  width: calc(var(--u) * 38);
-  height: calc(var(--u) * 38);
+  left: calc(var(--h) * -36.5);
+  top: calc(var(--h) * -40.6);
+  width: calc(var(--h) * 38);
+  height: calc(var(--h) * 38);
   background: url(/thorn-hop/wing.webp) center / 100% 100% no-repeat;
   transform-origin: 96% 97%;
   will-change: transform;
 }
-.wing:first-child { translate: calc(var(--u) * -13) 0 }
-.wing:nth-child(2) { translate: calc(var(--u) * 13) 0 }
+.wing:first-child { translate: calc(var(--h) * -13) 0 }
+.wing:nth-child(2) { translate: calc(var(--h) * 13) 0 }
 .frog { position: absolute; left: 0 }
 .shellBoat {
   position: absolute;
-  left: calc(var(--u) * -26);
-  top: calc(var(--u) * -2.75);
-  width: calc(var(--u) * 52);
-  height: calc(var(--u) * 27.8);
+  left: calc(var(--h) * -26);
+  top: calc(var(--h) * -2.75);
+  width: calc(var(--h) * 52);
+  height: calc(var(--h) * 27.8);
   background: url(/thorn-hop/shell.webp) center / 100% 100% no-repeat;
 }
 
