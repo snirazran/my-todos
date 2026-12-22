@@ -32,6 +32,11 @@ export function FlyArt({ live = false, fill = 1.28 }: { live?: boolean; fill?: n
   );
 }
 
+export function BuddyIcon({ size }: { size: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/plus/golden-fly.webp" alt="" width={size} height={size} draggable={false} />;
+}
+
 export function PrizeArt({ prize, className, live }: { prize: Prize; className: string; live?: boolean }) {
   const { item, reward } = prize;
   return (

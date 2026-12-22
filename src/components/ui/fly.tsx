@@ -67,6 +67,7 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
     const onLoadRef = useRef(onLoad);
     const onFirstFrameRef = useRef(onFirstFrame);
     const [visible, setVisible] = useState(false);
+    const large = size > 56;
 
     useEffect(() => {
       onLoadRef.current = onLoad;
@@ -79,7 +80,7 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
       const handle = attachFlyCanvas(canvas, {
         ignoreInteractionPause: alwaysPlay,
         ignoreIdlePause,
-        variant: premium ? 'premium' : 'default',
+        variant: !premium ? 'default' : large ? 'premiumLarge' : 'premium',
         onFirstFrame: onFirstFrameRef.current ? () => onFirstFrameRef.current?.() : undefined,
       });
       handleRef.current = handle;
@@ -88,7 +89,7 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
         handle?.detach();
         handleRef.current = null;
       };
-    }, [alwaysPlay, ignoreIdlePause, premium]);
+    }, [alwaysPlay, ignoreIdlePause, premium, large]);
 
     useEffect(() => {
       const canvas = canvasRef.current;

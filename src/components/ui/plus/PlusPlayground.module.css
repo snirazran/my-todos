@@ -69,14 +69,6 @@
 .stage { position: relative; overflow-x: clip; flex: none; display: flex; flex-direction: column; }
 .bonusPreview { position: absolute; inset: 1% 30% 38%; display: grid; place-items: center; }
 .bonusPreview .prize { width: 100%; }
-.play[data-pass="true"] .scene { visibility: hidden; }
-/* Keep the frog ready for try-on so its Rive canvas doesn't remount on tap. */
-.play[data-pass="true"] .pet { visibility: hidden; }
-.play[data-pass="true"] .stage {
-  flex: 1 0 auto;
-  min-height: 288px;
-  justify-content: flex-end;
-}
 .story p {
   max-width: 21em;
   margin-top: 8px;
@@ -381,7 +373,6 @@
   .story { padding: 28px 30px 0; }
   .story p { max-width: 394px; font-size: 16px; }
   .controls { padding-bottom: 34px; }
-  .play[data-pass="true"] .stage { min-height: 370px; }
   .switcher, .switcher:has(button:nth-child(5)) {
     grid-area: 2 / 2;
     margin: 0;
@@ -502,7 +493,9 @@
 @container (max-height: 500px) {
   .play[data-moment="leap"] .scene { margin-top: 24px; margin-bottom: 8px; }
 }
-.play:not([data-pass="true"], [data-welcome]) .stage { flex: 0 1 auto; min-height: 0; }
-.play:not([data-pass="true"], [data-welcome]) .scene { flex: 0 1 auto; min-height: 92px; }
+.play:not([data-welcome]) .stage { flex: 0 1 auto; min-height: 0; }
+.play:not([data-welcome]) .scene { flex: 0 1 auto; min-height: 92px; }
 .story, .controls { flex: none; }
 .play[data-row] .scene { margin-bottom: 0; }
+.play[data-scene="companion"] { --trail-rest: 0; }
+.play:is([data-scene="season"], [data-scene="quests"]) .scene { z-index: 3; }

@@ -16,6 +16,7 @@ import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { byId } from '@/lib/skins/catalog';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
+import { itemFit } from './itemFit';
 import { LilyPadArt } from './PondArt';
 import { FlyArt, PrizeArt } from './PrizeArt';
 import styles from './PlusMoments.module.css';
@@ -43,26 +44,57 @@ export function useBeats(phase: Phase, times: number[], onBeat: (beat: number) =
   return phase === 'idle' ? 0 : phase === 'done' ? times.length : beat;
 }
 
-export function PrizeName({ lane, tag, children }: { lane: 'free' | 'plus'; tag?: boolean; children: ReactNode }) {
+export const wearTime = 1500;
+export const touchdown = .69;
+export type LaunchSpot = { x: number; y: number; hang: number; scale: number };
+
+export function FlyingItem({ item, from, landed, children }: {
+  item: { slot: string; riveIndex: number }; from: LaunchSpot; landed: boolean; children?: ReactNode;
+}) {
+  return (
+    <span className={styles.flying} data-slot={item.slot} data-landed={landed} aria-hidden style={{
+      ...itemFit(item), '--from-x': `${from.x}cqw`, '--from-y': `${from.y}cqw`, '--hang-y': `${from.hang}cqw`, '--from-scale': from.scale,
+      animationDuration: `${wearTime}ms`,
+    } as CSSProperties}>
+      {children ?? <ItemArt item={item} />}
+    </span>
+  );
+}
+
+export function SideGift({ from, children }: { from: LaunchSpot; children: ReactNode }) {
+  return (
+    <>
+      <LilyPadArt className={styles.sidePad} />
+      <span className={styles.flying} data-slot="gift" aria-hidden style={{
+        '--land-x': '84cqw', '--land-y': '40cqw', '--art-size': '25cqw', '--from-x': `${from.x}cqw`, '--from-y': `${from.y}cqw`,
+        '--hang-y': `${from.hang}cqw`, '--from-scale': from.scale, animationDuration: `${wearTime}ms`,
+      } as CSSProperties}>
+        {children}
+      </span>
+    </>
+  );
+}
+
+export function PrizeName({ lane, children }: { lane: 'free' | 'plus'; children: ReactNode }) {
   return (
     <b className={styles.name} data-lane={lane}>
-      {lane === 'plus' ? <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" /> : tag && <small>Free</small>}{children}
+      {lane === 'plus' && <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" />}{children}
     </b>
   );
 }
 
-export type PadPrize = { lane: 'free' | 'plus'; art: ReactNode; name: string; shown: boolean; pad?: boolean; tag?: boolean };
+type PadPrize = { art: ReactNode; name: string; shown: boolean };
 
-export function PadRow({ prizes, still }: { prizes: PadPrize[]; still?: boolean }) {
+function PadRow({ prizes, still }: { prizes: PadPrize[]; still?: boolean }) {
   return (
     <ul className={styles.padRow} data-still={still || undefined} aria-live="polite">
-      {prizes.map(({ lane, art, name, shown, pad = shown, tag }, i) => (
-        <li key={i} data-pad={pad} data-shown={shown} aria-hidden={!shown}>
+      {prizes.map(({ art, name, shown }, i) => (
+        <li key={i} data-shown={shown} aria-hidden={!shown}>
           <span className={styles.pad}>
             <LilyPadArt />
             <span className={styles.padArt}>{art}</span>
           </span>
-          <PrizeName lane={lane} tag={tag}>{name}</PrizeName>
+          <PrizeName lane="plus">{name}</PrizeName>
         </li>
       ))}
     </ul>
@@ -217,7 +249,7 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
   onBeat: (beat: number) => void;
   onDone: () => void;
 }) {
-  const beat = useBeats(phase, sale ? [180, 1000, 1900] : [90, 560, 1460], onBeat, onDone);
+  const beat = useBeats(phase, sale ? [180, 1000, 1000 + wearTime] : [90, 560, 560 + wearTime], onBeat, onDone);
   const { price, salePrice } = item;
   const [fresh] = useState(phase !== 'done');
   return (
@@ -240,7 +272,7 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
         )}
       </div>}
       {fresh && beat >= 2 && (
-        <span className={styles.toss} data-landed={phase === 'done'} data-slot={item.slot} aria-hidden><ItemArt item={item} /></span>
+        <FlyingItem item={item} from={{ x: 80.5, y: 1, hang: -6, scale: .86 }} landed={phase === 'done'} />
       )}
     </>
   );
@@ -265,7 +297,7 @@ export function LeapGifts({ prizes, phase, onBeat, onDone }: {
   const beat = useBeats(phase, [...shown.map((_, i) => 120 + i * 460), 700 + shown.length * 460], onBeat, onDone);
   return (
     <PadRow still={!fresh} prizes={shown.map((prize, i) => ({
-      lane: 'plus', name: prizeName(prize), shown: beat > i, art: prize.item?.slot === 'container' ? (
+      name: prizeName(prize), shown: beat > i, art: prize.item?.slot === 'container' ? (
         <span className={styles.padGift}><GiftRive color={prize.item.riveIndex} className="size-full" paused /></span>
       ) : <span className={styles.padPrize} data-flies={prize.reward.type === 'FLIES' || undefined}><PrizeArt live prize={prize} className="size-full" /></span>,
     }))} />

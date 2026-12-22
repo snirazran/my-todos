@@ -119,6 +119,8 @@ type EmoteMode = 'queue' | 'force' | 'ambient';
 
 /** Artboard pixel dimensions + anchor (artboard coords) */
 const { width: ARTBOARD_WIDTH, height: ARTBOARD_HEIGHT } = FROG_ARTBOARD;
+const LIVE_WIDTH = 175;
+const LIVE_HEIGHT = 121;
 const DEFAULT_FROG_WIDTH = 240;
 const DEFAULT_FROG_HEIGHT = Math.round(
   (DEFAULT_FROG_WIDTH * ARTBOARD_HEIGHT) / ARTBOARD_WIDTH,
@@ -281,7 +283,7 @@ const Frog = memo(
       onDressedRef.current?.();
     }, []);
 
-    const { RiveComponent, rive } = useRive(
+    const { RiveComponent, rive, canvas: liveCanvas } = useRive(
       {
         ...(frogFile ? { riveFile: frogFile } : { src: fallbackSrc || undefined }),
         artboard: ARTBOARD_NAME,
@@ -298,13 +300,12 @@ const Frog = memo(
       (typeof height === 'number' ? Math.round(height * 0.17) : 0);
 
     useEffect(() => {
-      if (!rive) return;
+      const canvas = liveCanvas;
+      if (!rive || !canvas) return;
       const el = wrapperRef.current;
       if (!el) return;
       let applied = '';
       const resize = () => {
-        const canvas = el.querySelector('canvas');
-        if (!(canvas instanceof HTMLCanvasElement)) return;
         const dpr = riveDevicePixelRatio() * Math.max(1, oversample);
         const width = Math.round(el.clientWidth * dpr);
         const height = Math.round(el.clientHeight * dpr);
@@ -325,7 +326,7 @@ const Frog = memo(
         cancelAnimationFrame(raf);
         observer.disconnect();
       };
-    }, [rive, oversample]);
+    }, [rive, liveCanvas, oversample]);
 
     const viewModel = useViewModel(rive, { useDefault: true });
     const viewModelInstance = useViewModelInstance(viewModel, {
@@ -1124,7 +1125,8 @@ const Frog = memo(
       ? `${Math.round((height - ARTBOARD_HEIGHT * boxScale) / 2 + FEET_Y * boxScale + resolvedVisualOffsetY)}px`
       : '86%';
 
-    const placeholderScale = placeholder === true ? boxScale : 0;
+    const placeholderScale = placeholder === true && numericBox
+      ? Math.min(width / LIVE_WIDTH, height / LIVE_HEIGHT) * LIVE_WIDTH / ARTBOARD_WIDTH : 0;
     const hasFrame = placeholderScale > 0 || React.isValidElement(placeholder);
     const arrivalReady = dressed || hasFrame;
 

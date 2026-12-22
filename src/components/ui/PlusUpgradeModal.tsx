@@ -35,6 +35,7 @@ import {
   type TrialPeriod,
 } from '@/lib/plusPaywall';
 import type { PlusFocus } from '@/lib/plus/rewards';
+import { BuddyIcon } from './plus/PrizeArt';
 import { EMPTY_DEMO, PlanPond, PlusPlayground, waters } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -610,7 +611,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const unavailable = pricingFailed && !pricingLoading;
   const benefits = !unavailable && (
     <ul className={styles.promise} aria-label="Included with either plan">
-      <li><Icon name="goldenFly" size={29} />Golden fly buddy</li>
+      <li><BuddyIcon size={29} />Golden fly buddy</li>
       <li><Icon name="seasonPass" size={29} />Season rewards</li>
       <li><Icon name="closetGifts" size={29} />2 prizes per gift</li>
       <li><Icon name="quests" size={29} />2× quest flies</li>
@@ -701,7 +702,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                       <ChevronLeft aria-hidden />
                     </button>
                   )}
-                  <PondWordmark plus outline="#fff" className={styles.brand} frogClassName={styles.brandFrog} />
+                  <PondWordmark plus className={styles.brand} />
                   <Dialog.Close asChild>
                     <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
                       aria-label="Close Plus" className={styles.close}>
