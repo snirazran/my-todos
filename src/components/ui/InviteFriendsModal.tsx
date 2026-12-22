@@ -1,16 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { Check, Gift, Loader2, Send, X } from 'lucide-react';
 import useSWR from 'swr';
 import { DragScrollRow } from '@/components/ui/DragScrollRow';
 import { FlyAmount } from '@/components/ui/FlyAmount';
-import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/quick-add/kit';
-import { ItemArt, TileArt } from '@/components/ui/skins/DressingRoom';
-import { BoxArt, Confetti, InviteScene, type InviteSceneHandle } from '@/components/ui/invite/InviteScene';
+import { ItemArt } from '@/components/ui/skins/DressingRoom';
+import { BoxArt, Confetti, InviteScene, SCENE_RATIO, type InviteSceneHandle } from '@/components/ui/invite/InviteScene';
+import { GiftTile } from '@/components/ui/invite/GiftTile';
+import { STAGE_PRIMARY, STAGE_SECONDARY, StageShell, useSize } from '@/components/ui/invite/StageShell';
 import styles from '@/components/ui/invite/Invite.module.css';
 import {
   giftName, isBox, rewardFlies, rewardName,
@@ -22,11 +22,9 @@ import { playBoxShake, playCelebrate, playEquip, playPop, playThwip } from '@/li
 import { rarityEmote } from '@/lib/frogEmotes';
 import { hapticImpact, hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { shareLink } from '@/lib/share';
-import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 
 const FRONT_PAD = 0.641;
-const SCENE_RATIO = 2089 / 1170;
 const BOX_FALLS_AT = 600;
 const BOX_LANDS_AT = 1010;
 const READY_AT = 1500;
@@ -38,73 +36,11 @@ const fetcher = async (url: string) => {
 };
 
 export function InviteFriendsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  useRegisterOpenSheet(open);
-  const [mounted, setMounted] = useState(false);
-  const reduceMotion = useReducedMotion();
-  useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, open]);
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            onClick={onClose}
-            className="fixed inset-0 z-[1400] bg-black/70"
-          />
-          <div className="pointer-events-none fixed inset-0 z-[1401] flex md:items-center md:justify-center md:p-4">
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Invite a friend"
-              variants={{
-                hidden: { y: reduceMotion ? 0 : '100%', opacity: reduceMotion ? 0 : 1 },
-                visible: { y: 0, opacity: 1 },
-                exit: { y: reduceMotion ? 0 : '100%', opacity: reduceMotion ? 0 : 1 },
-              }}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              transition={{ type: 'tween', duration: reduceMotion ? 0.1 : 0.36, ease: [0.32, 0.72, 0, 1] }}
-              className="pointer-events-auto relative h-full w-full overflow-hidden bg-[#2f7a6a] md:h-[min(54rem,calc(100dvh-2rem))] md:w-[29rem] md:rounded-[32px] md:shadow-2xl"
-            >
-              <InviteFlow onClose={onClose} />
-            </motion.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>,
-    document.body,
+  return (
+    <StageShell open={open} label="Invite a friend" onClose={onClose}>
+      <InviteFlow onClose={onClose} />
+    </StageShell>
   );
-}
-
-function useSize<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const measure = () => setSize({ width: node.clientWidth, height: node.offsetHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, size] as const;
 }
 
 function InviteFlow({ onClose }: { onClose: () => void }) {
@@ -359,11 +295,6 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
   );
 }
 
-const STAGE_PRIMARY =
-  'inline-flex h-14 w-full touch-manipulation items-center justify-center gap-2.5 rounded-2xl bg-[#a4dc5c] text-[17px] font-black text-[#1d3f18] shadow-[0_4px_0_#5f9a35] transition-transform active:translate-y-[3px] active:shadow-[0_1px_0_#5f9a35] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
-const STAGE_SECONDARY =
-  'inline-flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[15px] font-black text-[#1d3a17] shadow-[0_3px_0_0_rgba(10,40,24,.35)] transition-transform active:translate-y-0.5 active:shadow-none disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
-
 function PickPanel({ gifts, gift, rewards, reward, joined, error, onPick, onReward, onWrap }: {
   gifts: GiftOption[];
   gift: GiftOption | null;
@@ -414,26 +345,6 @@ function PickPanel({ gifts, gift, rewards, reward, joined, error, onPick, onRewa
         </button>
       </div>
     </div>
-  );
-}
-
-function GiftTile({ gift, index, chosen, onPick }: { gift: GiftOption; index: number; chosen: boolean; onPick: (tile: HTMLElement) => void }) {
-  const item = gift.item ?? null;
-  return (
-    <button type="button" aria-pressed={chosen} onClick={(event) => onPick(event.currentTarget)}
-      aria-label={`${giftName(gift)}${item ? `, ${RARITY_CONFIG[item.rarity].label}` : ''}`}
-      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-      className="shop-tile-rise group w-[86px] shrink-0 touch-manipulation rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 short:w-[72px]">
-      <TileArt rarity={item?.rarity ?? 'common'} tone="closet"
-        className={cn('transition-[transform,box-shadow] duration-150 group-active:scale-95', chosen && 'ring-[3px] ring-inset ring-primary')}>
-        {!item ? <Gift aria-hidden className="absolute inset-0 m-auto size-7 text-muted-foreground" /> : isBox(item) ? <BoxArt item={item} paused /> : <ItemArt item={item} />}
-        {chosen && (
-          <span className={cn(styles.pop, 'absolute right-1 top-1 grid size-[22px] place-items-center rounded-full bg-primary text-primary-foreground')}>
-            <Check size={14} strokeWidth={4} />
-          </span>
-        )}
-      </TileArt>
-    </button>
   );
 }
 

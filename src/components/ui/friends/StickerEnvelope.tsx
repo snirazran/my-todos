@@ -10,10 +10,10 @@ export type EnvelopeStage = 'sealed' | 'opening' | 'out';
 
 export const ENVELOPE_MS = { swoosh: 380, out: 880 };
 
-const FLAP = 'M9 13Q13 6 23 6H277Q287 6 291 13L166 112Q150 124 134 112Z';
-const PAPER = 'absolute inset-0 size-full overflow-visible';
+export const FLAP = 'M9 13Q13 6 23 6H277Q287 6 291 13L166 112Q150 124 134 112Z';
+export const PAPER = 'absolute inset-0 size-full overflow-visible';
 
-function Seal() {
+export function Seal() {
   return <>
     <circle cx="24" cy="24" r="20" fill="#f16988" stroke="#fff" strokeWidth="4" />
     <path d="M24 34C18 30 13 26 14 20Q17 13 24 19Q31 13 34 20C35 26 30 30 24 34Z" fill="#fff" />

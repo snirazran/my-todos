@@ -3,20 +3,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { Bell, Check, Loader2, LockKeyhole, Send, Share2 } from 'lucide-react';
-import { BuddySheet, GoalSummary } from './buddy/BuddySheet';
-import { Goals, GoalsLoading, Partners, WelcomeGift, type ExistingGoal, type ShareableResponse } from './buddy/BuddyChoices';
+import { GoalStage } from './buddy/GoalStage';
+import { Goals, GoalsLoading, Partners, WelcomeGifts, type ExistingGoal, type ShareableResponse } from './buddy/BuddyChoices';
 import { checkNotifGranted, requestNotif } from './BuddyUpFlow';
-import type { BuddyGiftOption } from './buddy/BuddyGoalSheet';
 import QuickAddSheet from './QuickAddSheet';
 import { PRIMARY_BUTTON } from './quick-add/kit';
+import { PLAIN_FROG, wear, type GiftOption } from './invite/inviteTypes';
+import { STAGE_PRIMARY, STAGE_SECONDARY, StageShell } from './invite/StageShell';
 import type { QuickAddSubmit } from './quick-add/types';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { buddyScheduleSummary, isOneTimeParams, isShareableParams } from '@/lib/buddy/bond';
 import type { BuddyCreateParams } from '@/lib/models/TaskBond';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
-import { hapticSelect, hapticSuccess } from '@/lib/haptics';
-import { playSuccess } from '@/lib/catchSounds';
+import { hapticSelect } from '@/lib/haptics';
 import type { FriendSummary, FrogIndices } from '@/lib/friends/indices';
 import { shareLink, type ShareResult } from '@/lib/share';
 
@@ -65,6 +65,7 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
   const [sent, setSent] = useState(false);
   const [link, setLink] = useState<{ url: string; result: ShareResult }>();
   const [askNotif, setAskNotif] = useState(false);
+  const [goalFrom, setGoalFrom] = useState<DOMRect>();
   const opened = useRef(false);
   const bonus = useBuddyBonusFlies(open);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -77,12 +78,13 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
   const friends = supplied ?? contacts.data?.friends;
   const target = presetFriend ?? (choice !== undefined ? choice : linkOnly || friends?.length === 0 ? null : undefined);
   const byLink = target === null;
-  const config = useSWR<{ giftOptions: BuddyGiftOption[] }>(
+  const config = useSWR<{ giftOptions: GiftOption[] }>(
     open && byLink ? '/api/invite/config' : null, fetcher, options,
   );
   const gifts = config.data?.giftOptions ?? [];
   const gift = gifts.find(g => g.id === giftId) ?? gifts[0];
-  const step = sent ? 'sent' : link ? 'link' : !goal ? 'goal' : target === undefined ? 'friend' : 'review';
+  const shared = link && (link.result === 'shared' || link.result === 'copied');
+  const step = sent || shared ? 'sent' : link ? 'link' : !goal ? 'goal' : target === undefined ? 'friend' : 'review';
 
   const onClose = () => {
     if (busy) return;
@@ -113,9 +115,10 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
     trackAnalyticsEvent('buddy_friend_picked', { source, method: friend ? 'existing_friend' : 'invite_link' });
   };
 
-  const chooseGoal = (next: Goal) => {
+  const chooseGoal = (next: Goal, from?: DOMRect) => {
     hapticSelect();
     setError('');
+    setGoalFrom(from);
     setGoal(next);
     trackAnalyticsEvent('buddy_goal_composed', { source, kind: next.kind });
   };
@@ -173,8 +176,6 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
         }
         if (target) {
           setSent(true);
-          hapticSuccess();
-          playSuccess();
           mutateFriendsCaches();
           void mutateGlobal(key => typeof key === 'string' && key.startsWith('/api/tasks'));
           void checkNotifGranted().then(granted => setAskNotif(!granted));
@@ -186,9 +187,8 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
         title: 'Join me on Frogress', text: 'Want to do “' + goal.text + '” together? We can check in with each other on Frogress.',
         url, dialogTitle: 'Invite a goal buddy',
       });
-      setLink({ url, result });
+      setLink(previous => previous && previous.result !== 'dismissed' && previous.result !== 'failed' ? previous : { url, result });
       if (result === 'shared' || result === 'copied') {
-        hapticSuccess();
         trackAnalyticsEvent('referral_invite_shared', { source, method: result === 'shared' ? 'native_share' : 'copy_link', share_surface: 'buddy_invite' });
       } else {
         trackAnalyticsEvent('buddy_share_interrupted', { source, status: result });
@@ -207,74 +207,81 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
     : sent ? 'Invite sent to ' + name + '!'
     : !goal ? presetFriend ? 'Team up with ' + name : 'Better together'
     : target === undefined ? 'Who’s joining you?'
-    : target ? 'Invite ' + name + '?' : 'Invite a goal buddy';
+    : target ? 'Invite ' + name + '?' : 'Invite someone new';
   const subtitle = link ? shareMessages[link.result][1]
     : sent ? 'You can keep going while you wait for ' + name + ' to join.'
-    : !goal ? 'Pick a habit to build with ' + (name || 'a friend') + '.'
+    : !goal ? (tasks.data && !tasks.data.habits.length ? 'Start' : 'Pick') + ' a habit to build with ' + (name || 'a friend') + '.'
     : target === undefined ? null
-    : 'You’ll each check in on your own and see when the other finishes.';
+    : 'Finish it together and you each get ' + bonus + (bonus === 1 ? ' fly.' : ' flies.');
   const retry = (message: string, reload: () => void) => (
     <div className="py-3 text-center text-sm" role="alert">
       {message} <button type="button" className="min-h-11 font-bold text-primary underline" onClick={reload}>Try again</button>
     </div>
   );
-  const spinner = <Loader2 className="mx-auto my-4 animate-spin text-primary" aria-label="Loading" />;
-  const review = step === 'review';
-  const shared = link && (link.result === 'shared' || link.result === 'copied');
-  const footer = (review || sent || link || error) && (
+  const spinner = <Loader2 className="mx-auto my-10 size-7 animate-spin text-muted-foreground" aria-label="Loading" />;
+  const privacy = (className: string) => (
+    <p className={className}>
+      <LockKeyhole size={13} aria-hidden className="mr-1 inline -translate-y-px" />
+      Notes, tags and reminders stay private.{target ? ' Your invite expires in 24 hours.' : ' Only share this link with your buddy.'}
+    </p>
+  );
+  const problem = error && <p role="alert" className="rounded-2xl bg-white px-3 py-2 text-center text-[14px] font-bold text-[#b3261e]">{error}</p>;
+  const sendLabel = (
     <>
-      {error && <p role="alert" className="mb-2 text-center text-sm font-semibold text-rose-700 dark:text-rose-300">{error}</p>}
-      {sent || shared ? (
-        <>
-          <button type="button" className={PRIMARY_BUTTON} disabled={busy} onClick={onClose}><Check size={19} /> Done</button>
-          {sent && askNotif && (
-            <button type="button" className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-primary"
-              onClick={async () => { await requestNotif(); onClose(); }}><Bell size={16} /> Tell me when they accept</button>
-          )}
-          {shared && <button type="button" disabled={busy} onClick={send} className="mt-3 min-h-11 w-full text-sm font-semibold text-primary">Share again</button>}
-        </>
-      ) : (review || link) && (
-        <button type="button" disabled={busy || (byLink && !gift && !link)} onClick={send} className={PRIMARY_BUTTON}>
-          {busy ? <Loader2 className="shrink-0 animate-spin" size={19} /> : target ? <Send size={18} className="shrink-0" /> : <Share2 size={19} />}
-          <span className="truncate">{target ? 'Invite ' + name : link ? 'Share again' : 'Share invite link'}</span>
+      {busy ? <Loader2 className="size-5 shrink-0 animate-spin" /> : target ? <Send className="size-5 shrink-0" strokeWidth={2.8} /> : <Share2 className="size-5 shrink-0" strokeWidth={2.8} />}
+      <span className="truncate">{target ? 'Invite ' + name : link ? 'Share again' : 'Share invite link'}</span>
+    </>
+  );
+
+  const panel = step === 'goal' ? (
+    <>
+      {error && <p role="alert" className="mb-3 text-center text-[14px] font-bold text-destructive">{error}</p>}
+      {tasks.data ? <Goals data={tasks.data} onSelect={chooseGoal} onNew={() => setCreating(true)} /> :
+        tasks.error ? retry('Couldn’t load your goals.', () => void tasks.mutate()) : <GoalsLoading />}
+    </>
+  ) : step === 'friend' ? (
+    friends ? <Partners friends={friends} onSelect={chooseFriend} /> :
+      contacts.error ? retry('Couldn’t load friends.', () => void contacts.mutate()) : spinner
+  ) : step === 'review' && byLink ? (
+    gift ? (
+      <div className="flex flex-col gap-3">
+        <WelcomeGifts gifts={gifts} selected={gift} onChange={id => { hapticSelect(); setGiftId(id); }} />
+        {error && <p role="alert" className="text-center text-[14px] font-bold text-destructive">{error}</p>}
+        <button type="button" disabled={busy} onClick={send} className={PRIMARY_BUTTON + ' h-14 text-[17px] short:h-12'}>{sendLabel}</button>
+        {privacy('text-balance text-center text-[12.5px] font-semibold leading-snug text-foreground/65')}
+      </div>
+    ) : config.data || config.error ? retry('Couldn’t load gifts.', () => void config.mutate()) : spinner
+  ) : null;
+
+  const actions = step === 'sent' ? (
+    <>
+      <button type="button" className={STAGE_PRIMARY} disabled={busy} onClick={onClose}><Check className="size-5" strokeWidth={3} /> Done</button>
+      {sent && askNotif && (
+        <button type="button" className={STAGE_SECONDARY + ' gap-2'} onClick={async () => { await requestNotif(); onClose(); }}>
+          <Bell size={17} strokeWidth={2.6} /> Tell me when they accept
         </button>
       )}
+      {shared && <button type="button" disabled={busy} onClick={send} className={STAGE_SECONDARY}>Share again</button>}
+    </>
+  ) : (
+    <>
+      {problem}
+      {link && <p className="select-all break-all rounded-2xl bg-white px-3 py-2 text-center text-[14px] font-semibold text-[#1d3a17]">{link.url}</p>}
+      {!link && privacy('text-balance pb-1 text-center text-[13px] font-bold leading-snug text-white/90 [text-shadow:0_1px_6px_rgba(3,28,26,.6)]')}
+      <button type="button" disabled={busy} onClick={send} className={STAGE_PRIMARY}>{sendLabel}</button>
     </>
   );
 
   return (
     <>
-      <BuddySheet
-        open={open} step={step} title={heading} subtitle={subtitle} onClose={onClose} busy={busy} covered={creating}
-        indices={indices} partner={target?.indices} onBack={canGoBack ? back : undefined}
-        zIndex={presetGoal ? 1500 : 1350} footer={footer}
-      >
-        {!goal ? (
-          tasks.data ? <Goals data={tasks.data} onSelect={chooseGoal} onNew={() => setCreating(true)} /> :
-            tasks.error ? retry('Couldn’t load your goals.', () => void tasks.mutate()) : <GoalsLoading />
-        ) : (
-          <>
-            <GoalSummary text={goal.text} schedule={goal.schedule} />
-            {step === 'friend' && (friends ? <Partners friends={friends} onSelect={chooseFriend} /> :
-              contacts.error ? retry('Couldn’t load friends.', () => void contacts.mutate()) : spinner)}
-            {review && byLink && (gift ?
-              <WelcomeGift gifts={gifts} selected={gift} onChange={setGiftId} /> :
-              config.data || config.error ? retry('Couldn’t load gifts.', () => void config.mutate()) : spinner)}
-            {review && (
-              <div className="mt-3 space-y-2 text-center">
-                <p className="text-[13px] font-semibold text-[#406836] dark:text-emerald-200">
-                  Finish together for +{bonus} bonus {bonus === 1 ? 'fly' : 'flies'} each.
-                </p>
-                <p className="mx-auto max-w-[20rem] text-balance text-[12px] font-medium leading-relaxed text-foreground/65">
-                  <LockKeyhole size={12} aria-hidden className="mr-1 inline -translate-y-px" />
-                  Notes, tags and reminders stay private.{target ? ' Your invite expires in 24 hours.' : ' Only share this link with your buddy.'}
-                </p>
-              </div>
-            )}
-            {link && !shared && <p className="mt-3 select-all break-all rounded-xl bg-muted px-3 py-2 text-center text-sm">{link.url}</p>}
-          </>
-        )}
-      </BuddySheet>
+      <StageShell open={open} label={heading} onClose={onClose} busy={busy} covered={creating} zIndex={presetGoal ? 1500 : 1350}>
+        <GoalStage
+          step={step} title={heading} subtitle={subtitle} goal={goal} goalFrom={goalFrom} indices={indices}
+          partner={target ? { key: target.userId, indices: target.indices } : byLink && goal ? { key: 'link', indices: wear(PLAIN_FROG, gift?.item) } : undefined}
+          mail={!!goal && target !== undefined} sent={step === 'sent'} panel={panel} actions={actions}
+          busy={busy} covered={creating} onBack={canGoBack ? back : undefined} onClose={onClose}
+        />
+      </StageShell>
       {open && !presetGoal && (
         <QuickAddSheet open={creating} onOpenChange={setCreating} defaultRepeat="weekly" defaultRepeatDaily submitLabel="Choose goal" deferredSubmit onSubmit={draft} />
       )}
