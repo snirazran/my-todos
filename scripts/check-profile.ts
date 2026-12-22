@@ -6,6 +6,7 @@ import {
   characterTitle,
   missingFromBook,
   readStickerBook,
+  stickerDaysLeft,
   type DayCount,
 } from '../src/lib/profile/profile';
 import { shiftYMD } from '../src/lib/weekStart';
@@ -48,6 +49,12 @@ assert.deepEqual(missingFromBook(live, book, lifetime), { wizard: { count: 1, fr
 assert.deepEqual(missingFromBook(live, undefined, lifetime).panda, { count: 1, from: 'Dana', at: 9 });
 assert.deepEqual(readStickerBook(book), [{ id: 'panda', count: 2, from: 'Omer', at: 3 }]);
 assert.deepEqual(readStickerBook(null), []);
+
+assert.equal(stickerDaysLeft(0, 0), 7);
+assert.equal(stickerDaysLeft(0, lifetime * 6 + 1), 1);
+assert.equal(stickerDaysLeft(0, lifetime * 7), 0);
+assert.equal(stickerDaysLeft(5, 0), 7);
+assert.equal(stickerDaysLeft(0, lifetime * 90), 0);
 
 assert.equal(characterTitle({}), null);
 assert.equal(characterTitle({ curiosity: 4 }), 'Curious');

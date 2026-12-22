@@ -150,6 +150,13 @@ export function buildPondStory(args: {
   };
 }
 
+export const ALBUM_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+export function stickerDaysLeft(at: number, now: number) {
+  return Math.min(ALBUM_DAYS, Math.max(0, Math.ceil((at + ALBUM_DAYS * DAY_MS - now) / DAY_MS)));
+}
+
 const STICKER_IDS = new Set<string>(STICKERS.map((sticker) => sticker.id));
 
 export function readStickerBook(book: unknown): CollectedSticker[] {

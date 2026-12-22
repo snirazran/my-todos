@@ -127,7 +127,18 @@
   border-radius: 50%;
 }
 .stickerCount { color: #fff; background: #386c34; box-shadow: 0 0 0 2px #fff; }
-.albumMore { border-top: 2px dashed var(--line); background: var(--page); }
+.stickerMark { opacity: .13; }
+.stickerMark svg { filter: brightness(0); }
+.stickerMark svg * { animation: none; }
+:global(.dark) .stickerMark svg { filter: brightness(0) invert(1); }
+.stickerLoose {
+  transform: rotate(13deg) translateY(3px);
+  transform-origin: 12% 10%;
+  filter: drop-shadow(3px 8px 4px rgb(70 45 10 / 30%));
+}
+.lastDay { color: #b0440c; }
+:global(.dark) .lastDay { color: #ffab70; }
+.albumFoot { border-top: 2px dashed var(--line); background: var(--page); }
 
 .petal { transform-box: view-box; transform-origin: 0 0; }
 
