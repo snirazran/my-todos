@@ -209,11 +209,11 @@
 .slotItem {
   position: absolute;
   left: 50%;
-  bottom: 26%;
+  bottom: calc(var(--slot-foot) - var(--slot-item) * var(--foot-gap));
   width: var(--slot-item);
   height: var(--slot-item);
   margin-left: calc(var(--slot-item) / -2);
-  transform-origin: 50% 86%;
+  transform-origin: 50% calc(100% - 100% * var(--foot-gap));
 }
 
 .flight {

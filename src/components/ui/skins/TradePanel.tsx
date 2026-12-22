@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import { ClosetEmptyPrompt, ClosetFlyIcon, TileArt } from './DressingRoom';
 import { mutateRoomState } from '@/hooks/useFurniture';
 import { isTradeableFurniture, type FurnitureItem } from '@/lib/room/furniture';
+import { footGap, learnFootGap, seated } from './trade/footGap';
 import { TradeFlight } from './trade/TradeFlight';
 import { PondBackdrop, PondDecor, SlotPad, TradeLotus } from './trade/TradePondArt';
 import { TradeReveal, type TradeSession } from './trade/TradeReveal';
@@ -170,6 +171,7 @@ export function TradePanel({
   const reduceMotion = useReducedMotion();
   const [slots, setSlots] = useState<(Slot | null)[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
+  const [, setMeasured] = useState(0);
   const [session, setSession] = useState<TradeSession | null>(null);
   const uidRef = useRef(0);
   const tileRefs = useRef(new Map<string, HTMLElement>());
@@ -457,8 +459,9 @@ export function TradePanel({
       next[index] = { key: entry.key, uid };
       const tile = tileRefs.current.get(entry.key);
       const spot = itemSpotRefs.current[index];
+      if (tile) learnFootGap(entry.key, tile);
       if (reduceMotion || !tile || !spot) return;
-      air.push({ uid, entry, from: boxOf(tile), to: boxOf(spot), delay: step * AUTOFILL_GAP_MS, step: index, back: false });
+      air.push({ uid, entry, from: boxOf(tile), to: seated(boxOf(spot), entry.key), delay: step * AUTOFILL_GAP_MS, step: index, back: false });
     });
     setError(null);
     setSlots(next);
@@ -484,7 +487,7 @@ export function TradePanel({
       const tile = tileRefs.current.get(slot.key);
       const spot = itemSpotRefs.current[index];
       if (!entry || reduceMotion || !tile || !spot || airborne.has(slot.uid)) return;
-      air.push({ uid: slot.uid, entry, from: boxOf(spot), to: boxOf(tile), delay: 0, step: index, back: true });
+      air.push({ uid: slot.uid, entry, from: seated(boxOf(spot), slot.key), to: boxOf(tile), delay: 0, step: index, back: true });
     });
     hapticTick();
     playTick();
@@ -559,7 +562,7 @@ export function TradePanel({
       slots: chosen.map((entry, index) => ({
         entry: entry as Entry,
         pad: boxOf(slotRefs.current[index] ?? stage),
-        item: boxOf(itemSpotRefs.current[index] ?? stage),
+        item: seated(boxOf(itemSpotRefs.current[index] ?? stage), (entry as Entry).key),
       })),
     });
     try {
@@ -832,7 +835,7 @@ export function TradePanel({
 
             <div
               className="relative z-10 flex justify-center gap-2 px-3"
-              style={{ '--slot-item': need > 3 ? '58px' : '66px' } as React.CSSProperties}
+              style={{ '--slot-item': need > 3 ? '58px' : '66px', '--slot-foot': need > 3 ? '14px' : '17px' } as React.CSSProperties}
             >
               {board.map((slot, index) => {
                 const entry = slot ? byKey.get(slot.key) : undefined;
@@ -869,10 +872,17 @@ export function TradePanel({
                       )}
                       <span
                         ref={(node) => { itemSpotRefs.current[index] = node; }}
-                        className="absolute bottom-[16px] left-1/2 -ml-[calc(var(--slot-item)/2)] block size-[var(--slot-item)]"
+                        className="absolute bottom-[var(--slot-foot)] left-1/2 -ml-[calc(var(--slot-item)/2)] block size-[var(--slot-item)]"
                       />
                       {here && (
-                        <span key={slot.uid} className={cn(pond.slotItem, 'block')} style={{ bottom: 16 }}>
+                        <span
+                          key={slot.uid}
+                          className={cn(pond.slotItem, 'block')}
+                          style={{ '--foot-gap': footGap(entry.key) } as React.CSSProperties}
+                          onLoadCapture={(event) => {
+                            if (learnFootGap(entry.key, event.currentTarget)) setMeasured((count) => count + 1);
+                          }}
+                        >
                           <EntryArt entry={entry} />
                         </span>
                       )}
