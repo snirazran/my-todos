@@ -7,6 +7,7 @@ import { Check } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/uiStore';
@@ -230,14 +231,11 @@ export function ShieldSheet({
                   </>
                 )}
                 {!purchased && !shields.isPremium && (shields.capPlus > shields.cap || shields.plusMonthlyGrant > 0) && (
-                  <button type="button" disabled={busy} onClick={() => setPlusOpen(true)}
-                    className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 text-left text-xs font-bold text-amber-800 dark:text-amber-300">
-                    <Icon name="frogPlus" className="size-8 shrink-0" />
-                    <span>Plus {[
-                      shields.capPlus > shields.cap && `holds ${shields.capPlus} pads`,
-                      shields.plusMonthlyGrant > 0 && `adds ${shields.plusMonthlyGrant} each month`,
-                    ].filter(Boolean).join(' and ')}</span>
-                  </button>
+                  <PlusButton disabled={busy} onClick={() => setPlusOpen(true)} className="mt-4" title="Get more with Plus"
+                    sub={[
+                      shields.capPlus > shields.cap && `Hold ${shields.capPlus} pads`,
+                      shields.plusMonthlyGrant > 0 && `${shields.plusMonthlyGrant} free each month`,
+                    ].filter(Boolean).join(' · ')} />
                 )}
                 {(purchased || full) && <button type="button" onClick={close} className={cn(primary, 'mt-5')}>Done</button>}
               </>

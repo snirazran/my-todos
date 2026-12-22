@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence } from 'framer-motion';
-import { Check, LockKeyhole, ZoomIn } from 'lucide-react';
+import { Check, ZoomIn } from 'lucide-react';
 import { RewardFly } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { SeasonPlusButton, SeasonRewardDialog } from '@/components/ui/QuestsPanel';
 import type { QuestReward, SeasonLane } from '@/lib/quests/types';
@@ -134,14 +135,7 @@ export default function SeasonTierPreview({ season, catalog, disabled, claim }: 
               {claimed && <span className="flex h-11 items-center justify-center gap-1 text-sm font-bold"><Check aria-hidden size={17} strokeWidth={3} />Claimed</span>}
               {claimLane === lane && claimButton}
               {plus && inlineUpgrade && (
-                <button
-                  type="button"
-                  onClick={upgrade}
-                  disabled={disabled}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-amber-300 text-[15px] font-extrabold text-amber-950 shadow-[0_4px_0_#ca881c] hover:bg-amber-200 active:translate-y-1 active:shadow-none disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-900 dark:focus-visible:outline-amber-200 narrow:gap-1 narrow:text-sm"
-                >
-                  <LockKeyhole aria-hidden size={16} strokeWidth={2.5} /> Unlock Plus
-                </button>
+                <PlusButton shape="small" title="Unlock" onClick={upgrade} disabled={disabled} className="w-full" />
               )}
             </div>
           );

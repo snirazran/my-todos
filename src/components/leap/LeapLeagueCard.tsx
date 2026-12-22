@@ -1,65 +1,29 @@
 'use client';
 
-import { leapFocus } from '@/lib/plus/rewards';
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { LeagueShowcase } from './LeagueShowcase';
 import { LeapLeaguesSheet } from './LeapLeaguesSheet';
-import { LeagueWeeks, LeapTaskTrail } from './LeapTaskTrail';
 import useSWR from 'swr';
 import {
-  Check,
   History,
-  Clock,
 } from 'lucide-react';
 import type { LeapBoardView } from '@/lib/leap/board';
 import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadGiftFile } from '@/lib/riveLoader';
-import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { LeapView } from '@/lib/leap/types';
 import { LeapWorld, leapMood, type LeapMood } from './world/LeapWorld';
-import { LeapChestLanes } from './LeapChestLanes';
-import { LeapSandboxContext, useLeapClaim } from './useLeapClaim';
+import { LeapWeekCard, MEDAL_TONE } from './LeapWeekCard';
+import { LeapSandboxContext } from './useLeapClaim';
 import {
   tasksWord,
   leagueName,
   leagueTitle,
-  leapChestState,
   leapTarget,
-  leapLeft,
-  weekdayOf,
 } from './leapCopy';
 import { useLeapView } from './useLeapView';
-
-function WeeklyGifts({ view }: { view: LeapView }) {
-  const setPremiumModalOpen = useUIStore((state) => state.setPremiumModalOpen);
-  const { claim, busy, error } = useLeapClaim();
-  const ref = useRef<HTMLDivElement>(null);
-  const state = leapChestState(view);
-  return (
-    <section aria-label="Weekly gifts" ref={ref} className="flex flex-col gap-2">
-      <LeapChestLanes
-        compactOffer
-        view={view}
-        onPlus={() => setPremiumModalOpen(true, 'leap_leagues', leapFocus(view))}
-        action={
-          <button type="button" disabled={busy} onClick={() => void claim({ source: ref.current })}
-            className="h-11 shrink-0 rounded-[14px] bg-amber-300 px-4 text-sm font-black text-amber-950 shadow-[0_3px_0_#cf8419] active:translate-y-0.5 active:shadow-none disabled:opacity-60 narrow:px-3">
-            {busy ? 'Opening…' : 'Open gift'}
-          </button>
-        }
-      />
-      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-      {state === 'opened' && (
-        <p className="text-center text-xs font-semibold text-muted-foreground">
-          Next gift on {weekdayOf(view.week.weekKey)}
-        </p>
-      )}
-    </section>
-  );
-}
 
 type LeapBoardResponse = { board: LeapBoardView | null };
 
@@ -71,7 +35,7 @@ const boardFetcher = (url: string) =>
 
 function useLeapBoard() {
   const sandbox = useContext(LeapSandboxContext);
-  return useSWR<LeapBoardResponse>('/api/leap/board', boardFetcher, {
+  return useSWR<LeapBoardResponse>('/api/leap/board?near=1', boardFetcher, {
     revalidateOnFocus: false,
     refreshInterval: sandbox ? 0 : 60_000,
   });
@@ -107,47 +71,41 @@ function crowdLine(board: LeapBoardView | null | undefined, league: string) {
 type BoardItem =
   | { kind: 'row'; key: string; rank: number; name: string; indices?: LeapBoardView['faces'][number]; hops: number; isMe: boolean }
   | { kind: 'gap'; key: string }
-  | { kind: 'ghost'; key: string; hops: number }
-  | { kind: 'line'; key: string; label: string };
+  | { kind: 'ghost'; key: string; hops: number };
+
+const PODIUM = 3;
+const WHOLE = 6;
+
+const placeOf = (board: LeapBoardView) => (board.myHops > 0 ? board.myRank : board.top.length + 1);
 
 function boardItems(
   board: LeapBoardView,
   myIndices: LeapBoardView['faces'][number] | undefined,
-  target: number,
+  all: boolean,
 ): BoardItem[] {
-  const items: BoardItem[] = board.top.map((entry) => ({
-    kind: 'row',
-    key: `r${entry.rank}`,
-    rank: entry.rank,
-    name: entry.frogName,
-    indices: entry.isMe ? myIndices : entry.indices,
-    hops: entry.hops,
-    isMe: entry.isMe,
-  }));
-  if (!board.top.some((entry) => entry.isMe)) {
-    const rank = board.myHops > 0 ? board.myRank : board.top.length + 1;
-    if (rank > board.top.length + 1) items.push({ kind: 'gap', key: 'gap' });
-    items.push({ kind: 'row', key: 'me', rank, name: 'You', indices: myIndices, hops: board.myHops, isMe: true });
-  }
-  if (board.lastWeekHops) {
+  const rank = placeOf(board);
+  const whole = all || rank <= WHOLE;
+  const others = board.top.filter((entry) => !entry.isMe && (whole || entry.rank <= PODIUM));
+  const seen = new Set(others.map((entry) => entry.rank));
+  const around = (board.myHops > 0 ? board.near ?? [] : []).filter((entry) =>
+    !seen.has(entry.rank) && (whole ? entry.rank > board.top.length : entry.rank <= rank + 2));
+  const me = { rank, frogName: 'You', indices: myIndices, hops: board.myHops, isMe: true };
+  const rows = [...others, ...around, me].sort((a, b) => a.rank - b.rank || Number(b.isMe) - Number(a.isMe));
+  const items: BoardItem[] = [];
+  rows.forEach((entry, i) => {
+    if (i && entry.rank > rows[i - 1].rank + 1) items.push({ kind: 'gap', key: `gap${entry.rank}` });
+    items.push({
+      kind: 'row', key: entry.isMe ? 'me' : `r${entry.rank}`, rank: entry.rank, name: entry.frogName,
+      indices: entry.indices, hops: entry.hops, isMe: entry.isMe,
+    });
+  });
+  if (board.lastWeekHops && whole) {
     const ghostHops = board.lastWeekHops;
     const at = items.findIndex((item) => item.kind === 'row' && item.hops < ghostHops);
     items.splice(at < 0 ? items.length : at, 0, { kind: 'ghost', key: 'ghost', hops: ghostHops });
   }
-  if (target > 0) {
-    let index = items.findIndex((item) => (item.kind === 'row' || item.kind === 'ghost') && item.hops < target);
-    if (index < 0) index = items.length;
-    else if (index > 0 && items[index - 1].kind === 'gap') index -= 1;
-    items.splice(index, 0, { kind: 'line', key: 'gift', label: `Weekly goal · ${tasksWord(target)}` });
-  }
   return items;
 }
-
-const MEDAL_TONE = [
-  'bg-[#ffc531] text-[#7a4b00] shadow-[inset_0_-2px_0_#e0a100]',
-  'bg-[#d5dde6] text-[#4a5868] shadow-[inset_0_-2px_0_#aab6c3]',
-  'bg-[#f2a66b] text-[#6e3611] shadow-[inset_0_-2px_0_#d07f40]',
-];
 
 function LeagueRow({
   rank,
@@ -167,7 +125,7 @@ function LeagueRow({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-4 py-2.5',
+        'flex items-center gap-3 px-4 py-1.5',
         isMe && 'bg-primary/[0.09] dark:bg-primary/[0.16]',
       )}
     >
@@ -210,7 +168,7 @@ function LeagueRow({
 
 function LastWeekRow({ indices, hops }: { indices?: LeapBoardView['faces'][number]; hops: number }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
+    <div className="flex items-center gap-3 px-4 py-1.5">
       <span aria-hidden className="grid w-7 shrink-0 place-items-center text-muted-foreground/60">
         <History className="h-4 w-4" strokeWidth={2.5} />
       </span>
@@ -227,28 +185,16 @@ function LastWeekRow({ indices, hops }: { indices?: LeapBoardView['faces'][numbe
   );
 }
 
-function GiftLine({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-2 px-4 py-3">
-      <span aria-hidden className="flex-1 border-t-2 border-dashed border-primary/35" />
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-primary">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/LilyPad.svg" alt="" className="size-8" />
-        {label}
-      </span>
-      <span aria-hidden className="flex-1 border-t-2 border-dashed border-primary/35" />
-    </div>
-  );
-}
-
 function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView | null | undefined }) {
   const wide = useLeapWide();
   const { indices } = useWardrobeIndices(true);
   const target = leapTarget(view);
+  const [all, setAll] = useState(false);
 
   if (board === undefined) return <StandingsSkeleton />;
 
-  const items = board ? boardItems(board, indices, target) : [];
+  const items = board ? boardItems(board, indices, all) : [];
+  const folded = !!board && !all && placeOf(board) > WHOLE;
   const alone = !!board && board.top.every((entry) => entry.isMe);
 
   return (
@@ -271,13 +217,14 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
               <li key={item.key}>
                 <LastWeekRow indices={indices} hops={item.hops} />
               </li>
-            ) : item.kind === 'gap' ? (
-              <li key={item.key} aria-hidden className="py-1 text-center text-[15px] font-black leading-none text-muted-foreground/50">
-                ···
-              </li>
             ) : (
-              <li key={item.key}>
-                <GiftLine label={item.label} />
+              <li key={item.key} className="flex justify-center">
+                {folded ? (
+                  <button type="button" onClick={() => setAll(true)}
+                    className="min-h-10 px-4 text-[13.5px] font-semibold text-muted-foreground">
+                    Show the top {board?.top.length}
+                  </button>
+                ) : <span aria-hidden className="py-1 text-[15px] font-bold leading-none text-muted-foreground/50">···</span>}
               </li>
             ),
           )}
@@ -293,37 +240,6 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
   );
 }
 
-function TaskTrail({ view }: { view: LeapView }) {
-  const { hops, daysLeft, leap } = view.week;
-  const target = leapTarget(view);
-  const goal = !target ? 'A new weekly goal is coming soon'
-    : leap.reached ? 'Weekly goal complete!'
-    : `${tasksWord(leapLeft(view))} to unlock your gift`;
-
-  return (
-    <div className="mx-auto mt-2 max-w-[23rem] text-white">
-      <h2 aria-live="polite" className="text-balance text-center text-xl font-bold leading-tight tracking-tight narrow:text-lg">
-        {goal}
-      </h2>
-      <div className="mt-4 flex items-center justify-between gap-2 text-sm font-bold tabular-nums">
-        <span>
-          {!target || leap.reached ? `${tasksWord(hops)} this week` : `${hops} of ${tasksWord(target)}`}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-[13px]">
-          <Clock className="size-4 text-[#ffda77]" strokeWidth={2.75} />
-          {daysLeft <= 1 ? 'Last day' : `${daysLeft} days left`}
-        </span>
-      </div>
-      {target > 0 && (
-        <>
-          <LeapTaskTrail score={hops} target={target} reached={leap.reached} />
-          <LeagueWeeks view={view} pond />
-        </>
-      )}
-    </div>
-  );
-}
-
 function useLeapWide() {
   return !useContext(LeapSandboxContext);
 }
@@ -333,7 +249,7 @@ function LeapLayout({ mood, header, children }: { mood: LeapMood; header: ReactN
   return (
     <div className={cn('leap-stage', wide && 'lg:mx-auto lg:grid lg:max-w-[68rem] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-16 lg:pt-24')}>
       <header className={cn('leap-pond', wide && 'lg:sticky lg:top-24 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_18px_40px_-20px_rgba(4,24,40,0.55)]')}>
-        <LeapWorld mood={mood} art="wide" style={{ '--line': 0.31 } as CSSProperties}>
+        <LeapWorld mood={mood} art="wide">
           <div className={cn('mx-auto w-full max-w-[36rem] pb-12 pt-[calc(1.25rem+env(safe-area-inset-top))]', wide && 'md:pb-14 md:pt-24 lg:pb-8 lg:pt-6')}>
             {header}
           </div>
@@ -353,7 +269,7 @@ function StandingsSkeleton() {
   return (
     <div aria-busy="true" className={cn('-mx-3 [&_.skeleton]:bg-foreground/[0.08] dark:[&_.skeleton]:bg-foreground/10', wide && 'md:-mx-6 lg:mx-0')}>
       {['w-24', 'w-32', 'w-20', 'w-28'].map((width) => (
-        <div key={width} className="flex items-center gap-3 px-4 py-2.5">
+        <div key={width} className="flex items-center gap-3 px-4 py-1.5">
           <Skeleton className="size-7 shrink-0 rounded-full" />
           <Skeleton className="size-11 shrink-0 rounded-full" />
           <Skeleton className={cn('h-3.5 rounded-full', width)} />
@@ -372,43 +288,29 @@ export function LeapPageSkeleton() {
       <LeapLayout
         mood="morning"
         header={
-          <div aria-hidden className="px-5 motion-safe:animate-pulse">
-            <div className="mx-auto h-[222px] w-[230px] bg-white/25 [clip-path:ellipse(44%_22%_at_50%_70%)]" />
-            <div className="mx-auto mt-2 h-11 w-48 rounded-full bg-white/20" />
-            <div className="mx-auto mt-3 max-w-[23rem]">
-              <div className="flex h-[25px] items-center justify-center narrow:h-7">
-                <div className="h-5 w-56 max-w-full rounded-full bg-white/25" />
-              </div>
-              <div className="mt-4 flex h-5 items-center justify-between">
-                <div className="h-3.5 w-20 rounded-full bg-white/20" />
-                <div className="h-3.5 w-24 rounded-full bg-white/20" />
-              </div>
-              <div className="mx-4 mt-4 h-3 rounded-full bg-white/20" />
-              <div className="mx-auto mt-5 flex h-5 w-3/4 items-center gap-2">
-                <div className="size-5 rounded-full bg-white/20" />
-                <div className="h-3 flex-1 rounded-full bg-white/20" />
-              </div>
-            </div>
+          <div aria-hidden className="motion-safe:animate-pulse">
+            <div className="mx-auto mt-2 h-7 w-44 rounded-full bg-white/20" />
+            <div className="mx-auto mt-2 h-4 w-52 rounded-full bg-white/15" />
+            <div className="mx-auto h-[196px] w-[240px] bg-white/15 [clip-path:ellipse(50%_18%_at_50%_70%)]" />
           </div>
         }
       >
-        <div className={cn('flex flex-col gap-2', wide && 'lg:px-4')}>
-          <div className="rounded-[18px] bg-primary/[0.065] px-4 py-3 narrow:px-3">
-            <Skeleton className="my-0.5 h-[15px] w-24 rounded-full" />
-            <div className="mt-1 flex h-11 items-center gap-2">
-              <Skeleton className="size-10 rounded-xl" />
-              <Skeleton className="h-3 w-1/4 rounded-full" />
-              <Skeleton className="ml-3 size-10 rounded-full" />
-              <Skeleton className="h-3 w-1/5 rounded-full" />
+        <div className={cn(wide && 'lg:px-4')}>
+          <div className="px-3 pb-1 pt-2">
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-14 rounded-[18px]" />
+              <div className="flex-1">
+                <Skeleton className="h-[18px] w-28 rounded-full" />
+                <Skeleton className="mt-2 h-3.5 w-40 rounded-full" />
+              </div>
             </div>
-            <Skeleton className="mt-1.5 h-3.5 w-3/5 rounded-full" />
+            <div className="mt-4 flex items-center gap-4">
+              <Skeleton className="h-3.5 flex-1 rounded-full" />
+              <Skeleton className="size-12 rounded-2xl" />
+            </div>
           </div>
-          <Skeleton className="h-[52px] w-full rounded-2xl" />
         </div>
-        <div className={cn('flex items-center justify-between border-t border-border/60 px-2 pt-4', wide && 'lg:mx-4')}>
-          <Skeleton className="my-1 h-[18px] w-36 rounded-full" />
-          <Skeleton className="h-3.5 w-16 rounded-full" />
-        </div>
+        <div className="mx-3 h-px bg-border/70" />
         <StandingsSkeleton />
       </LeapLayout>
     </div>
@@ -453,21 +355,14 @@ export function LeapLeaguePage() {
     <LeapLayout
       mood={leapMood(browsing ?? view.league)}
       header={
-        <>
-          <LeagueShowcase key={view.league} view={view} onOpen={setShowGoals} onBrowse={setBrowsing} expanded={showGoals !== null} />
-          <div className="px-5">
-            <TaskTrail view={view} />
-          </div>
-        </>
+        <LeagueShowcase key={view.league} view={view} onOpen={setShowGoals} onBrowse={setBrowsing} expanded={showGoals !== null} />
       }
     >
-      <div className={cn('flex flex-col gap-4 empty:hidden', wide && 'lg:px-4')}>
-        <WeeklyGifts view={view} />
+      <div className={cn(wide && 'lg:px-4')}>
+        <LeapWeekCard view={view} league={browsing ?? view.league} board={board}
+          onGifts={() => setShowGoals(browsing ?? view.league)} />
       </div>
-      <div className={cn('flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-4', wide && 'lg:mx-4')}>
-        <h2 className="text-[17px] font-black tracking-tight">League standings</h2>
-        {board && board.myHops > 0 && <span className="text-sm font-bold text-primary">Rank #{board.myRank}</span>}
-      </div>
+      <div aria-hidden className="mx-3 h-px bg-border/70" />
       <LeagueStandings view={view} board={board} />
       <LeapLeaguesSheet view={view} open={showGoals !== null} focus={showGoals ?? view.league} onClose={() => setShowGoals(null)} />
     </LeapLayout>

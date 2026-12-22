@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Check, X } from 'lucide-react';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { useLooks } from '@/hooks/useLooks';
 import { hapticTick } from '@/lib/haptics';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -418,18 +419,7 @@ export function SavedOutfitsGrid({
         );
       })}
       {isFull && !isPremium && (
-        <button
-          type="button"
-          onClick={onUpgrade}
-          className="plus-upgrade-button plus-club-soft flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center"
-        >
-          <Icon name="frogPlus" label="Plus" className="h-10 w-10" />
-          <span className="text-[10px] font-black leading-tight">
-            {SAVED_LOOKS_PLUS} outfits
-            <br />
-            with Plus
-          </span>
-        </button>
+        <PlusButton shape="tile" title={`${SAVED_LOOKS_PLUS} outfits with Plus`} onClick={onUpgrade} />
       )}
     </div>
   );
