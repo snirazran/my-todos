@@ -36,10 +36,10 @@ import { useIntros } from '@/hooks/useIntros';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { GiftOddsButton } from './ItemCard';
-import { PurchaseSheet, type PurchaseTarget } from './PurchaseSheet';
+import { PurchaseSheet, type LookOffer, type LookPiece, type PurchaseNeighbor, type PurchaseTarget } from './PurchaseSheet';
 import { ShopWindow, type SellerOffer } from '@/components/ui/shop/ShopWindow';
-import { fittingPicks, itemTileKey, type FittingPick } from '@/lib/skins/fittingRoom';
-import { useFittingMetrics } from './FittingRoom';
+import { browseShelf, itemTileKey, planLook, plusRack, type FittingPick } from '@/lib/skins/fittingRoom';
+import { useFittingMetrics } from '@/components/ui/shop/purchase/useFittingMetrics';
 import { SlideSwap } from './SlideSwap';
 import { FilterBar, FilterCategory } from './FilterBar';
 import { cn } from '@/lib/utils';
@@ -327,11 +327,7 @@ function WardrobeManagerContent({
   // Preview pieces never enter the equipped wardrobe or the inventory cache.
   const [lookIds, setLookIds] = useState<string[] | null>(null);
   const [purchaseCard, setPurchaseCard] = useState<WardrobeCard | null>(null);
-  const [fitting, setFitting] = useState<{ anchor: ItemDef; pairing: boolean } | null>(null);
-  const rack = useMemo(
-    () => fitting && data ? fittingPicks(data, fitting.anchor, fitting.pairing) : [],
-    [fitting, data],
-  );
+  const [fitting, setFitting] = useState<{ anchor: ItemDef; pairing: boolean; bought: ItemDef[] } | null>(null);
   const [purchaseDealPrice, setPurchaseDealPrice] = useState<number | null>(
     null,
   );
@@ -1000,7 +996,7 @@ function WardrobeManagerContent({
     }
   };
 
-  const buyLook = async (look: { itemId: string; price: number }[]) => {
+  const buyLook = async (look: { itemId: string; price: number }[], quiet = false) => {
     if (!user || !data?.wardrobe || buyingId) throw new Error('Please refresh the shop and try again.');
     setBuyingId(look[0].itemId);
     try {
@@ -1020,6 +1016,7 @@ function WardrobeManagerContent({
         for (const { itemId } of look) inventory[itemId] = 1;
         return { ...curr, wardrobe: { ...curr.wardrobe, inventory, flies: curr.wardrobe.flies - total } };
       }, { revalidate: false });
+      if (quiet) return;
       hapticSuccess();
       playPurchaseFanfare(look.length - 1);
       showNotification(look.length === 1 ? 'Added to your closet!' : `${look.length} pieces added to your closet!`);
@@ -1133,11 +1130,13 @@ function WardrobeManagerContent({
   }), [equippedIndices, previewItems]);
 
   const purchaseItem = purchaseCard?.kind === 'item' ? purchaseCard.item : null;
-  const fittingItem = isShop && purchaseItem && purchaseItem.slot !== 'container'
-    ? purchaseItem : null;
+  const fittingItem = purchaseItem && purchaseItem.slot !== 'container' ? purchaseItem : null;
   const countFittingPurchase = useFittingMetrics(isShop && open, fittingItem?.id);
   const today = data?.dailyDeals?.find((d) => d.itemId === purchaseItem?.id);
   const quotedSale = fittingItem ? (today?.onSale ? today.dealPrice : null) : purchaseDealPrice;
+  const isMissingToday = (item: ItemDef) =>
+    !isGuest && !!data?.everydayItemIds && item.slot !== 'container' &&
+    !buyableToday.has(item.id) && !data.dailyDeals?.some((deal) => deal.itemId === item.id);
   const purchaseBg = purchaseCard?.kind === 'bg' ? purchaseCard.bg : null;
   const purchaseTarget: PurchaseTarget | null = purchaseItem
     ? {
@@ -1149,6 +1148,9 @@ function WardrobeManagerContent({
         slotLabel: SLOT_LABEL[purchaseItem.slot],
         kind: 'item',
         inShopToday: buyableToday.has(purchaseItem.id),
+        notInShop: isMissingToday(purchaseItem),
+        plus: !!today?.plusOnly,
+        leavesAt: today?.endsAt,
         giftKind: buyableToday.has(purchaseItem.id) && purchaseItem.slot !== 'container' ? 'item' : undefined,
         plusLocked: !data?.isPremium && !!today?.plusOnly,
         plusSale: !data?.isPremium && today?.sale && today.dealPrice < today.priceFlies
@@ -1165,17 +1167,57 @@ function WardrobeManagerContent({
           kind: 'background',
         }
       : null;
+  const describeFitting = (item: ItemDef, target: PurchaseTarget): {
+    picks: FittingPick[];
+    look?: Omit<LookOffer, 'onOpen'>;
+    neighbors?: { prev?: PurchaseNeighbor; next?: PurchaseNeighbor };
+  } | null => {
+    if (!data?.wardrobe) return null;
+    const shop = { ...data, wardrobe: { ...data.wardrobe, flies: balance } };
+    const plan = planLook(shop, item);
+    const locked = !!target.plusLocked && !purchaseOwnedCount;
+    const browsing = locked || !plan.picks.length;
+    const picks = browsing ? plusRack(shop, item) : plan.picks;
+    const neighbor = (pick?: FittingPick): PurchaseNeighbor | undefined => pick && {
+      id: pick.item.id,
+      name: pick.item.name,
+      rarity: pick.item.rarity,
+      plus: pick.plus,
+      art: <ItemArt item={pick.item} />,
+      open: () => selectFittingPick(pick),
+    };
+    const shelf = isShop && fitting ? browseShelf(shop, fitting.anchor) : [];
+    const at = shelf.findIndex((pick) => itemTileKey(pick.item) === itemTileKey(item));
+    const around = (step: number) => shelf.length > 2 ? shelf[(at + step + shelf.length) % shelf.length] : undefined;
+    return {
+      picks,
+      look: picks.length ? {
+        title: browsing ? 'More with Plus' : plan.matches ? 'Complete the look' : 'Goes well with it',
+        mode: browsing ? 'browse' : 'add',
+        set: !locked && (plan.matches || plan.set?.owned === plan.set?.total) ? plan.set : null,
+        pieces: picks.map((pick) => ({
+          id: pick.item.id,
+          name: pick.item.name,
+          rarity: pick.item.rarity,
+          price: pick.price,
+          locked: pick.locked,
+          art: <ItemArt item={pick.item} />,
+          wear: { slot: pick.item.slot, riveIndex: pick.item.riveIndex },
+        })),
+      } : undefined,
+      neighbors: at < 0 ? undefined : { prev: neighbor(around(-1)), next: neighbor(around(1)) },
+    };
+  };
   const previewFrog = (indices: typeof equippedIndices) => (
     <Frog
-      className={fittingItem ? 'pointer-events-none shrink-0' : 'h-[118%] w-[118%] -translate-y-[14%] object-contain'}
+      className="h-[118%] w-[118%] -translate-y-[14%] object-contain"
       indices={indices}
-      width={fittingItem ? '140%' : 240}
-      height={fittingItem ? '140%' : 240}
-      visualOffsetY={fittingItem ? 0 : undefined}
+      width={240}
+      height={240}
       arrive="pop"
     />
   );
-  const purchasePreview = purchaseItem ? (
+  const purchasePreview = fittingItem ? null : purchaseItem ? (
     previewFrog({ ...previewIndices, [purchaseItem.slot]: purchaseItem.riveIndex })
   ) : purchaseBg ? (
     <div className="relative h-full w-full">
@@ -1185,7 +1227,7 @@ function WardrobeManagerContent({
         alt={purchaseBg.name}
         className="absolute inset-0 h-full w-full object-cover"
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[12%] flex justify-center">
         <Frog
           width={200}
           height={186}
@@ -1202,6 +1244,10 @@ function WardrobeManagerContent({
       ? (bg.inventory[purchaseBg.id] ?? 0)
       : 0;
 
+  const fittingLook = fittingItem && data?.wardrobe && purchaseTarget
+    ? describeFitting(fittingItem, purchaseTarget)
+    : null;
+
   const openItemPurchase = (
     item: ItemDef,
     dealPrice: number | null = null,
@@ -1211,25 +1257,9 @@ function WardrobeManagerContent({
     const ownedNow = (data?.wardrobe?.inventory?.[item.id] ?? 0) > 0;
     const locked = !data?.isPremium && !ownedNow &&
       data?.dailyDeals?.some((deal) => deal.itemId === item.id && deal.plusOnly);
-    if (
-      !isGuest &&
-      data?.everydayItemIds &&
-      !ownedNow &&
-      !locked &&
-      (!isTradeOnlyRarity(item.rarity) ||
-        !!data.dailyDeals?.some((deal) => deal.itemId === item.id)) &&
-      !buyableToday.has(item.id)
-    ) {
-      hapticTick();
-      setNotif({
-        msg: `${item.name} isn't in the shop today. It shows up in the Special collection now and then.`,
-        type: 'error',
-      });
-      return;
-    }
     hapticSelect();
-    if (isShop && !browsing && item.slot !== 'container') {
-      setFitting({ anchor: item, pairing: false });
+    if (!browsing && item.slot !== 'container') {
+      setFitting({ anchor: item, pairing: false, bought: [] });
     }
     setPurchaseVariants(!locked && variants && variants.length > 1 ? variants : null);
     showItemCard(item, locked ? null : dealPrice);
@@ -1254,6 +1284,13 @@ function WardrobeManagerContent({
 
   const selectFittingPick = (pick: FittingPick) => {
     openItemPurchase(pick.item, null, pick.variants.map((item) => ({ item, dealPrice: null })), true);
+  };
+
+  const openLookPiece = (piece: LookPiece) => {
+    const pick = fittingLook?.picks.find((entry) => entry.item.id === piece.id);
+    if (!pick) return;
+    setFitting((current) => current && { ...current, pairing: true });
+    selectFittingPick(pick);
   };
 
   const pickPurchaseVariant = (id: string) => {
@@ -1893,23 +1930,18 @@ function WardrobeManagerContent({
           setPurchaseVariants(null);
         }}
         target={purchaseTarget}
-        fitting={fittingItem && fitting && purchaseTarget ? {
-          item: fittingItem,
-          picks: rack.map((pick) => itemTileKey(pick.item) === itemTileKey(fittingItem)
-            ? {
-                ...pick,
-                item: fittingItem,
-                price: purchaseTarget.price,
-                owned: purchaseOwnedCount > 0,
-                locked: !!purchaseTarget.plusLocked && !purchaseOwnedCount,
-              }
-            : pick),
-          equipped: data?.wardrobe?.equipped?.[fittingItem.slot] === fittingItem.id,
-          before: previewFrog(equippedIndices),
-          pairsWith: fitting.pairing ? fitting.anchor.name : undefined,
-          onPick: selectFittingPick,
-          onBrowse: () => setFitting({ anchor: fittingItem, pairing: false }),
+        scene={fittingItem ? {
+          kind: 'wear',
+          before: equippedIndices,
+          indices: {
+            ...(isShop ? previewIndices : equippedIndices),
+            ...Object.fromEntries((fitting?.bought ?? []).map((item) => [item.slot, item.riveIndex])),
+            [fittingItem.slot]: fittingItem.riveIndex,
+          },
         } : undefined}
+        look={fittingLook?.look && { ...fittingLook.look, onOpen: openLookPiece }}
+        neighbors={fittingLook?.neighbors}
+        equipped={!!fittingItem && data?.wardrobe?.equipped?.[fittingItem.slot] === fittingItem.id}
         variants={purchaseVariants?.map(({ item }) => ({
           item,
           owned: (data?.wardrobe?.inventory?.[item.id] ?? 0) > 0,
@@ -1928,24 +1960,38 @@ function WardrobeManagerContent({
             price: purchaseTarget?.price, salePrice: purchaseTarget?.plusSale?.price,
           }) : undefined
         }
-        equipLabel={purchaseBg ? 'Use background' : 'Equip now'}
-        onBuy={async () => {
+        equipLabel={purchaseBg ? 'Use background' : 'Wear it now'}
+        onBuy={async (extras) => {
           if (purchaseItem) {
-            const ok = await performItemPurchase(purchaseItem, quotedSale ?? undefined);
-            if (ok && fittingItem) countFittingPurchase(!!fitting?.pairing);
+            const pieces = extras.flatMap(({ id }) => data?.catalog.find((item) => item.id === id) ?? []);
+            const ok = extras.length
+              ? await buyLook([
+                  ...(purchaseOwnedCount > 0 ? [] : [{ itemId: purchaseItem.id, price: purchaseTarget?.price ?? 0 }]),
+                  ...extras.map(({ id, price }) => ({ itemId: id, price })),
+                ], true).then(() => true, (error: unknown) => {
+                  setNotif({ msg: error instanceof Error ? error.message : 'Could not buy this look.', type: 'error' });
+                  return false;
+                })
+              : await performItemPurchase(purchaseItem, quotedSale ?? undefined);
+            if (ok && fittingItem) {
+              countFittingPurchase(!!fitting?.pairing || extras.length > 0);
+              setFitting((current) => current && { ...current, bought: [...current.bought, fittingItem, ...pieces] });
+            }
             return ok;
           }
           if (purchaseBg) return bg.buyNow(purchaseBg);
           return false;
         }}
-        onEquip={async () => {
+        onEquip={async (extras) => {
           clearTryOn();
           if (purchaseItem) await equipItemDirect(purchaseItem);
           else if (purchaseBg) await bg.handleEquip(purchaseBg);
+          for (const { id } of extras) {
+            const piece = data?.catalog.find((item) => item.id === id);
+            if (piece) await equipItemDirect(piece);
+          }
           announceEquip();
-          if (fittingItem) {
-            setFitting({ anchor: fittingItem, pairing: true });
-          } else {
+          if (!fittingItem) {
             if (!isShop) setActiveTab('inventory');
             scrollPageToTop();
           }

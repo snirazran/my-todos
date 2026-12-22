@@ -10,7 +10,7 @@ import type {
   LoginStreakView,
   StreakRescue,
 } from '@/lib/streak/types';
-import { CommitStep, RevealStep } from './StreakSheet';
+import { StreakFlow } from './StreakFlow';
 import { RescueStage, type RescueMode } from './StreakRescueSheet';
 
 const STATES = [
@@ -20,7 +20,9 @@ const STATES = [
   'covered',
   'kept',
   'promise',
-  'made',
+  'home',
+  'home-goal',
+  'repeat',
   'missed',
   'missed-multi',
   'confirm',
@@ -128,64 +130,72 @@ export function StreakDesignPreview() {
   const noop = () => {};
 
   let body: React.ReactNode;
-  if (state === 'day1' || state === 'reveal' || state === 'week' || state === 'covered' || state === 'kept') {
+  if (!['missed', 'missed-multi', 'confirm', 'later', 'saved', 'fresh'].includes(state)) {
     const today = localDayKey();
-    const view =
-      state === 'day1'
-        ? mockView({ count: 1, longestStreak: 1, shields: 0 })
-        : state === 'reveal'
-          ? mockView({ goal: mockGoal(7, 4, 12) })
-          : state === 'week'
-            ? mockView({ count: 3, longestStreak: 20 })
-            : state === 'covered'
-              ? mockView({
-                  goal: mockGoal(7, 4, 12),
-                  shieldedDayKeys: [addDaysToKey(today, -1)],
-                })
-              : mockView({ count: 12, shields: 1 });
-    const celebration = mockCelebration(view, {
-      shieldConsumedDays: state === 'covered' ? [addDaysToKey(today, -1)] : [],
-      goalEvent:
-        state === 'kept'
-          ? {
-              days: 7,
-              rewardSummary: {
-                fliesGranted: 12,
-                flyBalanceBefore: 0,
-                flyBalanceAfter: 12,
-                grantedItemIds: [],
-                grantedBackgroundIds: [],
-                shieldsGranted: 0,
-              },
-              payoutPercent: 100,
-              itemsWithheld: false,
-              nextTierDays: 14,
-            }
-          : null,
-    });
+    const views: Partial<Record<PreviewState, LoginStreakView>> = {
+      day1: mockView({ count: 1, longestStreak: 1, shields: 0 }),
+      reveal: mockView({ goal: mockGoal(7, 4, 12) }),
+      week: mockView({ count: 3, longestStreak: 20 }),
+      covered: mockView({
+        goal: mockGoal(7, 4, 12),
+        shieldedDayKeys: [addDaysToKey(today, -1)],
+      }),
+      kept: mockView({ count: 12, nextTierDays: 14 }),
+      promise: mockView({ count: 1, longestStreak: 1, shields: 0 }),
+      home: mockView({ count: 3, longestStreak: 20 }),
+      'home-goal': mockView({ goal: mockGoal(7, 4, 12) }),
+      repeat: mockView({
+        goalTiers: TIERS.map((tier) =>
+          tier.days === 7 ? { ...tier, repeatIndex: 1, payoutPercent: 85, itemsWithheld: true } : tier,
+        ),
+        nextTierDays: 7,
+      }),
+    };
+    const view = views[state] ?? mockView({});
+    const entry =
+      state === 'promise' || state === 'repeat'
+        ? 'commit'
+        : state.startsWith('home')
+          ? 'home'
+          : 'reveal';
+    const celebration =
+      entry === 'reveal'
+        ? mockCelebration(view, {
+            shieldConsumedDays: state === 'covered' ? [addDaysToKey(today, -1)] : [],
+            goalEvent:
+              state === 'kept'
+                ? {
+                    days: 7,
+                    rewardSummary: {
+                      fliesGranted: 12,
+                      flyBalanceBefore: 0,
+                      flyBalanceAfter: 12,
+                      grantedItemIds: ['gift_box_1'],
+                      grantedBackgroundIds: [],
+                      shieldsGranted: 1,
+                      doubleClaimId: 'preview',
+                    },
+                    payoutPercent: 100,
+                    itemsWithheld: false,
+                    nextTierDays: 14,
+                  }
+                : null,
+          })
+        : null;
     body = (
-      <RevealStep
+      <StreakFlow
         key={`${state}-${run}`}
+        entry={entry}
         celebration={celebration}
         view={view}
-        indices={{}}
-        split={split}
-        onContinue={replay}
-      />
-    );
-  } else if (state === 'promise' || state === 'made') {
-    body = (
-      <CommitStep
-        key={`${state}-${run}`}
-        view={mockView({ count: 1, longestStreak: 1, shields: 0 })}
         indices={{}}
         rewardCatalog={rewardCatalog}
         isPremium={false}
         split={split}
-        onPicked={replay}
-        onSkip={replay}
+        offerCommitment={!view.goal}
+        commitReturnsHome={state === 'home'}
+        onClose={replay}
         preview
-        previewMade={state === 'made'}
       />
     );
   } else {

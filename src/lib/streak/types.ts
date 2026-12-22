@@ -113,6 +113,8 @@ export type LoginStreakGoalTierView = {
   payoutPercent: number;
   /** Times this rung has been completed since the user last stepped up. */
   repeatIndex: number;
+  /** A repeat of this rung pays flies only. */
+  itemsWithheld?: boolean;
 };
 
 export type LoginStreakView = {

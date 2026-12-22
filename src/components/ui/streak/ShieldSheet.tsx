@@ -5,8 +5,10 @@ import { useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Check } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
-import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/uiStore';
@@ -194,7 +196,7 @@ export function ShieldSheet({
                     <Icon name="lilyPad" className="size-6" /> {shields.count}/{shields.cap} held
                   </span>
                   <span className="inline-flex items-center gap-1.5" aria-label={`${flyBalance} flies`}>
-                    <FlyAmount amount={flyBalance} alwaysPlay /> flies
+                    <FlyAmount amount={flyBalance} size={15} />
                   </span>
                 </div>
                 {!purchased && !full && (
@@ -204,13 +206,14 @@ export function ShieldSheet({
                         {([1, 2] as const).map((q) => (
                           <button key={q} type="button" aria-pressed={quote.quantity === q} disabled={busy}
                             onClick={() => { setSelected(q); setError(null); }}
-                            className={cn('relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-3 text-sm font-bold transition-colors',
+                            className={cn('relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 pb-4 pt-3 text-sm font-bold transition-colors',
                               quote.quantity === q ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted')}>
                             <span>{q === 1 ? '1 pad' : '2 pads'}</span>
-                            <span className="text-xs font-semibold">{q === 1 ? shields.priceFlies : shields.twoPackPriceFlies} flies</span>
+                            <FlyAmount amount={q === 1 ? shields.priceFlies : shields.twoPackPriceFlies} size={14} className="mt-0.5 font-black" />
+                            <span className="sr-only">flies</span>
                             {quote.quantity === q && <Check aria-hidden className="absolute right-2 top-2 size-4 text-primary" strokeWidth={3.5} />}
                             {q === 2 && quote.saving > 0 && (
-                              <span className="absolute -bottom-2.5 rounded-lg bg-[#ffda71] px-2 py-0.5 text-[11px] font-black text-[#59400d]">
+                              <span className="absolute -bottom-3.5 rounded-lg bg-[#ffda71] px-2 py-0.5 text-[11px] font-black text-[#59400d]">
                                 Save {quote.saving} flies
                               </span>
                             )}
@@ -222,22 +225,21 @@ export function ShieldSheet({
                       <p className="mt-3 text-sm font-bold">One Lily Pad costs {quote.price} flies.</p>
                     )}
                     {error && <p role="alert" className="mt-4 text-sm font-bold text-red-700 dark:text-red-300">{error}</p>}
-                    <button type="button" ref={buttonRef} disabled={busy || flyShopOpen} onClick={buy} className={cn(primary, 'mt-6')}>
-                      {busy ? 'Adding to your pond…' : quote.shortfall
-                        ? `Get ${quote.shortfall} more flies`
-                        : `Buy ${quote.quantity === 1 ? '1 pad' : '2 pads'} for ${quote.price} flies`}
-                    </button>
+                    {quote.shortfall && !busy ? (
+                      <TopUpButton className="mt-9" amount={quote.shortfall} price={quote.price} disabled={flyShopOpen} onClick={buy}
+                        reward={`to protect your streak${quote.quantity === 2 ? ' twice' : ''}`} />
+                    ) : <button type="button" ref={buttonRef} disabled={busy || flyShopOpen} onClick={buy} className={cn(primary, 'mt-6')}>
+                      {busy ? 'Adding to your pond…'
+                        : <>Buy {quote.quantity === 1 ? '1 pad' : '2 pads'} <FlyPriceChip inset amount={quote.price} /><span className="sr-only"> flies</span></>}
+                    </button>}
                   </>
                 )}
                 {!purchased && !shields.isPremium && (shields.capPlus > shields.cap || shields.plusMonthlyGrant > 0) && (
-                  <button type="button" disabled={busy} onClick={() => setPlusOpen(true)}
-                    className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 text-left text-xs font-bold text-amber-800 dark:text-amber-300">
-                    <Icon name="frogPlus" className="size-8 shrink-0" />
-                    <span>Plus {[
-                      shields.capPlus > shields.cap && `holds ${shields.capPlus} pads`,
-                      shields.plusMonthlyGrant > 0 && `adds ${shields.plusMonthlyGrant} each month`,
-                    ].filter(Boolean).join(' and ')}</span>
-                  </button>
+                  <PlusButton disabled={busy} onClick={() => setPlusOpen(true)} className="mt-4" title="Get more with Plus"
+                    sub={[
+                      shields.capPlus > shields.cap && `Hold ${shields.capPlus} pads`,
+                      shields.plusMonthlyGrant > 0 && `${shields.plusMonthlyGrant} free each month`,
+                    ].filter(Boolean).join(' · ')} />
                 )}
                 {(purchased || full) && <button type="button" onClick={close} className={cn(primary, 'mt-5')}>Done</button>}
               </>

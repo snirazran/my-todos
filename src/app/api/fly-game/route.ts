@@ -1,12 +1,13 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import connectMongo from '@/lib/mongoose';
 import { requireSessionAuth } from '@/lib/auth';
 import User from '@/lib/models/User';
 import FlyGameRun from '@/lib/models/FlyGameRun';
-import { FLY_GAME_DURATION_MS, flyGameReward, sanitizeFlyGameName } from '@/lib/flyGame';
-import { COUNTDOWN_MS, SAVE_WINDOW_MS, flyDay, replaySwarm } from '@/lib/flyChallenge';
-import { dailyRunId, dailySeed, flyBoard, storedStats } from '@/lib/flyChallengeServer';
+import { flyGameReward, sanitizeFlyGameName } from '@/lib/flyGame';
+import { DAY_MS, SAVE_WINDOW_MS, flyDay } from '@/lib/flyChallenge';
+import { dailyRunId, flyBoard, runFields, storedStats } from '@/lib/flyChallengeServer';
+import { hopSeed, replayHop } from '@/lib/thornHop';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 
 export const dynamic = 'force-dynamic';
@@ -62,71 +63,46 @@ export async function POST(req: NextRequest) {
     return json({ error: 'Invalid game token.' }, 400);
   }
   const hash = tokenHash(token);
-  if (action === 'start') {
-    if (body.mode !== 'daily' && body.mode !== 'practice') return json({ error: 'Choose a game mode.' }, 400);
-    const daily = body.mode === 'daily';
-    if (daily && !uid) return json({ error: 'Sign in to enter the daily challenge.' }, 401);
+  if (action === 'submit') {
     const clock = flyDay();
-    if (daily && body.day !== clock.day) return json({ error: 'A fresh swarm just arrived. Try again.' }, 409);
-    const id = daily ? dailyRunId(clock.day, uid!) : randomUUID();
-    const seed = daily ? dailySeed(clock.day) : randomBytes(4).readUInt32BE(0);
-    const createdAt = new Date(clock.serverNow);
-    try {
+    const late = body.day === clock.yesterday && clock.serverNow - (clock.resetsAt - DAY_MS) < SAVE_WINDOW_MS;
+    if (body.day !== clock.day && !late) return json({ error: 'A new course just grew. Try again.' }, 409);
+    const day: string = body.day;
+    const seed = hopSeed(day);
+    const stats = replayHop(seed, body.taps);
+    if (!stats) return json({ error: 'Could not verify that run.' }, 422);
+    const playerName = sanitizeFlyGameName(body.playerName);
+    const fields = { ...runFields(stats), playerName, tokenHash: hash, verified: true };
+
+    if (!uid) {
+      const _id = randomUUID();
       await FlyGameRun.create({
-        _id: id, mode: body.mode, tokenHash: hash, seed, createdAt,
-        ownerUserId: daily ? uid : undefined, day: daily ? clock.day : undefined,
-        playerName: sanitizeFlyGameName(body.playerName),
-        expiresAt: new Date((daily ? clock.resetsAt : clock.serverNow) + SAVE_WINDOW_MS),
+        _id, game: 'hop', mode: 'practice', seed, ...fields,
+        expiresAt: new Date(clock.serverNow + DAY_MS),
       });
-    } catch (error) {
-      if (!daily || (error as { code?: number }).code !== 11000) throw error;
-      const existing = await FlyGameRun.findOne({ _id: id, tokenHash: hash, verified: false }).select('+seed').lean();
-      if (!existing || Date.now() - existing.createdAt.getTime() > SAVE_WINDOW_MS) {
-        return json({ error: 'Today’s attempt was already used.' }, 409);
-      }
-      return json({ runId: id, seed: existing.seed, elapsed: Date.now() - existing.createdAt.getTime() });
+      return json({ runId: _id, result: stats, reward: flyGameReward(stats.score) });
     }
-    return json({ runId: id, seed, elapsed: Date.now() - clock.serverNow });
+
+    const _id = dailyRunId(day, uid);
+    try {
+      await FlyGameRun.create({ _id, game: 'hop', mode: 'daily', day, seed, ownerUserId: uid, ...fields });
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      await FlyGameRun.updateOne({ _id, score: { $lt: stats.score } }, { $set: fields });
+    }
+    const best = await FlyGameRun.findById(_id).lean();
+    if (!best) return json({ error: 'Couldn’t save that run. Try again.' }, 409);
+    return json({ runId: _id, result: storedStats(best), reward: flyGameReward(best.score ?? 0) });
   }
 
   if (typeof runId !== 'string') return json({ error: 'Invalid run.' }, 400);
-  if (action === 'submit') {
-    const run = await FlyGameRun.findById(runId).select('+tokenHash +seed').lean();
-    if (!run?.mode || !timingSafeEqual(Buffer.from(hash), Buffer.from(run.tokenHash)) ||
-        (run.mode === 'daily' && (!uid || uid !== run.ownerUserId))) {
-      return json({ error: 'This run is unavailable.' }, 403);
-    }
-    if (run.verified) return json({ result: storedStats(run), reward: flyGameReward(run.score ?? 0) });
-    const elapsed = Date.now() - run.createdAt.getTime();
-    if (elapsed < FLY_GAME_DURATION_MS + COUNTDOWN_MS - 500 || elapsed > SAVE_WINDOW_MS) {
-      return json({ error: 'This run is outside the score submission window.' }, 422);
-    }
-    const game = replaySwarm(run.seed, body.events);
-    if (!game) return json({ error: 'Could not verify those catches.' }, 422);
-    const { score, catches, misses, goldHits, trapHits, maxCombo, durationMs } = game.stats;
-    const saved = await FlyGameRun.findOneAndUpdate(
-      { _id: runId, verified: false },
-      {
-        $set: {
-          score, catches, misses, goldHits, trapHits, maxCombo, durationMs,
-          verified: true, submittedAt: new Date(),
-          ...(run.mode === 'practice' ? { expiresAt: new Date(Date.now() + 86_400_000) } : {}),
-        },
-        ...(run.mode === 'daily' ? { $unset: { expiresAt: 1 } } : {}),
-      }, { new: true },
-    ).lean();
-    const final = saved ?? await FlyGameRun.findById(runId).lean();
-    if (!final?.verified) return json({ error: 'Run expired.' }, 409);
-    return json({ result: storedStats(final), reward: flyGameReward(final.score ?? 0) });
-  }
-
   if (action === 'claim') {
     if (!uid) return json({ error: 'Sign in to bank your flies.' }, 401);
     const run = await FlyGameRun.findOneAndUpdate(
       {
-        _id: runId, verified: true, score: { $gt: 0 }, tokenHash: hash,
+        _id: runId, verified: true, score: { $gt: 0 },
         claimedBy: { $exists: false },
-        $or: [{ ownerUserId: uid }, { ownerUserId: null }],
+        $or: [{ ownerUserId: uid }, { ownerUserId: null, tokenHash: hash }],
       },
       { $set: { claimedBy: uid, claimedAt: new Date() } },
       { new: true },

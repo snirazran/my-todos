@@ -112,7 +112,7 @@
 .stage {
   position: relative;
   width: 340px;
-  height: 350px;
+  height: 374px;
 }
 .rays {
   position: absolute;
@@ -278,15 +278,6 @@
   transform-origin: 0 0;
 }
 
-.mouth {
-  position: absolute;
-  bottom: 182px;
-  left: 50%;
-  width: 40px;
-  height: 40px;
-  margin-left: -20px;
-  pointer-events: none;
-}
 .core {
   position: absolute;
   bottom: 122px;
@@ -342,14 +333,6 @@
   margin: -52px 0 0 -52px;
   place-items: center;
 }
-.flyGone {
-  transform: scale(0.55);
-  transition: transform 260ms ease-in;
-}
-.overlay[data-phase='leaving'] .flyX,
-.overlay[data-phase='leaving'] .flyY {
-  transition: transform 260ms cubic-bezier(0.5, 0, 0.7, 0.7);
-}
 .hover {
   display: grid;
   place-items: center;
@@ -388,15 +371,15 @@
   outline-offset: 3px;
 }
 
-@media (max-height: 640px) {
-  .content { zoom: 0.84; }
+@media (max-height: 660px) {
+  .content { transform: scale(0.84); }
 }
 @media (min-width: 768px) and (min-height: 820px) {
-  .content { zoom: 1.12; }
+  .content { transform: scale(1.12); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .petal, .heart, .disc, .rays, .flower, .flyX, .flyY, .flyGone { transition: none !important; }
+  .petal, .heart, .disc, .rays, .flower, .flyX, .flyY { transition: none !important; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -517,11 +500,11 @@
   0% { opacity: 0; transform: translateY(14px) scale(0.7); }
   30% { opacity: 1; }
   70% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-4px) scale(1.35); }
+  100% { opacity: 0; transform: translateY(0) scale(1.2); }
 }
 @keyframes pops-more {
   0% { opacity: 0; transform: translateY(14px) scale(0.7); }
   30% { opacity: 1; }
   70% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-4px) scale(1.6); }
+  100% { opacity: 0; transform: translateY(0) scale(1.35); }
 }

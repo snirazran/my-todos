@@ -3,17 +3,8 @@ import useSWR, { mutate } from 'swr';
 import { auth } from '@/lib/firebase';
 import { establishSessionCookie } from '@/lib/authCookie';
 import type { FlyBoard, FlyStatus } from '@/lib/flyChallenge';
-import { FLY_GAME_STORAGE_KEY, type FlyGameEvent, type FlyGameStats } from '@/lib/flyGame';
-
-export type Run = {
-  mode: 'practice' | 'daily';
-  day: string;
-  runId: string;
-  seed: number;
-  token: string;
-  startsAt: number;
-  events: FlyGameEvent[];
-};
+import { FLY_GAME_STORAGE_KEY } from '@/lib/flyGame';
+import type { HopStats } from '@/lib/thornHop';
 
 export class GameError extends Error {
   status: number;
@@ -46,14 +37,14 @@ async function request<T>(url: string, body?: object, uid = auth?.currentUser?.u
 }
 
 export const postGame = <T,>(body: object) => request<T>('/api/fly-game', body);
-export const submitRun = (run: Run) => postGame<{ result: FlyGameStats; reward: number }>({
-  action: 'submit', token: run.token, runId: run.runId, events: run.events,
-});
+export type SavedRun = { runId: string; result: HopStats; reward: number };
+export const submitHop = (run: { day: string; taps: number[]; token: string; playerName: string }) =>
+  postGame<SavedRun>({ action: 'submit', ...run });
 
-export function useFlyData<T extends FlyBoard | FlyStatus>(view: 'today' | 'yesterday' | 'status', uid?: string, active = true) {
+export function useFlyData<T extends FlyBoard | FlyStatus>(view: 'today' | 'yesterday' | 'status', uid?: string, active = true, poll = view !== 'status') {
   const data = useSWR<T>(active ? ['/api/fly-game', view, uid] : null,
     () => request<T>('/api/fly-game?' + (view === 'status' ? 'view=status' : 'day=' + view), undefined, uid),
-    { refreshInterval: view === 'status' ? 0 : 60_000, dedupingInterval: 3000, errorRetryCount: 2 },
+    { refreshInterval: poll ? 60_000 : 0, dedupingInterval: 3000, errorRetryCount: 2 },
   );
   const { data: board, mutate: refresh } = data;
   useEffect(() => {
@@ -83,8 +74,7 @@ export function saveLocal(key: string, value: unknown) {
   } catch {}
 }
 
-export function saveReward(run: Run, score: number) {
-  const { runId, token } = run;
+export function saveReward(runId: string, token: string, score: number) {
   saveLocal(FLY_GAME_STORAGE_KEY, {
     ...readLocal<object>(FLY_GAME_STORAGE_KEY),
     pending: { runId, token, score },

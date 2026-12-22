@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
-import { playSuccess } from '@/lib/catchSounds';
+import { playObjectiveDone } from '@/lib/catchSounds';
 import { hasRewardQuantityBadge } from '@/lib/quests/rewardQuantity';
 import dynamic from 'next/dynamic';
 import { mutate } from 'swr';
@@ -445,7 +445,7 @@ export function useCompletionReveal(id: string, complete: boolean): boolean {
     if (!revealCompletedAt.has(id) || revealHapticFired.has(id)) return;
     revealHapticFired.add(id);
     hapticSuccess();
-    playSuccess();
+    playObjectiveDone();
   }, [id, revealed]);
 
   return revealed;

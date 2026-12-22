@@ -4,6 +4,8 @@ import { useRef, useState } from 'react';
 import useSWR from 'swr';
 import { ArrowRight, ChevronRight, Plus, Search, X } from 'lucide-react';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { useUIStore } from '@/lib/uiStore';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import { Icon } from '@/components/ui/Icon';
 import { NoteChoices, StickerPicker } from './StickerPicker';
 import { useRouter } from 'next/navigation';
@@ -42,7 +44,7 @@ function FriendPicker({ item, query, setQuery, choose, onClose }: {
         <Icon name="closetGifts" className="absolute -bottom-1.5 -right-2 size-7 rotate-12 drop-shadow-sm" />
       </div>
       <p className="min-w-0 flex-1 break-words pl-1 text-[17px] font-black leading-tight tracking-tight narrow:text-[15px]">{item.name}</p>
-      <FlyAmount amount={item.price} size={15} className="shrink-0 rounded-full bg-card px-2.5 py-1 font-black text-foreground" />
+      <FlyPriceChip amount={item.price} />
     </div>
     {searchable && <div className="sticky top-0 z-10 bg-card pb-2 pt-0.5">
       <label className="flex h-11 items-center gap-2 rounded-2xl bg-muted px-3.5 text-muted-foreground focus-within:ring-2 focus-within:ring-primary/50">
@@ -97,6 +99,7 @@ export function SendGift({ friend, target, onClose, onDone }: {
 }) {
   const tz = timezone();
   const { data, error, mutate } = useSWR<GiftShop>(GIFT_API + '?shop=' + encodeURIComponent(tz), readGiftData);
+  const openFlyShop = useUIStore((s) => s.openFlyShop);
   const [picked, pick] = useState<GiftItem>();
   const [query, setQuery] = useState('');
   const [recipient, choose] = useState<Friend | null | undefined>(friend);
@@ -164,10 +167,14 @@ export function SendGift({ friend, target, onClose, onDone }: {
           </>}
         </span>
       </div>
-      <button type="button" className={cn(primary, 'min-h-[52px] gap-3 text-base')} disabled={busy || short > 0} onClick={() => void send()}>
-        {busy ? 'Wrapping…' : short > 0 ? <>Need <FlyAmount amount={short} /> more</> :
-          <>{name ? 'Buy & send' : 'Buy & create link'} <FlyPriceChip amount={item.price} /></>}
-      </button>
+      {short > 0 ? (
+        <TopUpButton amount={short} price={item.price} reward={name ? `to surprise ${name}` : 'to wrap this gift'} disabled={busy}
+          onClick={() => openFlyShop(short, undefined, { name: item.name, price: item.price })} />
+      ) : (
+        <button type="button" className={cn(primary, 'min-h-[52px] gap-3 text-base')} disabled={busy} onClick={() => void send()}>
+          {busy ? 'Wrapping…' : <>{name ? 'Buy & send' : 'Buy & create link'} <FlyPriceChip inset amount={item.price} /></>}
+        </button>
+      )}
     </>}>
     <GiftMoment item={item} compact />
     <div className="mt-4 space-y-3">

@@ -4,9 +4,16 @@ import { isEverydayItem, isShopBuyable, type DailyDeal } from './dailyDeal';
 export type FittingPick = {
   item: ItemDef;
   price: number;
+  plus: boolean;
   locked: boolean;
   owned: boolean;
   variants: ItemDef[];
+};
+
+export type LookPlan = {
+  picks: FittingPick[];
+  matches: boolean;
+  set: { owned: number; total: number } | null;
 };
 
 export function itemTileKey(item: ItemDef) {
@@ -36,6 +43,9 @@ const OUTFITS = [
 ];
 const artKey = (item: ItemDef) => `${item.slot}:${item.riveIndex}`;
 
+const LOOK_PICKS = 3;
+const FREE_BETWEEN_PLUS = 3;
+
 type ShopData = {
   catalog: ItemDef[];
   everydayItemIds?: string[];
@@ -49,96 +59,114 @@ type ShopData = {
   };
 };
 
-export function fittingPicks(data: ShopData, anchor: ItemDef, pairing: boolean): FittingPick[] {
+function shopFloor(data: ShopData) {
   const { catalog, wardrobe, isPremium } = data;
   const everyday = data.everydayItemIds && new Set(data.everydayItemIds);
-  const deals = new Map(data.dailyDeals?.map((d) => [d.itemId, d]));
+  const deals = new Map(data.dailyDeals?.map((deal) => [deal.itemId, deal]));
+  const owns = (item: ItemDef) => (wardrobe.inventory[item.id] ?? 0) > 0;
+  const groups = new Map<string, ItemDef[]>();
   const pick = (item: ItemDef): FittingPick => {
     const deal = deals.get(item.id);
-    const owned = (wardrobe.inventory[item.id] ?? 0) > 0;
+    const owned = owns(item);
     return {
       item,
       price: deal?.onSale ? deal.dealPrice : item.priceFlies ?? 0,
+      plus: !!deal?.plusOnly,
       locked: !!deal?.plusOnly && !isPremium && !owned,
       owned,
-      variants: [],
+      variants: groups.get(itemTileKey(item)) ?? [],
     };
   };
-
-  const worn = new Set(Object.values(wardrobe.equipped));
-  const look = catalog.filter((i) => worn.has(i.id) && i.slot !== anchor.slot);
-  const matching = new Set<string>();
-  const season = new Set<string>();
-  for (const piece of [anchor, ...look]) {
-    for (const outfit of OUTFITS) {
-      if (outfit.includes(artKey(piece))) outfit.forEach((key) => matching.add(key));
-    }
-    for (const set of data.seasonSets ?? []) {
-      if (set.ids.includes(piece.id)) set.ids.forEach((id) => season.add(id));
-    }
-  }
-  const match = (item: ItemDef) =>
-    matching.has(artKey(item)) || season.has(item.id) ||
-    (!!item.color && (item.color === anchor.color || look.some((p) => p.color === item.color)));
-
-  const groups = new Map<string, ItemDef[]>();
-  const choices: FittingPick[] = [];
-  const initial = pick(anchor);
-  for (const item of catalog) {
-    if (item.slot === 'container' || (item.priceFlies ?? 0) <= 0) continue;
-    const deal = deals.get(item.id);
-    const available = everyday
+  const onSale = catalog.filter((item) => {
+    if (item.slot === 'container' || (item.priceFlies ?? 0) <= 0) return false;
+    return deals.has(item.id) || (everyday
       ? everyday.has(item.id)
-      : isShopBuyable(item) && isEverydayItem(item);
-    if (!available && (!deal || (deal.sale && !isPremium))) continue;
-    const option = pick(item);
+      : isShopBuyable(item) && isEverydayItem(item));
+  });
+  for (const item of onSale) {
+    if (!item.variantGroup || (deals.get(item.id)?.plusOnly && !isPremium && !owns(item))) continue;
     const key = itemTileKey(item);
-    if (!option.locked && item.variantGroup) {
-      const group = groups.get(key) ?? [];
-      group.push(item);
-      groups.set(key, group);
-    }
-    if (option.owned || key === itemTileKey(anchor) || (pairing && item.slot === anchor.slot)) continue;
-    choices.push(option);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
   }
+  return { onSale, deals, pick, owns };
+}
 
-  const affordable = (p: FittingPick) => p.price <= wardrobe.flies;
-  const distance = (p: FittingPick) => Math.abs(p.price - Math.min(initial.price, wardrobe.flies));
-  choices.sort((a, b) =>
-    Number(affordable(b)) - Number(affordable(a)) ||
-    Number(b.item.slot === anchor.slot) - Number(a.item.slot === anchor.slot) ||
-    distance(a) - distance(b),
-  );
-
-  const picks = pairing ? [] : [initial];
-  const used = new Set([itemTileKey(anchor)]);
-  const take = (accept: (p: FittingPick) => boolean) => {
-    const next = choices.find((p) => accept(p) && !used.has(itemTileKey(p.item)));
-    if (!next) return false;
-    picks.push(next);
-    used.add(itemTileKey(next.item));
+function onePerFamily(picks: FittingPick[]) {
+  const seen = new Set<string>();
+  return picks.filter((pick) => {
+    const key = itemTileKey(pick.item);
+    if (seen.has(key)) return false;
+    seen.add(key);
     return true;
-  };
-  const open = (p: FittingPick) => !p.locked;
-  const complements = (p: FittingPick) => p.item.slot !== anchor.slot && match(p.item);
-  if (pairing) {
-    // Keep the equipped piece in view and offer two different slots where possible.
-    const newSlot = (p: FittingPick) => !picks.some((other) => other.item.slot === p.item.slot);
-    for (let i = 0; i < 2; i++) {
-      if (take((p) => open(p) && complements(p) && newSlot(p))) continue;
-      if (!take((p) => open(p) && newSlot(p))) take(open);
-    }
-  } else {
-    const budget = (p: FittingPick) => open(p) && affordable(p);
-    take(budget);
-    take(budget);
-    take((p) => open(p) && complements(p));
-    while (picks.length < 4) {
-      if (!take(open)) break;
-    }
-    // Members can try the same Plus pick at its actual price.
-    const plusPick = (p: FittingPick) => !!deals.get(p.item.id)?.plusOnly;
-    if (picks.some(plusPick) || !take(plusPick)) take(open);
+  });
+}
+
+export function browseShelf(data: ShopData, anchor: ItemDef): FittingPick[] {
+  const { onSale, deals, pick, owns } = shopFloor(data);
+  const anchorKey = itemTileKey(anchor);
+  const listed = onSale.map((item) => (itemTileKey(item) === anchorKey ? anchor : item))
+    .filter((item) => item.id === anchor.id || !owns(item));
+  const dealOrder = Array.from(deals.keys());
+  const special = listed
+    .filter((item) => deals.has(item.id))
+    .sort((a, b) => dealOrder.indexOf(a.id) - dealOrder.indexOf(b.id));
+  const plus = onePerFamily(special.filter((item) => deals.get(item.id)?.plusOnly).map(pick));
+  const open = onePerFamily([
+    ...special.filter((item) => !deals.get(item.id)?.plusOnly),
+    ...listed.filter((item) => !deals.has(item.id)),
+  ].map(pick));
+  const shelf: FittingPick[] = [];
+  open.forEach((entry, index) => {
+    shelf.push(entry);
+    if ((index + 1) % FREE_BETWEEN_PLUS === 0) shelf.push(...plus.splice(0, 1));
+  });
+  shelf.push(...plus);
+  if (!shelf.some((entry) => entry.item.id === anchor.id)) shelf.unshift(pick(anchor));
+  return shelf;
+}
+
+export function plusRack(data: ShopData, anchor: ItemDef): FittingPick[] {
+  const { onSale, pick } = shopFloor(data);
+  return onePerFamily(onSale.map(pick)).filter(
+    (entry) => entry.plus && !entry.owned && itemTileKey(entry.item) !== itemTileKey(anchor),
+  );
+}
+
+export function planLook(data: ShopData, anchor: ItemDef): LookPlan {
+  const { catalog, wardrobe } = data;
+  const { onSale, pick, owns } = shopFloor(data);
+  const outfit = OUTFITS.find((keys) => keys.includes(artKey(anchor)));
+  const slots = new Map<string, boolean>();
+  for (const item of catalog) {
+    if (!outfit?.includes(artKey(item))) continue;
+    slots.set(item.slot, !!slots.get(item.slot) || owns(item));
   }
-  return picks.map((p) => ({ ...p, variants: p.locked ? [] : groups.get(itemTileKey(p.item)) ?? [] }));
+  const set = slots.size > 1
+    ? { owned: Array.from(slots.values()).filter(Boolean).length, total: slots.size }
+    : null;
+
+  const season = new Set(
+    data.seasonSets?.filter(({ ids }) => ids.includes(anchor.id)).flatMap(({ ids }) => ids) ?? [],
+  );
+  const matchRank = (item: ItemDef) =>
+    outfit?.includes(artKey(item)) ? 3
+      : season.has(item.id) ? 2
+        : item.color && item.color === anchor.color ? 1 : 0;
+  const anchorPrice = pick(anchor).price;
+  const choices = onSale
+    .filter((item) => item.slot !== anchor.slot)
+    .map(pick)
+    .filter((entry) => !entry.owned && !entry.locked)
+    .sort((a, b) =>
+      matchRank(b.item) - matchRank(a.item) ||
+      Number(b.price <= wardrobe.flies) - Number(a.price <= wardrobe.flies) ||
+      Math.abs(a.price - anchorPrice) - Math.abs(b.price - anchorPrice),
+    );
+  const matching = choices.filter((entry) => matchRank(entry.item) > 0);
+  const picks: FittingPick[] = [];
+  for (const entry of matching.length ? matching : choices) {
+    if (picks.length >= LOOK_PICKS) break;
+    if (!picks.some((other) => other.item.slot === entry.item.slot)) picks.push(entry);
+  }
+  return { picks, set, matches: matching.length > 0 };
 }

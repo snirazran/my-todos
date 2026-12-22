@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import Frog from '@/components/ui/frog';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { RoomScene } from '@/components/room/RoomScene';
 import {
   ROOM_FROG_CENTER_X,
@@ -19,7 +19,11 @@ import { cn } from '@/lib/utils';
 
 const FROG_BASE_WIDTH = 240;
 
-const SPOT_FOCUS: Record<FurnitureSpot, { x: number; y: number; span: number }> = {
+export type RoomFocus = FurnitureSpot | 'frog' | 'room';
+
+const SPOT_FOCUS: Record<RoomFocus, { x: number; y: number; span: number }> = {
+  frog: { x: ROOM_FROG_CENTER_X, y: 800, span: 580 },
+  room: { x: ROOM_FROG_CENTER_X, y: 640, span: 1200 },
   window: { x: 900, y: 430, span: 920 },
   'wall-decor': { x: 1430, y: 380, span: 900 },
   lamp: { x: 1200, y: 340, span: 960 },
@@ -32,6 +36,13 @@ const SPOT_FOCUS: Record<FurnitureSpot, { x: number; y: number; span: number }> 
   floor: { x: 1200, y: 760, span: 1500 },
 };
 
+const EDGE_ROOM = 90;
+
+export function roomFocusFor(spot: FurnitureSpot, others: FurnitureSpot[]): RoomFocus {
+  const { x, span } = SPOT_FOCUS[spot];
+  return others.every((other) => Math.abs(SPOT_FOCUS[other].x - x) < span / 2 - EDGE_ROOM) ? spot : 'room';
+}
+
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
@@ -42,13 +53,21 @@ export function RoomPreview({
   night,
   onNightChange,
   className,
+  frogRef,
+  fidget = false,
+  nightButtonClassName,
+  behindFrog,
 }: {
   look: RoomLook;
-  spot: FurnitureSpot;
+  spot: RoomFocus;
   frogIndices?: Partial<Record<WardrobeSlot, number>>;
   night: boolean;
-  onNightChange: (night: boolean) => void;
+  onNightChange?: (night: boolean) => void;
   className?: string;
+  frogRef?: Ref<FrogHandle>;
+  fidget?: boolean;
+  nightButtonClassName?: string;
+  behindFrog?: ReactNode;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -77,7 +96,7 @@ export function RoomPreview({
   const frame = useMemo(() => {
     if (!size) return null;
     const focus = SPOT_FOCUS[spot];
-    const scale = size.width / focus.span;
+    const scale = Math.max(size.width / focus.span, size.height / ROOM_HEIGHT);
     const halfWidth = size.width / 2 / scale;
     const halfHeight = size.height / 2 / scale;
     const centerX = clamp(focus.x, halfWidth, ROOM_WIDTH - halfWidth);
@@ -114,7 +133,7 @@ export function RoomPreview({
             onReady={() => setRoomReady(true)}
             className="absolute inset-0"
           />
-          <button
+          {onNightChange && <button
             type="button"
             aria-label={night ? 'Show the room by day' : 'Show the room at night'}
             aria-pressed={night}
@@ -122,14 +141,17 @@ export function RoomPreview({
               hapticSelect();
               onNightChange(!night);
             }}
-            className="absolute bottom-2.5 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-card/85 text-foreground shadow-[0_2px_6px_rgba(15,23,42,0.14)] backdrop-blur-sm transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={cn(
+              'absolute bottom-2.5 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-card/85 text-foreground shadow-[0_2px_6px_rgba(15,23,42,0.14)] backdrop-blur-sm transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              nightButtonClassName,
+            )}
           >
             {night ? (
               <Sun className="h-[18px] w-[18px] text-amber-500" strokeWidth={2.5} />
             ) : (
               <Moon className="h-[18px] w-[18px] text-indigo-500" strokeWidth={2.5} />
             )}
-          </button>
+          </button>}
           {roomReady && (
             <div
               className="pointer-events-none absolute"
@@ -140,7 +162,10 @@ export function RoomPreview({
                 height: frame.metrics.frogHeight,
               }}
             >
+              {behindFrog}
               <Frog
+                ref={frogRef}
+                fidget={fidget}
                 indices={frogIndices}
                 width={frame.metrics.frogWidth}
                 height={frame.metrics.frogHeight}

@@ -9,19 +9,20 @@ import { playFlyLand, playLeapLand, playPop, playTick } from '@/lib/catchSounds'
 import type { LeapJoin, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leapTarget } from '../leapCopy';
+import { LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Perch, Splash } from './pieces';
+import { GiftImage, MomentFrog, Splash } from './pieces';
 import styles from './Moments.module.css';
 
 const LILY_FROM = 450;
 const LILY_STEP = 170;
 const PATH = [
-  { x: 36, y: 80, size: 172 },
-  { x: 66, y: 52, size: 122 },
-  { x: 27, y: 35, size: 92 },
-  { x: 62, y: 19, size: 70 },
-  { x: 36, y: 6, size: 54 },
+  { x: 38, y: 84, size: 268 },
+  { x: 67, y: 58, size: 200 },
+  { x: 29, y: 39, size: 160 },
+  { x: 64, y: 21, size: 128 },
+  { x: 35, y: 6, size: 104 },
 ];
 const HOPS = [0.2, 0.32, 0.44, 0.56, 0.68, 0.8];
 
@@ -31,7 +32,7 @@ function hopDots(index: number) {
   return HOPS.map((t) => ({
     x: from.x + (to.x - from.x) * t,
     y: from.y + (to.y - from.y) * t - 4 * t * (1 - t) * 9,
-    size: (from.size + (to.size - from.size) * t) / 150 + 0.25,
+    size: (from.size + (to.size - from.size) * t) / 260 + 0.25,
   }));
 }
 
@@ -106,9 +107,9 @@ export function JoinMoment({ join, view, open, onClose }: {
       onSkip={ruled ? (rule.done ? undefined : rule.skip) : path.done ? undefined : path.skip}>
       {ruled ? (
         <MomentTitle id="rule" title={`${target} tasks = a gift`}
-          body="Every week. Reach the goal, move up, and the gifts get better." />
+          body="Reach the goal each week to win. The higher your league, the better the gift." />
       ) : (
-        <MomentTitle id="path" title="Welcome to Weekly Leap" body="Every task you finish takes you further up the pond." />
+        <MomentTitle id="path" title="Welcome to Weekly Leap" body="Finish tasks, win a gift every week and climb to better leagues." />
       )}
       <div className={styles.path}>
         {view.leagues.slice(0, count).map((league, i) => {
@@ -127,10 +128,10 @@ export function JoinMoment({ join, view, open, onClose }: {
                 initial={false}
                 animate={lilies > i ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.3, y: 26 }}
                 transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.6, bounce: 0.42 }}>
-                <Perch league={i} dip={!i && landed}>
+                <LeapThrone league={i} className={styles.pathThrone} dip={!i && landed}>
                   {!i && <Splash on={landed} />}
                   {!i && (
-                    <span className={cn(styles.pathFrog, styles.faller)} data-fall={landed ? 'done' : falling ? 'on' : undefined}>
+                    <span className={cn(styles.seat, styles.faller)} data-fall={landed ? 'done' : falling ? 'on' : undefined}>
                       <span className={cn(styles.giftBody, landed && styles.giftLand)}><MomentFrog ref={frog} /></span>
                     </span>
                   )}
@@ -139,7 +140,7 @@ export function JoinMoment({ join, view, open, onClose }: {
                       <GiftImage view={view} rewards={league.weekRewards} />
                     </span>
                   )}
-                </Perch>
+                </LeapThrone>
               </motion.span>
             </Fragment>
           );

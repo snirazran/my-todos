@@ -3,16 +3,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
+import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
 import { playLeapLand, playPop, playThwip, playTick } from '@/lib/catchSounds';
 import type { LeapView, LeapWeekResult } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { tasksWord } from '../leapCopy';
+import { flowerSeat, LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, padTurns, usePadSounds } from './GiftPads';
-import { MomentFrog, Perch, Splash } from './pieces';
+import { MomentFrog, Splash } from './pieces';
 import styles from './Moments.module.css';
 
 const CROUCH = 750;
@@ -22,7 +25,7 @@ const LAND = JUMP + AIR_MS;
 const READY = LAND + 700;
 const BEATS = [CROUCH, JUMP, LAND, READY];
 const GIFTS = 1000;
-const GAP = 92;
+const GAP = 124;
 const POSES = ['rest', 'crouch', 'air', 'land', 'land'];
 
 export function weekResultPrizes(result: LeapWeekResult) {
@@ -97,6 +100,17 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
   });
 
   const places = up ? [result.leagueBefore, result.leagueAfter] : [result.leagueAfter];
+  const track = (layer: 'back' | 'front') => (
+    <div className={styles.track} data-jumped={jumped || undefined} data-layer={layer}>
+      {places.map((place, i) => (
+        <span key={place} className={styles.place} style={{ left: `${i * GAP}%` }}>
+          <LeapThrone league={place} layer={layer} className={styles.stageThrone}
+            dip={landed && i === places.length - 1} crouch={i === 0 && up && beat === 1} />
+          {layer === 'back' && <Splash on={landed && up && i === places.length - 1} />}
+        </span>
+      ))}
+    </div>
+  );
   const finish = (
     <MomentButton onClick={() => onClose(prizes)}>
       {prizes ? 'Open last week’s gift' : 'Start the new week'}
@@ -109,29 +123,23 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
       onClose={() => onClose(false)} onSkip={gifting ? (gifts.done ? undefined : gifts.skip) : done ? undefined : skip}>
       {gifting ? (
         <MomentTitle id="gifts" title="Your gifts got better"
-          body={target ? `Yours every week you finish ${tasksWord(target)}.` : 'Yours every week you reach your goal.'} />
+          body={target ? `Finish ${tasksWord(target)} a week to win these.` : 'Reach your weekly goal to win these.'} />
       ) : up ? (
         <MomentTitle id={landed ? 'after' : 'before'}
-          title={landed ? `${league?.label} League!` : 'You made it…'}
-          body={landed ? 'A new corner of the pond, with better gifts.' : `${tasksWord(result.hops)} last week`} />
+          title={landed ? `Welcome to ${league?.label}!` : 'You’re moving up!'}
+          body={landed ? 'You’re in a higher league, so your weekly gifts are better too.' : `You finished ${tasksWord(result.hops)} last week.`} />
       ) : (
         <MomentTitle id="kept" title="We kept your gift safe"
-          body="You reached last week’s goal and it’s still waiting for you." />
+          body="You reached last week’s goal but didn’t open your gift. It’s still yours." />
       )}
       {!gifting && (
         <div className={styles.stage}>
-          <div className={styles.track} data-jumped={jumped || undefined}>
-            {places.map((place, i) => (
-              <span key={place} className={styles.place} style={{ left: `${i * GAP}%` }}>
-                <Perch league={place} dip={landed && i === places.length - 1} crouch={i === 0 && up && beat === 1}>
-                  <Splash on={landed && up && i === places.length - 1} />
-                </Perch>
-              </span>
-            ))}
-          </div>
-          <span className={styles.leaper} data-pose={up ? POSES[beat] : undefined}>
+          {track('back')}
+          <span className={styles.leaper} data-flower={flowerSeat(jumped || !up ? result.leagueAfter : result.leagueBefore) || undefined}
+            data-pose={up ? POSES[beat] : undefined}>
             <MomentFrog ref={frog} />
           </span>
+          {track('front')}
         </div>
       )}
       {gifting && (
@@ -140,12 +148,11 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
           {plus.length > 0 && (
             <motion.div className={styles.plusOffer} initial={false} inert={plusLocal < 0}
               animate={{ opacity: plusLocal >= 0 ? 1 : 0 }} transition={{ duration: reduce ? 0 : 0.24 }}>
-              <strong><b>PLUS</b>{view.isPremium ? 'adds these too' : 'adds these every week'}</strong>
+              <strong><Icon name="frogPlus" />{view.isPremium ? 'Plus adds these too' : 'Plus adds these every week'}</strong>
               <GiftPads view={view} gifts={plus} local={plusLocal} plus small sealed={!view.isPremium}
                 ready={gifts.done} onTap={view.isPremium ? undefined : onPlus} />
               {!view.isPremium && (
-                <button type="button" className={styles.goldButton}
-                  onClick={(event) => { event.stopPropagation(); onPlus(); }}>Get them with Plus</button>
+                <PlusButton title="Get them with Plus" onClick={(event) => { event.stopPropagation(); onPlus(); }} />
               )}
             </motion.div>
           )}

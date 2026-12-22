@@ -66,7 +66,6 @@ export function FlyPad({
           className={styles.fly}
           style={{ left: Math.round(FLY.left * scale), top: Math.round(FLY.top * scale) }}
         >
-          <span aria-hidden className={styles.shadow} />
           <span className={cn(styles.perch, reopened && styles.returning)}>
             {fly ?? (
               <Fly

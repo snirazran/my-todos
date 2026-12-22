@@ -72,7 +72,7 @@ import {
   DEEP_FOCUS_DAILY_CAP,
 } from '@/lib/focusFlies';
 import { PondBackdrop } from '@/components/ui/PondBackdrop';
-import { FlyIcon, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { FlyMark, FlyIcon, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { useInventory, mutateInventoryCaches } from '@/hooks/useInventory';
 import { markFlyEarn } from '@/lib/flyEarn';
 import type { FocusFlyDaily } from '@/lib/types/UserDoc';
@@ -332,7 +332,7 @@ function NextFlyLine({
         'All flies caught!'
       ) : info.next !== null ? (
         <>
-          <FlyIcon textPx={13} className="dark:drop-shadow-[0_0_2px_#fff]" />
+          <FlyIcon textPx={13} />
           Next fly in {formatTime(Math.max(0, info.next))}
         </>
       ) : null}
@@ -1420,14 +1420,8 @@ export default function FrogodoroSheet({
                               >
                                 {/* Fixed box + leading-none on every sibling is
                                     what keeps the row on one optical centre line. */}
-                                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center dark:rounded-full dark:bg-[#d8e9d3]">
-                                  <Fly
-                                    size={34}
-                                    y={-4}
-                                    interactive={false}
-                                    alwaysPlay
-                                    paused
-                                  />
+                                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+                                  <FlyMark size={26} />
                                 </span>
                                 {timerActive &&
                                 phase === 'focus' &&
@@ -1482,7 +1476,7 @@ export default function FrogodoroSheet({
                                     }}
                                     className="pointer-events-none absolute left-1/2 top-full z-[-1] mt-1.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-black text-[#24451f] shadow"
                                   >
-                                    <Fly size={16} interactive={false} paused />
+                                    <FlyMark size={17} />
                                     +1
                                   </motion.span>
                                 )}
@@ -1757,7 +1751,7 @@ export default function FrogodoroSheet({
                                 {isRunning ? 'Pause' : timerActive ? 'Resume' : 'Start focus'}
                                 {!timerActive && startGain > 0 && (
                                   <span className="ml-1 flex items-center">
-                                    <span aria-hidden className="flex"><FlyPriceChip amount={`+${startGain}`} /></span>
+                                    <span aria-hidden className="flex"><FlyPriceChip inset amount={`+${startGain}`} /></span>
                                     <span className="sr-only">{startGain} {startGain === 1 ? 'fly' : 'flies'} to catch</span>
                                   </span>
                                 )}

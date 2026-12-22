@@ -127,9 +127,9 @@ export function useFurniture(active = true) {
   }, [active, data?.endsAt, mutate]);
 
   const place = useCallback(
-    async (item: FurnitureItem) => {
-      if (!data || !owned.has(item.id)) return false;
-      const next = placeFurniture(useRoomStore.getState().look, item);
+    async (...items: FurnitureItem[]) => {
+      if (!data || !items.length || items.some((item) => !owned.has(item.id))) return false;
+      const next = items.reduce(placeFurniture, useRoomStore.getState().look);
       setRoomLook(next);
       lastSyncedLook = JSON.stringify(next);
       if (data.guest) return true;
@@ -150,14 +150,17 @@ export function useFurniture(active = true) {
   );
 
   const buy = useCallback(
-    async (item: FurnitureItem, options: { place?: boolean } = {}) => {
+    async (item: FurnitureItem | FurnitureItem[], options: { place?: boolean } = {}) => {
+      const items = Array.isArray(item) ? item : [item];
       const res = await fetch('/api/room/buy', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          itemId: item.id,
-          expectedPrice: data?.isPlus ? data.saleById?.[item.id]?.price ?? item.priceFlies : item.priceFlies,
+          items: items.map((entry) => ({
+            itemId: entry.id,
+            expectedPrice: data?.isPlus ? data.saleById?.[entry.id]?.price ?? entry.priceFlies : entry.priceFlies,
+          })),
           place: options.place ?? false,
           timezone: timezone(),
         }),

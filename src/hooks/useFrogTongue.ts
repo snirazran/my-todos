@@ -10,6 +10,7 @@ import {
 import { catchEmote } from '@/lib/frogEmotes';
 import {
   playComboChime,
+  playGolden,
   playGulp,
   playPop,
   playSlurp,
@@ -997,7 +998,7 @@ export function useFrogTongue({
 
       if (!run.gulped && swallowU >= GULP_AT && !grab.silent) {
         run.gulped = true;
-        playGulp(grab.golden);
+        playGulp();
       }
 
       if (
@@ -1037,15 +1038,14 @@ export function useFrogTongue({
           } else {
             react();
           }
-          if (grab.completed || grab.progress) {
-            playTaskDone(grab.progress?.(), grab.combo);
-          }
+          if (grab.golden) playGolden();
+          else if (grab.completed || grab.progress) playTaskDone(grab.progress?.(), grab.combo);
+          else if (grab.combo > 0) playComboChime(grab.combo);
           if (grab.completed) {
             if (grab.golden) hapticCelebrate();
             else hapticSuccess();
           }
           if (grab.combo > 0) {
-            window.setTimeout(() => playComboChime(grab.combo), 70);
             const mouth = frogRef.current?.getMouthPoint();
             if (mouth) showComboLabel(mouth.x, mouth.y, grab.combo, grab.reduced);
           }

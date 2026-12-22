@@ -10,6 +10,7 @@ import { playStreak } from '@/lib/catchSounds';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { useUIStore } from '@/lib/uiStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -312,7 +313,16 @@ export function RescueStage({
       </StageCopy>
     );
 
-  const flyButton = (primary: boolean) => (
+  const flyButton = (primary: boolean) => !canAfford && !paying ? (
+    <TopUpButton
+      variant={primary ? 'hero' : 'quiet'}
+      amount={shortfall}
+      price={price}
+      reward="to patch your streak"
+      onClick={onSaveFlies}
+      disabled={working}
+    />
+  ) : (
     <button
       type="button"
       onClick={onSaveFlies}
@@ -321,26 +331,19 @@ export function RescueStage({
     >
       {paying ? (
         'Patching…'
-      ) : !canAfford ? (
-        <>
-          Get
-          <FlyAmount amount={shortfall} size={18} iconClassName="-translate-y-[3px]" />
-          more to patch
-        </>
       ) : primary ? (
         <>
           Patch it
           <FlyPriceChip
+            inset
             amount={price}
             size={18}
-            className="py-1.5 pl-2 pr-3"
-            iconClassName="-translate-y-[3px]"
           />
         </>
       ) : (
         <>
           Patch for
-          <FlyAmount amount={price} size={18} iconClassName="-translate-y-[3px]" />
+          <FlyAmount amount={price} size={18} />
         </>
       )}
     </button>

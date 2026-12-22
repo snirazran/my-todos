@@ -1,17 +1,19 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playBoxShake, playFlyLand, playLeapLand, playPop } from '@/lib/catchSounds';
 import type { LeapView } from '@/lib/leap/types';
-import { leagueArt, leagueProgress, leapChestState, nextLeagueName, tasksWord } from '../leapCopy';
+import { leagueProgress, leapChestState, nextLeagueName, tasksWord } from '../leapCopy';
+import { LeapThrone, ThroneMark } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, usePadSounds } from './GiftPads';
-import { MomentFrog, Perch, PlusBubble, WeekStamps } from './pieces';
+import { GiftImage, MomentFrog, WeekStamps } from './pieces';
 import styles from './Moments.module.css';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 export type GoalChoice = 'open' | 'plus' | 'later';
 
@@ -43,12 +45,11 @@ export function GoalMoment({ view, open, onChoice }: {
   const added = both ? padGifts(view, chest.plusRewards) : [];
   const gifts = [...main, ...added];
   const last = padsEnd(GIFTS, gifts.length);
-  const { beat, done, skip } = useBeats(open, [...COUNTS, ...padBeats(GIFTS, gifts.length), last + 520, last + 980]);
+  const { beat, done, skip } = useBeats(open, [...COUNTS, ...padBeats(GIFTS, gifts.length), last + 620]);
   const counted = Math.min(beat, COUNT_STEPS);
   const count = Math.round((target * counted) / COUNT_STEPS);
   const local = beat - COUNT_STEPS;
   const landed = local >= 2;
-  const bubbled = local > gifts.length * 2;
 
   useEachStep(open && !reduce ? counted : 0, (step) => {
     playFlyLand(((step - 1) / (COUNT_STEPS - 1)) * TOP_NOTE, step === COUNT_STEPS);
@@ -62,7 +63,7 @@ export function GoalMoment({ view, open, onChoice }: {
     burstConfetti();
     if (!reduce) frog.current?.fireEmote('tada');
   });
-  useOnBeat(open && extra && !both && bubbled, () => playPop(4));
+  useOnBeat(open && extra && !both && done, () => playPop(4));
 
   const choose = (choice: GoalChoice) => {
     if (busy) return;
@@ -84,38 +85,34 @@ export function GoalMoment({ view, open, onChoice }: {
       onClose={() => choose('later')} onSkip={done ? undefined : skip}>
       {landed ? (
         <MomentTitle id="done" title="You did it!"
-          body={plusOnly ? 'Your Plus gift is ready to open.' : `${tasksWord(Math.max(hops, target))} this week. Look what landed.`} />
+          body={plusOnly ? 'Your Plus gift is ready to open.' : `${tasksWord(Math.max(hops, target))} done. You reached your weekly goal and won:`} />
       ) : (
-        <MomentTitle id="count" title={<span className={styles.count}>{count}<small>/{target}</small></span>} body="tasks this week" />
+        <MomentTitle id="count" title={<span className={styles.count}>{count}</span>} body={`of ${tasksWord(target)} this week`} />
       )}
       <div className={styles.stage}>
-        <Perch league={view.league} className={styles.stagePerch}>
-          <span className={styles.stageFrog}><MomentFrog ref={frog} /></span>
-        </Perch>
+        <LeapThrone league={view.league} className={styles.stageThrone}>
+          <span className={styles.seat}><MomentFrog ref={frog} /></span>
+        </LeapThrone>
       </div>
       <div className={styles.goalGifts}>
-        <GiftPads {...pads} gifts={main} local={local} plus={plusOnly} small={both}>
-          {extra && !both && (
-            <motion.span className={styles.goalBubble} initial={false}
-              animate={bubbled ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: -120, scale: 0.4 }}
-              transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.8, bounce: 0.38 }}>
-              <PlusBubble view={view} rewards={chest.plusRewards} onClick={() => choose('plus')} />
-            </motion.span>
-          )}
-        </GiftPads>
+        <GiftPads {...pads} gifts={main} local={local} plus={plusOnly} small={both} />
         {both && <GiftPads {...pads} gifts={added} local={local - main.length * 2} plus small />}
       </div>
       <MomentFooter show={done}>
         {next && required > 0 && !plusOnly && (
           <p className={styles.league}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={leagueArt(view.league + 1)} alt="" />
+            <ThroneMark league={view.league + 1} className={styles.leagueMark} />
             {promotes ? `You move up to ${next} next week` : (
-              <><WeekStamps earned={earned} required={required} fresh={done} />{`${earned} of ${required} weeks to ${next}`}</>
+              <><WeekStamps earned={earned} required={required} fresh={done} />{`${earned} of ${required} goals to ${next}`}</>
             )}
           </p>
         )}
         {error && <p role="alert" className={styles.error}>{error}</p>}
+        {extra && !both && (
+          <PlusButton title="One more with Plus" sub="See your extra gift"
+            trailing={<GiftImage view={view} rewards={chest.plusRewards} className="size-11 object-contain" />}
+            onClick={(event) => { event.stopPropagation(); choose('plus'); }} />
+        )}
         <MomentButton disabled={busy} onClick={() => choose('open')}>
           {busy ? 'Opening…' : gifts.length > 1 ? 'Open your gifts' : 'Open your gift'}
         </MomentButton>

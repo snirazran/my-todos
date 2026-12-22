@@ -1,24 +1,48 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react';
 import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { playTick } from '@/lib/catchSounds';
-import { leagueTitle } from './leapCopy';
-import { GiftImage, MomentFrog, Perch } from './moments/pieces';
+import { leagueLocked, leagueName, leagueProgress, leagueTitle, nextLeagueName } from './leapCopy';
+import { GiftImage, MomentFrog } from './moments/pieces';
+import { LeapLock } from './world/LeapLock';
+import { LeapThrone } from './world/LeapThrone';
 import styles from './LeagueShowcase.module.css';
 
-function LeagueLily({ view, league }: { view: LeapView; league: number }) {
+function LockedLine({ children }: { children: ReactNode }) {
   return (
-    <div aria-hidden className={styles.scene}>
-      <Perch league={league} className={styles.perch}>
-        {league === view.league
-          ? <span className={styles.frog}><MomentFrog /></span>
-          : <GiftImage view={view} rewards={view.leagues[league].weekRewards} className={styles.gift} />}
-      </Perch>
-    </div>
+    <span className="mt-0.5 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-black/35 pl-2.5 pr-3.5 text-[15px] font-bold narrow:text-[14px]">
+      <LockKeyhole aria-hidden className="size-4 shrink-0 text-[#ffd75e]" strokeWidth={2.75} />
+      {children}
+    </span>
+  );
+}
+
+export function LeagueLine({ view, league }: { view: LeapView; league: number }) {
+  const next = nextLeagueName(view);
+  const { earned, required, promotes } = leagueProgress(view);
+  if (league < view.league) return 'You already passed this league';
+  if (league > view.league + 1) return <LockedLine>Reach {leagueName(view, league - 1)} first</LockedLine>;
+  if (league > view.league) {
+    const left = Math.max(1, required - earned);
+    return promotes ? 'You move here next week' : <LockedLine>{left} more weekly {left === 1 ? 'goal' : 'goals'} to unlock</LockedLine>;
+  }
+  if (!next || !required) return 'You’re in the top league';
+  if (promotes) return `You move up to ${next} next week`;
+  return (
+    <span className="inline-flex items-center gap-2">
+      {required <= 6 && (
+        <span aria-hidden className="flex gap-1">
+          {Array.from({ length: required }, (_, i) => (
+            <i key={i} className={cn('size-2.5 rounded-full', i < earned ? 'bg-[#ffd75e]' : 'bg-white/35')} />
+          ))}
+        </span>
+      )}
+      {earned} of {required} {required === 1 ? 'goal' : 'goals'} to {next}
+    </span>
   );
 }
 
@@ -110,21 +134,30 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
           position.set(clamp(gesture.origin + offset));
         }}
         onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-        <motion.div ref={track} className="mx-auto flex w-[min(100%,calc(50%+10rem))] will-change-transform" style={{ transform }}>
+        <motion.div ref={track} className="mx-auto flex w-full will-change-transform" style={{ transform }}>
           {view.leagues.map((league, i) => {
             const title = leagueTitle(league.label);
+            const locked = leagueLocked(view, i);
             return (
               <div key={i} inert={i !== index} className="w-full shrink-0">
-                <LeagueLily view={view} league={i} />
-                <div className="relative z-10 px-4 pb-1">
-                  <h1 className="text-[18px] font-black leading-tight tracking-tight narrow:text-base">
+                <div className="px-5">
+                  <h1 className="px-9 leading-tight">
                     <button type="button" aria-haspopup="dialog" aria-expanded={expanded} onClick={() => onOpen(i)}
-                      className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full bg-white py-2 pl-5 pr-2.5 text-[#1b4a3d] shadow-[0_4px_0_rgb(4_34_40/0.36)] focus-visible:outline-white active:translate-y-[3px] active:shadow-none">
-                      <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{i !== view.league && 'Preview · '}{title}</span>
+                      className="inline-flex min-h-11 max-w-full items-center justify-center gap-1 text-[21px] font-bold tracking-tight text-white focus-visible:outline-white narrow:text-lg">
+                      <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{title}</span>
                       <span className="sr-only"> · See league goals and gifts</span>
-                      <ChevronDown aria-hidden className="size-6 shrink-0 rounded-full bg-[#1b4a3d]/10 p-0.5" strokeWidth={3} />
+                      <ChevronDown aria-hidden className="size-5 shrink-0 opacity-80" strokeWidth={3} />
                     </button>
                   </h1>
+                  <p className="-mt-1 min-h-5 text-[14px] font-semibold text-white"><LeagueLine view={view} league={i} /></p>
+                </div>
+                <div aria-hidden className={styles.scene}>
+                  <LeapThrone league={i} locked={locked} className={styles.throne}>
+                    {i === view.league
+                      ? <span className={styles.frog}><MomentFrog /></span>
+                      : locked ? <span className={styles.lock} data-shown={i === index || undefined}><LeapLock /></span>
+                      : <GiftImage view={view} rewards={league.weekRewards} className={styles.gift} />}
+                  </LeapThrone>
                 </div>
               </div>
             );
@@ -140,7 +173,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
             aria-label={`Preview ${neighbor.label}`}
             className={cn('absolute z-10 grid size-11 place-items-center rounded-full focus-visible:outline-white active:scale-90',
               styles.arrow, delta < 0 ? 'left-2' : 'right-2')}>
-            <Arrow className="size-8 rounded-full bg-white/85 p-1 text-[#1b4a3d]" strokeWidth={3} />
+            <Arrow className="size-7 rounded-full bg-black/20 p-1 text-white" strokeWidth={3} />
           </button>
         );
       })}

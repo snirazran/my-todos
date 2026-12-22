@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Heart, Check, Crown, Loader2, Lock, Minus, Sparkles, X } from 'lucide-react';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { FlyAmount, FlyIcon, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyMark, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import { DragScrollRow } from '@/components/ui/DragScrollRow';
 import { Icon } from '@/components/ui/Icon';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
@@ -1037,7 +1038,7 @@ export function ClosetEmptyPrompt({
 }
 
 export function ClosetFlyIcon() {
-  return <FlyIcon textPx={34} alwaysPlay />;
+  return <FlyMark size={44} alwaysPlay />;
 }
 
 const BARE_SLOT_NOUN: Partial<Record<ClosetSlot, string>> = {
@@ -1304,15 +1305,7 @@ export function TryOnBar({
             Trade up
           </button>
         ) : short > 0 ? (
-          <button
-            type="button"
-            onClick={() => onGetFlies(short)}
-            className="flex h-11 shrink-0 items-center justify-center gap-1 rounded-2xl bg-amber-400 px-3.5 text-[14px] font-black text-amber-950 shadow-[0_3px_0_0_#b45309] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none"
-          >
-            Get
-            <FlyAmount amount={short} size={14} />
-            more
-          </button>
+          <TopUpButton variant="compact" amount={short} onClick={() => onGetFlies(short)} />
         ) : (
           <button
             type="button"
@@ -1325,7 +1318,7 @@ export function TryOnBar({
             ) : (
               <>
                 Buy
-                <FlyPriceChip amount={price} size={14} />
+                <FlyPriceChip inset amount={price} size={14} />
               </>
             )}
           </button>

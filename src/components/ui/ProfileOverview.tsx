@@ -1,12 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import useSWR from 'swr';
 import { ChevronRight, Lock } from 'lucide-react';
+import { FrogCharacter } from '@/components/profile/FrogCharacter';
+import { GrowingPond } from '@/components/profile/GrowingPond';
+import { ProfileHero } from '@/components/profile/ProfileHero';
+import { RareFinds } from '@/components/profile/RareFinds';
+import { StickerAlbum } from '@/components/profile/StickerAlbum';
+import { TicketWallet } from '@/components/profile/TicketWallet';
 import { AchievementBadge, badgeGrade } from '@/components/quests/AchievementBadge';
 import { useLoginStreak } from '@/hooks/useLoginStreak';
 import { MILESTONE_METRICS, type MilestoneRowView } from '@/lib/quests/milestones';
+import { characterTitle, type ProfileStory } from '@/lib/profile/profile';
 import { cn } from '@/lib/utils';
-import { ProfileFrog } from './ProfileFrog';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 import type { ProfileData } from './ProfileModal';
 
@@ -89,45 +96,58 @@ function Achievements({ rows, onOpenQuests }: { rows: ProfileAchievement[]; onOp
   );
 }
 
-export function ProfileOverview({ data, onRetry, onOpenQuests }: {
+const storyFetcher = (url: string) =>
+  fetch(url).then((res) => {
+    if (!res.ok) throw new Error('Could not load your profile');
+    return res.json() as Promise<ProfileStory>;
+  });
+
+export type ProfilePlace = 'closet' | 'friends';
+
+export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpenPlace }: {
   data: ProfileData;
   onRetry: () => void;
   onOpenQuests: () => void;
+  onOpenPlus?: () => void;
+  onOpenPlace: (place: ProfilePlace) => void;
 }) {
   const { active, view } = useLoginStreak();
-  const joined = data.createdAt ? new Date(data.createdAt) : null;
+  const { data: story, error, mutate } = useSWR(
+    `/api/profile?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`,
+    storyFetcher,
+    { revalidateOnFocus: false },
+  );
+  const frogName = data.petName || 'Frog';
   const tasks = data.achievements?.find(row => row.metric === 'tasks_done')?.progress;
   const minutes = data.achievements?.find(row => row.metric === 'focus_minutes')?.progress;
   const stats = [
     { label: 'Tasks done', value: tasks?.toLocaleString() },
     { label: 'Day streak', value: active ? view?.count : undefined },
     { label: 'Focus time', value: minutes !== undefined ? focusTime(minutes) : undefined },
-  ].filter(stat => stat.value !== undefined);
+  ].flatMap(({ label, value }) => value === undefined ? [] : [{ label, value }]);
 
   return (
     <>
-      <div className="flex flex-col items-center text-center">
-        <ProfileFrog size="profile" />
-        <h2 className="mt-1 max-w-full text-balance text-2xl font-black leading-tight tracking-tight [overflow-wrap:anywhere]">
-          <bdi>{data.yourName || 'You'}</bdi> <span className="text-primary">&amp;</span> <bdi>{data.petName || 'Frog'}</bdi>
-        </h2>
-        <div className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
-          {joined && Number.isFinite(joined.getTime()) && (
-            <span>Joined {joined.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
-          )}
-          {data.isPremium && <span className="plus-club-chip rounded-lg px-1.5 py-1 text-[11px] leading-none">Plus</span>}
-        </div>
-        {stats.length > 0 && (
-          <dl className="mt-5 flex w-full max-w-md divide-x divide-border">
-            {stats.map(({ label, value }) => (
-              <div key={label} className="flex min-w-0 flex-1 flex-col-reverse gap-1 px-1">
-                <dt className="text-xs font-bold text-muted-foreground">{label}</dt>
-                <dd className="text-xl font-black leading-tight tracking-tight tabular-nums narrow:text-lg">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
+      <ProfileHero
+        yourName={data.yourName || 'You'}
+        frogName={frogName}
+        joinedAt={data.createdAt}
+        daysTogether={story?.pond.daysTogether}
+        character={story ? characterTitle(story.traits) : null}
+        isPremium={!!data.isPremium}
+        plusEarned={story?.plusEarned}
+        stats={stats}
+        onOpenPlus={onOpenPlus}
+      />
+      {story ? (
+        <GrowingPond story={story} longestStreak={active ? view?.longestStreak : undefined} />
+      ) : error ? (
+        <p className="text-center text-sm font-semibold">Couldn’t load your pond.{' '}
+          <button type="button" className="min-h-11 font-bold text-primary" onClick={() => void mutate()}>Try again</button>
+        </p>
+      ) : (
+        <div role="status" className="h-72 rounded-2xl bg-card motion-safe:animate-pulse"><span className="sr-only">Loading your pond</span></div>
+      )}
       {data.achievements === undefined ? (
         <div role="status" className="h-40 rounded-2xl bg-card motion-safe:animate-pulse"><span className="sr-only">Loading achievements</span></div>
       ) : data.achievements === null ? (
@@ -136,6 +156,14 @@ export function ProfileOverview({ data, onRetry, onOpenQuests }: {
         </p>
       ) : (
         <Achievements rows={data.achievements} onOpenQuests={onOpenQuests} />
+      )}
+      {story && (
+        <>
+          <TicketWallet tickets={story.tickets} storiesHeard={story.storiesHeard} frogName={frogName} />
+          <StickerAlbum stickers={story.stickers} onOpenFriends={() => onOpenPlace('friends')} />
+          <FrogCharacter traits={story.traits} frogName={frogName} />
+          <RareFinds closet={story.closet} onOpenCloset={() => onOpenPlace('closet')} />
+        </>
       )}
     </>
   );

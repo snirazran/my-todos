@@ -198,7 +198,6 @@ function StreakSheetHost() {
   const [shieldOffer, setShieldOffer] = useState<ShieldOffer | null>(null);
   const [shieldContext, setShieldContext] = useState<ShieldSheetContext>('streak');
   const [widgetAfter, setWidgetAfter] = useState(false);
-  const widgetPinState = useWidgetPinStore((s) => s.pinState);
   const requestWidgetPrompt = useWidgetPinStore((s) => s.requestPrompt);
 
   const onRescueDone = (outcome: RescueOutcome, result?: RescueResult) => {
@@ -256,10 +255,10 @@ function StreakSheetHost() {
     if (!widgetAfter || streakVisible) return;
     const timer = window.setTimeout(() => {
       setWidgetAfter(false);
-      if (widgetPinState !== 'pinned') requestWidgetPrompt();
+      requestWidgetPrompt('streakSaved');
     }, WIDGET_AFTER_RESCUE_MS);
     return () => window.clearTimeout(timer);
-  }, [widgetAfter, streakVisible, widgetPinState, requestWidgetPrompt]);
+  }, [widgetAfter, streakVisible, requestWidgetPrompt]);
 
   return (
     <>

@@ -13,6 +13,7 @@ import { notifyFriendUpdate } from '@/lib/taskSync';
 import { sendBuddyPush } from '@/lib/buddy/push';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { areFriends, ensureFriendCode } from './code';
+import { recordFriendMail } from './storyServer';
 import { equippedToIndices } from './indices';
 import {
   GIFT_NOTES, THANK_YOU_NOTES, STICKER_LIFETIME, dailyStickers, type GiftContents, type GiftInbox, type GiftItem,
@@ -259,6 +260,11 @@ export async function openGift(userId: string, id: string, preview: boolean, dis
     if (place) set['pondPin.' + place] = pin;
     else set.pondPin = { home: pin, friends: pin };
   }
+  if (sticker) {
+    inc[`stickerBook.${sticker.id}.count`] = 1;
+    set[`stickerBook.${sticker.id}.from`] = from;
+    set[`stickerBook.${sticker.id}.at`] = Date.now();
+  }
   if (item.kind === 'furniture') {
     const grant = furnitureGrant(target.room, [item.id]);
     Object.assign(inc, grant.inc);
@@ -285,6 +291,9 @@ export async function openGift(userId: string, id: string, preview: boolean, dis
   );
   if (!grant.modifiedCount && !await UserModel.exists({ _id: userId, pondReceipts: id })) {
     throw new GiftError('Your inventory changed. Try again.');
+  }
+  if (grant.modifiedCount) {
+    await recordFriendMail(owner._id, userId, parcel).catch((error) => console.error('Could not note this gift:', error));
   }
   await UserModel.updateOne({ _id: owner._id }, { $pull: { pondParcels: { id } } });
   if (pin) await UserModel.updateOne({ _id: userId }, { $pull: { pondStickers: { expiresAt: { $lte: Date.now() } } } });

@@ -4,10 +4,8 @@
   --muted-foreground: 151 12% 37%;
   --foreground: 159 42% 17%;
   --background: 0 0% 100%;
-  --plus-cta: #ffda57;
-  --plus-cta-hover: #ffe47b;
-  --plus-cta-edge: #d08a16;
-  --plus-cta-ink: #402c11;
+  --plus-cta: #f5c84c;
+  --plus-cta-ink: #3a2700;
   --chosen: #f1fae8;
   --stroke: #dce5db;
   --gutter: clamp(16px, 5.2vw, 26px);
@@ -41,51 +39,47 @@
   height: 100%;
   --sky-text: #456153;
 }
-.layout[data-explore] {
-  --sunrise: 0;
-  --midday: 0;
-  --sunset: 0;
-  --night: 0;
-  --time-fade: opacity 500ms ease;
-  color: #1b3a2c;
+.layout[data-explore] { --sky-text: #fff; color: #fff; }
+.sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #0e6663 url(/plus/water.webp) top center / cover;
 }
-.layout:has([data-scene]:not([data-scene="feature"])) { --sunrise: 1; }
-.layout:has([data-scene="gifts"], [data-scene="quests"], [data-scene="rest"]) { --midday: 1; }
-.layout:has([data-scene="quests"], [data-scene="rest"]) { --sunset: 1; }
-.layout:has([data-scene="quests"]) {
-  --sky-text: #604052;
-  color: #402437;
+.sky span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: top center / cover;
+  transition: opacity .55s ease-out;
 }
-.layout:has([data-scene="rest"]) { --night: 1; }
-.layout:has([data-scene="rest"]) {
-  --sky-text: #f1f4ff;
-  color: #fff;
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 54%;
+  background: linear-gradient(rgb(0 22 40 / 50%), transparent);
 }
-/* A single horizon across the toolbar and pond. Each later sky fades over
-   the one underneath so switching direction never flashes the dialog paper. */
-.sky, .sky span { position: absolute; inset: 0; pointer-events: none; }
-.sky { background: linear-gradient(#dedffa, #ffe2de 51%); }
-.sky span { transition: var(--time-fade); }
-.sky span:nth-child(1) { opacity: var(--sunrise); background: linear-gradient(#ffddba, #fff2d6 35%, #ffe5ad 54%); }
-.sky span:nth-child(2) { opacity: var(--midday); background: linear-gradient(#a7e5fc, #d5f6ff 34%, #fffdeb 57%); }
-.sky span:nth-child(3) { opacity: var(--sunset); background: linear-gradient(#e4cbff, #ffb6a2 35%, #ffe398 55%); }
-.sky span:nth-child(4) { opacity: var(--night); background: linear-gradient(#131e46, #284477 34%, #9778ae 57%); }
-:global(.dark) .layout[data-explore]:not(:has([data-scene="rest"])) { --sky-text: #30353e; }
-:global(.dark) .sky { background: linear-gradient(#babbe9, #f6cfbe 54%); }
-:global(.dark) .sky span:nth-child(1) { background: linear-gradient(#f5ab87, #ffdeb0 33%, #f6bd78 55%); }
-:global(.dark) .sky span:nth-child(2) { background: linear-gradient(#68bfe9, #a6e3f7 34%, #e6f3d1 57%); }
-:global(.dark) .sky span:nth-child(3) { background: linear-gradient(#c59adf, #ffac94 32%, #ffcf7d 54%); }
+.sky [data-layer="blue"] { background-image: url(/plus/water-blue.webp); }
+.sky [data-layer="violet"] { background-image: url(/plus/water-violet.webp); }
+.sky [data-layer="sunset"] { background-image: url(/plus/water-sunset.webp); }
+.sky [data-layer="night"] { background-image: url(/plus/water-night.webp); }
+.layout:has([data-water="blue"]) [data-layer="blue"],
+.layout:has([data-water="violet"]) [data-layer="violet"],
+.layout:has([data-water="sunset"]) [data-layer="sunset"],
+.layout:has([data-water="night"]) [data-layer="night"] { opacity: 1; }
 .toolbar {
   position: relative;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 62px;
+  min-height: 66px;
   margin: env(safe-area-inset-top, 0px) 14px 0;
 }
+.brandFrog { color: #6cc04a; }
 .brand {
-  width: clamp(145px, 44vw, 170px);
+  color: #16372a;
+  width: clamp(150px, 46vw, 178px);
   height: auto;
   flex: none;
 }
@@ -101,20 +95,19 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: hsl(var(--card) / 80%);
-  color: var(--ink);
-  box-shadow: 0 2px 0 rgb(23 51 38 / 12%);
+  background: rgb(255 255 255 / 84%);
+  color: #1d4438;
 }
 .back { left: 0; right: auto; }
-.close:hover, .back:hover { background: hsl(var(--muted)); }
+.close:hover, .back:hover { background: #fff; }
 :is(.dialog, .membership) :is(a, button, .scroll):focus-visible {
   outline: 3px solid hsl(var(--primary));
   outline-offset: 2px;
 }
 :is(.dialog, .membership) .scroll:focus-visible { outline-offset: -3px; }
 .membership .toolbar {
-  color: #193d30;
-  background: linear-gradient(#ffdcaa, #ffedc5);
+  color: #fff;
+  background: linear-gradient(#0a5159, #0f6b69);
   margin: 0;
 }
 .membership .close { right: 12px; }
@@ -172,8 +165,8 @@
   line-height: 1.3;
   font-weight: 700;
 }
-.layout[data-checkout] .toolbar { color: #193d30; background: linear-gradient(#ffdcaa, #ffedc5); }
-.layout[data-checkout] { padding-top: env(safe-area-inset-top, 0px); background: #ffdcaa; }
+.layout[data-checkout] .toolbar { color: #fff; background: linear-gradient(#0a5159, #0f6b69); }
+.layout[data-checkout] { padding-top: env(safe-area-inset-top, 0px); background: #0a5159; }
 .layout[data-checkout] .toolbar { margin: 0; padding-inline: 14px; }
 .layout[data-checkout] .toolbar .close { right: 14px; }
 .layout[data-checkout] .toolbar .back { left: 14px; }
@@ -393,7 +386,7 @@
   .layout[data-checkout] .toolbar {
     grid-area: 1 / 1 / 2 / -1;
     padding: 0;
-    background: linear-gradient(to right, #ffedc5 var(--overview), var(--paper) var(--overview));
+    background: linear-gradient(to right, #0f6b69 var(--overview), var(--paper) var(--overview));
   }
   .layout[data-checkout] .brand { margin-right: calc(100% - var(--overview)); }
   .layout[data-checkout] .toolbar .back { left: 18px; }
@@ -405,7 +398,8 @@
     flex-direction: column;
     align-items: stretch;
     overflow: hidden;
-    background: var(--chosen);
+    background: linear-gradient(#0f6b69, #3aa58f);
+    color: #fff;
   }
   .planOverview .promise {
     grid-template-columns: 1fr;
@@ -458,6 +452,5 @@
   .billing { padding-top: 10px; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .layout[data-explore] { --time-fade: none; }
   .plan { transition: none; }
 }

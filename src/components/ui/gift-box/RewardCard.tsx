@@ -7,9 +7,10 @@ import {
   Variants,
 } from 'framer-motion';
 import { mutate as mutateGlobal } from 'swr';
-import { Check, ChevronRight, Loader2, Dices, Gift, Play } from 'lucide-react';
+import { Check, Loader2, Dices, Gift, Play } from 'lucide-react';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import Frog from '@/components/ui/frog';
 import { takePlusOfferAfterAd } from '@/lib/ads';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
@@ -249,7 +250,6 @@ export function GoldenRewardButton({
 const AD_OFFER_PALETTE = {
   double: { top: '#fbbf24', bottom: '#f97316', lip: '#c2410c', glow: 'rgba(251,191,36,0.6)', ink: '#c2410c' },
   reroll: { top: '#a78bfa', bottom: '#7c3aed', lip: '#4c1d95', glow: 'rgba(167,139,250,0.6)', ink: '#6d28d9' },
-  plus: { top: '#2f7d50', bottom: '#1d5a3f', lip: '#0b271c', glow: 'rgba(251,191,36,0.45)', ink: '#3b2708' },
 } as const;
 
 export function SkipAdsLink({
@@ -258,9 +258,6 @@ export function SkipAdsLink({
   visible = true,
   onClick,
   disabled,
-  tone = 'dark',
-  quiet = false,
-  featured = false,
   className,
 }: {
   label: string;
@@ -268,9 +265,6 @@ export function SkipAdsLink({
   visible?: boolean;
   onClick: () => void;
   disabled?: boolean;
-  tone?: 'dark' | 'light';
-  quiet?: boolean;
-  featured?: boolean;
   className?: string;
 }) {
   const trackedRef = useRef(false);
@@ -281,69 +275,18 @@ export function SkipAdsLink({
     trackAnalyticsEvent('skip_ads_offered', { placement });
   }, [visible, placement]);
 
-  if (featured) {
-    return (
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          onClick();
-        }}
-        disabled={disabled}
-        aria-label={`${label}. Try it free.`}
-        className={cn(
-          'group mx-auto flex min-h-12 items-center justify-center gap-2 rounded-2xl pl-2 pr-3 text-[15px] font-black text-amber-200 transition-[transform,background-color] duration-150 hover:bg-white/10 active:scale-95 disabled:opacity-50',
-          className,
-        )}
-      >
-        <Icon name="frogPlus" className="bonus-plus-shake h-9 w-9 shrink-0 drop-shadow-[0_2px_0_rgba(0,0,0,0.25)]" />
-        <span className="whitespace-nowrap">{label}</span>
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" strokeWidth={3} />
-      </button>
-    );
-  }
-
-  if (quiet) {
-    return (
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          onClick();
-        }}
-        disabled={disabled}
-        aria-label={`${label}. Try it free.`}
-        className={cn(
-          'group mx-auto flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-white/55 transition-colors duration-150 hover:text-white disabled:opacity-50',
-          className,
-        )}
-      >
-        <Icon name="frogPlus" className="h-4 w-4 shrink-0" />
-        <span>{label}</span>
-        <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" strokeWidth={3} />
-      </button>
-    );
-  }
-
   return (
-    <button
-      type="button"
+    <PlusButton
+      shape="small"
+      title={label}
+      disabled={disabled}
+      aria-label={`${label}. Try it free.`}
+      className={cn('mx-auto', className)}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
       }}
-      disabled={disabled}
-      aria-label={`${label}. Try it free.`}
-      className={cn(
-        'group mx-auto -mt-2 mb-3 flex min-h-10 items-center justify-center gap-2 rounded-2xl px-3 py-1 text-[15px] font-black transition-[transform,background-color] duration-150 active:scale-95 disabled:opacity-50',
-        tone === 'light' ? 'text-white hover:bg-white/15' : 'text-amber-200 hover:bg-white/10',
-        className,
-      )}
-    >
-      <Icon name="frogPlus" className="h-8 w-8 shrink-0 animate-wiggle drop-shadow-[0_2px_0_rgba(0,0,0,0.25)]" />
-      <span>{label}</span>
-      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" strokeWidth={3} />
-    </button>
+    />
   );
 }
 
@@ -398,16 +341,26 @@ export function PlusOfferButton({
   }, [anchorFrom, anchorTo, anchorReady, reduceMotion]);
 
   const gift = GIFT_BUTTON_PALETTE[rarity ?? 'common'] ?? GIFT_BUTTON_PALETTE.common;
-  const palette = plus
-    ? AD_OFFER_PALETTE.plus
-    : intent === 'another'
-      ? { ...gift, ink: gift.lip }
-      : AD_OFFER_PALETTE[intent];
+  const palette = intent === 'another' ? { ...gift, ink: gift.lip } : AD_OFFER_PALETTE[intent];
 
   const subline = plus ? 'With Plus' : 'Watch a short ad';
   const label = anchor
     ? `Get ${anchor.to} ${anchor.unit} instead of ${anchor.from}. ${subline}`
     : `${title ?? ''}. ${subline}`;
+
+  if (plus) {
+    return (
+      <PlusButton
+        title={busy ? busyLabel ?? 'Loading...' : anchor ? `Get ${shown} ${anchor.unit} with Plus` : title}
+        sub={anchor ? `Instead of ${anchor.from}` : 'With Plus'}
+        trailing={visual}
+        busy={busy}
+        disabled={disabled}
+        aria-label={label}
+        onClick={onClick}
+      />
+    );
+  }
 
   return (
     <button
@@ -428,12 +381,7 @@ export function PlusOfferButton({
     >
       <span aria-hidden className="gift-open-halo" />
       <span aria-hidden className="gift-open-lip" />
-      <span
-        className={cn(
-          'gift-open-face ad-offer-face',
-          plus && 'ring-1 ring-inset ring-[#fbbf24]/60',
-        )}
-      >
+      <span className="gift-open-face ad-offer-face">
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-[20px]"
@@ -444,14 +392,11 @@ export function PlusOfferButton({
         <span aria-hidden className="relative h-11 w-11 shrink-0">
           <span
             className={cn(
-              'grid h-full w-full place-items-center rounded-full shadow-[inset_0_-3px_0_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.22)]',
-              plus
-                ? 'bg-[#fff8dc] text-amber-900 ring-2 ring-[#fbbf24]'
-                : 'bg-white/95',
-              intent === 'reroll' && !plus && 'ad-offer-dice',
-              intent === 'another' && !plus && 'gift-open-icon',
+              'grid h-full w-full place-items-center rounded-full shadow-[inset_0_-3px_0_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.22)] bg-white/95',
+              intent === 'reroll' && 'ad-offer-dice',
+              intent === 'another' && 'gift-open-icon',
             )}
-            style={plus ? undefined : { color: palette.ink }}
+            style={{ color: palette.ink }}
           >
             {visual}
           </span>
@@ -470,12 +415,7 @@ export function PlusOfferButton({
           )}
         </span>
 
-        <span
-          className={cn(
-            'relative flex min-w-0 flex-1 flex-col leading-tight',
-            plus && 'items-center text-center',
-          )}
-        >
+        <span className="relative flex min-w-0 flex-1 flex-col leading-tight">
           {busy ? (
             <span className="truncate text-[21px] font-black tracking-tight">
               {busyLabel ?? 'Loading...'}
@@ -483,10 +423,7 @@ export function PlusOfferButton({
           ) : anchor ? (
             <span className="flex items-baseline gap-1.5 whitespace-nowrap">
               <span
-                className={cn(
-                  'text-[16px] font-black tabular-nums line-through decoration-2',
-                  plus ? 'text-white/50 decoration-[#fde68a]/80' : 'text-white/75 decoration-white/80',
-                )}
+                className="text-[16px] font-black tabular-nums text-white/75 line-through decoration-white/80 decoration-2"
               >
                 {anchor.from}
               </span>
@@ -494,10 +431,7 @@ export function PlusOfferButton({
                 initial={false}
                 animate={landed ? { scale: [1, 1.18, 1] } : { scale: 1 }}
                 transition={{ duration: 0.35, ease: 'easeOut' }}
-                className={cn(
-                  'origin-left text-[28px] font-black tabular-nums leading-none tracking-tight',
-                  plus && 'origin-center text-[#fde68a]',
-                )}
+                className="origin-left text-[28px] font-black tabular-nums leading-none tracking-tight"
               >
                 {shown}
               </motion.span>
@@ -513,16 +447,13 @@ export function PlusOfferButton({
         <span
           aria-hidden
           className={cn(
-            'relative grid h-10 w-10 shrink-0 place-items-center rounded-full shadow-[inset_0_-3px_0_rgba(0,0,0,0.14),0_2px_5px_rgba(0,0,0,0.2)] [text-shadow:none]',
+            'relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_-3px_0_rgba(0,0,0,0.14),0_2px_5px_rgba(0,0,0,0.2)] [text-shadow:none]',
             !busy && 'ad-offer-play',
-            plus ? 'bg-[#fbbf24] text-[#3b2708]' : 'bg-white',
           )}
-          style={plus ? undefined : { color: palette.ink }}
+          style={{ color: palette.ink }}
         >
           {busy ? (
             <Loader2 className="h-4 w-4 animate-spin" strokeWidth={3} />
-          ) : plus ? (
-            <ChevronRight className="h-5 w-5" strokeWidth={3} />
           ) : (
             <Play className="ml-0.5 h-4 w-4" fill="currentColor" strokeWidth={0} />
           )}
@@ -555,14 +486,6 @@ const BONUS_PART_ICON: Record<BonusPart['kind'], string> = {
   flies: '/widgets/Fly.svg',
 };
 
-const PLUS_HERO_PALETTE = {
-  top: '#fcd04d',
-  bottom: '#f4b72e',
-  lip: '#b7791f',
-  glow: 'rgba(251,191,36,0.55)',
-  ink: '#3d2905',
-} as const;
-
 export function BonusHeroButton({
   mode,
   visual,
@@ -583,7 +506,7 @@ export function BonusHeroButton({
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const plus = mode === 'plus';
-  const palette = plus ? PLUS_HERO_PALETTE : AD_OFFER_PALETTE.double;
+  const palette = AD_OFFER_PALETTE.double;
   const subline = plus ? 'With Plus' : 'Watch a short ad';
   const spoken = parts?.length
     ? `: ${parts
@@ -595,6 +518,39 @@ export function BonusHeroButton({
         .join(' and ')}`
     : '';
 
+  const chips = parts?.length ? (
+    <span className={cn('mt-1 flex items-center gap-1.5 whitespace-nowrap', plus && 'justify-center')}>
+      {parts.map((part) => (
+        <span
+          key={part.kind}
+          className="flex h-[22px] items-center gap-1 rounded-full bg-black/15 pl-[3px] pr-2 text-[13px] font-black tabular-nums"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={BONUS_PART_ICON[part.kind]}
+            alt=""
+            className="h-[17px] w-[17px] object-contain"
+          />
+          +{part.amount}
+        </span>
+      ))}
+    </span>
+  ) : null;
+
+  if (plus) {
+    return (
+      <PlusButton
+        title={busy ? busyLabel ?? 'Loading...' : `${title} with Plus`}
+        sub={chips}
+        trailing={visual}
+        busy={busy}
+        disabled={disabled}
+        aria-label={`${title}${spoken}. ${subline}`}
+        onClick={onClick}
+      />
+    );
+  }
+
   return (
     <button
       type="button"
@@ -603,8 +559,7 @@ export function BonusHeroButton({
       aria-label={`${title}${spoken}. ${subline}`}
       data-busy={busy || undefined}
       className={cn(
-        'gift-open-btn group relative w-full min-w-0 pb-1.5 text-left outline-none disabled:cursor-not-allowed disabled:opacity-70',
-        plus ? 'text-[#3d2905]' : 'text-white',
+        'gift-open-btn group relative w-full min-w-0 pb-1.5 text-left text-white outline-none disabled:cursor-not-allowed disabled:opacity-70',
       )}
       style={
         {
@@ -617,12 +572,7 @@ export function BonusHeroButton({
     >
       <span aria-hidden className="gift-open-halo" />
       <span aria-hidden className="gift-open-lip" />
-      <span
-        className={cn(
-          'gift-open-face ad-offer-face !gap-2.5',
-          plus && 'ring-1 ring-inset ring-white/40',
-        )}
-      >
+      <span className="gift-open-face ad-offer-face !gap-2.5">
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-[20px]"
@@ -637,57 +587,27 @@ export function BonusHeroButton({
           </span>
         </span>
 
-        <span
-          className={cn(
-            'relative flex min-w-0 flex-1 flex-col leading-tight',
-            plus && !parts?.length && 'items-center text-center',
-          )}
-        >
+        <span className="relative flex min-w-0 flex-1 flex-col leading-tight">
           <span className="truncate whitespace-nowrap text-[17px] font-black tracking-tight">
             {busy ? (busyLabel ?? 'Loading...') : title}
           </span>
-          {parts?.length ? (
-            <span className="mt-1 flex items-center gap-1.5 whitespace-nowrap">
-              {parts.map((part) => (
-                <span
-                  key={part.kind}
-                  className="flex h-[22px] items-center gap-1 rounded-full bg-black/15 pl-[3px] pr-2 text-[13px] font-black tabular-nums"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={BONUS_PART_ICON[part.kind]}
-                    alt=""
-                    className="h-[17px] w-[17px] object-contain"
-                  />
-                  +{part.amount}
-                </span>
-              ))}
-            </span>
-          ) : null}
+          {chips}
         </span>
 
-        {plus && !busy ? (
-          <Icon
-            name="frogPlus"
-            className="plus-cta-frog relative -my-2 h-12 w-12 shrink-0 drop-shadow-[0_3px_0_rgba(120,80,10,0.35)]"
-          />
-        ) : (
-          <span
-            aria-hidden
-            className={cn(
-              'relative grid h-10 w-10 shrink-0 place-items-center rounded-full shadow-[inset_0_-3px_0_rgba(0,0,0,0.14),0_2px_5px_rgba(0,0,0,0.2)] [text-shadow:none]',
-              !busy && 'ad-offer-play',
-              plus ? 'bg-white/60 text-[#3d2905]' : 'bg-white',
-            )}
-            style={plus ? undefined : { color: palette.ink }}
-          >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={3} />
-            ) : (
-              <Play className="ml-0.5 h-4 w-4" fill="currentColor" strokeWidth={0} />
-            )}
-          </span>
-        )}
+        <span
+          aria-hidden
+          className={cn(
+            'relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_-3px_0_rgba(0,0,0,0.14),0_2px_5px_rgba(0,0,0,0.2)] [text-shadow:none]',
+            !busy && 'ad-offer-play',
+          )}
+          style={{ color: palette.ink }}
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={3} />
+          ) : (
+            <Play className="ml-0.5 h-4 w-4" fill="currentColor" strokeWidth={0} />
+          )}
+        </span>
       </span>
       {!busy &&
         GIFT_SPARKLES.map((sparkle) => (

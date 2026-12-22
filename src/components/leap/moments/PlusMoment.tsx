@@ -9,9 +9,12 @@ import { playFlyLand, playPop, playPurchaseFanfare } from '@/lib/catchSounds';
 import { plusWeeksTotal, upcomingPlusWeeks } from '@/lib/leap/plusWeeks';
 import type { LeapView } from '@/lib/leap/types';
 import { weekEndDay } from '../leapCopy';
+import { LeapThrone } from '../world/LeapThrone';
+import { leapMood } from '../world/LeapWorld';
 import { LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Pad, PlusBubble } from './pieces';
+import { GiftImage, MomentFrog, PlusBubble } from './pieces';
 import styles from './Moments.module.css';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 const WEEKS = 4;
 const ARRIVE = 420;
@@ -55,23 +58,23 @@ export function PlusMoment({ view, open, onClose }: {
     if (!reduce) frog.current?.fireEmote('hop');
   };
   return (
-    <LeapMoment open={open} label="One more gift with Plus" mood="plus"
+    <LeapMoment open={open} label="One more gift with Plus" mood={leapMood(view.league)} className={styles.pitching}
       onClose={() => onClose(false)} onSkip={done ? undefined : skip}>
-      <MomentTitle id="plus" title="There’s one more"
-        body={beat >= 2 ? `You already earned it. Join Plus by ${weekEndDay(view.week.weekKey)} to open it.` : ' '} />
+      <MomentTitle id="plus" title="One more gift for you"
+        body={beat >= 2 ? `You earned it with your weekly goal. Join Plus by ${weekEndDay(view.week.weekKey)} to open it.` : ' '} />
       <div className={styles.stage}>
-        <Pad>
+        <LeapThrone league={view.league} className={styles.stageThrone}>
           <motion.span className={styles.plusHero} initial={false}
             animate={beat >= 1 ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: '-30dvh', scale: 0.5 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', duration: 1, bounce: 0.3 }}>
             <PlusBubble view={view} rewards={view.week.chest.plusRewards} onClick={poke} />
           </motion.span>
-          <span className={styles.plusFrog}><MomentFrog ref={frog} /></span>
-        </Pad>
+          <span className={styles.seat}><MomentFrog ref={frog} /></span>
+        </LeapThrone>
       </div>
       <MomentFooter show={beat >= WEEK_BEAT}>
         <div className={styles.weeks}>
-          <strong>And a new one every week you reach your goal</strong>
+          <strong>An extra gift for every weekly goal</strong>
           <ol>
             {weeks.map((week, i) => (
               <motion.li key={i} initial={false}
@@ -82,14 +85,22 @@ export function PlusMoment({ view, open, onClose }: {
               </motion.li>
             ))}
           </ol>
-          <motion.p initial={false} animate={beat >= TOTAL_BEAT ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.9 }}
+          <motion.div className={styles.total} initial={false} animate={beat >= TOTAL_BEAT ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.9 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.5, bounce: 0.4 }}>
-            <b>+{total.gifts}</b> {total.gifts === 1 ? 'gift' : 'gifts'}
-            {total.flies > 0 && <><i /><FlyIcon textPx={18} alwaysPlay /><b>+{total.flies}</b> flies</>}
-            <small>in {WEEKS} weeks</small>
-          </motion.p>
+            <p>In {WEEKS} weeks you get</p>
+            <span>
+              <GiftImage view={view} rewards={weeks[weeks.length - 1]?.rewards ?? []} />
+              <span><b>+{total.gifts}</b> {total.gifts === 1 ? 'gift' : 'gifts'}</span>
+            </span>
+            {total.flies > 0 && (
+              <span>
+                <FlyIcon textPx={26} alwaysPlay />
+                <span><b>+{total.flies}</b> flies</span>
+              </span>
+            )}
+          </motion.div>
         </div>
-        <button type="button" className={styles.goldButton} onClick={() => onClose(true)}>Open it with Plus</button>
+        <PlusButton title="Open it with Plus" onClick={(event) => { event.stopPropagation(); onClose(true); }} />
         <MomentButton quiet onClick={() => onClose(false)}>Not now</MomentButton>
       </MomentFooter>
     </LeapMoment>

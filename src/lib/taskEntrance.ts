@@ -1,5 +1,6 @@
 'use client';
 
+import { createFlySprite, FLY_ART_RATIO } from '@/lib/flySprite';
 import { hapticTick } from '@/lib/haptics';
 import { playTaskAdd } from '@/lib/catchSounds';
 
@@ -45,7 +46,6 @@ export function markFreshTasks(
 let pendingOrigin: { rect: DOMRect; until: number } | null = null;
 
 export function launchTaskEntranceFrom(rect: DOMRect) {
-  preloadFly();
   pendingOrigin = { rect, until: Date.now() + FRESH_TTL_MS };
 }
 
@@ -212,15 +212,6 @@ function revealInScroller(row: HTMLElement, scroller: HTMLElement | null) {
 }
 
 const FLIGHT_MS = 540;
-const FLY_SRC = '/widgets/Fly.svg';
-let flyPreloaded = false;
-
-function preloadFly() {
-  if (flyPreloaded || typeof Image === 'undefined') return;
-  flyPreloaded = true;
-  const img = new Image();
-  img.src = FLY_SRC;
-}
 
 function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
   const cx = 3 * x1;
@@ -290,8 +281,12 @@ export function flyIntoSlot(
   host: HTMLElement = document.body,
   signal?: AbortSignal,
 ) {
-  const first = slot.getBoundingClientRect();
-  const size = Math.max(28, Math.min(40, first.width * 0.86));
+  const perch = slot.querySelector('canvas') ?? slot;
+  const first = perch.getBoundingClientRect();
+  const size =
+    perch instanceof HTMLCanvasElement
+      ? perch.offsetWidth || first.width
+      : Math.max(28, Math.min(40, first.width * 0.86)) / FLY_ART_RATIO;
   const startX = origin.left + origin.width / 2;
   const startY = origin.top + origin.height / 2;
   let targetX = first.left + first.width / 2;
@@ -305,14 +300,8 @@ export function flyIntoSlot(
     'position:fixed;inset:0;pointer-events:none;z-index:10050;overflow:hidden';
   const body = document.createElement('div');
   body.style.cssText = `position:absolute;left:0;top:0;width:${size}px;height:${size}px;opacity:0;will-change:transform,opacity;transform:translate3d(${startX - size / 2}px,${startY - size / 2}px,0) scale(0.5)`;
-  const fly = document.createElement('img');
-  fly.src = FLY_SRC;
-  fly.alt = '';
-  fly.decoding = 'sync';
-  fly.draggable = false;
-  fly.style.cssText =
-    'display:block;width:100%;height:100%;filter:drop-shadow(0 3px 4px rgba(15,23,42,0.22))';
-  body.appendChild(fly);
+  const sprite = createFlySprite(size);
+  body.appendChild(sprite.node);
   layer.appendChild(body);
   // Native dialogs paint above body portals, including the board composer.
   host.appendChild(layer);
@@ -327,6 +316,7 @@ export function flyIntoSlot(
     document.removeEventListener('visibilitychange', onHidden);
     signal?.removeEventListener('abort', finish);
     layer.style.display = 'none';
+    sprite.destroy();
     window.setTimeout(() => layer.remove(), 48);
   };
   const onHidden = () => {
@@ -340,8 +330,8 @@ export function flyIntoSlot(
   const tick = (now: number) => {
     if (finished) return;
     const p = Math.min(1, Math.max(0, (now - begin) / FLIGHT_MS));
-    if (slot.isConnected) {
-      const r = slot.getBoundingClientRect();
+    if (perch.isConnected) {
+      const r = perch.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
         targetX = r.left + r.width / 2;
         targetY = r.top + r.height / 2;

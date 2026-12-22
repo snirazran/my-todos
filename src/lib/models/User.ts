@@ -53,6 +53,7 @@ const UserSchema = new Schema<UserDoc>(
     pondReplies: { type: [Schema.Types.Mixed], default: undefined, select: false },
     pondStickers: { type: [Schema.Types.Mixed], default: undefined, select: false },
     pondPin: { type: Schema.Types.Mixed, default: undefined },
+    stickerBook: { type: Schema.Types.Mixed, default: undefined, select: false },
     suggestionSnoozes: {
       type: [
         {

@@ -1,13 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { PlusPreviewIntro } from '@/components/ui/PlusPreview';
 import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
 import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
 import { presentRewardHaul } from '@/components/ui/questRewardReveal';
-import { Icon } from '@/components/ui/Icon';
-import { LeapPlusButton } from '@/components/leap/LeapPlusButton';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import type { EarnedOutfit, PlusFocus, Prize } from '@/lib/plus/rewards';
 import type { SeasonOffer } from '@/lib/plus/seasonOffer';
 import { CATALOG, byId, sortByRarity } from '@/lib/skins/catalog';
@@ -154,6 +152,10 @@ export default function PlusPreview() {
     setSnapshot(samplePreview(ended, empty));
     setOpen(true);
   };
+  const [sampleSeason] = useState<PlusPreviewPayload>(() => ({
+    ...samplePreview(false, true),
+    preview: { phase: 'closed', startedAt: at(-9), endsAt: at(-6), offerUntil: null, offer: false },
+  }));
   const [intro, setIntro] = useState(false);
   const [membership, setMembership] = useState<PlusStatus | null>(null);
   const [welcome, setWelcome] = useState<PlusStatus | null>(null);
@@ -195,34 +197,15 @@ export default function PlusPreview() {
       <button id="dev-open-haul-small" onClick={() => showHaul(2, 0)}>Haul: small</button>
       <button id="dev-open-haul-big" onClick={() => showHaul(18, 4)}>Haul: big</button>
       <div id="dev-buttons" className="flex w-full max-w-sm flex-col gap-5 pt-6">
-        <button
-          type="button"
-          className="plus-upgrade-button plus-club group relative isolate flex min-h-[60px] w-full items-center gap-2.5 rounded-[18px] py-2 pl-2 pr-3 text-left"
-        >
-          <span className="-my-3 shrink-0">
-            <Icon name="frogPlus" className="h-[58px] w-[58px]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-black leading-tight tracking-tight">Try Frogress Plus</span>
-            <span className="plus-club-sub mt-0.5 block text-[12.5px] font-bold leading-snug">
-              <span className="font-black text-[#3a2700]">2×</span> rewards, every Special item
-            </span>
-          </span>
-          <ChevronRight aria-hidden className="h-5 w-5 shrink-0 opacity-70" strokeWidth={3} />
-        </button>
-        <LeapPlusButton title="Unlock Plus" subtitle="Extra reward every tier" onClick={() => {}} />
-        <button
-          type="button"
-          className="plus-upgrade-button plus-club-soft inline-flex min-h-9 items-center gap-1 self-start rounded-full px-3 text-[12px] font-black tracking-wide"
-        >
-          <Icon name="frogPlus" label="Plus" className="-my-1 h-6 w-6" />
-          12 look slots
-        </button>
+        <PlusButton title="Try Frogress Plus" sub="2× rewards, every Special item" />
+        <PlusButton title="Open it with Plus" />
+        <PlusButton shape="small" title="Unlock with Plus" className="self-start" />
+        <PlusButton shape="tile" title="12 looks with Plus" className="w-24" />
       </div>
       <PlusUpgradeModal
         open={open}
         onClose={() => { setOpen(false); setSnapshot(undefined); }}
-        previewSnapshot={snapshot}
+        previewSnapshot={snapshot ?? sampleSeason}
         placement={placement === 'room_shop' ? 'shop_plus_slot' : placement}
         focus={wearing ? undefined : SAMPLE_FOCUS[placement]}
         frogName="Pebble"

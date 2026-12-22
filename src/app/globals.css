@@ -1996,20 +1996,6 @@ body.dragging {
   box-shadow: inset 0 0 0 1.5px rgba(245, 200, 76, 0.5), inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
 }
 
-@keyframes plus-cta-sway {
-  0%, 78%, 100% { transform: rotate(0deg); }
-  82% { transform: rotate(3deg); }
-  86% { transform: rotate(-3deg); }
-  90% { transform: rotate(1.5deg); }
-  94% { transform: rotate(-0.75deg); }
-}
-.plus-cta-sway {
-  display: inline-flex;
-  transform: rotate(0deg);
-  transform-origin: 50% 70%;
-  animation: plus-cta-sway 4.5s ease-in-out infinite;
-}
-
 @keyframes plus-cta-frog {
   0%, 70%, 100% { transform: translateY(0) rotate(0deg); }
   76% { transform: translateY(-4px) rotate(-8deg); }
@@ -2022,7 +2008,6 @@ body.dragging {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plus-cta-sway { animation: none; }
   .plus-cta-frog { animation: none; }
 }
 
@@ -3129,40 +3114,11 @@ body.dragging {
   animation: gift-open-hop 2.8s ease-in-out infinite;
 }
 
-.bonus-plus-shake {
-  transform-origin: 50% 70%;
-  animation: bonus-plus-shake 4.2s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1.4s infinite;
-}
-
-@keyframes bonus-plus-shake {
-  0%,
-  74%,
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
-  77% {
-    transform: rotate(-14deg) scale(1.14);
-  }
-  81% {
-    transform: rotate(12deg) scale(1.14);
-  }
-  85% {
-    transform: rotate(-9deg) scale(1.1);
-  }
-  89% {
-    transform: rotate(6deg) scale(1.05);
-  }
-  93% {
-    transform: rotate(-2deg) scale(1.02);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ad-offer-play,
   .ad-offer-dice,
   .ad-offer-badge,
-  .decision-icon,
-  .bonus-plus-shake {
+  .decision-icon {
     animation: none;
   }
 }

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
-import { EverydayShelf, PICK_GRID, PlusShelf, ShopCard } from '@/components/ui/shop/ShopShelves';
+import { EverydayShelf, PICK_GRID, PlusHero, PlusShelf, ShopCard, topPlusPick } from '@/components/ui/shop/ShopShelves';
 import {
   ClosetEmptyPrompt,
   ShelfHeader,
@@ -12,9 +12,8 @@ import {
   useShelfGrid,
 } from '@/components/ui/skins/DressingRoom';
 import { FilterBar } from '@/components/ui/skins/FilterBar';
-import { RoomPreview } from '@/components/room/RoomPreview';
 import { isRoomNight } from '@/lib/room/roomStore';
-import { PurchaseSheet } from '@/components/ui/skins/PurchaseSheet';
+import { PurchaseSheet, type LookOffer, type PurchaseNeighbor } from '@/components/ui/skins/PurchaseSheet';
 import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
@@ -38,6 +37,7 @@ import {
   isPlusFurnitureFamily,
   lookPieceItem,
   placeFurniture,
+  furnitureThemeName,
   type FurnitureDiscount,
   type FurnitureFamily,
   type FurnitureItem,
@@ -296,6 +296,12 @@ export function FurnitureShopShelves({
     };
   }, [catalog, specialFamilies, plusFamilies]);
 
+  const plusHero = topPlusPick(
+    plusPicks,
+    (family) => family.items[0].rarity,
+    (family) => family.items.every((item) => owned.has(item.id)),
+  );
+
   const loading = isLoading && !data;
   const refreshState: RefreshState | null =
     guest || !data || special.length + plusPicks.length === 0
@@ -365,8 +371,14 @@ export function FurnitureShopShelves({
               </div>
             )}
             {plusPicks.length > 0 && (
-              <PlusShelf>
-                {plusPicks.map((family, index) => (
+              <PlusShelf hero={plusHero && (
+                <PlusHero name={familyName(plusHero)} rarity={plusHero.items[0].rarity} action="See it in my room"
+                  price={isPlus ? plusHero.items[0].priceFlies : undefined}
+                  onTap={() => onOpen(plusHero.items.find((item) => !owned.has(item.id)) ?? plusHero.items[0])}>
+                  <span className="relative block h-full w-full"><FurnitureArt item={plusHero.items[0]} /></span>
+                </PlusHero>
+              )}>
+                {plusPicks.filter((family) => family !== plusHero).map((family, index) => (
                   <FurnitureShopTile key={family.key} family={family} owned={owned} balance={balance}
                     plus hidePrice={!isPlus} index={index} onTap={onOpen} />
                 ))}
@@ -546,51 +558,52 @@ function swatchItem(item: FurnitureItem): ItemDef {
   } as ItemDef;
 }
 
-type PreviewView = 'room' | 'item';
+const LOOK_PIECES = 4;
+const FREE_BETWEEN_PLUS = 3;
 
-function PreviewViewSwitch({
-  value,
-  onChange,
-}: {
-  value: PreviewView;
-  onChange: (next: PreviewView) => void;
-}) {
-  const options: { id: PreviewView; label: string }[] = [
-    { id: 'room', label: 'Room' },
-    { id: 'item', label: 'Item' },
-  ];
-  return (
-    <div
-      role="tablist"
-      aria-label="Preview"
-      className="absolute left-2.5 top-2.5 z-10 grid grid-cols-2 gap-0.5 rounded-[12px] bg-card/85 p-0.5 shadow-[0_2px_6px_rgba(15,23,42,0.14)] backdrop-blur-sm"
-    >
-      {options.map((option) => {
-        const active = option.id === value;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => {
-              if (active) return;
-              hapticSelect();
-              onChange(option.id);
-            }}
-            className={cn(
-              'h-8 min-w-[3.75rem] rounded-[10px] px-3 text-[13px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-              active
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground',
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+function furnitureShelf({ catalog, owned, shelf, isPlus }: FurnitureState) {
+  const families = groupFurnitureFamilies(
+    catalog.filter((item) => !item.hidden && !isFreeFurniture(item)),
   );
+  const rows = families.flatMap((family) => {
+    const item = family.items.find((entry) => !owned.has(entry.id));
+    if (!item) return [];
+    const plus = isPlusFurnitureFamily(item, shelf);
+    if (!plus && !isFurnitureBuyable(item, shelf, isPlus)) return [];
+    const started = family.items.some((entry) => owned.has(entry.id));
+    return [{ key: family.key, item, items: family.items.filter((entry) => !owned.has(entry.id)), started, plus, locked: plus && !isPlus }];
+  });
+  const rank = new Map([...shelf.free, ...shelf.plus].map((key, index) => [key, index]));
+  return rows.sort((a, b) =>
+    (rank.get(a.key) ?? rank.size) - (rank.get(b.key) ?? rank.size) ||
+    rarityRank[a.item.rarity] - rarityRank[b.item.rarity] ||
+    FURNITURE_SPOTS.indexOf(a.item.spot) - FURNITURE_SPOTS.indexOf(b.item.spot) ||
+    a.item.theme.localeCompare(b.item.theme));
+}
+
+type FurnitureRow = ReturnType<typeof furnitureShelf>[number];
+
+function weavePlus(rows: FurnitureRow[]) {
+  const plus = rows.filter((row) => row.plus);
+  const woven: FurnitureRow[] = [];
+  rows.filter((row) => !row.plus).forEach((row, index) => {
+    woven.push(row);
+    if ((index + 1) % FREE_BETWEEN_PLUS === 0) woven.push(...plus.splice(0, 1));
+  });
+  return [...woven, ...plus];
+}
+
+function matchingFurniture(rows: FurnitureRow[], item: FurnitureItem, balance: number) {
+  const others = rows
+    .filter((row) => !row.locked && !row.started && row.item.spot !== item.spot)
+    .map((row) => ({ ...row, item: row.items.find((entry) => entry.colour === item.colour) ?? row.item }));
+  const themed = others.filter((row) => row.item.theme === item.theme);
+  const near = (row: FurnitureRow) => Math.abs(row.item.priceFlies - item.priceFlies);
+  const choices = themed.length ? themed : others.slice().sort((a, b) =>
+    Number(b.item.priceFlies <= balance) - Number(a.item.priceFlies <= balance) || near(a) - near(b));
+  const spots = new Set<FurnitureSpot>();
+  const picks = choices.filter((row) => !spots.has(row.item.spot) && spots.add(row.item.spot));
+  return { picks: picks.slice(0, LOOK_PIECES), themed: themed.length > 0 };
 }
 
 export function FurniturePurchaseSheet({
@@ -601,6 +614,7 @@ export function FurniturePurchaseSheet({
   frogIndices,
   onSelect,
   onClose,
+  onVisitShop,
 }: {
   furniture: FurnitureState;
   item: FurnitureItem | null;
@@ -609,15 +623,24 @@ export function FurniturePurchaseSheet({
   frogIndices?: Partial<Record<WardrobeSlot, number>>;
   onSelect: (item: FurnitureItem) => void;
   onClose: () => void;
+  onVisitShop?: () => void;
 }) {
   const { catalog, owned, shelf, isPlus, buy, place, isPlaced, look } = furniture;
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<PreviewView>('room');
-  const [night, setNight] = useState(() => isRoomNight());
+  const [route, setRoute] = useState<FurnitureRow[]>([]);
   const previewLook = useMemo(
     () => (item ? placeFurniture(look, item) : null),
     [item, look],
   );
+  const rows = useMemo(() => furnitureShelf(furniture), [furniture]);
+  const itemKey = item && furnitureFamilyKey(item);
+  const isOpen = !!item;
+  useEffect(() => {
+    setRoute((current) => {
+      if (!isOpen) return [];
+      return current.length ? current : weavePlus(rows);
+    });
+  }, [isOpen, rows]);
 
   const family = useMemo(() => {
     if (!item) return [];
@@ -636,7 +659,61 @@ export function FurniturePurchaseSheet({
 
   const sale = item ? furniture.data?.saleById?.[item.id] : undefined;
   const placed = item ? isPlaced(item) : false;
-  const plusLocked = !!item && !isPlus && isPlusFurnitureFamily(item, shelf);
+  const plusPick = !!item && isPlusFurnitureFamily(item, shelf);
+  const plusLocked = plusPick && !isPlus;
+
+  const priceOf = (entry: FurnitureItem) =>
+    isPlus ? furniture.data?.saleById?.[entry.id]?.price ?? entry.priceFlies : entry.priceFlies;
+  const open = (next: FurnitureItem) => {
+    hapticSelect();
+    setError(null);
+    onSelect(next);
+  };
+  const describeLook = (): LookOffer | undefined => {
+    if (!item) return;
+    const match = matchingFurniture(rows, item, balance);
+    const themeName = furnitureThemeName(item.theme);
+    const browsing = (plusLocked && !owned.has(item.id)) || !match.picks.length;
+    const picks = browsing
+      ? rows.filter((row) => row.plus && row.key !== itemKey)
+      : match.picks;
+    if (!picks.length) return;
+    const theme = groupFurnitureFamilies(
+      catalog.filter((entry) => !entry.hidden && !isFreeFurniture(entry) && entry.theme === item.theme),
+    );
+    const collected = theme.filter(({ items }) => items.some((entry) => owned.has(entry.id))).length;
+    const counted = !!themeName && !plusLocked && (match.themed || collected === theme.length);
+    return {
+      title: browsing ? 'More with Plus'
+        : match.themed && themeName ? `Complete ${themeName}` : 'More for your room',
+      mode: browsing ? 'browse' : 'add',
+      set: counted ? { owned: collected, total: theme.length } : null,
+      pieces: picks.map((row) => ({
+        id: row.item.id,
+        name: row.item.name,
+        rarity: row.item.rarity,
+        price: priceOf(row.item),
+        locked: row.locked,
+        art: <FurnitureArt item={row.item} />,
+        furniture: row.item,
+      })),
+      onOpen: ({ furniture: next }) => next && open(next),
+    };
+  };
+  const walk = route.filter((row) => row.key === itemKey || !owned.has(row.item.id));
+  const at = walk.findIndex((row) => row.key === itemKey);
+  const neighbor = (step: number): PurchaseNeighbor | undefined => {
+    if (at < 0 || walk.length < 3) return;
+    const row = walk[(at + step + walk.length) % walk.length];
+    return {
+      id: row.item.id,
+      name: row.item.name,
+      rarity: row.item.rarity,
+      plus: row.plus,
+      art: <FurnitureArt item={row.item} />,
+      open: () => open(row.item),
+    };
+  };
 
   return (
     <PurchaseSheet
@@ -656,42 +733,37 @@ export function FurniturePurchaseSheet({
               plusSale: !isPlus ? sale : undefined,
               slotLabel: FURNITURE_SPOT_LABEL[item.spot],
               giftKind: isFurnitureBuyable(item, shelf, isPlus) ? 'furniture' : undefined,
+              plus: plusPick,
               plusLocked,
+              leavesAt: plusPick || furniture.specialFamilies.has(furnitureFamilyKey(item)) ? furniture.endsAt : undefined,
+              notInShop: !!furniture.data && !owned.has(item.id) && !plusPick && !isFurnitureBuyable(item, shelf, isPlus),
             }
           : null
       }
-      preview={
-        item ? (
-          <span className="relative block h-full w-full">
-            {view === 'room' && previewLook ? (
-              <RoomPreview
-                look={previewLook}
-                spot={item.spot}
-                frogIndices={frogIndices}
-                night={night}
-                onNightChange={setNight}
-              />
-            ) : (
-              <FurnitureArt item={item} />
-            )}
-            <PreviewViewSwitch value={view} onChange={setView} />
-          </span>
-        ) : null
-      }
-      previewWide
+      scene={item && previewLook ? {
+        kind: 'room',
+        look: previewLook,
+        spot: item.spot,
+        frogIndices,
+        art: <FurnitureArt item={item} />,
+      } : undefined}
+      look={describeLook()}
+      neighbors={{ prev: neighbor(-1), next: neighbor(1) }}
+      equipped={placed}
+      onVisitShop={onVisitShop}
       balance={balance}
       ownedCount={item && owned.has(item.id) ? 1 : 0}
       isGuest={isGuest}
       isPremium={isPlus}
       onUnlockPlus={() => {
         if (item && previewLook) useUIStore.getState().setPremiumModalOpen(true, sale ? 'shop_plus_sale' : 'shop_plus_slot', {
-          kind: 'room', name: item.name, spot: item.spot, look: previewLook, frogIndices, night,
+          kind: 'room', name: item.name, spot: item.spot, look: previewLook, frogIndices, night: isRoomNight(),
         });
       }}
       wishlist={false}
       repeatable={false}
       error={error}
-      equipLabel={placed ? 'In your room' : 'Place in my room'}
+      equipLabel="Place in my room"
       variants={family.map((entry) => ({ item: swatchItem(entry), owned: owned.has(entry.id) }))}
       onPickVariant={(id) => {
         const next = family.find((entry) => entry.id === id);
@@ -700,15 +772,16 @@ export function FurniturePurchaseSheet({
           onSelect(next);
         }
       }}
-      onBuy={async () => {
+      onBuy={async (extras) => {
         if (!item) return false;
         setError(null);
-        const result = await buy(item);
+        const pieces = extras.flatMap((piece) => piece.furniture ?? []);
+        const result = await buy(owned.has(item.id) ? pieces : [item, ...pieces]);
         if (!result.ok) setError(result.error);
         return result.ok;
       }}
-      onEquip={async () => {
-        if (item && !placed) await place(item);
+      onEquip={async (extras) => {
+        if (item) await place(item, ...extras.flatMap((piece) => piece.furniture ?? []));
       }}
     />
   );
