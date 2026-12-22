@@ -447,7 +447,7 @@ function RewardStep({ reward, earned, chosen, onSelect }: { reward: RewardTier; 
         chosen && 'shadow-[inset_0_0_0_2px_#f0b43c] dark:shadow-[inset_0_0_0_2px_#f0b43c]')}>
       <span className="relative grid h-10 w-full place-items-center short:h-8">
         {item ? (
-          <span className="relative block size-11 short:size-9">
+          <span className={cn('relative block', isBox(item) ? 'size-9 short:size-8' : 'size-11 short:size-9')}>
             {isBox(item) ? <BoxArt item={item} paused /> : <ItemArt item={item} />}
           </span>
         ) : flies > 0 ? <FlyAmount amount={flies} size={19} className="font-black text-foreground" /> : <Gift aria-hidden className="size-6 text-muted-foreground" />}

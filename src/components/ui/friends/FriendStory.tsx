@@ -127,7 +127,7 @@ export function TogetherCard({ story, name, myIndices, friendIndices, liveReceiv
         <div className="mt-3.5">
           <PondMeter fraction={progress} />
           <p className="mt-1 text-[13px] font-bold text-muted-foreground">
-            {milestone.left === 1 ? '1 day' : `${milestone.left} days`} until {milestone.target} days together
+            {milestone.left === 1 ? '1 day' : `${milestone.left} days`} until {milestone.target === 7 ? 'your first week' : `${milestone.target} days`} together
           </p>
         </div>
       )}
