@@ -1751,7 +1751,7 @@ export default function FrogodoroSheet({
                                 {isRunning ? 'Pause' : timerActive ? 'Resume' : 'Start focus'}
                                 {!timerActive && startGain > 0 && (
                                   <span className="ml-1 flex items-center">
-                                    <span aria-hidden className="flex"><FlyPriceChip amount={`+${startGain}`} /></span>
+                                    <span aria-hidden className="flex"><FlyPriceChip inset amount={`+${startGain}`} /></span>
                                     <span className="sr-only">{startGain} {startGain === 1 ? 'fly' : 'flies'} to catch</span>
                                   </span>
                                 )}

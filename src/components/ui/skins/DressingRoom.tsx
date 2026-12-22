@@ -1318,7 +1318,7 @@ export function TryOnBar({
             ) : (
               <>
                 Buy
-                <FlyPriceChip amount={price} size={14} />
+                <FlyPriceChip inset amount={price} size={14} />
               </>
             )}
           </button>

@@ -9,6 +9,7 @@ import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { Icon } from '@/components/ui/Icon';
 import { EMOTE_MS, purchaseEmotes } from '@/lib/frogEmotes';
 import { celebratePurchase } from '@/lib/purchaseCelebration';
@@ -115,7 +116,7 @@ export function ShopTryOn({ look, onView, deals, inventory, isPremium, isGuest, 
               setReview(true);
             }}
               className="mb-0.5 flex min-h-10 flex-wrap items-center justify-center gap-1 rounded-[14px] bg-primary px-2 text-sm font-black text-primary-foreground shadow-[0_3px_0_#2c511a] active:translate-y-0.5 active:shadow-none lg:min-h-12">
-              {bundle && !locked ? <>Buy look <FlyPriceChip amount={total} size={14} /></> :
+              {bundle && !locked ? <>Buy look <FlyPriceChip inset amount={total} size={14} /></> :
                 <>{bundle ? 'Review look' : 'View item'} <ChevronRight size={16} strokeWidth={3} /></>}
             </button>
           </>
@@ -171,11 +172,11 @@ export function ShopTryOn({ look, onView, deals, inventory, isPremium, isGuest, 
             {error && <p role="alert" className="mb-3 text-sm font-bold text-destructive">{error}</p>}
             {short && !locked && !pending ? (
               <TopUpButton amount={total - (balance ?? 0)} price={total} reward="to bring the look home" onClick={() => void confirm()} />
+            ) : locked && toBuy.length ? (
+              <PlusButton busy={pending} onClick={() => void confirm()} title="See Plus options" />
             ) : <button type="button" disabled={pending} onClick={() => toBuy.length ? void confirm() : setReview(false)}
-              className={cn('flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-black active:translate-y-0.5 active:shadow-none disabled:opacity-70',
-                locked ? 'plus-club plus-upgrade-button' : 'bg-primary text-primary-foreground shadow-[0_3px_0_#2c511a]')}>
-              {pending ? 'Adding to closet…' : !toBuy.length ? 'Done' : locked ? <><Icon name="frogPlus" className="size-9" />See Plus options<ChevronRight size={18} strokeWidth={3} /></>
-                : <>Confirm purchase <FlyPriceChip amount={total} size={16} /></>}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-black text-primary-foreground shadow-[0_3px_0_#2c511a] active:translate-y-0.5 active:shadow-none disabled:opacity-70">
+              {pending ? 'Adding to closet…' : !toBuy.length ? 'Done' : <>Confirm purchase <FlyPriceChip inset amount={total} size={16} /></>}
             </button>}
             </div>
           </div>

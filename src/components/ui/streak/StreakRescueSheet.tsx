@@ -335,6 +335,7 @@ export function RescueStage({
         <>
           Patch it
           <FlyPriceChip
+            inset
             amount={price}
             size={18}
           />

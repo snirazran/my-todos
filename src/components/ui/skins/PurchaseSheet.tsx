@@ -19,6 +19,7 @@ import { PurchaseBurst } from '@/components/ui/skins/PurchaseBurst';
 import { VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/shop/purchase/PurchaseButtons';
 import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { Studio } from '@/components/ui/shop/purchase/Studio';
 import styles from '@/components/ui/shop/purchase/Studio.module.css';
 import { useWishlistPin } from '@/components/ui/shop/purchase/useWishlistPin';
@@ -371,7 +372,7 @@ export function PurchaseSheet({
         {!giftable ? 'Unavailable as a gift' : !giftMode.friend ? 'Friend unavailable'
           : `Gift to ${giftMode.friend.name || giftMode.friend.frogName}`}
       </span>
-      <FlyPriceChip amount={price} />
+      <FlyPriceChip inset amount={price} />
     </PrimaryButton>
   ) : phase === 'success' ? (
     <>
@@ -382,7 +383,7 @@ export function PurchaseSheet({
     <PrimaryButton onClick={onClose}>{look || neighbors ? 'Keep shopping' : 'Done'}</PrimaryButton>
   ) : plusLocked || plusSale ? (
     <>
-      <button type="button" disabled={busy}
+      <PlusButton disabled={busy}
         onClick={() => {
           onClose();
           onUnlockPlus?.();
@@ -390,16 +391,10 @@ export function PurchaseSheet({
         aria-label={plusSale
           ? `Explore Plus for ${plusSale.percent}% off ${target.name}, ${plusSale.price} flies instead of ${price}`
           : `Explore Plus to buy ${target.name} for ${price} flies`}
-        className="plus-upgrade-button plus-club relative flex h-[60px] w-full touch-manipulation flex-col items-center justify-center rounded-[20px] pl-12 pr-8 focus-visible:outline-none short:h-[52px]">
-        <Icon name="frogPlus" className="plus-cta-frog pointer-events-none absolute -top-2 left-2 h-16 w-16 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]" />
-        <span className="relative flex items-center gap-1.5 text-[17px] font-black leading-tight narrow:text-base">
-          {plusSale ? <><FlyPriceChip amount={plusSale.price} size={14} className="-my-1 py-1 shadow-none" /> with Plus</> : 'Get it with Plus'}
-        </span>
-        <span className="plus-club-sub relative mt-0.5 text-xs font-bold leading-tight">
-          {plusSale ? `Upgrade to save ${plusSale.percent}%` : `${price.toLocaleString()} flies for members`}
-        </span>
-        <ChevronRight aria-hidden className="absolute right-3 size-5" strokeWidth={3} />
-      </button>
+        title={plusSale
+          ? <span className="flex items-center justify-center gap-1.5"><FlyPriceChip inset amount={plusSale.price} size={14} className="-my-1 shadow-none" /> with Plus</span>
+          : 'Get it with Plus'}
+        sub={plusSale ? `Upgrade to save ${plusSale.percent}%` : `${price.toLocaleString()} flies for members`} />
       {plusSale && (canAfford ? (
         <SecondaryButton onClick={handleBuy} disabled={busy}>
           {busy ? <Loader2 className="size-5 animate-spin" />
@@ -428,7 +423,7 @@ export function PurchaseSheet({
     </PrimaryButton>
   ) : extras.length && canAfford ? (
     <PrimaryButton onClick={handleBuy} busy={busy}>
-      {owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip amount={due} size={17} className="shadow-none" />
+      {owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip inset amount={due} size={17} className="shadow-none" />
     </PrimaryButton>
   ) : extras.length ? (
     <TopUpButton amount={shortBy} price={due} reward="to bring the look home" onClick={getFlies} />
@@ -448,7 +443,7 @@ export function PurchaseSheet({
   ) : canAfford ? (
     <div className={cn(giftAction && 'grid grid-cols-[1.7fr_1fr] gap-3')}>
       <PrimaryButton onClick={handleBuy} busy={busy}>
-        Buy <FlyPriceChip amount={price} size={17} className="shadow-none" />
+        Buy <FlyPriceChip inset amount={price} size={17} className="shadow-none" />
       </PrimaryButton>
       {giftAction}
     </div>
@@ -456,7 +451,7 @@ export function PurchaseSheet({
     <button type="button" disabled
       className="flex h-14 w-full items-center justify-center gap-2.5 rounded-[22px] bg-muted text-[16px] font-black text-muted-foreground">
       Sign in to buy
-      <FlyPriceChip amount={price} size={17} className="bg-background text-muted-foreground shadow-none" />
+      <FlyPriceChip inset amount={price} size={17} className="bg-background text-muted-foreground shadow-none" />
     </button>
   ) : (
     <TopUpButton amount={shortBy} price={due} reward="to bring it home" onClick={getFlies} />

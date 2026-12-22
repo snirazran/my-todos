@@ -2,12 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import useSWR, { mutate as revalidateAll } from 'swr';
-import { Check, ChevronDown, ChevronRight, Loader2, Play } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Play } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { cn } from '@/lib/utils';
 import { FlyCounter } from '@/components/ui/FlyCounter';
-import { Icon } from '@/components/ui/Icon';
 import { useUIStore } from '@/lib/uiStore';
 import { useInventory, patchInventoryFlies } from '@/hooks/useInventory';
 import { creditRewardedAd, rewardedAdFailureMessage, rewardedAdsAvailable, showRewardedAd } from '@/lib/ads';
@@ -21,6 +20,7 @@ import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { prefetchStoreBundleBytes } from '@/lib/riveLoader';
 import { emitCampaignTrigger, markCampaignConverted } from '@/lib/campaigns/orchestrator';
 import { BundleArt } from './BundleArt';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 
 const PACK_TONES = [
   'from-slate-100/80 to-slate-50 dark:from-slate-800 dark:to-slate-900',
@@ -299,11 +299,8 @@ export function FlyShopPanel({
 function PlusFliesCard() {
   const openPremium = useUIStore((s) => s.setPremiumModalOpen);
   return (
-    <button type="button" onClick={() => openPremium(true, 'fly_shop_free_flies')} className="plus-upgrade-button plus-club group mb-1 mt-4 flex min-h-[60px] w-full items-center gap-2.5 rounded-[18px] py-2 pl-2 pr-3 text-left">
-      <Icon name="frogPlus" className="-my-2 h-14 w-14 shrink-0" />
-      <span className="min-w-0 flex-1"><span className="block text-[15px] font-black leading-tight">Earn double on every quest</span><span className="plus-club-sub mt-0.5 block text-xs font-bold">2× flies with Frogress Plus</span></span>
-      <ChevronRight aria-hidden className="h-5 w-5 shrink-0 opacity-70" strokeWidth={3} />
-    </button>
+    <PlusButton onClick={() => openPremium(true, 'fly_shop_free_flies')} className="mb-1 mt-4"
+      title="Earn double on every quest" sub="2× flies with Frogress Plus" />
   );
 }
 

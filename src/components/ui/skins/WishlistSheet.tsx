@@ -8,7 +8,7 @@ import { FlyBalance } from '@/components/ui/FlyAmount';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTradeConfig } from '@/hooks/useTradeConfig';
-import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import {
   wishlistBucket,
   type WishlistBucket,
@@ -187,21 +187,12 @@ export function WishlistSheet({
                 })}
 
                 {showUpsell ? (
-                  <button
-                    type="button"
+                  <PlusButton
                     onClick={onUpgrade}
-                    className="plus-upgrade-button plus-club-soft mt-2 flex w-full items-center gap-2.5 rounded-2xl py-2.5 pl-3 pr-4 text-left"
-                  >
-                    <Icon
-                      name="frogPlus"
-                      label="Plus"
-                      className="h-9 w-9 shrink-0"
-                    />
-                    <span className="min-w-0 text-xs font-bold">
-                      Wishlist full — Plus gives you{' '}
-                      {modifiers.wishlistSlotsPlus} slots.
-                    </span>
-                  </button>
+                    className="mt-2"
+                    title="Get more wishes"
+                    sub={`Wishlist full. Plus has ${modifiers.wishlistSlotsPlus} slots`}
+                  />
                 ) : (
                   <button
                     type="button"

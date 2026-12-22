@@ -11,6 +11,8 @@ const ART_WIDTH = 0.55;
 const ART_CENTER_Y = 0.6225;
 const ART_DROP = 1 / 9;
 const GAP_EM = 0.24;
+const INSET_MARK = 1.42;
+const INSET_HEIGHT = 2;
 
 /** The Rive artboard includes space for the wing movement around the fly. */
 export function RewardFly({ className, size = 64, paused = false }: {
@@ -105,22 +107,32 @@ export function FlyAmount({
 export function FlyPriceChip({
   amount,
   size = 15,
+  inset = false,
   className,
   iconClassName,
 }: {
   amount: number | React.ReactNode;
   size?: number;
+  inset?: boolean;
   className?: string;
   iconClassName?: string;
 }) {
+  const height = Math.round(size * INSET_HEIGHT);
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full bg-white py-[7px] pl-[7px] pr-2.5 font-black leading-none text-[#1d3319] shadow-[0_1.5px_0_rgba(20,40,60,0.14)] dark:[&_[data-fly-mark]]:brightness-100',
+        'inline-flex shrink-0 items-center rounded-full bg-white font-black leading-none text-[#1d3319] shadow-[0_1.5px_0_rgba(20,40,60,0.14)] dark:[&_[data-fly-mark]]:brightness-100',
+        !inset && 'py-[7px] pl-[7px] pr-2.5',
         className,
       )}
+      style={inset ? { height, paddingInline: `${Math.round(height * 0.2)}px ${Math.round(height * 0.34)}px` } : undefined}
     >
-      <FlyAmount amount={amount} size={size} iconClassName={iconClassName} />
+      {inset ? (
+        <span className="inline-flex items-center whitespace-nowrap tabular-nums" style={{ fontSize: size, gap: Math.round(size * 0.28) }}>
+          <FlyMark size={Math.round(size * INSET_MARK)} />
+          {typeof amount === 'number' ? amount.toLocaleString() : amount}
+        </span>
+      ) : <FlyAmount amount={amount} size={size} iconClassName={iconClassName} />}
     </span>
   );
 }

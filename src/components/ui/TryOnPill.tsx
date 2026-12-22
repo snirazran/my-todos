@@ -136,7 +136,7 @@ export function TryOnPill({
                 {canAfford ? (
                   <>
                     Keep
-                    <FlyPriceChip amount={offer.price} size={13} className="py-[5px]" />
+                    <FlyPriceChip inset amount={offer.price} size={13} />
                   </>
                 ) : (
                   'Save for it'

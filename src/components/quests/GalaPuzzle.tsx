@@ -75,7 +75,7 @@ function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
         {funded && short <= 0 && <span className={styles.after} role="status">{balance - price} flies left after purchase</span>}
         {short > 0 ? <TopUpButton amount={short} price={price} reward={`to add ${count === 1 ? 'a piece' : `${count} pieces`}`} onClick={() => topUp(count, price)} /> :
           <button className={PRIMARY_BUTTON} disabled={busy} onClick={() => buy(count === 1 ? 'buy1' : 'buy5')}>
-            {busy ? 'Saving…' : <>Buy for <FlyPriceChip amount={price} size={16} /></>}
+            {busy ? 'Saving…' : <>Buy for <FlyPriceChip inset amount={price} size={16} /></>}
           </button>}
       </div>
     </>
@@ -111,7 +111,7 @@ function LastChance({ puzzle, offer, wallet, busy, error, decline, confirm }: {
         {error && <p role="alert">{error}</p>}
         {short > 0 ? <TopUpButton amount={short} price={cost} reward={`to get ${pieceLabel}`} onClick={() => topUp(count, cost)} /> :
           <button className={PRIMARY_BUTTON} disabled={busy} onClick={review ? confirm : () => setReviewed(true)}>
-            {busy ? 'Saving…' : <>{review ? 'Confirm purchase' : `Review ${pieceLabel}`} · <FlyPriceChip amount={cost} size={16} /></>}
+            {busy ? 'Saving…' : <>{review ? 'Confirm purchase' : `Review ${pieceLabel}`} · <FlyPriceChip inset amount={cost} size={16} /></>}
           </button>}
         <button type="button" className={styles.link} disabled={busy} onClick={decline}>Not now</button>
       </div>

@@ -229,7 +229,7 @@ export function ShieldSheet({
                         reward={`to protect your streak${quote.quantity === 2 ? ' twice' : ''}`} />
                     ) : <button type="button" ref={buttonRef} disabled={busy || flyShopOpen} onClick={buy} className={cn(primary, 'mt-6')}>
                       {busy ? 'Adding to your pond…'
-                        : <>Buy {quote.quantity === 1 ? '1 pad' : '2 pads'} <FlyPriceChip amount={quote.price} /><span className="sr-only"> flies</span></>}
+                        : <>Buy {quote.quantity === 1 ? '1 pad' : '2 pads'} <FlyPriceChip inset amount={quote.price} /><span className="sr-only"> flies</span></>}
                     </button>}
                   </>
                 )}

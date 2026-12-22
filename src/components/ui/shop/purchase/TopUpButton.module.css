@@ -1,4 +1,5 @@
 .hero {
+  --zoom: 1;
   position: relative;
   display: flex;
   width: 100%;
@@ -6,7 +7,7 @@
   height: 66px;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 92px;
+  padding: 0 12px 0 88px;
   border-radius: 22px;
   background: #447d3f;
   box-shadow: 0 5px 0 #294e24;
@@ -20,9 +21,9 @@
 .hero:disabled, .small:disabled { pointer-events: none; opacity: 0.75; }
 .face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: linear-gradient(180deg, #569a4c, #447d3f 62%); }
 .face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 2px 0 #ffffff3d; }
-.glow { position: absolute; left: -30px; top: -22px; width: 112px; height: 112px; border-radius: 50%; background: #5fa550; }
+.glow { position: absolute; left: calc(-30px * var(--zoom)); top: calc(-22px * var(--zoom)); width: calc(112px * var(--zoom)); height: calc(112px * var(--zoom)); border-radius: 50%; background: #5fa550; }
 .shine { position: absolute; top: -20%; bottom: -20%; left: 0; width: 44px; background: #ffffff38; transform: translateX(-90px) skewX(-18deg); }
-.art { position: absolute; left: 4px; bottom: 1px; width: 88px; height: 88px; pointer-events: none; }
+.art { position: absolute; left: calc(10px - var(--art-left) * var(--zoom)); bottom: calc(6px - var(--art-bottom) * var(--zoom)); width: calc(var(--art) * var(--zoom)); height: calc(var(--art) * var(--zoom)); pointer-events: none; }
 .copy { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }
 .title { display: flex; align-items: center; gap: 6px; font-size: 19px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
 .reward { overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.2; color: #e4f8cc; text-overflow: ellipsis; white-space: nowrap; }
@@ -30,20 +31,19 @@
 
 .small { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; font-weight: 900; touch-action: manipulation; transition: transform 150ms ease-out, box-shadow 150ms ease-out; }
 .small:active { transform: translateY(3px); box-shadow: none; }
-.smallArt { width: 38px; height: 38px; flex-shrink: 0; margin: -6px 0; }
+.smallArt { width: calc(var(--art) * 0.48); height: calc(var(--art) * 0.48); flex-shrink: 0; margin: -8px calc(var(--art-right) * -0.48) -8px calc(var(--art-left) * -0.48); }
 .quiet { width: 100%; height: 48px; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 3px 0 #0f172a14, 0 0 0 1px hsl(var(--border) / 0.7); font-size: 15px; }
-.compact { height: 44px; flex-shrink: 0; padding: 0 14px 0 6px; background: #447d3f; color: #fff; box-shadow: 0 3px 0 #2c511a; font-size: 14px; }
+.compact { height: 44px; flex-shrink: 0; padding: 0 8px 0 10px; background: #447d3f; color: #fff; box-shadow: 0 3px 0 #2c511a; font-size: 14px; }
 
 @media (max-width: 350px) {
-  .hero { padding-left: 78px; padding-right: 9px; gap: 6px; }
-  .art { left: 0; width: 78px; height: 78px; }
-  .title { font-size: 17px; gap: 5px; }
+  .hero { --zoom: 0.88; padding-left: 75px; padding-right: 8px; gap: 4px; }
+  .title { font-size: 16px; gap: 4px; }
   .reward { font-size: 12px; }
-  .go { width: 28px; height: 28px; }
+  .go { width: 26px; height: 26px; }
 }
 @media (max-height: 700px) {
-  .hero { height: 58px; }
-  .art { width: 76px; height: 76px; }
+  .hero { --zoom: 0.86; height: 60px; }
+  .copy { gap: 3px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .shine { animation: shine 5s ease-in-out 1.1s infinite; }

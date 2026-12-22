@@ -172,7 +172,7 @@ export function SendGift({ friend, target, onClose, onDone }: {
           onClick={() => openFlyShop(short, undefined, { name: item.name, price: item.price })} />
       ) : (
         <button type="button" className={cn(primary, 'min-h-[52px] gap-3 text-base')} disabled={busy} onClick={() => void send()}>
-          {busy ? 'Wrapping…' : <>{name ? 'Buy & send' : 'Buy & create link'} <FlyPriceChip amount={item.price} /></>}
+          {busy ? 'Wrapping…' : <>{name ? 'Buy & send' : 'Buy & create link'} <FlyPriceChip inset amount={item.price} /></>}
         </button>
       )}
     </>}>
