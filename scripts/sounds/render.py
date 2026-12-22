@@ -273,6 +273,10 @@ def build(pond):
             mix.add(voice(pitch(name), dur, vel + grow * i), at + gap * i, 1, 0.5 * (i / max(1, len(names) - 1) - 0.5))
         return at + gap * (len(names) - 1)
 
+    def shimmer(mix, at, names, gap, vel=0.42):
+        for i, name in enumerate(names):
+            mix.add(pond.lead(pitch(name), 1.0, vel * (1 - 0.07 * i)), at + gap * i, 1, 0.35 * (-1) ** i)
+
     put('whoosh', pond.mix().add(air(0.29, 260, 1100, 0.42)), 0, 0, -20)
     put('slurp', pond.mix().add(air(0.36, 280, 1000, 0.7, 0.5, 8)).add(bubble(230, 0.2, 0.7, 0.3), 0.14), 0, 0, -20)
 
@@ -313,23 +317,25 @@ def build(pond):
 
     reward = pond.mix().add(pond.bass(pitch('G3'), 1.0, 0.7))
     end = run(reward, ['G4', 'D5', 'B4', 'G5'], 0, 0.09, 0.8, 1.1)
-    reward.add(pond.pad(['G4', 'B4', 'D5'], 1.1, 0.6), end).add(pond.call('D4', 'G4', 0.34, 0.45), end + 0.12)
-    reward.add(pond.ripple(['G5', 'B5', 'D6'], 0.09, 0.5), end + 0.1)
+    reward.add(pond.pad(['G4', 'B4', 'D5'], 0.9, 0.32), end).add(pond.call('D4', 'G4', 0.34, 0.45), end + 0.12)
+    shimmer(reward, end + 0.2, ['D5', 'B5', 'G5'], 0.16)
     put('reward', reward, 0.6, 0.4, -24.5, True)
 
     day = pond.mix().add(pond.bass(pitch('G3'), 0.8, 0.6), 0.15)
     end = phrase(day, 0, 0.15)
-    day.add(pond.bass(pitch('C4'), 0.6, 0.45), 0.45).add(pond.bass(pitch('D4'), 0.6, 0.45), 0.6).add(pond.bass(pitch('G3'), 1.5, 0.75), end)
-    day.add(pond.pad(['D4', 'G4', 'B4'], 1.5, 0.8), end - 0.05)
+    day.add(pond.bass(pitch('C4'), 0.6, 0.45), 0.45).add(pond.bass(pitch('D4'), 0.6, 0.45), 0.6).add(pond.bass(pitch('G3'), 1.1, 0.5), end)
+    day.add(pond.pad(['D4', 'G4', 'B4'], 1.2, 0.38), end - 0.05)
+    day.add(pond.lead(pitch('G4'), 1.5, 0.5), end).add(pond.lead(pitch('B5'), 1.4, 0.5), end + 0.04)
     day.add(pond.call('D4', 'G4', 0.36, 0.5), end + 0.45, 1, -0.3).add(pond.call('G4', 'B4', 0.32, 0.36), end + 0.72, 1, 0.3)
-    day.add(pond.ripple(['B4', 'D5', 'G5', 'B5'], 0.09, 0.5), end + 0.08)
+    shimmer(day, end + 0.22, ['D5', 'G5', 'B5', 'D6', 'G5'], 0.16)
     put('day', day, 0.8, 0.42, -24, True)
 
     streak = pond.mix()
     end = run(streak, ['G3', 'D4', 'G4', 'A4', 'B4', 'D5'], 0, 0.085, 0.5, 0.7, 0.05)
     end += 0.1
-    streak.add(pond.bass(pitch('G3'), 1.2, 0.75), end).add(pond.lead(pitch('G5'), 1.4, 0.85), end)
-    streak.add(pond.pad(['G4', 'D5'], 1.2, 0.65), end).add(pond.call('G4', 'B4', 0.32, 0.45), end + 0.28)
+    streak.add(pond.bass(pitch('G3'), 0.9, 0.5), end).add(pond.lead(pitch('G5'), 1.4, 0.8), end).add(pond.lead(pitch('B4'), 1.3, 0.45), end)
+    shimmer(streak, end + 0.2, ['D5', 'G5', 'B5', 'G5'], 0.16)
+    streak.add(pond.pad(['G4', 'D5'], 0.9, 0.32), end).add(pond.call('G4', 'B4', 0.32, 0.45), end + 0.28)
     put('streak', streak, 0.7, 0.4, -24.5, True)
 
     mile = pond.mix().add(pond.bass(pitch('G3'), 0.8, 0.65), 0.15).add(pond.bass(pitch('C4'), 0.6, 0.5), 0.45).add(pond.bass(pitch('D4'), 0.6, 0.5), 0.6)
@@ -337,16 +343,17 @@ def build(pond):
     mile.add(pond.bass(pitch('E4'), 0.8, 0.5), mid)
     top = run(mile, ['D5', 'E5', 'D5'], mid + 0.3, 0.15, 0.7, 0.7) + 0.28
     mile.add(pond.bass(pitch('C4'), 0.7, 0.5), mid + 0.3).add(pond.bass(pitch('D4'), 0.7, 0.55), mid + 0.6)
-    mile.add(pond.bass(pitch('G3'), 1.9, 0.85), top).add(pond.lead(pitch('G5'), 1.9, 0.9), top).add(pond.lead(pitch('B4'), 1.9, 0.5), top)
-    mile.add(pond.pad(['G3', 'D4', 'G4', 'B4'], 2.1, 0.9), top - 0.05)
+    mile.add(pond.bass(pitch('G3'), 1.3, 0.55), top).add(pond.lead(pitch('G5'), 1.9, 0.9), top).add(pond.lead(pitch('B4'), 1.9, 0.5), top)
+    mile.add(pond.pad(['D4', 'G4', 'B4'], 1.6, 0.42), top - 0.05).add(pond.lead(pitch('B5'), 1.6, 0.5), top + 0.04)
     for i, (low, high) in enumerate([('D4', 'G4'), ('G4', 'B4'), ('B4', 'D5')]):
         mile.add(pond.call(low, high, 0.34, 0.42), top + 0.5 + 0.24 * i, 1, [-0.4, 0.4, 0][i])
-    mile.add(pond.ripple(['G4', 'B4', 'D5', 'G5', 'B5'], 0.1, 0.5), top + 0.1)
+    shimmer(mile, top + 0.26, ['D5', 'G5', 'B5', 'D6', 'B5', 'G5', 'D6'], 0.18)
     put('milestone', mile, 0.9, 0.42, -23.5, True)
 
-    leap = pond.mix().add(splash(0.5, 0.45)).add(bubble(230, 0.18, 0.9, 0.7)).add(pond.bass(pitch('G3'), 1.0, 0.7), 0.03)
-    run(leap, ['G4', 'D5', 'G5'], 0.05, 0.1, 0.8, 1.1)
-    leap.add(pond.call('D4', 'G4', 0.32, 0.45), 0.4)
+    leap = pond.mix().add(splash(0.5, 0.45)).add(bubble(230, 0.18, 0.9, 0.7)).add(pond.bass(pitch('G3'), 0.8, 0.55), 0.03)
+    end = run(leap, ['G4', 'D5', 'G5'], 0.05, 0.1, 0.8, 1.1)
+    leap.add(pond.call('D4', 'G4', 0.32, 0.4), 0.4)
+    shimmer(leap, end + 0.2, ['D5', 'B5', 'G5'], 0.16)
     put('leap', leap, 0.6, 0.38, -24.5, True)
 
     shake = pond.mix()
@@ -366,7 +373,8 @@ def build(pond):
 
     home = pond.mix().add(toot(['G4', 'D5'], 0.36, 0.6))
     end = run(home, ['D5', 'B4', 'A4', 'G4'], 0.34, 0.14, 0.75, 0.9)
-    home.add(pond.call('D4', 'G4', 0.36, 0.5), end + 0.12).add(pond.pad(['G4', 'B4'], 0.9, 0.5), end)
+    home.add(pond.call('D4', 'G4', 0.36, 0.5), end + 0.12).add(pond.pad(['G4', 'B4'], 0.8, 0.28), end)
+    shimmer(home, end + 0.18, ['D5', 'G5', 'B5'], 0.16, 0.38)
     put('return', home, 0.5, 0.36, -24.5, True)
 
     story = pond.mix().add(air(0.24, 500, 1700, 0.4, 0.12)).add(pond.glow(pitch('G5'), 1.1, 0.45), 0.36)
@@ -381,24 +389,27 @@ def build(pond):
         if tier >= 2:
             m.add(pond.call('D4', 'G4', 0.32, 0.42), end + 0.16)
         if tier >= 3:
-            m.add(pond.pad(['G4', 'B4', 'D5'], 1.2, 0.65), end)
-            m.add(pond.ripple(['D5', 'G5', 'B5'][:tier - 1], 0.09, 0.55), end + 0.12)
+            m.add(pond.pad(['G4', 'B4', 'D5'], 0.9, 0.32), end)
+            shimmer(m, end + 0.2, ['D5', 'G5', 'B5', 'G5'][:tier], 0.16)
         if tier >= 4:
-            m.add(pond.lead(pitch('B5'), 1.2, 0.5), end + 0.42).add(pond.call('G4', 'B4', 0.32, 0.34), end + 0.46, 1, 0.3)
+            m.add(pond.call('G4', 'B4', 0.32, 0.34), end + 0.46, 1, 0.3)
         put(f'buy-{tier + 1}', m, 0.3 + 0.08 * tier, 0.32, -26.5 + 0.5 * tier, tier >= 2)
 
     put('piece', pond.mix().add(b.hit('log', 0.14, 0.55, 1.2, 1200)).add(pond.lead(pitch('D5'), 0.7, 0.7), 0.05).add(pond.lead(pitch('G5'), 0.8, 0.4), 0.14), 0.25, 0.25, -25.5)
 
     plus = pond.mix().add(pond.pad(['G3', 'D4', 'B4'], 1.2, 0.7)).add(pond.bass(pitch('G3'), 1.0, 0.55))
     end = phrase(plus, 0.1, 0.2, 0.8)
-    plus.add(pond.pad(['C4', 'E4', 'G4'], 0.8, 0.6), 0.65).add(pond.pad(['G3', 'D4', 'G4', 'B4'], 2.1, 0.95), end - 0.05)
-    plus.add(pond.bass(pitch('C4'), 0.8, 0.45), 0.7).add(pond.bass(pitch('G3'), 1.7, 0.75), end)
-    plus.add(pond.call('D4', 'G4', 0.38, 0.45), end + 0.6).add(pond.ripple(['B4', 'D5', 'G5', 'B5'], 0.11, 0.5), end + 0.1)
+    plus.add(pond.pad(['C4', 'E4', 'G4'], 0.8, 0.6), 0.65).add(pond.pad(['D4', 'G4', 'B4'], 1.6, 0.42), end - 0.05)
+    plus.add(pond.bass(pitch('C4'), 0.8, 0.45), 0.7).add(pond.bass(pitch('G3'), 1.2, 0.5), end)
+    plus.add(pond.lead(pitch('D5'), 1.4, 0.5), end + 0.02).add(pond.lead(pitch('B5'), 1.6, 0.55), end + 0.04)
+    plus.add(pond.call('D4', 'G4', 0.38, 0.4), end + 0.62)
+    plus.add(pond.lead(pitch('G4'), 1.9, 0.55), end)
+    shimmer(plus, end + 0.26, ['D5', 'G5', 'B5', 'D6', 'B5', 'G5'], 0.18)
     put('plus', plus, 0.9, 0.46, -24, True)
 
     sad = voice([(0, pitch('D4') / 1), (0.3, pitch('D4')), (1, pitch('B3'))], [(0, 'o'), (1, 'oo')], 0.26, vel=0.45)
     put('miss', pond.mix().add(bubble(330, 0.13, -0.35, 0.8)).add(sad, 0.05), 0.12, 0.18, -28)
-    put('chime', pond.mix().add(pond.lead(pitch('D5'), 0.9, 0.75)).add(pond.lead(pitch('G5'), 1.3, 0.75), 0.18).add(pond.glow(pitch('G4'), 1.2, 0.5), 0.18), 0.5, 0.38, -24.5)
+    put('chime', pond.mix().add(pond.lead(pitch('D5'), 0.9, 0.75)).add(pond.lead(pitch('G5'), 1.3, 0.75), 0.18).add(pond.glow(pitch('G4'), 0.9, 0.3), 0.18).add(pond.lead(pitch('B5'), 1.0, 0.34), 0.36), 0.5, 0.38, -24.5)
 
     for i, (low, high, length) in enumerate([('D4', 'G4', 0.32), ('G4', 'E4', 0.3), ('E4', 'A4', 0.36)]):
         put(f'frog-{i + 1}', pond.mix().add(pond.call(low, high, length)).add(bubble(pitch(high) / 2, 0.1, 0.3, 0.25), length * 0.42), 0.15, 0.18, -26)
