@@ -36,26 +36,22 @@ export function streakNote(name: string, login: number, habits: number[], covere
   ], cursors);
 }
 
-const trainLines: Record<string, [string, string]> = {
-  'train-01': ['A heron took my window seat. I’ve been very clear with my eyes.', 'We passed a whole field of cows like that.'],
-  'train-02': ['A snail checked my ticket. The beetle behind me sighed eleven times.', 'I nearly joined in.'],
-  'train-03': ['A suitcase hummed under my seat. I hummed back.', 'Something inside changed key.'],
+const trainLines: Record<string, string> = {
+  'train-01': 'A heron took my window seat. I’ve been very clear with my eyes.',
+  'train-02': 'A snail checked my ticket. The beetle behind me sighed eleven times.',
+  'train-03': 'A suitcase hummed under my seat. I hummed back.',
 };
 
 export function trainNote(name: string, episode: StoryEpisode, minutes: number): Note {
-  const pair = trainLines[episode.id];
-  if (!pair && minutes > 0) return {
+  const line = trainLines[episode.id];
+  if (!line && minutes > 0) return {
     title: frogTitle(name), template: 'train_boost',
     body: `You got me home ${minutes} minutes early. Want the train news?`,
   };
   return {
     title: frogTitle(name), template: episode.id,
-    body: pair?.[0] ?? `I’m back from the train. ${episode.teaser}`,
+    body: line ?? `I’m back from the train. ${episode.teaser}`,
   };
-}
-
-export function storyContinuation(episode: StoryEpisode) {
-  return trainLines[episode.id]?.[1] ?? episode.story;
 }
 
 const recapLines: Record<RecapArt['name'], string> = {

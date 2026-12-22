@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {
+  addTicketToCard,
+  adventureCard,
+  ticketSlots,
   ADVENTURE_REWARD_FLIES,
   ADVENTURE_TASK_BOOST_MS,
   ADVENTURE_TRIP_MS,
@@ -16,7 +19,7 @@ import {
 import { getZonedYMD } from '../src/lib/utils';
 import {
   TRAIN_STORY, STORY_TRAIT_GAIN, findStoryChoice, findStoryEpisode,
-  shortTaskText, storyCarryLine, storyEpisodeAt, storyHelloLine,
+  storyEpisodeAt,
 } from '../src/lib/adventure/story';
 import { FROG_TRAIT_IDS } from '../src/lib/frogTraits';
 
@@ -121,38 +124,40 @@ assert.equal(formatTripLeft(ADVENTURE_TRIP_MS - ADVENTURE_TASK_BOOST_MS), '3h 30
 
 assert.equal(TRAIN_STORY.length, 60);
 assert.equal(STORY_TRAIT_GAIN, 1.2);
-const memories = new Set<string>();
 TRAIN_STORY.forEach((episode, i) => {
   assert.equal(episode.id, `train-${String(i + 1).padStart(2, '0')}`);
   assert.equal(storyEpisodeAt(i), episode);
   assert.equal(findStoryEpisode(episode.id), episode);
   assert.ok(episode.hint && episode.teaser && episode.story && episode.question);
   assert.ok(episode.teaser.length <= 40);
+  assert.ok(episode.story.length <= 80, episode.story);
+  assert.ok(episode.question.length <= 26, episode.question);
   assert.deepEqual(episode.choices.map(choice => choice.id), ['a', 'b']);
   assert.notEqual(episode.choices[0].reaction, episode.choices[1].reaction);
   for (const choice of episode.choices) {
     assert.ok(FROG_TRAIT_IDS.includes(choice.trait));
     assert.equal(findStoryChoice(episode, choice.id), choice);
-    assert.ok(choice.label && choice.reaction && choice.next);
-    assert.equal(storyCarryLine({ episode: episode.id, choice: choice.id }), choice.next);
-    memories.add(choice.next);
+    assert.ok(choice.label && choice.label.length <= 22, choice.label);
+    assert.ok(choice.reaction && choice.reaction.length <= 50, choice.reaction);
   }
 });
-assert.equal(memories.size, 120);
 assert.equal(storyEpisodeAt(60).id, 'train-15');
-assert.equal(storyCarryLine({ episode: 'unknown', choice: 'a' }), null);
-assert.match(storyCarryLine({ episode: 'train-04', choice: 'a' })!, /held hands/);
-assert.match(storyCarryLine({ episode: 'train-04', choice: 'b' })!, /Three other passengers/);
 
-const hello = { day: '2026-12-21', taskKind: 'boost' as const, boosts: 1, boostMinutes: 30 };
-for (const task of ['Schedule the really important meeting tomorrow', 'Schedule the really important m…',
-  'https://example.com', 'a\nb', 'Say "hello"', '', null]) {
-  assert.equal(shortTaskText(task), null);
-  const line = storyHelloLine({ ...hello, task });
-  assert.doesNotMatch(line, /[“”…]/);
-  assert.match(line, /30 minutes/);
-}
-assert.equal(shortTaskText('  Call  Mom '), 'Call Mom');
-assert.match(storyHelloLine({ ...hello, task: 'Call Mom' }), /“Call Mom”/);
-assert.match(storyHelloLine({ ...hello, boosts: 3, boostMinutes: 90, task: null }), /3 more tasks.*90 minutes/);
-console.log('Adventure flow, greetings and 60 stories with 120 memories passed.');
+assert.equal(adventureCard({ tickets: { train: 14 } }), 4);
+assert.equal(adventureCard({ tickets: { train: 14 }, card: 1 }), 1);
+assert.equal(adventureCard(null), 0);
+let card = 0;
+const gifts = Array.from({ length: 12 }, () => {
+  const added = addTicketToCard(card, true);
+  card = added.card;
+  return added.gift;
+});
+assert.deepEqual(gifts.flatMap((gift, i) => (gift ? [i + 1] : [])), [5, 10]);
+assert.equal(card, 2);
+assert.deepEqual(addTicketToCard(4, false), { card: 5, gift: false });
+assert.deepEqual(addTicketToCard(5, true), { card: 1, gift: true });
+assert.equal(ticketSlots(5), 4);
+const unpaid = buildAdventureStatus({ ...base, record: { ...trip, payOnReturn: true } });
+assert.equal(unpaid.reward, 3);
+assert.equal(buildAdventureStatus({ ...base, record: trip }).reward, 0);
+console.log('Adventure flow, ticket card and 60 stories passed.');

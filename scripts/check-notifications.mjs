@@ -98,7 +98,7 @@ globalThis.fakeMessaging = {
 
 const { canInterrupt, clockFor, eveningTime, freshTrip, inEvening, routinePaused, HOUR, MINUTE } = await import('@/lib/notifications/policy');
 const { candidateDates, dueGroups, occurrences } = await import('@/lib/notifications/schedule');
-const { taskNote, timerPhaseEndMessage, streakNote, companionNote, trainNote, storyContinuation } = await import('@/lib/notifications/frogVoice');
+const { taskNote, timerPhaseEndMessage, streakNote, companionNote, trainNote } = await import('@/lib/notifications/frogVoice');
 const { storyEpisodeAt, TRAIN_STORY } = await import('@/lib/adventure/story');
 const { publicPreferences, preferenceChange } = await import('@/lib/notifications/preferences');
 const { sendOptional } = await import('@/lib/notifications/optional');
@@ -204,10 +204,9 @@ test('voice stays private, rotates, and uses the real episode and timer phase', 
     const push = trainNote('Cookie', episode, 0);
     assert.equal(push.title, 'Cookie');
     assert(!push.body.includes('🐸'));
-    assert(!storyContinuation(episode).includes(push.body));
-    assert(episode.choices.every(choice => choice.reaction && choice.next));
+    assert(episode.choices.every(choice => choice.label && choice.reaction));
   }
-  assert.match(storyContinuation(storyEpisodeAt(0)), /cows/);
+  assert.match(trainNote('', storyEpisodeAt(0), 0).body, /heron/);
   assert.match(trainNote('', storyEpisodeAt(3), 30).body, /30 minutes/);
   onArrival({ type: 'scheduled_task_reminder', at: now, items: [{ done: true }] });
   assert.match(takePushGreeting().text, /Already done/);

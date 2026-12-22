@@ -1015,6 +1015,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               fixedSpeech={chatSpeech}
               showSpeechBubble={chatSpeech !== ''}
               speechOverride={chatSpeech !== null ? null : adventure.talkBubble}
+              onFrogTap={chatSpeech !== null ? undefined : adventure.onFrogTap}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}
               isGuest={!user}
