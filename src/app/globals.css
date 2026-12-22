@@ -3918,7 +3918,16 @@ body.dragging {
 
 .launch-screen {
   --launch-size: clamp(88px, 13.25vmax, 132px);
-  transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  --launch-pad: #a9d98a;
+  --launch-pad-edge: #8bc46b;
+  --launch-ring: #8bc46b;
+  transition: opacity 380ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark .launch-screen {
+  --launch-pad: #2b5a38;
+  --launch-pad-edge: #1f4429;
+  --launch-ring: #3f7a4e;
 }
 
 .launch-screen[data-leaving] {
@@ -3930,79 +3939,187 @@ body.dragging {
   width: var(--launch-size);
   height: var(--launch-size);
   transform: translate(-50%, -50%);
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.launch-screen[data-leaving] .launch-stage {
-  transform: translate(-50%, -50%) scale(1.08);
-}
-
-.launch-tile {
-  transform-origin: 50% 82%;
-  animation: launch-hop 1.7s cubic-bezier(0.33, 0.8, 0.4, 1) 0.45s infinite;
-}
-
-.launch-shadow {
+.launch-frog,
+.launch-hop,
+.launch-layer {
   position: absolute;
-  left: 22%;
-  right: 22%;
-  top: 78%;
-  height: 9%;
-  border-radius: 50%;
-  background: rgb(15 23 42 / 0.12);
-  animation: launch-shadow 1.7s cubic-bezier(0.33, 0.8, 0.4, 1) 0.45s infinite;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.dark .launch-shadow {
-  background: rgb(0 0 0 / 0.45);
+.launch-layer {
+  overflow: visible;
+}
+
+.launch-frog {
+  transform-origin: 50% 80%;
+}
+
+.launch-hop {
+  transform-origin: 50% 81%;
+}
+
+.launch-eye-left {
+  transform-origin: 25.7% 32.4%;
+}
+
+.launch-eye-right,
+.launch-wink {
+  transform-origin: 75% 32.5%;
+}
+
+.launch-wink,
+.launch-spark {
+  opacity: 0;
+}
+
+.launch-mouth {
+  transform-origin: 50.4% 48%;
+}
+
+.launch-cheek-right {
+  transform-origin: 77.2% 46.2%;
+}
+
+.launch-pad {
+  position: absolute;
+  left: -9%;
+  top: 70%;
+  width: 118%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 40%;
+}
+
+.launch-ring {
+  position: absolute;
+  left: -14%;
+  top: 70%;
+  width: 128%;
+  height: 31%;
+  border: 2px solid var(--launch-ring);
+  border-radius: 50%;
+  opacity: 0;
 }
 
 .launch-wordmark {
-  bottom: 110%;
-  width: calc(var(--launch-size) * 1.45);
+  bottom: 114%;
+  width: calc(var(--launch-size) * 1.7);
   transform: translateX(-50%);
-  animation: launch-wordmark 250ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* The wink and fade share the existing 420ms exit. */
 @media (prefers-reduced-motion: no-preference) {
+  .launch-wordmark { animation: launch-wordmark 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .launch-pad { animation: launch-pad-in 360ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .launch-hop { animation: launch-hop 1.7s 0.45s infinite; }
+  .launch-pad-bob { animation: launch-pad-bob 1.7s 0.45s infinite; transform-origin: 50% 40%; }
+  .launch-ring { animation: launch-ring 1.7s cubic-bezier(0.23, 1, 0.32, 1) 1.79s infinite; }
+  .launch-ring-late { animation-delay: 1.93s; }
+  .launch-eye-left,
+  .launch-eye-right { animation: launch-blink 3.4s 0.45s infinite; }
+
   .launch-screen[data-leaving] {
     transition-duration: 220ms;
-    transition-delay: 200ms;
+    transition-delay: 640ms;
   }
-  .launch-screen[data-leaving] .launch-wordmark { animation: none; }
+  .launch-screen[data-leaving] .launch-stage {
+    transform: translate(-50%, -50%) scale(1.08);
+    transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1) 600ms;
+  }
+  .launch-screen[data-leaving] .launch-frog { animation: launch-tilt 640ms 60ms both; }
+  .launch-screen[data-leaving] .launch-eye-left { animation: launch-eye-wide 640ms 60ms both; }
+  .launch-screen[data-leaving] .launch-eye-right { animation: launch-eye-shut 640ms 60ms both; }
+  .launch-screen[data-leaving] .launch-wink { animation: launch-wink 640ms 60ms both; }
+  .launch-screen[data-leaving] .launch-mouth { animation: launch-smile 640ms 60ms both; }
+  .launch-screen[data-leaving] .launch-cheek-right { animation: launch-cheek 640ms 60ms both; }
+  .launch-screen[data-leaving] .launch-spark { animation: launch-spark 460ms cubic-bezier(0.23, 1, 0.32, 1) 230ms both; }
+  .launch-screen[data-leaving] .launch-spark-late { animation-delay: 300ms; }
   .launch-screen[data-leaving] [data-right-eye] {
     transform-box: fill-box;
     transform-origin: center;
-    animation: launch-blink 230ms ease-in-out;
+    animation: launch-eye-shut 640ms 60ms both;
   }
   .launch-screen[data-leaving] [data-wink] {
-    animation: launch-wink 230ms ease-in-out;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: launch-wink 640ms 60ms both;
   }
-}
-
-@keyframes launch-blink {
-  0%, 100% { transform: scaleY(1); opacity: 1; }
-  26%, 66% { transform: scaleY(.12); opacity: 0; }
-}
-@keyframes launch-wink {
-  0%, 12%, 88%, 100% { opacity: 0; }
-  26%, 66% { opacity: 1; }
 }
 
 @keyframes launch-hop {
-  0%, 48%, 100% { transform: translateY(0) scale(1, 1); }
-  56% { transform: translateY(0) scale(1.07, 0.9); }
-  70% { transform: translateY(-22%) scale(0.96, 1.05); }
-  82% { transform: translateY(0) scale(1.05, 0.93); }
-  90% { transform: translateY(0) scale(0.99, 1.01); }
+  0%, 40% { transform: translateY(0) scale(1, 1); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  51% { transform: translateY(0) scale(1.08, 0.88); animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1); }
+  66% { transform: translateY(-20%) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19); }
+  79% { transform: translateY(0) scale(0.98, 1.03); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  85% { transform: translateY(0) scale(1.08, 0.9); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  93% { transform: translateY(0) scale(0.985, 1.02); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  100% { transform: translateY(0) scale(1, 1); }
 }
 
-@keyframes launch-shadow {
-  0%, 48%, 100% { transform: scale(1); opacity: 1; }
-  56% { transform: scale(1.08); opacity: 1; }
-  70% { transform: scale(0.62); opacity: 0.45; }
-  82% { transform: scale(1.06); opacity: 1; }
+@keyframes launch-pad-bob {
+  0%, 40%, 100% { transform: translateY(0) scale(1); }
+  51% { transform: translateY(3%) scale(1.02); }
+  66% { transform: translateY(-3%) scale(0.98); }
+  79% { transform: translateY(0) scale(1); }
+  85% { transform: translateY(8%) scale(1.04); }
+  93% { transform: translateY(-2%) scale(0.995); }
+}
+
+@keyframes launch-ring {
+  0% { opacity: 0.8; transform: scale(0.86); }
+  50%, 100% { opacity: 0; transform: scale(1.42); }
+}
+
+@keyframes launch-blink {
+  0%, 7%, 13%, 100% { transform: scaleY(1); }
+  9.5%, 10.5% { transform: scaleY(0.1); }
+}
+
+@keyframes launch-tilt {
+  0% { transform: rotate(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  14% { transform: rotate(-2deg) scale(1.03, 0.96); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  38%, 66% { transform: rotate(7deg) scale(1.02, 1.02); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  100% { transform: rotate(0deg) scale(1, 1); }
+}
+
+@keyframes launch-eye-shut {
+  0%, 12% { transform: scaleY(1); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  25% { transform: scaleY(0.14); opacity: 1; animation-timing-function: step-end; }
+  25.1%, 76% { transform: scaleY(0.14); opacity: 0; animation-timing-function: step-end; }
+  76.1% { transform: scaleY(0.14); opacity: 1; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes launch-wink {
+  0%, 25% { transform: scaleY(0.15); opacity: 0; animation-timing-function: step-end; }
+  25.1% { transform: scaleY(0.15); opacity: 1; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  38%, 68% { transform: scaleY(1); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  76% { transform: scaleY(0.15); opacity: 1; animation-timing-function: step-end; }
+  76.1%, 100% { transform: scaleY(0.15); opacity: 0; }
+}
+
+@keyframes launch-eye-wide {
+  0%, 12%, 100% { transform: scale(1); }
+  38%, 66% { transform: scale(1.1); }
+}
+
+@keyframes launch-smile {
+  0%, 12%, 100% { transform: translateX(0) scale(1); }
+  38%, 66% { transform: translateX(1.5%) scale(1.22); }
+}
+
+@keyframes launch-cheek {
+  0%, 12%, 100% { transform: translateY(0) scale(1); }
+  38%, 66% { transform: translateY(-1.5%) scale(1.15); }
+}
+
+@keyframes launch-spark {
+  0% { opacity: 0; transform: translate(-60%, 60%) scale(0.4) rotate(-30deg); }
+  35%, 60% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(12%, -12%) scale(0.7) rotate(12deg); }
 }
 
 @keyframes launch-wordmark {
@@ -4010,19 +4127,9 @@ body.dragging {
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .launch-tile,
-  .launch-shadow {
-    animation: none;
-  }
-  .launch-wordmark {
-    animation: none;
-  }
-  .launch-stage,
-  .launch-screen[data-leaving] .launch-stage {
-    transition: none;
-    transform: translate(-50%, -50%);
-  }
+@keyframes launch-pad-in {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .trip-ticket {

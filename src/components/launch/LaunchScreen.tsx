@@ -1,38 +1,73 @@
 'use client';
 
+import { LaunchFrog } from '@/components/launch/LaunchFrog';
 import { PondWordmark } from '@/components/ui/PondWordmark';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { finishLaunch, isLaunchDone, onLaunchDone } from '@/lib/launchGate';
 import { holdAutoPopups, releaseAutoPopups } from '@/lib/popupGate';
 
 const HOLD = 'launch-screen';
 const MAX_WAIT_MS = 12_000;
-const LEAVE_MS = 420;
+const LEAVE_MS = 860;
+const LEAVE_REDUCED_MS = 380;
+const SETTLE_MS = 160;
 
 type Phase = 'show' | 'leaving' | 'gone';
 
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function settle(root: HTMLElement | null) {
+  if (!root || prefersReducedMotion()) return;
+  root.querySelectorAll<HTMLElement>('[data-settle]').forEach((el) => {
+    const { transform } = getComputedStyle(el);
+    el.getAnimations().forEach((animation) => animation.cancel());
+    el.animate([{ transform }, { transform: 'none' }], {
+      duration: SETTLE_MS,
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    });
+  });
+  root.querySelectorAll<HTMLElement>('[data-ripple]').forEach((el) => {
+    el.getAnimations().forEach(({ effect }) => {
+      const iteration = effect?.getComputedTiming().currentIteration;
+      effect?.updateTiming({ iterations: iteration == null ? 0 : iteration + 1 });
+    });
+  });
+}
+
 export function LaunchScreen() {
   const [phase, setPhase] = useState<Phase>(() => (isLaunchDone() ? 'gone' : 'show'));
+  const frogRef = useRef<HTMLDivElement>(null);
+  const visible = phase !== 'gone';
+
+  useEffect(() => {
+    if (!visible) return;
+    holdAutoPopups(HOLD, MAX_WAIT_MS + LEAVE_MS + 1000);
+    return () => releaseAutoPopups(HOLD);
+  }, [visible]);
 
   useEffect(() => {
     if (phase !== 'show') return;
-    holdAutoPopups(HOLD, MAX_WAIT_MS + LEAVE_MS + 1000);
-    const off = onLaunchDone(() => setPhase('leaving'));
+    const off = onLaunchDone(() => {
+      settle(frogRef.current);
+      setPhase('leaving');
+    });
     const fallback = window.setTimeout(finishLaunch, MAX_WAIT_MS);
     return () => {
       off();
       window.clearTimeout(fallback);
-      releaseAutoPopups(HOLD);
     };
   }, [phase]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;
-    const timer = window.setTimeout(() => setPhase('gone'), LEAVE_MS);
+    const timer = window.setTimeout(
+      () => setPhase('gone'),
+      prefersReducedMotion() ? LEAVE_REDUCED_MS : LEAVE_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  if (phase === 'gone') return null;
+  if (!visible) return null;
 
   return (
     <div
@@ -42,17 +77,7 @@ export function LaunchScreen() {
       className="launch-screen fixed inset-0 z-[100000] bg-background"
     >
       <div className="launch-stage absolute left-1/2 top-1/2">
-        <div aria-hidden className="launch-shadow" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/icons/Home.svg"
-          alt=""
-          width={128}
-          height={128}
-          draggable={false}
-          fetchPriority="high"
-          className="launch-tile block h-full w-full select-none"
-        />
+        <LaunchFrog ref={frogRef} />
         <PondWordmark curved className="launch-wordmark absolute left-1/2 text-[#447d3f] dark:text-[#9bd17a]" />
       </div>
     </div>
