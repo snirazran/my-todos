@@ -8,6 +8,7 @@ import { SendGift } from '@/components/ui/friends/SendGift';
 import { giftButton } from '@/components/ui/friends/GiftKit';
 import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { CloseButton } from '@/components/ui/CloseButton';
+import { DragScrollRow } from '@/components/ui/DragScrollRow';
 import { FlyAmount, FlyBalance, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Icon } from '@/components/ui/Icon';
@@ -24,6 +25,7 @@ import { Studio } from '@/components/ui/shop/purchase/Studio';
 import styles from '@/components/ui/shop/purchase/Studio.module.css';
 import { useWishlistPin } from '@/components/ui/shop/purchase/useWishlistPin';
 import { useRoomLook } from '@/hooks/useRoom';
+import { preloadFrogFile } from '@/lib/riveLoader';
 import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import { playEquip } from '@/lib/catchSounds';
 import { EMOTE_MS, pickEmote, purchaseEmotes } from '@/lib/frogEmotes';
@@ -47,6 +49,7 @@ const RARITY: Record<Rarity, { label: string; chip: string }> = {
 
 const BACKDROP_KEY = 'frogress.shopBackdrop';
 const SWIPE_PX = 36;
+const FROG_PRELOAD_MS = 1500;
 
 type FrogIndices = Partial<Record<WardrobeSlot, number>>;
 type Phase = 'confirm' | 'success' | 'using';
@@ -69,7 +72,7 @@ export type PurchaseTarget = {
 };
 
 export type PurchaseScene =
-  | { kind: 'wear'; indices: FrogIndices; before?: FrogIndices }
+  | { kind: 'wear'; indices: FrogIndices; before?: FrogIndices; art?: React.ReactNode }
   | { kind: 'room'; look: RoomLook; spot: FurnitureSpot; frogIndices?: FrogIndices; art: React.ReactNode };
 
 export type LookPiece = {
@@ -172,6 +175,7 @@ export function PurchaseSheet({
   const [backdrop, setBackdrop] = useState<'room' | 'plain' | null>(null);
   const [itemView, setItemView] = useState(false);
   const [night, setNight] = useState(false);
+  const [frogIn, setFrogIn] = useState(false);
   const giftMode = useGiftMode();
   const roomLook = useRoomLook();
   const openFlyShop = useUIStore((s) => s.openFlyShop);
@@ -222,6 +226,16 @@ export function PurchaseSheet({
   const showLook = !!look?.pieces.length && !giftMode && !(notInShop && !owned) && !isGuest && !(owned && !equipped && phase === 'confirm');
   const lookComplete = phase !== 'confirm' && !!look?.set && look.set.owned === look.set.total;
   const inRoom = scene?.kind === 'room' ? !itemView : (backdrop ?? (gilded ? 'plain' : 'room')) === 'room';
+  useEffect(() => {
+    if (open) {
+      void preloadFrogFile();
+      return;
+    }
+    const timer = window.setTimeout(() => void preloadFrogFile(), FROG_PRELOAD_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  useEffect(() => setFrogIn(false), [open, inRoom]);
+
   const countdown = useCountdown(open ? target?.leavesAt : undefined);
   const leaves = target?.leavesAt && phase === 'confirm' && !owned ? countdown.split(':') : [];
 
@@ -357,6 +371,12 @@ export function PurchaseSheet({
   };
 
   const burst = phase === 'success' && target && <PurchaseBurst rarity={target.rarity} size={520} />;
+  const behindFrog = (
+    <>
+      {burst}
+      {scene?.kind === 'wear' && scene.art && !frogIn && <span aria-hidden className={styles.standIn}>{scene.art}</span>}
+    </>
+  );
   const giftAction = phase === 'confirm' && !giftMode && giftable && !owned && !extras.length && (
     <button type="button" className={cn(giftButton, 'w-full')} disabled={busy}
       aria-label="Buy as a gift" onClick={() => setGifting(true)}>
@@ -480,11 +500,11 @@ export function PurchaseSheet({
                     frogRef={frogRef} fidget night={night} onNightChange={setNight} behindFrog={burst}
                     nightButtonClassName="bottom-9 right-4 h-10 w-10 sm:bottom-4" />
             ) : scene && inRoom ? (
-              <RoomPreview look={roomLook} spot="frog" frogIndices={dressed} frogRef={frogRef} fidget night={night} behindFrog={burst} />
+              <RoomPreview look={roomLook} spot="frog" frogIndices={dressed} frogRef={frogRef} fidget night={night} behindFrog={behindFrog} onFrogReady={() => setFrogIn(true)} />
             ) : scene ? (
               <Studio rarity={target.rarity} plus={gilded} pad>
-                {burst}
-                {entered && <Frog ref={frogRef} fidget indices={dressed} width="100%" height="100%" visualOffsetY={0} arrive="pop" />}
+                {behindFrog}
+                {entered && <Frog onDressed={() => setFrogIn(true)} ref={frogRef} fidget indices={dressed} width="100%" height="100%" visualOffsetY={0} arrive="pop" />}
               </Studio>
             ) : previewWide ? (
               <div className="absolute inset-0">{entered && preview}</div>
@@ -715,7 +735,7 @@ function LookRow({ look, phase, added, busy, onTap }: {
           </span>
         )}
       </div>
-      <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 pt-1 [scrollbar-width:none] narrow:-mx-4 narrow:px-4 [&::-webkit-scrollbar]:hidden">
+      <DragScrollRow wheel className="-mx-5 px-5 pt-1 narrow:-mx-4 narrow:px-4">
         {look.pieces.map((piece) => {
           const on = adding && added.includes(piece.id);
           return (
@@ -735,7 +755,7 @@ function LookRow({ look, phase, added, busy, onTap }: {
             </button>
           );
         })}
-      </div>
+      </DragScrollRow>
     </section>
   );
 }

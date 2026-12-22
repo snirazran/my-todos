@@ -57,6 +57,7 @@ export function RoomPreview({
   fidget = false,
   nightButtonClassName,
   behindFrog,
+  onFrogReady,
 }: {
   look: RoomLook;
   spot: RoomFocus;
@@ -68,6 +69,7 @@ export function RoomPreview({
   fidget?: boolean;
   nightButtonClassName?: string;
   behindFrog?: ReactNode;
+  onFrogReady?: () => void;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -171,6 +173,7 @@ export function RoomPreview({
                 height={frame.metrics.frogHeight}
                 visualOffsetY={0}
                 arrive="pop"
+                onDressed={onFrogReady}
               />
             </div>
           )}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Award, Check, Crown, Lock, Sparkles, Trophy } from 'lucide-react';
 import type { SeasonSetSummary } from '@/lib/quests/seasonSets';
 import { BaseSheet } from '@/components/ui/BaseSheet';
+import { DragScrollRow } from '@/components/ui/DragScrollRow';
 import { Icon } from '@/components/ui/Icon';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { backgroundPreview } from '@/hooks/useBackgroundActions';
@@ -534,11 +535,7 @@ export function ClosetAlbum({
           {selected && selectedRarity && (
             <div className="shrink-0 border-t border-border/60 bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6 sm:pb-5">
               {selectedGroup && selectedGroup.length > 1 && (
-                <div
-                  role="group"
-                  aria-label="Colors"
-                  className="-mx-1 mb-2.5 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                >
+                <DragScrollRow wheel role="group" aria-label="Colors" className="-mx-1 mb-2.5 gap-2 px-1 py-1">
                   {selectedGroup.map((entry) =>
                     entry.kind === 'item' ? (
                       <VariantSwatchButton
@@ -553,7 +550,7 @@ export function ClosetAlbum({
                       />
                     ) : null,
                   )}
-                </div>
+                </DragScrollRow>
               )}
               <div className="flex items-center gap-3">
                 {seasons ? (
