@@ -64,7 +64,6 @@ function FirstTaskDemo() {
   const [origin, setOrigin] = useState<PuzzleOrigin | null>(null);
   const [light, setLight] = useState('day');
   const [flat, setFlat] = useState(false);
-  const [below, setBelow] = useState(false);
   const scene = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const slow = useRef(false);
@@ -113,7 +112,7 @@ function FirstTaskDemo() {
         </div>
         {light === 'dark' && <div className="absolute inset-0 bg-[#15244e]/45" />}
         <span aria-hidden className={`absolute left-3 top-2 ${roomButton}`}><RoomMenuIcon /></span>
-        <div className={`absolute right-3 top-2 z-20 flex gap-1 ${below ? 'flex-col-reverse' : ''}`}>
+        <div className="absolute right-3 top-2 z-20 flex flex-col-reverse gap-2">
           <GalaPuzzle key={round} shortcut={{ paused: false, origin }} puzzle={puzzleView(state, today, balance)} preview={preview} />
           <span aria-hidden className={roomButton}><RoomJournalIcon /></span>
         </div>
@@ -151,7 +150,6 @@ function FirstTaskDemo() {
       </div>
       <div className="flex gap-2">
         <button className="min-h-11 flex-1 rounded-xl bg-muted" onClick={() => setFlat(value => !value)}>{flat ? 'Try shaded icons' : 'Try flat icons'}</button>
-        <button className="flex-1 rounded-xl bg-muted" onClick={() => setBelow(value => !value)}>{below ? 'Move left' : 'Move below'}</button>
       </div>
     </div>
     </>

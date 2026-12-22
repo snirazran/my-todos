@@ -991,7 +991,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       <MobileMenuCluster position="absolute" />
       {user && questsData?.puzzle && (
         <MobileHeaderActions position={puzzleAwarded ? 'fixed' : 'absolute'} visibleOnDesktop disabled={isLoadingScreenVisible}
-          className="right-16 md:right-[max(1.5rem,calc(50%-28rem))] md:top-20">
+          className="right-3 top-[calc(env(safe-area-inset-top)+4rem)] md:right-[max(1.5rem,calc(50%-28rem))] md:top-20">
           <GalaPuzzle key={user.uid} puzzle={questsData.puzzle} shortcut={{
             owner: user.uid,
             origin: puzzleLaunch,
