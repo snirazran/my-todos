@@ -1449,48 +1449,261 @@
   .samples { animation: board-reply 180ms var(--ease-out); }
 }
 
-.commandBar {
-  display: flex;
-  gap: 5px;
-  padding: 5px;
-  border-radius: 22px;
-  color: var(--pond-ink);
-  background: var(--pond-surface-bottom);
-  box-shadow: var(--float);
-  overflow-x: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+.root {
+  --edge: hsl(var(--primary) / .13);
+  --row: 0 0 0 1px var(--edge), 0 3px 0 var(--edge);
 }
-.commandBar::-webkit-scrollbar { display: none; }
-.root .commandBar button {
-  flex: 1 0 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 52px;
-  min-height: 52px;
-  padding: 6px 4px 7px;
-  border-radius: 17px;
+:global(.dark) .root {
+  --edge: hsl(var(--primary) / .2);
+  --row: 0 0 0 1px var(--edge), 0 3px 0 rgb(0 0 0 / .45);
+}
+.root[data-inline] {
+  --pond-ink: hsl(var(--foreground));
+  --pond-ink-muted: hsl(var(--muted-foreground));
+  --quiet: hsl(var(--muted-foreground));
+  --pond-eyebrow: hsl(var(--primary));
+  --float: 0 0 0 1px var(--edge), 0 3px 0 var(--edge), 0 12px 30px #102d2326;
+}
+.commandBar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-bottom: -9px;
+  padding: 7px 6px 5px;
+  border-radius: 24px 24px 0 0;
+  color: var(--pond-ink);
   background: hsl(var(--card-raised));
-  box-shadow: inset 0 -2px var(--pond-chip-line);
+  box-shadow: 0 0 0 1px var(--edge), 0 -6px 22px #102d2314;
+}
+.root .commandBar button {
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 4px 0;
+  border-radius: 16px;
   font-size: 12px;
   line-height: 1.2;
 }
-.root .commandBar svg { color: var(--pond-eyebrow); }
-.root .commandBar button[data-kind='delete'] svg { color: #b3384b; }
-:global(.dark) .root .commandBar button[data-kind='delete'] svg { color: #ff9aa8; }
-.taskRows { display: grid; gap: 6px; margin-bottom: 7px; }
-.root[data-inline] .taskRows .card { margin: 0; }
-.root .taskRow {
-  justify-content: flex-start;
-  min-height: 52px;
-  padding: 9px 14px;
-  text-align: start;
+.root .commandBar button:enabled:active { background: hsl(var(--muted)); }
+.root[data-inline] .commandBar + .composer {
+  border-radius: 0 0 24px 24px;
+  border-top: 1px solid hsl(var(--border) / .7);
+  box-shadow: 0 0 0 1px var(--edge), 0 4px 0 var(--edge), 0 12px 30px #102d2326;
+  clip-path: inset(0 -40px -60px);
 }
-.root .taskRow .details { flex: 1; min-width: 0; }
-.goneTitle { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.root .nextValue { color: var(--pond-eyebrow); font-weight: 700; }
-.root .actions .danger { background: #a92d3f; color: white; }
-.root[data-inline] .actions .danger:not(.primary) { background: #a92d3f; color: white; }
+.root[data-inline] .log {
+  border-radius: 24px;
+  padding: 10px;
+  max-height: min(420px, 56dvh);
+}
+.root[data-inline] .log:has(.goalRows) { padding: 12px; }
+.cardsHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  margin-bottom: 10px;
+  padding-inline-start: 2px;
+}
+.cardsHead b {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.root .cardsHead .asNew {
+  min-height: 44px;
+  margin-block: -4px;
+  padding: 0 12px;
+  gap: 4px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: hsl(var(--primary));
+  background: none;
+  box-shadow: none;
+}
+.goalRows { display: grid; gap: 9px; padding: 1px 1px 4px; }
+.root .goalRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 9px 12px;
+  border-radius: 18px;
+  text-align: start;
+  background: hsl(var(--card-raised));
+  box-shadow: var(--row);
+}
+.goalRow .details { gap: 3px; }
+.goalRow .details b {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+}
+.chevron { flex: none; color: hsl(var(--muted-foreground)); }
+.changeTag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  max-width: 45%;
+  padding: 6px 10px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.changeTag svg { width: 14px; height: 14px; stroke-width: 2.75; }
+.changeTag[data-tint='sky'] { color: #0369a1; background: #0ea5e926; }
+.changeTag[data-tint='violet'] { color: #6d28d9; background: #8b5cf626; }
+.changeTag[data-tint='rose'] { color: #be123c; background: #f43f5e26; }
+:global(.dark) .changeTag[data-tint='sky'] { color: #7dd3fc; }
+:global(.dark) .changeTag[data-tint='violet'] { color: #c4b5fd; }
+:global(.dark) .changeTag[data-tint='rose'] { color: #fda4af; }
+.tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.root .tiles button {
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 9px 2px;
+  border-radius: 16px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+  line-height: 1.2;
+}
+.root .tiles button:enabled:active {
+  color: var(--pond-accent-ink);
+  background: var(--pond-accent);
+}
+.tiles b { font-size: 16px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tiles b[data-day] { font-size: 24px; }
+.tiles small { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tiles :is(small, span) { color: hsl(var(--muted-foreground)); }
+.tiles span { font-size: 12px; font-weight: 600; }
+.tiles button:enabled:active :is(small, span) { color: inherit; }
+.choices { display: grid; gap: 8px; margin-top: 10px; }
+.root .choice {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  text-align: start;
+  background: hsl(var(--muted));
+}
+.choice b { display: block; font-size: 15px; font-weight: 800; }
+.choice small { display: block; margin-top: 1px; font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.root[data-inline] .actions { gap: 9px; margin-top: 10px; padding-bottom: 3px; }
+.root[data-inline] .actions button {
+  min-height: 48px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.root[data-inline] .goalRows ~ .actions {
+  position: sticky;
+  bottom: -12px;
+  z-index: 1;
+  margin: 2px -12px -12px;
+  padding: 8px 12px 15px;
+  background: hsl(var(--card-raised));
+}
+.root[data-inline] .goalRows ~ .actions button { flex: 1 1 0; }
+.root[data-inline] .actions button:not(.primary) {
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+}
+.root[data-inline] .actions .primary { box-shadow: 0 4px 0 var(--pond-accent-shadow); }
+.root[data-inline] .actions .danger:not(.primary) {
+  color: #fff;
+  background: #d92547;
+  box-shadow: 0 4px 0 #8f1433;
+}
+.root[data-inline] .actions :is(.primary, .danger):enabled:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0003;
+}
+.root[data-inline] .card {
+  margin: 0 0 9px;
+  border-radius: 18px;
+  background: hsl(var(--card-raised));
+  box-shadow: var(--row);
+}
+.root[data-inline] .card .details { font-size: 16px; letter-spacing: -.015em; }
+.root[data-inline] .card .icon { width: 44px; height: 44px; border-radius: 15px; font-size: 24px; }
+
+.root[data-inline] .ideas { padding: 12px; border-radius: 24px; max-height: min(400px, 48dvh); }
+.root[data-inline] .ideas header {
+  top: -12px;
+  margin: -12px 0 0;
+  padding: 10px 0 8px 4px;
+}
+.root[data-inline] .ideas header b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.root[data-inline] .ideas header button {
+  box-shadow: none;
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+}
+.root[data-inline] .ideas header .history {
+  border-radius: 14px;
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / .1);
+}
+.root[data-inline] .ideas > button {
+  gap: 12px;
+  min-height: 60px;
+  padding: 7px 6px 7px 4px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.root[data-inline] .ideas > button + button { box-shadow: 0 -1px 0 hsl(var(--border) / .6); }
+.ideaText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.root[data-inline] .ideas > button > svg {
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 11px;
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / .1);
+}
+.root[data-inline] .samples {
+  gap: 8px;
+  padding: 12px;
+  border-radius: 24px;
+  background: hsl(var(--card-raised));
+}
+.root[data-inline] .ideas .samples { padding: 0; border-radius: 0; box-shadow: none; }
+.root[data-inline] .samples button {
+  min-height: 54px;
+  border-radius: 16px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .root[data-inline] :is(.goalRow, .choice, .tiles button, .commandBar button, .samples button):enabled:hover {
+    background: var(--pond-chip-hover);
+  }
+}
+@media (max-width: 340px) {
+  .root .goalRow { gap: 9px; padding-inline: 9px; }
+  .root .tiles { gap: 5px; }
+  .tiles span { font-size: 11px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .commandBar { animation: board-reply 180ms var(--ease-out); }
 }
