@@ -17,6 +17,7 @@ export function PondMailSheet({ mail, inbox, open, onClose }: {
   const covered = useSheetStore(state => state.count > 1);
   const [partner] = useState(() => mail.map(item => item.kind === 'friend' ? item.request.indices
     : item.kind === 'buddy' ? item.invite.withIndices : undefined).find(Boolean));
+  const [cheers, setCheers] = useState(0);
   const waiting = mail.length > 0;
   return (
     <BuddySheet
@@ -26,6 +27,8 @@ export function PondMailSheet({ mail, inbox, open, onClose }: {
       step="mail"
       indices={resolvedIndices}
       partner={partner}
+      arrive
+      cheers={cheers}
       title={waiting ? 'You’ve got pond mail' : 'All caught up!'}
       subtitle={waiting ? 'A few things hopped in from your friends.' : 'Your friends will be happy to hear from you.'}
       footer={
@@ -36,7 +39,7 @@ export function PondMailSheet({ mail, inbox, open, onClose }: {
     >
       <div className="flex flex-col gap-5">
         <PondGifts inbox={{ incoming: inbox?.incoming ?? [], links: [], stickers: [] }} stickersFirst={false}>
-          <FriendAlertsSection active={open} />
+          <FriendAlertsSection active={open} onAccept={() => setCheers(count => count + 1)} />
         </PondGifts>
       </div>
     </BuddySheet>

@@ -52,6 +52,16 @@ export async function giftAction<T>(body: Record<string, unknown>): Promise<T> {
   return data;
 }
 
+export async function pinAction(body: Record<string, unknown>) {
+  const res = await fetch(GIFT_API, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Try again in a moment.');
+  void mutate('/api/user');
+  mutateFriendsCaches();
+}
+
 export function StickerPlaces({ name, home, friends, busy, onToggle }: {
   name: string; home: boolean; friends: boolean; busy: boolean; onToggle: (place: StickerPlace) => void;
 }) {
@@ -75,8 +85,8 @@ function focusHeading(heading: HTMLHeadingElement | null) {
   heading?.focus({ preventScroll: true });
 }
 
-export function GiftPanel({ title, children, onClose, back, busy, footer }: {
-  title: string; children: ReactNode; onClose: () => void; back?: () => void;
+export function GiftPanel({ title, children, onClose, back, busy, footer, open = true }: {
+  open?: boolean; title: string; children: ReactNode; onClose: () => void; back?: () => void;
   busy?: boolean; footer?: ReactNode;
 }) {
   useEffect(() => {
@@ -86,7 +96,7 @@ export function GiftPanel({ title, children, onClose, back, busy, footer }: {
     };
   }, []);
   return (
-    <BaseSheet open zIndex={1800} onOpenChange={open => { if (!open && !busy) onClose(); }}
+    <BaseSheet open={open} zIndex={1800} onOpenChange={next => { if (!next && !busy) onClose(); }}
       className="max-h-[min(94dvh,740px)] sm:max-w-[420px]" showClose={false}>
       {({ bindScroll }) => (
         <div role="dialog" aria-modal="true" aria-label={title}

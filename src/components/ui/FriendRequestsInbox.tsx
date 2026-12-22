@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import useSWR from 'swr';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, X, Loader2, Users } from 'lucide-react';
 import { FriendSuggestionsRow } from '@/components/ui/FriendSuggestionsRow';
 import { PondSectionHeader, POND_ROW } from '@/components/ui/friends/PondSocial';
@@ -12,6 +13,9 @@ import {
   type FriendRequestAlert,
   type InviteAnswer,
 } from '@/lib/friends/respond';
+import { playSuccess } from '@/lib/catchSounds';
+import { hapticSuccess } from '@/lib/haptics';
+import { rowExit } from '@/components/ui/friends/MailFx';
 import { cn } from '@/lib/utils';
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
@@ -28,8 +32,10 @@ function AlertRow({ avatar, title, detail, busy, onAccept, onDecline, acceptLabe
   onDecline: () => void;
   acceptLabel: string;
 }) {
+  const reduce = useReducedMotion();
   return (
-    <li className={cn('grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 p-2 narrow:grid-cols-[auto_1fr_auto] narrow:p-3', POND_ROW)}>
+    <motion.li exit={rowExit(reduce, 8)}
+      className={cn('grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 p-2 narrow:grid-cols-[auto_1fr_auto] narrow:p-3', POND_ROW)}>
       {avatar}
       <div className="min-w-0 narrow:col-span-2">
         <p className="line-clamp-2 break-words text-[15px] font-bold leading-tight text-foreground">{title}</p>
@@ -42,11 +48,11 @@ function AlertRow({ avatar, title, detail, busy, onAccept, onDecline, acceptLabe
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" strokeWidth={3.5} aria-hidden />}
         {acceptLabel}
       </button>
-    </li>
+    </motion.li>
   );
 }
 
-export function FriendAlertsSection({ active }: { active: boolean }) {
+export function FriendAlertsSection({ active, onAccept }: { active: boolean; onAccept?: () => void }) {
   const { data, mutate } = useSWR<{ incoming: FriendRequestAlert[] }>(
     active ? '/api/friends/request' : null,
     fetcher,
@@ -56,6 +62,7 @@ export function FriendAlertsSection({ active }: { active: boolean }) {
     incoming: BuddyInviteAlert[];
   }>(active ? '/api/buddy/invite' : null, fetcher, { revalidateOnFocus: false });
 
+  const reduce = useReducedMotion();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [justAccepted, setJustAccepted] = useState(false);
   const [error, setError] = useState('');
@@ -64,11 +71,16 @@ export function FriendAlertsSection({ active }: { active: boolean }) {
     if (!active) setJustAccepted(false);
   }, [active]);
 
-  const respond = async (id: string, send: () => Promise<void>) => {
+  const respond = async (id: string, action: InviteAnswer, send: () => Promise<void>) => {
     setBusyId(id);
     setError('');
     try {
       await send();
+      if (action === 'accept') {
+        hapticSuccess();
+        playSuccess();
+        onAccept?.();
+      }
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Try again.');
@@ -79,14 +91,14 @@ export function FriendAlertsSection({ active }: { active: boolean }) {
   };
 
   const respondFriend = async (requestId: string, action: InviteAnswer) => {
-    const sent = await respond(requestId, async () => {
+    const sent = await respond(requestId, action, async () => {
       await answerFriendRequest(requestId, action);
       await mutate();
     });
     if (sent && action === 'accept') setJustAccepted(true);
   };
 
-  const respondBuddy = (bondId: string, action: InviteAnswer) => respond(bondId, async () => {
+  const respondBuddy = (bondId: string, action: InviteAnswer) => respond(bondId, action, async () => {
     await answerBuddyInvite(bondId, action);
     await mutateBuddy();
   });
@@ -101,10 +113,12 @@ export function FriendAlertsSection({ active }: { active: boolean }) {
 
   return (
     <>
+      <AnimatePresence initial={false}>
       {waiting > 0 && (
-        <section aria-labelledby="pond-waiting">
+        <motion.section key="waiting" exit={rowExit(reduce, 20)} aria-labelledby="pond-waiting">
           <PondSectionHeader id="pond-waiting" title="Waiting for you" count={String(waiting)} />
           <ul className="flex flex-col gap-2">
+            <AnimatePresence initial={false}>
             {incoming.map((req) => {
               const name = req.name || req.frogName || 'Someone';
               return (
@@ -140,9 +154,11 @@ export function FriendAlertsSection({ active }: { active: boolean }) {
                 acceptLabel="Join"
               />
             ))}
+            </AnimatePresence>
           </ul>
-        </section>
+        </motion.section>
       )}
+      </AnimatePresence>
       {error && <p role="alert" className="text-center text-sm font-bold text-destructive">{error}</p>}
       {justAccepted && (
         <FriendSuggestionsRow

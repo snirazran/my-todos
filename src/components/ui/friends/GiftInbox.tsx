@@ -1,56 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { FlyAmount } from '@/components/ui/FlyAmount';
-import { STICKERS, type GiftInbox, type IncomingGift, type Parcel, type ReceivedSticker, type Sticker, type StickerPlace } from '@/lib/friends/gifts';
+import { STICKERS, type GiftInbox, type IncomingGift, type Parcel, type StickerPlace } from '@/lib/friends/gifts';
 import { cn } from '@/lib/utils';
 import { PondSectionHeader, POND_ROW, POND_ROW_PRESS } from './PondSocial';
 import { giftAction, GiftArt, GiftMoment, GiftPanel, primary, quiet, ShareGift, StickerPlaces } from './GiftKit';
+import { rowExit } from './MailFx';
 import { PondSticker } from './PondSticker';
 import { FriendGiftReveal } from './FriendGiftReveal';
+import { OpenSticker } from './OpenSticker';
 
-export function OpenGift({ gift, onClose }: { gift: IncomingGift; onClose: () => void }) {
+export function OpenGift({ gift, sealed, onClose }: { gift: IncomingGift; sealed?: boolean; onClose: () => void }) {
   return gift.sticker
-    ? <OpenSticker key={gift.id} id={gift.id} from={gift.from} note={gift.thankYouNote ?? gift.note} sticker={gift.sticker} onClose={onClose} />
+    ? <OpenSticker key={gift.id} id={gift.id} from={gift.from} note={gift.thankYouNote ?? gift.note} sticker={gift.sticker} sealed={sealed} onClose={onClose} />
     : <FriendGiftReveal key={gift.id} gift={gift} onClose={onClose} />;
-}
-
-function OpenSticker({ id, from, sticker, note, onClose }: {
-  id: string; from: string; sticker: Sticker; note?: ReceivedSticker['note']; onClose: () => void;
-}) {
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [places, setPlaces] = useState({ home: false, friends: false });
-  const [opened, setOpened] = useState(false);
-  const display = places.home || places.friends;
-  const open = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const place = places.home === places.friends ? undefined : places.home ? 'home' : 'friends';
-      await giftAction({ action: 'open', id, display, place });
-      setOpened(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Try opening it again.');
-    } finally { setBusy(false); }
-  };
-  return <GiftPanel title={'From ' + from} onClose={onClose} busy={busy}
-    footer={<>
-      {error && <p role="alert" className="mb-3 text-center text-sm font-semibold text-destructive">{error}</p>}
-      <button type="button" disabled={busy} onClick={opened ? onClose : open} className={primary}>
-        {opened ? 'Done' : busy ? 'Saving…' : display ? 'Pin beside my frog' : 'Save without pinning'}
-      </button>
-    </>}>
-    <GiftMoment item={{ ...sticker, kind: 'sticker', price: 0 }} note={note} />
-    <p role="status" className="mb-2 mt-3 text-center text-sm font-semibold text-muted-foreground">
-      {opened ? (display ? 'Pinned for 24 hours!' : 'Saved in your pond for 24 hours') : 'Show this sticker for 24 hours'}
-    </p>
-    {!opened && <StickerPlaces name={sticker.name} {...places} busy={busy}
-      onToggle={place => setPlaces(current => ({ ...current, [place]: !current[place] }))} />}
-  </GiftPanel>;
 }
 
 function ManageLink({ parcel, code, onClose }: { parcel: Parcel; code: string; onClose: () => void }) {
@@ -89,25 +56,32 @@ export function PondGifts({ inbox, children, stickersFirst }: {
 }) {
   const [gift, setGift] = useState<IncomingGift>();
   const [link, setLink] = useState<Parcel>();
+  const reduce = useReducedMotion();
   const incoming = inbox?.incoming ?? [];
   const links = inbox?.links ?? [];
   const row = cn(POND_ROW, POND_ROW_PRESS, 'flex w-full items-center gap-3 py-2 pl-2 pr-4');
   const pins = inbox && inbox.stickers.length > 0 && <StickerPins inbox={inbox} />;
   return <>
     {stickersFirst && pins}
-    {incoming.length > 0 && <section>
+    <AnimatePresence initial={false}>
+    {incoming.length > 0 && <motion.section key="incoming" exit={rowExit(reduce, 20)}>
       <PondSectionHeader title="Gifts & stickers" count={String(incoming.length)} />
       <div className="flex flex-col gap-2">
-        {incoming.map(p => <button type="button" className={row} key={p.id} onClick={() => setGift(p)}>
+        <AnimatePresence initial={false}>
+        {incoming.map(p => <motion.div key={p.id} exit={rowExit(reduce, 8)}>
+          <button type="button" className={row} onClick={() => setGift(p)}>
           {p.sticker ? <PondSticker id={p.sticker.id} size={54} /> : <Icon name="closetGifts" className="size-14 shrink-0" />}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-black">{p.thankYouNote ?? p.sticker?.name ?? 'A gift for you!'}</span>
             <span className="block truncate text-[13px] font-semibold text-muted-foreground">From {p.from}</span>
           </span>
           <span className="text-sm font-black text-primary">{p.sticker ? 'View' : 'Open'}</span>
-        </button>)}
+          </button>
+        </motion.div>)}
+        </AnimatePresence>
       </div>
-    </section>}
+    </motion.section>}
+    </AnimatePresence>
     {children}
     {!stickersFirst && pins}
     {links.length > 0 && inbox?.friendCode && <section>
@@ -146,7 +120,7 @@ function StickerPins({ inbox }: { inbox: GiftInbox }) {
   if (!active.length) return null;
   return <section>
     <PondSectionHeader title="Your stickers" count={String(active.length)} />
-    <p className="mb-3 px-3.5 text-[13px] font-semibold text-muted-foreground">Pick one per page. Home is private.</p>
+    <p className="mb-3 px-3.5 text-[13px] font-semibold text-muted-foreground">Stick one beside your frog on each page. Only you see Home.</p>
     <div className="flex flex-col gap-2">
       {active.map(s => {
         const home = inbox.pin?.id === s.id;

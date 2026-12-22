@@ -7,7 +7,8 @@ import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import type { InviteMail } from '@/hooks/useFriendMail';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { answerBuddyInvite, answerFriendRequest, type InviteAnswer } from '@/lib/friends/respond';
-import { hapticSuccess } from '@/lib/haptics';
+import { playCelebrate, playTick } from '@/lib/catchSounds';
+import { hapticSuccess, hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { quiet } from './GiftKit';
 
@@ -43,6 +44,8 @@ export function InvitePopup({ mail, open, onClose }: { mail: InviteMail; open: b
 
   async function answer(action: InviteAnswer) {
     if (busy) return;
+    hapticTick();
+    playTick();
     setBusy(action);
     setError('');
     try {
@@ -50,6 +53,7 @@ export function InvitePopup({ mail, open, onClose }: { mail: InviteMail; open: b
       else await answerBuddyInvite(mail.invite.bondId, action);
       if (action === 'accept') {
         hapticSuccess();
+        playCelebrate();
         setAccepted(true);
       } else onClose();
     } catch (e) {
@@ -67,6 +71,8 @@ export function InvitePopup({ mail, open, onClose }: { mail: InviteMail; open: b
       step={accepted ? 'done' : 'offer'}
       indices={resolvedIndices}
       partner={partner}
+      arrive
+      cheers={accepted ? 1 : 0}
       title={accepted ? copy.doneTitle : copy.title}
       subtitle={accepted ? copy.doneSubtitle : copy.subtitle}
       footer={accepted ? (

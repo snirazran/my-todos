@@ -1,17 +1,21 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, Heart, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet';
 import { cn } from '@/lib/utils';
-import Frog from '@/components/ui/frog';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { StarterFrogFrame } from '@/components/ui/StarterFrogFrame';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import type { FrogIndices } from '@/lib/friends/indices';
+import { Burst, canCue, POP, RisingHearts } from '@/components/ui/friends/MailFx';
+import { playPop } from '@/lib/catchSounds';
+import { hapticTick } from '@/lib/haptics';
+import { useSheetEntered } from '@/lib/sheetEntered';
 import { GoalArt } from './GoalArt';
 
 type Props = {
@@ -28,6 +32,8 @@ type Props = {
   zIndex?: number;
   indices?: Partial<FrogIndices>;
   partner?: Partial<FrogIndices>;
+  arrive?: boolean;
+  cheers?: number;
 };
 
 const inviteBuddy: Partial<FrogIndices> = { skin: 2 };
@@ -72,8 +78,54 @@ export function BuddySheet(props: Props) {
   );
 }
 
-function PondBuddy({ look, paused }: { look: Partial<FrogIndices>; paused?: boolean }) {
+const ARRIVE_S = 0.92;
+const LAND_AT = 0.86;
+
+function PondBuddy({ look, paused, arrive, onLand, cheers = 0, nudges = 0 }: {
+  look: Partial<FrogIndices>; paused?: boolean; arrive?: boolean; onLand?: () => void; cheers?: number; nudges?: number;
+}) {
   const reduced = useReducedMotion();
+  const entered = useSheetEntered();
+  const frog = useRef<FrogHandle>(null);
+  const hop = useAnimationControls();
+  const landed = useRef(onLand);
+  landed.current = onLand;
+
+  useEffect(() => {
+    if (!arrive || !entered) return;
+    if (reduced) {
+      landed.current?.();
+      return;
+    }
+    const times = [0, 0.2, 0.4, 0.48, 0.67, LAND_AT, 1];
+    const arc = ['easeOut', 'easeIn', 'linear', 'easeOut', 'easeIn', 'easeOut'] as const;
+    void hop.start({
+      x: ['-150%', '-112%', '-74%', '-74%', '-37%', '0%', '0%'],
+      y: ['0%', '-26%', '0%', '0%', '-34%', '0%', '0%'],
+      scaleY: [1, 1.08, 0.84, 0.84, 1.1, 0.78, 1],
+      transition: {
+        x: { duration: ARRIVE_S, times, ease: 'linear' },
+        default: { duration: ARRIVE_S, times, ease: [...arc] },
+      },
+    });
+    const timer = window.setTimeout(() => landed.current?.(), ARRIVE_S * LAND_AT * 1000);
+    return () => window.clearTimeout(timer);
+  }, [arrive, entered, reduced, hop]);
+
+  useEffect(() => {
+    if (!nudges || reduced) return;
+    void hop.start({ y: ['0%', '-10%', '0%'], scaleY: [0.94, 1.05, 1], transition: { duration: 0.34, ease: ['easeOut', 'easeIn'] } });
+  }, [nudges, reduced, hop]);
+
+  useEffect(() => {
+    if (!cheers || reduced) return;
+    frog.current?.fireEmote('celebrate');
+    void hop.start({
+      y: ['0%', '-24%', '0%', '-13%', '0%'], scaleY: [0.84, 1.08, 0.86, 1.04, 1], scaleX: [1.1, 0.95, 1.08, 0.98, 1],
+      transition: { duration: 0.86, times: [0, 0.26, 0.52, 0.76, 1], ease: ['easeOut', 'easeIn', 'easeOut', 'easeIn'] },
+    });
+  }, [cheers, reduced, hop]);
+
   const src = starterImage(look);
   const frame = src ? <StarterFrogFrame src={src} /> : (
     <div className="absolute inset-0">
@@ -82,17 +134,27 @@ function PondBuddy({ look, paused }: { look: Partial<FrogIndices>; paused?: bool
   );
   if (reduced) return frame;
   return (
-    <Frog width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame} />
+    <motion.div className="relative size-full" initial={arrive ? { x: '-150%' } : false} animate={hop} style={{ transformOrigin: '50% 100%' }}>
+      <Frog ref={frog} width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame} />
+    </motion.div>
   );
 }
 
 function Content({
-  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner,
+  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner, arrive, cheers = 0,
 }: Props & Pick<BaseSheetRenderProps, 'bindScroll'>) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reduce = useReducedMotion();
+  const [met, setMet] = useState(!arrive);
+  const cheered = cheers > 0;
+
+  function meet() {
+    setMet(true);
+    hapticTick();
+    if (canCue()) playPop(2);
+  }
 
   useEffect(() => {
     const launcher = document.activeElement;
@@ -146,19 +208,32 @@ function Content({
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
           {[indices, partner ?? inviteBuddy].map((look, i) => look && (
             <div key={i} className={cn('absolute top-[56%] aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', i ? 'left-[78%] -scale-x-100' : 'left-[22.8%]')}>
-              <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
-              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} />
+              <div className={cn('absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px] transition-opacity duration-150', i && !met && 'opacity-0')} />
+              {!!i && arrive && met && !reduce && (
+                <motion.span className="absolute inset-x-[4%] bottom-[-3%] h-[17%] rounded-[50%] border-2 border-white" initial={{ scale: 0.5, opacity: 0.9 }}
+                  animate={{ scale: 1.6, opacity: 0 }} transition={{ duration: 0.55, ease: 'easeOut' }} />
+              )}
+              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered}
+                arrive={!!i && arrive} onLand={meet} cheers={cheers} nudges={!i && arrive && met ? 1 : 0} />
             </div>
           ))}
-          <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
+          <div className="absolute left-1/2 top-[42%] grid h-[8%] w-[8%] -translate-x-1/2 place-items-center">
+            {met && (
+              <motion.span key={cheers} className="size-full" initial={reduce || (!arrive && !cheered) ? false : { scale: cheered ? 0.7 : 0 }}
+                animate={{ scale: cheered ? 1.5 : 1 }} transition={{ ...POP, delay: cheered ? 0 : 0.08 }}>
+                <Heart className="size-full fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
+              </motion.span>
+            )}
+            {cheered && <React.Fragment key={'cheer' + cheers}><Burst hearts /><RisingHearts /></React.Fragment>}
+          </div>
         </div>
       </div>
       <div className="relative z-10 -mt-4 flex min-h-0 flex-col rounded-t-[24px] bg-card [@media(max-height:480px)]:mt-9">
         <div key={step} ref={bindScroll} data-buddy-scroll className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-3 pt-5 sm:px-6 [@media(max-height:620px)]:py-2">
           <motion.div
-            initial={reduce ? false : { opacity: 0.55, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            initial={reduce ? false : cheered ? { opacity: 0.4, scale: 0.88 } : { opacity: 0.55, y: 6 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={cheered ? { ...POP, opacity: { duration: 0.15 } } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           >
             <h2 id={id} ref={heading} tabIndex={-1} className="text-balance break-words text-center text-[23px] font-bold leading-tight tracking-tight text-[#1d3929] outline-none dark:text-foreground">{title}</h2>
             {subtitle && <div className="mx-auto mt-1.5 max-w-[21rem] text-balance break-words text-center text-[14px] font-medium leading-snug text-foreground/70">{subtitle}</div>}
