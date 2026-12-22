@@ -26,6 +26,8 @@ import {
   neutralRecurrenceToCreateBody,
   parseMovedOccurrenceKey,
   taskUnitToNeutral,
+  unitContentFingerprint,
+  unitRecurrence,
   type TaskUnit,
 } from './taskMapping';
 import type { NeutralEvent, NeutralRecurrence } from './types';
@@ -33,6 +35,23 @@ import type { NeutralEvent, NeutralRecurrence } from './types';
 export const SYNC_WINDOW_PAST_DAYS = 7;
 export const SYNC_WINDOW_FUTURE_DAYS = 60;
 export const MAX_IMPORTED_EVENTS = 500;
+
+const CANCELLED_FINGERPRINT = 'cancelled';
+const EXPANSION_REFRESH_MS = 24 * 60 * 60_000;
+
+export function expansionRefreshDue(conn: CalendarConnectionDoc): boolean {
+  const last = conn.lastExpansionAt?.getTime() ?? 0;
+  return Date.now() - last > EXPANSION_REFRESH_MS;
+}
+
+export async function listExpandedParents(conn: CalendarConnectionDoc): Promise<string[]> {
+  const ids: unknown[] = await CalendarEventLinkModel.distinct('recurrenceInstanceId', {
+    userId: conn.userId,
+    connectionId: conn._id,
+    lastSyncedFingerprint: { $ne: CANCELLED_FINGERPRINT },
+  });
+  return ids.filter((id): id is string => typeof id === 'string');
+}
 
 export type RemoteParse =
   | { kind: 'event'; neutral: NeutralEvent }
@@ -315,14 +334,18 @@ function setRepeatBody(shape: NeutralToAppResult) {
   }
 }
 
+function withoutUntil(rec?: NeutralRecurrence): NeutralRecurrence | undefined {
+  return rec && { ...rec, until: undefined };
+}
+
 /** Apply an inbound remote state onto an existing app unit. */
 async function applyInboundUpdate(
   uid: string,
   unit: TaskUnit,
   remote: NeutralEvent,
-  appNeutral: NeutralEvent,
   tz: string,
-): Promise<boolean> {
+  opts?: { edited?: boolean },
+): Promise<{ endedInApp: boolean }> {
   const ids = unit.docs.map((d) => d.id);
   const set: Record<string, unknown> = { text: remote.title };
   const unset: Record<string, unknown> = {};
@@ -346,42 +369,69 @@ async function applyInboundUpdate(
 
   const primary = unit.docs[0];
 
-  if (!recurrenceEquals(appNeutral.recurrence, remote.recurrence)) {
-    const { applySetRepeat } = await import('@/app/api/tasks/route');
-    if (!remote.recurrence) {
+  const todayYMD = getZonedToday(tz);
+  const appRec = unitRecurrence(unit, tz, todayYMD);
+  const remoteEnd = remote.recurrence?.until;
+  const endedInApp =
+    !!opts?.edited && !!appRec?.until && (!remoteEnd || appRec.until < remoteEnd);
+
+  if (!remote.recurrence) {
+    if (primary.type !== 'regular') {
+      const { applySetRepeat } = await import('@/app/api/tasks/route');
       await applySetRepeat(uid, primary.id, { mode: 'none' }, remote.startDate, tz);
-    } else {
-      const shape = neutralToAppRepeat(remote.recurrence, remote.startDate);
-      if (shape) {
-        await applySetRepeat(
-          uid,
-          primary.id,
-          setRepeatBody(shape),
-          remote.startDate,
-          tz,
-        );
-      }
-    }
-  } else if (!remote.recurrence && primary.type === 'regular') {
-    if (primary.date !== remote.startDate) {
+    } else if (primary.date !== remote.startDate) {
       await TaskModel.updateOne(
         { userId: uid, id: primary.id },
         { $set: { date: remote.startDate } },
       );
     }
+  } else if (!endedInApp) {
+    const anchor = firstRecurrenceOnOrAfter(
+      remote.recurrence,
+      remote.startDate,
+      todayYMD,
+    );
+    const sameRule =
+      recurrenceEquals(withoutUntil(appRec), withoutUntil(remote.recurrence)) &&
+      firstRecurrenceOnOrAfter(
+        { ...remote.recurrence, until: undefined },
+        remote.startDate,
+        todayYMD,
+      ) ===
+        taskUnitToNeutral(
+          { ...unit, docs: unit.docs.map((d) => ({ ...d, repeatEndDate: undefined })) },
+          tz,
+          todayYMD,
+        )?.startDate;
+    if (!anchor || sameRule) {
+      const end = remote.recurrence.until ?? (anchor ? undefined : addDaysYMD(todayYMD, -1));
+      await TaskModel.updateMany(
+        { userId: uid, id: { $in: ids } },
+        end ? { $set: { repeatEndDate: end } } : { $unset: { repeatEndDate: 1 } },
+      );
+    } else {
+      const shape = neutralToAppRepeat(remote.recurrence, anchor);
+      if (shape) {
+        const { applySetRepeat } = await import('@/app/api/tasks/route');
+        await applySetRepeat(uid, primary.id, setRepeatBody(shape), anchor, tz);
+      }
+    }
   }
 
   if (remote.recurrence && remote.exdates?.length) {
-    const keyFilter = unit.key.repeatGroupId
-      ? { repeatGroupId: unit.key.repeatGroupId }
-      : { id: unit.key.taskId };
+    const current = await TaskModel.findOne({ userId: uid, id: primary.id }).lean<TaskDoc>();
     await TaskModel.updateMany(
-      { userId: uid, ...keyFilter },
+      {
+        userId: uid,
+        ...(current?.repeatGroupId
+          ? { repeatGroupId: current.repeatGroupId }
+          : { id: primary.id }),
+      },
       { $addToSet: { suppressedDates: { $each: remote.exdates } } },
     );
   }
 
-  return true;
+  return { endedInApp };
 }
 
 async function updateLinkAfterSync(
@@ -404,8 +454,66 @@ async function updateLinkAfterSync(
   );
 }
 
+async function markImported(
+  link: CalendarEventLinkDoc,
+  taskId: string,
+  fp: string,
+  tz: string,
+  opts?: { etag?: string; keepAppFingerprint?: boolean },
+) {
+  const doc = await TaskModel.findOne({ userId: link.userId, id: taskId }).lean<TaskDoc>();
+  if (!doc) return;
+  const groupId = doc.repeatGroupId || undefined;
+  const unit = await loadUnitForLink({ ...link, taskId, repeatGroupId: groupId });
+  await CalendarEventLinkModel.updateOne(
+    { _id: link._id },
+    {
+      $set: {
+        ...(groupId ? { repeatGroupId: groupId } : { taskId }),
+        lastSyncedFingerprint: fp,
+        lastSyncedAt: new Date(),
+        ...(unit && !opts?.keepAppFingerprint
+          ? { appFingerprint: unitContentFingerprint(unit, tz) }
+          : {}),
+        ...(opts?.etag ? { etag: opts.etag } : {}),
+      },
+      $unset: groupId ? { taskId: 1 } : { repeatGroupId: 1 },
+    },
+  );
+}
+
+async function retireImportedDocs(userId: string, docs: TaskDoc[], tz: string) {
+  const truncateIds = groupIntoUnits(docs)
+    .filter(
+      (u) =>
+        u.docs[0].type === 'weekly' && u.docs.some((d) => d.completedDates?.length),
+    )
+    .flatMap((u) => u.docs.map((d) => d.id));
+  if (truncateIds.length) {
+    const yesterday = addDaysYMD(getZonedToday(tz), -1);
+    await TaskModel.updateMany(
+      {
+        userId,
+        id: { $in: truncateIds },
+        $or: [
+          { repeatEndDate: { $exists: false } },
+          { repeatEndDate: { $gt: yesterday } },
+        ],
+      },
+      { $set: { repeatEndDate: yesterday } },
+    );
+  }
+  await TaskModel.deleteMany({
+    userId,
+    completed: { $ne: true },
+    id: { $in: docs.map((d) => d.id), $nin: truncateIds },
+  });
+}
+
 function changeIdFilter(conn: CalendarConnectionDoc, change: RemoteChange) {
   const or: Record<string, unknown>[] = [];
+  const parentId = change.providerEventId ?? change.providerHref;
+  if (parentId) or.push({ recurrenceInstanceId: parentId });
   if (change.providerEventId) or.push({ providerEventId: change.providerEventId });
   if (change.providerHref) or.push({ providerHref: change.providerHref });
   if (change.providerUid) or.push({ providerUid: change.providerUid });
@@ -454,16 +562,11 @@ export async function processRemoteChanges(
       if (!parse || parse.kind === 'skip') continue;
 
       const parentId = change.providerEventId ?? change.providerHref;
-      const rec = parse.kind === 'event' ? parse.neutral.recurrence : undefined;
       const expanded =
         !!parentId &&
-        !!rec &&
-        (!!rec.nthWeekday || (rec.byMonthday ?? []).indexOf(-1) !== -1) &&
-        !!(await CalendarEventLinkModel.exists({
-          userId: conn.userId,
-          connectionId: conn._id,
-          recurrenceInstanceId: parentId,
-        }));
+        parse.kind === 'event' &&
+        !!parse.neutral.recurrence &&
+        links.some((l) => l.recurrenceInstanceId === parentId);
       if (parse.kind === 'unsupported-recurrence' || expanded) {
         appChanged =
           (await handleUnsupportedRecurrence(
@@ -497,7 +600,7 @@ export async function processRemoteChanges(
             conn.settings.importTagId,
           ));
         if (!created) continue;
-        await CalendarEventLinkModel.create({
+        const createdLink = await CalendarEventLinkModel.create({
           userId: conn.userId,
           connectionId: conn._id,
           provider: conn.provider,
@@ -510,6 +613,8 @@ export async function processRemoteChanges(
           lastSyncedAt: new Date(),
           lastSyncedFingerprint: remoteFp,
         });
+        const unit = await loadUnitForLink(createdLink);
+        if (unit) await markImported(createdLink.toObject(), unit.docs[0].id, remoteFp, tz);
         appChanged = true;
         continue;
       }
@@ -527,12 +632,25 @@ export async function processRemoteChanges(
       const unit = await loadUnitForLink(link);
       if (!unit) continue;
 
+      if (link.origin === 'calendar') {
+        if (unit.docs[0].type === 'backlog') continue;
+        const { endedInApp } = await applyInboundUpdate(conn.userId, unit, remote, tz, {
+          edited: isEditedInApp(link, unit, tz, todayYMD),
+        });
+        await markImported(link, unit.docs[0].id, remoteFp, tz, {
+          etag: change.etag,
+          keepAppFingerprint: endedInApp,
+        });
+        appChanged = true;
+        continue;
+      }
+
       const appNeutral = taskUnitToNeutral(unit, tz, todayYMD);
       if (!appNeutral) continue;
       const appFp = fingerprint(appNeutral);
 
       if (appFp === link.lastSyncedFingerprint) {
-        await applyInboundUpdate(conn.userId, unit, remote, appNeutral, tz);
+        await applyInboundUpdate(conn.userId, unit, remote, tz);
         await updateLinkAfterSync(link, remoteFp, { etag: change.etag });
         appChanged = true;
       } else {
@@ -607,6 +725,7 @@ async function handleCancelledInstance(
     { $addToSet: { suppressedDates: instance.date } },
   );
   if (res.modifiedCount > 0) {
+    if (link.origin === 'calendar') return true;
     const unit = await loadUnitForLink(link);
     if (unit) {
       const appNeutral = taskUnitToNeutral(unit, tz, todayYMD);
@@ -615,6 +734,19 @@ async function handleCancelledInstance(
     return true;
   }
   return false;
+}
+
+function isEditedInApp(
+  link: CalendarEventLinkDoc,
+  unit: TaskUnit,
+  tz: string,
+  todayYMD: string,
+): boolean {
+  if (link.appFingerprint)
+    return unitContentFingerprint(unit, tz) !== link.appFingerprint;
+  if (unit.docs[0].type === 'weekly') return false;
+  const neutral = taskUnitToNeutral(unit, tz, todayYMD);
+  return !!neutral && fingerprint(neutral) !== link.lastSyncedFingerprint;
 }
 
 async function handleCancelledEvent(
@@ -636,16 +768,17 @@ async function handleCancelledEvent(
       await CalendarEventLinkModel.deleteOne({ _id: link._id });
       continue;
     }
-    const appNeutral = taskUnitToNeutral(unit, tz, todayYMD);
-    const appFp = appNeutral ? fingerprint(appNeutral) : null;
-    if (appFp && appFp !== link.lastSyncedFingerprint) {
-      // App modified since last sync — app wins; dropping the link makes the
-      // outbound sweep re-create the event fresh.
+    if (isEditedInApp(link, unit, tz, todayYMD)) {
       await CalendarEventLinkModel.deleteOne({ _id: link._id });
       continue;
     }
-    await TaskModel.deleteMany({ userId: conn.userId, ...linkKeyFilter(link) });
-    await CalendarEventLinkModel.deleteOne({ _id: link._id });
+    await retireImportedDocs(conn.userId, unit.docs, tz);
+    const kept = await loadUnitForLink(link);
+    if (kept) {
+      await markImported(link, kept.docs[0].id, CANCELLED_FINGERPRINT, tz);
+    } else {
+      await CalendarEventLinkModel.deleteOne({ _id: link._id });
+    }
     appChanged = true;
   }
   return appChanged;
@@ -673,11 +806,25 @@ async function handleUnsupportedRecurrence(
     return false;
   }
 
+  const todayYMD = getZonedToday(tz);
+  let appChanged = false;
+  let firstDate = windowStart;
+  for (const link of links) {
+    if (link.recurrenceInstanceId || link.origin !== 'calendar') continue;
+    const unit = await loadUnitForLink(link);
+    if (!unit) return appChanged;
+    await retireImportedDocs(conn.userId, unit.docs, tz);
+    await CalendarEventLinkModel.deleteOne({ _id: link._id });
+    firstDate = todayYMD;
+    appChanged = true;
+  }
+
   const instanceLinks = links.filter((l) => l.recurrenceInstanceId === parentId);
   const linkByDate = new Map<string, CalendarEventLinkDoc>();
   for (const l of instanceLinks) {
     const doc = await TaskModel.findOne({ userId: conn.userId, id: l.taskId }, { date: 1 }).lean<{ date?: string }>();
-    if (doc?.date) linkByDate.set(doc.date, l);
+    const date = l.instanceDate ?? doc?.date;
+    if (date) linkByDate.set(date, l);
   }
 
   const perInstanceNeutral = (date: string): NeutralEvent => ({
@@ -687,11 +834,10 @@ async function handleUnsupportedRecurrence(
     exdates: undefined,
   });
 
-  let appChanged = false;
   const seenDates = new Set<string>();
 
   for (const inst of instances) {
-    if (inst.date < windowStart || inst.date > windowEnd) continue;
+    if (inst.date < firstDate || inst.date > windowEnd) continue;
     seenDates.add(inst.date);
     const instNeutral = perInstanceNeutral(inst.date);
     const instFp = fingerprint(instNeutral);
@@ -716,6 +862,7 @@ async function handleUnsupportedRecurrence(
         providerHref: inst.instanceHref ?? change.providerHref,
         providerUid: change.providerUid,
         recurrenceInstanceId: parentId,
+        instanceDate: inst.date,
         origin: 'calendar',
         lastSyncedAt: new Date(),
         lastSyncedFingerprint: instFp,
@@ -731,7 +878,7 @@ async function handleUnsupportedRecurrence(
     if (!appNeutral) continue;
     const appFp = fingerprint(appNeutral);
     if (appFp === existing.lastSyncedFingerprint) {
-      await applyInboundUpdate(conn.userId, unit, instNeutral, appNeutral, tz);
+      await applyInboundUpdate(conn.userId, unit, instNeutral, tz);
       await updateLinkAfterSync(existing, instFp);
       appChanged = true;
     }
@@ -740,7 +887,7 @@ async function handleUnsupportedRecurrence(
   // Instances that disappeared remotely (deleted occurrences)
   const staleEntries: [string, CalendarEventLinkDoc][] = [];
   linkByDate.forEach((link, date) => {
-    if (!seenDates.has(date)) staleEntries.push([date, link]);
+    if (date >= windowStart && !seenDates.has(date)) staleEntries.push([date, link]);
   });
   for (const [, link] of staleEntries) {
     try {
@@ -748,7 +895,7 @@ async function handleUnsupportedRecurrence(
       if (unit) {
         const appNeutral = taskUnitToNeutral(unit, tz, windowStart);
         if (appNeutral && fingerprint(appNeutral) === link.lastSyncedFingerprint) {
-          await TaskModel.deleteMany({ userId: conn.userId, id: link.taskId });
+          await retireImportedDocs(conn.userId, unit.docs, tz);
           appChanged = true;
         }
       }
@@ -762,7 +909,8 @@ async function handleUnsupportedRecurrence(
 }
 
 /**
- * Push app-side state out to every exporting connection for this user.
+ * Push app-side state out to every exporting connection for this user. Events
+ * imported from the user's own calendars are read-only and never written to.
  * Fingerprints make repeat runs no-ops.
  */
 export async function runOutboundSweep(
@@ -828,6 +976,16 @@ export async function runOutboundSweep(
           ? byGroupId.get(unit.key.repeatGroupId)
           : byTaskId.get(unit.key.taskId!);
         liveKeys.add(unit.key.repeatGroupId ?? unit.key.taskId!);
+        if (link?.origin === 'calendar') continue;
+        if (!link) {
+          const imported = unit.docs.some(
+            (d) =>
+              byTaskId.get(d.id)?.origin === 'calendar' ||
+              (!!d.repeatGroupId &&
+                byGroupId.get(d.repeatGroupId)?.origin === 'calendar'),
+          );
+          if (imported) continue;
+        }
 
         if (!link) {
           const write = await adapter.insert(conn, neutral, fp);
@@ -855,11 +1013,11 @@ export async function runOutboundSweep(
       }
 
       // Links whose app unit no longer exists (or left the export set): the
-      // event was deleted in the app -> remove/end it remotely. Only links we
-      // created or previously matched are candidates; imported instance links
-      // clean up in the inbound path.
+      // event was deleted in the app -> remove/end it remotely. Only events we
+      // exported are candidates. Links to the user's own events stay, so a task
+      // deleted in the app is not imported again.
       for (const link of links) {
-        if (link.recurrenceInstanceId) continue;
+        if (link.origin === 'calendar') continue;
         const key = link.repeatGroupId ?? link.taskId;
         if (!key || liveKeys.has(key)) continue;
         const stillExists = parseMovedOccurrenceKey(link.taskId)
@@ -942,34 +1100,7 @@ export async function deleteConnectionData(connectionId: Types.ObjectId | string
     if (groupIds.length) or.push({ repeatGroupId: { $in: groupIds } });
     if (or.length) {
       const docs = await TaskModel.find({ userId, $or: or }).lean<TaskDoc[]>();
-      const truncateIds = groupIntoUnits(docs)
-        .filter(
-          (u) =>
-            u.docs[0].type === 'weekly' &&
-            u.docs.some((d) => d.completedDates?.length),
-        )
-        .flatMap((u) => u.docs.map((d) => d.id));
-      if (truncateIds.length) {
-        const tz = await getUserTz(userId);
-        const yesterday = addDaysYMD(getZonedToday(tz), -1);
-        await TaskModel.updateMany(
-          {
-            userId,
-            id: { $in: truncateIds },
-            $or: [
-              { repeatEndDate: { $exists: false } },
-              { repeatEndDate: { $gt: yesterday } },
-            ],
-          },
-          { $set: { repeatEndDate: yesterday } },
-        );
-      }
-      await TaskModel.deleteMany({
-        userId,
-        completed: { $ne: true },
-        id: { $nin: truncateIds },
-        $or: or,
-      });
+      await retireImportedDocs(userId, docs, await getUserTz(userId));
     }
   }
   await CalendarEventLinkModel.deleteMany({ connectionId });

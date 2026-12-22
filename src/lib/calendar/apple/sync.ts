@@ -13,6 +13,7 @@ import {
   runOutboundSweep,
   SYNC_WINDOW_FUTURE_DAYS,
   SYNC_WINDOW_PAST_DAYS,
+  expansionRefreshDue,
   type RemoteChange,
 } from '../engine';
 import { INITIAL_SYNC_TIMEOUT_MS, runGuardedSync } from '../health';
@@ -35,6 +36,7 @@ async function collectCalendarChanges(
   windowStart: string,
   windowEnd: string,
   tz: string,
+  refreshExpanded: boolean,
 ): Promise<RemoteChange[]> {
   const calendar = { url: cal.url } as DAVCalendar;
   const objects = await client.fetchCalendarObjects({
@@ -46,6 +48,9 @@ async function collectCalendarChanges(
   });
 
   const calendarLinks = links.filter((l) => l.providerHref?.startsWith(cal.url));
+  const expandedHrefs = new Set(
+    calendarLinks.filter((l) => l.recurrenceInstanceId).map((l) => l.providerHref),
+  );
   const etagByHref = new Map(
     calendarLinks.filter((l) => l.providerHref).map((l) => [l.providerHref!, l.etag]),
   );
@@ -56,7 +61,8 @@ async function collectCalendarChanges(
   for (const obj of objects) {
     if (!obj.url || !obj.data) continue;
     seenHrefs.add(obj.url);
-    if (obj.etag && etagByHref.has(obj.url) && etagByHref.get(obj.url) === obj.etag) {
+    const refresh = refreshExpanded && expandedHrefs.has(obj.url);
+    if (!refresh && obj.etag && etagByHref.has(obj.url) && etagByHref.get(obj.url) === obj.etag) {
       continue;
     }
     const parsed = parseVEVENT(String(obj.data), tz);
@@ -126,12 +132,26 @@ export async function appleInbound(
   const changes: RemoteChange[] = [];
   let queriedAny = false;
 
+  const refreshExpanded = expansionRefreshDue(conn);
   for (const cal of calendars) {
-    const changed = !!opts?.force || !cal.ctag || priorCtags[cal.url] !== cal.ctag;
+    const changed =
+      !!opts?.force ||
+      !cal.ctag ||
+      priorCtags[cal.url] !== cal.ctag ||
+      (refreshExpanded &&
+        links.some((l) => l.recurrenceInstanceId && l.providerHref?.startsWith(cal.url)));
     if (!changed) continue;
     queriedAny = true;
     changes.push(
-      ...(await collectCalendarChanges(client, cal, links, windowStart, windowEnd, tz)),
+      ...(await collectCalendarChanges(
+        client,
+        cal,
+        links,
+        windowStart,
+        windowEnd,
+        tz,
+        refreshExpanded,
+      )),
     );
     if (cal.ctag) nextCtags[cal.url] = cal.ctag;
     else delete nextCtags[cal.url];
@@ -153,6 +173,7 @@ export async function appleInbound(
       $set: {
         calendarCtags: nextCtags,
         lastIncrementalSyncAt: new Date(),
+        ...(refreshExpanded ? { lastExpansionAt: new Date() } : {}),
       },
     },
   );
