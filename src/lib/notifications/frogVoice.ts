@@ -130,6 +130,45 @@ export function buddyNote(both: boolean): Note {
   };
 }
 
+export type SocialKind = 'friend_gift' | 'friend_sticker' | 'friend_thanks' | 'friend_request' | 'friend_accepted' |
+  'buddy_invite' | 'buddy_accepted' | 'buddy_repeat_request' | 'buddy_repeat_approved';
+
+const socialLines: Record<SocialKind, { title: (from: string) => string; lines: (from: string) => string[] }> = {
+  friend_gift: { title: from => `A gift from ${from}`, lines: () => [
+    'It’s wrapped and everything. I’ve only shaken it twice.',
+    'There’s a ribbon on it. I’m being very brave about not pulling it.',
+    'I put it on the good lily pad. Come see what’s inside.',
+  ] },
+  friend_sticker: { title: from => `A sticker from ${from}`, lines: () => [
+    'I’m holding it by the edges. Come pick a spot for it.',
+    'I looked at it for quite a while. It’s very good.',
+    'I saved it a place right next to me.',
+  ] },
+  friend_thanks: { title: from => `A thank you from ${from}`, lines: () => [
+    'Your gift was a hit. I’m taking a little of the credit.',
+    'There’s a sticker in it for you. I had something in my eye. Pond water.',
+  ] },
+  friend_request: { title: () => 'New friend request', lines: () => ['Someone would like to share daily wins with you.'] },
+  friend_accepted: { title: () => 'Friend request accepted', lines: () => ['You’re friends now. A very good day at the pond.'] },
+  buddy_invite: { title: () => 'Goal Buddy invite', lines: from => [`${from} wants to share a task with you. I already scooted over.`] },
+  buddy_accepted: { title: () => 'You’re Goal Buddies', lines: () => ['Your shared task is ready. I’ll cheer for both of you.'] },
+  buddy_repeat_request: { title: () => 'New schedule proposed', lines: () => ['Your buddy suggested a change. The two of you get to decide.'] },
+  buddy_repeat_approved: { title: () => 'Schedule updated', lines: () => ['Your buddy agreed. You’re on the new schedule together.'] },
+};
+
+export function socialNote(kind: SocialKind, from?: string | null, cursors?: CopyCursors): Note {
+  const name = Array.from(from?.replace(/\s+/g, ' ').trim() || 'a friend').slice(0, 40).join('');
+  const { title, lines } = socialLines[kind];
+  const options = lines(name).map(line => line[0].toUpperCase() + line.slice(1));
+  return options.length > 1 ? rotate(title(name), kind, options, cursors)
+    : { title: title(name), body: options[0], template: kind };
+}
+
+export function pondMailNote(count: number): Note {
+  return { title: 'You’ve got pond mail', template: 'pond_mail',
+    body: `${count} things hopped in from your friends. I kept them all dry.` };
+}
+
 export function wishlistDealMessage(opts: { itemName: string; discountPercent: number; dealPrice: string; fullPrice: string }): Note {
   return { title: `${opts.itemName} is ${opts.discountPercent}% off`, template: 'deal',
     body: `From your wishlist. ${opts.dealPrice} flies today, down from ${opts.fullPrice}.` };

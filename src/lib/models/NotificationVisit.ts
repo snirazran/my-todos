@@ -8,6 +8,7 @@ export type Destination = {
   episode?: string;
   trip?: number;
   nextCount?: number;
+  mail?: string;
 };
 
 type Visit = {

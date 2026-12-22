@@ -9,6 +9,7 @@ import { TrainMarker } from './PondMeter';
 import { MenuRow, MenuSection, SettingsIcon } from './SettingsControls';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 import Fly from './fly';
+import { PondSticker } from './friends/PondSticker';
 
 type Preferences = ReturnType<typeof publicPreferences>;
 type Preference = keyof Preferences;
@@ -192,6 +193,7 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
 
       <MenuSection title="Friends and games">
         {toggle('buddyUpdates', <Icon name="buddyUp" className="size-10" />)}
+        {toggle('friendGifts', <PondSticker id="hug" size={36} />)}
         {toggle('socialInvites', <Icon name="community" className="size-10" />)}
         {toggle('flyCatch', <Fly size={34} interactive={false} alwaysPlay className="dark:rounded-full dark:bg-[#cfe9bd]" />)}
       </MenuSection>

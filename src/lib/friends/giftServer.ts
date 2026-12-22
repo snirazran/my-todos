@@ -10,6 +10,7 @@ import { buildRoomState, furnitureGrant, getFurnitureCatalog } from '@/lib/room/
 import { furnitureCounts, furnitureImageUrl, isFurnitureBuyable } from '@/lib/room/furniture';
 import { roomConceptFor } from '@/lib/room/conceptServer';
 import { notifyFriendUpdate } from '@/lib/taskSync';
+import { sendBuddyPush } from '@/lib/buddy/push';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { areFriends, ensureFriendCode } from './code';
 import {
@@ -23,7 +24,7 @@ export class GiftError extends Error {
 }
 
 async function sender(userId: string) {
-  const user = await UserModel.findById(userId).select('wardrobe room premiumUntil email').lean();
+  const user = await UserModel.findById(userId).select('name frogName wardrobe room premiumUntil email').lean();
   if (!user) throw new GiftError('Sign in to send a gift.', 401);
   return user;
 }
@@ -152,7 +153,11 @@ export async function sendGift(userId: string, order: Order) {
     throw new GiftError(contents.kind === 'sticker' ? 'This sticker is already waiting in their pond.' :
       'Check your flies or choose a different gift. This one may already be waiting for them.');
   }
-  if (to) void notifyFriendUpdate(to);
+  if (to) {
+    void notifyFriendUpdate(to);
+    void sendBuddyPush(to, { path: '/', type: contents.kind === 'sticker' ? 'friend_sticker' : 'friend_gift',
+      mail: 'gift:' + parcel.id, from: user.name || user.frogName });
+  }
   if (contents.price > 0) await recordAnalyticsEvent({ userId, name: 'fly_spent',
     properties: { source: 'friend_gift', fly_amount: contents.price, is_premium: plus },
   }).catch(() => {});
@@ -162,7 +167,7 @@ export async function sendGift(userId: string, order: Order) {
 // Only the original recipient can reply, including when they claimed a link.
 // Consume the reply and enqueue its sticker in the same write.
 export async function thankForGift(userId: string, id: string, stickerId: unknown, note: unknown) {
-  const me = await UserModel.findById(userId).select('premiumUntil +pondReplies').lean();
+  const me = await UserModel.findById(userId).select('name frogName premiumUntil +pondReplies').lean();
   const reply = me?.pondReplies?.find(entry => entry.id === id);
   if (!me || !reply) throw new GiftError('This gift is unavailable or you already sent thanks.');
   const sticker = todaysSticker(stickerId, isPremiumActive(me.premiumUntil));
@@ -179,6 +184,7 @@ export async function thankForGift(userId: string, id: string, stickerId: unknow
   }, { $pull: { pondReplies: { id } }, $push: { pondParcels: parcel } });
   if (!result.modifiedCount) throw new GiftError('Check your Plus status or whether you already sent thanks.');
   void notifyFriendUpdate(reply.to);
+  void sendBuddyPush(reply.to, { path: '/', type: 'friend_thanks', mail: 'gift:' + parcel.id, from: me.name || me.frogName });
   return { sent: true };
 }
 
