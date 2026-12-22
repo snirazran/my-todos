@@ -157,7 +157,7 @@
 .plusTag { position: absolute; left: 50%; bottom: -14%; width: 44%; height: auto; aspect-ratio: 1; translate: -50%; filter: drop-shadow(0 2px 0 rgb(110 76 6 / 35%)); }
 @keyframes float { 50% { transform: translateY(-9px); } }
 @keyframes bob { 50% { transform: rotate(4deg) scale(1.04); } }
-.goalGifts { position: absolute; z-index: 4; inset: calc(var(--horizon) + clamp(128px, 20dvh, 190px)) 14px auto; }
+.goalGifts { position: absolute; z-index: 4; inset: calc(var(--horizon) + clamp(122px, 18dvh, 176px)) 14px auto; }
 .goalGifts > * + * { margin-top: 10px; }
 
 .plusHero { position: absolute; z-index: 1; right: 11%; bottom: 57%; width: 40%; }
@@ -342,12 +342,14 @@
 @media (max-height: 820px) {
   .moment:has(.goalGifts > * + *) .league { display: none; }
 }
+@media (max-height: 770px) {
+  .league { display: none; }
+}
 @media (max-height: 700px) {
   .moment { --lily: min(272px, 76vw); }
   .heading p { margin-top: 6px; font-size: 15.5px; }
   .footer { gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .goalGifts > * + * { margin-top: 5px; }
-  .league { display: none; }
   .button { min-height: 52px; margin-top: 2px; }
   .weeks ol { margin-top: 8px; }
   .weeks li span { max-width: 52px; border-radius: 18px; }
