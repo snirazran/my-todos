@@ -20,6 +20,7 @@ import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import {
   enqueueQuestRewardReveal,
   type QuestRewardSummary,
+  type FlySource,
   type RevealCatalog,
 } from '@/components/ui/questRewardReveal';
 import { LotusBonus } from '@/components/ui/lotus-bonus/LotusBonus';
@@ -749,16 +750,14 @@ export function RewardRollHost() {
 
   if (typeof document === 'undefined') return null;
 
-  const collect = (rect: DOMRect | null, delayMs = 120) => {
+  const collect = (source: FlySource, delayMs = 120) => {
     const current = rollStore.getState().roll;
     rollStore.setState({ roll: null });
     if (!current) return;
-    window.setTimeout(() => {
-      enqueueQuestRewardReveal(current.summary, {
-        ...current.options,
-        source: rect,
-      });
-    }, delayMs);
+    const reveal = () =>
+      enqueueQuestRewardReveal(current.summary, { ...current.options, source });
+    if (delayMs > 0) window.setTimeout(reveal, delayMs);
+    else reveal();
   };
 
   const rolled = roll?.summary.rolled;
@@ -772,7 +771,7 @@ export function RewardRollHost() {
           key={roll.id}
           steps={steps}
           total={Math.max(steps[steps.length - 1].amount, roll.summary.fliesGranted ?? 0)}
-          onCollect={(rect) => collect(rect, 0)}
+          onCollect={(source) => collect(source, 0)}
         />
       ) : roll ? (
         <RewardRollOverlay key={roll.id} roll={roll} onCollect={collect} />

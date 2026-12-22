@@ -28,7 +28,6 @@ const FLY_SETTLE_MS = 420;
 const DOUBLE_DELAY_MS = 850;
 const PETALS_DELAY_MS = 140;
 const COLLECT_DELAY_MS = 500;
-const LEAVE_MS = 260;
 
 const OPENNESS: Record<Phase, number> = {
   waiting: 0,
@@ -97,7 +96,7 @@ function PondWater() {
   );
 }
 
-function Swarm({ count, gathered }: { count: number; gathered: boolean }) {
+function Swarm({ count }: { count: number }) {
   const slots = flySlots(count);
   const known = useRef(0);
   const first = known.current;
@@ -108,18 +107,16 @@ function Swarm({ count, gathered }: { count: number; gathered: boolean }) {
   const births = useRef<number[]>([]);
   return slots.map((slot, index) => {
     births.current[index] ??= Math.max(0, index - first) * FLY_GAP_MS;
-    const x = gathered ? 0 : slot.x;
-    const y = gathered ? -150 : slot.y;
     return (
       <span
         key={index}
         className={styles.flyX}
-        style={{ '--wait': `${births.current[index]}ms`, transform: `translateX(${x}px)` } as CSSProperties}
+        style={{ '--wait': `${births.current[index]}ms`, transform: `translateX(${slot.x}px)` } as CSSProperties}
       >
-        <span className={styles.flyY} style={{ transform: `translateY(${y}px)` }}>
-          <span className={cn(styles.flyBody, gathered && styles.flyGone)}>
+        <span className={styles.flyY} style={{ transform: `translateY(${slot.y}px)` }}>
+          <span className={styles.flyBody}>
             <span className={styles.hover} style={{ animationDelay: `${index * -430}ms` }}>
-              <Fly size={size} oversample={1.15} interactive={false} alwaysPlay ignoreIdlePause />
+              <Fly size={size} oversample={2} interactive={false} alwaysPlay ignoreIdlePause />
             </span>
           </span>
         </span>
@@ -135,14 +132,14 @@ export function LotusBonus({
 }: {
   steps: LotusStep[];
   total: number;
-  onCollect: (rect: DOMRect | null) => void;
+  onCollect: (flies: DOMRect[]) => void;
 }) {
   const reduceMotion = useReducedMotion();
   const [phase, setPhase] = useState<Phase>('waiting');
   const [stage, setStage] = useState(0);
   const [amount, setAmount] = useState(0);
   const [collectable, setCollectable] = useState(false);
-  const mouthRef = useRef<HTMLSpanElement | null>(null);
+  const swarmRef = useRef<HTMLDivElement | null>(null);
   const heartRef = useRef<HTMLSpanElement | null>(null);
   const timers = useRef<number[]>([]);
   const step = steps[stage];
@@ -229,11 +226,21 @@ export function LotusBonus({
   };
 
   const collect = () => {
+    const swarm = swarmRef.current;
+    const stage = swarm?.parentElement;
+    const zoom = stage ? stage.getBoundingClientRect().width / stage.offsetWidth : 1;
+    const flies = Array.from(swarm?.querySelectorAll('canvas') ?? [], (fly) => {
+      const rect = fly.getBoundingClientRect();
+      const size = fly.offsetWidth * zoom;
+      return new DOMRect(
+        rect.left + (rect.width - size) / 2,
+        rect.top + (rect.height - size) / 2,
+        size,
+        size,
+      );
+    });
     setPhase('leaving');
-    later(
-      () => onCollect(mouthRef.current?.getBoundingClientRect() ?? null),
-      reduceMotion ? 0 : LEAVE_MS,
-    );
+    onCollect(flies);
   };
 
   const done = phase === 'bloom' || phase === 'leaving';
@@ -316,15 +323,14 @@ export function LotusBonus({
               </g>
             </svg>
           </button>
-          <span ref={mouthRef} className={styles.mouth} />
           <span ref={heartRef} className={styles.core} />
           <svg viewBox="-130 -90 260 100" aria-hidden className={styles.pops}>
             {[-68, -34, 0, 34, 68].map((angle) => (
               <path key={angle} d="M0-58V-78" transform={`rotate(${angle})`} />
             ))}
           </svg>
-          <div className={styles.swarm} aria-hidden>
-            <Swarm count={count} gathered={phase === 'leaving'} />
+          <div ref={swarmRef} className={styles.swarm} aria-hidden>
+            {phase !== 'leaving' && <Swarm count={count} />}
           </div>
         </div>
 
