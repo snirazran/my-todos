@@ -23,6 +23,7 @@
   --edge: #f0b93a;
   --lip: #dfa32b;
   --shore: #7ed3cd;
+  --shade: #54b3ae;
   min-height: 184px;
   display: flex;
   align-items: center;
@@ -32,7 +33,8 @@
   --soft: hsl(var(--foreground) / .72);
   --sky: hsl(var(--card));
   --water: #b5ebe7;
-  --ripple: #fff;
+  --shade: #7fd3ce;
+  --sheen: #d3f5f2;
   --edge: #8bd3ce;
   --lip: #74bfba;
   margin-top: 40px;
@@ -47,10 +49,12 @@
   --edge: #5c509c;
   --lip: #241e47;
   --shore: #235a6b;
+  --shade: #183f4d;
 }
 :global(.dark) .card[data-look="buddy"] {
   --water: #1f5559;
-  --ripple: #4f9c98;
+  --shade: #143f43;
+  --sheen: #2b696c;
   --edge: #2e6b6d;
   --lip: #12383b;
 }
@@ -67,12 +71,12 @@
 [data-look="buddy"] .scene {
   position: relative;
   z-index: 0;
-  --frog: clamp(122px, 40cqw, 146px);
-  height: 98px;
+  --frog: clamp(108px, 36cqw, 134px);
+  height: 99px;
   flex: none;
   margin: 2px 2px 0;
   border-radius: 22px 22px 0 0;
-  background: var(--water);
+  background: radial-gradient(58% 90% at 50% 0, var(--sheen), transparent) var(--water);
   overflow: visible;
 }
 
@@ -164,7 +168,13 @@
   aspect-ratio: 200 / 70;
 }
 .pad { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ring { fill: none; stroke: var(--ripple, #d8fbf6); stroke-width: 4; opacity: .8; transform-origin: 100px 37px; }
+.shade {
+  position: absolute;
+  inset: 24% 2% -11%;
+  border-radius: 50%;
+  background: var(--shade);
+}
+.afloat { position: absolute; inset: 0; }
 .frog {
   position: absolute;
   left: 50%;
@@ -210,12 +220,24 @@
 .flyA { position: absolute; right: 44px; top: 34px; }
 .flyB { position: absolute; right: 8px; top: 78px; }
 
-.ripples { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--ripple); opacity: .85; }
-.me { left: calc(50% - var(--frog) * 1.18); bottom: 11px; }
-.friend { right: calc(50% - var(--frog) * 1.18); bottom: 11px; }
-.heart { position: absolute; left: calc(50% - 17px); top: 6px; width: 34px; }
-.lotus { position: absolute; left: calc(50% - 30px); bottom: -8px; width: 60px; overflow: visible; }
-
+.me { left: calc(50% - var(--frog) * 1.34); bottom: 15px; }
+.friend { right: calc(50% - var(--frog) * 1.34); bottom: 15px; }
+.lotus {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  width: calc(var(--frog) * .32);
+  aspect-ratio: 104 / 66;
+  translate: -50% 0;
+}
+.lotus svg { position: relative; display: block; width: 100%; overflow: visible; }
+.lotus .shade { inset: 74% 2% -16%; }
+.heart {
+  position: absolute;
+  left: calc(50% - 14px);
+  top: 9px;
+  width: 28px;
+}
 @container (max-width: 350px) {
   .title { font-size: 19px; }
   [data-look="game"] .copy { width: 60%; padding-left: 16px; }
@@ -244,8 +266,8 @@
     .rival { animation: buzz 3.2s ease-in-out infinite; }
     .flyA { animation: buzz 2.3s ease-in-out -1s infinite reverse; }
     .flyB { animation: buzz 2.7s ease-in-out -.4s infinite; }
-    .me, .friend, .player { animation: float 2.6s ease-in-out infinite alternate; }
-    .friend { animation-delay: -1.3s; }
+    .afloat { animation: float 2.6s ease-in-out infinite alternate; }
+    .friend .afloat { animation-delay: -1.3s; }
     .heart { animation: beat 2.8s ease-in-out infinite; }
   }
   :global(.app-idle) .card * { animation-play-state: paused; }
