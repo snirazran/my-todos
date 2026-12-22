@@ -6,8 +6,8 @@ import type { FrogHandle } from '@/components/ui/frog';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playBoxShake, playFlyLand, playLeapLand, playPop } from '@/lib/catchSounds';
 import type { LeapView } from '@/lib/leap/types';
-import { leagueArt, leagueProgress, leapChestState, nextLeagueName, tasksWord } from '../leapCopy';
-import { LeapThrone } from '../world/LeapThrone';
+import { leagueProgress, leapChestState, nextLeagueName, tasksWord } from '../leapCopy';
+import { LeapThrone, ThroneMark } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
 import { GiftPads, padBeats, padGifts, padsEnd, usePadSounds } from './GiftPads';
@@ -101,8 +101,7 @@ export function GoalMoment({ view, open, onChoice }: {
       <MomentFooter show={done}>
         {next && required > 0 && !plusOnly && (
           <p className={styles.league}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={leagueArt(view.league + 1)} alt="" />
+            <ThroneMark league={view.league + 1} className={styles.leagueMark} />
             {promotes ? `You move up to ${next} next week` : (
               <><WeekStamps earned={earned} required={required} fresh={done} />{`${earned} of ${required} goals to ${next}`}</>
             )}

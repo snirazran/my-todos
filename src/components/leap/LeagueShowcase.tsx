@@ -21,7 +21,7 @@ function LockedLine({ children }: { children: ReactNode }) {
   );
 }
 
-function LeagueLine({ view, league }: { view: LeapView; league: number }) {
+export function LeagueLine({ view, league }: { view: LeapView; league: number }) {
   const next = nextLeagueName(view);
   const { earned, required, promotes } = leagueProgress(view);
   if (league < view.league) return 'You already passed this league';

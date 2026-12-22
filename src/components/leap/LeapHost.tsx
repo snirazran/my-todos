@@ -13,7 +13,8 @@ import { leapFocus } from '@/lib/plus/rewards';
 import { holdAutoPopups, useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
 import { useSheetStore } from '@/lib/sheetStore';
 import { useUIStore } from '@/lib/uiStore';
-import { leagueArt, leapChestState } from './leapCopy';
+import { leapChestState } from './leapCopy';
+import { throneArt } from './world/LeapThrone';
 import {
   leapPlusPitchAllowed,
   leapPlusPitchFits,
@@ -119,8 +120,7 @@ export function LeapHost() {
       void patchLeap({ resultSeen: true });
       return;
     }
-    warmImage(leagueArt(result.leagueBefore), 'high');
-    warmImage(leagueArt(result.leagueAfter), 'high');
+    [result.leagueBefore, result.leagueAfter].flatMap(throneArt).forEach((src) => warmImage(src, 'high'));
   }, [result]);
 
   useEffect(() => {

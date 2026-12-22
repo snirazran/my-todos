@@ -74,7 +74,7 @@ function GiftArt({ view, reward, small }: { view: LeapView; reward: BonusReward;
   return <LeapPrizeTile reward={reward} view={view} compact className="!w-full" />;
 }
 
-export function GiftPads({ view, gifts, local, sealed = false, plus = false, small = false, ready = false, busy = false, onTap }: {
+export function GiftPads({ view, gifts, local, sealed = false, plus = false, small = false, ready = false, busy = false, still = false, onTap }: {
   view: LeapView;
   gifts: PadGift[];
   local: number;
@@ -83,12 +83,13 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
   small?: boolean;
   ready?: boolean;
   busy?: boolean;
+  still?: boolean;
   onTap?: () => void;
 }) {
   const compact = small || gifts.length > 3;
   return (
     <ul className={styles.row} data-sealed={sealed || undefined} data-plus={plus || undefined}
-      data-small={compact || undefined} style={{ '--count': gifts.length } as CSSProperties}>
+      data-small={compact || undefined} data-still={still || undefined} style={{ '--count': gifts.length } as CSSProperties}>
       {gifts.map(({ reward, from, turn }, i) => {
         const phase = turn < 0 ? 2 : Math.max(0, Math.min(2, local - turn * 2));
         const landed = phase === 2;
@@ -99,11 +100,11 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
           <li key={i} className={styles.item} data-shown={visible || phase === 1 || undefined}>
             <button type="button" disabled={!onTap || !ready || busy} aria-label={rewardLabel(view, reward)}
               onClick={(event) => { event.stopPropagation(); onTap?.(); }}>
-              {sealed ? <span className={styles.shell} /> : <Perch className={styles.pad} dip={landed && !from}><Splash on={landed && !from} /></Perch>}
+              {sealed ? <span className={styles.shell} /> : <Perch className={styles.pad} dip={!still && landed && !from}><Splash on={!still && landed && !from} /></Perch>}
               <span className={cn(styles.art, !from && !sealed && styles.falling)} data-phase={phase}
                 data-grow={(changed && phase === 1) || undefined}>
                 <span key={landed && changed ? 'new' : 'old'} className={cn(styles.body,
-                  landed && turn >= 0 && (changed ? styles.burst : styles.land),
+                  !still && landed && turn >= 0 && (changed ? styles.burst : styles.land),
                   landed && ready && !busy && onTap && reward.type !== 'FLIES' && styles.wiggle,
                   busy && reward.type !== 'FLIES' && styles.busy)}>
                   <GiftArt view={view} reward={shown} small={compact || sealed} />
@@ -112,7 +113,7 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
               {plus && !sealed && landed && !i && <Icon name="frogPlus" className={styles.tag} />}
               {landed && changed && <span aria-hidden className={styles.rays} />}
             </button>
-            <span className={styles.label} data-on={visible || undefined} data-new={(landed && turn >= 0) || undefined}
+            <span className={styles.label} data-on={visible || undefined} data-new={(!still && landed && turn >= 0) || undefined}
               key={landed ? 'after' : 'before'}>
               {rewardLabel(view, shown)}
             </span>

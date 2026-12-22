@@ -8,6 +8,11 @@ const FIRST_FLOWER = 2;
 
 export const flowerSeat = (league: number) => league >= FIRST_FLOWER;
 
+export const throneArt = (league: number) => {
+  const stage = Math.min(LAST, Math.max(0, league));
+  return [`/leap/throne/${stage}.webp`, ...(flowerSeat(stage) ? [`/leap/throne/${stage}-front.webp`] : [])];
+};
+
 export function LeapThrone({ league, layer, dip = false, crouch = false, locked = false, className, children }: {
   league: number;
   layer?: 'back' | 'front';
@@ -36,6 +41,14 @@ export function LeapThrone({ league, layer, dip = false, crouch = false, locked 
       )}
       {children}
       {layer !== 'back' && flower && <span className={styles.front}>{art(`${stage}-front`)}</span>}
+    </span>
+  );
+}
+
+export function ThroneMark({ league, locked, className }: { league: number; locked?: boolean; className?: string }) {
+  return (
+    <span aria-hidden className={cn(styles.mark, className)}>
+      <LeapThrone league={league} locked={locked} />
     </span>
   );
 }

@@ -2,6 +2,9 @@
 .throne[data-stage="1"] { --shift: 2%; }
 .throne[data-stage="2"] { --shift: 7%; }
 .throne[data-flower] { --seat: 11.5%; }
+.mark { position: relative; display: block; isolation: isolate; aspect-ratio: 4 / 3; }
+.mark > .throne { inset: 0; }
+.mark .halo { display: none; }
 .back, .front { position: absolute; inset: 0; display: block; }
 .front { z-index: 3; }
 .art { position: absolute; left: 0; top: var(--shift); width: 100%; height: 100%; max-width: none; }

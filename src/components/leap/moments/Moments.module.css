@@ -195,7 +195,7 @@
 .quietButton { min-height: 44px; margin-block: -4px -10px; padding-inline: 26px; color: #fff; font-size: 15.5px; white-space: nowrap; font-weight: 800; }
 .error { color: #fff; font-size: 14px; font-weight: 700; text-align: center; }
 .league { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 15.5px; white-space: nowrap; font-weight: 800; }
-.league img { width: 38px; margin-block: -10px; }
+.leagueMark { width: 52px; margin-block: -12px; }
 .stamps { display: inline-flex; gap: 5px; }
 .stamps i { width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid rgb(255 255 255 / 60%); transition: background 200ms; }
 .stamps i[data-on] { border-color: #ffd449; background: #ffd449; animation: stamp 460ms cubic-bezier(.3, 1.6, .5, 1) both; }

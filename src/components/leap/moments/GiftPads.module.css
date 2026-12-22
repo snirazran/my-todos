@@ -79,6 +79,7 @@
 .row[data-sealed] .item > button { animation: float 4.4s ease-in-out infinite; }
 .row[data-sealed] .item:nth-child(2) > button { animation-delay: -1.7s; }
 .row[data-sealed] .item:nth-child(3) > button { animation-delay: -3s; }
+.row[data-still] .item[data-shown] { transition: none; }
 @keyframes float { 50% { translate: 0 -6px; } }
 @keyframes grow { 40% { transform: scale(.94, .86) rotate(-4deg); } 70% { transform: scale(1.06) rotate(5deg); } 100% { transform: scale(1.24); } }
 @keyframes land { 0% { transform: scale(1.16, .8); } 34% { transform: scale(.95, 1.07); } 64% { transform: scale(1.03, .97); } 100% { transform: none; } }
