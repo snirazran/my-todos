@@ -94,6 +94,8 @@ export function FriendsPreview() {
         { id: 'walk', text: 'Evening walk', schedule: 'Every day' },
         { id: 'read', text: 'Read 10 pages', schedule: 'Weekdays' },
         { id: 'gym', text: 'Go to the gym', schedule: 'Mon · Wed · Fri' },
+        { id: 'meal', text: 'Walk for 10 minutes after a meal', schedule: 'Every day' },
+        { id: 'clothes', text: 'Lay out tomorrow’s workout clothes', schedule: 'Every day' },
       ],
       today: [{ id: 'milk', text: 'Buy milk', schedule: 'Today' }],
     },
@@ -122,6 +124,8 @@ export function FriendsPreview() {
         }
         return Response.json({ from: 'Maya', contents: { ...STICKERS[3], kind: 'sticker', price: 0 } });
       }
+      if (path === '/api/buddy/invite' && init?.method === 'POST') return Response.json({ ok: true });
+      if (path === '/api/invite/create') return Response.json({ ok: true, code: 'PREVIEW' });
       if (path.startsWith('/api/') && init?.method && init.method !== 'GET') return Response.json({ error: 'This is a design preview.' }, { status: 400 });
       return original(input, init);
     };

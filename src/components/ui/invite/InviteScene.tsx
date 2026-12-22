@@ -15,13 +15,13 @@ import { cn } from '@/lib/utils';
 import styles from './Invite.module.css';
 import { isBox, PLAIN_FROG, rewardFlies, rewardName, wear, type GiftOption, type InviteItem, type InvitePhase, type RewardTier } from './inviteTypes';
 
-const SCENE_RATIO = 2089 / 1170;
-const MY_PAD = 22.8;
-const FRIEND_PAD = 78.2;
-const PAD_Y = 51.6;
-const FRONT_PAD_Y = 66.4;
-const FROG_W = 0.37;
-const FROG_FEET = 117.75 / 144;
+export const SCENE_RATIO = 2089 / 1170;
+export const MY_PAD = 22.8;
+export const FRIEND_PAD = 78.2;
+export const PAD_Y = 51.6;
+export const FRONT_PAD_Y = 66.4;
+export const FROG_W = 0.37;
+export const FROG_FEET = 117.75 / 144;
 const BOX_W = 0.39;
 const BOX_RATIO = 381 / 282;
 const LIFT_W = 0.32;
@@ -154,10 +154,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
       style={{ width, marginLeft: -width / 2, transform: `translateY(${shift}px)` }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/pond/pond-scene.webp" alt="" draggable={false} className="absolute inset-0 size-full max-w-none select-none object-cover" />
-      {MOTES.map((mote, i) => (
-        <span key={i} className={cn(styles.mote, 'absolute z-[1] size-1.5 rounded-full bg-[#fff6b0] opacity-0 shadow-[0_0_10px_4px_rgba(255,244,160,.65)]')}
-          style={{ left: `${mote.left}%`, top: `${mote.top}%`, animationDelay: `${mote.delay}s`, '--x': `${mote.x}px` } as CSSProperties} />
-      ))}
+      <Motes />
 
       <Actor side="me" frogRef={me} indices={myLook} delay={120} live={live}
         label={rewardLabel} value={phase === 'pick' || phase === 'sent' ? rewardName(reward) : ''}>
@@ -214,6 +211,17 @@ function Sparks() {
         );
       })}
     </span>
+  );
+}
+
+export function Motes() {
+  return (
+    <>
+      {MOTES.map((mote, i) => (
+        <span key={i} className={cn(styles.mote, 'absolute z-[1] size-1.5 rounded-full bg-[#fff6b0] opacity-0 shadow-[0_0_10px_4px_rgba(255,244,160,.65)]')}
+          style={{ left: `${mote.left}%`, top: `${mote.top}%`, animationDelay: `${mote.delay}s`, '--x': `${mote.x}px` } as CSSProperties} />
+      ))}
+    </>
   );
 }
 
