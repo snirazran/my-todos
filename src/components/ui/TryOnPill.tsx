@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
 import { FlyAmount } from '@/components/ui/FlyAmount';
+import { STATUS_DOCK_CARD } from '@/components/home/StatusDock';
 import { useTryOnStore } from '@/lib/tryOnStore';
 import { useInventory } from '@/hooks/useInventory';
 import { useWishlist } from '@/hooks/useWishlist';
@@ -16,7 +17,13 @@ import { trackAnalyticsEvent } from '@/lib/analytics/client';
 
 const AUTO_DISMISS_MS = 14_000;
 
-export function TryOnPill({ className }: { className?: string }) {
+export function TryOnPill({
+  className,
+  card = false,
+}: {
+  className?: string;
+  card?: boolean;
+}) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const offer = useTryOnStore((s) => s.offer);
@@ -80,51 +87,69 @@ export function TryOnPill({ className }: { className?: string }) {
           data-dock-row
           initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
           animate={reduceMotion ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-          className={cn('w-full min-w-0 overflow-hidden rounded-b-[19px] md:basis-full', className)}
+          exit={{
+            ...(reduceMotion ? {} : { height: 0 }),
+            opacity: 0,
+            transition: {
+              height: { duration: 0.24, ease: [0.32, 0.72, 0, 1] },
+              opacity: { duration: 0.14, ease: 'easeOut' },
+            },
+          }}
+          transition={{ type: 'spring', stiffness: 420, damping: 42 }}
+          className={cn(
+            'min-w-0 overflow-hidden',
+            card ? '-mx-1 px-1' : 'w-full rounded-b-[19px] md:basis-full',
+            className,
+          )}
         >
-          <div className="flex items-center gap-3 border-t border-border/50 py-2.5 pl-3 pr-1.5">
-            <span
+          <div className={cn(card && 'pb-1 pt-3')}>
+            <div
               className={cn(
-                'grid h-11 w-11 shrink-0 place-items-center rounded-xl',
-                config.bg,
+                'flex items-center gap-3 py-2.5 pl-3 pr-1.5',
+                card ? STATUS_DOCK_CARD : 'border-t border-border/50',
               )}
             >
-              <Icon name="shuffle" className="h-7 w-7" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-bold leading-tight text-foreground">
-                {offer.name}
+              <span
+                className={cn(
+                  'grid h-11 w-11 shrink-0 place-items-center rounded-xl',
+                  config.bg,
+                )}
+              >
+                <Icon name="shuffle" className="h-7 w-7" />
               </span>
-              <span className="mt-1 flex min-w-0 items-center gap-1 text-[12px] font-semibold text-muted-foreground">
-                <span className={cn('shrink-0 font-black', config.text)}>{config.label}</span>
-                <span aria-hidden>·</span>
-                <span className="truncate">Trying it on</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-bold leading-tight text-foreground">
+                  {offer.name}
+                </span>
+                <span className="mt-1 flex min-w-0 items-center gap-1 text-[12px] font-semibold text-muted-foreground">
+                  <span className={cn('shrink-0 font-black', config.text)}>{config.label}</span>
+                  <span aria-hidden>·</span>
+                  <span className="truncate">Trying it on</span>
+                </span>
               </span>
-            </span>
-            <button
-              type="button"
-              onClick={keep}
-              className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#447d3f] px-3 text-[13px] font-black text-white shadow-[0_3px_0_0_#2c511a] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none"
-            >
-              {canAfford ? (
-                <>
-                  Keep
-                  <FlyAmount amount={offer.price} size={14} className="text-white" />
-                </>
-              ) : (
-                'Save for it'
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Take it off"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground/60 transition-colors active:bg-foreground/5 [@media(hover:hover)]:hover:bg-foreground/5 [@media(hover:hover)]:hover:text-foreground"
-            >
-              <X className="h-4 w-4" strokeWidth={2.75} />
-            </button>
+              <button
+                type="button"
+                onClick={keep}
+                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#447d3f] px-3 text-[13px] font-black text-white shadow-[0_3px_0_0_#2c511a] transition-[transform,box-shadow] active:translate-y-0.5 active:shadow-none"
+              >
+                {canAfford ? (
+                  <>
+                    Keep
+                    <FlyAmount amount={offer.price} size={14} className="text-white" />
+                  </>
+                ) : (
+                  'Save for it'
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={dismiss}
+                aria-label="Take it off"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground/60 transition-colors active:bg-foreground/5 [@media(hover:hover)]:hover:bg-foreground/5 [@media(hover:hover)]:hover:text-foreground"
+              >
+                <X className="h-4 w-4" strokeWidth={2.75} />
+              </button>
+            </div>
           </div>
         </motion.div>
       )}
