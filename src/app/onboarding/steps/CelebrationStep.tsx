@@ -58,10 +58,11 @@ type Props = {
   habitCount: number;
   firstGoal?: string;
   incomplete: boolean;
+  loading: boolean;
   onDone: () => void;
 };
 
-export default function CelebrationStep({ humanName, frogName, habitCount, firstGoal, incomplete, onDone }: Props) {
+export default function CelebrationStep({ humanName, frogName, habitCount, firstGoal, incomplete, loading, onDone }: Props) {
   const celebrated = useRef(false);
   useEffect(() => {
     if (celebrated.current) return;
@@ -97,7 +98,7 @@ export default function CelebrationStep({ humanName, frogName, habitCount, first
       </div>
       <div className="flex-1 lg:max-h-8" />
       <OnboardingFooter>
-        <OnboardingButton onClick={onDone}>Open Today</OnboardingButton>
+        <OnboardingButton onClick={onDone} loading={loading}>Continue</OnboardingButton>
       </OnboardingFooter>
     </div>
   );
