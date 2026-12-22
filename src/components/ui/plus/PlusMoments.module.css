@@ -18,26 +18,34 @@
 .plusMark { position: absolute; left: -11px; top: 50%; translate: 0 -54%; rotate: -8deg; }
 .name[data-lane="plus"] { position: relative; padding-left: 25px; background: #f5c84c; color: #3a2700; box-shadow: 0 2.5px 0 #a87a0e; }
 
-.padRow {
-  --size: min(124px, calc((100cqw - 34px) / 3), 21cqh);
+.bubbles {
+  --size: min(112px, calc((100cqw - 44px) / 3), 19cqh);
   position: relative;
   z-index: 2;
   display: flex;
   justify-content: center;
-  gap: 6px;
-  margin-top: clamp(2px, 1.4cqh, 12px);
+  gap: 10px;
+  margin-top: calc(var(--size) * -.14);
 }
-.padRow li { display: flex; flex-direction: column; align-items: center; gap: 4px; width: var(--size); }
-.pad { position: relative; display: block; width: 100%; aspect-ratio: 1.18; }
-.pad > svg { position: absolute; left: -2%; bottom: 0; width: 104%; overflow: visible; }
-.padArt { position: absolute; z-index: 1; left: 16%; right: 16%; bottom: 14%; aspect-ratio: 1; }
-.padGift { position: absolute; left: -58%; right: -58%; bottom: -18%; aspect-ratio: 1; }
-.padPrize { position: absolute; inset: 0; }
-.padPrize[data-flies] { inset: -6% -6% -2%; }
-.padRow li[data-shown="false"] { visibility: hidden; }
-.padRow .name { white-space: nowrap; }
-.padRow:has(li:nth-child(3)) .name { padding-inline: 20px 8px; font-size: clamp(12px, 3.45cqw, 14px); letter-spacing: -.02em; }
-.padRow:has(li:nth-child(3)) .plusMark { left: -7px; width: 27px; height: 27px; }
+.bubbles li { display: flex; flex-direction: column; align-items: center; gap: 5px; width: var(--size); }
+.bubbles li[data-shown="false"] { opacity: 0; }
+.bubble { position: relative; display: block; width: 100%; aspect-ratio: 1; }
+.bubbleArt { position: absolute; inset: 19%; display: grid; place-items: center; }
+.bubbleArt img { width: 100%; }
+.bubbleSkin {
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid #ffdf74;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 24%, rgb(255 255 255 / 85%) 0 7%, transparent 8%),
+    radial-gradient(circle at 40% 15%, rgb(255 255 255 / 70%) 0 3%, transparent 4%),
+    radial-gradient(circle, transparent 52%, rgb(255 224 120 / 34%) 72%, rgb(255 236 170 / 62%) 100%);
+  box-shadow: 0 0 22px rgb(255 214 92 / 50%);
+}
+.bubbles .name { white-space: nowrap; }
+.bubbles:has(li:nth-child(3)) .name { padding-inline: 20px 8px; font-size: clamp(12px, 3.45cqw, 14px); letter-spacing: -.02em; }
+.bubbles:has(li:nth-child(3)) .plusMark { left: -7px; width: 27px; height: 27px; }
 
 .board {
   position: relative;
@@ -50,6 +58,7 @@
   color: #193f30;
   box-shadow: 0 5px 0 rgb(4 34 40 / 30%);
 }
+.board[data-board="season"] { overflow: clip; }
 .boardHead { display: flex; align-items: center; gap: 7px; min-height: 31px; font-size: 16px; letter-spacing: -.015em; }
 .boardHead b { font-weight: 800; }
 .count {
@@ -264,6 +273,7 @@
   100% { transform: rotate(-12deg); }
 }
 @keyframes thud { 40% { transform: scale(.94) rotate(-2deg); } }
+@keyframes float { 50% { translate: 0 -6px; } }
 @keyframes across {
   0% { translate: calc(var(--from-x) - var(--land-x)) 0; animation-timing-function: ease-out; }
   34% { translate: calc((var(--from-x) - var(--land-x)) * .8) 0; animation-timing-function: cubic-bezier(.45, 0, .3, 1); }
@@ -295,23 +305,6 @@
   93% { transform: rotate(3deg); }
   100% { transform: none; }
 }
-@keyframes padIn { from { transform: scale(.4); opacity: 0; } }
-@keyframes drop {
-  0% { transform: scale(.2); opacity: 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  12% { opacity: 1; }
-  44% { transform: translateY(-5.5cqh) scale(1.02, 1.06); animation-timing-function: cubic-bezier(.6, 0, .9, .6); }
-  68% { transform: scale(1.12, .84); }
-  84% { transform: translateY(-3%) scale(.96, 1.05); }
-  100% { transform: none; }
-}
-@keyframes flit {
-  0% { transform: translate(34cqw, -22cqh) rotate(-12deg) scale(.8); opacity: 0; animation-timing-function: cubic-bezier(.3, .2, .3, 1); }
-  20% { opacity: 1; }
-  74% { transform: translate(0, -22px); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
-}
-@keyframes dip { 0%, 55% { transform: none; } 70% { transform: translateY(4px) scale(1.03, .94); } 100% { transform: none; } }
-@keyframes nameIn { from { transform: scale(.5); opacity: 0; } }
 @keyframes stickerUp {
   0% { transform: translate(calc(-31cqw + var(--from) * 22cqw), 66cqw) scale(.62); animation-timing-function: cubic-bezier(.2,.6,.4,1); }
   60% { transform: translate(-3cqw, -4cqw) scale(1.12) rotate(-6deg); animation-timing-function: cubic-bezier(.5,0,.8,.5); }
@@ -319,11 +312,6 @@
   100% { transform: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .padRow:not([data-still]) li[data-shown="true"] .pad > svg { animation: padIn .34s cubic-bezier(.3, 1.4, .5, 1) both; transform-origin: 50% 80%; }
-  .padRow:not([data-still]) li[data-shown="true"] .name { animation: nameIn .34s .42s cubic-bezier(.3, 1.4, .5, 1) both; }
-  .padRow:not([data-still]) li[data-shown="true"] .padArt { animation: drop .64s both; transform-origin: 50% 100%; }
-  .padRow:not([data-still]) li[data-shown="true"] .padArt:has([data-flies]) { animation: flit .8s both; }
-  .padRow:not([data-still]) li[data-shown="true"] .pad:has(.padGift) > svg { animation: dip .7s both; transform-origin: 50% 60%; }
   .board li[data-lane="plus"][data-filled="true"] > * { animation: fill .36s ease-out; }
   .board li button { transition: scale .14s ease-out; }
   .board li button:active { scale: .9; }
@@ -333,7 +321,12 @@
   .offer[data-beat="1"][data-sale="true"] { animation: thud .3s ease-out; }
   .offer[data-beat="1"] .padlock { animation: lockAway .42s ease-in forwards; }
   .stamp { animation: slap .3s ease-out; }
-  .flying { animation: across linear both, hold linear both; }
+  .bubbles:not([data-still]) li { transform: translateY(46px) scale(.4); }
+  .bubbles:not([data-still]) li[data-shown="true"] { transform: none; transition: transform .64s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; }
+  .bubble { animation: float 4.4s ease-in-out infinite; }
+  .bubbles li:nth-child(2) .bubble { animation-delay: -1.7s; }
+  .bubbles li:nth-child(3) .bubble { animation-delay: -3s; }
+  .flying:not([data-still]) { animation: across linear both, hold linear both; }
   .flying[data-slot="hat"] { animation-name: across, wear; }
   .pin[data-fly] { animation: stickerUp .66s both; }
 }

@@ -6,7 +6,6 @@ import { Lock } from 'lucide-react';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { PondSticker } from '@/components/ui/friends/PondSticker';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import type { Sticker } from '@/lib/friends/gifts';
@@ -61,11 +60,11 @@ export function FlyingItem({ item, from, landed, children }: {
   );
 }
 
-export function SideGift({ from, children }: { from: LaunchSpot; children: ReactNode }) {
+export function SideGift({ from, still, children }: { from: LaunchSpot; still?: boolean; children: ReactNode }) {
   return (
     <>
       <LilyPadArt className={styles.sidePad} />
-      <span className={styles.flying} data-slot="gift" aria-hidden style={{
+      <span className={styles.flying} data-slot="gift" data-still={still || undefined} aria-hidden style={{
         '--land-x': '84cqw', '--land-y': '40cqw', '--art-size': '25cqw', '--from-x': `${from.x}cqw`, '--from-y': `${from.y}cqw`,
         '--hang-y': `${from.hang}cqw`, '--from-scale': from.scale, animationDuration: `${wearTime}ms`,
       } as CSSProperties}>
@@ -80,24 +79,6 @@ export function PrizeName({ lane, children }: { lane: 'free' | 'plus'; children:
     <b className={styles.name} data-lane={lane}>
       {lane === 'plus' && <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" />}{children}
     </b>
-  );
-}
-
-type PadPrize = { art: ReactNode; name: string; shown: boolean };
-
-function PadRow({ prizes, still }: { prizes: PadPrize[]; still?: boolean }) {
-  return (
-    <ul className={styles.padRow} data-still={still || undefined} aria-live="polite">
-      {prizes.map(({ art, name, shown }, i) => (
-        <li key={i} data-shown={shown} aria-hidden={!shown}>
-          <span className={styles.pad}>
-            <LilyPadArt />
-            <span className={styles.padArt}>{art}</span>
-          </span>
-          <PrizeName lane="plus">{name}</PrizeName>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -296,11 +277,22 @@ export function LeapGifts({ prizes, phase, onBeat, onDone }: {
   const shown = leapHaul(prizes);
   const beat = useBeats(phase, [...shown.map((_, i) => 120 + i * 460), 700 + shown.length * 460], onBeat, onDone);
   return (
-    <PadRow still={!fresh} prizes={shown.map((prize, i) => ({
-      name: prizeName(prize), shown: beat > i, art: prize.item?.slot === 'container' ? (
-        <span className={styles.padGift}><GiftRive color={prize.item.riveIndex} className="size-full" paused /></span>
-      ) : <span className={styles.padPrize} data-flies={prize.reward.type === 'FLIES' || undefined}><PrizeArt live prize={prize} className="size-full" /></span>,
-    }))} />
+    <ul className={styles.bubbles} data-still={!fresh || undefined} aria-live="polite">
+      {shown.map((prize, i) => (
+        <li key={i} data-shown={beat > i} aria-hidden={beat <= i}>
+          <span className={styles.bubble}>
+            <span className={styles.bubbleArt}>
+              {prize.item?.slot === 'container'
+                /* eslint-disable-next-line @next/next/no-img-element */
+                ? <img src={`/leap/gift-${Math.min(2, Math.max(0, prize.item.riveIndex))}.webp`} alt="" draggable={false} />
+                : <PrizeArt live prize={prize} className="size-full" />}
+            </span>
+            <span className={styles.bubbleSkin} />
+          </span>
+          <PrizeName lane="plus">{prizeName(prize)}</PrizeName>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -92,6 +92,20 @@ function previewTrack(season: Season, tier: number, catalog: Catalog, through?: 
   };
 }
 
+export type SeasonPiece = { tier: number; index: number; prize: Prize };
+export const pieceKey = ({ tier, index }: Pick<SeasonPiece, 'tier' | 'index'>) => `${tier}-${index}`;
+
+export function seasonStops(initial: PreviewPrize) {
+  const { track, tier, reached } = initial;
+  const tiers = track?.tiers?.filter(({ plus }) => plus.length) ?? [];
+  const rows = tiers.some((row) => row.tier === tier) ? tiers : [{ tier, plus: track?.plus.length ? track.plus : [initial as Prize] }];
+  const current = track?.currentTier ?? (reached ? tier : 0);
+  const stops = rows.map((row) => ({
+    tier: row.tier, pieces: row.plus.map((prize, index): SeasonPiece => ({ tier: row.tier, index, prize })),
+  }));
+  return { current, stops, ready: stops.filter((stop) => stop.tier <= current).flatMap(({ pieces }) => pieces) };
+}
+
 // Browsing is local to the preview. Return to the exact prize that opened it,
 // even when that tier has more than one Plus reward.
 export function seasonPrizeAtTier(initial: PreviewPrize, tier?: number, index?: number): PreviewPrize {

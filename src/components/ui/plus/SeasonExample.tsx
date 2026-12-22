@@ -1,11 +1,11 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { hasItemArt } from '@/components/ui/skins/ItemArt';
 import { prizeName } from '@/lib/plusPaywall';
-import type { PreviewPrize, Prize } from '@/lib/plus/rewards';
+import { pieceKey, type Prize, type SeasonPiece } from '@/lib/plus/rewards';
 import { PrizeArt } from './PrizeArt';
 import boardStyles from './PlusMoments.module.css';
 import styles from './SeasonExample.module.css';
@@ -30,45 +30,55 @@ export function PhoneArt({ held = false }: { held?: boolean }) {
   );
 }
 
-export function SeasonBoard({ prize, taken, onTry }: {
-  prize: PreviewPrize;
-  taken: boolean;
-  onTry: (tier: number, index: number, tile: DOMRect) => void;
+export type SeasonHaul = { taken: string[]; level: number };
+
+export function SeasonBoard({ name, stops, haul, total, start, busy, onTry }: {
+  name: string;
+  stops: Array<{ tier: number; pieces: SeasonPiece[] }>;
+  haul: SeasonHaul;
+  total: number;
+  start?: number;
+  busy: boolean;
+  onTry: (piece: SeasonPiece) => void;
 }) {
-  const { track } = prize;
   const list = useRef<HTMLUListElement>(null);
-  const picked = useRef<HTMLButtonElement>(null);
-  const tiers = track?.tiers?.filter(({ plus }) => plus.length) ?? [];
-  const stops = tiers.some(({ tier }) => tier === prize.tier) ? tiers : [{ tier: prize.tier, plus: track?.plus.length ? track.plus : [prize as Prize] }];
-  const current = track?.currentTier ?? (prize.reached ? prize.tier : 0);
-  useLayoutEffect(() => {
+  const { taken, level } = haul;
+  const at = taken.length ? taken[taken.length - 1].split('-')[0] : start ?? level;
+  useEffect(() => {
     const row = list.current;
-    const tile = picked.current?.parentElement;
-    if (row && tile) row.scrollLeft = tile.offsetLeft + (tile.offsetWidth - row.clientWidth) / 2;
-  }, []);
+    const stop = row?.querySelector<HTMLElement>(`[data-tier="${at}"]`);
+    if (row && stop) row.scrollTo({ left: stop.offsetLeft + (stop.offsetWidth - row.clientWidth) / 2, behavior: 'smooth' });
+  }, [at]);
+  const count = Math.min(total, taken.length);
   return (
-    <section className={boardStyles.board} data-board="season" aria-label="Season rewards">
+    <section className={boardStyles.board} data-board="season" data-plus={count > 0 || undefined} aria-label="Season rewards">
       <div className={boardStyles.boardHead}>
         <Icon name="seasonPass" size={24} />
-        <b>{prize.season}</b>
+        <b>{name}</b>
+        {total > 1 && count > 0 && (
+          <span className={boardStyles.count} aria-live="off">
+            <Icon name="frogPlus" size={34} className={boardStyles.plusMark} label="Plus" />{count}
+          </span>
+        )}
       </div>
       <ul className={styles.stops} ref={list} data-few={stops.length < 4 || undefined}>
-        {stops.map(({ tier, plus }) => {
-          const selected = tier === prize.tier;
-          const index = selected ? Math.max(0, plus.findIndex(({ reward, item }) => reward === prize.reward || (!!item && item.name === prize.item?.name))) : 0;
-          const shown = selected ? prize : plus[index];
-          return (
-            <li key={tier} data-reached={tier <= current}>
-              <button type="button" ref={selected ? picked : undefined} aria-pressed={selected} data-season-tile={selected || undefined}
-                aria-label={`Tier ${tier}: ${prizeName(shown)}`}
-                onClick={(event) => onTry(tier, index, event.currentTarget.getBoundingClientRect())}>
-                {selected && taken ? <Check size={28} strokeWidth={3.8} aria-hidden />
-                  : needsPhoneArt(shown.item) ? <PhoneArt /> : <PrizeArt live prize={shown} className={styles.art} />}
-              </button>
-              <span className={styles.tier}><i>{tier}</i></span>
-            </li>
-          );
-        })}
+        {stops.map(({ tier, pieces }, i) => (
+          <li key={tier} data-tier={tier} data-reached={tier <= level} data-onward={(stops[i + 1]?.tier ?? Infinity) <= level} data-pair={pieces.length > 1 || undefined}>
+            <span className={styles.tiles}>
+              {pieces.map((piece) => {
+                const got = taken.includes(pieceKey(piece));
+                return (
+                  <button type="button" key={piece.index} data-piece={pieceKey(piece)} data-got={got || undefined} disabled={got || busy}
+                    aria-label={`Tier ${tier}: ${prizeName(piece.prize)}`} onClick={() => onTry(piece)}>
+                    {got ? <Check size={28} strokeWidth={3.8} aria-hidden />
+                      : needsPhoneArt(piece.prize.item) ? <PhoneArt /> : <PrizeArt live prize={piece.prize} className={styles.art} />}
+                  </button>
+                );
+              })}
+            </span>
+            <span className={styles.tier}><i>{tier}</i></span>
+          </li>
+        ))}
       </ul>
     </section>
   );

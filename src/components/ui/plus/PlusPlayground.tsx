@@ -18,7 +18,7 @@ import {
   BuddyFly, GiftExample, GiftHaul, giftPairs, giftPause, GoldenBuddy, preyFill, QuestCard, QuestFlies, QuestTally, StreakCard, tricks, useQuest,
   type GiftPhase, type QuestFlyKey,
 } from './PlusExamples';
-import { PhoneArt, needsPhoneArt, SeasonBoard } from './SeasonExample';
+import { PhoneArt, needsPhoneArt, SeasonBoard, type SeasonHaul } from './SeasonExample';
 import {
   boardLook, boards, FlyingItem, leapHaul, SideGift, LeapGifts, LimitBoard, OfferTile, PerkBoard, RefreshBoard, refreshes, StickerPin, touchdown, wearTime,
   type BoardId, type LaunchSpot, type Offer, type Perk, type Phase,
@@ -33,7 +33,7 @@ import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
 import { hapticHeavy, hapticImpact, hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { PLUS_PERKS, prizeName, type PaywallContext, type PlusBenefit } from '@/lib/plusPaywall';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
-import { seasonPrizeAtTier, type PlusFocus, type PreviewPrize } from '@/lib/plus/rewards';
+import { pieceKey, seasonPrizeAtTier, seasonStops, type PlusFocus, type PreviewPrize, type SeasonPiece } from '@/lib/plus/rewards';
 import { PreviewStory, PreviewWardrobe } from './PreviewStory';
 import { BuddyIcon, PrizeArt } from './PrizeArt';
 import { CoachExample } from './CoachExample';
@@ -49,6 +49,25 @@ type Scene = 'companion' | 'gifts' | 'quests' | 'rest' | 'season' | 'feature' | 
 export const waters = ['blue', 'violet', 'sunset', 'night'] as const;
 const sceneWater: Partial<Record<Scene, typeof waters[number]>> = { companion: 'blue', gifts: 'violet', rest: 'sunset', season: 'night' };
 const momentWater: Partial<Record<Moment, typeof waters[number]>> = { looks: 'violet', wishlist: 'violet', special: 'sunset', offer: 'sunset', sale: 'sunset' };
+
+type Haul = SeasonHaul & {
+  worn: SeasonPiece[];
+  flights: Array<{ piece: SeasonPiece; from: LaunchSpot; landed: boolean }>;
+};
+
+const wornSlot = ({ prize: { item } }: SeasonPiece) =>
+  item && item.slot !== 'container' && item.slot !== 'background' ? item.slot : undefined;
+
+function showpieces(pieces: SeasonPiece[]) {
+  const slots = new Set<string>();
+  const outfits = pieces.filter((piece) => {
+    const slot = wornSlot(piece);
+    if (!slot || slots.has(slot) || needsPhoneArt(piece.prize.item)) return false;
+    slots.add(slot);
+    return true;
+  }).slice(0, 3);
+  return outfits.length ? outfits : pieces.slice(0, 1);
+}
 
 export type DemoState = {
   scene: Scene | null;
@@ -188,6 +207,20 @@ export function PlusPlayground({
     ? { ...focus.prizes[0], season: focus.name, reached: focus.reached, tier: focus.tier, track: focus.track }
     : seasonPrize;
   const season = initialSeason && seasonPrizeAtTier(initialSeason, demo.tier, demo.prizeIndex);
+  const pass = initialSeason && seasonStops(initialSeason);
+  const ready = pass?.ready.length ?? 0;
+  const collects = ready > 0 && !(focus?.kind === 'season' && !focus.reached);
+  const goal = pass && !collects ? pass.stops.find(({ tier }) => tier === initialSeason!.tier)?.pieces
+    .find(({ prize: { reward, item } }) => reward === initialSeason!.reward || (!!item && item.name === initialSeason!.item?.name)) : undefined;
+  const takes = !pass ? [] : collects ? pass.ready : goal ? [goal] : [];
+  const flown = collects ? showpieces(takes) : takes;
+  const [haul, setHaul] = React.useState<Haul | null>(null);
+  const tapped = pass?.stops.find(({ tier }) => tier === demo.tier)?.pieces[demo.prizeIndex ?? 0];
+  const kept: Haul = haul ?? (demo.wearing && pass ? {
+    taken: [...takes, ...(tapped ? [tapped] : [])].map(pieceKey), level: Math.max(pass.current, goal?.tier ?? 0),
+    worn: [...flown, ...(tapped ? [tapped] : [])], flights: [],
+  } : { taken: [], level: pass?.current ?? 0, worn: [], flights: [] });
+  const collecting = !!haul && !demo.wearing;
   const intro = placement === 'plus_preview_intro';
   const seasonTab = !fromPreview && (!!season || loadingSeason || placement === 'season_plus_track');
   const seasonFirst = !fromPreview && placement !== 'settings_menu' && (focus?.kind === 'season' || placement === 'season_plus_track');
@@ -230,7 +263,7 @@ export function PlusPlayground({
   const count = outfits.length + Number(!!recap?.nextPrize);
   const rewardIndex = Math.min(demo.rewardIndex ?? 0, Math.max(0, count - 1));
   const owned = showPreview ? outfits[rewardIndex] : undefined;
-  const next = seasonVisible || (showPreview && !owned ? recap?.nextPrize : undefined);
+  const next = showPreview && !owned ? recap?.nextPrize : undefined;
   const item = owned ?? next?.item;
   const wearable = item && item.slot !== 'container' && item.slot !== 'background' ? item : null;
   const room = scene === 'feature' && focus?.kind === 'room' ? focus : null;
@@ -244,11 +277,12 @@ export function PlusPlayground({
   const [sample, setSample] = React.useState(() => nextPair++ % giftPairs.length);
   const outfit = pair ? { ...look, hat: pair.hat, hand_item: pair.hand_item }
     : scene === 'gifts' ? { ...look, hat: firstLanded ? giftPairs[sample].hat : 0, hand_item: 0 } : look;
-  const [dropping, setDropping] = React.useState<LaunchSpot | null>(null);
-  const [launched, setLaunched] = React.useState<LaunchSpot | null>(null);
   const pond = useRef<HTMLDivElement>(null);
-  const accessory = !dropping && ((scene === 'season' && demo.wearing) || showPreview) ? wearable : null;
-  const phone = !!accessory && needsPhoneArt(accessory);
+  const accessory = showPreview ? wearable : null;
+  const wornItems = seasonVisible ? kept.worn.flatMap(({ prize: { item } }) => item && item.slot !== 'container' && item.slot !== 'background' ? [{ ...item, slot: item.slot }] : []) : [];
+  const sidePrize = seasonVisible ? [...kept.worn].reverse().find((piece) => !wornSlot(piece)) : undefined;
+  const flownSide = seasonVisible ? [...kept.flights].reverse().find(({ piece }) => !wornSlot(piece)) : undefined;
+  const phone = needsPhoneArt(accessory ?? wornItems.filter(({ slot }) => slot === 'hand_item').pop());
   const turn = demo.turn ?? 0;
   const picked = running ? tryingOn : demo.pick;
   const played = scene === 'feature' && !!demo.played;
@@ -260,6 +294,7 @@ export function PlusPlayground({
   const stickerIndex = demo.stickerIndex ?? 0;
   const featured = scene === 'feature' && !fromPreview ? stickers?.[stickerIndex] : undefined;
   const dressed: FrogStampIndices = featured ? friendLook : scene === 'finale' ? { ...look, ...giftPairs[sample] }
+    : wornItems.length ? { ...outfit, ...Object.fromEntries(wornItems.map((worn) => [worn.slot, needsPhoneArt(worn) ? 0 : worn.riveIndex])) }
     : accessory ? { ...outfit, [accessory.slot]: phone ? 0 : accessory.riveIndex }
     : boardId && picked !== undefined ? { ...outfit, ...boardLook(boardId, picked) }
     : swatch ? { ...outfit, [swatch.slot]: swatch.riveIndex }
@@ -270,7 +305,10 @@ export function PlusPlayground({
   const reveal = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const touch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flightTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const clearTimers = () => {
+    flightTimers.current.forEach(clearTimeout);
+    flightTimers.current = [];
     clearTimeout(reveal.current);
     clearTimeout(touch.current);
     clearTimeout(show.current);
@@ -299,8 +337,14 @@ export function PlusPlayground({
     quests: { title: 'Quests pay double', text: 'One daily quest, twice the flies.' },
     rest: { title: 'Keep your streak', text: 'A free Lily Pad covers one day off a month.' },
     finale: { title: 'Everything in Plus', text: `Same tasks. More for ${pet}.` },
-    season: { title: 'Extra season prizes', text: !season ? 'Finish tasks and collect more with Plus.'
-      : `${prizeName(season)} ${season.reached ? 'is ready' : 'waits'} at Tier ${season.tier}.` },
+    season: {
+      title: !collects ? 'Extra season prizes' : ready === 1 ? 'A prize is waiting' : `${ready} prizes are waiting`,
+      text: !season ? 'Finish tasks and collect more with Plus.'
+        : tapped ? `${prizeName(season)} ${season.reached ? 'is ready' : 'waits'} at Tier ${season.tier}.`
+        : collects ? `You already reached Tier\u00a0${pass!.current}. Plus collects ${ready === 1 ? 'it' : 'them all'}.`
+        : ready ? `Reach Tier ${season.tier} for this one. ${ready} more ${ready === 1 ? 'is' : 'are'} ready now.`
+        : `Finish tasks to reach Tier ${season.tier}.`,
+    },
     feature: featured ? {
       title: 'Animated stickers', text: `Send ${stickers!.length} new ones to friends every day.`,
     } : coach ? { title: 'Your weekly AI coach', text: 'A plan that fits how your days really go.' } : featureStory,
@@ -318,8 +362,7 @@ export function PlusPlayground({
     setGiftPhase('idle');
     setRunning(false);
     setTryingOn(undefined);
-    setDropping(null);
-    setLaunched(null);
+    setHaul(null);
     setEffect(0);
     hapticSelect();
     const greet = showPreview && id === 'companion';
@@ -416,40 +459,89 @@ export function PlusPlayground({
     reveal.current = setTimeout(launchHat, 1200);
   };
   const reset = () => {
+    clearTimers();
     if (scene === 'gifts') setSample(nextPair++ % giftPairs.length);
-    setLaunched(null);
+    setHaul(null);
     playTick();
     hapticSelect();
     setEffect(0);
     const initial = { companion: { trick: null }, gifts: { gift: null }, quests: { quest: false },
       rest: { covered: false },
-      season: { wearing: false },
+      season: { wearing: false, tier: undefined, prizeIndex: undefined },
       feature: { played: false, turn: 0, pick: undefined }, finale: { done: [], scene: journey[0] } };
     onChange({ ...demo, ...initial[scene] });
   };
-  const wear = (tier: number | undefined, index?: number) => {
-    setDropping(null);
-    finish({ wearing: true, tier, prizeIndex: index });
-  };
-  const tryPrize = (tier = season?.tier, index = tier === season?.tier ? demo.prizeIndex : undefined, tile?: DOMRect) => {
-    if (dropping || !initialSeason || (demo.wearing && tier === season?.tier)) return;
-    const art = seasonPrizeAtTier(initialSeason, tier, index).item;
-    if (frozen || art?.slot === 'skin' || needsPhoneArt(art)) {
+  const launch = (piece: SeasonPiece) => {
+    const { slot } = piece.prize.item ?? {};
+    const key = pieceKey(piece);
+    if (slot === 'skin' || needsPhoneArt(piece.prize.item)) {
       playEquip();
+      hapticImpact();
       bump();
-      return wear(tier, index);
+      setHaul((now) => now && { ...now, taken: [...now.taken, key], worn: [...now.worn, piece] });
+      return;
     }
-    const from = tile ?? demoPage.current?.querySelector('[data-season-tile]')?.getBoundingClientRect();
+    const tile = demoPage.current?.querySelector(`[data-piece="${key}"]`)?.getBoundingClientRect();
     const box = pond.current?.getBoundingClientRect();
-    const spot = !from || !box?.width ? seasonSpot : {
-      x: (from.x + from.width / 2 - box.x) / box.width * 100, y: (from.y + from.height / 2 - box.y) / box.width * 100,
-      hang: (from.y - box.y) / box.width * 100 - 2, scale: .7,
+    const from: LaunchSpot = !tile || !box?.width ? seasonSpot : {
+      x: (tile.x + tile.width / 2 - box.x) / box.width * 100, y: (tile.y + tile.height / 2 - box.y) / box.width * 100,
+      hang: (tile.y - box.y) / box.width * 100 - 2, scale: .7,
     };
     playThwip();
-    setDropping(spot);
-    setLaunched(spot);
-    onChange({ ...demo, scene, wearing: true, tier, prizeIndex: index });
-    receive(() => wear(tier, index));
+    hapticTick();
+    setHaul((now) => now && { ...now, taken: [...now.taken, key], flights: [...now.flights, { piece, from, landed: false }] });
+    flightTimers.current.push(setTimeout(() => {
+      playEquip();
+      hapticImpact();
+      bump(.8);
+    }, wearTime * touchdown), setTimeout(() => setHaul((now) => now && {
+      ...now, worn: [...now.worn, piece],
+      flights: now.flights.map((flight) => flight.piece === piece ? { ...flight, landed: true } : flight),
+    }), wearTime));
+  };
+  const later = (at: number, action: () => void) => flightTimers.current.push(setTimeout(action, at));
+  const collectSeason = () => {
+    if (haul || !pass) return;
+    const landed = () => {
+      playSuccess();
+      finish({ wearing: true, tier: undefined, prizeIndex: undefined });
+    };
+    if (frozen) return landed();
+    clearTimers();
+    setHaul({ taken: [], level: pass.current, worn: [], flights: [] });
+    const climbed = goal ? pass.stops.filter(({ tier }) => tier > pass.current && tier <= goal.tier) : [];
+    const stride = Math.max(150, Math.min(380, 1300 / Math.max(1, climbed.length)));
+    climbed.forEach(({ tier }, i) => later(i * stride, () => {
+      playTick();
+      hapticTick();
+      setHaul((now) => now && { ...now, level: tier });
+    }));
+    let at = climbed.length ? climbed.length * stride + 260 : 0;
+    let end = at;
+    const quick = Math.max(90, Math.min(240, 1600 / Math.max(1, takes.length)));
+    takes.forEach((piece, i) => {
+      const flies = flown.includes(piece);
+      later(at, () => {
+        if (flies) return launch(piece);
+        playFlyLand(Math.min(i, 7));
+        hapticTick();
+        setHaul((now) => now && { ...now, taken: [...now.taken, pieceKey(piece)] });
+      });
+      end = Math.max(end, at + (flies ? wearTime : 320));
+      at += flies ? 560 : quick;
+    });
+    later(end + 40, landed);
+  };
+  const tryPrize = (piece: SeasonPiece) => {
+    if (collecting || !pass) return;
+    const { tier, index: prizeIndex } = piece;
+    const base = takes.map(pieceKey);
+    clearTimers();
+    setHaul({ ...kept, taken: base, worn: kept.worn.filter((worn) => !tapped || pieceKey(worn) !== pieceKey(tapped)), flights: [] });
+    onChange({ ...demo, scene, wearing: true, tier, prizeIndex });
+    if (frozen) return setHaul(null);
+    launch(piece);
+    later(wearTime + 40, () => finish({ wearing: true, tier, prizeIndex }));
   };
   const run = (begin: () => void, end: () => void) => {
     if (running) return;
@@ -571,7 +663,7 @@ export function PlusPlayground({
     : scene === 'gifts' ? openGift
     : scene === 'quests' ? payQuest
     : scene === 'rest' ? rescue
-    : scene === 'season' ? season ? () => tryPrize() : undefined
+    : scene === 'season' ? takes.length ? collectSeason : undefined
     : scene === 'finale' || showPreview ? undefined
     : featured ? sendSticker
     : showCoach ? nextCoachStep
@@ -581,7 +673,7 @@ export function PlusPlayground({
   const entered = useContext(SheetEnteredContext);
   const autoplay = useRef(play);
   React.useEffect(() => { autoplay.current = play; });
-  const waiting = entered && !!play && phase === 'idle' && !opening && !dropping;
+  const waiting = entered && !!play && phase === 'idle' && !opening && !collecting;
   const pause = showCoach ? 2600 : scene === 'season' ? 1500 : scene === 'companion' ? 450 : spins && turn > 0 ? 950 : 850;
   React.useEffect(() => {
     if (!waiting) return;
@@ -603,7 +695,7 @@ export function PlusPlayground({
           {showCoach && <CoachExample step={coachStep} />}
           {boardId && <LimitBoard id={boardId} phase={phase} picked={picked} onBeat={fillSlot} onDone={unveiled} onPick={tryPiece} />}
           {scene === 'quests' && <QuestCard quest={quest} />}
-          {seasonVisible && <SeasonBoard key={seasonVisible.season} prize={seasonVisible} taken={demo.wearing} onTry={tryPrize} />}
+          {seasonVisible && <SeasonBoard name={seasonVisible.season} stops={pass!.stops} haul={kept} total={collects ? ready : 0} start={collects ? pass!.ready[0].tier : undefined} busy={!demo.wearing} onTry={tryPrize} />}
           {scene === 'rest' && <StreakCard phase={phase} onBeat={landPad} onDone={rescued} />}
           {scene === 'finale' && <PerkBoard perks={perks} onReady={perksReady} />}
           {spins && <RefreshBoard turn={turn} trade={moment === 'trade'} />}
@@ -633,11 +725,14 @@ export function PlusPlayground({
                     <OfferTile item={offer} sale={moment === 'sale'} phase={phase} onBeat={offerBeat} onDone={unveiled} />
                   )}
                   {scene === 'quests' && <QuestFlies quest={quest} flyRefs={flyRefs} />}
-                  {seasonVisible && launched && item && (wearable ? (
-                    <FlyingItem key={season!.tier} item={wearable} from={launched} landed={!dropping} />
-                  ) : (
-                    <SideGift key={season!.tier} from={launched}><PrizeArt live prize={season!} className="size-full" /></SideGift>
+                  {seasonVisible && kept.flights.map(({ piece, from, landed }) => wornSlot(piece) && (
+                    <FlyingItem key={pieceKey(piece)} item={piece.prize.item!} from={from} landed={landed} />
                   ))}
+                  {flownSide ? (
+                    <SideGift key={pieceKey(flownSide.piece)} from={flownSide.from}><PrizeArt live prize={flownSide.piece.prize} className="size-full" /></SideGift>
+                  ) : sidePrize && (
+                    <SideGift still from={seasonSpot}><PrizeArt live prize={sidePrize.prize} className="size-full" /></SideGift>
+                  )}
                   {phone && <PhoneArt held />}
                 </div>
               </>
@@ -671,7 +766,7 @@ export function PlusPlayground({
           ) : (
             <>
               {play && (
-                <button type="button" className={styles.replay} aria-label={retry} disabled={phase !== 'done' || !!dropping}
+                <button type="button" className={styles.replay} aria-label={retry} disabled={phase !== 'done'}
                   onClick={() => showCoach ? onChange({ ...demo, played: false, coachStep: 0 })
                     : scene === 'companion' ? showTrick(nextTrick) : reset()}>
                   <RotateCcw size={20} strokeWidth={2.6} aria-hidden />
