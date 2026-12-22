@@ -10,14 +10,11 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import {
   Loader2,
   ArrowRight,
   ArrowUp,
   Download,
-  CheckCircle2,
-  Circle,
   EllipsisVertical,
   Shuffle,
 } from 'lucide-react';
@@ -41,6 +38,7 @@ import { AppleIcon } from '@/components/ui/AppleIcon';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { FROG_TONGUE_MOUTH_OFFSET, type FrogHandle } from '@/components/ui/frog';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { FlyCounter } from '@/components/ui/FlyCounter';
 import { useFrogTongue, TONGUE_STROKE } from '@/hooks/useFrogTongue';
 import { useNotification } from '@/components/providers/NotificationProvider';
@@ -68,8 +66,6 @@ import { DEFAULT_BACKGROUND_IMAGES } from '@/hooks/useBackgrounds';
 import { cn, getZonedToday } from '@/lib/utils';
 import { GiftMoment } from './GiftMoment';
 import { trackRegistration } from '@/lib/adpixels/client';
-
-const Fly = dynamic(() => import('@/components/ui/fly'), { ssr: false });
 
 const FLY_PX = 40;
 const TASK_KEY = 'try-task';
@@ -182,7 +178,7 @@ export default function TryPage() {
 
   const frogRef = useRef<FrogHandle>(null);
   const frogBoxRef = useRef<HTMLDivElement>(null);
-  const flyRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const flyRefs = useRef<Record<string, HTMLElement | null>>({});
   const {
     vp,
     grab,
@@ -1049,7 +1045,7 @@ function TaskRow({
   done: boolean;
   caught: boolean;
   onCatch: () => void;
-  flyRef: (el: HTMLDivElement | null) => void;
+  flyRef: (el: HTMLElement | null) => void;
   reduceMotion: boolean;
 }) {
   const active = !done && !caught;
@@ -1096,67 +1092,20 @@ function TaskRow({
         </span>
       </div>
 
-      <div className="relative z-10 h-12 w-12 flex-shrink-0">
-        <AnimatePresence initial={false}>
-          {done ? (
-            <motion.div
-              key="check"
-              className="absolute inset-0 flex items-center justify-center"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-            >
-              <CheckCircle2 className="h-10 w-10 text-green-500 drop-shadow-sm" />
-            </motion.div>
-          ) : caught ? (
-            <motion.div
-              key="circle"
-              className="absolute inset-0 flex items-center justify-center text-muted-foreground/50"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-            >
-              <Circle className="h-10 w-10" />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="fly"
-              className="absolute inset-0"
-              initial={
-                reduceMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, x: -150, y: -110, rotate: -30, scale: 0.5 }
-              }
-              animate={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                type: 'spring',
-                stiffness: 110,
-                damping: 13,
-                delay: reduceMotion ? 0 : 0.25,
-              }}
-            >
-              <span
-                aria-hidden
-                className="absolute -inset-0.5 rounded-full ring-[3px] ring-amber-400/90 animate-[demo-glow-breathe_2.4s_ease-in-out_infinite]"
-              />
-              {!reduceMotion && (
-                <span
-                  aria-hidden
-                  className="absolute -inset-0.5 rounded-full ring-[3px] ring-amber-400 animate-[demo-sonar_2.4s_cubic-bezier(0,0,0.2,1)_infinite]"
-                />
-              )}
-              <div
-                ref={flyRef}
-                className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/20 bg-muted"
-              >
-                <Fly size={40} y={-3} x={0} interactive={false} />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <motion.div
+        className="relative z-10 flex-shrink-0"
+        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 24, delay: reduceMotion ? 0 : 0.25 }}
+      >
+        {active && !reduceMotion && (
+          <span
+            aria-hidden
+            className="absolute inset-0 rounded-full ring-[3px] ring-amber-400 animate-[demo-sonar_2.4s_cubic-bezier(0,0,0.2,1)_infinite]"
+          />
+        )}
+        <FlyPad done={done || caught} flyRef={flyRef} />
+      </motion.div>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { PondBackdrop } from '@/components/ui/PondBackdrop';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { FlyIcon } from '@/components/ui/FlyAmount';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useInventory } from '@/hooks/useInventory';
@@ -179,26 +180,8 @@ function TaskCheckRow({
           : 'border-border bg-card shadow-[0_3px_0_0_hsl(var(--border))] hover:bg-muted/40',
       )}
     >
-      <span
-        className={cn(
-          'relative grid shrink-0 place-items-center rounded-full border-[2.5px] transition-colors duration-150',
-          big ? 'h-8 w-8' : 'h-7 w-7',
-          done ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40',
-        )}
-      >
-        <AnimatePresence initial={false}>
-          {done && (
-            <motion.span
-              key="check"
-              initial={{ scale: 0.4, opacity: 0, rotate: -35 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              exit={{ scale: 0.4, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 640, damping: 24 }}
-            >
-              <Check className={big ? 'h-[18px] w-[18px]' : 'h-4 w-4'} strokeWidth={3.5} />
-            </motion.span>
-          )}
-        </AnimatePresence>
+      <span className="relative grid shrink-0 place-items-center">
+        <FlyPad done={done} size={big ? 46 : 40} paused />
         {done && <Burst count={6} radius={big ? 26 : 22} delay={0} size={5} />}
       </span>
       <span className="min-w-0 flex-1">
