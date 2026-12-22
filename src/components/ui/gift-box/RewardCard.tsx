@@ -107,7 +107,7 @@ const GIFT_SPARKLES = [
   { className: 'right-10 -bottom-1 h-3.5 w-3.5', delay: '1.7s' },
 ];
 
-async function equipReward(prize: Prize) {
+export async function equipReward(prize: Prize) {
   if (prize.kind === 'furniture') {
     await placeFurnitureById(prize.id).catch(() => mutateRoomState());
     return;

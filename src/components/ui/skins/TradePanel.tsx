@@ -1,18 +1,17 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AnimatePresence,
   generateLinearEasing,
-  motion,
   spring,
   supportsLinearEasing,
   useReducedMotion,
 } from 'framer-motion';
-import { ArrowRight, Check, Heart, Plus, Shirt, Sparkles, X } from 'lucide-react';
-import confetti from 'canvas-confetti';
-import { hapticCelebrate, hapticSelect, hapticTick } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { ArrowRight, ChevronLeft, Heart, Plus, Shirt, X } from 'lucide-react';
+import { hapticImpact, hapticSelect, hapticTick } from '@/lib/haptics';
+import { playPop, playTick } from '@/lib/catchSounds';
 import {
   creditRewardedAd,
   rewardedAdFailureMessage,
@@ -21,16 +20,12 @@ import {
 } from '@/lib/ads';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
-import { RewardCard, SkipAdsLink } from '@/components/ui/gift-box/RewardCard';
-import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { skipAdsPlacement } from '@/lib/plusPaywall';
 import { useAutoPopupHold } from '@/lib/popupGate';
-import { TradePouch } from './TradePouch';
 import { useTradeConfig } from '@/hooks/useTradeConfig';
-import { Icon } from '@/components/ui/Icon';
 import { warmFrogStamps } from '@/lib/frogStampEngine';
-import { riveDevicePixelRatio } from '@/lib/riveLoader';
+import { preloadFrogFile, riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useWishlist } from '@/hooks/useWishlist';
 import type { BackgroundItem } from '@/hooks/useBackgrounds';
 import { DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
@@ -38,26 +33,19 @@ import { isObtainableAt } from '@/lib/skins/availability';
 import { rarityRank, type ItemDef, type Rarity, type WardrobeSlot } from '@/lib/skins/catalog';
 import { sparesOf } from '@/lib/skins/tradeModifiers';
 import { cn } from '@/lib/utils';
-import { BackgroundArt, ClosetEmptyPrompt, ClosetFlyIcon, ItemArt, TileArt } from './DressingRoom';
-import { FurnitureArt } from '@/components/room/FurnitureDepartment';
+import { ClosetEmptyPrompt, ClosetFlyIcon, TileArt } from './DressingRoom';
 import { mutateRoomState } from '@/hooks/useFurniture';
 import { isTradeableFurniture, type FurnitureItem } from '@/lib/room/furniture';
+import { TradeFlight } from './trade/TradeFlight';
+import { PondBackdrop, PondDecor, SlotPad, TradeLotus } from './trade/TradePondArt';
+import { TradeReveal, type TradeSession } from './trade/TradeReveal';
+import { EntryArt, type Box, type TradeEntry as Entry, type TradePrize } from './trade/tradeEntry';
+import pond from './trade/TradePond.module.css';
 
-type Entry = {
-  key: string;
-  id: string;
-  kind: 'item' | 'background' | 'furniture';
-  rarity: Rarity;
-  owned: number;
-  name: string;
-  item?: ItemDef;
-  bg?: BackgroundItem;
-  furniture?: FurnitureItem;
-};
+type Slot = { key: string; uid: number };
+type Flight = { uid: number; entry: Entry; from: Box; to: Box; delay: number; step: number; back: boolean };
 
 type Outcome = { fresh: Entry[]; wished: Entry[] };
-
-type TradePrize = ItemDef & { kind?: 'item' | 'background' | 'furniture'; imageUrl?: string };
 
 const SLIDE_SHIFT = 36;
 const slideTo = (px: number) => `translateX(${px}px)`;
@@ -92,58 +80,46 @@ const runSlide = (el: HTMLElement, keyframes: Keyframe[], options: KeyframeAnima
 };
 
 const PRIMARY_BUTTON =
-  'rounded-2xl bg-[#447d3f] font-black text-white shadow-[0_3px_0_0_#2c511a] transition-[transform,box-shadow,background-color] active:translate-y-0.5 active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none';
+  'rounded-2xl bg-[#447d3f] font-black text-white shadow-[0_4px_0_0_#2c511a] transition-[transform,box-shadow] active:translate-y-1 active:shadow-none disabled:opacity-60';
 
-function EntryArt({
-  entry,
-  faded = false,
-}: {
-  entry: { item?: ItemDef; bg?: BackgroundItem; furniture?: FurnitureItem };
-  faded?: boolean;
-}) {
-  if (entry.item) return <ItemArt item={entry.item} faded={faded} />;
-  if (entry.bg) return <BackgroundArt bg={entry.bg} />;
-  if (entry.furniture) return <FurnitureArt item={entry.furniture} faded={faded} />;
-  return null;
-}
+const AUTOFILL_GAP_MS = 110;
+const COVER_MS = 500;
+
+const CHIP: Record<Rarity, { idle: string; active: string }> = {
+  common: {
+    idle: 'bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-200',
+    active: 'bg-slate-600 text-white dark:bg-slate-200 dark:text-slate-900',
+  },
+  uncommon: {
+    idle: 'bg-[#dffbed] text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200',
+    active: 'bg-emerald-700 text-white dark:bg-emerald-300 dark:text-emerald-950',
+  },
+  rare: {
+    idle: 'bg-[#e6f5fe] text-sky-800 dark:bg-sky-500/20 dark:text-sky-200',
+    active: 'bg-sky-700 text-white dark:bg-sky-300 dark:text-sky-950',
+  },
+  epic: {
+    idle: 'bg-violet-100 text-violet-800 dark:bg-violet-500/25 dark:text-violet-200',
+    active: 'bg-violet-700 text-white dark:bg-violet-300 dark:text-violet-950',
+  },
+  legendary: {
+    idle: 'bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200',
+    active: 'bg-amber-600 text-white dark:bg-amber-300 dark:text-amber-950',
+  },
+};
+
+const boxOf = (node: Element): Box => {
+  const { left, top, width, height } = node.getBoundingClientRect();
+  return { left, top, width, height };
+};
+
+const emptySlots = (length: number): (Slot | null)[] => Array.from({ length }, () => null);
 
 function shopLine(balance: number, label: string, noun = 'items') {
   const kind = label.toLowerCase();
   if (balance <= 0) return `Finish tasks to earn flies for ${kind} ${noun} at the Shop!`;
   const flies = balance === 1 ? '1 fly' : `${balance.toLocaleString()} flies`;
   return `Spend your ${flies} on ${kind} ${noun} at the Shop!`;
-}
-
-function PrizeTile({
-  rarity,
-  outcome,
-  wishlistPercent,
-  charging = false,
-}: {
-  rarity: Rarity;
-  outcome: Outcome;
-  wishlistPercent: number;
-  charging?: boolean;
-}) {
-  const wish = wishlistPercent >= 100 ? outcome.wished[0] : undefined;
-  return (
-    <span className="relative grid h-[92px] w-32 place-items-center">
-      <span aria-hidden className={cn('absolute inset-2 rounded-full bg-lime-100/60 blur-xl', charging && 'trade-glow')} />
-      <span className={cn('relative block drop-shadow-md', wish ? 'w-[78px]' : 'size-full', charging && 'trade-charge')}>
-        {wish ? (
-          <>
-            <TileArt rarity={rarity} tone="closet" className="ring-2 ring-white">
-              <EntryArt entry={wish} />
-            </TileArt>
-            <span className="absolute -right-2 -top-1 grid size-7 place-items-center rounded-full bg-background shadow-md">
-              <Heart aria-hidden className="size-4 fill-rose-500 text-rose-500" />
-              <span className="sr-only">Wishlist reward, {wish.name}</span>
-            </span>
-          </>
-        ) : <TradePouch rarity={rarity} />}
-      </span>
-    </span>
-  );
 }
 
 export function TradePanel({
@@ -161,6 +137,9 @@ export function TradePanel({
   furniture = null,
   furnitureInventory = {},
   isFurniturePlaced,
+  onBack,
+  backBadge = 0,
+  departmentSwitch,
 }: {
   inventory: Record<string, number>;
   catalog: ItemDef[];
@@ -176,6 +155,9 @@ export function TradePanel({
   furniture?: FurnitureItem[] | null;
   furnitureInventory?: Record<string, number>;
   isFurniturePlaced?: (id: string) => boolean;
+  onBack?: () => void;
+  backBadge?: number;
+  departmentSwitch?: ReactNode;
 }) {
   const furnitureMode = !!furniture;
   const modifiers = useTradeConfig();
@@ -186,24 +168,34 @@ export function TradePanel({
   const shownFrom = useRef<Rarity | null>(null);
   const slideAnimations = useRef<Animation[]>([]);
   const reduceMotion = useReducedMotion();
-  const [picks, setPicks] = useState<string[]>([]);
-  const [isTrading, setIsTrading] = useState(false);
+  const [slots, setSlots] = useState<(Slot | null)[]>([]);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [session, setSession] = useState<TradeSession | null>(null);
+  const uidRef = useRef(0);
+  const tileRefs = useRef(new Map<string, HTMLElement>());
+  const slotRefs = useRef<(HTMLElement | null)[]>([]);
+  const itemSpotRefs = useRef<(HTMLElement | null)[]>([]);
+  const stageRef = useRef<HTMLElement | null>(null);
+  const lotusRef = useRef<HTMLSpanElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rewardQueue, setRewardQueue] = useState<TradePrize[]>([]);
   const [wasGolden, setWasGolden] = useState(false);
   const [rerollClaimId, setRerollClaimId] = useState<string | null>(null);
   const [rerollBusy, setRerollBusy] = useState(false);
+  const [rolling, setRolling] = useState(false);
   const [rerollError, setRerollError] = useState<string | null>(null);
   const [showPlusOffer, setShowPlusOffer] = useState(false);
   const [plusPlacement, setPlusPlacement] = useState('trade_reroll');
   const [mounted, setMounted] = useState(false);
   const tradeResult = rewardQueue[0] ?? null;
-  useAutoPopupHold('trade-reward', !!tradeResult);
+  const isTrading = !!session;
+  useAutoPopupHold('trade-reward', isTrading);
   useRewardedAdPreload('trade_reroll', !isPremium && !!tradeResult);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (!furnitureMode) void preloadFrogFile();
+  }, [furnitureMode]);
 
   const ladder = useMemo(
     () => [...modifiers.recipes].sort((a, b) => rarityRank[a.from] - rarityRank[b.from]),
@@ -421,20 +413,27 @@ export function TradePanel({
   }, [recipe, catalog, inventory, backgrounds, backgroundInventory, wishlistKeys, furniture, furnitureInventory]);
 
   const byKey = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries]);
-  const pickedCount = (key: string) => picks.filter((pick) => pick === key).length;
-  const full = picks.length >= need;
-  const canAutofill = !full && entries.some((entry) => pickedCount(entry.key) < entry.owned);
+  const board = slots.length === need ? slots : emptySlots(need);
+  const airborne = new Set(flights.filter((flight) => !flight.back).map((flight) => flight.uid));
+  const filled = board.filter(Boolean).length;
+  const settled = board.filter((slot) => slot && !airborne.has(slot.uid)).length;
+  const pickedCount = (key: string) => board.filter((slot) => slot?.key === key).length;
+  const returning = (key: string) => flights.filter((flight) => flight.back && flight.entry.key === key).length;
+  const full = filled >= need;
 
   useEffect(() => {
-    setPicks((prev) => {
+    setSlots((prev) => {
       const used = new Map<string, number>();
-      const next = prev.filter((key) => {
-        const entry = byKey.get(key);
-        const count = (used.get(key) ?? 0) + 1;
-        used.set(key, count);
-        return !!entry && count <= entry.owned;
+      let changed = false;
+      const next = prev.map((slot) => {
+        if (!slot) return null;
+        const count = (used.get(slot.key) ?? 0) + 1;
+        used.set(slot.key, count);
+        if (count <= (byKey.get(slot.key)?.owned ?? 0)) return slot;
+        changed = true;
+        return null;
       });
-      return next.length === prev.length ? prev : next;
+      return changed ? next : prev;
     });
   }, [byKey]);
 
@@ -443,65 +442,70 @@ export function TradePanel({
     hapticSelect();
     setLeavingFrom(activeFrom);
     setChosenFrom(rarity);
-    setPicks([]);
+    setSlots([]);
+    setFlights([]);
     setError(null);
   };
 
-  const addEntry = (entry: Entry) => {
-    if (full || pickedCount(entry.key) >= entry.owned) {
-      hapticTick();
-      return;
-    }
-    hapticSelect();
+  const place = (chosen: Entry[]) => {
+    const next = [...board];
+    const air: Flight[] = [];
+    chosen.forEach((entry, step) => {
+      const index = next.indexOf(null);
+      if (index < 0) return;
+      const uid = ++uidRef.current;
+      next[index] = { key: entry.key, uid };
+      const tile = tileRefs.current.get(entry.key);
+      const spot = itemSpotRefs.current[index];
+      if (reduceMotion || !tile || !spot) return;
+      air.push({ uid, entry, from: boxOf(tile), to: boxOf(spot), delay: step * AUTOFILL_GAP_MS, step: index, back: false });
+    });
     setError(null);
-    setPicks((prev) => [...prev, entry.key]);
+    setSlots(next);
+    if (air.length > 0) setFlights((prev) => [...prev, ...air]);
+    else playTick();
   };
 
-  const removeAt = (index: number) => {
-    if (isTrading) return;
+  const land = (flight: Flight) => {
+    setFlights((prev) => prev.filter((other) => other !== flight));
+    if (flight.back) return;
+    playPop(flight.step);
+    hapticImpact();
+  };
+
+  const takeOut = (indexes: number[]) => {
+    const air: Flight[] = [];
+    const removed = new Set<number>();
+    indexes.forEach((index) => {
+      const slot = board[index];
+      const entry = slot ? byKey.get(slot.key) : undefined;
+      if (!slot) return;
+      removed.add(slot.uid);
+      const tile = tileRefs.current.get(slot.key);
+      const spot = itemSpotRefs.current[index];
+      if (!entry || reduceMotion || !tile || !spot || airborne.has(slot.uid)) return;
+      air.push({ uid: slot.uid, entry, from: boxOf(spot), to: boxOf(tile), delay: 0, step: index, back: true });
+    });
     hapticTick();
-    setPicks((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const clearPicks = () => {
-    if (isTrading) return;
-    hapticTick();
-    setPicks([]);
+    playTick();
     setError(null);
+    setSlots(board.map((slot, index) => (indexes.includes(index) ? null : slot)));
+    setFlights((prev) => [...prev.filter((flight) => !removed.has(flight.uid)), ...air]);
   };
 
   const tapEntry = (entry: Entry) => {
     if (isTrading) return;
     const count = pickedCount(entry.key);
     if (count > 0 && (count >= entry.owned || full)) {
-      removeAt(picks.lastIndexOf(entry.key));
+      takeOut([board.map((slot) => slot?.key).lastIndexOf(entry.key)]);
       return;
     }
-    addEntry(entry);
-  };
-
-  const autofill = () => {
-    if (isTrading) return;
+    if (full || count >= entry.owned) {
+      hapticTick();
+      return;
+    }
     hapticSelect();
-    setError(null);
-    setPicks((prev) => {
-      const next = [...prev];
-      const taken = (key: string) => next.filter((pick) => pick === key).length;
-      const fill = (list: Entry[], limit: (entry: Entry) => number) => {
-        for (const entry of list) {
-          while (next.length < need && taken(entry.key) < limit(entry)) next.push(entry.key);
-        }
-      };
-      fill(
-        [...entries].sort((a, b) => sparesOf(b.owned) - sparesOf(a.owned)),
-        (entry) => sparesOf(entry.owned),
-      );
-      fill(
-        [...entries].sort((a, b) => Number(isWorn(a)) - Number(isWorn(b))),
-        (entry) => entry.owned,
-      );
-      return next;
-    });
+    place([entry]);
   };
 
   const isWorn = (entry: Entry) =>
@@ -511,50 +515,84 @@ export function TradePanel({
         ? equippedBackgroundId === entry.id
         : Object.values(equipped).includes(entry.id);
 
+  const suggest = (amount: number) => {
+    const chosen: Entry[] = [];
+    const taken = (key: string) => pickedCount(key) + chosen.filter((entry) => entry.key === key).length;
+    const fill = (list: Entry[], limit: (entry: Entry) => number) => {
+      for (const entry of list) {
+        while (chosen.length < amount && taken(entry.key) < limit(entry)) chosen.push(entry);
+      }
+    };
+    fill(
+      [...entries].sort((a, b) => sparesOf(b.owned) - sparesOf(a.owned)),
+      (entry) => sparesOf(entry.owned),
+    );
+    fill(
+      [...entries].sort((a, b) => Number(isWorn(a)) - Number(isWorn(b))),
+      (entry) => entry.owned,
+    );
+    return chosen;
+  };
+
+  const autofill = (amount: number) => {
+    if (isTrading || full) return;
+    const chosen = suggest(amount);
+    if (chosen.length === 0) return;
+    hapticSelect();
+    place(chosen);
+  };
+
   const handleTrade = async () => {
-    if (!recipe || picks.length !== need || isTrading) return;
-    setIsTrading(true);
+    const chosen = board.map((slot) => (slot ? byKey.get(slot.key) : undefined));
+    const stage = stageRef.current;
+    const lotus = lotusRef.current;
+    if (!recipe || isTrading || !stage || !lotus || chosen.some((entry) => !entry)) return;
+    hapticSelect();
+    setFlights([]);
     setError(null);
+    setRerollError(null);
+    setRewardQueue([]);
+    setSession({
+      to: recipe.to,
+      stage: boxOf(stage),
+      lotus: boxOf(lotus),
+      slots: chosen.map((entry, index) => ({
+        entry: entry as Entry,
+        pad: boxOf(slotRefs.current[index] ?? stage),
+        item: boxOf(itemSpotRefs.current[index] ?? stage),
+      })),
+    });
     try {
       const [res] = await Promise.all([
         fetch('/api/skins/trade', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            picks: picks.map((key) => {
-              const [kind, ...rest] = key.split(':');
-              return { id: rest.join(':'), kind };
-            }),
+            picks: chosen.map((entry) => ({ id: entry?.id, kind: entry?.kind })),
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           }),
         }),
-        new Promise((resolve) => window.setTimeout(resolve, 650)),
+        new Promise((resolve) => window.setTimeout(resolve, COVER_MS)),
       ]);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Trade failed');
-
-      setPicks([]);
+      if (!res.ok) {
+        throw new Error((res.status < 500 && data.error) || 'The trade didn’t go through. You still have your items.');
+      }
+      setSlots([]);
       setRewardQueue(
         Array.isArray(data.rewards) && data.rewards.length > 0 ? data.rewards : [data.reward],
       );
       setWasGolden(!!data.golden);
       setRerollClaimId(data.rerollClaimId ?? null);
-      setRerollError(null);
-      hapticCelebrate();
-      playCelebrate();
       onTradeSuccess?.();
       if (furnitureMode) void mutateRoomState();
-      confetti({
-        disableForReducedMotion: true,
-        particleCount: 100,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#FFD700', '#FFA500', '#FF4500'],
-      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Trade failed');
-    } finally {
-      setIsTrading(false);
+      setSession(null);
+      setError(
+        err instanceof Error && !(err instanceof TypeError)
+          ? err.message
+          : 'Could not reach the server. Check your connection and try again.',
+      );
     }
   };
 
@@ -564,9 +602,11 @@ export function TradePanel({
   };
 
   const handleClaimReward = () => {
-    setRewardQueue((prev) => prev.slice(1));
+    const rest = rewardQueue.slice(1);
+    setRewardQueue(rest);
     setRerollClaimId(null);
     setRerollError(null);
+    if (rest.length === 0) setSession(null);
   };
 
   const handleReroll = async (viaPlus = false) => {
@@ -581,6 +621,7 @@ export function TradePanel({
           return;
         }
       }
+      setRolling(true);
       const res = await fetch('/api/skins/trade/reroll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -593,18 +634,14 @@ export function TradePanel({
         return;
       }
       setRerollClaimId(null);
-      setRewardQueue([data.reward]);
-      hapticCelebrate();
-      playCelebrate();
+      setRewardQueue((prev) => [data.reward, ...prev.slice(1)]);
       onTradeSuccess?.();
       if (furnitureMode) void mutateRoomState();
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#FFD700', '#FFA500', '#FF4500'],
-      });
+    } catch {
+      if (!isPremium && !viaPlus) creditRewardedAd('trade_reroll');
+      setRerollError('Could not reroll. Try again.');
     } finally {
+      setRolling(false);
       setRerollBusy(false);
     }
   };
@@ -614,180 +651,283 @@ export function TradePanel({
   const from = RARITY_CONFIG[recipe.from];
   const available = entries.reduce((total, entry) => total + entry.owned, 0);
   const shortfall = Math.max(0, need - available);
+  const lastCopies = entries.filter((entry) => pickedCount(entry.key) >= entry.owned);
+  const note = error
+    ? error
+    : shortfall
+      ? `You need ${shortfall} more ${from.label} to trade.`
+      : lastCopies.length === 1
+        ? `This gives away your only ${lastCopies[0].name}.`
+        : lastCopies.length > 1
+          ? `${lastCopies.length} of these are your only copies.`
+          : null;
+  const wish = modifiers.wishlistRedirectPercent >= 100 ? outcome.wished[0] : undefined;
+  const skinIndex = catalog.find((item) => item.id === equipped.skin)?.riveIndex ?? 0;
+  const prizeWorn =
+    !!tradeResult &&
+    (tradeResult.kind === 'furniture'
+      ? !!isFurniturePlaced?.(tradeResult.id)
+      : tradeResult.kind === 'background'
+        ? equippedBackgroundId === tradeResult.id
+        : equipped[tradeResult.slot] === tradeResult.id);
+  const rerollMode = isPremium ? 'included' : rewardedAdsAvailable() ? 'ad' : 'plus';
 
   const actions = (
     <>
-      {error && <p className="mb-2 text-center text-[13px] font-bold text-destructive">{error}</p>}
-      <div className="flex gap-2.5">
-        {picks.length > 0 && (
+      {note && (
+        <p
+          key={note}
+          role={error ? 'alert' : undefined}
+          className={cn(
+            'mb-2 text-center text-[13px] font-bold leading-5 motion-safe:animate-in motion-safe:fade-in',
+            error ? 'text-destructive' : 'text-muted-foreground',
+          )}
+        >
+          {note}
+        </p>
+      )}
+      <div className="flex gap-2.5 pb-1">
+        {filled > 0 && (
           <button
             type="button"
             aria-label="Clear selection"
-            disabled={isTrading}
-            onClick={clearPicks}
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-card text-muted-foreground shadow-sm ring-1 ring-border/70 transition-transform animate-in zoom-in-75 active:scale-[0.95]"
+            onClick={() => takeOut(board.flatMap((slot, index) => (slot ? [index] : [])))}
+            className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-muted text-foreground transition-transform motion-safe:animate-in motion-safe:zoom-in-75 active:scale-95"
           >
             <X className="h-5 w-5" strokeWidth={3} />
           </button>
         )}
-        {canAutofill && !shortfall && (
+        {shortfall && !full ? (
+          onGoToShop && (
+            <button type="button" onClick={onGoToShop} className={cn(PRIMARY_BUTTON, 'h-[52px] flex-1 text-[16px]')}>
+              Visit shop
+            </button>
+          )
+        ) : (
           <button
             type="button"
-            aria-label="Auto-fill"
-            onClick={autofill}
-            className={cn(
-              'flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-card text-[14px] font-black text-foreground shadow-sm ring-1 ring-border/70 transition-transform active:scale-[0.97]',
-              picks.length > 0 ? 'w-12' : 'px-4',
-            )}
+            disabled={isTrading}
+            onClick={() => (full ? void handleTrade() : autofill(need))}
+            className={cn(PRIMARY_BUTTON, 'flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 text-[17px]')}
           >
-            <Icon name="autoFill" className="h-6 w-6" />
-            {picks.length === 0 && 'Auto-fill'}
+            {full ? `Trade for 1 ${to.label}` : 'Auto-fill'}
           </button>
         )}
-        <button
-          type="button"
-          disabled={!full || isTrading}
-          aria-busy={isTrading || undefined}
-          onClick={() => void handleTrade()}
-          className={cn(
-            PRIMARY_BUTTON,
-            'relative flex h-12 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-sm disabled:bg-primary/10 disabled:text-primary narrow:text-[13px]',
-            isTrading && 'trade-busy pointer-events-none',
-          )}
-        >
-          {isTrading ? (
-            <span className="relative flex items-center gap-1.5">
-              Trading
-              <span aria-hidden className="flex items-center gap-[3px] pt-1">
-                {[0, 1, 2].map((dot) => (
-                  <span
-                    key={dot}
-                    className="trade-dot h-[5px] w-[5px] rounded-full bg-white"
-                    style={{ animationDelay: `${dot * 140}ms` }}
-                  />
-                ))}
-              </span>
-            </span>
-          ) : (
-            <span aria-live="polite">
-              {shortfall ? `Need ${shortfall} more ${from.label}`
-                : full ? `Trade for 1 ${to.label}`
-                  : `${picks.length} of ${need} selected`}
-            </span>
-          )}
-        </button>
       </div>
     </>
   );
+
+  const renderTile = (entry: Entry, rarity: Rarity, shown: boolean) => {
+    const count = shown ? pickedCount(entry.key) : 0;
+    const left = entry.owned - count - (shown ? returning(entry.key) : 0);
+    return (
+      <button
+        key={entry.key}
+        ref={(node) => {
+          if (node) tileRefs.current.set(entry.key, node);
+          else tileRefs.current.delete(entry.key);
+        }}
+        type="button"
+        aria-pressed={count > 0}
+        aria-label={`${entry.name}${entry.owned > 1 ? `, ${left} left` : ''}`}
+        onClick={() => tapEntry(entry)}
+        disabled={isTrading || !shown}
+        className={cn(
+          'relative rounded-2xl outline-none transition-[transform,opacity] duration-200 focus-visible:ring-4 focus-visible:ring-primary/40 active:scale-95',
+          full && !count && 'opacity-45',
+        )}
+      >
+        <TileArt rarity={rarity} tone="closet">
+          <span className={cn('absolute inset-0', left <= 0 && 'opacity-20 grayscale')}>
+            <EntryArt entry={entry} />
+          </span>
+          {count > 0 && <span className="absolute inset-0 rounded-2xl ring-[3px] ring-inset ring-[#447d3f] dark:ring-[#8fd47f]" />}
+          {isWorn(entry) && (
+            <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-sky-600 text-white">
+              <Shirt className="h-3 w-3" strokeWidth={3} />
+            </span>
+          )}
+        </TileArt>
+        {left > 1 && (
+          <span className="absolute right-1 top-1 rounded-full bg-background px-1.5 text-[12px] font-black leading-[19px] tabular-nums text-foreground">
+            ×{left}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div
       className={cn(
         'md:pb-10 md:pt-4',
         entries.length > 0
-          ? 'pb-[calc(156px+env(safe-area-inset-bottom))]'
+          ? 'pb-[calc(188px+env(safe-area-inset-bottom))]'
           : 'pb-[calc(92px+env(safe-area-inset-bottom))]',
       )}
     >
-      <div className="md:grid md:grid-cols-[300px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8">
-        <div className="md:sticky md:top-[188px]">
-          <section aria-label="Trade preview" className="relative isolate -mx-4 -mt-2 flex flex-col items-center overflow-hidden rounded-b-[28px] px-3 pb-4 pt-2 md:mx-0 md:mt-0 md:rounded-[28px]">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 -z-10 bg-[#14493f] bg-cover bg-center"
-              style={{
-                backgroundImage: 'linear-gradient(180deg, transparent 20%, #103c3570 38%, #0c3832eb 52%, #0d423ae6), url(/pond/pond-wide.webp)',
-              }}
-            />
-            <PrizeTile
-              rarity={recipe.to}
-              outcome={outcome}
-              wishlistPercent={modifiers.wishlistRedirectPercent}
-              charging={isTrading}
-            />
-            <div className="my-3 flex items-center justify-center gap-2 text-[15px] font-black leading-5 text-white drop-shadow-sm narrow:text-sm">
+      <div className="md:grid md:grid-cols-[320px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8">
+        <div className="sticky top-[calc(-52px-var(--lotus-h))] z-30 [--lotus-h:156px] short:[--lotus-h:104px] md:top-[188px] md:z-auto md:[--lotus-h:196px]">
+          <section
+            ref={stageRef}
+            aria-label="Trade"
+            data-rarity={recipe.to}
+            className={cn(
+              pond.stage,
+              'relative isolate -mx-4 overflow-hidden pb-9 pt-[env(safe-area-inset-top)] md:mx-0 md:rounded-[28px] md:pb-6 md:pt-0',
+            )}
+          >
+            <span className="absolute inset-0 -z-10">
+              <PondBackdrop rarity={recipe.to} rarities={ladder.map((step) => step.to)} />
+              <PondDecor open className="-left-9 top-[calc(env(safe-area-inset-top)+92px)] md:top-[78px]" />
+              <PondDecor open={false} className="-right-8 top-[calc(env(safe-area-inset-top)+122px)] md:top-[116px]" style={{ animationDelay: '-2s' }} />
+            </span>
+
+            <header className="relative z-10 flex h-[52px] items-center justify-center md:hidden">
+              {onBack && (
+                <button
+                  type="button"
+                  aria-label="Back to Closet"
+                  onClick={() => {
+                    hapticTick();
+                    onBack();
+                  }}
+                  className="absolute left-3 flex h-10 items-center gap-0.5 rounded-full bg-black/20 pl-2 pr-3.5 text-[14px] font-black text-white transition-transform active:scale-95"
+                >
+                  <ChevronLeft aria-hidden className="size-5" strokeWidth={3} />
+                  Closet
+                  {backBadge > 0 && (
+                    <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-black text-amber-950">
+                      {backBadge > 9 ? '9+' : backBadge}
+                    </span>
+                  )}
+                </button>
+              )}
+              <h1 className="text-[21px] font-black tracking-tight text-white">Trade Up</h1>
+            </header>
+
+            <p className="relative z-10 flex h-6 items-center justify-center gap-1.5 text-[15px] font-black text-white md:mt-5 md:text-[17px]">
               <span>{need} {from.label}</span>
-              <ArrowRight className="size-4 text-white/80" strokeWidth={3} aria-label="for" />
-              <span className="text-[#ffdf72]">1 {outcome.fresh.length > 0 && 'new '}{to.label}</span>
-            </div>
-            <div className="flex w-full justify-center gap-2">
-              {Array.from({ length: need }).map((_, index) => {
-                const key = picks[index];
-                const entry = key ? byKey.get(key) : undefined;
-                return entry ? (
-                  <button
-                    key={`${index}:${key}`}
-                    type="button"
-                    disabled={isTrading}
-                    aria-label={`Take out ${entry.name}`}
-                    onClick={() => removeAt(index)}
-                    className={cn(
-                      'relative w-[60px] min-w-0 active:scale-95',
-                      isTrading ? 'trade-fuse' : 'motion-safe:animate-in fade-in zoom-in-75',
-                    )}
-                    style={
-                      {
-                        '--fuse-x': `${((need - 1) / 2 - index) * 68}px`,
-                        animationDelay: isTrading ? `${index * 70}ms` : undefined,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <TileArt rarity={recipe.from} tone="closet" className="rounded-2xl shadow-sm">
-                      <EntryArt entry={entry} />
-                    </TileArt>
-                    {!isTrading && <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-white text-[#194c3c] shadow-sm"><X aria-hidden className="size-3" strokeWidth={3.5} /></span>}
-                  </button>
-                ) : (
-                  <span
-                    key={index}
-                    aria-hidden
-                    className="grid aspect-square w-[60px] min-w-0 place-items-center rounded-2xl border-2 border-dashed border-[#b9eac6]/80 bg-[#082f2b]/50 text-[#d4ffdf]"
-                  >
-                    <Plus className="size-5" strokeWidth={3} />
+              <ArrowRight className="size-4 opacity-80" strokeWidth={3.5} aria-label="for" />
+              <span className="text-[color:var(--accent)]">1 {outcome.fresh.length > 0 && 'new '}{to.label}</span>
+            </p>
+
+            <div className="relative -mt-6 h-[var(--lotus-h)] md:-mt-4">
+              <TradeLotus
+                ref={lotusRef}
+                open={0.2 + (settled / need) * 0.18}
+                mood={full && settled === need ? 'eager' : 'rest'}
+                className="left-1/2 w-[calc(var(--lotus-h)*1.33)] -translate-x-1/2"
+              />
+              {wish && (
+                <span className="absolute left-1/2 top-[22%] ml-[calc(var(--lotus-h)*0.34)] block size-[58px] rounded-full bg-white p-1.5 motion-safe:animate-in motion-safe:zoom-in-50 short:size-12">
+                  <span className="relative block size-full overflow-hidden rounded-full">
+                    <EntryArt entry={wish} />
                   </span>
+                  <Heart aria-hidden className="absolute -right-1 -top-1 size-6 fill-rose-500 text-white" strokeWidth={2.5} />
+                  <span className="sr-only">From your wishlist: {wish.name}</span>
+                </span>
+              )}
+            </div>
+
+            <div
+              className="relative z-10 flex justify-center gap-2 px-3"
+              style={{ '--slot-item': need > 3 ? '58px' : '66px' } as React.CSSProperties}
+            >
+              {board.map((slot, index) => {
+                const entry = slot ? byKey.get(slot.key) : undefined;
+                const here = !!slot && !!entry && !airborne.has(slot.uid);
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    disabled={isTrading || (!entry && !!shortfall)}
+                    aria-label={entry ? `Take out ${entry.name}` : `Add a ${from.label} item`}
+                    onClick={() => (entry ? takeOut([index]) : autofill(1))}
+                    data-filled={here || undefined}
+                    className={cn(
+                      pond.slot,
+                      'h-[80px] rounded-2xl outline-none focus-visible:ring-4 focus-visible:ring-white/50',
+                      need > 3 ? 'w-[78px]' : 'w-[96px]',
+                    )}
+                  >
+                    <span
+                      className={cn(pond.slotFloat, 'absolute inset-0')}
+                      style={{ '--float-delay': `${index * -0.9}s` } as React.CSSProperties}
+                    >
+                      <span
+                        ref={(node) => { slotRefs.current[index] = node; }}
+                        className="absolute inset-x-0 bottom-0 block"
+                      >
+                        <SlotPad flipped={index % 2 === 1} />
+                        <span key={here ? slot.uid : 'empty'} className={pond.slotRing} />
+                      </span>
+                      {!entry && (
+                        <span className="absolute inset-x-0 bottom-[14px] grid place-items-center text-[#33691e]">
+                          <Plus className="size-6" strokeWidth={4} />
+                        </span>
+                      )}
+                      <span
+                        ref={(node) => { itemSpotRefs.current[index] = node; }}
+                        className="absolute bottom-[16px] left-1/2 -ml-[calc(var(--slot-item)/2)] block size-[var(--slot-item)]"
+                      />
+                      {here && (
+                        <span key={slot.uid} className={cn(pond.slotItem, 'block')} style={{ bottom: 16 }}>
+                          <EntryArt entry={entry} />
+                        </span>
+                      )}
+                    </span>
+                  </button>
                 );
               })}
             </div>
           </section>
 
-          <div role="tablist" aria-label="Rarity to trade" className="mt-4 flex gap-1 rounded-2xl bg-muted p-1">
-            {ladder.map((step) => {
-              const active = step.from === activeFrom;
-              const ready = readyByRarity.get(step.from) ?? 0;
-              const config = RARITY_CONFIG[step.from];
-              return (
-                <button
-                  key={step.from}
-                  type="button"
-                  role="tab"
-                  disabled={isTrading}
-                  aria-selected={active}
-                  aria-label={config.label + (ready ? `, ${ready} ready` : '')}
-                  onClick={() => chooseRarity(step.from)}
-                  className={cn(
-                    'relative min-h-11 flex-auto rounded-xl border-2 px-1 text-xs font-bold tracking-tight active:scale-95 motion-safe:transition-transform narrow:text-[11px]',
-                    active ? cn('bg-card shadow-sm', config.text, config.border) : 'border-transparent text-muted-foreground hover:bg-card/60',
-                  )}
-                >
-                  {config.label}
-                  {ready > 0 && (
-                    <span className="absolute -right-1 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-black leading-none text-amber-950 ring-2 ring-background">
-                      {ready > 9 ? '9+' : ready}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <div className="relative -mx-4 -mt-5 rounded-t-[24px] bg-background px-4 pb-2.5 pt-4 md:mx-0 md:mt-0 md:bg-transparent md:px-0">
+            {departmentSwitch && <div className="mb-3 [container-type:inline-size] md:hidden">{departmentSwitch}</div>}
+            <div role="tablist" aria-label="Rarity to trade" className="flex gap-2 narrow:gap-1.5">
+              {ladder.map((step) => {
+                const active = step.from === activeFrom;
+                const ready = readyByRarity.get(step.from) ?? 0;
+                const config = RARITY_CONFIG[step.from];
+                return (
+                  <button
+                    key={step.from}
+                    type="button"
+                    role="tab"
+                    disabled={isTrading}
+                    aria-selected={active}
+                    aria-label={config.label + (ready ? `, ${ready} ready` : '')}
+                    onClick={() => chooseRarity(step.from)}
+                    className={cn(
+                      'relative h-10 flex-auto rounded-full px-2 text-[13px] font-black tracking-tight transition-[transform,background-color,color] duration-200 active:scale-95 narrow:text-[12px]',
+                      active ? CHIP[step.from].active : CHIP[step.from].idle,
+                    )}
+                  >
+                    {config.label}
+                    {ready > 0 && (
+                      <span className="absolute -right-0.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-black leading-none text-amber-950 ring-2 ring-background">
+                        {ready > 9 ? '9+' : ready}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {entries.length > 0 && <div className="mt-6 hidden md:block">{actions}</div>}
+          {entries.length > 0 && <div className="mt-3 hidden md:block">{actions}</div>}
         </div>
 
-        <div className="relative mt-3 overflow-x-clip md:mt-0">
+        <div className="relative overflow-x-clip pt-1 md:pt-0">
           {ladder.map((step) => {
             const list = entriesByRarity.get(step.from) ?? [];
             const shown = step.from === activeFrom;
             const leaving = !shown && step.from === leavingFrom;
+            const groups = [
+              { title: 'Extras', list: list.filter((entry) => entry.owned > 1) },
+              { title: 'You have one', list: list.filter((entry) => entry.owned === 1) },
+            ].filter((group) => group.list.length > 0);
             return (
               <div
                 key={step.from}
@@ -803,50 +943,15 @@ export function TradePanel({
                   !shown && !leaving && 'invisible h-0 overflow-hidden',
                 )}
               >
-                {list.length > 0 ? (
-                  <div className="grid grid-cols-4 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-5 xl:grid-cols-6">
-                    {list.map((entry) => {
-                      const count = pickedCount(entry.key);
-                      const left = entry.owned - count;
-                      return (
-                        <button
-                          key={entry.key}
-                          type="button"
-                          aria-pressed={count > 0}
-                          aria-label={`${entry.name}${left > 1 ? `, ${left} left` : ''}`}
-                          onClick={() => tapEntry(entry)}
-                          disabled={isTrading || (full && !count)}
-                          className="relative rounded-2xl active:scale-95 disabled:opacity-50 motion-safe:transition-[transform,opacity]"
-                        >
-                          <TileArt rarity={step.from} tone="closet">
-                            <EntryArt entry={entry} />
-                            {isWorn(entry) && (
-                              <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-sky-500 text-white shadow-sm">
-                                <Shirt className="h-3 w-3" strokeWidth={3} />
-                              </span>
-                            )}
-                            {count > 0 && (
-                              <span className="absolute inset-0 rounded-2xl bg-[#447d3f]/10 ring-[3px] ring-inset ring-[#447d3f]" />
-                            )}
-                          </TileArt>
-                          {left > 1 && (
-                            <span className="absolute right-1 top-1 rounded-full bg-background/95 px-1.5 text-[11px] font-black leading-[18px] text-foreground shadow-sm">
-                              ×{left}
-                            </span>
-                          )}
-                          {count > 0 && (
-                            <span className="absolute bottom-1 right-1 grid h-6 min-w-[24px] place-items-center rounded-full bg-[#447d3f] px-1 text-[12px] font-black leading-none text-white shadow-sm animate-in zoom-in-50">
-                              {count > 1 ? (
-                                count
-                              ) : (
-                                <Check className="h-3.5 w-3.5" strokeWidth={4} />
-                              )}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                {groups.length > 0 ? (
+                  groups.map((group) => (
+                    <section key={group.title} className="mb-5">
+                      <h2 className="mb-2 text-[15px] font-black text-foreground">{group.title}</h2>
+                      <div className="grid grid-cols-4 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-5 xl:grid-cols-6">
+                        {group.list.map((entry) => renderTile(entry, step.from, shown))}
+                      </div>
+                    </section>
+                  ))
                 ) : (
                   <ClosetEmptyPrompt
                     icon={<ClosetFlyIcon />}
@@ -865,7 +970,7 @@ export function TradePanel({
         createPortal(
           <div
             data-fly-fade
-            className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 border-t border-border/50 bg-background shadow-[0_-5px_15px_#102f2309] md:hidden"
+            className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 border-t border-border/50 bg-background md:hidden"
           >
             <div className="mx-auto max-w-md px-4 pb-2 pt-2.5">{actions}</div>
           </div>,
@@ -873,75 +978,58 @@ export function TradePanel({
         )}
 
       {mounted &&
-        tradeResult &&
+        flights.length > 0 &&
         createPortal(
-          <div className="pointer-events-auto fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="absolute inset-0 bg-slate-950/90 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="absolute inset-0 z-0 flex items-center justify-center"
-            >
-              <RotatingRays colorClass={RARITY_CONFIG[tradeResult.rarity].rays} />
-            </motion.div>
-            <div className="relative z-10 flex w-full max-w-md flex-col items-center justify-center p-6">
-              {wasGolden && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10, scale: 0.9 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-                  className="mb-3 flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-3.5 py-1.5 text-[13px] font-black text-amber-950 shadow-lg shadow-amber-500/30"
-                >
-                  <Sparkles className="h-3.5 w-3.5" strokeWidth={3} />
-                  Lucky trade! Two items
-                  {rewardQueue.length > 1 && <span>· 1 of 2</span>}
-                </motion.div>
-              )}
-              <RewardCard
-                key={`card-${tradeResult.id}-${rerollClaimId ?? 'rerolled'}`}
+          <div aria-hidden className="pointer-events-none fixed inset-0 z-[60]">
+            {flights.map((flight) => (
+              <TradeFlight
+                key={`${flight.uid}:${flight.back}`}
+                entry={flight.entry}
+                from={flight.from}
+                to={flight.to}
+                delay={flight.delay}
+                duration={flight.back ? 300 : 440}
+                spin={flight.back ? 0 : flight.step % 2 ? 360 : -360}
+                onLand={() => land(flight)}
+              />
+            ))}
+          </div>,
+          document.body,
+        )}
+
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {session && (
+              <TradeReveal
+                key="trade-reveal"
+                session={session}
                 prize={tradeResult}
-                claiming={false}
-                onClaim={handleClaimReward}
+                furniture={furniture?.find((piece) => piece.id === tradeResult?.id) ?? null}
+                skinIndex={skinIndex}
+                rolling={rolling}
+                golden={wasGolden}
+                goldenStep={rewardQueue.length > 1 ? 1 : 2}
+                worn={prizeWorn}
                 paused={paused}
-                offerEquip
+                notice={rerollError}
                 reroll={
                   rerollClaimId
                     ? {
-                        mode: isPremium ? 'included' : rewardedAdsAvailable() ? 'ad' : 'plus',
+                        mode: rerollMode,
                         busy: rerollBusy,
                         onClick: () => {
-                          if (isPremium || rewardedAdsAvailable()) void handleReroll();
-                          else openPlusOffer('trade_reroll');
+                          if (rerollMode === 'plus') openPlusOffer('trade_reroll');
+                          else void handleReroll();
                         },
-                        footer: (
-                          <>
-                            {!isPremium && rewardedAdsAvailable() && (
-                              <SkipAdsLink
-                                featured
-                                label="Free rerolls with Plus"
-                                placement="trade_reroll"
-                                disabled={rerollBusy}
-                                onClick={() => openPlusOffer(skipAdsPlacement('trade_reroll'))}
-                                className="mt-2"
-                              />
-                            )}
-                            {rerollError && (
-                              <p className="mt-1 text-center text-xs font-bold text-red-300">
-                                {rerollError}
-                              </p>
-                            )}
-                          </>
-                        ),
+                        onSkipAds: () => openPlusOffer(skipAdsPlacement('trade_reroll')),
                       }
                     : undefined
                 }
+                onDone={handleClaimReward}
               />
-            </div>
-          </div>,
+            )}
+          </AnimatePresence>,
           document.body,
         )}
 

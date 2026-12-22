@@ -1467,7 +1467,7 @@ function WardrobeManagerContent({
                 ? cn(
                     'z-40 -mx-4 px-4 md:-mx-6 md:px-6',
                     activeTab === 'trade'
-                      ? 'sticky top-0'
+                      ? 'sticky top-0 hidden md:block'
                       : stageStickyTop === undefined
                         ? 'sticky top-[-90px] md:top-[-176px]'
                         : 'sticky',
@@ -1677,7 +1677,7 @@ function WardrobeManagerContent({
                 : 'relative mt-4 flex-1 overflow-hidden rounded-t-[24px] border-t border-border/40',
               embedded &&
                 activeTab === 'trade' &&
-                'lg:mx-[calc(50%-50vw)] lg:px-[calc((100vw-min(1100px,100vw-3rem))/2)]',
+                'pt-0 lg:mx-[calc(50%-50vw)] lg:px-[calc((100vw-min(1100px,100vw-3rem))/2)]',
               embedded
                 ? ''
                 : isDesktop
@@ -1807,6 +1807,9 @@ function WardrobeManagerContent({
                   furniture={department?.trade?.furniture ?? null}
                   furnitureInventory={department?.trade?.inventory}
                   isFurniturePlaced={department?.trade?.isPlaced}
+                  onBack={embedded ? () => switchClosetView('inventory') : undefined}
+                  backBadge={closetTabBadge}
+                  departmentSwitch={embedded ? department?.switch : undefined}
                 />
               ) : null}
             </TabsContent>

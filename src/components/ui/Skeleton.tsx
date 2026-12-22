@@ -285,20 +285,15 @@ export function WardrobeGridSkeleton({
 export function TradePanelSkeleton() {
   return (
     <div className="pb-24 md:pb-10 md:pt-4" aria-hidden>
-      <div className="md:grid md:grid-cols-[300px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8">
+      <div className="md:grid md:grid-cols-[320px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8">
         <div>
-          <div className="-mx-4 -mt-2 flex flex-col items-center rounded-b-[28px] bg-muted/60 px-3 pb-4 pt-2 md:mx-0 md:mt-0 md:rounded-[28px]">
-            <Skeleton className="h-[92px] w-24 rounded-full" />
-            <Skeleton className="my-3 h-5 w-48 rounded-full" />
-            <div className="flex gap-2">
-              {Array.from({ length: 3 }).map((_, index) => (
-                <Skeleton key={index} className="size-[60px] rounded-2xl" />
-              ))}
-            </div>
+          <div className="-mx-4 h-[calc(328px+env(safe-area-inset-top))] bg-gradient-to-b from-[#2b9c88] to-[#14665f] short:h-[calc(276px+env(safe-area-inset-top))] md:mx-0 md:h-[332px] md:rounded-[28px]" />
+          <div className="relative -mx-4 -mt-5 rounded-t-[24px] bg-background px-4 pb-2.5 pt-4 md:mx-0 md:mt-0 md:bg-transparent md:px-0">
+            <Skeleton className="mb-3 h-12 w-full rounded-[16px] md:hidden" />
+            <Skeleton className="h-10 w-full rounded-full" />
           </div>
-          <Skeleton className="mt-4 h-[52px] w-full rounded-2xl" />
         </div>
-        <div className="mt-3 grid grid-cols-4 gap-2 md:mt-0 md:grid-cols-3 md:gap-3 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-4 gap-2 pt-1 md:grid-cols-3 md:gap-3 md:pt-0 lg:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 12 }).map((_, index) => (
             <Skeleton key={index} className="aspect-square rounded-2xl" />
           ))}

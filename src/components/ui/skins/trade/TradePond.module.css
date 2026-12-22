@@ -1,0 +1,431 @@
+.stage,
+.reveal {
+  --water-top: #2b9c88;
+  --water-deep: #14665f;
+  --wave: #8fe3cf;
+  --puddle: #0f5750;
+  --lift: #45b49f;
+  --petal-back: #ff83aa;
+  --petal-mid: #ffa3be;
+  --petal-front: #ffb8cc;
+  --petal-sheen: #ffe3ea;
+  --petal-line: #63334a;
+  --pod: #ffc24f;
+  --pod-shine: #fff1a1;
+  --accent: #ffe38a;
+  --button-ink: #14493f;
+}
+.stage[data-rarity='uncommon'],
+.reveal[data-rarity='uncommon'],
+.water[data-rarity='uncommon'] {
+  --petal-back: #43d3a0;
+  --petal-mid: #74e6bb;
+  --petal-front: #a6f3d3;
+  --petal-sheen: #e2fff3;
+  --petal-line: #0d4436;
+  --accent: #a9f7d6;
+}
+.stage[data-rarity='rare'],
+.reveal[data-rarity='rare'],
+.water[data-rarity='rare'] {
+  --water-top: #3793d2;
+  --water-deep: #1a5590;
+  --wave: #a4dcff;
+  --puddle: #16497c;
+  --lift: #55abe4;
+  --petal-back: #56b6f3;
+  --petal-mid: #86cfff;
+  --petal-front: #b4e2ff;
+  --petal-sheen: #ebf8ff;
+  --petal-line: #123c63;
+  --accent: #c3e9ff;
+  --button-ink: #174a7d;
+}
+.stage[data-rarity='epic'],
+.reveal[data-rarity='epic'],
+.water[data-rarity='epic'] {
+  --water-top: #7a5fcc;
+  --water-deep: #43318a;
+  --wave: #cdbdff;
+  --puddle: #382a78;
+  --lift: #9379de;
+  --petal-back: #a68aff;
+  --petal-mid: #c0aaff;
+  --petal-front: #d8caff;
+  --petal-sheen: #f5f0ff;
+  --petal-line: #2f2167;
+  --accent: #ded1ff;
+  --button-ink: #43318a;
+}
+.stage[data-rarity='legendary'],
+.reveal[data-rarity='legendary'],
+.water[data-rarity='legendary'] {
+  --water-top: #d9745a;
+  --water-deep: #8c3a5d;
+  --wave: #ffc9a3;
+  --puddle: #7a3152;
+  --lift: #e8906d;
+  --petal-back: #f7ab24;
+  --petal-mid: #ffc23d;
+  --petal-front: #ffd564;
+  --petal-sheen: #fff3b8;
+  --petal-line: #6b430f;
+  --pod: #9bd45c;
+  --pod-shine: #e4ffb0;
+  --accent: #ffe08a;
+  --button-ink: #7a3152;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.water {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--water-top), var(--water-deep));
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.water[data-on] {
+  opacity: 1;
+}
+.wave {
+  position: absolute;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--wave);
+  opacity: 0.45;
+}
+
+.decor {
+  position: absolute;
+  display: block;
+  width: 104px;
+}
+.decor svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.decorFlower {
+  transform-origin: 0 0;
+}
+.lotus {
+  position: relative;
+  display: block;
+  aspect-ratio: 340 / 260;
+}
+.lotusArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.lotusFront {
+  z-index: 2;
+}
+.puddle {
+  fill: var(--puddle);
+  opacity: 0.55;
+  transition: fill 320ms ease;
+}
+.rings ellipse {
+  fill: none;
+  stroke: var(--wave);
+  stroke-width: 4;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.padEdge {
+  fill: #5a9d42;
+  stroke: #1d3a2a;
+  stroke-width: 4;
+}
+.padTop {
+  fill: #a5de5f;
+  stroke: #1d3a2a;
+  stroke-width: 4;
+}
+.padVein {
+  fill: none;
+  stroke: #86c74c;
+  stroke-width: 4;
+}
+.padShine {
+  fill: none;
+  stroke: #eaffaf;
+  stroke-width: 5;
+}
+.padShade {
+  fill: #4f8a2f;
+  opacity: 0.4;
+}
+.flower {
+  transform-origin: 0 0;
+}
+
+.slotPad {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.slotPad .padEdge,
+.slotPad .padTop {
+  stroke-width: 2.6;
+}
+.slotPad .padVein {
+  stroke-width: 2.4;
+}
+.slotPad .padShine {
+  stroke-width: 3;
+}
+.slotPadFlipped {
+  transform: scaleX(-1);
+}
+
+.slot {
+  position: relative;
+  display: block;
+  -webkit-tap-highlight-color: transparent;
+}
+.slotFloat {
+  display: block;
+}
+.slotRing {
+  position: absolute;
+  left: 4%;
+  bottom: 6%;
+  width: 92%;
+  height: 32%;
+  border: 2.5px solid var(--wave);
+  border-radius: 50%;
+  opacity: 0;
+}
+.slotItem {
+  position: absolute;
+  left: 50%;
+  bottom: 26%;
+  width: var(--slot-item);
+  height: var(--slot-item);
+  margin-left: calc(var(--slot-item) / -2);
+  transform-origin: 50% 86%;
+}
+
+.flight {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  color: #fff;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fill {
+  position: absolute;
+  inset: 0;
+}
+.disc {
+  position: absolute;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  background: var(--lift);
+  opacity: 0;
+  transform: scale(0.5);
+  pointer-events: none;
+  transition: transform 260ms ease-in, opacity 200ms ease;
+}
+.reveal[data-phase='brew'] .disc {
+  opacity: 0.55;
+  transform: scale(0.95);
+  transition: transform 900ms cubic-bezier(0.3, 0, 0.3, 1), opacity 300ms ease;
+}
+.reveal[data-phase='bloom'] .disc {
+  opacity: 0.8;
+  transform: scale(1.28);
+  transition: transform 620ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 200ms ease;
+}
+.prize {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.prizeBody {
+  display: block;
+  opacity: 0;
+  transform: translateY(-18%) scale(0.22);
+  transform-origin: 50% 100%;
+  transition: transform 200ms cubic-bezier(0.5, 0, 0.9, 0.5), opacity 90ms linear 110ms;
+}
+.reveal[data-phase='bloom'] .prizeBody {
+  opacity: 1;
+  transform: none;
+  transition: transform 640ms cubic-bezier(0.3, 1.45, 0.45, 1) 130ms, opacity 60ms linear 130ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water,
+  .disc,
+  .prizeBody,
+  .reveal[data-phase] .disc,
+  .reveal[data-phase='bloom'] .prizeBody {
+    transition: opacity 160ms ease;
+  }
+  .prizeBody {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wave {
+    animation: drift 7s ease-in-out infinite;
+  }
+  .decor {
+    animation: float 4200ms ease-in-out infinite;
+  }
+  .decorFlower {
+    animation: sway 5200ms ease-in-out infinite;
+  }
+  .lotus[data-mood='rest'] .flower {
+    animation: breathe 2800ms ease-in-out infinite;
+  }
+  .lotus[data-mood='eager'] .flower {
+    animation: eager 1300ms ease-in-out infinite;
+  }
+  .lotus[data-mood='eager'] .rings ellipse {
+    animation: ring 1900ms cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  }
+  .lotus[data-mood='brew'] .flower {
+    animation: tremble 640ms linear infinite;
+  }
+  .lotus[data-mood='brew'] .rings ellipse {
+    animation: ring 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  }
+  .lotus[data-mood='bloom'] .flower {
+    animation: bloom 900ms ease-out both;
+  }
+  .lotus[data-mood='bloom'] .pad {
+    animation: dip-deep 900ms ease-out both;
+  }
+  .lotus[data-mood='bloom'] .rings ellipse {
+    animation: ring-wide 1300ms cubic-bezier(0.2, 0.7, 0.3, 1) 60ms backwards;
+  }
+  .lotus .rings ellipse + ellipse {
+    animation-delay: 420ms;
+  }
+
+  .slotFloat {
+    animation: float 3400ms ease-in-out infinite;
+    animation-delay: var(--float-delay, 0s);
+  }
+  .slot[data-filled] .slotPad {
+    animation: dip 560ms ease-out both;
+  }
+  .slot[data-filled] .slotPadFlipped {
+    animation-name: dip-flipped;
+  }
+  .slot[data-filled] .slotRing {
+    animation: slot-ring 760ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  .slot[data-filled] .slotItem {
+    animation: land 460ms ease-out both;
+  }
+  .rise {
+    animation: rise 260ms ease-out 260ms both;
+  }
+  .sink {
+    animation: sink 320ms cubic-bezier(0.5, 0, 0.8, 0.4) 260ms both;
+  }
+}
+
+@keyframes drift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(14px) scaleX(0.72); }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03, 0.975); }
+}
+@keyframes eager {
+  0%, 100% { transform: scale(1.02, 1); }
+  18% { transform: rotate(-4deg) scale(1.05, 1.02); }
+  36% { transform: rotate(4deg) scale(1.05, 1.02); }
+  52% { transform: rotate(-2deg) scale(1.03, 1); }
+  66% { transform: scale(1.02, 1); }
+}
+@keyframes tremble {
+  0%, 100% { transform: rotate(0) scale(0.98, 1.02); }
+  16% { transform: rotate(-3.4deg) scale(0.98, 1.02); }
+  33% { transform: rotate(3.4deg) scale(1, 1); }
+  50% { transform: rotate(-3.8deg) scale(1.02, 0.98); }
+  66% { transform: rotate(3.8deg) scale(1, 1); }
+  84% { transform: rotate(-2deg) scale(0.98, 1.02); }
+}
+@keyframes bloom {
+  0% { transform: scale(0.94, 1.04); }
+  35% { transform: scale(1.14, 1.08); }
+  65% { transform: scale(1.03, 1.05); }
+  100% { transform: scale(1.06); }
+}
+@keyframes ring {
+  0% { opacity: 0.8; transform: scale(0.86); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+@keyframes ring-wide {
+  0% { opacity: 0.9; transform: scale(0.86); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+@keyframes dip {
+  0%, 100% { transform: none; }
+  24% { transform: translateY(6px) scale(1.05, 0.9); }
+  58% { transform: translateY(-2px) scale(0.99, 1.03); }
+}
+@keyframes dip-flipped {
+  0%, 100% { transform: scaleX(-1); }
+  24% { transform: translateY(6px) scale(-1.05, 0.9); }
+  58% { transform: translateY(-2px) scale(-0.99, 1.03); }
+}
+@keyframes dip-deep {
+  0%, 100% { transform: translateY(0); }
+  20% { transform: translateY(8px); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes slot-ring {
+  0% { opacity: 0.9; transform: scale(0.8); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes land {
+  0% { transform: none; }
+  24% { transform: translateY(6px) scale(1.12, 0.84); }
+  56% { transform: translateY(-3px) scale(0.96, 1.06); }
+  100% { transform: none; }
+}
+@keyframes rise {
+  from { opacity: 0; }
+}
+@keyframes sink {
+  to { opacity: 0; transform: translateY(16px) scale(0.6); }
+}
