@@ -26,6 +26,7 @@ export type LeapBoardView = {
   lastWeekHops: number | null;
   top: LeapBoardEntry[];
   faces: FrogIndices[];
+  near?: LeapBoardEntry[];
 };
 
 type CachedBoard = {
@@ -36,6 +37,57 @@ type CachedBoard = {
 };
 
 const cache = new Map<string, CachedBoard>();
+
+const NEAR_ABOVE = 1;
+const NEAR_BELOW = 4;
+
+async function loadPeople(userIds: string[]) {
+  const people = new Map<string, { frogName: string; indices: FrogIndices }>();
+  if (!userIds.length) return people;
+  const users = await UserModel.find(
+    { _id: { $in: userIds } },
+    { frogName: 1, 'wardrobe.equipped': 1 },
+  ).lean<Array<{ _id: unknown; frogName?: string; wardrobe?: { equipped?: Record<string, string | null> } }>>();
+  const byId = buildById(await getCachedCatalog());
+  users.forEach((user) => {
+    people.set(String(user._id), {
+      frogName: sanitizeFlyGameName(user.frogName ?? 'Frog'),
+      indices: equippedToIndices(user.wardrobe?.equipped, byId),
+    });
+  });
+  return people;
+}
+
+async function loadNear(args: {
+  userId: string;
+  weekKey: string;
+  league: number;
+  myHops: number;
+  myRank: number;
+}): Promise<LeapBoardEntry[]> {
+  const { userId, weekKey, league, myHops, myRank } = args;
+  const side = (ahead: boolean) =>
+    LeapWeekModel.aggregate<{ userId: string; hops: number }>([
+      { $match: { weekKey, league, userId: { $ne: userId } } },
+      { $project: { _id: 0, userId: 1, hops: { $size: { $ifNull: ['$hopKeys', []] } } } },
+      { $match: { hops: ahead ? { $gt: myHops } : { $lte: myHops, $gt: 0 } } },
+      { $sort: { hops: ahead ? 1 : -1 } },
+      { $limit: ahead ? NEAR_ABOVE : NEAR_BELOW },
+    ]);
+  const [above, below] = await Promise.all([side(true), side(false)]);
+  const people = await loadPeople([...above, ...below].map((row) => row.userId));
+  const entry = (row: { userId: string; hops: number }, rank: number): LeapBoardEntry => ({
+    rank,
+    frogName: people.get(row.userId)?.frogName ?? 'Frog',
+    indices: people.get(row.userId)?.indices ?? { skin: 0, hat: 0, body: 0, hand_item: 0 },
+    hops: row.hops,
+    isMe: false,
+  });
+  return [
+    ...above.map((row, index) => entry(row, myRank - above.length + index)),
+    ...below.map((row, index) => entry(row, myRank + 1 + index)),
+  ];
+}
 
 async function loadBoard(weekKey: string, league: number): Promise<CachedBoard> {
   const key = `${weekKey}:${league}`;
@@ -53,20 +105,7 @@ async function loadBoard(weekKey: string, league: number): Promise<CachedBoard> 
     ]),
   ]);
 
-  const users = top.length
-    ? await UserModel.find(
-        { _id: { $in: top.map((row) => row.userId) } },
-        { frogName: 1, 'wardrobe.equipped': 1 },
-      ).lean<Array<{ _id: unknown; frogName?: string; wardrobe?: { equipped?: Record<string, string | null> } }>>()
-    : [];
-  const byId = buildById(await getCachedCatalog());
-  const people = new Map<string, { frogName: string; indices: FrogIndices }>();
-  users.forEach((user) => {
-    people.set(String(user._id), {
-      frogName: sanitizeFlyGameName(user.frogName ?? 'Frog'),
-      indices: equippedToIndices(user.wardrobe?.equipped, byId),
-    });
-  });
+  const people = await loadPeople(top.map((row) => row.userId));
 
   const board: CachedBoard = { at: Date.now(), total, top, people };
   cache.set(key, board);
@@ -77,7 +116,10 @@ async function loadBoard(weekKey: string, league: number): Promise<CachedBoard> 
   return board;
 }
 
-export async function getLeapBoard(userId: string): Promise<LeapBoardView | null> {
+export async function getLeapBoard(
+  userId: string,
+  options: { near?: boolean } = {},
+): Promise<LeapBoardView | null> {
   await connectMongo();
   const mine = await LeapWeekModel.findOne({ userId })
     .sort({ weekKey: -1 })
@@ -103,6 +145,10 @@ export async function getLeapBoard(userId: string): Promise<LeapBoardView | null
   const myRank = ahead + 1;
   const lastWeekHops = lastWeek ? (lastWeek.hops ?? lastWeek.hopKeys?.length ?? 0) : 0;
 
+  const near = options.near
+    ? await loadNear({ userId, weekKey: mine.weekKey, league, myHops, myRank })
+    : undefined;
+
   const top = board.top.map((row, index) => {
     const person = board.people.get(row.userId);
     return {
@@ -123,5 +169,6 @@ export async function getLeapBoard(userId: string): Promise<LeapBoardView | null
     lastWeekHops: lastWeekHops > 0 ? lastWeekHops : null,
     top,
     faces: top.filter((entry) => !entry.isMe).slice(0, 3).map((entry) => entry.indices),
+    ...(near ? { near } : {}),
   };
 }

@@ -1,0 +1,117 @@
+.row {
+  --size: min(118px, calc((100vw - 44px) / 3.1), 15dvh);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  list-style: none;
+}
+.row[data-small] { --size: min(88px, calc((100vw - 60px) / 4), 11dvh); }
+.row[data-sealed] { --size: min(106px, calc((100vw - 60px) / 3.3), 13dvh); gap: 16px; }
+.item { position: relative; display: flex; flex-direction: column; align-items: center; min-width: var(--size); }
+.item > button { position: relative; display: block; width: var(--size); aspect-ratio: 1; transition: transform 120ms ease-out; }
+.item > button:active:not(:disabled) { transform: scale(.95); }
+.pad { position: absolute; left: 50%; bottom: 0; width: 100%; translate: -50%; }
+.item:not([data-shown]) .pad { opacity: 0; scale: .4; }
+.pad { transition: opacity 160ms, scale 340ms cubic-bezier(.3, 1.5, .5, 1); }
+.row[data-plus] { --ripple: #ffdf74; }
+.art { position: absolute; z-index: 2; left: 17%; right: 17%; bottom: 34%; display: block; }
+.falling { translate: 0 -72dvh; opacity: 0; }
+.falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 60ms; }
+.falling[data-phase="2"] { translate: 0 0; opacity: 1; }
+.art[data-grow] { animation: grow 420ms cubic-bezier(.5, 0, .8, .4) both; }
+.body { display: grid; place-items: center; transform-origin: 50% 100%; }
+.body img { display: block; width: 100%; filter: drop-shadow(0 4px 0 rgb(12 50 23 / 20%)); }
+.fly { display: block; position: relative; width: 100%; aspect-ratio: 1; }
+.fly > span { position: absolute; left: 50%; top: 56%; width: auto; height: auto; translate: -50% -50%; }
+.land { animation: land 520ms cubic-bezier(.3, .7, .4, 1); }
+.burst { animation: burst 620ms cubic-bezier(.25, .8, .35, 1); }
+.wiggle { animation: wiggle 2.6s ease-in-out 700ms infinite; }
+.busy { animation: busy 220ms linear infinite; }
+.rays {
+  position: absolute;
+  z-index: 1;
+  inset: -22%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 240 170 / 85%) 0 12deg, transparent 12deg 30deg);
+  mask-image: radial-gradient(circle, #000 12%, transparent 66%);
+  animation: rays 1.3s ease-out both;
+  pointer-events: none;
+}
+.tag {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: -7%;
+  translate: 14%;
+  rotate: 6deg;
+  padding: 1px 7px 2px;
+  border-radius: 8px;
+  background: #ffd449;
+  box-shadow: 0 2px 0 #c98512;
+  color: #55360a;
+  font-size: 11px;
+  font-weight: 900;
+}
+.extra { min-width: 0; width: calc(var(--size) * .9); }
+.label {
+  position: relative;
+  z-index: 3;
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 11px 4px;
+  border-radius: 14px;
+  background: #fff;
+  color: #1b4a3d;
+  box-shadow: 0 2.5px 0 rgb(4 34 40 / 38%);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  opacity: 0;
+}
+.label[data-on] { opacity: 1; }
+.label[data-new] { animation: label 420ms cubic-bezier(.3, 1.6, .5, 1) both; }
+.row[data-plus] .label { background: #ffe189; color: #57390b; box-shadow: 0 2.5px 0 #b9770f; }
+.row[data-small] .label, .row[data-sealed] .label { font-size: 13px; padding-inline: 9px; }
+.shell {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: 50%;
+  border: 2.5px solid #ffdf74;
+  background:
+    radial-gradient(circle at 30% 24%, rgb(255 255 255 / 85%) 0 7%, transparent 8%),
+    radial-gradient(circle at 40% 15%, rgb(255 255 255 / 70%) 0 3%, transparent 4%),
+    radial-gradient(circle, transparent 52%, rgb(255 224 120 / 34%) 72%, rgb(255 236 170 / 62%) 100%);
+  box-shadow: 0 0 22px rgb(255 214 92 / 50%);
+}
+.row[data-sealed] .art { inset: 20%; display: grid; place-items: center; }
+.row[data-sealed] .item { opacity: 0; transform: translateY(46px) scale(.4); }
+.row[data-sealed] .item[data-shown] { opacity: 1; transform: none; transition: transform 640ms cubic-bezier(.3, 1.5, .5, 1), opacity 200ms; }
+.row[data-sealed] .item > button { animation: float 4.4s ease-in-out infinite; }
+.row[data-sealed] .item:nth-child(2) > button { animation-delay: -1.7s; }
+.row[data-sealed] .item:nth-child(3) > button { animation-delay: -3s; }
+@keyframes float { 50% { translate: 0 -6px; } }
+@keyframes grow { 40% { transform: scale(.94, .86) rotate(-4deg); } 70% { transform: scale(1.06) rotate(5deg); } 100% { transform: scale(1.24); } }
+@keyframes land { 0% { transform: scale(1.16, .8); } 34% { transform: scale(.95, 1.07); } 64% { transform: scale(1.03, .97); } 100% { transform: none; } }
+@keyframes burst { 0% { transform: scale(1.24); } 24% { transform: scale(1.36); } 66% { transform: scale(.94); } 100% { transform: none; } }
+@keyframes wiggle { 0%, 62%, 100% { transform: none; } 68% { transform: rotate(-5deg); } 76% { transform: rotate(5deg); } 84% { transform: rotate(-3deg); } 92% { transform: rotate(2deg); } }
+@keyframes busy { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@keyframes rays { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2) rotate(34deg); } }
+@keyframes label { from { opacity: 0; transform: scale(.5); } }
+@media (max-height: 700px) {
+  .row { gap: 5px; }
+  .label { margin-top: 2px; }
+}
+@media (max-height: 600px) {
+  .row[data-small] { --size: min(66px, 11dvh); }
+  .row[data-sealed] { --size: 66px; gap: 8px; }
+  .row[data-small] .label, .row[data-sealed] .label { font-size: 12px; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .falling, .falling[data-phase], .item, .pad { transition: none !important; }
+  .art[data-grow], .land, .burst, .wiggle, .busy, .rays, .label[data-new], .row[data-sealed] .item > button { animation: none; }
+  .rays { display: none; }
+}

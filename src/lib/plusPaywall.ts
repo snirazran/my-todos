@@ -250,10 +250,10 @@ export function focusedOffer(
     };
   }
   if (placement === 'leap_leagues' && focus?.kind === 'leap') {
-    const { current, league, landed, target } = focus;
+    const { current, landed, target } = focus;
     return {
-      ...base, headline: landed ? 'Weekly goal met!' : league || 'Weekly Leap',
-      accent: landed ? 'Unlock your Plus gift' : 'An extra weekly gift',
+      ...base, headline: landed ? 'Weekly goal met!' : 'Every week,',
+      accent: landed ? 'Unlock your Plus gift' : 'an extra gift',
       sub: !current ? 'Meet the weekly goal in this league with Plus.'
         : landed ? 'You hit your goal. Join Plus to collect this extra gift before the week ends.'
         : target ? `Finish ${target} tasks this week to open both your league gift and your Plus gift.`

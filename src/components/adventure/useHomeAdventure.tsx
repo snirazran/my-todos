@@ -2,26 +2,30 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, useReducedMotion } from 'framer-motion';
-import useSWR, { mutate } from 'swr';
+import useSWR from 'swr';
 import type { FrogHandle, WardrobeSlot } from '@/components/ui/frog';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
-import { markFlyEarn } from '@/lib/flyEarn';
-import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
+import { markFliesFlown } from '@/lib/flyEarn';
+import { mutateInventoryCaches, patchInventoryFlies } from '@/hooks/useInventory';
+import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
 import { answerAdventureTalk, refreshAdventure, useAdventure } from '@/hooks/useAdventure';
-import type { AdventureTalk as TalkData } from '@/lib/adventure/adventure';
+import { ticketSlots } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
-import { hapticSuccess } from '@/lib/haptics';
+import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
+import { captureHomeFrame, type HomeFrame } from './homeFrame';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
+import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
 
 const ARRIVE_DELAY_MS = 1400;
+const GIFT_COVER_MS = 400;
 
-type TalkSnapshot = { talk: TalkData; tickets: number; tripDay: string | null; startedAt: number | null; fromPush?: boolean };
+type TalkSnapshot = { episode: string; card: number; startedAt: number | null; home: HomeFrame | null };
 
 export function useHomeAdventure({
   enabled,
@@ -55,6 +59,7 @@ export function useHomeAdventure({
   const lastReturn = useRef<number | null>(null);
   const [speechCue, setSpeechCue] = useState<{ text: string; at: number } | null>(null);
   const [talkOpen, setTalkOpen] = useState<TalkSnapshot | null>(null);
+  const [openingGift, setOpeningGift] = useState<string | null>(null);
   const screenBusy = useScreenBusy();
   const statusRef = useRef(status);
   React.useLayoutEffect(() => { statusRef.current = status; }, [status]);
@@ -91,9 +96,7 @@ export function useHomeAdventure({
       setTransition({ trip: startedAt, mode: reduceMotion ? 'ride' : 'depart' });
       if (!reduceMotion) frogRef.current?.fireEmote('hop');
       hapticSuccess();
-      markFlyEarn();
-      void mutate(INVENTORY_SUMMARY_KEY);
-      void mutate(INVENTORY_KEY);
+      playTrainDepart();
     };
     const cancel = whenScreenIsFree(() => {
       const main = document.getElementById('main-scroll');
@@ -124,9 +127,7 @@ export function useHomeAdventure({
     if (departure === null || !away || departure !== startedAt) return;
     const sendoff = window.setTimeout(() => {
       setSpeechCue({
-        text: statusRef.current?.tickets === 0
-          ? "Three tasks! You gave me the courage to explore. I'll bring back a story!"
-          : "You did it! My turn to explore!",
+        text: "You did it! I'll bring you back something!",
         at: Date.now(),
       });
     }, reduceMotion ? 100 : 1050);
@@ -164,6 +165,7 @@ export function useHomeAdventure({
     setCarriage(false);
     if (lastReturn.current === startedAt) return;
     lastReturn.current = startedAt;
+    playTrainReturn();
     if (!reduceMotion) frogRef.current?.fireEmote('hop');
   }, [returning, startedAt, markReturnSeen, reduceMotion, frogRef]);
 
@@ -186,7 +188,8 @@ export function useHomeAdventure({
   const openTalk = useCallback(() => {
     const current = statusRef.current;
     if (!current?.talk) return;
-    setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay, startedAt: current.startedAt });
+    playStoryOpen();
+    setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt, home: captureHomeFrame() });
   }, []);
 
   const arrival = usePushGreeting(s => s.arrival);
@@ -196,19 +199,49 @@ export function useHomeAdventure({
     if (!current?.talk || current.startedAt !== arrival.trip || current.talk.episode !== arrival.episode ||
         Date.now() - arrival.at > 60_000) return;
     usePushGreeting.setState({ arrival: null });
-    setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay, startedAt: current.startedAt, fromPush: true });
+    setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt, home: captureHomeFrame() });
   }, [arrival, ready, talkWaiting, talkOpen, startedAt, status?.talk]);
 
-  const answerTalk = useCallback((choice: StoryChoice) => {
-    if (talkOpen) void answerAdventureTalk(choice.id, talkOpen.startedAt).catch(() => refreshAdventure());
+  const answerTalk = useCallback(async (choice: StoryChoice) => {
+    if (!talkOpen) return null;
+    try {
+      const payout = await answerAdventureTalk(choice.id, talkOpen.startedAt);
+      if (payout) {
+        if (payout.flies > 0) markFliesFlown(payout.flies);
+        patchInventoryFlies(payout.balance);
+        mutateInventoryCaches();
+      }
+      return payout;
+    } catch (error) {
+      refreshAdventure();
+      throw error;
+    }
   }, [talkOpen]);
 
-  const closeTalk = useCallback(() => setTalkOpen(null), []);
+  const closeTalk = useCallback((giftId?: string) => {
+    if (!giftId) {
+      setTalkOpen(null);
+      return;
+    }
+    setOpeningGift(giftId);
+    window.setTimeout(() => setTalkOpen(null), GIFT_COVER_MS);
+  }, []);
+
+  const closeGift = useCallback(() => {
+    setOpeningGift(null);
+    mutateInventoryCaches();
+  }, []);
+
+  const tapFrog = useCallback(() => {
+    hapticSelect();
+    openTalk();
+  }, [openTalk]);
 
   const talkBubble =
     talkWaiting && !talkOpen ? (
       <TalkBubble
         text={episode?.teaser ?? "Guess what happened!"}
+        tickets={ticketSlots(status.card)}
         label={`Open the conversation with ${frogName ?? 'your frog'}`}
         onOpen={openTalk}
       />
@@ -234,28 +267,29 @@ export function useHomeAdventure({
       status={status}
       phase={phase}
       frogName={frogName}
-      departing={away && departure !== null && departure === startedAt}
       now={now}
       onTalk={talkWaiting ? openTalk : undefined}
     />
   );
 
   const popup = (
+    <>
     <AnimatePresence>
       {talkOpen && (
         <AdventureTalk
           key="adventure-talk"
           frogName={frogName}
-          talk={talkOpen.talk}
-          fromPush={talkOpen.fromPush}
-          tripDay={talkOpen.tripDay}
-          tickets={talkOpen.tickets}
+          episodeId={talkOpen.episode}
+          card={talkOpen.card}
+          home={talkOpen.home}
           indices={indices}
           onAnswer={answerTalk}
           onClose={closeTalk}
         />
       )}
     </AnimatePresence>
+    {openingGift && <GiftBoxOpening giftBoxId={openingGift} onClose={closeGift} />}
+    </>
   );
 
   const opensOnTrain = enabled && ((away && !!status?.startSeen) || returning);
@@ -266,6 +300,7 @@ export function useHomeAdventure({
     deck,
     popup,
     talkBubble,
+    onFrogTap: talkWaiting && !talkOpen ? tapFrog : undefined,
     speechCue,
     carriageVisible: mode !== null && journeyShown && carriage,
     opensOnTrain,

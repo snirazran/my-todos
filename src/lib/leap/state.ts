@@ -25,12 +25,13 @@ const s = (value: unknown) => (typeof value === 'string' ? value : '');
 
 function readJoin(raw: unknown): LeapJoin | null {
   if (!raw || typeof raw !== 'object') return null;
-  const entry = raw as { weekKey?: unknown; giftIds?: unknown };
+  const entry = raw as { weekKey?: unknown; giftIds?: unknown; held?: unknown };
   return {
     weekKey: s(entry.weekKey),
     giftIds: Array.isArray(entry.giftIds)
       ? entry.giftIds.filter((id): id is string => typeof id === 'string')
       : [],
+    held: entry.held === true,
   };
 }
 

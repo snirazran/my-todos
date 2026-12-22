@@ -20,6 +20,7 @@ import { weeklyArt } from '@/lib/insights/rotation';
 import { canInterrupt, clockFor, freshTrip, HOUR, inEvening, routinePaused } from '@/lib/notifications/policy';
 import { boardingTasks, giftTasks, readyTasks } from '@/lib/notifications/goals';
 import { sendOptional } from '@/lib/notifications/optional';
+import { flushSocialQueue } from '@/lib/buddy/push';
 import { recapDue } from '@/lib/notifications/recap';
 import { buildReport, reportRange } from '@/lib/insights/report';
 import { normalizeWeekStart } from '@/lib/weekStart';
@@ -161,7 +162,7 @@ export async function GET(req: NextRequest) {
   let failed = 0;
   for (const user of users) {
     try {
-      const type = await chooseNote(user, config);
+      const type = await flushSocialQueue(String(user._id), user) ? 'pond_mail' : await chooseNote(user, config);
       if (type) counts[type] = (counts[type] ?? 0) + 1;
     } catch {
       failed++;

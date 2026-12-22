@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
-import { mutate, preload } from 'swr';
+import useSWR, { mutate, preload } from 'swr';
 import { format } from 'date-fns';
 import type { OnboardingStepProps } from './steps/types';
 import AdoptFrogStep, { KEYBOARD_EASE } from './steps/AdoptFrogStep';
@@ -23,6 +23,9 @@ import CelebrationStep from './steps/CelebrationStep';
 import PlusStep from './steps/PlusStep';
 import SavingStep, { type SavePhase } from './steps/SavingStep';
 import { StreakSheet } from '@/components/ui/streak/StreakSheet';
+import { WidgetPromptSheet } from '@/components/ui/WidgetPromptSheet';
+import { useWidgetPinStore } from '@/lib/widget/pinStore';
+import { recordPledgeAsk, shouldAskAfterPledge } from '@/lib/widget/prompt';
 import type { CheckInResult } from '@/lib/streak/types';
 import { OnboardingTopBar } from './steps/OnboardingTopBar';
 import {
@@ -114,6 +117,12 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return res.json();
 }
 
+const loadJson = (url: string) =>
+  fetch(url, { cache: 'no-store' }).then((res) => res.json());
+
+const currentTasksKey = () =>
+  todayTasksKey(format(new Date(), 'yyyy-MM-dd'), Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 export default function OnboardingPage() {
   const router = useRouter();
   const { user: authUser, loading: authLoading } = useAuth();
@@ -132,6 +141,10 @@ export default function OnboardingPage() {
   const [saving, setSaving] = useState(false);
   const [savePhase, setSavePhase] = useState<SavePhase>('account');
   const [dayOne, setDayOne] = useState<CheckInResult | null>(null);
+  const firstStreak = useRef<Promise<CheckInResult | null> | null>(null);
+  const [openingStreak, setOpeningStreak] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [widgetOpen, setWidgetOpen] = useState(false);
   const [direction, setDirection] = useState(1);
   const [subStep, setSubStep] = useState(0);
   const [celebrating, setCelebrating] = useState(false);
@@ -149,7 +162,11 @@ export default function OnboardingPage() {
       : undefined;
   }, [hasAccount, wardrobeIndices, starterSkinIndex]);
   const mainRef = useRef<HTMLElement | null>(null);
-  useAutoPopupHold('onboarding-celebration', celebrating || saving || !!dayOne);
+  const { data: todayTasks } = useSWR<{ tasks?: { id: string; text: string; completed: boolean }[] }>(
+    celebrating ? currentTasksKey() : null,
+    loadJson,
+  );
+  useAutoPopupHold('onboarding', saving || !!planResult);
   const arrivalCheckedRef = useRef(false);
   const draftRead = useRef(false);
   const [resumeUid, setResumeUid] = useState<string | null>(null);
@@ -374,6 +391,7 @@ export default function OnboardingPage() {
         timezone,
       });
       setPlanResult(result);
+      setSavePhase('pond');
       if (areas.length) {
         await post('/api/quests/onboarding', {
           selectedCategoryIds: areas,
@@ -408,17 +426,13 @@ export default function OnboardingPage() {
       if (starterSkinIndex) {
         primeWardrobeIndicesCache({ skin: starterSkinIndex, hat: 0, body: 0, hand_item: 0 });
       }
-      setSavePhase('streak');
-      const firstStreak = prepareFirstStreak(user.uid);
       await mutate('/api/user', undefined, { revalidate: false });
       await mutate(
         (key) => typeof key === 'string' && key.startsWith('/api/quests'),
         undefined,
         { revalidate: false },
       );
-      const stamp = await firstStreak;
-      if (stamp) setDayOne(stamp);
-      else moveForward();
+      moveForward();
     } catch {
       setSaveError(true);
       saveLock.current = false;
@@ -452,10 +466,7 @@ export default function OnboardingPage() {
   };
 
   const prewarmHome = () => {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const loadJson = (url: string) =>
-      fetch(url, { cache: 'no-store' }).then((res) => res.json());
-    preload(todayTasksKey(format(new Date(), 'yyyy-MM-dd'), timezone), loadJson).catch(() => {});
+    preload(currentTasksKey(), loadJson).catch(() => {});
     preload('/api/tasks?view=board&day=-1', loadJson).catch(() => {});
     preloadBackgrounds();
   };
@@ -464,6 +475,34 @@ export default function OnboardingPage() {
     setPaywallOpen(false);
     setCelebrating(true);
     prewarmHome();
+    const uid = auth.currentUser?.uid;
+    if (uid) firstStreak.current ??= prepareFirstStreak(uid);
+  };
+
+  const goHome = () => {
+    setLeaving(true);
+    router.replace('/');
+  };
+
+  const showFirstStreak = async () => {
+    if (openingStreak) return;
+    setOpeningStreak(true);
+    const stamp = await firstStreak.current;
+    if (stamp) setDayOne(stamp);
+    else goHome();
+  };
+
+  const finishFirstStreak = () => {
+    setDayOne(null);
+    setLeaving(true);
+    const uid = auth.currentUser?.uid ?? '';
+    const { pinState } = useWidgetPinStore.getState();
+    if (!shouldAskAfterPledge({ pinState, uid })) {
+      router.replace('/');
+      return;
+    }
+    recordPledgeAsk(uid);
+    setWidgetOpen(true);
   };
 
   const handleBack = async () => {
@@ -503,13 +542,13 @@ export default function OnboardingPage() {
   return (
     <main
       ref={mainRef}
-      inert={!!dayOne}
+      inert={!!dayOne || leaving}
       className={cn(pond.pond, 'no-scrollbar fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden px-5 lg:px-0')}
     >
       {!paywallOpen && !dayOne && (
         <>
           <FirstPond scene="onboarding" style={backdropLift} progress={celebrating ? 1 : doneUnits / totalUnits} />
-          {currentId !== 'name' && <OnboardingProgressDock
+          {currentId !== 'name' && !leaving && <OnboardingProgressDock
             label={celebrating ? 'All set' : STEP_LABELS[currentId]}
             done={celebrating ? totalUnits : doneUnits}
             total={totalUnits}
@@ -521,7 +560,7 @@ export default function OnboardingPage() {
         className={cn(
           'relative z-10 flex w-full max-w-none flex-col md:max-w-lg lg:max-w-xl',
           split && ONBOARDING_SPLIT_CONTAINER_CLASS,
-          dayOne && 'invisible',
+          (dayOne || leaving) && 'invisible',
         )}
         style={{ minHeight: '100%' }}
       >
@@ -542,7 +581,7 @@ export default function OnboardingPage() {
             className={split ? ONBOARDING_SPLIT_BAR_CLASS : undefined}
           />
         )}
-        {saving || saveError || dayOne ? (
+        {saving || saveError ? (
           <SavingStep
             phase={savePhase}
             error={saveError}
@@ -558,7 +597,8 @@ export default function OnboardingPage() {
             habitCount={planResult?.created ?? 0}
             firstGoal={planResult?.firstGoal}
             incomplete={!planResult?.alreadyApplied && (planResult?.created ?? 0) < (selections.starterPlan?.length ?? 0)}
-            onDone={() => router.replace('/')}
+            loading={openingStreak}
+            onDone={() => void showFirstStreak()}
           />
         ) : paywallOpen ? (
           <PlusStep
@@ -608,12 +648,21 @@ export default function OnboardingPage() {
           celebration={dayOne}
           frogIndices={stageIndices ?? { skin: starterSkinIndex }}
           onOpenChange={(open) => {
-            if (open) return;
-            setDayOne(null);
-            moveForward();
+            if (!open) finishFirstStreak();
           }}
         />
       )}
+      <WidgetPromptSheet
+        open={widgetOpen}
+        onOpenChange={(open) => {
+          if (open) return;
+          setWidgetOpen(false);
+          router.replace('/');
+        }}
+        streak={1}
+        tasks={todayTasks?.tasks ?? []}
+        onPinned={() => useWidgetPinStore.getState().setPinState('pinned')}
+      />
     </main>
   );
 }

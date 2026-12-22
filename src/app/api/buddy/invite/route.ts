@@ -19,6 +19,8 @@ import { sendBuddyPush } from '@/lib/buddy/push';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import TaskModel from '@/lib/models/Task';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
+import { equippedToIndices } from '@/lib/friends/indices';
 import { taskAnalyticsProperties } from '@/lib/analytics/engagement';
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -149,7 +151,9 @@ export async function POST(req: NextRequest) {
     });
 
     void notifyFriendUpdate(friendId);
-    void sendBuddyPush(friendId, { path: '/friends', type: 'buddy_invite' });
+    const inviter = await UserModel.findById(userId).select('name frogName').lean();
+    void sendBuddyPush(friendId, { path: '/', type: 'buddy_invite', mail: 'buddy:' + bondId,
+      from: inviter?.name || inviter?.frogName });
 
     return NextResponse.json({ ok: true, bondId });
   } catch (err) {
@@ -184,9 +188,13 @@ export async function GET() {
         bonds.map((b) => (b.fromUserId === userId ? b.toUserId : b.fromUserId)),
       ),
     );
-    const users = await UserModel.find({ _id: { $in: otherIds } })
-      .select('name frogName')
-      .lean();
+    const [users, catalog] = await Promise.all([
+      UserModel.find({ _id: { $in: otherIds } })
+        .select('name frogName wardrobe.equipped')
+        .lean(),
+      bonds.length ? getCachedCatalog() : [],
+    ]);
+    const itemsById = buildById(catalog);
     const byId = new Map(users.map((u) => [u._id, u]));
 
     const map = (b: (typeof bonds)[number]) => {
@@ -197,6 +205,7 @@ export async function GET() {
         direction: b.fromUserId === userId ? 'outgoing' : 'incoming',
         withUserId: otherId,
         withName: other?.name || other?.frogName || 'Friend',
+        withIndices: equippedToIndices(other?.wardrobe?.equipped, itemsById),
         text: b.initialText,
         repeatLabel: b.repeatLabel ?? '',
         scheduleLabel: b.createParams ? buddyScheduleSummary(b.createParams) : '',

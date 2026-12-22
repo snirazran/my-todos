@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useToastHold } from '@/components/providers/NotificationProvider';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { hapticCelebrate } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { playDayComplete, playQuestReady, playStreak } from '@/lib/catchSounds';
 import { pickEmote, type FrogEmote } from '@/lib/frogEmotes';
 import { getFrogFile, preloadFrogFile } from '@/lib/riveLoader';
 import type { DoneBadge, DoneMoment, DoneMomentKind } from '@/lib/taskDoneMoments';
@@ -225,7 +225,9 @@ export function TaskDoneToast({
       if (firedMoments.size > 40) firedMoments.clear();
       firedMoments.add(moment.id);
       hapticCelebrate();
-      playCelebrate();
+      if (moment.kind === 'day_cleared') playDayComplete();
+      else if (moment.kind === 'streak_milestone') playStreak();
+      else playQuestReady();
       if (reduceMotion) return;
       fireConfetti(
         moment,

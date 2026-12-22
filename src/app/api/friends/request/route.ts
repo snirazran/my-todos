@@ -9,6 +9,8 @@ import { normalizeFriendCode, areFriends, createFriendship } from '@/lib/friends
 import { notifyFriendUpdate, notifyFriendsChanged } from '@/lib/taskSync';
 import { sendBuddyPush } from '@/lib/buddy/push';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
+import { equippedToIndices } from '@/lib/friends/indices';
 
 async function resolveTarget(body: {
   code?: string;
@@ -95,7 +97,7 @@ export async function POST(req: NextRequest) {
         properties: { request_source: source },
       });
       void notifyFriendUpdate(targetId);
-      void sendBuddyPush(targetId, { path: '/friends', type: 'friend_request' });
+      void sendBuddyPush(targetId, { path: '/', type: 'friend_request', mail: 'friend:' + result.upsertedId });
     }
 
     return NextResponse.json({ ok: true, pending: true });
@@ -125,9 +127,13 @@ export async function GET() {
       .lean();
 
     const senderIds = requests.map((r) => r.fromUserId);
-    const senders = await UserModel.find({ _id: { $in: senderIds } })
-      .select('name frogName')
-      .lean();
+    const [senders, catalog] = await Promise.all([
+      UserModel.find({ _id: { $in: senderIds } })
+        .select('name frogName wardrobe.equipped')
+        .lean(),
+      requests.length ? getCachedCatalog() : [],
+    ]);
+    const itemsById = buildById(catalog);
     const senderById = new Map(senders.map((s) => [s._id, s]));
 
     const incoming = requests.map((r) => ({
@@ -135,6 +141,7 @@ export async function GET() {
       fromUserId: r.fromUserId,
       name: senderById.get(r.fromUserId)?.name ?? '',
       frogName: senderById.get(r.fromUserId)?.frogName ?? 'Frog',
+      indices: equippedToIndices(senderById.get(r.fromUserId)?.wardrobe?.equipped, itemsById),
       createdAt: r.createdAt,
     }));
 

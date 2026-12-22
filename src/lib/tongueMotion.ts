@@ -31,17 +31,19 @@ export interface TongueTiming {
   total: number;
   hitAt: number;
   holdEnd: number;
+  homeAt: number;
 }
 
 export function tongueTiming(
   distance: number,
   scale = 1,
   extendStretch = 1,
+  swallow = 0,
 ): TongueTiming {
   const extend = clamp(170 + distance * 0.32, 210, 340) * scale * extendStretch;
   const hold = 110 * scale;
   const retract = clamp(230 + distance * 0.36, 300, 460) * scale;
-  const total = extend + hold + retract;
+  const total = extend + hold + retract + swallow;
   return {
     extend,
     hold,
@@ -49,12 +51,14 @@ export function tongueTiming(
     total,
     hitAt: extend / total,
     holdEnd: (extend + hold) / total,
+    homeAt: (extend + hold + retract) / total,
   };
 }
 
-export const extendEase = (x: number) => 1 - Math.pow(1 - x, 2.6);
+export const extendEase = (x: number) => x * (1.4 - 0.4 * x);
 export const followExtendEase = (x: number) => x * (1.5 - 0.5 * x);
-export const retractEase = (x: number) => x * (0.3 + x * (1.5 - 0.8 * x));
+export const retractEase = (x: number) =>
+  0.45 * x * (0.3 + x * (1.5 - 0.8 * x)) + 0.55 * smooth(x);
 
 export const archRise = (distance: number) =>
   clamp(56 + distance * 0.27, 64, 124);
@@ -85,7 +89,7 @@ export const impactBoing = (sinceHitMs: number) =>
       Math.sin((2 * Math.PI * sinceHitMs) / 210);
 
 export const hitPush = (h: number) =>
-  h <= 0 || h >= 1 ? 0 : 12 * Math.sin(Math.PI * h) * (1 - h);
+  h <= 0 || h >= 1 ? 0 : 8 * Math.sin(Math.PI * h) * (1 - h);
 
 export const impactSquash = (sinceHitMs: number) =>
   Math.exp(-sinceHitMs / 60) * Math.cos((2 * Math.PI * sinceHitMs) / 130);
@@ -95,6 +99,7 @@ const BULGE_TAIL_MS = 70;
 export interface TonguePhase {
   hitAt: number;
   holdEnd: number;
+  homeAt?: number;
   total: number;
 }
 
@@ -107,6 +112,7 @@ export interface TongueFrame {
   plump: number;
   sinceHit: number;
   retractU: number;
+  swallowU: number;
 }
 
 export function tongueFrame(
@@ -119,8 +125,9 @@ export function tongueFrame(
   const ease = options.follow ? followExtendEase : extendEase;
   const holdMs = (phase.holdEnd - phase.hitAt) * phase.total;
   const sinceHit = t > phase.hitAt ? (t - phase.hitAt) * phase.total : -1;
-  const retractU =
-    t > phase.holdEnd ? (t - phase.holdEnd) / (1 - phase.holdEnd) : 0;
+  const homeAt = phase.homeAt ?? 1;
+  const retractU = clamp((t - phase.holdEnd) / (homeAt - phase.holdEnd), 0, 1);
+  const swallowU = homeAt < 1 ? clamp((t - homeAt) / (1 - homeAt), 0, 1) : 0;
 
   let reach: number;
   let push = 0;
@@ -157,6 +164,7 @@ export function tongueFrame(
     plump,
     sinceHit,
     retractU,
+    swallowU,
   };
 }
 
@@ -281,7 +289,7 @@ export function tongueShape(
     thick *
     0.8 *
     smooth(clamp(length / PAD_GROW, 0, 1)) *
-    (1 + 0.45 * bulge + 0.2 * stretch);
+    (1 + 0.26 * bulge + 0.2 * stretch);
   const girth = 1 - 0.16 * stretch + 0.18 * plump;
 
   const nx = new Float32Array(SAMPLES + 1);
@@ -313,7 +321,7 @@ export function tongueShape(
     const fromTip = (1 - s) * length;
     const pad = fromTip < PAD_LEN ? smooth(1 - fromTip / PAD_LEN) : 0;
     hw[i] =
-      (base + Math.max(0, padR - base) * pad) * (1 + 0.4 * bulge * s * s);
+      (base + Math.max(0, padR - base) * pad) * (1 + 0.12 * bulge * s * s);
   }
 
   const parts: string[] = [];

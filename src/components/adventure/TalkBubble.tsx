@@ -2,31 +2,46 @@
 
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Pointer } from 'lucide-react';
+import { TICKETS_PER_GIFT } from '@/lib/adventure/adventure';
+import { TrainMarker } from '@/components/ui/PondMeter';
 import { hapticSelect } from '@/lib/haptics';
+import { cn } from '@/lib/utils';
+
+const SPARKLE = 'M12 0c1.2 7.4 4.6 10.8 12 12-7.4 1.2-10.8 4.6-12 12-1.2-7.4-4.6-10.8-12-12C7.4 10.8 10.8 7.4 12 0Z';
+
+function Sparkle({ className }: { className: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('talk-sparkle absolute', className)}>
+      <path d={SPARKLE} />
+    </svg>
+  );
+}
 
 export function TalkBubble({
   text,
   label,
+  tickets,
   onOpen,
 }: {
   text: string;
+  tickets: number;
   label: string;
   onOpen: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const giftNext = tickets + 1 >= TICKETS_PER_GIFT;
   return (
     <div className="pointer-events-none absolute left-1/2 top-0 z-[100] h-0 w-0">
       <div className="absolute bottom-0 left-1 w-max -translate-x-1/2">
         <motion.button
           type="button"
           aria-description={label}
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           whileTap={reduceMotion ? undefined : { scale: 0.96 }}
           transition={{
             opacity: { duration: 0.14, ease: 'easeOut' },
-            default: { type: 'spring', stiffness: 520, damping: 26, mass: 0.8 },
+            default: { type: 'spring', duration: 0.5, bounce: 0.3 },
           }}
           style={{ transformOrigin: '50% 100%' }}
           onPointerDown={(event) => event.stopPropagation()}
@@ -35,19 +50,38 @@ export function TalkBubble({
             hapticSelect();
             onOpen();
           }}
-          className="frog-bubble group pointer-events-auto flex cursor-pointer flex-col items-center focus-visible:outline-none"
+          className="group pointer-events-auto block cursor-pointer focus-visible:outline-none"
         >
-          <span className="flex max-w-[min(13.5rem,70vw)] flex-col items-center gap-1 rounded-[18px] bg-card px-3.5 py-2 text-balance text-center text-sm font-bold leading-tight text-foreground group-focus-visible:ring-2 group-focus-visible:ring-primary">
-            {text}
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#e6f4de] px-2.5 py-1 text-xs font-extrabold leading-none text-[#33652c] group-hover:underline dark:bg-[#30492f] dark:text-[#c6efb0]">
-              <Pointer aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
-              <span className="[@media(pointer:fine)]:hidden">Tap to chat</span>
-              <span className="hidden [@media(pointer:fine)]:inline">Click to chat</span>
+          <span className="talk-bubble relative flex flex-col items-center pb-[11px]">
+            <span aria-hidden className="frog-bubble absolute inset-0 flex flex-col items-center">
+              <span className="w-full flex-1 rounded-[24px] bg-card group-focus-visible:ring-2 group-focus-visible:ring-primary" />
+              <svg width="30" height="12" viewBox="0 0 30 12" className="-mt-px block shrink-0 fill-card">
+                <path d="M0 0C7.4 0 10.9 2.5 12.9 9.1c.8 2.5 3.4 2.5 4.2 0C19.1 2.5 22.6 0 30 0Z" />
+              </svg>
+            </span>
+            <Sparkle className="-right-2 -top-2.5 h-6 w-6" />
+            <Sparkle className="-left-2 top-5 h-4 w-4 [animation-delay:-1.3s]" />
+            <span className="relative flex max-w-[min(13.75rem,72vw)] flex-col items-center gap-2.5 px-3 pb-3.5 pt-3">
+              <span className="text-balance px-1.5 text-center text-[17px] font-black leading-[1.2] tracking-[-0.01em] text-foreground">
+                {text}
+              </span>
+              <motion.span
+                initial={reduceMotion ? false : { opacity: 0, y: 8, rotate: -4 }}
+                animate={{ opacity: 1, y: 0, rotate: 0 }}
+                transition={{ delay: 0.12, type: 'spring', duration: 0.5, bounce: 0.3 }}
+                className="talk-ticket block"
+              >
+                <span className="talk-ticket-sheet relative flex h-11 items-center overflow-hidden">
+                  <TrainMarker className="ml-3.5 mr-2 h-6 w-[29px]" />
+                  <span aria-hidden className="h-6 border-l-2 border-dashed border-[color:var(--ticket-rule)]" />
+                  <span className="whitespace-nowrap pl-2.5 pr-[18px] text-[15px] font-black leading-none">
+                    {giftNext ? 'Get my gift' : 'Hear the story'}
+                  </span>
+                  <span aria-hidden className="talk-ticket-shine absolute inset-y-0 left-0 w-1/4" />
+                </span>
+              </motion.span>
             </span>
           </span>
-          <svg aria-hidden width="22" height="9" viewBox="0 0 30 12" className="-mt-px block fill-card">
-            <path d="M0 0C7.4 0 10.9 2.5 12.9 9.1c.8 2.5 3.4 2.5 4.2 0C19.1 2.5 22.6 0 30 0Z" />
-          </svg>
         </motion.button>
       </div>
     </div>

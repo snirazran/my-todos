@@ -1,0 +1,167 @@
+.stage {
+  --zoom: 1;
+  --base: max(110dvh, 43.2vw);
+  --scene: calc(var(--base) * var(--zoom));
+  --pad: calc(var(--base) * 0.641);
+  --frog: calc(clamp(150px, 27dvh, 250px) * var(--zoom));
+  --above: calc(var(--pad) - var(--frog) * 0.46 - var(--copy));
+  --u: min(var(--above), 74vw, 340px);
+  --copy: calc(env(safe-area-inset-top) + clamp(148px, 25dvh, 220px));
+  --foot: calc(env(safe-area-inset-bottom) + 132px);
+}
+
+.scene {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--pad) - var(--scene) * 0.641);
+  height: var(--scene);
+  aspect-ratio: 1170 / 2089;
+  transform: translateX(-50%);
+}
+
+.art {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--copy);
+  height: var(--above);
+}
+
+.box {
+  --h: calc(var(--frog) * 1.12);
+  position: absolute;
+  z-index: 17;
+  height: var(--h);
+  aspect-ratio: 282 / 381;
+  left: calc(50% + var(--frog) * 0.36);
+  top: calc(var(--pad) + var(--frog) * 0.07 - var(--h) * 0.88);
+  transform: translateX(-50%);
+}
+
+.swing {
+  transform-origin: 50% 0%;
+  animation: swing 3s ease-in-out 1s infinite;
+}
+
+.float {
+  animation: float 3.2s ease-in-out infinite;
+}
+
+.rise {
+  animation: rise 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pop {
+  animation: pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.deliver {
+  animation: deliver 760ms both;
+}
+
+.land {
+  transform-origin: 50% 88%;
+  animation: land 760ms both;
+}
+
+.ground {
+  animation: ground 410ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+
+.enter {
+  animation: enter 260ms ease-out both;
+}
+
+.leave {
+  opacity: 0;
+  transition: opacity 240ms ease-in;
+}
+
+@keyframes enter {
+  from { opacity: 0; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+@keyframes deliver {
+  0% {
+    transform: translate3d(0, -95dvh, 0) rotate(-14deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
+  }
+  52% {
+    transform: translate3d(0, 0, 0) rotate(3deg) scale(1.08, 0.88);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.35, 1);
+  }
+  70% {
+    transform: translate3d(0, -20px, 0) rotate(-2deg) scale(0.97, 1.04);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4);
+  }
+  86% {
+    transform: scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes land {
+  0% {
+    transform: translate3d(0, -100dvh, 0) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  54% {
+    transform: scale(1.12, 0.84);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.35, 1);
+  }
+  72% {
+    transform: translate3d(0, -5%, 0) scale(0.97, 1.04);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4);
+  }
+  87% {
+    transform: scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes ground {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes swing {
+  0%, 62%, 100% { transform: none; }
+  70% { transform: rotate(-4deg) translateY(-3px); }
+  78% { transform: rotate(4deg) translateY(-6px); }
+  86% { transform: rotate(-3deg) translateY(-3px); }
+  93% { transform: rotate(1.5deg); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(-1.5%); }
+  50% { transform: translateY(2%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swing,
+  .float,
+  .deliver,
+  .land,
+  .ground {
+    animation: none;
+  }
+  .rise,
+  .pop {
+    animation: enter 160ms ease-out both;
+  }
+}

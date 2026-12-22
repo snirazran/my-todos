@@ -32,15 +32,6 @@ export function CatchOverlay({ catchState, flySize = 40, mirror = false }: {
         </linearGradient>
       </defs>
       <g ref={worldGroupEl}>
-        <path
-          ref={tonguePathEl}
-          d="M0 0 L0 0"
-          fill="none"
-          stroke="url(#welcome-tongue-grad)"
-          strokeWidth={TONGUE_STROKE}
-          strokeLinecap="round"
-        />
-        <g ref={fxGroupEl} />
         <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
           <circle r={10} fill="transparent" />
           <foreignObject
@@ -53,6 +44,15 @@ export function CatchOverlay({ catchState, flySize = 40, mirror = false }: {
             <Fly size={flySize} interactive={false} alwaysPlay />
           </foreignObject>
         </g>
+        <path
+          ref={tonguePathEl}
+          d="M0 0 L0 0"
+          fill="none"
+          stroke="url(#welcome-tongue-grad)"
+          strokeWidth={TONGUE_STROKE}
+          strokeLinecap="round"
+        />
+        <g ref={fxGroupEl} />
       </g>
     </svg>
   );

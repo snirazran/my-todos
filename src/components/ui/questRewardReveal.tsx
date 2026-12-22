@@ -43,6 +43,7 @@ import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
 import { PlusUpgradeModal } from './PlusUpgradeModal';
 import { cn } from '@/lib/utils';
+import { RewardHaul, type Haul, type HaulPrize } from './RewardHaul';
 
 export type QuestRewardSummary = {
   fliesGranted?: number;
@@ -99,7 +100,10 @@ type RevealHostState = {
   flyOffer: FlyDoubleOffer | null;
   flyOfferHeight: number;
   flying: number;
+  haul: HaulState | null;
 };
+
+type HaulState = Haul & { onClosed: (openGifts: boolean, flySource: DOMRect | null) => void };
 
 type FlyDoubleOffer = {
   id: number;
@@ -122,6 +126,7 @@ const revealStore = createStore<RevealHostState>(() => ({
   flyOffer: null,
   flyOfferHeight: 0,
   flying: 0,
+  haul: null,
 }));
 
 type PressedSource = {
@@ -339,7 +344,7 @@ function createFlyRewardItem(amount: number): ItemDef {
 }
 
 export function useQuestRevealQueueLength() {
-  return useStore(revealStore, (state) => state.queue.length + state.flying);
+  return useStore(revealStore, (state) => state.queue.length + state.flying + (state.haul ? 1 : 0));
 }
 
 export function useFlyOfferHeight() {
@@ -347,7 +352,7 @@ export function useFlyOfferHeight() {
 }
 
 export function useQuestRevealActive() {
-  return useStore(revealStore, (state) => state.queue.length > 0 || !!state.giftOpening);
+  return useStore(revealStore, (state) => state.queue.length > 0 || !!state.giftOpening || !!state.haul);
 }
 
 export function enqueueQuestRewardReveal(
@@ -515,6 +520,96 @@ export function enqueueQuestRewardReveal(
   return nextEntries.length;
 }
 
+export type SeasonClaimPayload = {
+  rewardSummary?: QuestRewardSummary & { shieldsGranted?: number };
+  plusSummary?: { fliesGranted?: number; grantedItemIds?: string[]; rewardCount?: number };
+  rewardCount?: number;
+  rewardCatalog?: RevealCatalog;
+};
+
+const countIds = (ids: string[] = []) =>
+  ids.reduce<Record<string, number>>((counts, id) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }), {});
+
+export function presentRewardHaul(
+  { rewardSummary, plusSummary, rewardCount = 0, rewardCatalog }: SeasonClaimPayload,
+  options: { title: string; catalog?: RevealCatalog; isPremium: boolean },
+): boolean {
+  const catalog = { ...options.catalog, ...rewardCatalog };
+  const flies = Math.max(0, Math.floor(rewardSummary?.fliesGranted ?? 0));
+  const shields = Math.max(0, rewardSummary?.shieldsGranted ?? 0);
+  const granted = countIds(rewardSummary?.grantedItemIds);
+  const fromPlus = countIds(plusSummary?.grantedItemIds);
+  const items = Object.keys(granted).flatMap((id): HaulPrize[] => {
+    const item = catalog[id];
+    if (!item) return [];
+    const plusCount = Math.min(granted[id], fromPlus[id] ?? 0);
+    return [
+      { count: plusCount, plus: true },
+      { count: granted[id] - plusCount, plus: false },
+    ].filter(({ count }) => count > 0).map(({ count, plus }) => ({
+      key: `${id}-${plus}`,
+      prize: { reward: { type: item.slot === 'container' ? 'BOX' : 'ITEM', itemId: id, amount: 1 }, item },
+      name: item.name,
+      count,
+      rarity: item.rarity,
+      plus,
+    }));
+  });
+  const weight = ({ prize, rarity, plus }: HaulPrize) =>
+    (prize.reward.type === 'ITEM' ? 100 : 0) + (rarity ? rarityRank[rarity] * 2 : 0) + Number(plus);
+  const prizes = items.sort((a, b) => weight(b) - weight(a));
+  if (shields > 0) {
+    prizes.push({ key: 'shields', prize: { reward: { type: 'SHIELD', amount: shields } }, name: shields === 1 ? 'Lily Pad' : 'Lily Pads', count: shields, rarity: null, plus: false });
+  }
+  if (flies > 0) {
+    prizes.push({
+      key: 'flies', prize: { reward: { type: 'FLIES', amount: flies } }, name: flies === 1 ? 'Fly' : 'Flies',
+      count: flies, rarity: null, plus: plusSummary?.fliesGranted === flies,
+    });
+  }
+  if (prizes.length < 2) return false;
+
+  const giftIds = (rewardSummary?.grantedItemIds ?? []).filter((id) => catalog[id]?.slot === 'container');
+  const sum = (list: HaulPrize[]) =>
+    list.reduce((total, { prize, count }) => total + (prize.reward.type === 'FLIES' ? 1 : count), 0);
+  const releaseCounter = flies > 0 ? holdFlyCounter() : undefined;
+  revealWasDelightful = true;
+  revealStore.setState({
+    haul: {
+      id: ++revealIdCounter,
+      title: options.title,
+      prizes,
+      total: Math.max(rewardCount, sum(prizes)),
+      plusTotal: Math.max(plusSummary?.rewardCount ?? 0, sum(prizes.filter(({ plus }) => plus))),
+      gifts: giftIds.length,
+      onClosed: (openGifts, flySource) => {
+        if (!revealStore.getState().haul) return;
+        const settle = (source: DOMRect | null) => {
+          if (flies > 0) landFlies(flies, rewardSummary?.flyBalanceAfter, source);
+          else mutateInventoryCaches();
+          releaseCounter?.();
+        };
+        if (openGifts) {
+          enqueueQuestRewardReveal({ grantedItemIds: giftIds }, { catalog, isPremium: options.isPremium });
+          const first = revealStore.getState().queue[0];
+          if (first) handleOpenGift(first);
+        }
+        revealStore.setState({ haul: null });
+        if (!openGifts) {
+          settle(flySource);
+          return;
+        }
+        const unsubscribe = revealStore.subscribe(({ queue, giftOpening }) => {
+          if (queue.length > 0 || giftOpening) return;
+          unsubscribe();
+          settle(null);
+        });
+      },
+    },
+  });
+  return true;
+}
+
 function showFlyGainToast(entry: QuestRewardRevealEntry) {
   if (!entry.fliesGranted) return;
   const amount = Math.max(0, Math.floor(entry.fliesGranted));
@@ -676,7 +771,7 @@ function FlyDoubleOffer() {
 
   const revealBusy = useStore(
     revealStore,
-    (state) => state.queue.length > 0 || !!state.giftOpening,
+    (state) => state.queue.length > 0 || !!state.giftOpening || !!state.haul,
   );
 
   useEffect(() => {
@@ -692,7 +787,7 @@ function FlyDoubleOffer() {
     const wait = Math.max(OFFER_ENTER_DELAY_MS, offer.notBefore - Date.now());
     const enter = window.setTimeout(() => {
       const state = revealStore.getState();
-      if (state.queue.length > 0 || state.giftOpening) return;
+      if (state.queue.length > 0 || state.giftOpening || state.haul) return;
       shownOfferRef.current = offer.id;
       setVisible(true);
     }, wait);
@@ -853,14 +948,14 @@ function FlyDoubleOffer() {
 }
 
 export function QuestRewardRevealHost() {
-  const { queue, giftOpening, flyGainToast, interlude } = useStore(revealStore);
+  const { queue, giftOpening, flyGainToast, interlude, haul } = useStore(revealStore);
 
   // The reveal covers the page with a near-opaque backdrop, but it isn't a
   // sheet, so nothing paused the ambient Rives (home frog flies, card flies)
   // burning frames underneath it. Hold the global interaction pause while a
   // reveal or gift-opening is on screen; the overlay's own Rives opt out via
   // alwaysPlay.
-  const revealActive = queue.length > 0 || !!giftOpening;
+  const revealActive = queue.length > 0 || !!giftOpening || !!haul;
   useAutoPopupHold('quest-reveal', revealActive);
   useEffect(() => {
     if (!revealActive) return;
@@ -875,14 +970,15 @@ export function QuestRewardRevealHost() {
 
   const prevRevealCountRef = useRef(0);
   useEffect(() => {
-    if (prevRevealCountRef.current > 0 && queue.length === 0) {
+    const pending = queue.length + (haul ? 1 : 0);
+    if (prevRevealCountRef.current > 0 && pending === 0) {
       emitCampaignTrigger('quest_claimed');
       if (revealWasDelightful) maybeRequestAppRating(revealMoment);
       revealWasDelightful = false;
       revealMoment = 'quest_reward';
     }
-    prevRevealCountRef.current = queue.length;
-  }, [queue.length]);
+    prevRevealCountRef.current = pending;
+  }, [queue.length, haul]);
 
   useEffect(() => {
     if (!flyGainToast) return;
@@ -895,6 +991,9 @@ export function QuestRewardRevealHost() {
 
   return (
     <>
+      <AnimatePresence>
+        {haul && <RewardHaul key={haul.id} haul={haul} onClose={haul.onClosed} />}
+      </AnimatePresence>
       <QuestRewardRevealOverlay
         queue={queue}
         onClaim={handleClaim}

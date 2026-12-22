@@ -11,6 +11,7 @@ import { daysBetweenYMD, shiftYMD } from '@/lib/weekStart';
 import type { QuestReward } from '@/lib/quests/types';
 import { chestView, claimLeapChest } from './chest';
 import { creditHops, weekTargets } from './hop';
+import { openableJoin } from './join';
 import { clampLeague } from './state';
 import { loadLeapContext, type LeapContext } from './sync';
 import type {
@@ -221,7 +222,7 @@ export async function buildLeapView(ctx: LeapContext): Promise<LeapView> {
       leap: markView('leap'),
       chest: chestView({ config, weekDoc, fallbackLeague: state.league }),
     },
-    join: state.pendingJoin,
+    join: openableJoin(state.pendingJoin, wardrobe?.inventory),
     shields: {
       count: shieldState.count,
       cap: shieldCapFor(shieldConfig, isPremium),

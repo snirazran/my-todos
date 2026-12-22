@@ -26,6 +26,7 @@ import {
 } from '@/lib/shields/engine';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { rareOutfitIds, recordPlusEarned } from '@/lib/plus/earned';
+import { getCachedCatalog } from '@/lib/skins/getCatalog';
 import type { QuestRewards, SeasonLane } from '@/lib/quests/types';
 
 export async function POST(req: NextRequest) {
@@ -186,8 +187,8 @@ export async function POST(req: NextRequest) {
     user.markModified('quests');
     user.markModified('wardrobe');
     await user.save();
+    const plusShare = grantRewardsToUser({}, resolvedRewards.slice(freeRewards.length));
     if (plusRewards.length) {
-      const plusShare = grantRewardsToUser({}, resolvedRewards.slice(freeRewards.length));
       await recordPlusEarned(userId, {
         flies: plusShare.fliesGranted,
         rareItemIds: await rareOutfitIds(plusShare.grantedItemIds),
@@ -231,9 +232,23 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const granted = new Set(rewardSummary.grantedItemIds);
+    const catalog = granted.size ? await getCachedCatalog().catch(() => []) : [];
+
     return NextResponse.json({
       ok: true,
       rewardSummary: summary,
+      plusSummary: {
+        fliesGranted: plusShare.fliesGranted,
+        grantedItemIds: plusShare.grantedItemIds,
+        rewardCount: plusRewards.length,
+      },
+      rewardCount: resolvedRewards.length,
+      rewardCatalog: Object.fromEntries(
+        catalog
+          .filter((item) => granted.has(item.id))
+          .map(({ id, name, slot, rarity, riveIndex }) => [id, { id, name, slot, rarity, riveIndex }]),
+      ),
       claimedTiers,
       claimedFreeTiers: takeFree,
       claimedPlusTiers: takePlus,

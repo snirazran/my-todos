@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import {
+  addTicketToCard,
   phaseAt,
   reconcileTaskAdventure,
   withPendingEnergy,
+  type AdventurePayout,
   type AdventurePhase,
   type AdventureResponse,
   type AdventureStatus,
@@ -150,16 +152,20 @@ export function useAdventure(enabled: boolean): {
   };
 }
 
-export function answerAdventureTalk(choice: StoryChoiceId, startedAt: number | null) {
+export async function answerAdventureTalk(
+  choice: StoryChoiceId,
+  startedAt: number | null,
+): Promise<AdventurePayout | null> {
   void mutate(
     adventureKey(),
     (curr: AdventureResponse | undefined) =>
       curr?.enabled && curr.talk && curr.startedAt === startedAt
-        ? { ...curr, talk: null, tickets: curr.tickets + 1, returnSeen: true, startSeen: true }
+        ? { ...curr, talk: null, card: addTicketToCard(curr.card, true).card, returnSeen: true, startSeen: true }
         : curr,
     { revalidate: false },
   );
-  return postAction('talk-answer', { choice, startedAt });
+  const next = await postAction('talk-answer', { choice, startedAt });
+  return next.enabled ? next.payout ?? null : null;
 }
 
 export function runAdventureDebug(action: 'debug-start' | 'debug-end' | 'debug-reset') {

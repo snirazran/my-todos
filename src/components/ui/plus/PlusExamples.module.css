@@ -47,47 +47,6 @@
   z-index: 2;
   overflow: visible;
 }
-.loot {
-  position: absolute;
-  display: grid;
-  grid-template-columns: minmax(0,1fr) 17px minmax(0,1fr);
-  justify-content: center;
-  align-items: stretch;
-  gap: 2cqw;
-  inset: 79% 5% auto;
-  color: #174539;
-  font-size: clamp(13px, 3.22cqw, 16px);
-  font-weight: 750;
-  z-index: 2;
-}
-.loot > svg { place-self: center; }
-.prizeLabel { display: grid; gap: 2px; justify-items: start; }
-.prizeKind {
-  display: flex;
-  align-items: center;
-  gap: .2em;
-  color: #48705d;
-  line-height: 1.15;
-  font-size: clamp(11px, 2.7cqw, 13px);
-  font-weight: 650;
-  white-space: nowrap;
-}
-.extra .prizeKind { color: #78500c; }
-.prizeKind svg { width: 1.55em; height: 1.55em; margin-block: -.2em; }
-.prizeName { white-space: nowrap; letter-spacing: -.015em; }
-.loot > span, .mystery {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.1cqw 1.5cqw;
-  min-height: 42px;
-  line-height: 1.1;
-  gap: 1.55cqw;
-  background: #fffef4;
-  border-radius: 14px;
-  box-shadow: 0 3px #4c9e91;
-}
 .flyingPrize {
   position: absolute;
   z-index: 4;
@@ -108,13 +67,6 @@
 .flyingPrize[data-prize="bonus"][data-art="44"] { --land-y: 30cqw; --art-size: 19cqw; }
 .flyingPrize[data-prize="bonus"][data-art="3"] { --land-x: 32cqw; --land-y: 27cqw; --art-size: 27cqw; }
 .flyingPrize[data-prize="bonus"][data-art="27"] { --land-x: 40cqw; --art-size: 17cqw; }
-.loot .mystery { background: #ffefb0; color: #593a06; box-shadow: 0 3px #c08d27; }
-.loot .extra { background: #ffe180; color: #513604; box-shadow: 0 3px #b87b17; }
-.mini { position: relative; width: 9cqw; aspect-ratio: 1; flex: none; }
-.mini img { scale: 1.11; }
-.extra .mini[data-art="44"] img { scale: 1; }
-.extra .mini[data-art="3"] img { scale: 1.28; }
-.extra .mini[data-art="27"] img { scale: 1.25; }
 .point {
   position: absolute;
   width: 32px;
@@ -200,29 +152,9 @@
 }
 .petals { transform-origin: 64px 70px; }
 .fountain[data-bloom="true"] .bud { opacity: 0; }
-.payout {
-  position: absolute;
-  bottom: 103%;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.payout > div[role="img"] { background: #fffef3; color: #183d2c; box-shadow: 0 3px #a98341; border-radius: 24px; }
-.source {
-  display: flex;
-  align-items: center;
-  background: #ffdf76;
-  color: #51360a;
-  padding: 2px 12px 2px 8px;
-  border-radius: 18px;
-  box-shadow: 0 3px #ab6c20;
-  min-height: 34px;
-  margin-left: 7px;
-  font-weight: 800;
-  font-size: clamp(13px, 3.6cqw, 16px);
-}
+.payout { position: absolute; inset: 0; pointer-events: none; }
+.payout > div { inset: auto 3% 101%; }
+.pairFly { display: grid; place-items: center; width: 100%; height: 100%; }
 .flyPath {
   position: absolute;
   inset: 0;
@@ -237,7 +169,6 @@
   --side: -1;
 }
 .flyPath > span + span { --side: 1; }
-.flyPath svg { position: absolute; top: 50%; right: -32%; }
 .week {
   position: absolute;
   z-index: 3;
@@ -261,6 +192,20 @@
   text-shadow: 0 1px 1px #1d3147;
 }
 .week li:nth-child(5) { color: #ffdf73; }
+.week li[data-broken="true"] .step { background: #5b6f87; color: #c2cfdd; box-shadow: 0 4px 0 #3b4b62, 0 7px 0 #14384a; }
+.step { transition: background-color .2s, box-shadow .2s; }
+.spark {
+  position: absolute;
+  z-index: 3;
+  margin: -3cqw;
+  width: 6cqw;
+  font-style: normal;
+  font-size: 5.4cqw;
+  line-height: 6cqw;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
 .step, .missing {
   display: grid;
   place-items: center;
@@ -281,7 +226,8 @@
   box-shadow: 0 0 15px #ffdb5870;
 }
 .missing::after { position: absolute; content: ""; inset: -10px; }
-.saved { width: 100%; height: 100%; }
+.gap { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
+.saved { position: absolute; inset: 0; }
 .saved svg { display: block; height: 100%; width: 100%; overflow: visible; scale: 1.1; }
 .splash {
   position: absolute;
@@ -307,28 +253,13 @@
 .splash i:nth-child(3n+2) { background: #52bbcf; }
 .splash i:empty:nth-child(4n) { color: #fff3a7; background-color: #ffe258; }
 .splash i[data-hearts="true"] { color: #ff6d84; background: transparent; }
-@container (max-width: 444px) {
-  .collection { display: none; }
-  .loot { font-size: 14px; }
-  .loot > span, .mystery { min-height: 40px; }
-}
 @container (max-width: 345px) {
-  .loot { inset: 76% 2% auto; font-size: 13px; }
-  .loot > span, .mystery { min-height: 35px; padding-block: 2px; }
-  .prizeLabel { gap: 1px; }
-  .mystery svg { width: 22px; height: 22px; }
   .week { top: min(76%, 100% - 43px); }
   .flowerTarget { bottom: -3%; width: 32%; left: 34%; }
   .week li { font-size: 11px; gap: 1px; text-shadow: 0 1px 2px #102538, 0 0 3px #102538; }
-  .payout { bottom: 97%; }
   .point { width: 25px; height: 25px; }
 }
 
-@container (max-width: 310px) {
-  .loot { gap: 4px; }
-  .loot > span { gap: 3px; padding-inline: 3px; }
-  .prizeKind svg { width: 1.35em; }
-}
 
 @keyframes skyJump {
   0% { opacity: 0; transform: translate(0,0) scale(.65); }
@@ -362,10 +293,6 @@
 @keyframes hoverFly {
   from { translate: -1cqw 1.5cqw; }
   to { translate: 1cqw -1.5cqw; }
-}
-@keyframes arrive {
-  from { transform: translateY(16px) rotate(-2deg); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
 }
 @keyframes settle {
   0%, 60% { opacity: 1; }
@@ -404,17 +331,29 @@
   from { opacity: 1; transform: translate(36cqw, 4cqw) scale(.5); }
   to { opacity: 0; transform: translate(42cqw, 6cqw) scale(.25); }
 }
+@keyframes padFall {
+  0% { transform: translateY(-62cqw) rotate(-34deg) scale(1.5); opacity: 0; animation-timing-function: ease-in; }
+  14% { opacity: 1; }
+  78% { transform: translateY(0) rotate(3deg); animation-timing-function: ease-out; }
+  88% { transform: translateY(1.2cqw) scale(1.2, .74); }
+  100% { transform: none; }
+}
+@keyframes cheer { 45% { transform: translateY(-2.4cqw) scale(1.14); } }
+@keyframes spark {
+  0% { opacity: 0; transform: scale(.2); }
+  25% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0; transform: translate(var(--away-x), var(--away-y)) scale(.8) rotate(25deg); }
+}
 @keyframes unfurl {
   from { transform: scaleX(.35); }
   70% { transform: scaleX(1.08); }
   to { transform: scaleX(1); }
 }
 @keyframes collectFly {
-  0% { opacity: 0; transform: scale(.3); }
-  22% { opacity: 1; transform: translate(calc(var(--side) * 19cqw), -6cqw) scale(1.1); }
-  55% { transform: translate(calc(var(--side) * 31cqw), -31cqw) rotate(calc(var(--side) * 12deg)); }
-  83% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-14cqw, -52cqw) scale(.5); }
+  0% { opacity: 0; transform: scale(.25); }
+  18% { opacity: 1; transform: translate(calc(var(--side) * 21cqw), -5cqw) scale(1.12); animation-timing-function: ease-in-out; }
+  58% { transform: translate(calc(var(--side) * 37cqw), -31cqw) rotate(calc(var(--side) * 14deg)) scale(1.05); animation-timing-function: ease-in; }
+  100% { opacity: 1; transform: translate(calc(var(--side) * 31cqw), -53cqw) scale(.8); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .splash i { animation: skyJump 850ms ease-out both; }
@@ -426,13 +365,14 @@
     animation: glide cubic-bezier(.24,.3,.44,1) both, tossHat linear both;
   }
   .flyingPrize[data-prize="bonus"] { animation-name: glide, tossBonus; }
-  .loot { animation: arrive .32s ease-out both; }
-  .loot .extra { animation: sprout .35s ease-out both; }
   .point { animation: point 1.8s ease-in-out infinite; }
   .glints { animation: shine 1.35s ease-in-out infinite alternate; }
   .present { transition: transform .2s ease-out, opacity .2s ease-out; }
   .present:active { transform: scale(.91); }
-  .saved, .petals { animation: sprout 500ms ease-out both; }
+  .petals { animation: sprout 500ms ease-out both; }
+  .saved[data-fall="true"] { animation: padFall .78s both; }
+  .week li[data-lit="true"] > :last-child { animation: cheer .34s ease-out; }
+  .spark { animation: spark .95s ease-out both; }
   .fountain .petals { animation-delay: .4s; }
   /* Keep the bud on the pad until the opening petals cover it. */
   .fountain[data-bloom="true"] .bud { transition: opacity .12s .54s ease-out; }
@@ -444,10 +384,8 @@
   .rain i:nth-child(3) { animation-delay: .24s; left: -9px; }
   .rain i:nth-child(4) { animation-delay: .29s; left: 12px; }
   .rain i:nth-child(5) { animation-delay: .33s; left: -3px; }
-  .payout { animation: arrive .35s .38s ease-out both; }
-  .source { animation: sprout .3s ease-out both; }
-  .flyPath > span { animation: collectFly .87s .6s cubic-bezier(.3,.1,.5,1) both; }
-  .flyPath > span + span { animation-delay: 1.2s; }
+  .flyPath > span { animation: collectFly .88s .62s both; }
+  .flyPath > span + span { animation-delay: 1.28s; }
   .missing { animation: prompt 1.6s ease-in-out infinite alternate; }
 }
 @media (hover:hover) and (pointer:fine) {

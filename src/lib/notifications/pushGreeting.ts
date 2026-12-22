@@ -14,6 +14,7 @@ export type Arrival = {
   nextCount?: number;
   episode?: string;
   trip?: number;
+  mail?: string;
   at: number;
 };
 type State = { greeting: Greeting | null; arrival: Arrival | null; detail: string | null };
@@ -27,7 +28,7 @@ export function greet(text: string, emote: FrogEmote = 'hop') {
 export function onArrival(arrival: Arrival) {
   const { type, items, day, nextCount, at } = arrival;
   usePushGreeting.setState({ arrival, greeting: null, detail: null });
-  if (type === 'adventure_back') return;
+  if (type === 'adventure_back' || arrival.mail || type === 'pond_mail') return;
   if (items?.length && items.every(t => t.done)) return greet(type === 'buddy_completed' ?
     'You both did it. That calls for a very small parade.' : 'Already done. You beat my reminder here.', 'celebrate');
   if (type === 'streak_saver') {

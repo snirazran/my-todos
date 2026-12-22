@@ -26,6 +26,7 @@ import {
   MAX_HUNGER_MS,
   TASK_HUNGER_REWARD_MS,
 } from '@/lib/hungerLogic';
+import { dropEmptyAutoTags } from '@/lib/tags/autoTag';
 import { syncQuestState, isPremiumUser } from '@/lib/quests/engine';
 import { getZonedToday, getZonedYMD } from '@/lib/utils';
 import { recordNotificationAction, recordTaskTime } from '@/lib/notifications/actions';
@@ -2921,6 +2922,10 @@ export async function DELETE(req: NextRequest) {
       .lean<TaskDoc[]>();
     const deleted = await TaskModel.deleteMany({ userId: uid, creationBatchId });
     await recordTaskDeleted(uid, batchDocs, 'batch_undo');
+    await dropEmptyAutoTags(
+      uid,
+      Array.from(new Set(batchDocs.flatMap((doc) => doc.tags ?? []))),
+    );
     await syncGamification(uid, tz);
     await notifyTaskChanged(uid);
     return NextResponse.json({ ok: true, deletedCount: deleted.deletedCount });

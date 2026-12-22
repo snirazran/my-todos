@@ -11,7 +11,7 @@ import {
   CalendarClock,
   EllipsisVertical,
   Layers,
-  Plus,
+  MessageCirclePlus,
   Sparkles,
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
@@ -60,7 +60,7 @@ import { useTaskFilters } from '@/hooks/useTaskFilters';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
-import { OPEN_GOAL_FLY } from '@/components/ui/taskSurfaces';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { StatusDock } from '@/components/home/StatusDock';
 import { getQuestsUrl } from '@/components/ui/QuestsPanel';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
@@ -92,6 +92,7 @@ import {
   useRoomNight,
 } from '@/hooks/useRoom';
 import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
+import { useStyleMoment } from '@/components/home/useStyleMoment';
 import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
 import { TRAIN_FROG_ART_BOTTOM, withFrogArtBottom } from '@/lib/room/geometry';
@@ -457,6 +458,8 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   // Data Switching
   const rawData = user ? tasks : guestTasks;
+  const tasksRef = useRef(rawData);
+  tasksRef.current = rawData;
   const data =
     frogTaskId && frogHasActivity
       ? rawData.map((t) => {
@@ -739,6 +742,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       completed,
       allowGolden: true,
       queueIfBusy: true,
+      progress: () => ({
+        done: tasksRef.current.filter((item) => item.completed && item.id !== taskId).length + 1,
+        total: tasksRef.current.length,
+      }),
       onPersist: async () => {
         onComplete?.();
         if (user) {
@@ -796,6 +803,21 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const [frogDressed, setFrogDressed] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
   const markFrogDressed = useCallback(() => setFrogDressed(true), []);
+  const styleMoment = useStyleMoment({
+    enabled:
+      roomDocked &&
+      frogDressed &&
+      !adventure.carriageVisible &&
+      !adventure.talkBubble &&
+      chatSpeech === null &&
+      !grab &&
+      !cinematic,
+    frogRef,
+  });
+  const speechCue =
+    (styleMoment.speechCue?.at ?? 0) > (adventure.speechCue?.at ?? 0)
+      ? styleMoment.speechCue
+      : adventure.speechCue;
   const markRoomReady = useCallback(() => setRoomReady(true), []);
   const showingSkeleton = sessionLoading || (!!user && isLoading && tasks.length === 0);
   const launchReady =
@@ -997,6 +1019,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               mouthOpen={!!grab}
               mouthOffset={roomConcept ? roomMouthOffset : FROG_TONGUE_MOUTH_OFFSET}
               room={roomConcept ? frogRoom : null}
+              roomLit={adventure.carriageVisible}
               isCatching={
                 !!grab && !grab.silent && !grab.key.startsWith('home-focus')
               }
@@ -1010,10 +1033,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               hunger={roomConcept ? undefined : user ? hungerStatus.hunger : 1000}
               maxHunger={roomConcept ? undefined : user ? hungerStatus.maxHunger : 10000}
               animateHunger={!!user}
-              speechCue={adventure.speechCue}
+              speechCue={speechCue}
               fixedSpeech={chatSpeech}
               showSpeechBubble={chatSpeech !== ''}
-              speechOverride={chatSpeech !== null ? null : adventure.talkBubble}
+              speechOverride={chatSpeech !== null ? null : (adventure.talkBubble ?? styleMoment.bubble)}
+              onFrogTap={chatSpeech !== null ? undefined : adventure.onFrogTap}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}
               isGuest={!user}
@@ -1041,7 +1065,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 className="rounded-[19px] md:h-auto md:w-full md:shrink-0 md:self-stretch group-has-[[data-dock-row]]/dock:rounded-b-none"
               />
             )}
-            {user && !cinematic && !taskCinematic && <TryOnPill />}
+            {user && !cinematic && !taskCinematic && <TryOnPill card={roomDocked} />}
           </StatusDock>
 
           <div
@@ -1142,36 +1166,26 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   showConfetti={rate === 100}
                   visuallyCompleted={visuallyDone}
                   renderBullet={(task, isVisuallyDone, isPaused) => {
-                    if (task.completed || isVisuallyDone) return null;
+                    const done = !!task.completed || isVisuallyDone;
                     return (
-                      <div
-                        ref={(el) => {
+                      <FlyPad
+                        done={done}
+                        paused={isPaused}
+                        flyRef={(el) => {
                           flyRefs.current[task.id] = el;
                         }}
-                        className={`relative flex h-11 w-11 shrink-0 items-center justify-center md:h-12 md:w-12 ${OPEN_GOAL_FLY}`}
-                        data-fly-slot
-                        data-hint="task-fly"
+                        value={
+                          task.flyWorth ??
+                          taskFlyWorthNow({
+                            checklist: task.checklist,
+                            streak:
+                              (task.streak ?? 0) + (task.completed ? 0 : 1),
+                          })
+                        }
+                        data-hint={done ? undefined : 'task-fly'}
                         data-tag-ids={task.tags?.join(',') || undefined}
                         data-habit={task.type === 'weekly' ? 'true' : undefined}
-                      >
-                        <Fly
-                          onClick={() => null}
-                          size={40}
-                          y={-3}
-                          x={0}
-                          paused={isPaused}
-                        />
-                        <FlyValueBadge
-                          value={
-                            task.flyWorth ??
-                            taskFlyWorthNow({
-                              checklist: task.checklist,
-                              streak:
-                                (task.streak ?? 0) + (task.completed ? 0 : 1),
-                            })
-                          }
-                        />
-                      </div>
+                      />
                     );
                   }}
                   onAddRequested={(prefill, _index, opts) => {
@@ -1341,17 +1355,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               moves only its translate per frame, so the path geometry is
               parsed once instead of every frame. */}
           <g ref={worldGroupEl}>
-            <path
-              ref={tonguePathEl}
-              d="M0 0 L0 0"
-              fill="none"
-              stroke="url(#tongue-grad)"
-              strokeWidth={TONGUE_STROKE}
-              strokeLinecap="round"
-            />
-
-            <g ref={fxGroupEl} />
-
             {/* Tip group is always in the DOM; the RAF loop toggles its
                 visibility and transform directly — no React re-renders. */}
             <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
@@ -1376,6 +1379,17 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 />
               )}
             </g>
+
+            <path
+              ref={tonguePathEl}
+              d="M0 0 L0 0"
+              fill="none"
+              stroke="url(#tongue-grad)"
+              strokeWidth={TONGUE_STROKE}
+              strokeLinecap="round"
+            />
+
+            <g ref={fxGroupEl} />
           </g>
         </svg>
       )}
@@ -1609,7 +1623,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       <div
         data-home-add
         aria-hidden={fabHidden || undefined}
-        className={`fixed right-4 z-[40] rounded-full bg-card/95 p-1 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.3),0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-border/60 backdrop-blur-xl motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
+        className={`fixed right-4 z-[40] motion-reduce:!transition-none bottom-[var(--fab-bottom)] md:bottom-[var(--fab-bottom-md)] md:right-[max(1.5rem,50vw_-_400px)] ${
           fabHidden ? 'pointer-events-none translate-y-3 scale-90 opacity-0' : 'translate-y-0 opacity-100'
         }`}
         style={
@@ -1624,11 +1638,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       >
         <button
           type="button"
-          aria-label="Add goal"
+          aria-label="Add or change a goal"
           data-board-fab
           aria-expanded={showQuickAdd}
           tabIndex={fabHidden ? -1 : undefined}
-          title="Add goal"
+          title="Add or change a goal"
           data-hint={webLayout || inlineAdd ? undefined : 'add-task'}
           onClick={() => {
             if (!user) {
@@ -1639,9 +1653,13 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
-          className="relative grid size-12 touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground dark:bg-[#4a8a44] dark:text-white shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="relative grid h-[52px] w-14 touch-manipulation place-items-center rounded-[20px] bg-[#82c953] text-[#143913] shadow-[inset_0_-3px_#509636,0_2px_#336627] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          <Plus aria-hidden className="size-6" strokeWidth={3} />
+          {['left-[3px]', 'right-[3px]'].map((side) => (
+            <span key={side} aria-hidden
+              className={`absolute -top-[5px] size-[19px] rounded-full bg-[radial-gradient(circle_at_45%_43%,white_1.2px,transparent_1.7px),radial-gradient(circle,#192d17_3.6px,#82c953_4.1px)] ${side}`} />
+          ))}
+          <MessageCirclePlus aria-hidden className="mt-1 size-[26px]" strokeWidth={2.6} />
         </button>
       </div>
 

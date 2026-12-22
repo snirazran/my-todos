@@ -242,7 +242,7 @@ export function SwarmArena({ run, storageKey, frog, sound, target, onFinish }: P
       if (sound) {
         playFlyLand(multiple ? game.power.sweep : stats.combo % COMBO_STEP, charged);
         if (charged) playComboChime(COMBO_STEP);
-        else if (fly.kind === 'gold') playGulp(stats.combo, true);
+        else if (fly.kind === 'gold') playGulp(true);
       }
       if (charged || fly.kind === 'gold' || multiple) hapticImpact();
       else hapticTick();
