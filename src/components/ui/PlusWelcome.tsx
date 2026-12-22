@@ -250,12 +250,11 @@ function ThanksDialog({ status, season, onDone }: {
             transition={fade}
             onAnimationComplete={() => { if (open) setEntered(true); }}
             onClick={() => { if (entered && !settled) setAct('settled'); }}
-            data-dawn={dawn || undefined}
             data-settled={settled || undefined}
             className={cn(offer.dialog, styles.screen, !open && 'pointer-events-none')}
             style={{ '--panel-height': `${panelHeight}px` } as React.CSSProperties}
           >
-            <div className={offer.sky} aria-hidden><span /><span /><span /><span /></div>
+            <div className={offer.sky} aria-hidden />
             <div className={styles.hero}>
               <PondWordmark plus className={styles.brand} />
               <div className={styles.message}>
@@ -269,7 +268,7 @@ function ThanksDialog({ status, season, onDone }: {
                 </Dialog.Description>
               </div>
               <div className={styles.pond}>
-                <ThanksPond look={indices} frog={frog} dawn={dawn} trick={shownTrick} playId={playId} onPlay={playTrick} />
+                <ThanksPond look={indices} frog={frog} trick={shownTrick} playId={playId} onPlay={playTrick} />
               </div>
             </div>
             <ThanksPanel

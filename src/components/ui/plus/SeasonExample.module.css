@@ -8,14 +8,14 @@
   color: #193d30;
 }
 .ticket {
-  --paper: #fffef7;
+  --paper: #fff;
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   background: var(--paper);
   border-radius: clamp(20px, 7cqw, 30px);
-  box-shadow: 0 5px 0 #526987, 0 12px 24px #23385638;
+  box-shadow: 0 5px 0 rgb(4 34 40 / 34%);
   border: clamp(3px, 1.2cqw, 5px) solid var(--paper);
   overflow: hidden;
   user-select: none;
@@ -136,9 +136,9 @@
 }
 .stops [aria-pressed="true"] span {
   color: #52360c;
-  border-color: #ffdd65;
-  background: #ffdd65;
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #dc9324;
+  border-color: #f5c84c;
+  background: #f5c84c;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #a87a0e;
 }
 .rail .stops button:focus-visible { outline-offset: -3px; border-radius: 12px; }
 .details {
@@ -183,14 +183,10 @@
   align-items: center;
   padding: 1.3cqh 2cqw 2cqh;
   border-radius: clamp(13px, 4.8cqw, 22px);
-  border: 2px solid #bcd9a9;
-  box-shadow: 0 3px #a9cb93;
-  background: linear-gradient(#f6fcef, #e0f0d4);
+  background: #eef2ee;
 }
 .lane[data-lane="plus"] {
-  border-color: #f2c75c;
-  box-shadow: 0 3px #dfa637;
-  background: linear-gradient(#fff6d5, #ffe292);
+  background: #ffeab0;
   color: #51320d;
 }
 .lane > span:first-child {
@@ -200,12 +196,12 @@
   height: clamp(21px, 6.4cqh, 32px);
   line-height: 1;
   font-size: clamp(13px, 4cqw, 17px);
-  color: #37652e;
-  background: #ddeed0;
+  color: #1b4a3d;
+  background: #fff;
 }
 .lane[data-lane="plus"] > span:first-child {
   color: #664104;
-  background: #ffda63;
+  background: #f5c84c;
   padding-inline: .42em .82em;
   gap: .22em;
 }
@@ -221,8 +217,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--paper);
-  box-shadow: 0 2px 0 #c8aa71, 0 0 0 2px #e2c47e;
-  color: #815814;
+  color: #1b4a3d;
   z-index: 1;
   pointer-events: none;
 }
