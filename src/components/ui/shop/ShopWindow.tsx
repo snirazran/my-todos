@@ -2,7 +2,7 @@
 import { GiftModeBanner, useGiftMode } from '@/components/ui/friends/GiftMode';
 
 import { ShopTryOn, type ShopLook } from './ShopTryOn';
-import { EverydayShelf, PICK_GRID, PlusShelf, ShopCard } from './ShopShelves';
+import { EverydayShelf, PICK_GRID, PlusHero, PlusShelf, ShopCard, topPlusPick } from './ShopShelves';
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpToLine, Check, ChevronRight, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
@@ -18,6 +18,7 @@ import MerchantFrog, {
 } from '@/components/ui/shop/MerchantFrog';
 import { PURCHASE_CELEBRATION_EVENT } from '@/lib/purchaseCelebration';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
+import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { ShopGiftTile } from '@/components/ui/shop/ShopGiftPopup';
 import { LilyPadCard } from '@/components/ui/streak/LilyPadCard';
@@ -302,7 +303,7 @@ export function RefreshButton({
       />
       {spent ? 'Refreshed' : 'Refresh'}
       {state === 'free' && (
-        <span className="text-[10px] uppercase tracking-[0.06em] opacity-70">Free</span>
+        <span className="narrow:hidden text-[10px] uppercase tracking-[0.06em] opacity-70">Free</span>
       )}
       {state === 'ad' && <AdPlayIcon className="h-3.5 w-3.5" strokeWidth={2.75} />}
       {state === 'plus' && <Icon name="frogPlus" className="-my-1 -mr-1 h-5 w-5" />}
@@ -654,6 +655,22 @@ export function ShopWindow({
     );
   };
 
+  const plusHero = topPlusPick(plusPicks, ([row]) => row.item.rarity, (group) => group.every((row) => owns(row.item)));
+  const plusHeroTile = () => {
+    if (!plusHero) return;
+    const row = plusHero.find(({ item }) => !owns(item)) ?? plusHero[0];
+    const { item, deal } = row;
+    const worn = look.items.some((piece) => piece.id === item.id);
+    return (
+      <PlusHero name={item.name} rarity={item.rarity} pad action={trying && worn ? 'Take it off' : 'Try it on'}
+        price={isPremium ? (deal.onSale ? deal.dealPrice : deal.priceFlies) : undefined}
+        trying={trying ? worn : undefined}
+        onTap={() => trying ? togglePreview(item) : openPick(row, plusHero)}>
+        <FrogSnapshot indices={{ ...look.indices, [item.slot]: item.riveIndex }} width="100%" height="100%" visualOffsetY={0} />
+      </PlusHero>
+    );
+  };
+
   const everydayTile = (group: ShopEntry[]) => {
     const isOwned = (entry: ShopEntry) =>
       entry.kind === 'item' ? owns(entry.item) : (bgInventory[entry.bg.id] ?? 0) > 0;
@@ -840,7 +857,7 @@ export function ShopWindow({
           ) : (
             <React.Fragment key={dealsKey}>
               {freePicks.length > 0 && <div className={PICK_GRID}>{freePicks.map(pickTile)}</div>}
-              {plusPicks.length > 0 && <PlusShelf>{plusPicks.map(pickTile)}</PlusShelf>}
+              {plusPicks.length > 0 && <PlusShelf hero={plusHeroTile()}>{plusPicks.filter((group) => group !== plusHero).map(pickTile)}</PlusShelf>}
             </React.Fragment>
           )}
         </section>

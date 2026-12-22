@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { journalReward, type JournalProgress } from '@/lib/economy/journal';
 
 export function FlyAmount({ amount }: { amount: number }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 font-black">
       +{amount}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/fly.svg" alt={amount === 1 ? 'fly' : 'flies'} className="size-6 dark:rounded-full dark:bg-white/80" />
+      <FlyMark size={24} />
+      <span className="sr-only">{amount === 1 ? 'fly' : 'flies'}</span>
     </span>
   );
 }

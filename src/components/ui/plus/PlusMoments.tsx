@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { Check, Lock, Plus } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { PondSticker } from '@/components/ui/friends/PondSticker';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import type { Sticker } from '@/lib/friends/gifts';
@@ -16,8 +16,8 @@ import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { byId } from '@/lib/skins/catalog';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
-import { LilyPadArt, Sparkles } from './PondArt';
-import { PrizeArt } from './PrizeArt';
+import { LilyPadArt } from './PondArt';
+import { FlyArt, PrizeArt } from './PrizeArt';
 import styles from './PlusMoments.module.css';
 
 export type Phase = 'idle' | 'run' | 'done';
@@ -43,23 +43,29 @@ export function useBeats(phase: Phase, times: number[], onBeat: (beat: number) =
   return phase === 'idle' ? 0 : phase === 'done' ? times.length : beat;
 }
 
-export function PairStrip({ free, plus, filled }: {
-  free: { art: ReactNode; name: string };
-  plus: { art: ReactNode; name: string };
-  filled: number;
-}) {
+export function PrizeName({ lane, tag, children }: { lane: 'free' | 'plus'; tag?: boolean; children: ReactNode }) {
   return (
-    <div className={styles.pair} aria-live="polite">
-      <span className={styles.half} data-lane="free" data-filled={filled > 0}>
-        <span className={styles.halfArt}>{free.art}</span>
-        <span className={styles.halfText}><small>Free</small><b>{free.name}</b></span>
-      </span>
-      <Plus size={18} strokeWidth={4} aria-hidden />
-      <span className={styles.half} data-lane="plus" data-filled={filled > 1}>
-        <span className={styles.halfArt}>{plus.art}</span>
-        <span className={styles.halfText}><small>Plus adds</small><b>{plus.name}</b></span>
-      </span>
-    </div>
+    <b className={styles.name} data-lane={lane}>
+      {lane === 'plus' ? <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" /> : tag && <small>Free</small>}{children}
+    </b>
+  );
+}
+
+export type PadPrize = { lane: 'free' | 'plus'; art: ReactNode; name: string; shown: boolean; pad?: boolean; tag?: boolean };
+
+export function PadRow({ prizes, still }: { prizes: PadPrize[]; still?: boolean }) {
+  return (
+    <ul className={styles.padRow} data-still={still || undefined} aria-live="polite">
+      {prizes.map(({ lane, art, name, shown, pad = shown, tag }, i) => (
+        <li key={i} data-pad={pad} data-shown={shown} aria-hidden={!shown}>
+          <span className={styles.pad}>
+            <LilyPadArt />
+            <span className={styles.padArt}>{art}</span>
+          </span>
+          <PrizeName lane={lane} tag={tag}>{name}</PrizeName>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -136,8 +142,8 @@ export function LimitBoard({ id, phase, picked, onBeat, onDone, onPick }: {
 }) {
   const board: Board = boards[id];
   const { free, total } = board;
-  const gap = total > 20 ? 36 : id === 'looks' ? 235 : 165;
-  const added = useBeats(phase, Array.from({ length: total - free }, (_, i) => 260 + i * gap),
+  const gap = 1000 / (total - free);
+  const added = useBeats(phase, Array.from({ length: total - free }, (_, i) => 120 + i * gap),
     (step) => onBeat(free + step, step), onDone);
   const count = free + added;
   const tryable = phase === 'done' && !!(board.pieces || board.looks);
@@ -147,7 +153,7 @@ export function LimitBoard({ id, phase, picked, onBeat, onDone, onPick }: {
         <Icon name={board.icon} size={24} />
         <b>{board.title}</b>
         <span className={styles.count} aria-live="off">
-          <small>{added > 0 ? 'Plus' : 'Free'}</small>{count}
+          {added > 0 ? <Icon name="frogPlus" size={34} className={styles.plusMark} label="Plus" /> : <small>Free</small>}{count}
         </span>
       </div>
       <ul style={{ '--columns': board.columns } as CSSProperties}>
@@ -183,7 +189,7 @@ export function RefreshBoard({ turn, trade }: { turn: number; trade: boolean }) 
       <div className={styles.boardHead}>
         <Icon name={trade ? 'trade' : 'store'} size={24} />
         <b>{trade ? 'Your trade' : 'Today’s picks'}</b>
-        {trade ? <span className={styles.noAds}>No ads</span> : (
+        {trade ? <span className={styles.noAds}><Icon name="frogPlus" size={34} className={styles.plusMark} />No ads</span> : (
           <span className={styles.tokens} role="img" aria-label={`${left} refreshes left`}>
             {refreshes.slice(1).map((_, i) => <i key={i} data-used={i >= left}><Icon name="shuffle" size={17} /></i>)}
           </span>
@@ -211,7 +217,7 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
   onBeat: (beat: number) => void;
   onDone: () => void;
 }) {
-  const beat = useBeats(phase, sale ? [180, 1000, 1640] : [90, 560, 1200], onBeat, onDone);
+  const beat = useBeats(phase, sale ? [180, 1000, 1900] : [90, 560, 1460], onBeat, onDone);
   const { price, salePrice } = item;
   const [fresh] = useState(phase !== 'done');
   return (
@@ -223,8 +229,7 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
             {beat > 0 && <span className={styles.stamp}>{DEFAULT_SHOP_SALES.saleDiscountPercent}%<small>off</small></span>}
             {!!price && (
               <span className={styles.tag}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/fly.svg" alt="" />
+                <span className={styles.tagFly}><FlyArt fill={1.5} /></span>
                 <s data-cut={beat > 0}>{price}</s>
                 {beat > 0 && <b>{salePrice ?? Math.ceil(price / 2)}</b>}
               </span>
@@ -244,88 +249,58 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
 const samplePrizes: Prize[] = [
   { reward: { type: 'BOX', itemId: 'gift_box_legendary', amount: 1 }, item: { ...byId.gift_box_legendary, slot: 'container' } },
 ];
-const spots = [
-  [[50, -13]],
-  [[29, -9], [71, -9]],
-  [[17, -3], [50, -17], [83, -3]],
-];
 
-export function LeapGifts({ prizes, landed, phase, onOpen, onBeat, onDone }: {
+export function leapHaul(prizes: Prize[]) {
+  return (prizes.length ? prizes : samplePrizes).slice(0, 3);
+}
+
+export function LeapGifts({ prizes, phase, onBeat, onDone }: {
   prizes: Prize[];
-  landed: boolean;
   phase: Phase;
-  onOpen: () => void;
   onBeat: (beat: number) => void;
   onDone: () => void;
 }) {
-  const frozen = !!useReducedMotion();
-  const shown = (prizes.length ? prizes : samplePrizes).slice(0, 3);
-  const beat = useBeats(phase, [620, ...shown.map((_, i) => 1120 + i * 430), 1500 + shown.length * 430], onBeat, onDone);
-  const box = (lane: 'free' | 'plus') => (
-    <span className={styles.leapBox}>
-      <GiftRive className="size-full" color={byId[lane === 'plus' ? 'gift_box_legendary' : 'gift_box_1'].riveIndex}
-        paused={frozen} ambient={lane === 'plus' ? 'jump' : undefined} triggerOpen={lane === 'plus' && phase !== 'idle'} />
+  const [fresh] = useState(phase !== 'done');
+  const shown = leapHaul(prizes);
+  const beat = useBeats(phase, [...shown.map((_, i) => 120 + i * 460), 700 + shown.length * 460], onBeat, onDone);
+  return (
+    <PadRow still={!fresh} prizes={shown.map((prize, i) => ({
+      lane: 'plus', name: prizeName(prize), shown: beat > i, art: prize.item?.slot === 'container' ? (
+        <span className={styles.padGift}><GiftRive color={prize.item.riveIndex} className="size-full" paused /></span>
+      ) : <span className={styles.padPrize} data-flies={prize.reward.type === 'FLIES' || undefined}><PrizeArt live prize={prize} className="size-full" /></span>,
+    }))} />
+  );
+}
+
+export function StickerPin({ sticker, from, phase, onBeat, onDone }: {
+  sticker: Sticker;
+  from: number;
+  phase: Phase;
+  onBeat: (beat: number) => void;
+  onDone: () => void;
+}) {
+  useBeats(phase, [40, 640, 860], onBeat, onDone);
+  if (phase === 'idle') return null;
+  return (
+    <span className={styles.pin} key={sticker.id} data-fly={phase === 'run' || undefined}
+      style={{ '--from': from } as CSSProperties} aria-hidden>
+      <PondSticker id={sticker.id} size={110} tilt={8} />
     </span>
   );
+}
+
+export type Perk = { id: string; art: ReactNode; value: string; label: string };
+
+export function PerkBoard({ perks, onReady }: { perks: Perk[]; onReady: () => void }) {
+  const frozen = !!useReducedMotion();
+  useBeats(frozen ? 'done' : 'run', [420], () => undefined, onReady);
   return (
-    <>
-      <div className={styles.leapGift} data-lane="free">
-        <LilyPadArt />{box('free')}
-        <span className={styles.lane}>{landed && <Check size={14} strokeWidth={4} aria-hidden />}Free</span>
-      </div>
-      <button type="button" className={styles.leapGift} data-lane="plus" data-open={phase !== 'idle'} onClick={onOpen}
-        aria-label="Open the Plus gift" aria-disabled={phase !== 'idle'}>
-        <LilyPadArt />{box('plus')}
-        {phase === 'idle' && <Sparkles />}
-        <span className={styles.lane}><Icon name="frogPlus" size={19} />Plus</span>
-      </button>
-      <ul className={styles.haul} aria-live="polite">
-        {shown.map((prize, i) => beat > i && (
-          <li key={i} data-still={phase === 'done' || undefined}
-            style={{ '--x': `${spots[shown.length - 1][i][0]}cqw`, '--y': `${spots[shown.length - 1][i][1]}cqw` } as CSSProperties}>
-            <span><PrizeArt prize={prize} className={styles.haulArt} /></span>
-            <b>{prizeName(prize)}</b>
-          </li>
+    <div className={styles.board} data-board="perks">
+      <ul className={styles.perks}>
+        {perks.map(({ id, art, value, label }) => (
+          <li key={id}><span>{art}</span><b>{value}</b><small>{label}</small></li>
         ))}
       </ul>
-    </>
-  );
-}
-
-export function StickerFriend({ sticker, phase, onBeat, onDone }: {
-  sticker: Sticker;
-  phase: Phase;
-  onBeat: (beat: number) => void;
-  onDone: () => void;
-}) {
-  useBeats(phase, [60, 760, 1000], onBeat, onDone);
-  return (
-    <div className={styles.friend} data-phase={phase} aria-hidden>
-      <LilyPadArt />
-      <span className={styles.friendFrog}><FrogSnapshot indices={{ skin: 2, hat: 35 }} width="100%" height="100%" visualOffsetY={0} /></span>
-      {phase !== 'idle' && (
-        <span className={styles.pin} key={sticker.id}><PondSticker id={sticker.id} size={64} tilt={-10} /></span>
-      )}
     </div>
-  );
-}
-
-export type Medal = { id: string; art: ReactNode; value: string; label: string };
-
-export function MedalRow({ medals, onBeat, onDone }: {
-  medals: Medal[]; onBeat: (beat: number) => void; onDone: () => void;
-}) {
-  const frozen = !!useReducedMotion();
-  const beat = useBeats(frozen ? 'done' : 'run', [...medals.map((_, i) => 420 + i * 260), 700 + medals.length * 260], onBeat, onDone);
-  return (
-    <ul className={styles.medals}>
-      {medals.map(({ id, art, value, label }, i) => (
-        <li key={id} data-in={beat > i}>
-          <span>{art}</span>
-          <b>{value}</b>
-          <small>{label}</small>
-        </li>
-      ))}
-    </ul>
   );
 }

@@ -39,6 +39,7 @@ import { reminderKey, reminderLabels } from '@/lib/chatReminder';
 import { editTarget, needsModel, leadTime } from './natural';
 import { boardReply, firstTaskDate } from './useBoardChat';
 import { Icon as AppIcon } from '@/components/ui/Icon';
+import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import { VoiceInput } from './VoiceInput';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { ymdLocal } from '@/components/ui/quick-add/utils';
@@ -326,7 +327,7 @@ const ANSWERS: Record<NonNullable<Command['ask']>, string> = {
   reminder: 'Or say how early…',
   note: 'Write the note…',
   steps: 'Milk, eggs, bread…',
-  scope: 'This one or every time…',
+  scope: 'Once or every time…',
   confirm: 'Yes or no…',
 };
 const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
@@ -1973,8 +1974,9 @@ export default function ChatSheet({
         )}
         {showExamples && samples}
         {showActions && <CommandBar onPick={(kind, say) => {
-          if (boardTasks) respondTo(startCommand(kind, boardTasks, defaultDateKey), say);
-          else void refreshTasks();
+          const start = (tasks: BoardTask[]) => respondTo(startCommand(kind, tasks, defaultDateKey), say);
+          if (boardTasks) start(boardTasks);
+          else void refreshTasks().then((tasks) => tasks && start(tasks)).catch(() => undefined);
         }} />}
         {browse && (
           <div className={s.ideas}>
@@ -1996,8 +1998,11 @@ export default function ChatSheet({
                   send(idea.slice(idea.indexOf(' ') + 1), idea.split(' ')[0])
                 }
               >
-                {idea}
-                <Plus size={18} />
+                {inline ? <>
+                  <GoalArt text={idea} taskRow />
+                  <span className={s.ideaText}>{idea.slice(idea.indexOf(' ') + 1)}</span>
+                </> : idea}
+                <Plus size={18} strokeWidth={inline ? 2.75 : 2} />
               </button>
             ))}
           </div>

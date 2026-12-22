@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { SeasonLanePill } from '@/components/quests/SeasonTrackParts';
-import Fly from '@/components/ui/fly';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { Icon } from '@/components/ui/Icon';
 import { hasItemArt } from '@/components/ui/skins/ItemArt';
@@ -37,7 +36,7 @@ function RewardArt({ prize }: { prize: Prize }) {
   const reduced = useReducedMotion();
   const item = prize.item;
   if (needsPhoneArt(item)) return <PhoneArt />;
-  if (prize.reward.type === 'FLIES') return <span className={styles.currency}><Fly interactive={false} size={110} paused /></span>;
+  if (prize.reward.type === 'FLIES') return <PrizeArt live prize={prize} className={styles.rewardArt} />;
   if (item?.slot === 'container') {
     return <span className={styles.gift} aria-hidden><GiftRive color={item.riveIndex} paused={!!reduced} /></span>;
   }

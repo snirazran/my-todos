@@ -6,7 +6,7 @@ import { animate, type AnimationPlaybackControls } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useFlyCatchOverlay } from '@/lib/flyCatchOverlayStore';
-import FlyCatchGame from './FlyCatchGame';
+import ThornHop from './ThornHop';
 
 const NAV_SHIFT = 130;
 const MAIN_Z_RAISED = '120';
@@ -471,7 +471,7 @@ export function FlyCatchOverlay() {
         {active ? (
           <div className="h-[100dvh]">
             <Suspense fallback={null}>
-              <FlyCatchGame embedded visible={open} onExit={requestClose} />
+              <ThornHop embedded visible={open} onExit={requestClose} />
             </Suspense>
           </div>
         ) : null}
@@ -486,7 +486,7 @@ export function FlyCatchOverlay() {
             className={cn('h-4 w-4', armed && 'animate-bounce')}
             strokeWidth={3}
           />
-          {armed ? 'Open Fly Catch' : 'Pull down to play'}
+          {armed ? 'Open Thorn Hop' : 'Pull down to play'}
         </div>
       </div>
     </>

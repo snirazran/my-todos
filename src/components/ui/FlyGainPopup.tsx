@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import Fly from '@/components/ui/fly';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { useInventory } from '@/hooks/useInventory';
 import { useSheetStore } from '@/lib/sheetStore';
@@ -188,7 +188,7 @@ function Pill({ toast }: { toast: Toast }) {
           initial={reduce ? false : { scale: 0.3, rotate: -24 }}
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: 'spring', stiffness: 560, damping: 17, delay: 0.12 }}
-          className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/[0.16] ring-1 ring-inset ring-primary/25"
+          className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full"
         >
           <span
             ref={haloRef}
@@ -196,7 +196,7 @@ function Pill({ toast }: { toast: Toast }) {
             className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(245,158,11,0.34),rgba(79,145,73,0.16)_60%,transparent)] opacity-0"
           />
           <span ref={flyRef} className="relative grid place-items-center">
-            <Fly size={27} paused y={-3} interactive={false} />
+            <FlyMark size={30} />
           </span>
           {!reduce && (
             <Sparks

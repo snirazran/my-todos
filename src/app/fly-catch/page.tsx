@@ -1,31 +1,31 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import FlyCatchGame from '@/components/fly-game/FlyCatchGame';
+import ThornHop from '@/components/fly-game/ThornHop';
 import { openGraphFor } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Daily Fly Catch — the 30-second frog game',
+  title: 'Thorn Hop: the daily frog game',
   description:
-    'Play the daily swarm with your frog. Catch gold flies, dodge traps and see how your score stacks up against friends and players around the world.',
+    'Fly your frog from tree to tree, grab the flies and don’t touch the thorns. Everyone gets the same course each day, and your best run counts.',
   alternates: { canonical: '/fly-catch' },
   openGraph: {
     ...openGraphFor({
-      title: 'Can you beat my Daily Fly Catch score?',
-      description: 'One daily swarm. One ranked round. 30 seconds.',
+      title: 'Can you beat my Thorn Hop score?',
+      description: 'Same thorns for everyone today. Tap to flap.',
       path: '/fly-catch',
     }),
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Daily Fly Catch',
-    description: 'Catch the same swarm as your friends. A new challenge every day.',
+    title: 'Thorn Hop',
+    description: 'Dodge the same thorns as your friends. A new course every day.',
   },
 };
 
 export default function FlyCatchPage() {
   return (
-    <Suspense fallback={<div className="min-h-[100dvh] bg-[#07170f]" />}>
-      <FlyCatchGame />
+    <Suspense fallback={<div className="min-h-[100dvh] bg-[#2c5a50]" />}>
+      <ThornHop />
     </Suspense>
   );
 }

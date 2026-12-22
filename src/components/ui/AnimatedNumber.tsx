@@ -1,7 +1,7 @@
 'use client';
 
 import { useSpring } from 'framer-motion';
-import { useEffect, useRef, memo } from 'react';
+import { useEffect, useRef, useState, memo } from 'react';
 import { hapticTick } from '@/lib/haptics';
 
 export const AnimatedNumber = memo(function AnimatedNumber({
@@ -14,6 +14,7 @@ export const AnimatedNumber = memo(function AnimatedNumber({
   haptics?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const [initial] = useState(() => Math.round(value).toLocaleString());
   const shown = useRef(Math.round(value));
   const spring = useSpring(value, { mass: 0.8, stiffness: 75, damping: 15 });
 
@@ -32,5 +33,5 @@ export const AnimatedNumber = memo(function AnimatedNumber({
     });
   }, [spring, haptics]);
 
-  return <span className={className} ref={ref}>{Math.round(value).toLocaleString()}</span>;
+  return <span className={className} ref={ref}>{initial}</span>;
 });

@@ -75,7 +75,7 @@ export function MarketingFocusPreview({ reduced }: { reduced: boolean }) {
             {active && (' Flies caught: ' + caught)}
           </span>
           <span className={s.currency} ref={counter} aria-label={caught + ' flies caught'}>
-            <FlyIcon textPx={19} />{caught}
+            <FlyIcon textPx={16} />{caught}
           </span>
           <div className={sheet.stage}>
             <div className={sheet.readout + ' ' + s.readout}>
@@ -110,7 +110,7 @@ export function MarketingFocusPreview({ reduced }: { reduced: boolean }) {
             }}>
               {running ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
               {running ? 'Pause' : finished ? 'Replay' : active ? 'Resume' : 'Start focus'}
-              {!active && potential > 0 && <span aria-hidden><FlyPriceChip amount={'+' + potential} /></span>}
+              {!active && potential > 0 && <span aria-hidden><FlyPriceChip inset amount={'+' + potential} /></span>}
             </button>
           </div>
         </div>

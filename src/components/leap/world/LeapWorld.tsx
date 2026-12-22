@@ -16,9 +16,8 @@ const FIREFLIES = [
   [81, 55, 5, 2.1, 5.9], [92, 24, 4, 3.3, 6.1], [73, 74, 4, 1.9, 7.2], [47, 82, 4, 2.9, 6.6],
 ];
 
-const STARS = [
-  [6, 18, 3], [14, 44, 2], [23, 9, 3], [31, 30, 2], [42, 13, 2], [55, 24, 3],
-  [64, 7, 2], [72, 36, 3], [83, 14, 2], [90, 40, 3], [96, 22, 2], [36, 52, 2],
+const GLINTS = [
+  [12, 31, 46], [70, 27, 58], [40, 36, 34], [84, 44, 40], [6, 53, 54], [58, 62, 38], [24, 70, 44], [78, 73, 52],
 ];
 
 function useLayers(mood: LeapMood) {
@@ -40,13 +39,13 @@ export function LeapWorld({ mood, children, className, style, art = 'auto' }: {
   const at = LEAP_MOODS.indexOf(mood);
   return (
     <div className={cn(styles.world, className)} data-mood={mood} style={style}>
-      <div aria-hidden className={styles.scenery} data-art={art}
+      <div aria-hidden className={styles.scenery}
         style={{ '--pan': (at - (LEAP_MOODS.length - 1) / 2) / (LEAP_MOODS.length - 1) } as CSSProperties}>
         {LEAP_MOODS.map((name, i) => {
           const layer = order.indexOf(name);
           if (layer < 0 && Math.abs(i - at) > 1) return null;
           return (
-            <span key={name} className={styles.layer} data-sky={name} data-on={name === mood || undefined}
+            <span key={name} className={styles.layer} data-water={name} data-on={name === mood || undefined}
               style={{ zIndex: layer + 1 }}>
               <picture>
                 {art === 'auto' && <source media="(max-aspect-ratio: 1/1)" srcSet={`/leap/scene/${name}-tall.webp`} />}
@@ -55,9 +54,9 @@ export function LeapWorld({ mood, children, className, style, art = 'auto' }: {
             </span>
           );
         })}
-        <div className={styles.stars}>
-          {STARS.map(([left, top, size], i) => (
-            <i key={i} style={{ left: `${left}%`, top: `${top}%`, width: size, height: size, animationDelay: `${-i * .7}s` }} />
+        <div className={styles.glints}>
+          {GLINTS.map(([left, top, width], i) => (
+            <i key={i} style={{ left: `${left}%`, top: `${top}%`, width, animationDelay: `${-i * 1.3}s` }} />
           ))}
         </div>
         <div className={styles.fireflies}>

@@ -1,9 +1,11 @@
 'use client';
 
 import { playFlyLand } from '@/lib/catchSounds';
+import { createFlySprite, type FlySprite } from '@/lib/flySprite';
 
 type FlightOptions = {
   from: DOMRect;
+  parked?: ParkedFlies | null;
   to?: Element | null;
   count: number;
   onFirstLand?: () => void;
@@ -40,13 +42,13 @@ export function holdFlyCounter(): () => void {
   };
 }
 
-const FLY_SIZE = 30;
+const FLY_SIZE = 56;
 const MAX_FLIES = 8;
 const BURST_MS = 260;
+const TAKEOFF_MS = 190;
 const HANG_MS = 70;
+const PARKED_TTL_MS = 4000;
 const BURST_EASE = 'cubic-bezier(0.2,0.9,0.3,1)';
-const FLIGHT_AMBER = '#f59e0b';
-const FLIGHT_GREEN = '#447d3f';
 
 function onScreen(node: Element) {
   const rect = node.getBoundingClientRect();
@@ -97,27 +99,67 @@ function createLayer() {
   return layer;
 }
 
-function pulseRing(
-  layer: HTMLElement,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-  duration: number,
-  spread = 1.7,
-) {
-  const ring = document.createElement('div');
-  ring.style.cssText = `position:absolute;left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:9999px;border:2px solid ${color};will-change:transform,opacity`;
-  layer.appendChild(ring);
-  const animation = ring.animate(
-    [
-      { transform: 'scale(0.35)', opacity: 0.85 },
-      { transform: `scale(${spread})`, opacity: 0 },
-    ],
-    { duration, easing: 'cubic-bezier(0.2,0.8,0.3,1)', fill: 'both' },
+type Flyer = {
+  sprite: FlySprite;
+  xLayer: HTMLElement;
+  yLayer: HTMLElement;
+  size: number;
+  x: number;
+  y: number;
+};
+
+export type ParkedFlies = {
+  layer: HTMLElement;
+  flyers: Flyer[];
+  take: () => void;
+  discard: () => void;
+};
+
+function addFlyer(layer: HTMLElement, x: number, y: number, size: number): Flyer {
+  const xLayer = document.createElement('div');
+  const yLayer = document.createElement('div');
+  const sprite = createFlySprite(size);
+  xLayer.style.cssText = `position:absolute;left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px`;
+  yLayer.appendChild(sprite.node);
+  xLayer.appendChild(yLayer);
+  layer.appendChild(xLayer);
+  return { sprite, xLayer, yLayer, size, x, y };
+}
+
+function removeFlyer(flyer: Flyer) {
+  flyer.sprite.destroy();
+  flyer.xLayer.remove();
+}
+
+export function parkFlies(origins: DOMRect[]): ParkedFlies | null {
+  if (!origins.length || prefersReducedMotion()) return null;
+  const layer = createLayer();
+  const flyers = origins.map((rect) =>
+    addFlyer(layer, rect.left + rect.width / 2, rect.top + rect.height / 2, rect.width),
   );
-  animation.onfinish = () => ring.remove();
-  animation.oncancel = () => ring.remove();
+  const discard = () => {
+    window.clearTimeout(expiry);
+    flyers.forEach(removeFlyer);
+    layer.remove();
+  };
+  const expiry = window.setTimeout(discard, PARKED_TTL_MS);
+  return { layer, flyers, take: () => window.clearTimeout(expiry), discard };
+}
+
+let fliesInAir = 0;
+let swarmWaiters: Array<() => void> = [];
+
+export function afterFliesLand(callback: () => void): void {
+  if (fliesInAir === 0) callback();
+  else swarmWaiters.push(callback);
+}
+
+function flyDown() {
+  fliesInAir = Math.max(0, fliesInAir - 1);
+  if (fliesInAir > 0) return;
+  const waiters = swarmWaiters;
+  swarmWaiters = [];
+  waiters.forEach((waiter) => waiter());
 }
 
 const mix = (from: number, to: number, weight: number) =>
@@ -127,114 +169,103 @@ function homingEase(lead: number) {
   return `cubic-bezier(${mix(0.7, 0.45, lead).toFixed(3)},0,${mix(0.9, 0.3, lead).toFixed(3)},${mix(0.45, 1, lead).toFixed(3)})`;
 }
 
-function punchTarget(node: Element, step: number, last: boolean) {
+function punchTarget(node: Element, last: boolean) {
   if (!node.isConnected) return;
-  const peak = last ? 1.2 : 1.09 + Math.min(step, 6) * 0.012;
-  try {
-    node.animate(
-      [
-        { transform: 'scale(1)' },
-        { transform: `scale(${peak})`, offset: 0.35 },
-        { transform: 'scale(1)' },
-      ],
-      {
-        duration: last ? 320 : 170,
-        easing: 'cubic-bezier(0.22,1,0.36,1)',
-        composite: 'add',
-      },
-    );
-  } catch {
-    return;
-  }
+  const stretch = last ? 1.26 : 1.16;
+  node.animate(
+    [
+      { transform: 'scale(1)' },
+      { transform: `scale(${stretch}, ${2 - stretch})`, offset: 0.25 },
+      { transform: 'scale(0.95, 1.08)', offset: 0.6 },
+      { transform: 'scale(1)' },
+    ],
+    { duration: last ? 340 : 220, easing: 'cubic-bezier(0.22,1,0.36,1)' },
+  );
 }
 
-export function flyFliesToCounter({ from, to, count, onFirstLand, onAllLanded }: FlightOptions): void {
+function landingSpot(target: Element) {
+  const rect = (target.querySelector('canvas') ?? target).getBoundingClientRect();
+  return {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    size: Math.min(rect.width, rect.height),
+  };
+}
+
+export function flyFliesToCounter({
+  from,
+  parked: held,
+  to,
+  count,
+  onFirstLand,
+  onAllLanded,
+}: FlightOptions): void {
+  const parked = held?.layer.isConnected ? held : null;
   const targetNode =
     typeof document === 'undefined'
       ? null
       : (to ?? findVisible('[data-fly-counter]'));
-  const target = targetNode?.getBoundingClientRect() ?? null;
-  const reduceMotion = prefersReducedMotion();
 
-  if (!targetNode || !target || reduceMotion || typeof document.body.animate !== 'function') {
+  if (!targetNode || prefersReducedMotion() || typeof document.body.animate !== 'function') {
+    parked?.discard();
     onFirstLand?.();
     onAllLanded?.();
     return;
   }
 
-  const layer = createLayer();
-
-  const originX = from.left + from.width / 2;
-  const originY = from.top + from.height / 2;
-  const endX = target.left + target.width / 2;
-  const endY = target.top + target.height / 2;
-  const startX = originX - FLY_SIZE / 2;
-  const startY = originY - FLY_SIZE / 2;
-  const dx = endX - originX;
-  const dy = endY - originY;
-  const total = Math.max(1, Math.min(count, MAX_FLIES));
+  parked?.take();
+  const spot = landingSpot(targetNode);
+  const layer = parked?.layer ?? createLayer();
+  const total = parked?.flyers.length ?? Math.max(1, Math.min(count, MAX_FLIES));
+  const flyers =
+    parked?.flyers ??
+    Array.from({ length: total }, () =>
+      addFlyer(layer, from.left + from.width / 2, from.top + from.height / 2, FLY_SIZE),
+    );
   const stagger = Math.max(50, Math.min(90, 480 / total));
-  const travel = Math.max(420, Math.min(700, 340 + Math.hypot(dx, dy) * 0.4));
   const pairs = Math.ceil(total / 2);
-  const endScale = Math.max(
-    0.4,
-    Math.min(0.7, (Math.min(target.width, target.height) / FLY_SIZE) * 0.6),
-  );
+  const burstMs = parked ? TAKEOFF_MS : BURST_MS;
   let landed = 0;
+  fliesInAir += total;
 
-  pulseRing(layer, originX, originY, 44, FLIGHT_AMBER, 380);
-
-  const land = (arrived: boolean) => {
+  const land = (flyer: Flyer, arrived: boolean) => {
     landed += 1;
     const last = landed === total;
+    removeFlyer(flyer);
     if (landed === 1) onFirstLand?.();
     if (arrived) {
       playFlyLand(landed - 1, last && total > 1);
-      if (landed > 1) punchTarget(targetNode, landed, last);
-      pulseRing(
-        layer,
-        endX,
-        endY,
-        last ? 40 : 26,
-        landed % 2 ? FLIGHT_AMBER : FLIGHT_GREEN,
-        last ? 420 : 280,
-        last ? 2 : 1.7,
-      );
+      punchTarget(targetNode, last);
     }
+    flyDown();
     if (last) {
+      layer.remove();
       onAllLanded?.();
-      window.setTimeout(() => layer.remove(), arrived ? 460 : 0);
     }
   };
 
-  for (let index = 0; index < total; index += 1) {
-    const xLayer = document.createElement('div');
-    const yLayer = document.createElement('div');
-    const fly = document.createElement('img');
-    fly.src = '/widgets/Fly.svg';
-    fly.alt = '';
-    xLayer.style.cssText = `position:absolute;left:${startX}px;top:${startY}px;width:${FLY_SIZE}px;height:${FLY_SIZE}px;will-change:transform`;
-    yLayer.style.cssText = 'width:100%;height:100%;will-change:transform';
-    fly.style.cssText =
-      'display:block;width:100%;height:100%;will-change:transform,opacity;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.25))';
-    yLayer.appendChild(fly);
-    xLayer.appendChild(yLayer);
-    layer.appendChild(xLayer);
-
+  flyers.forEach((flyer, index) => {
+    const dx = spot.x - flyer.x;
+    const dy = spot.y - flyer.y;
+    const travel = Math.max(420, Math.min(700, 340 + Math.hypot(dx, dy) * 0.4));
     const angle = (index / total) * Math.PI * 2 + Math.random() * 0.7;
     const radius = 30 + Math.random() * 34;
-    const burstX = Math.cos(angle) * radius;
-    const burstY = Math.sin(angle) * radius - 10;
-    const duration = BURST_MS + HANG_MS + travel + (Math.random() * 2 - 1) * 24;
-    const burstEnd = BURST_MS / duration;
-    const hangEnd = (BURST_MS + HANG_MS) / duration;
+    const burstX = parked ? -Math.sign(dx) * 5 : Math.cos(angle) * radius;
+    const burstY = parked ? 10 : Math.sin(angle) * radius - 10;
+    const duration = burstMs + HANG_MS + travel + (Math.random() * 2 - 1) * 24;
+    const burstEnd = burstMs / duration;
+    const hangEnd = (burstMs + HANG_MS) / duration;
     const delay = index * stagger;
     const spread = 0.4 * (1 - Math.floor(index / 2) / pairs);
     const xLead = index % 2 === 0 ? 0.5 + spread : 0.5 - spread;
-    const spin = (Math.random() > 0.5 ? 1 : -1) * (14 + Math.random() * 16);
+    const tilt = Math.sign(dx || 1) * 12;
+    const endScale = spot.size / flyer.size;
     const timing: KeyframeAnimationOptions = { duration, delay, fill: 'both' };
 
-    xLayer.animate(
+    flyer.xLayer.animate([], { duration: delay + duration * 0.76 }).onfinish = () =>
+      flyer.sprite.drawFor(spot.size);
+
+    flyer.xLayer.animate(
       [
         { transform: 'translate3d(0,0,0)', easing: BURST_EASE },
         { transform: `translate3d(${burstX}px,0,0)`, offset: burstEnd },
@@ -247,7 +278,7 @@ export function flyFliesToCounter({ from, to, count, onFirstLand, onAllLanded }:
       ],
       timing,
     );
-    yLayer.animate(
+    flyer.yLayer.animate(
       [
         { transform: 'translate3d(0,0,0)', easing: BURST_EASE },
         { transform: `translate3d(0,${burstY}px,0)`, offset: burstEnd },
@@ -260,35 +291,34 @@ export function flyFliesToCounter({ from, to, count, onFirstLand, onAllLanded }:
       ],
       timing,
     );
-    const flyAnimation = fly.animate(
+    const flight = flyer.sprite.node.animate(
       [
+        parked
+          ? { transform: 'scale(1) rotate(0deg)', opacity: 1 }
+          : {
+              transform: 'scale(0.3) rotate(0deg)',
+              opacity: 0,
+              easing: 'cubic-bezier(0.34,1.56,0.64,1)',
+            },
         {
-          transform: 'scale(0.2) rotate(0deg)',
-          opacity: 0,
-          easing: 'cubic-bezier(0.34,1.56,0.64,1)',
-        },
-        {
-          transform: `scale(1.12) rotate(${spin}deg)`,
+          transform: `scale(1) rotate(${-tilt * 0.5}deg)`,
           opacity: 1,
           offset: burstEnd,
         },
         {
-          transform: `scale(1) rotate(${-spin * 0.6}deg)`,
+          transform: `scale(1) rotate(${-tilt * 0.5}deg)`,
           opacity: 1,
           offset: hangEnd,
+          easing: 'cubic-bezier(0.4,0,0.6,1)',
         },
-        {
-          transform: `scale(${endScale * 1.05}) rotate(${spin * 0.3}deg)`,
-          opacity: 1,
-          offset: 0.94,
-        },
-        { transform: `scale(${endScale * 0.7}) rotate(0deg)`, opacity: 0 },
+        { transform: `scale(${mix(1, endScale, 0.7)}) rotate(${tilt}deg)`, opacity: 1, offset: 0.75 },
+        { transform: `scale(${endScale}) rotate(0deg)`, opacity: 1 },
       ],
       timing,
     );
-    flyAnimation.onfinish = () => land(true);
-    flyAnimation.oncancel = () => land(false);
-  }
+    flight.onfinish = () => land(flyer, true);
+    flight.oncancel = () => land(flyer, false);
+  });
 }
 
 const RARITY_COLORS: Record<string, string> = {

@@ -2,7 +2,7 @@
   --size: min(118px, calc((100vw - 44px) / 3.1), 15dvh);
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   list-style: none;
 }
@@ -11,19 +11,20 @@
 .item { position: relative; display: flex; flex-direction: column; align-items: center; min-width: var(--size); }
 .item > button { position: relative; display: block; width: var(--size); aspect-ratio: 1; transition: transform 120ms ease-out; }
 .item > button:active:not(:disabled) { transform: scale(.95); }
-.pad { position: absolute; left: 50%; bottom: 0; width: 100%; translate: -50%; }
+.pad { --reach: .27; position: absolute; left: 50%; bottom: 2%; width: 104%; translate: -50%; }
+.pad :global(svg) { overflow: visible; }
 .item:not([data-shown]) .pad { opacity: 0; scale: .4; }
 .pad { transition: opacity 160ms, scale 340ms cubic-bezier(.3, 1.5, .5, 1); }
 .row[data-plus] { --ripple: #ffdf74; }
-.art { position: absolute; z-index: 2; left: 17%; right: 17%; bottom: 34%; display: block; }
-.falling { translate: 0 -72dvh; opacity: 0; }
-.falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 60ms; }
+.art { position: absolute; z-index: 2; left: 22%; right: 22%; bottom: 17%; display: block; }
+.falling { translate: 0 -40dvh; opacity: 0; }
+.falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 90ms; }
 .falling[data-phase="2"] { translate: 0 0; opacity: 1; }
 .art[data-grow] { animation: grow 420ms cubic-bezier(.5, 0, .8, .4) both; }
 .body { display: grid; place-items: center; transform-origin: 50% 100%; }
 .body img { display: block; width: 100%; filter: drop-shadow(0 4px 0 rgb(12 50 23 / 20%)); }
 .fly { display: block; position: relative; width: 100%; aspect-ratio: 1; }
-.fly > span { position: absolute; left: 50%; top: 56%; width: auto; height: auto; translate: -50% -50%; }
+.fly > span { position: absolute; left: 50%; top: 47%; width: auto; height: auto; translate: -50% -50%; }
 .land { animation: land 520ms cubic-bezier(.3, .7, .4, 1); }
 .burst { animation: burst 620ms cubic-bezier(.25, .8, .35, 1); }
 .wiggle { animation: wiggle 2.6s ease-in-out 700ms infinite; }
@@ -38,22 +39,7 @@
   animation: rays 1.3s ease-out both;
   pointer-events: none;
 }
-.tag {
-  position: absolute;
-  z-index: 4;
-  left: 50%;
-  top: -7%;
-  translate: 14%;
-  rotate: 6deg;
-  padding: 1px 7px 2px;
-  border-radius: 8px;
-  background: #ffd449;
-  box-shadow: 0 2px 0 #c98512;
-  color: #55360a;
-  font-size: 11px;
-  font-weight: 900;
-}
-.extra { min-width: 0; width: calc(var(--size) * .9); }
+.tag { position: absolute; z-index: 4; right: 2%; top: 4%; width: 34%; height: auto; aspect-ratio: 1; }
 .label {
   position: relative;
   z-index: 3;
@@ -64,8 +50,8 @@
   background: #fff;
   color: #1b4a3d;
   box-shadow: 0 2.5px 0 rgb(4 34 40 / 38%);
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 800;
   line-height: 1.25;
   letter-spacing: -.01em;
   white-space: nowrap;
@@ -73,8 +59,8 @@
 }
 .label[data-on] { opacity: 1; }
 .label[data-new] { animation: label 420ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.row[data-plus] .label { background: #ffe189; color: #57390b; box-shadow: 0 2.5px 0 #b9770f; }
-.row[data-small] .label, .row[data-sealed] .label { font-size: 13px; padding-inline: 9px; }
+.row[data-plus] .label { background: #f5c84c; color: #3a2700; box-shadow: 0 2.5px 0 #a87a0e; }
+.row[data-small] .label, .row[data-sealed] .label { font-size: 13.5px; padding-inline: 9px; }
 .shell {
   position: absolute;
   z-index: 3;
@@ -93,6 +79,7 @@
 .row[data-sealed] .item > button { animation: float 4.4s ease-in-out infinite; }
 .row[data-sealed] .item:nth-child(2) > button { animation-delay: -1.7s; }
 .row[data-sealed] .item:nth-child(3) > button { animation-delay: -3s; }
+.row[data-still] .item[data-shown] { transition: none; }
 @keyframes float { 50% { translate: 0 -6px; } }
 @keyframes grow { 40% { transform: scale(.94, .86) rotate(-4deg); } 70% { transform: scale(1.06) rotate(5deg); } 100% { transform: scale(1.24); } }
 @keyframes land { 0% { transform: scale(1.16, .8); } 34% { transform: scale(.95, 1.07); } 64% { transform: scale(1.03, .97); } 100% { transform: none; } }

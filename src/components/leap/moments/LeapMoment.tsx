@@ -8,7 +8,6 @@ import { X } from 'lucide-react';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { cn } from '@/lib/utils';
 import { LeapWorld, type LeapMood } from '../world/LeapWorld';
-import { PlusPond } from './PlusPond';
 import { useLeapDialog } from '../useLeapDialog';
 import styles from './Moments.module.css';
 
@@ -64,12 +63,11 @@ export function MomentTitle({ id, title, body }: { id: string; title: ReactNode;
   const reduce = useReducedMotion();
   return (
     <div className={styles.heading} aria-live="polite">
-      <AnimatePresence mode="popLayout" initial={!reduce}>
+      <AnimatePresence initial={!reduce}>
         <motion.div key={id}
-          initial={reduce ? false : { opacity: 0, y: 14, scale: 0.94 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, transition: { duration: 0.14 } }}
-          transition={{ type: 'spring', duration: 0.5, bounce: 0.32 }}>
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.24, delay: 0.12, ease: 'easeOut' } }}
+          exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.12, ease: 'easeOut' } }}>
           <h2>{title}</h2>
           {body && <p>{body}</p>}
         </motion.div>
@@ -108,7 +106,7 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
   open: boolean;
   onClose: () => void;
   label: string;
-  mood: LeapMood | 'plus';
+  mood: LeapMood;
   onSkip?: () => void;
   children: ReactNode;
   className?: string;
@@ -136,9 +134,7 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
           transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
           onAnimationComplete={markEntered}>
           <SheetEnteredContext.Provider value={entered}>
-            {mood === 'plus'
-              ? <PlusPond className={cn(styles.moment, className)}>{content}</PlusPond>
-              : <LeapWorld mood={mood} className={cn(styles.moment, className)}>{content}</LeapWorld>}
+            <LeapWorld mood={mood} className={cn(styles.moment, className)}>{content}</LeapWorld>
           </SheetEnteredContext.Provider>
         </motion.div>
       )}

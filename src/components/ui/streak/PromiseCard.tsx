@@ -8,6 +8,7 @@ import {
   useReducedMotion,
 } from 'framer-motion';
 import { Check, Star } from 'lucide-react';
+import Fly from '@/components/ui/fly';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/utils';
 import { addDaysToKey, localDayKey } from '@/hooks/useLoginStreak';
@@ -26,6 +27,8 @@ export const STAGE_QUIET =
 
 export const STAGE_CLOSE =
   'grid h-11 w-11 place-items-center rounded-full bg-[#fffaf0] text-[#1f3d1c] shadow-[0_3px_0_0_#e6d6ae] transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1f3d1c] active:scale-95';
+
+export const BOARD_HEIGHT = 'h-[17.5rem] [@media(max-height:700px)]:h-[15.75rem]';
 
 const NUMBER_WORDS = [
   'Zero',
@@ -53,10 +56,10 @@ export function dayCount(n: number) {
   return n === 1 ? '1 day' : `${n} days`;
 }
 
-export function formatDayFromToday(offset: number) {
+export function formatDayFromToday(offset: number, weekday = true) {
   const end = new Date(`${addDaysToKey(localDayKey(), offset)}T12:00:00`);
   return end.toLocaleDateString('en-US', {
-    weekday: 'short',
+    weekday: weekday ? 'short' : undefined,
     month: 'short',
     day: 'numeric',
   });
@@ -78,6 +81,7 @@ export type CardSlot = {
   label?: string;
   fresh?: boolean;
   won?: boolean;
+  flies?: boolean;
   badge?: 'lily' | 'hole';
   freshBadge?: boolean;
 };
@@ -87,12 +91,14 @@ export function promiseSlots({
   progress,
   promise = 'made',
   freshDay = 0,
+  fliesOnly = false,
   badge,
 }: {
   days: number;
   progress: number;
   promise?: 'made' | 'open' | 'fresh';
   freshDay?: number;
+  fliesOnly?: boolean;
   badge?: { slot: number; kind: 'lily' | 'hole'; fresh?: boolean };
 }): CardSlot[] {
   const filled = Math.max(0, Math.min(days, progress));
@@ -110,6 +116,7 @@ export function promiseSlots({
         key: 'gift',
         kind: 'gift',
         won: stamped,
+        flies: fliesOnly,
         fresh: stamped && freshDay === day,
       });
     } else if (stamped) {
@@ -215,7 +222,7 @@ const STAMP_TILT = [-8, -5, 6];
 function gridClass(cells: number) {
   if (cells <= 6) return 'grid-cols-[repeat(3,minmax(0,64px))] justify-center gap-[9px] [@media(max-height:700px)]:grid-cols-[repeat(3,minmax(0,52px))]';
   if (cells <= 8) return 'grid-cols-4 gap-[9px] [@media(max-height:700px)]:mx-auto [@media(max-height:700px)]:max-w-[236px] [@media(max-height:700px)]:gap-2';
-  if (cells <= 15) return 'grid-cols-5 gap-2 short-screen:mx-auto short-screen:max-w-[250px] short-screen:gap-1.5 [@media(max-height:700px)]:max-w-none [@media(max-height:700px)]:grid-cols-8 [@media(max-height:700px)]:gap-1';
+  if (cells <= 15) return 'mx-auto max-w-[264px] grid-cols-5 gap-2 short-screen:max-w-[250px] short-screen:gap-1.5 [@media(max-height:700px)]:max-w-none [@media(max-height:700px)]:grid-cols-8 [@media(max-height:700px)]:gap-1';
   return 'grid-cols-7 gap-1.5';
 }
 
@@ -263,6 +270,8 @@ function SlotMark({
         <span className="h-1.5 w-1.5 rounded-full bg-[#cdbf9a]" />
       ) : slot.kind === 'promiseOpen' || slot.kind === 'promise' ? (
         <Star className="h-[48%] w-[48%] fill-current" />
+      ) : slot.kind === 'gift' && slot.flies ? (
+        <Fly size={tiny ? 24 : 48} interactive={false} oversample={1.5} paused={!!reduceMotion} alwaysPlay />
       ) : slot.kind === 'gift' || slot.kind === 'giftGhost' ? (
         <motion.img
           src="/gift1.webp"
@@ -396,7 +405,7 @@ export function PromiseCard({
       animate={controls}
       style={{ rotate: -1.5 }}
       className={cn(
-        'relative w-full rounded-[20px] bg-[#fffaf0] px-4 pb-3.5 pt-4 text-[#1f3d1c] short-screen:pb-3 short-screen:pt-3 shadow-[0_2px_0_0_#e9dcbc,0_14px_18px_-12px_rgba(70,40,10,0.6)] dark:brightness-[0.94]',
+        'relative flex w-full flex-col rounded-[20px] bg-[#fffaf0] px-4 pb-3.5 pt-4 text-[#1f3d1c] short-screen:pb-3 short-screen:pt-3 shadow-[0_2px_0_0_#e9dcbc,0_14px_18px_-12px_rgba(70,40,10,0.6)] dark:brightness-[0.94]',
         className,
       )}
     >
@@ -434,7 +443,7 @@ export function PromiseCard({
       <div
         role="img"
         aria-label={slotsLabel}
-        className={cn('mt-3 grid short-screen:mt-2.5', gridClass(slots.length))}
+        className={cn('my-auto grid w-full pt-3 short-screen:pt-2.5', gridClass(slots.length))}
       >
         {slots.map((slot, index) => (
           <SlotMark
@@ -447,6 +456,162 @@ export function PromiseCard({
         ))}
       </div>
     </motion.div>
+  );
+}
+
+function TrailPip({ kind, fresh, play }: { kind: 'star' | 'day' | 'last'; fresh: boolean | null; play: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const filled = fresh !== null;
+  const hidden = reduceMotion ? { opacity: 0, scale: 1 } : { opacity: 0, scale: 2 };
+  return (
+    <span
+      className={cn(
+        'relative grid aspect-square min-w-0 max-w-[22px] flex-1 place-items-center rounded-full border-2 border-dashed',
+        kind === 'star' ? 'border-[#447d3f]' : kind === 'last' ? 'border-[#e0a52f] bg-[#fff3d6]' : 'border-[#dccb9e]',
+      )}
+    >
+      {kind === 'star' && !filled && <Star className="h-[56%] w-[56%] fill-[#447d3f] text-[#447d3f]" />}
+      {filled && (
+        <motion.span
+          initial={fresh ? hidden : false}
+          animate={fresh && !play ? hidden : { opacity: 1, scale: 1 }}
+          transition={{ duration: 0.34, ease: STAGE_EASE }}
+          className={cn(
+            'absolute inset-[-2px] grid place-items-center rounded-full text-white',
+            kind === 'star' || kind === 'last' ? 'bg-[#e9a52b]' : 'bg-[#447d3f]',
+          )}
+        >
+          {kind === 'star' ? (
+            <Star className="h-[56%] w-[56%] fill-current" />
+          ) : (
+            <Check className="h-[60%] w-[60%]" strokeWidth={4} />
+          )}
+        </motion.span>
+      )}
+    </span>
+  );
+}
+
+export function TrailCard({
+  count,
+  label,
+  foot,
+  days,
+  progress,
+  promised,
+  freshPromise = false,
+  freshDays = false,
+  play = true,
+  thud = 0,
+}: {
+  count: number;
+  label: string;
+  foot: React.ReactNode;
+  days: number;
+  progress: number;
+  promised: boolean;
+  freshPromise?: boolean;
+  freshDays?: boolean;
+  play?: boolean;
+  thud?: number;
+}) {
+  const reduceMotion = useReducedMotion();
+  const controls = useAnimationControls();
+  useEffect(() => {
+    if (thud <= 0 || reduceMotion) return;
+    void controls.start({
+      y: [0, 4, 0],
+      scale: [1, 0.99, 1],
+      transition: { duration: 0.24, ease: 'easeOut', delay: 0.16 },
+    });
+  }, [thud, reduceMotion, controls]);
+
+  return (
+    <motion.div
+      animate={controls}
+      style={{ rotate: -1.5 }}
+      className="relative w-full shrink-0 rounded-[20px] bg-[#fffaf0] px-4 pb-3 pt-3 text-[#1f3d1c] shadow-[0_2px_0_0_#e9dcbc,0_14px_18px_-12px_rgba(70,40,10,0.6)] dark:brightness-[0.94]"
+    >
+      <span
+        aria-hidden
+        className="absolute left-1/2 top-[-8px] h-[18px] w-[18px] -translate-x-1/2 rounded-full bg-[#ef7f77] shadow-[inset_-3px_-3px_0_0_rgba(150,40,40,0.3),0_3px_3px_0_rgba(60,30,10,0.35)]"
+      />
+      <div className="flex items-end justify-between gap-3">
+        <p className="flex min-w-0 items-end">
+          <TickerNumber value={count} />
+          <span className="relative -top-2 ml-2 whitespace-nowrap text-[15px] font-extrabold">{label}</span>
+        </p>
+        <span className="relative -top-2 shrink-0 text-[13px] font-extrabold tabular-nums text-[#7a6734]">
+          {foot}
+        </span>
+      </div>
+      <div
+        role="img"
+        aria-label={`${progress} of ${days} days stamped`}
+        className="mt-1.5 flex h-[22px] items-center gap-[3px]"
+      >
+        <TrailPip key="star" kind="star" fresh={promised ? freshPromise : null} play={play} />
+        {Array.from({ length: days }, (_, index) => (
+          <TrailPip
+            key={index}
+            kind={index === days - 1 ? 'last' : 'day'}
+            fresh={index < progress ? freshDays : null}
+            play={play}
+          />
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+export function InkStamp({
+  children,
+  tone = 'green',
+}: {
+  children: React.ReactNode;
+  tone?: 'green' | 'gold';
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <motion.span
+      initial={reduceMotion ? { opacity: 0, rotate: -7 } : { opacity: 0, scale: 2.1, rotate: -16 }}
+      animate={{ opacity: 1, scale: 1, rotate: -7 }}
+      transition={{ duration: 0.34, ease: STAGE_EASE }}
+      className={cn(
+        'relative top-1 inline-block rounded-[10px] border-[3px] px-2.5 py-1 text-[16px] font-black uppercase leading-none tracking-wide',
+        tone === 'gold'
+          ? 'border-[#c98612] text-[#a86a06]'
+          : 'border-[#447d3f] text-[#447d3f]',
+      )}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
+export function StageSwap({
+  id,
+  children,
+  className,
+}: {
+  id: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('grid', className)}>
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={id}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.24, delay: 0.1, ease: 'easeOut' } }}
+          exit={{ opacity: 0, transition: { duration: 0.12, ease: 'easeOut' } }}
+          className="col-start-1 row-start-1 min-w-0"
+        >
+          {children}
+        </motion.div>
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -538,7 +703,7 @@ export function PromiseStage({
   const seat = 1 + Math.round(frogHeight * 0.045);
   const boardBlock = (
     <div
-      className="relative w-full"
+      className="relative w-full shrink-0"
       style={{ marginTop: Math.round(frogHeight * 0.4) }}
     >
       <div
@@ -592,7 +757,7 @@ export function PromiseStage({
     <div className={cn(shell, 'flex-col')}>
       {backdrop}
       <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
-        <div className="mx-auto my-auto flex w-full max-w-[23rem] shrink-0 flex-col items-center">
+        <div className="mx-auto flex w-full max-w-[23rem] shrink-0 flex-col items-center pt-[max(0px,calc((100dvh-45rem)*0.4))]">
           {boardBlock}
           <div className="mt-5 w-full px-2 text-center short-screen:mt-3">
             {copy}

@@ -93,8 +93,8 @@ const notes = {
     'One more task gets me on the train. I packed two biscuits for the journey.'],
   gift: ['One more task unlocks our weekly gift. I’ve picked a spot for the ribbon.',
     'One more task earns the weekly gift. I can handle the unwrapping.'],
-  game: ['Today’s Fly Catch is ready. I’ve been practicing with a raisin.',
-    'Today’s Fly Catch is ready. My tongue and I have a plan.'],
+  game: ['Today’s Thorn Hop is ready. I’ve been practicing on the furniture.',
+    'Today’s Thorn Hop is ready. My legs and I have a plan.'],
 };
 
 export function companionNote(name: string, kind: keyof typeof notes, cursors?: CopyCursors) {

@@ -11,9 +11,10 @@ import { playFlyLand, playLeapLand } from '@/lib/catchSounds';
 import type { LeapBoardView } from '@/lib/leap/board';
 import type { LeapView } from '@/lib/leap/types';
 import { leagueName, leagueTitle, tasksWord } from '../leapCopy';
+import { LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { MomentFrog, Perch, Splash } from './pieces';
+import { MomentFrog } from './pieces';
 import styles from './Moments.module.css';
 
 const START = 700;
@@ -70,15 +71,12 @@ export function ClimbMoment({ view, climb, open, onClose }: {
     <LeapMoment open={open} label={title} mood={leapMood(view.league)} className={styles.climbing}
       onClose={() => onClose(false)} onSkip={ready ? undefined : skip}>
       <MomentTitle id={arrived ? 'done' : 'go'} title={arrived ? title : 'Look at you go!'}
-        body={leagueTitle(leagueName(view))} />
+        body={arrived ? `You passed ${places} frogs in ${leagueName(view)} this week.` : leagueTitle(leagueName(view))} />
       <div className={styles.stage}>
-        <Perch className={styles.stagePerch} dip={arrived}>
-          <Splash on={arrived} />
-          <span className={styles.stageFrog}><MomentFrog ref={frog} /></span>
-          <span className={styles.rank} data-done={arrived || undefined}>
-            <small>#</small>{shownRank}
-          </span>
-        </Perch>
+        <LeapThrone league={view.league} className={styles.stageThrone} dip={arrived}>
+          <span className={styles.seat}><MomentFrog ref={frog} /></span>
+          <span className={styles.rank} data-done={arrived || undefined}>#{shownRank}</span>
+        </LeapThrone>
       </div>
       <div className={styles.board} style={{ height: ROW * (above.length + steps + 1) + 12 }}>
         {above.map((entry) => (

@@ -95,7 +95,7 @@ function ScenarioData({ view, children }: { view: LeapView; children: ReactNode 
     <SWRConfig
       value={{
         provider: () => new Map(),
-        fallback: { [leapViewKey()]: view, '/api/leap/board': { board: sampleLeapBoard(view) } },
+        fallback: { [leapViewKey()]: view, '/api/leap/board?near=1': { board: sampleLeapBoard(view) } },
         revalidateOnMount: false,
         revalidateIfStale: false,
         revalidateOnFocus: false,
@@ -303,7 +303,8 @@ export function AdminLeapLab() {
         />
       )}
       {moment?.kind === 'goal' && goalViews[moment.index] && (
-        <GoalMoment view={goalViews[moment.index]!} open={open} onChoice={close} />
+        <GoalMoment view={goalViews[moment.index]!} open={open}
+          onChoice={(choice) => (choice === 'plus' ? play({ kind: 'plus', index: 0 }) : close())} />
       )}
       {moment?.kind === 'flow' && freeView && (
         <GoalMoment

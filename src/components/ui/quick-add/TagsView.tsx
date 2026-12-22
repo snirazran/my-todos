@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Lock, Pencil, Plus, Sparkles, Tag } from 'lucide-react';
 import { TAG_MAX_LENGTH } from './constants';
@@ -504,23 +505,16 @@ export function TagsView({
                     })}
                   </div>
                   {!isPremium && newTagAreaOccupant && (
-                    <button
-                      type="button"
-                      onClick={onPremiumLimit}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-amber-400/10 px-3 py-2 text-left text-[11.5px] font-bold leading-snug text-amber-700 transition-colors hover:bg-amber-400/20 dark:text-amber-300"
-                    >
-                      <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} />
-                      <span>
-                        Replaces{' '}
-                        <span style={{ color: newTagAreaOccupant.color }}>
+                    <div className="mt-3 flex flex-col items-start gap-2.5">
+                      <p className="text-[13px] font-semibold leading-snug text-muted-foreground">
+                        This replaces{' '}
+                        <span className="font-bold" style={{ color: newTagAreaOccupant.color }}>
                           {newTagAreaOccupant.name}
-                        </span>{' '}
-                        — free plan connects 1 tag per area.{' '}
-                        <span className="underline underline-offset-2">
-                          Keep both with Plus
                         </span>
-                      </span>
-                    </button>
+                        . The free plan connects one tag to each area.
+                      </p>
+                      <PlusButton shape="small" title="Keep both with Plus" onClick={onPremiumLimit} />
+                    </div>
                   )}
                 </div>
               )}

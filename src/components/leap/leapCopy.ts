@@ -22,6 +22,11 @@ export function leagueProgress(view: LeapView) {
   );
 }
 
+export function leagueLocked(view: LeapView, league: number) {
+  if (league <= view.league) return false;
+  return league > view.league + 1 || !leagueProgress(view).promotes;
+}
+
 export function promotionName(view: LeapView) {
   return leagueProgress(view).finalWeek ? nextLeagueName(view) : null;
 }

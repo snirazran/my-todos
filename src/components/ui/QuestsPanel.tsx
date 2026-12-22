@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import useSWR, { preload } from 'swr';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { SeasonLanePill, seasonTileTone } from '@/components/quests/SeasonTrackParts';
 import { QuestsPageSkeleton } from '@/components/ui/Skeleton';
 import { PondWaveEdge, QUEST_SECTIONS, SEASON_BANNER, SEASON_REWARD_ART, SEASON_REWARD_ROW, SEASON_SECTIONS, SEASON_TITLE } from '@/components/quests/QuestLayout';
@@ -1559,26 +1560,11 @@ function QuestSeasonEventOverlay({
             </span>
           </div>
           {upgrade && (
-            <span className="plus-cta-sway shrink-0">
-            <button
-              type="button"
-              onClick={upgrade}
-              className="plus-upgrade-button plus-club pointer-events-auto relative h-12 min-w-0 shrink-0 touch-manipulation rounded-[16px] pl-[3.4rem] pr-4 text-left focus-visible:outline-none"
-            >
-              <Icon
-                name="frogPlus"
-                className="plus-cta-frog pointer-events-none absolute -left-1 -top-5 h-14 w-14 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]"
-              />
-              <span className="relative block text-[15px] font-black leading-tight">
-                Unlock with Plus
-              </span>
-              <span className="plus-club-sub relative mt-0.5 block truncate text-[11px] font-bold leading-tight">
-                {readyPlus > 0
-                  ? `${readyPlus} ${readyPlus === 1 ? 'reward' : 'rewards'} waiting`
-                  : 'Extra season rewards'}
-              </span>
-            </button>
-            </span>
+            <PlusButton shape="small" onClick={upgrade} className="pointer-events-auto shrink-0"
+              title="Unlock with Plus"
+              sub={readyPlus > 0
+                ? `${readyPlus} ${readyPlus === 1 ? 'reward' : 'rewards'} waiting`
+                : 'Extra season rewards'} />
           )}
           {isPremium && (
             <span className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-white/20 bg-black/50 py-1 pl-1 pr-3.5 text-[13px] font-black text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md">
@@ -2100,7 +2086,7 @@ export function SeasonRewardDialog({
                   key={`${tier}-${index}-${reward.type}-${reward.itemId ?? reward.backgroundId ?? ''}`}
                   prize={prizeFor(reward, rewardCatalog)}
                   className={cn(
-                    'drop-shadow-[0_6px_4px_rgba(15,23,42,0.14)]',
+                    reward.type !== 'FLIES' && 'drop-shadow-[0_6px_4px_rgba(15,23,42,0.14)]',
                     rewards.length > 1
                       ? 'size-[min(36vw,18dvh,9rem)]'
                       : 'size-[clamp(7rem,22dvh,12rem)]',
@@ -2193,18 +2179,8 @@ export function SeasonPlusButton({ count, onUpgrade, disabled }: {
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onUpgrade}
-      disabled={disabled}
-      className="plus-upgrade-button plus-club relative mt-6 flex min-h-14 w-full touch-manipulation flex-col items-center justify-center rounded-2xl px-14 py-2 disabled:opacity-60 narrow:pl-14 narrow:pr-3"
-    >
-      <Icon name="frogPlus" className="plus-cta-frog pointer-events-none absolute -top-5 left-1 size-14 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)] roomy:left-3 roomy:size-16" />
-      <span className="text-base font-black leading-tight">Unlock with Plus</span>
-      <span className="plus-club-sub mt-0.5 text-xs font-bold leading-tight">
-        {count ? `${count} ${count === 1 ? 'reward' : 'rewards'} ready after upgrading` : 'Extra rewards as you climb'}
-      </span>
-    </button>
+    <PlusButton onClick={onUpgrade} disabled={disabled} className="mt-5" title="Unlock with Plus"
+      sub={count ? `${count} ${count === 1 ? 'reward' : 'rewards'} ready for you` : 'Extra rewards as you climb'} />
   );
 }
 

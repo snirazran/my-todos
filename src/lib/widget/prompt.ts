@@ -3,14 +3,15 @@
 import type { WidgetPinState } from './types';
 
 const STORAGE_KEY = 'frogress_widget_prompt';
-const COMPLETED_KEY = 'frogress_completed_ever';
+const PLEDGE_ASK_KEY = 'frogress_widget_pledge_asks';
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MAX_ASKS = 2;
-const SECOND_ASK_DELAY_MS = 3 * DAY_MS;
+
+const REST_BEFORE_ASK_DAYS = [0, 3, 7, 21];
 
 export const TASK_COMPLETED_EVENT = 'frogress:task-completed';
 export const PLEDGE_MADE_EVENT = 'frogress:pledge-made';
-const PLEDGE_ASK_KEY = 'frogress_widget_pledge_asks';
+
+export type WidgetMoment = 'promise' | 'firstWin' | 'dayDone' | 'streakSaved' | 'menu';
 
 function readPledgeAskedUids(): string[] {
   try {
@@ -30,13 +31,13 @@ export function recordPledgeAsk(uid: string): void {
   }
 }
 
-/** The pledge is its own ask, once per account, outside the two-ask ladder. */
+/** The pledge is its own ask, once per account, outside the ladder below. */
 export function shouldAskAfterPledge(input: {
   pinState: WidgetPinState;
   uid: string;
 }): boolean {
   if (!input.uid) return false;
-  if (input.pinState === 'unsupported' || input.pinState === 'pinned') return false;
+  if (input.pinState !== 'available') return false;
   return !readPledgeAskedUids().includes(input.uid);
 }
 
@@ -48,19 +49,9 @@ export function announcePledgeMade(): void {
   }
 }
 
-/** Lifetime completed-task count on this device, the value-moment signal. */
-export function readCompletedEver(): number {
-  try {
-    return Number(localStorage.getItem(COMPLETED_KEY) ?? '0') || 0;
-  } catch {
-    return 0;
-  }
-}
-
 /** Called when a task is ticked, so the widget ask can wait for a real win. */
 export function recordTaskCompleted(): void {
   try {
-    localStorage.setItem(COMPLETED_KEY, String(readCompletedEver() + 1));
     window.dispatchEvent(new Event(TASK_COMPLETED_EVENT));
   } catch {
     /* ignore */
@@ -70,7 +61,7 @@ export function recordTaskCompleted(): void {
 type PromptState = {
   asks: number;
   lastAskAt: number;
-  /** Set once the launcher confirms the pin, or the user says they added it. */
+  /** Set once the widget is confirmed on the home screen. */
   added: boolean;
 };
 
@@ -104,32 +95,17 @@ export function recordWidgetAdded(): void {
 }
 
 /**
- * The ask ladder. Two prompts, ever, and never before the user has ticked
- * something off.
- *
- * Accounts now start with tasks already in them, so the old worry — a cold
- * prompt showing an empty box — no longer applies; the preview looks right from
- * the first minute. The first completion is still the moment to ask, because it
- * is the first time the reward loop has actually fired for them, and the pitch
- * lands as "keep this going" rather than "here is a feature".
+ * Uninvited asks: four at most, further apart each time, and only right after
+ * something the widget would have helped with.
  */
 export function shouldAskForWidget(input: {
+  moment: Exclude<WidgetMoment, 'promise' | 'menu'>;
   pinState: WidgetPinState;
-  /** Tasks the user has ever ticked. The first one is the value moment. */
-  completedEver: number;
-  streak: number;
+  now?: number;
 }): boolean {
-  if (input.pinState === 'unsupported') return false;
-  if (input.pinState === 'pinned') return false;
-
-  const state = readPromptState();
-  if (state.added) return false;
-  if (state.asks >= MAX_ASKS) return false;
-  if (input.completedEver < 1) return false;
-
-  if (state.asks === 0) return true;
-
-  // Second and final ask: only once the streak makes the pitch concrete.
-  if (input.streak < 2) return false;
-  return Date.now() - state.lastAskAt >= SECOND_ASK_DELAY_MS;
+  if (input.pinState !== 'available') return false;
+  const { asks, lastAskAt, added } = readPromptState();
+  if (added || asks >= REST_BEFORE_ASK_DAYS.length) return false;
+  if (input.moment === 'firstWin' && asks > 0) return false;
+  return (input.now ?? Date.now()) - lastAskAt >= REST_BEFORE_ASK_DAYS[asks] * DAY_MS;
 }

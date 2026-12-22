@@ -22,7 +22,7 @@ const NOTIFICATION_TEMPLATES = [
   { id: 'story', label: 'Train story', template: () => trainNote('', storyEpisodeAt(0), 0).body },
   { id: 'train', label: 'Ready to board', template: () => companionNote('', 'train').body },
   { id: 'gift', label: 'Weekly gift', template: () => companionNote('', 'gift').body },
-  { id: 'game', label: 'Fly Catch', template: () => companionNote('', 'game').body },
+  { id: 'game', label: 'Thorn Hop', template: () => companionNote('', 'game').body },
 ];
 
 function getTodayInTz(tz: string): string {

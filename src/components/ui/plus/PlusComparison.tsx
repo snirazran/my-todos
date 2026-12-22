@@ -1,7 +1,6 @@
 'use client';
 
 import { useReducedMotion } from 'framer-motion';
-import { PondSticker } from '@/components/ui/friends/PondSticker';
 import Fly from '@/components/ui/fly';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { PLUS_PERKS as perks } from '@/lib/plusPaywall';
@@ -14,7 +13,7 @@ const rows: Comparison[] = [
   { label: 'Each gift', icon: 'closetGifts', free: `${perks.gifts.free} prize`, plus: `${perks.gifts.plus} prizes` },
   { label: 'Daily quests', icon: 'quests', free: `${perks.flies.free} flies`, plus: `${perks.flies.plus} flies` },
   { label: 'Weekly Leap goal', icon: 'leap', free: `${perks.league.free} gift`, plus: `${perks.league.plus} gifts` },
-  { label: 'Lily Pad storage', icon: 'lilyPad', free: '2 pads', plus: '3 pads' },
+  { label: 'Lily Pad storage', icon: 'dayOff', free: '2 pads', plus: '3 pads' },
   { label: 'Saved outfits', icon: 'closetSaved', free: `${perks.looks.free} looks`, plus: `${perks.looks.plus} looks` },
   { label: 'Wishlist', icon: 'saved', free: `${perks.wishlist.free} items`, plus: `${perks.wishlist.plus} items` },
   { label: 'Daily shop picks', icon: 'store', free: `${perks.special.free} items`, plus: `${perks.special.plus} items` },
@@ -25,8 +24,8 @@ const rows: Comparison[] = [
 ];
 
 const extras: { icon: IconName; text: string }[] = [
-  { icon: 'lilyPad', text: 'A free Lily Pad every month to protect your streak' },
-  { icon: 'wardrobe', text: 'Extra prizes on the Season Plus track' },
+  { icon: 'dayOff', text: 'A free Lily Pad every month to protect your streak' },
+  { icon: 'seasonPass', text: 'Extra prizes on the Season Plus track' },
   { icon: 'discount', text: `${shop.saleDiscountPercent}% off one shop pick each day` },
   { icon: 'closetHats', text: 'A legendary item to shop for every day' },
   { icon: 'planner', text: 'Personal coaching based on your week' },
@@ -66,7 +65,7 @@ export function PlusComparison({ frogName, leaving = false }: { frogName?: strin
       </table>
       <h3 className={styles.extrasTitle}>More Plus exclusives</h3>
       <ul className={styles.extras}>
-        <li><PondSticker id="royal" size={30} />Send 3 exclusive animated stickers that change daily. Friends can pin one beside their frog for 24 hours.</li>
+        <li><Icon name="closetAlbum" size={28} />Send 3 exclusive animated stickers that change daily. Friends can pin one beside their frog for 24 hours.</li>
         {extras.map(({ icon, text }) => (
           <li key={icon}><Icon name={icon} size={28} />{text}</li>
         ))}

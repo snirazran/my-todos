@@ -23,6 +23,8 @@ import {
   flyCounterState,
   flyFliesToCounter,
   holdFlyCounter,
+  parkFlies,
+  type ParkedFlies,
 } from '@/lib/flyFlight';
 import {
   creditRewardedAd,
@@ -79,12 +81,15 @@ type QuestRewardRevealEntry = {
   flyBundle?: { amount: number; claimId: string; double: FlyRewardDouble };
 };
 
+export type FlySource = Element | DOMRect | DOMRect[] | null;
+
 type FlyGainToast = {
   id: number;
   amount: number;
   from: number;
   to: number;
   launch?: DOMRect;
+  parked?: ParkedFlies | null;
   onLanded?: () => void;
 };
 
@@ -217,10 +222,11 @@ let flyOfferCounter = 0;
 function landFlies(
   amount: number,
   balanceAfter: number | undefined,
-  source?: Element | DOMRect | null,
+  source?: FlySource,
 ) {
   if (amount <= 0) return;
-  const from = launchRect(source);
+  const parked = Array.isArray(source) ? parkFlies(source) : null;
+  const from = launchRect(Array.isArray(source) ? source[0] : source);
   revealStore.setState((state) => ({ flying: state.flying + 1 }));
   let finished = false;
   const done = () => {
@@ -250,6 +256,7 @@ function landFlies(
           from: Math.max(0, before),
           to: Math.max(0, before) + amount,
           launch: from,
+          parked,
           onLanded: done,
         },
       });
@@ -258,6 +265,7 @@ function landFlies(
     }
     flyFliesToCounter({
       from,
+      parked,
       count: amount,
       onFirstLand: release,
       onAllLanded: done,
@@ -284,7 +292,7 @@ export function presentFlyReward({
 }: {
   amount: number;
   balanceAfter?: number;
-  source?: Element | DOMRect | null;
+  source?: FlySource;
   double?: FlyRewardDouble | null;
   placement?: string;
   offerDelayMs?: number;
@@ -364,7 +372,7 @@ export function enqueueQuestRewardReveal(
     // false so the balance isn't celebrated twice.
     showFlyGainPill?: boolean;
     moment?: RatingMoment;
-    source?: Element | DOMRect | null;
+    source?: FlySource;
     giftsOnly?: boolean;
   },
 ): number {
@@ -1236,7 +1244,7 @@ function FlyGainPill({ toast }: { toast: FlyGainToast }) {
   const pillRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const { launch, onLanded } = toast;
+    const { launch, parked, onLanded } = toast;
     if (!launch) {
       const startTimer = window.setTimeout(() => setValue(toast.to), 260);
       return () => window.clearTimeout(startTimer);
@@ -1245,6 +1253,7 @@ function FlyGainPill({ toast }: { toast: FlyGainToast }) {
       const pill = pillRef.current;
       flyFliesToCounter({
         from: launch,
+        parked,
         to: pill?.querySelector('.fly-purse-pad') ?? pill,
         count: toast.amount,
         onFirstLand: () => setValue(toast.to),
