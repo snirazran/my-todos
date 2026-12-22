@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, ChevronRight, X } from 'lucide-react';
-import { ProfileOverview, type ProfileAchievement } from './ProfileOverview';
+import { ProfileOverview, type ProfileAchievement, type ProfilePlace } from './ProfileOverview';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 
 export type ProfileField = 'petName' | 'yourName' | 'birthday';
@@ -38,6 +38,8 @@ export function ProfilePanel({
   data,
   onRetry,
   onOpenQuests,
+  onOpenPlus,
+  onOpenPlace,
   onSave,
   onCreateAccount,
   onDeleteData,
@@ -45,6 +47,8 @@ export function ProfilePanel({
   data: ProfileData;
   onRetry: () => void;
   onOpenQuests: () => void;
+  onOpenPlus?: () => void;
+  onOpenPlace: (place: ProfilePlace) => void;
   onSave?: (field: ProfileField, value: string) => void | Promise<void>;
   onCreateAccount?: () => void;
   onDeleteData?: () => void | Promise<void>;
@@ -71,7 +75,7 @@ export function ProfilePanel({
 
   return (
     <div className="space-y-6">
-      <ProfileOverview data={data} onRetry={onRetry} onOpenQuests={onOpenQuests} />
+      <ProfileOverview data={data} onRetry={onRetry} onOpenQuests={onOpenQuests} onOpenPlus={onOpenPlus} onOpenPlace={onOpenPlace} />
       <ProfileSection title="Edit profile" rows={rows} onEdit={setEditing} />
 
       <div className="space-y-3 pt-2 text-center">

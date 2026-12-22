@@ -159,6 +159,7 @@ export type UserDoc = {
   pondReplies?: { id: string; to: string }[];
   pondStickers?: import('@/lib/friends/gifts').ReceivedSticker[];
   pondPin?: import('@/lib/friends/gifts').StickerPins;
+  stickerBook?: import('@/lib/profile/profile').StickerBook;
   _id: string;
   name: string;
   frogName?: string;

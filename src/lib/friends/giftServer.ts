@@ -260,6 +260,11 @@ export async function openGift(userId: string, id: string, preview: boolean, dis
     if (place) set['pondPin.' + place] = pin;
     else set.pondPin = { home: pin, friends: pin };
   }
+  if (sticker) {
+    inc[`stickerBook.${sticker.id}.count`] = 1;
+    set[`stickerBook.${sticker.id}.from`] = from;
+    set[`stickerBook.${sticker.id}.at`] = Date.now();
+  }
   if (item.kind === 'furniture') {
     const grant = furnitureGrant(target.room, [item.id]);
     Object.assign(inc, grant.inc);

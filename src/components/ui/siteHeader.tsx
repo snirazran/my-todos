@@ -934,6 +934,11 @@ function MobileSheet({
           router.push('/quests#achievements');
           onClose();
         }}
+        onOpenPlus={() => setPlusOpen(true)}
+        onOpenPlace={(place) => {
+          router.push(place === 'closet' ? '/wardrobe' : '/friends');
+          onClose();
+        }}
         onCreateAccount={() => {
           router.push('/login?upgrade=1');
           onClose();
