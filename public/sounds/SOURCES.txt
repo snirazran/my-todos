@@ -10,3 +10,4 @@ To rebuild:
   pip install numpy scipy soundfile
   python scripts/sounds/render.py --samples VCSL --tone wood
   Other tone: felt (soft piano leads instead of marimba)
+  --bright 0 is muted, 1 is the brightest. The app uses the default.

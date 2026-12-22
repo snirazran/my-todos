@@ -8,6 +8,8 @@ from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
 
 SR = 44100
 NOTE = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+BRIGHT = 0.7
+KEY = 4
 LADDER = ['G4', 'A4', 'B4', 'D5', 'E5', 'G5', 'A5', 'B5']
 
 
@@ -16,11 +18,17 @@ def hz(name):
     return 440 * 2 ** ((semis - 69) / 12)
 
 
+def pitch(name):
+    return hz(name) * 2 ** (KEY / 12)
+
+
 def db(value):
     return 10 ** (value / 20)
 
 
 def filt(x, cut, kind, order=2):
+    if kind == 'low':
+        cut = min(cut, 0.42 * SR)
     return sosfilt(butter(order, cut, kind, fs=SR, output='sos'), x)
 
 
@@ -68,7 +76,7 @@ class Bank:
         self.cache[rel] = x / np.abs(x).max()
         return self.cache[rel]
 
-    def pitch(self, rel, near):
+    def tuning(self, rel, near):
         if rel not in self.pitches:
             x = self.load(rel)[int(0.05 * SR):int(0.75 * SR)]
             power = np.abs(np.fft.rfft(x * np.hanning(len(x)), 2 ** 19))
@@ -77,24 +85,24 @@ class Bank:
             self.pitches[rel] = freqs[band][np.argmax(power[band])]
         return self.pitches[rel]
 
-    def note(self, kind, freq, dur, vel=1.0, bend=None, soft=4.0, attack=0.005):
+    def note(self, kind, freq, dur, vel=1.0, bend=None, soft=4.0, attack=0.003):
         source, rel = min(self.sets[kind], key=lambda item: abs(np.log(freq / item[0])))
         x = self.load(rel)
         n = int(dur * SR)
-        rate = np.full(n, freq / self.pitch(rel, source))
+        rate = np.full(n, freq / self.tuning(rel, source))
         if bend is not None:
             rate = rate * 2 ** (np.interp(np.arange(n) / SR, bend[0], bend[1]) / 12)
         pos = np.cumsum(rate) - rate[0]
         y = np.interp(pos, np.arange(len(x)), x, right=0)
         y = filt(y, max(60, freq * 0.72), 'high', 4)
-        y = filt(y, max(1100, freq * soft), 'low')
+        y = filt(y, max(1100, freq * soft) * (1 + 1.4 * BRIGHT), 'low')
         return fade(y, attack, dur * 0.6) * vel
 
     def hit(self, name, dur, vel=1.0, rate=1.0, soft=1500):
         x = self.load(self.oneshots[name])
         n = int(dur * SR)
         y = np.interp(np.arange(n) * rate, np.arange(len(x)), x, right=0)
-        return fade(filt(y, soft, 'low'), 0.003, dur * 0.6) * vel
+        return fade(filt(y, soft * (1 + 1.2 * BRIGHT), 'low'), 0.002, dur * 0.6) * vel
 
 
 
@@ -102,8 +110,8 @@ def bubble(freq, dur=0.12, rise=0.6, vel=1.0):
     t = np.arange(int(dur * SR)) / SR
     curve = freq * (1 + rise * (t / dur) ** 1.4)
     phase = 2 * np.pi * np.cumsum(curve) / SR
-    env = np.exp(-t * 5.2 / dur) * (1 - np.exp(-t * 380))
-    return fade((np.sin(phase) + 0.06 * np.sin(2 * phase)) * env, 0.002, dur * 0.35) * vel
+    env = np.exp(-t * 5.2 / dur) * (1 - np.exp(-t * 600))
+    return fade((np.sin(phase) + (0.06 + 0.16 * BRIGHT) * np.sin(2 * phase) + 0.07 * BRIGHT * np.sin(3 * phase)) * env, 0.002, dur * 0.35) * vel
 
 
 def splash(dur=0.5, vel=1.0, seed=3):
@@ -120,7 +128,7 @@ def splash(dur=0.5, vel=1.0, seed=3):
 def air(dur, low, high, peak=0.4, vel=1.0, seed=5):
     rng = np.random.default_rng(seed)
     n = int(dur * SR)
-    x = filt(filt(rng.normal(0, 1, n), low, 'high'), high, 'low')
+    x = filt(filt(rng.normal(0, 1, n), low, 'high'), high * (1 + 0.9 * BRIGHT), 'low')
     u = np.arange(n) / n
     env = np.where(u < peak, np.sin(np.pi / 2 * u / peak), np.cos(np.pi / 2 * (u - peak) / (1 - peak))) ** 2
     return x / np.abs(x).max() * env * vel
@@ -142,13 +150,13 @@ def voice(freqs, vowels, dur, croak=0.0, croak_until=1.0, vel=1.0, breath=0.004,
     keys = [p[0] for p in vowels]
     tracks = [np.interp(u, keys, [VOWELS[p[1]][i] * size for p in vowels]) for i in range(3)]
     out = np.zeros(n)
-    for k in range(1, int(3200 / f0.min()) + 1):
+    for k in range(1, int(6000 / f0.min()) + 1):
         fk = f0 * k
         amp = np.zeros(n)
-        for track, width, level in zip(tracks, (170, 230, 320), (1.0, 0.42, 0.05)):
+        for track, width, level in zip(tracks, (170, 230, 320), (1.0, 0.42 + 0.3 * BRIGHT, 0.05 + 0.16 * BRIGHT)):
             amp += level / (1 + ((fk - track) / width) ** 2)
-        out += amp * k ** -0.9 * (fk < 3200) * np.sin(phase * k + k * k * 0.31)
-    out = filt(out, 1500, 'low')
+        out += amp * k ** (0.4 * BRIGHT - 0.9) * (fk < 6000) * np.sin(phase * k + k * k * 0.31)
+    out = filt(out, 1500 + 3800 * BRIGHT, 'low')
     out = out / np.abs(out).max() + filt(rng.normal(0, 1, n), [500, 1500], 'band') * breath
     if croak:
         gate = np.clip((croak_until - u) * 8, 0, 1) * croak
@@ -174,7 +182,7 @@ def room(seconds, bright, seed):
     channels = []
     for _ in range(2):
         tail = rng.normal(0, 1, len(t)) * np.exp(-t * 6.9 / seconds) * np.minimum(1, t / 0.03)
-        tail = filt(filt(tail, 260, 'high'), bright, 'low')
+        tail = filt(filt(tail, 260 + 300 * BRIGHT, 'high'), bright, 'low')
         channels.append(tail / np.sqrt(np.sum(tail ** 2)))
     return np.stack(channels, 1)
 
@@ -198,23 +206,32 @@ class Mix:
             dry[start:start + len(x), 1] += x * np.sin(angle) * 1.2
             send[start:start + len(x)] += x
         out = dry + np.stack([fftconvolve(send, self.ir[:, c])[:size] for c in range(2)], 1) * wet
-        return [fade(filt(out[:, c], 5000, 'low'), 0.001, max(0.03, tail * 0.8)) for c in range(2)]
+        return [fade(filt(out[:, c], 5000 + 6000 * BRIGHT, 'low'), 0.001, max(0.03, tail * 0.8)) for c in range(2)]
 
 
 class Pond:
     def __init__(self, bank, tone):
         self.bank = bank
         self.wood, self.felt = {'wood': (0.8, 0.4), 'felt': (0.22, 0.95)}[tone]
-        self.ir = room(0.8, 2900, 11)
+        self.ir = room(0.75, 2900 + 3600 * BRIGHT, 11)
 
     def lead(self, freq, dur=0.7, vel=1.0):
         x = self.bank.note('marimba', freq, dur, self.wood) + self.bank.note('piano', freq, dur, self.felt, soft=5.5)
         t = np.arange(len(x)) / SR
-        x += 0.1 * np.sin(4 * np.pi * freq * t) * np.exp(-t * 9) * np.minimum(1, t / 0.008)
-        return x * vel
+        return (x + self.shine(freq, dur)) * vel
+
+    def shine(self, freq, dur):
+        t = np.arange(int(dur * SR)) / SR
+        out = 0.1 * np.sin(4 * np.pi * freq * t) * np.exp(-t * 9)
+        for k, level, fall in [(2, 0.5, 6), (3, 0.36, 9), (4, 0.3, 12), (5, 0.18, 16), (6, 0.15, 20), (8, 0.1, 28)]:
+            if freq * k < 8000:
+                out += 1.25 * BRIGHT * level / (1 + (freq * k / 2700) ** 2) * np.sin(2 * np.pi * freq * k * t + k) * np.exp(-t * fall)
+        tap = air(0.014, 1800, 3400, 0.12) * 0.22 * BRIGHT
+        out[:len(tap)] += tap
+        return fade(out, 0.0015, dur * 0.5)
 
     def glow(self, freq, dur=1.0, vel=1.0):
-        return self.bank.note('vibes', freq, dur, 0.5 * vel, soft=4.0, attack=0.012)
+        return self.bank.note('vibes', freq, dur, 0.5 * vel, soft=4.0, attack=0.006) + 0.45 * vel * self.shine(freq, dur)
 
     def bass(self, freq, dur=0.6, vel=1.0):
         return self.bank.note('marimba', freq, dur, 0.6 * vel, soft=4) + self.bank.note('piano', freq, dur, 0.35 * vel, soft=4)
@@ -223,20 +240,20 @@ class Pond:
         n = int(dur * SR)
         out = np.zeros(n)
         for name in names:
-            f = hz(name)
+            f = pitch(name)
             out += voice([(0, f * 0.99), (0.12, f), (1, f)], [(0, 'oo'), (0.4, 'o'), (1, 'oo')], dur, vel=0.24, breath=0)
         t = np.arange(n) / SR
-        return filt(out, 1100, 'low') * np.minimum(1, t / min(0.2, dur / 3)) * vel
+        return filt(out, 1100 + 1700 * BRIGHT, 'low') * np.minimum(1, t / min(0.2, dur / 3)) * vel
 
     def call(self, low, high, length=0.34, vel=1.0):
-        return ribbit(hz(low) / 2, hz(high) / 2, length, 0.6 * vel)
+        return ribbit(pitch(low) / 2, pitch(high) / 2, length, 0.6 * vel)
 
     def ripple(self, names, gap=0.07, vel=1.0):
         out = np.zeros(int((len(names) * gap + 0.7) * SR))
         for i, name in enumerate(names):
-            f = hz(name)
+            f = pitch(name)
             start = int(i * gap * SR)
-            for part in (bubble(f, 0.11, 0.05, 0.5), self.glow(f, 0.6, 0.45)):
+            for part in (bubble(f, 0.11, 0.05, 0.5), self.glow(f, 0.6, 0.45), BRIGHT * 0.3 * self.glow(f * 2, 0.6, 0.45)):
                 out[start:start + len(part)] += part * (0.6 + 0.4 * i / len(names))
         return out * vel
 
@@ -253,19 +270,19 @@ def build(pond):
 
     def run(mix, names, at, gap, vel=0.8, dur=0.8, grow=0.0, voice=pond.lead):
         for i, name in enumerate(names):
-            mix.add(voice(hz(name), dur, vel + grow * i), at + gap * i, 1, 0.5 * (i / max(1, len(names) - 1) - 0.5))
+            mix.add(voice(pitch(name), dur, vel + grow * i), at + gap * i, 1, 0.5 * (i / max(1, len(names) - 1) - 0.5))
         return at + gap * (len(names) - 1)
 
-    put('whoosh', pond.mix().add(air(0.29, 260, 1100, 0.42)), 0, 0, -18.5)
-    put('slurp', pond.mix().add(air(0.36, 280, 1000, 0.7, 0.5, 8)).add(bubble(230, 0.2, 0.7, 0.3), 0.14), 0, 0, -18)
+    put('whoosh', pond.mix().add(air(0.29, 260, 1100, 0.42)), 0, 0, -20)
+    put('slurp', pond.mix().add(air(0.36, 280, 1000, 0.7, 0.5, 8)).add(bubble(230, 0.2, 0.7, 0.3), 0.14), 0, 0, -20)
 
-    put('tick', pond.mix().add(bubble(520, 0.05, 0.25, 0.7)).add(b.hit('log', 0.05, 0.4, 1.5)), 0.03, 0.05, -34)
-    put('add', pond.mix().add(bubble(300, 0.13, 0.9, 0.8)).add(pond.lead(hz('D5'), 0.4, 0.45), 0.085), 0.2, 0.2, -28)
-    put('pop', pond.mix().add(bubble(hz('G4'), 0.09, 0.9, 1)), 0.05, 0.08, -28)
+    put('tick', pond.mix().add(bubble(640, 0.05, 0.25, 0.7)).add(b.hit('log', 0.05, 0.4, 1.5)), 0.03, 0.05, -34)
+    put('add', pond.mix().add(bubble(380, 0.13, 0.9, 0.8)).add(pond.lead(pitch('D5'), 0.4, 0.45), 0.085), 0.2, 0.2, -28)
+    put('pop', pond.mix().add(bubble(pitch('G4'), 0.09, 0.9, 1)), 0.05, 0.08, -28)
     put('gulp', pond.mix().add(bubble(260, 0.11, -0.3, 1)).add(bubble(210, 0.15, 0.9, 1), 0.085).add(b.hit('loglow', 0.16, 0.25, 1.3), 0.08), 0.06, 0.08, -25)
 
     for i, name in enumerate(LADDER):
-        f = hz(name)
+        f = pitch(name)
         m = pond.mix().add(pond.lead(f * 0.75, 0.35, 0.42)).add(pond.lead(f, 0.85, 0.95), 0.12)
         m.add(ribbit(f * 0.375, f / 2, 0.3, 0.2))
         if i >= 3:
@@ -275,15 +292,15 @@ def build(pond):
         put(f'done-{i + 1}', m, 0.35, 0.28, -24 + max(0, 3 - i) * 0.6)
         put(f'fly-{i + 1}', pond.mix().add(pond.lead(f, 0.35, 0.8)).add(bubble(f / 2, 0.08, 0.5, 0.4)), 0.15, 0.18, -29 + max(0, 3 - i) * 0.6)
 
-    golden = pond.mix().add(pond.ripple(['D5', 'G5', 'B5', 'D6'], 0.075, 1.0)).add(pond.lead(hz('G4'), 1.0, 0.45), 0.02)
+    golden = pond.mix().add(pond.ripple(['D5', 'G5', 'B5', 'D6'], 0.075, 1.0)).add(pond.lead(pitch('G4'), 1.0, 0.45), 0.02)
     put('golden', golden, 0.4, 0.4, -26, True)
 
     for i, (low, high) in enumerate([('D5', 'G5'), ('G5', 'B5'), ('B5', 'D6')]):
-        put(f'combo-{i + 1}', pond.mix().add(pond.glow(hz(low), 0.6, 0.8)).add(pond.glow(hz(high), 0.6, 0.7), 0.07), 0.25, 0.3, -29)
+        put(f'combo-{i + 1}', pond.mix().add(pond.glow(pitch(low), 0.6, 0.8)).add(pond.glow(pitch(high), 0.6, 0.7), 0.07), 0.25, 0.3, -29)
 
-    put('saved', pond.mix().add(pond.lead(hz('G4'), 0.5, 0.7)).add(pond.lead(hz('D5'), 0.85, 0.85), 0.12), 0.3, 0.28, -26)
+    put('saved', pond.mix().add(pond.lead(pitch('G4'), 0.5, 0.7)).add(pond.lead(pitch('D5'), 0.85, 0.85), 0.12), 0.3, 0.28, -26)
 
-    quest = pond.mix().add(pond.call('D4', 'G4', 0.32, 0.45)).add(pond.bass(hz('G3'), 0.8, 0.6), 0.13)
+    quest = pond.mix().add(pond.call('D4', 'G4', 0.32, 0.45)).add(pond.bass(pitch('G3'), 0.8, 0.6), 0.13)
     run(quest, ['G4', 'B4', 'D5', 'G5'], 0.13, 0.095, 0.7, 0.9, 0.05)
     put('quest', quest, 0.5, 0.35, -25, True)
 
@@ -291,18 +308,18 @@ def build(pond):
 
     def phrase(m, at, gap, vel=0.85):
         for i, (name, beat) in enumerate(melody):
-            m.add(pond.lead(hz(name), 1.5 if beat == 6 else 0.75, vel), at + beat * gap, 1, -0.2 + 0.08 * i)
+            m.add(pond.lead(pitch(name), 1.5 if beat == 6 else 0.75, vel), at + beat * gap, 1, -0.2 + 0.08 * i)
         return at + 6 * gap
 
-    reward = pond.mix().add(pond.bass(hz('G3'), 1.0, 0.7))
+    reward = pond.mix().add(pond.bass(pitch('G3'), 1.0, 0.7))
     end = run(reward, ['G4', 'D5', 'B4', 'G5'], 0, 0.09, 0.8, 1.1)
     reward.add(pond.pad(['G4', 'B4', 'D5'], 1.1, 0.6), end).add(pond.call('D4', 'G4', 0.34, 0.45), end + 0.12)
     reward.add(pond.ripple(['G5', 'B5', 'D6'], 0.09, 0.5), end + 0.1)
     put('reward', reward, 0.6, 0.4, -24.5, True)
 
-    day = pond.mix().add(pond.bass(hz('G3'), 0.8, 0.6), 0.15)
+    day = pond.mix().add(pond.bass(pitch('G3'), 0.8, 0.6), 0.15)
     end = phrase(day, 0, 0.15)
-    day.add(pond.bass(hz('C4'), 0.6, 0.45), 0.45).add(pond.bass(hz('D4'), 0.6, 0.45), 0.6).add(pond.bass(hz('G3'), 1.5, 0.75), end)
+    day.add(pond.bass(pitch('C4'), 0.6, 0.45), 0.45).add(pond.bass(pitch('D4'), 0.6, 0.45), 0.6).add(pond.bass(pitch('G3'), 1.5, 0.75), end)
     day.add(pond.pad(['D4', 'G4', 'B4'], 1.5, 0.8), end - 0.05)
     day.add(pond.call('D4', 'G4', 0.36, 0.5), end + 0.45, 1, -0.3).add(pond.call('G4', 'B4', 0.32, 0.36), end + 0.72, 1, 0.3)
     day.add(pond.ripple(['B4', 'D5', 'G5', 'B5'], 0.09, 0.5), end + 0.08)
@@ -311,23 +328,23 @@ def build(pond):
     streak = pond.mix()
     end = run(streak, ['G3', 'D4', 'G4', 'A4', 'B4', 'D5'], 0, 0.085, 0.5, 0.7, 0.05)
     end += 0.1
-    streak.add(pond.bass(hz('G3'), 1.2, 0.75), end).add(pond.lead(hz('G5'), 1.4, 0.85), end)
+    streak.add(pond.bass(pitch('G3'), 1.2, 0.75), end).add(pond.lead(pitch('G5'), 1.4, 0.85), end)
     streak.add(pond.pad(['G4', 'D5'], 1.2, 0.65), end).add(pond.call('G4', 'B4', 0.32, 0.45), end + 0.28)
     put('streak', streak, 0.7, 0.4, -24.5, True)
 
-    mile = pond.mix().add(pond.bass(hz('G3'), 0.8, 0.65), 0.15).add(pond.bass(hz('C4'), 0.6, 0.5), 0.45).add(pond.bass(hz('D4'), 0.6, 0.5), 0.6)
+    mile = pond.mix().add(pond.bass(pitch('G3'), 0.8, 0.65), 0.15).add(pond.bass(pitch('C4'), 0.6, 0.5), 0.45).add(pond.bass(pitch('D4'), 0.6, 0.5), 0.6)
     mid = phrase(mile, 0, 0.15)
-    mile.add(pond.bass(hz('E4'), 0.8, 0.5), mid)
+    mile.add(pond.bass(pitch('E4'), 0.8, 0.5), mid)
     top = run(mile, ['D5', 'E5', 'D5'], mid + 0.3, 0.15, 0.7, 0.7) + 0.28
-    mile.add(pond.bass(hz('C4'), 0.7, 0.5), mid + 0.3).add(pond.bass(hz('D4'), 0.7, 0.55), mid + 0.6)
-    mile.add(pond.bass(hz('G3'), 1.9, 0.85), top).add(pond.lead(hz('G5'), 1.9, 0.9), top).add(pond.lead(hz('B4'), 1.9, 0.5), top)
+    mile.add(pond.bass(pitch('C4'), 0.7, 0.5), mid + 0.3).add(pond.bass(pitch('D4'), 0.7, 0.55), mid + 0.6)
+    mile.add(pond.bass(pitch('G3'), 1.9, 0.85), top).add(pond.lead(pitch('G5'), 1.9, 0.9), top).add(pond.lead(pitch('B4'), 1.9, 0.5), top)
     mile.add(pond.pad(['G3', 'D4', 'G4', 'B4'], 2.1, 0.9), top - 0.05)
     for i, (low, high) in enumerate([('D4', 'G4'), ('G4', 'B4'), ('B4', 'D5')]):
         mile.add(pond.call(low, high, 0.34, 0.42), top + 0.5 + 0.24 * i, 1, [-0.4, 0.4, 0][i])
     mile.add(pond.ripple(['G4', 'B4', 'D5', 'G5', 'B5'], 0.1, 0.5), top + 0.1)
     put('milestone', mile, 0.9, 0.42, -23.5, True)
 
-    leap = pond.mix().add(splash(0.5, 0.45)).add(bubble(230, 0.18, 0.9, 0.7)).add(pond.bass(hz('G3'), 1.0, 0.7), 0.03)
+    leap = pond.mix().add(splash(0.5, 0.45)).add(bubble(230, 0.18, 0.9, 0.7)).add(pond.bass(pitch('G3'), 1.0, 0.7), 0.03)
     run(leap, ['G4', 'D5', 'G5'], 0.05, 0.1, 0.8, 1.1)
     leap.add(pond.call('D4', 'G4', 0.32, 0.45), 0.4)
     put('leap', leap, 0.6, 0.38, -24.5, True)
@@ -339,7 +356,7 @@ def build(pond):
     put('box-open', pond.mix().add(bubble(280, 0.14, 1.2, 1)).add(b.hit('log', 0.2, 0.35, 0.95, 1100)).add(pond.ripple(['G4', 'D5', 'G5'], 0.07, 0.7), 0.05), 0.3, 0.32, -25, True)
 
     def toot(names, dur, vel):
-        return sum(b.note('ocarina', hz(name), dur, 0.3, ([0, 0.07, dur * 0.8, dur], [-0.8, 0, 0, -0.7]), 2.2, 0.04) for name in names) * vel
+        return sum(b.note('ocarina', pitch(name), dur, 0.3, ([0, 0.07, dur * 0.8, dur], [-0.8, 0, 0, -0.7]), 2.2, 0.04) for name in names) * vel
 
     depart = pond.mix().add(toot(['G4', 'B4', 'D5'], 0.22, 0.7)).add(toot(['G4', 'B4', 'D5'], 0.6, 0.7), 0.29)
     for i in range(6):
@@ -352,14 +369,14 @@ def build(pond):
     home.add(pond.call('D4', 'G4', 0.36, 0.5), end + 0.12).add(pond.pad(['G4', 'B4'], 0.9, 0.5), end)
     put('return', home, 0.5, 0.36, -24.5, True)
 
-    story = pond.mix().add(air(0.24, 500, 1700, 0.4, 0.12)).add(pond.glow(hz('G5'), 1.1, 0.45), 0.36)
+    story = pond.mix().add(air(0.24, 500, 1700, 0.4, 0.12)).add(pond.glow(pitch('G5'), 1.1, 0.45), 0.36)
     run(story, ['B4', 'E5'], 0.12, 0.12, 0.6, 0.9)
     put('story', story, 0.4, 0.42, -26, True)
 
-    put('equip', pond.mix().add(air(0.17, 350, 1300, 0.35, 0.22)).add(pond.lead(hz('G5'), 0.4, 0.5), 0.09).add(bubble(420, 0.08, 0.6, 0.35), 0.08), 0.15, 0.18, -28)
+    put('equip', pond.mix().add(air(0.17, 350, 1300, 0.35, 0.22)).add(pond.lead(pitch('G5'), 0.4, 0.5), 0.09).add(bubble(420, 0.08, 0.6, 0.35), 0.08), 0.15, 0.18, -28)
 
     for tier in range(5):
-        m = pond.mix().add(pond.bass(hz('G3'), 0.8, 0.45 + 0.08 * tier))
+        m = pond.mix().add(pond.bass(pitch('G3'), 0.8, 0.45 + 0.08 * tier))
         end = run(m, ['G4', 'B4', 'D5', 'G5'][:2 + min(tier, 2)], 0, 0.09, 0.75, 1.0)
         if tier >= 2:
             m.add(pond.call('D4', 'G4', 0.32, 0.42), end + 0.16)
@@ -367,30 +384,30 @@ def build(pond):
             m.add(pond.pad(['G4', 'B4', 'D5'], 1.2, 0.65), end)
             m.add(pond.ripple(['D5', 'G5', 'B5'][:tier - 1], 0.09, 0.55), end + 0.12)
         if tier >= 4:
-            m.add(pond.lead(hz('B5'), 1.2, 0.5), end + 0.42).add(pond.call('G4', 'B4', 0.32, 0.34), end + 0.46, 1, 0.3)
+            m.add(pond.lead(pitch('B5'), 1.2, 0.5), end + 0.42).add(pond.call('G4', 'B4', 0.32, 0.34), end + 0.46, 1, 0.3)
         put(f'buy-{tier + 1}', m, 0.3 + 0.08 * tier, 0.32, -26.5 + 0.5 * tier, tier >= 2)
 
-    put('piece', pond.mix().add(b.hit('log', 0.14, 0.55, 1.2, 1200)).add(pond.lead(hz('D5'), 0.7, 0.7), 0.05).add(pond.lead(hz('G5'), 0.8, 0.4), 0.14), 0.25, 0.25, -25.5)
+    put('piece', pond.mix().add(b.hit('log', 0.14, 0.55, 1.2, 1200)).add(pond.lead(pitch('D5'), 0.7, 0.7), 0.05).add(pond.lead(pitch('G5'), 0.8, 0.4), 0.14), 0.25, 0.25, -25.5)
 
-    plus = pond.mix().add(pond.pad(['G3', 'D4', 'B4'], 1.2, 0.7)).add(pond.bass(hz('G3'), 1.0, 0.55))
+    plus = pond.mix().add(pond.pad(['G3', 'D4', 'B4'], 1.2, 0.7)).add(pond.bass(pitch('G3'), 1.0, 0.55))
     end = phrase(plus, 0.1, 0.2, 0.8)
     plus.add(pond.pad(['C4', 'E4', 'G4'], 0.8, 0.6), 0.65).add(pond.pad(['G3', 'D4', 'G4', 'B4'], 2.1, 0.95), end - 0.05)
-    plus.add(pond.bass(hz('C4'), 0.8, 0.45), 0.7).add(pond.bass(hz('G3'), 1.7, 0.75), end)
+    plus.add(pond.bass(pitch('C4'), 0.8, 0.45), 0.7).add(pond.bass(pitch('G3'), 1.7, 0.75), end)
     plus.add(pond.call('D4', 'G4', 0.38, 0.45), end + 0.6).add(pond.ripple(['B4', 'D5', 'G5', 'B5'], 0.11, 0.5), end + 0.1)
     put('plus', plus, 0.9, 0.46, -24, True)
 
-    sad = voice([(0, hz('D4') / 1), (0.3, hz('D4')), (1, hz('B3'))], [(0, 'o'), (1, 'oo')], 0.26, vel=0.45)
+    sad = voice([(0, pitch('D4') / 1), (0.3, pitch('D4')), (1, pitch('B3'))], [(0, 'o'), (1, 'oo')], 0.26, vel=0.45)
     put('miss', pond.mix().add(bubble(330, 0.13, -0.35, 0.8)).add(sad, 0.05), 0.12, 0.18, -28)
-    put('chime', pond.mix().add(pond.lead(hz('D5'), 0.9, 0.75)).add(pond.lead(hz('G5'), 1.3, 0.75), 0.18).add(pond.glow(hz('G4'), 1.2, 0.5), 0.18), 0.5, 0.38, -24.5)
+    put('chime', pond.mix().add(pond.lead(pitch('D5'), 0.9, 0.75)).add(pond.lead(pitch('G5'), 1.3, 0.75), 0.18).add(pond.glow(pitch('G4'), 1.2, 0.5), 0.18), 0.5, 0.38, -24.5)
 
     for i, (low, high, length) in enumerate([('D4', 'G4', 0.32), ('G4', 'E4', 0.3), ('E4', 'A4', 0.36)]):
-        put(f'frog-{i + 1}', pond.mix().add(pond.call(low, high, length)).add(bubble(hz(high) / 2, 0.1, 0.3, 0.25), length * 0.42), 0.15, 0.18, -26)
+        put(f'frog-{i + 1}', pond.mix().add(pond.call(low, high, length)).add(bubble(pitch(high) / 2, 0.1, 0.3, 0.25), length * 0.42), 0.15, 0.18, -26)
     return out
 
 
 def loudness(channels):
     x = np.mean(channels, 0)
-    x = filt(x, 180, 'high') + 0.58 * filt(x, 1500, 'high')
+    x = filt(x, 250, 'high') + 0.58 * filt(x, 1500, 'high')
     win = int(0.1 * SR)
     power = np.convolve(x ** 2, np.ones(win) / win, 'valid') if len(x) > win else np.array([np.sum(x ** 2) / win])
     return 10 * np.log10(power.max() + 1e-12)
@@ -400,7 +417,7 @@ def master(channels, level):
     env = np.maximum(np.abs(channels[0]), np.abs(channels[1]))
     last = len(env) - np.argmax(env[::-1] > env.max() * db(-50))
     channels = [fade(c[:last], 0.001, min(0.2, last / SR * 0.35)) for c in channels]
-    gain = db(level + 2.2 - loudness(channels))
+    gain = db(level + 1.6 - loudness(channels))
     return [c * min(gain, 0.8 / env.max()) for c in channels]
 
 
@@ -415,8 +432,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--samples', required=True)
     parser.add_argument('--tone', choices=['wood', 'felt'], default='wood')
+    parser.add_argument('--bright', type=float, default=BRIGHT)
+    parser.add_argument('--key', type=int, default=KEY)
     parser.add_argument('--out', default='public/sounds')
     args = parser.parse_args()
+    globals().update(BRIGHT=args.bright, KEY=args.key)
     target = Path(args.out)
     target.mkdir(parents=True, exist_ok=True)
     for name, (channels, level, stereo) in build(Pond(Bank(args.samples), args.tone)).items():
