@@ -291,10 +291,11 @@
 }
 @keyframes padIn { from { transform: scale(.4); opacity: 0; } }
 @keyframes drop {
-  0% { transform: translateY(-30cqh); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
-  22% { opacity: 1; }
-  58% { transform: scale(1.1, .86); }
-  78% { transform: translateY(-3%) scale(.97, 1.04); }
+  0% { transform: scale(.2); opacity: 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  12% { opacity: 1; }
+  44% { transform: translateY(-5.5cqh) scale(1.02, 1.06); animation-timing-function: cubic-bezier(.6, 0, .9, .6); }
+  68% { transform: scale(1.12, .84); }
+  84% { transform: translateY(-3%) scale(.96, 1.05); }
   100% { transform: none; }
 }
 @keyframes flit {

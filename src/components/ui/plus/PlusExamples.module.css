@@ -116,10 +116,12 @@
 @keyframes kickHat { 30% { transform: scale(1.1, .86); } 65% { transform: scale(.96, 1.05); } }
 @keyframes kickBonus { 30% { transform: scale(1.1, .86); } 65% { transform: scale(.96, 1.05); } }
 @keyframes padFall {
-  0% { transform: translateY(-150px) rotate(-24deg) scale(1.3); opacity: 0; animation-timing-function: ease-in; }
+  0% { transform: translate(-12cqw, 36cqw) rotate(-24deg) scale(.5); opacity: 0; animation-timing-function: cubic-bezier(.15, .6, .35, 1); }
   14% { opacity: 1; }
-  78% { transform: translateY(0) rotate(3deg); animation-timing-function: ease-out; }
-  88% { transform: translateY(3px) scale(1.12, .84); }
+  50% { transform: translate(0, -2.6cqw) rotate(8deg) scale(1.7); animation-timing-function: ease-in-out; }
+  62% { transform: translate(0, -3cqw) rotate(4deg) scale(1.7); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  78% { transform: scale(1.12, .84); }
+  90% { transform: scale(.96, 1.05); }
   100% { transform: none; }
 }
 @keyframes fetchX {
@@ -144,7 +146,7 @@
   .gift[data-kick="hat"] .box { animation: kickHat .36s ease-out; }
   .gift[data-kick="bonus"] .box { animation: kickBonus .36s ease-out; }
   .reward[data-double] > svg { animation: stamp .34s ease-out; }
-  .saved[data-fall="true"] { animation: padFall .78s both; }
+  .saved[data-fall="true"] { animation: padFall .86s both; }
   .landing[data-flying="true"] { animation: fetchX .96s linear both, fetchY .96s linear both; }
 }
 @media (hover:hover) and (pointer:fine) {
