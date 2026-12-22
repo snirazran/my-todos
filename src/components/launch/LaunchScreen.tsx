@@ -26,12 +26,6 @@ function settle(root: HTMLElement | null) {
       easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
     });
   });
-  root.querySelectorAll<HTMLElement>('[data-ripple]').forEach((el) => {
-    el.getAnimations().forEach(({ effect }) => {
-      const iteration = effect?.getComputedTiming().currentIteration;
-      effect?.updateTiming({ iterations: iteration == null ? 0 : iteration + 1 });
-    });
-  });
 }
 
 export function LaunchScreen() {
@@ -77,8 +71,12 @@ export function LaunchScreen() {
       className="launch-screen fixed inset-0 z-[100000] bg-background"
     >
       <div className="launch-stage absolute left-1/2 top-1/2">
-        <LaunchFrog ref={frogRef} />
-        <PondWordmark curved className="launch-wordmark absolute left-1/2 text-[#447d3f] dark:text-[#9bd17a]" />
+        <LaunchFrog ref={frogRef} winking={phase === 'leaving'} />
+        <PondWordmark
+          curved
+          className="launch-wordmark absolute left-1/2 text-[#16372a] dark:text-[#f8f9e6]"
+          frogClassName="text-[#6cc04a] dark:text-[#91da70]"
+        />
       </div>
     </div>
   );
