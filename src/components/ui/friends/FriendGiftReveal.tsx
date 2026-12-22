@@ -26,10 +26,11 @@ type Phase = 'wrapped' | 'opening' | 'rising' | 'out';
 
 const LID_OFF_MS = 640;
 const RISE_MS = 380;
+const RIM = 'polygon(-300% -300%, 400% -300%, 400% 64%, 100% 64%, 50% 71%, 0% 64%, -300% 64%)';
 
 export function FriendGiftReveal({ gift, onClose }: { gift: IncomingGift; onClose: () => void }) {
   return (
-    <MomentStage label={'A gift from ' + gift.from} onClose={onClose}>
+    <MomentStage label={'A gift from ' + gift.from} zoom={1.14} frogAt="left" onClose={onClose}>
       <GiftSteps gift={gift} />
     </MomentStage>
   );
@@ -46,6 +47,9 @@ function GiftSteps({ gift }: { gift: IncomingGift }) {
   const [started, setStarted] = useState(false);
   const [present, setPresent] = useState<Present>();
   const [error, setError] = useState('');
+  const [path, setPath] = useState({ x: 0, y: 0, start: 0, lift: 0 });
+  const box = useRef<HTMLDivElement>(null);
+  const center = useRef<HTMLSpanElement>(null);
   const requested = useRef(false);
   const opening = phase === 'opening' || phase === 'rising';
 
@@ -80,6 +84,16 @@ function GiftSteps({ gift }: { gift: IncomingGift }) {
     const delay = reduce ? 0 : !ready ? 450 : started ? LID_OFF_MS : 1500;
     const timer = window.setTimeout(() => {
       if (!reduce) playThwip({ duration: 0.3, reach: 0.9 });
+      const from = box.current?.getBoundingClientRect();
+      const to = center.current?.getBoundingClientRect();
+      if (from && to) {
+        setPath({
+          x: to.left - from.left - from.width / 2,
+          y: to.top - from.top - from.height / 2,
+          start: from.height * 0.24,
+          lift: from.height * -0.3,
+        });
+      }
       setPhase(reduce ? 'out' : 'rising');
     }, delay);
     return () => window.clearTimeout(timer);
@@ -152,24 +166,26 @@ function GiftSteps({ gift }: { gift: IncomingGift }) {
       </MomentCopy>
       <MomentArt>
         {out && <Glow />}
-        <div className={cn(styles.deliver, 'relative grid size-[var(--u)] place-items-center')}>
-          <motion.div aria-hidden className="absolute inset-0" initial={false}
-            animate={out ? { y: '70%', scale: 0.8, opacity: 0 } : { y: '0%', scale: 1, opacity: 1 }} transition={{ duration: reduce ? 0 : 0.3, ease: [0.5, 0, 0.9, 0.5] }}>
-            {(!ready || reduce) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src="/gift1.webp" alt="" className="absolute left-[14%] top-[2%] w-[72%] object-contain" />
-            )}
-            {!reduce && <div className={cn('pointer-events-none absolute -top-[56%] left-1/2 h-[164%] w-[122%] -translate-x-1/2', !ready && 'opacity-0')}>
-              <GiftRive color={0} ambient="jump" eager triggerOpen={!!present} onReady={() => setReady(true)}
-                onOpenStart={() => { setStarted(true); playBoxPop(); }} />
-            </div>}
-          </motion.div>
+        <span ref={center} className="absolute left-1/2 top-1/2" />
+        {out && <Burst />}
+      </MomentArt>
+      <div ref={box} className={styles.box}>
+        <div className={cn(styles.land, 'size-full')}>
+          <span aria-hidden className="absolute inset-x-[8%] top-[82%] h-[9%] rounded-[50%] bg-[#12300f]/45 blur-[4px]" />
+          {(!ready || reduce) && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/gift1.webp" alt="" className={cn('absolute bottom-[4.3%] left-[17%] w-[66%] object-contain', out && 'opacity-0')} />
+          )}
+          {!reduce && <div className={cn('pointer-events-none absolute inset-0', !ready && 'opacity-0')}>
+            <GiftRive color={0} ambient="shake" eager triggerOpen={!!present} onReady={() => setReady(true)}
+              onOpenStart={() => { setStarted(true); playBoxPop(); }} />
+          </div>}
           {showItem && (
-            <div className="absolute -inset-x-[20%] -top-[60%] bottom-0" style={out ? undefined : { clipPath: 'polygon(0 0, 100% 0, 100% 60%, 50% 65%, 0 60%)' }}>
-              <motion.div role="img" aria-label={item.name} className="absolute bottom-[4%] left-1/2 -ml-[calc(var(--u)*.46)] size-[calc(var(--u)*.92)]"
-                initial={reduce ? false : { y: '22%', scale: 0.42, rotate: -8 }}
-                animate={out ? { y: '0%', scale: 1, rotate: 0 } : { y: '-42%', scale: 0.62, rotate: 6 }}
-                transition={reduce ? { duration: 0 } : out ? { type: 'spring', duration: 0.7, bounce: 0.46 } : { duration: RISE_MS / 1000, ease: [0.2, 0.8, 0.3, 1] }}>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center" style={out ? undefined : { clipPath: RIM }}>
+              <motion.div role="img" aria-label={item.name} className="size-[calc(var(--u)*.92)] shrink-0"
+                initial={reduce ? false : { x: 0, y: path.start, scale: 0.24, rotate: -8 }}
+                animate={out ? { x: path.x, y: path.y, scale: 1, rotate: 0 } : { x: 0, y: path.lift, scale: 0.44, rotate: 6 }}
+                transition={reduce ? { duration: 0 } : out ? { type: 'spring', duration: 0.75, bounce: 0.36 } : { duration: RISE_MS / 1000, ease: [0.2, 0.8, 0.3, 1] }}>
                 <div className={cn('relative size-full drop-shadow-[0_10px_10px_rgba(3,28,26,.35)]', out && styles.float)}>
                   {item.kind === 'item' ? <ItemArt item={item} /> :
                     // eslint-disable-next-line @next/next/no-img-element
@@ -178,11 +194,10 @@ function GiftSteps({ gift }: { gift: IncomingGift }) {
               </motion.div>
             </div>
           )}
-          {out && <Burst />}
         </div>
         {!showItem && <button type="button" onClick={unwrap} disabled={opening} aria-label={'Unwrap gift from ' + gift.from}
-          className="absolute inset-0 z-40 cursor-pointer touch-manipulation outline-none" />}
-      </MomentArt>
+          className="absolute inset-0 cursor-pointer touch-manipulation outline-none" />}
+      </div>
       <MomentFooter error={error}>
         {out ? <div className={styles.rise}>
           {present?.attachedSticker

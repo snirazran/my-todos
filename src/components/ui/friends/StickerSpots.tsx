@@ -1,22 +1,25 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { preload } from 'react-dom';
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { Check, Plus } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { playPop, playThwip } from '@/lib/catchSounds';
+import { playPop, playThwip, playTick } from '@/lib/catchSounds';
 import type { Sticker, StickerPin, StickerPlace } from '@/lib/friends/gifts';
 import { flySticker } from '@/lib/friends/stickerFlight';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
-import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import { cn } from '@/lib/utils';
 import { POP } from './MailFx';
 import styles from './Moment.module.css';
 import { useMomentStage } from './MomentStage';
+import { MY_PAD, SIGN_SRC } from './pondPads';
+import { PondNeighbors } from './PondNeighbors';
+import { SCENE_SRC } from './PondStage';
 import { PondSticker } from './PondSticker';
+import type { PlacedSpots, StuckNodes } from './useStickerPlacing';
 
 const TILT = -12;
 const SPOTS = {
@@ -25,33 +28,36 @@ const SPOTS = {
 } as const;
 
 const HOME_ART = '/room/posters/rainy-day.webp';
-const POND_ART = '/pond/pond-scene.webp';
 
 export function preloadSpots() {
-  [HOME_ART, POND_ART, ...STARTER_SKINS.slice(1).map(skin => skin.image)].forEach(src => preload(src, { as: 'image' }));
+  [HOME_ART, SCENE_SRC, SIGN_SRC].forEach(src => preload(src, { as: 'image' }));
 }
 
-function HomeArt() {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={HOME_ART} alt="" draggable={false} className="absolute -left-[67%] -top-[21%] w-[234%] max-w-none" />;
-}
-
-function PondArt() {
+function HomeArt({ children }: { children: ReactNode }) {
   return <>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={POND_ART} alt="" draggable={false} className="absolute -left-[20%] -top-[92%] w-[140%] max-w-none" />
-    {STARTER_SKINS.slice(1).map((skin, i) => (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img key={skin.key} src={skin.image} alt="" draggable={false} className={cn('absolute top-[15%] w-[24%]', i ? 'left-[77%]' : '-left-[1%]')} />
-    ))}
+    <img src={HOME_ART} alt="" draggable={false} className="absolute -left-[67%] -top-[21%] w-[234%] max-w-none" />
+    <span className="absolute left-1/2 top-[10%] block aspect-[8/9] w-[62%] -translate-x-1/2">{children}</span>
   </>;
 }
 
-function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, busy, onStick }: {
+function PondArt({ children }: { children: ReactNode }) {
+  return (
+    <span className="absolute -left-[5%] -top-[41%] block aspect-[1170/2089] w-[110%]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={SCENE_SRC} alt="" draggable={false} className="absolute inset-0 size-full max-w-none" />
+      <PondNeighbors />
+      <span className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: MY_PAD.x + '%', top: MY_PAD.y + '%', width: MY_PAD.w * 100 + '%' }}>{children}</span>
+    </span>
+  );
+}
+
+function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, busy, onToggle }: {
   place: StickerPlace; sticker: Sticker; from: RefObject<DOMRect | null>; placed: boolean; tilt: number;
-  stuck: RefObject<HTMLElement | null>; current?: Sticker['id']; hovered: boolean; busy: boolean; onStick: () => void;
+  stuck: RefObject<StuckNodes>; current?: Sticker['id']; hovered: boolean; busy: boolean; onToggle: () => void;
 }) {
   const { label, hint } = SPOTS[place];
+  const Art = place === 'home' ? HomeArt : PondArt;
   const { resolvedIndices } = useWardrobeIndices(true);
   const reduce = useReducedMotion();
   const { leaving } = useMomentStage();
@@ -65,7 +71,7 @@ function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, bus
       setLanded(false);
       return;
     }
-    stuck.current = target.current;
+    stuck.current[place] = target.current;
     if (reduce || !from.current || !target.current) {
       setLanded(true);
       return;
@@ -89,27 +95,25 @@ function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, bus
       animate={card}
       disabled={busy}
       aria-pressed={placed}
-      aria-label={`Stick ${sticker.name} on ${label}. ${hint}`}
+      aria-label={`${placed ? 'Remove' : 'Stick'} ${sticker.name} on ${label}. ${hint}`}
       onClick={() => {
-        if (placed) return;
         hapticTick();
-        playThwip({ duration: 0.2, reach: 0.4 });
-        onStick();
+        if (placed) playTick();
+        else playThwip({ duration: 0.2, reach: 0.4 });
+        onToggle();
       }}
       className="group relative w-[min(44vw,190px,23dvh)] min-w-0 touch-manipulation outline-none short:w-[min(43vw,25dvh)]"
     >
-      <span className={cn('block rounded-[18px] bg-white p-2 pb-3 shadow-[0_10px_24px_rgba(3,28,26,.35)] transition-transform duration-200 ease-out group-focus-visible:ring-4 group-focus-visible:ring-[#a4dc5c]',
-        !placed && 'motion-safe:group-active:scale-[.97]')}
+      <span className={cn('block rounded-[18px] bg-white p-2 pb-3 shadow-[0_10px_24px_rgba(3,28,26,.35)] transition-transform duration-200 ease-out group-focus-visible:ring-4 group-focus-visible:ring-[#a4dc5c]')}
         style={{ transform: hovered ? 'scale(1.06)' : `rotate(${tilt}deg)` }}>
         <span aria-hidden className="relative block aspect-[1/1.12] w-full">
           <span className="absolute inset-0 overflow-hidden rounded-xl bg-[#74a89b]">
-            {place === 'home' ? <HomeArt /> : <PondArt />}
-            <span className={cn('absolute left-1/2 block aspect-[8/9] w-[62%] -translate-x-1/2', place === 'home' ? 'top-[10%]' : 'top-[16%]')}>
+            <Art>
               <Frog ref={frog} width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} paused={!placed || leaving} pokeable={false}
                 placeholder={<span className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} /></span>} />
-            </span>
+            </Art>
           </span>
-          <span className="absolute left-[3%] top-[47%] grid aspect-square w-[37%] place-items-center">
+          <span className="absolute left-[2%] grid aspect-square w-[35%] place-items-center" style={{ top: place === 'home' ? '47%' : '54%' }}>
             {placed ? (
               <span ref={target} className={cn('absolute inset-0 -rotate-12 [&_svg]:size-full', leaving && 'invisible')}>
                 <PondSticker id={sticker.id} size={72} />
@@ -123,7 +127,7 @@ function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, bus
           </span>
         </span>
         <span className="mt-2.5 block text-center text-[17px] font-black leading-none text-[#24452a]">{label}</span>
-        <span className="mt-1 block text-center text-[12.5px] font-bold leading-tight text-[#24452a]/70">{hint}</span>
+        <span className="mt-1 block text-center text-[12.5px] font-bold leading-tight text-[#24452a]/70">{landed ? 'Tap to remove' : hint}</span>
       </span>
       <AnimatePresence>
         {landed && (
@@ -137,15 +141,15 @@ function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, bus
   );
 }
 
-export function StickerSpots({ sticker, from, stuck, place, pins, hovered, busy, onStick }: {
-  sticker: Sticker; from: RefObject<DOMRect | null>; stuck: RefObject<HTMLElement | null>; place?: StickerPlace;
-  pins?: Partial<Record<StickerPlace, StickerPin>>; hovered?: StickerPlace; busy: boolean; onStick: (place: StickerPlace) => void;
+export function StickerSpots({ sticker, from, stuck, placed, pins, hovered, busy, onToggle }: {
+  sticker: Sticker; from: RefObject<DOMRect | null>; stuck: RefObject<StuckNodes>; placed: PlacedSpots;
+  pins?: Partial<Record<StickerPlace, StickerPin>>; hovered?: StickerPlace; busy: boolean; onToggle: (place: StickerPlace) => void;
 }) {
   return (
     <div role="group" aria-label={`Where to stick ${sticker.name}`} className="flex justify-center gap-3.5">
       {(['home', 'friends'] as const).map((spot, i) => (
-        <Spot key={spot} place={spot} sticker={sticker} from={from} stuck={stuck} placed={place === spot} tilt={i ? 2.5 : -2.5}
-          current={pins?.[spot]?.sticker} hovered={hovered === spot} busy={busy} onStick={() => onStick(spot)} />
+        <Spot key={spot} place={spot} sticker={sticker} from={from} stuck={stuck} placed={placed[spot]} tilt={i ? 2.5 : -2.5}
+          current={pins?.[spot]?.sticker} hovered={hovered === spot} busy={busy} onToggle={() => onToggle(spot)} />
       ))}
     </div>
   );

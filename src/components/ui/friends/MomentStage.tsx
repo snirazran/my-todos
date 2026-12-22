@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
@@ -13,14 +13,17 @@ import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 import { dialogKeys } from './GiftKit';
 import styles from './Moment.module.css';
+import { PondNeighbors } from './PondNeighbors';
 
 const LEAVE_MS = 260;
+
+export type FrogSpot = 'left' | 'center' | 'away';
 
 type Stage = {
   cheer: (emote: FrogEmote) => void;
   close: () => void;
   setBusy: (busy: boolean) => void;
-  setFrogAway: (away: boolean) => void;
+  setFrog: (spot: FrogSpot) => void;
   beforeLeave: RefObject<(() => void) | null>;
   leaving: boolean;
 };
@@ -36,12 +39,20 @@ export function useMomentStage() {
 export const momentPrimary = 'flex min-h-[54px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-[#a4dc5c] px-4 text-[17px] font-black text-[#1d3f18] shadow-[0_4px_0_#5f9a35] transition-transform duration-150 motion-safe:active:translate-y-[3px] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1d4a3c]';
 export const momentQuiet = 'min-h-11 w-full touch-manipulation rounded-xl px-3 text-[15px] font-bold text-white/85 hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
-export function MomentStage({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+const FROG_SPOT: Record<FrogSpot, CSSProperties> = {
+  left: { transform: 'translateX(calc(var(--frog) * -.36))' },
+  center: { transform: 'none' },
+  away: { transform: 'translateY(24px)', opacity: 0 },
+};
+
+export function MomentStage({ label, zoom = 1, frogAt = 'center', without, onClose, children }: {
+  label: string; zoom?: number; frogAt?: FrogSpot; without?: string; onClose: () => void; children: ReactNode;
+}) {
   const { resolvedIndices } = useWardrobeIndices(true);
   const frog = useRef<FrogHandle>(null);
   const beforeLeave = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
-  const [frogAway, setFrogAway] = useState(false);
+  const [spot, setFrog] = useState(frogAt);
   const [leaving, setLeaving] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -69,21 +80,23 @@ export function MomentStage({ label, onClose, children }: { label: string; onClo
     beforeLeave.current = null;
     setLeaving(true);
   }, []);
-  const stage = useMemo(() => ({ cheer, close, setBusy, setFrogAway, beforeLeave, leaving }), [cheer, close, leaving]);
+  const stage = useMemo(() => ({ cheer, close, setBusy, setFrog, beforeLeave, leaving }), [cheer, close, leaving]);
 
   return createPortal(
     <StageContext.Provider value={stage}>
       <div role="dialog" aria-modal="true" aria-label={label} aria-busy={busy}
         onKeyDown={event => dialogKeys(event, !!busy, close)}
+        style={{ '--zoom': zoom } as CSSProperties}
         className={cn(styles.stage, styles.enter, leaving && styles.leave, 'fixed inset-0 z-[1700] select-none overflow-hidden bg-[#1c5a52] text-white', leaving && 'pointer-events-none')}>
         <div aria-hidden className={styles.scene}>
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
+          <PondNeighbors without={without} />
         </div>
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(130%_62%_at_50%_52%,rgba(6,48,42,.18)_0%,rgba(5,38,36,.62)_62%,rgba(4,30,30,.82)_100%)]" />
-        <div aria-hidden className={cn('absolute left-1/2 z-[16] aspect-[8/9] transition-[opacity,transform] duration-200 ease-out', frogAway && 'pointer-events-none translate-y-6 opacity-0')}
-          style={{ height: 'var(--frog)', top: 'calc(var(--pad) - var(--frog) * .79)', marginLeft: 'calc(var(--frog) * -.4444)' }}>
+        <div aria-hidden className={cn('absolute left-1/2 z-[16] aspect-[8/9] ease-[cubic-bezier(.3,.7,.3,1)] motion-safe:transition-[opacity,transform]', spot === 'away' ? 'pointer-events-none duration-200' : 'duration-500')}
+          style={{ ...FROG_SPOT[spot], height: 'var(--frog)', top: 'calc(var(--pad) - var(--frog) * .79)', marginLeft: 'calc(var(--frog) * -.4444)' }}>
           <span className="absolute inset-x-[17%] top-[74%] h-[9%] rounded-[50%] bg-[#173b15]/40 blur-[3px]" />
-          <Frog ref={frog} width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} paused={frogAway || leaving}
+          <Frog ref={frog} width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} paused={spot === 'away' || leaving}
             placeholder={<div className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} /></div>} />
         </div>
         {children}
@@ -124,7 +137,7 @@ export function FriendNote({ from, indices, note }: { from: string; indices?: Fr
 }
 
 export function MomentArt({ children }: { children: ReactNode }) {
-  return <div className={cn(styles.art, 'z-[15]')}><div className={cn(styles.unit, 'relative isolate grid size-full place-items-center')}>{children}</div></div>;
+  return <div className={cn(styles.art, 'z-[15]')}><div className="relative isolate grid size-full place-items-center">{children}</div></div>;
 }
 
 export function MomentFooter({ error, children }: { error?: string; children: ReactNode }) {

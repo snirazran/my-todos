@@ -14,16 +14,17 @@ import styles from './Moment.module.css';
 import { FriendNote, MomentArt, MomentCopy, MomentFooter, momentLine, momentPrimary, momentQuiet, MomentStage, useMomentStage } from './MomentStage';
 import { ENVELOPE_MS, StickerEnvelope, type EnvelopeStage } from './StickerEnvelope';
 import { preloadSpots, StickerSpots } from './StickerSpots';
-import { useStickerPlacing } from './useStickerPlacing';
+import { useStickerPlacing, type PlacedSpots, type StuckNodes } from './useStickerPlacing';
 import { PondSticker } from './PondSticker';
 
 const DELIVER_MS = 820;
 const FLIGHT_MS = 640;
 
-const DONE = {
-  home: { title: 'It’s on your Home!', line: 'Look for it beside your frog for 24 hours.' },
-  friends: { title: 'It’s in your pond!', line: 'Your friends will see it for 24 hours.' },
-} as const;
+function placedCopy({ home, friends }: PlacedSpots) {
+  if (home && friends) return { title: 'It’s in both places!', line: 'Look for it for the next 24 hours.' };
+  return home ? { title: 'It’s on your Home!', line: 'Want it on Friends too? Tap it.' }
+    : { title: 'It’s in your pond!', line: 'Want it on your Home too? Tap it.' };
+}
 
 export function StickerSteps({ id, sticker, from, indices, note, heading, auto = false, owned = false, after }: {
   id: string; sticker: Sticker; from: string; indices?: FrogIndices; note?: ReceivedSticker['note'];
@@ -33,7 +34,7 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
   const reduce = !!useReducedMotion();
   const { user } = useAuth();
   const { data: inbox } = useGiftInbox(user?.uid);
-  const { cheer, close, setBusy: setStageBusy, setFrogAway } = useMomentStage();
+  const { cheer, close, setBusy: setStageBusy, setFrog } = useMomentStage();
   const [envelope, setEnvelope] = useState<EnvelopeStage>('sealed');
   const [step, setStep] = useState<'reveal' | 'place' | 'kept'>('reveal');
   const [keeping, setKeeping] = useState(false);
@@ -42,19 +43,19 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
   const received = useRef(owned);
   const hero = useRef<HTMLDivElement>(null);
   const flyFrom = useRef<DOMRect | null>(null);
-  const stuck = useRef<HTMLElement | null>(null);
+  const stuck = useRef<StuckNodes>({});
   const spots = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const [pins] = useState(() => ({ home: inbox?.pin, friends: inbox?.friendsPin }));
-  const { place, busy, error, setError, stick } = useStickerPlacing({
+  const { placed, busy, error, setError, toggle } = useStickerPlacing({
     id, stuck, here: usePathname() === '/friends' ? 'friends' : 'home',
-    save: async (next, previous) => {
-      if (received.current) await pinAction({ action: 'pin', id, place: next });
-      else await pinAction({ action: 'open', id, display: true, place: next });
+    save: async (place, on) => {
+      if (received.current) await pinAction({ action: on ? 'pin' : 'unpin', id, place });
+      else await pinAction({ action: 'open', id, display: true, place });
       received.current = true;
-      if (previous) await pinAction({ action: 'unpin', id, place: previous });
     },
   });
+  const anywhere = placed.home || placed.friends;
 
   useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
 
@@ -86,23 +87,24 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
   }, [auto, reduce, unseal]);
 
   useEffect(() => {
-    setFrogAway(step === 'place');
-    return () => setFrogAway(false);
-  }, [step, setFrogAway]);
+    setFrog(step === 'place' ? 'away' : 'center');
+  }, [step, setFrog]);
+
+  useEffect(() => () => setFrog('center'), [setFrog]);
 
   useEffect(() => {
-    if (!place) {
+    if (!anywhere) {
       setSettled(false);
       return;
     }
     const timer = window.setTimeout(() => setSettled(true), reduce ? 0 : FLIGHT_MS);
     return () => window.clearTimeout(timer);
-  }, [place, reduce]);
+  }, [anywhere, reduce]);
 
   function choose(next: StickerPlace) {
-    const source = place ? stuck.current : hero.current;
+    const source = placed.home ? stuck.current.home : placed.friends ? stuck.current.friends : hero.current;
     flyFrom.current = source?.getBoundingClientRect() ?? null;
-    void stick(next);
+    void toggle(next);
   }
 
   function spotAt(x: number, y: number) {
@@ -140,7 +142,7 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
   );
 
   if (step === 'place') {
-    const done = place && settled ? DONE[place] : undefined;
+    const done = anywhere && settled ? placedCopy(placed) : undefined;
     return (
       <>
         <MomentCopy title={done?.title ?? 'Where should it go?'}>
@@ -150,7 +152,7 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
           <motion.div initial={false} animate={{ height: done ? 0 : 'auto' }} transition={{ duration: reduce ? 0 : 0.34, ease: [0.32, 0.72, 0, 1] }} className="relative z-30">
             <motion.div layoutId={reduce ? undefined : 'moment-sticker'} transition={{ type: 'spring', duration: 0.55, bounce: 0.25 }}
               className="mb-[2.4dvh] size-[min(38vw,17dvh,150px)]">
-              <motion.div ref={hero} drag={!place && !busy} dragSnapToOrigin dragElastic={1} dragMomentum={false} whileDrag={{ scale: 1.08, rotate: -6 }}
+              <motion.div ref={hero} drag={!anywhere && !busy} dragSnapToOrigin dragElastic={1} dragMomentum={false} whileDrag={{ scale: 1.08, rotate: -6 }}
                 onDragStart={() => { hapticTick(); playTick(); }}
                 onDrag={event => {
                   const point = event as PointerEvent;
@@ -162,16 +164,16 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
                   setHovered(undefined);
                   if (next) choose(next);
                 }}
-                className={cn('size-full cursor-grab touch-none active:cursor-grabbing [&_svg]:size-full', place && 'invisible')}>
+                className={cn('size-full cursor-grab touch-none active:cursor-grabbing [&_svg]:size-full', anywhere && 'invisible')}>
                 <PondSticker id={sticker.id} size={150} />
               </motion.div>
             </motion.div>
           </motion.div>
           <div ref={spots} className={styles.rise}>
-            <StickerSpots sticker={sticker} from={flyFrom} stuck={stuck} place={place} pins={pins} hovered={hovered} busy={busy} onStick={choose} />
+            <StickerSpots sticker={sticker} from={flyFrom} stuck={stuck} placed={placed} pins={pins} hovered={hovered} busy={busy} onToggle={choose} />
           </div>
         </div>
-        <MomentFooter error={error}>{done ? finish : place ? null : later}</MomentFooter>
+        <MomentFooter error={error}>{done ? finish : anywhere ? null : later}</MomentFooter>
       </>
     );
   }

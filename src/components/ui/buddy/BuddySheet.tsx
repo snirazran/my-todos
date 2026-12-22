@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { ChevronLeft, Heart, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet';
@@ -12,12 +12,9 @@ import { warmFrogStamps } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import type { FrogIndices } from '@/lib/friends/indices';
-import type { FrogEmote } from '@/lib/frogEmotes';
-import { canCue, POP } from '@/components/ui/friends/MailFx';
+import { PondNeighbors } from '@/components/ui/friends/PondNeighbors';
+import { FRONT_PADS } from '@/components/ui/friends/pondPads';
 import { MiniEnvelope } from '@/components/ui/friends/StickerEnvelope';
-import { playPop } from '@/lib/catchSounds';
-import { hapticTick } from '@/lib/haptics';
-import { useSheetEntered } from '@/lib/sheetEntered';
 import { GoalArt } from './GoalArt';
 
 type Props = {
@@ -34,7 +31,6 @@ type Props = {
   zIndex?: number;
   indices?: Partial<FrogIndices>;
   partner?: Partial<FrogIndices>;
-  arrive?: boolean;
   letters?: number;
   cheers?: number;
 };
@@ -87,15 +83,12 @@ export function BuddySheet(props: Props) {
   );
 }
 
-function PondBuddy({ look, paused, arrive, onLand, cheers = 0, emote = 'celebrate' }: {
-  look: Partial<FrogIndices>; paused?: boolean; arrive?: boolean; onLand?: () => void; cheers?: number; emote?: FrogEmote;
-}) {
+function PondBuddy({ look, paused, cheers = 0 }: { look: Partial<FrogIndices>; paused?: boolean; cheers?: number }) {
   const reduced = useReducedMotion();
-  const entered = useSheetEntered();
   const frog = useRef<FrogHandle>(null);
   useEffect(() => {
-    if (cheers) frog.current?.fireEmote(emote);
-  }, [cheers, emote]);
+    if (cheers) frog.current?.fireEmote('celebrate');
+  }, [cheers]);
 
   const src = starterImage(look);
   const frame = src ? <StarterFrogFrame src={src} /> : (
@@ -103,29 +96,20 @@ function PondBuddy({ look, paused, arrive, onLand, cheers = 0, emote = 'celebrat
       <FrogSnapshot width="100%" height="100%" indices={look} visualOffsetY={0} />
     </div>
   );
-  if (reduced && !arrive) return frame;
+  if (reduced) return frame;
   return (
-    <Frog ref={frog} width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame}
-      arrive={arrive ? 'drop' : undefined} holdArrival={!entered} greet={arrive ? 'love' : undefined} onArrived={onLand} />
+    <Frog ref={frog} width="100%" height="100%" indices={look} visualOffsetY={0} paused={paused} placeholder={frame} />
   );
 }
 
 function Content({
-  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner, arrive, letters, cheers = 0,
+  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner, letters, cheers,
 }: Props & Pick<BaseSheetRenderProps, 'bindScroll'>) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reduce = useReducedMotion();
-  const [met, setMet] = useState(!arrive);
-  const cheered = cheers > 0;
   const solo = letters !== undefined;
-
-  function meet() {
-    setMet(true);
-    hapticTick();
-    if (canCue()) playPop(2);
-  }
 
   useEffect(() => {
     const launcher = document.activeElement;
@@ -175,14 +159,13 @@ function Content({
     >
       <div aria-hidden className="pointer-events-none relative aspect-[2.1] max-h-[29dvh] w-full shrink-0 overflow-hidden bg-[#70bbbc] [@media(max-height:620px)]:aspect-[2.65] [@media(max-height:480px)]:hidden">
         {/* Anchor the feet to the two middle lily pads, even when the top is cropped. */}
-        <div className={cn('absolute bottom-0 left-1/2 aspect-[1170/2089] w-[83%] -translate-x-1/2', solo ? 'translate-y-[25%]' : 'translate-y-[41%]')}>
+        <div className={cn('absolute bottom-0 left-1/2 aspect-[1170/2089] -translate-x-1/2', solo ? 'w-[72%] translate-y-[25%]' : 'w-[83%] translate-y-[41%]')}>
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
+          {solo && <PondNeighbors pads={FRONT_PADS} />}
           {(solo ? [indices] : [indices, partner ?? inviteBuddy]).map((look, i) => look && (
-            <div key={i} className={cn('buddy-flow-frog absolute aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', solo ? 'left-1/2 top-[69%] w-[44%]' : i ? 'left-[78%] top-[56%] -scale-x-100' : 'left-[22.8%] top-[56%]')}
-              style={{ '--frog-drop-start': '-120%' } as React.CSSProperties}>
-              <div className={cn('absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px] transition-opacity duration-150', i && !met && 'opacity-0')} />
-              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered}
-                arrive={!!i && arrive} onLand={meet} cheers={cheers} />
+            <div key={i} className={cn('absolute aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', solo ? 'left-1/2 top-[69%] w-[44%]' : i ? 'left-[78%] top-[56%] -scale-x-100' : 'left-[22.8%] top-[56%]')}>
+              <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
+              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} cheers={cheers} />
             </div>
           ))}
           {solo ? (
@@ -194,14 +177,7 @@ function Content({
               ))}
             </AnimatePresence>
           ) : (
-            <div className="absolute left-1/2 top-[42%] grid h-[8%] w-[8%] -translate-x-1/2 place-items-center">
-              {met && (
-                <motion.span className="size-full" initial={arrive && !reduce ? { scale: 0 } : false}
-                  animate={{ scale: cheered ? 1.5 : 1 }} transition={POP}>
-                  <Heart className="size-full fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
-                </motion.span>
-              )}
-            </div>
+            <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
           )}
         </div>
       </div>

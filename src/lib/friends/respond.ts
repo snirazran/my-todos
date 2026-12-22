@@ -14,6 +14,7 @@ export type FriendRequestAlert = {
 export type BuddyInviteAlert = {
   bondId: string;
   direction: 'incoming' | 'outgoing';
+  withUserId?: string;
   withName: string;
   withIndices?: FrogIndices;
   text: string;

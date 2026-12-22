@@ -4,43 +4,50 @@ import { holdSticker, launchSticker } from '@/lib/friends/stickerFlight';
 import { useSheetStore } from '@/lib/sheetStore';
 import { useMomentStage } from './MomentStage';
 
+export type PlacedSpots = Record<StickerPlace, boolean>;
+export type StuckNodes = Partial<Record<StickerPlace, HTMLElement | null>>;
+
 export function useStickerPlacing({ id, here, save, stuck }: {
-  id: string; here: StickerPlace; stuck: RefObject<HTMLElement | null>;
-  save: (place: StickerPlace, previous?: StickerPlace) => Promise<unknown>;
+  id: string; here: StickerPlace; stuck: RefObject<StuckNodes>;
+  save: (place: StickerPlace, on: boolean) => Promise<unknown>;
 }) {
   const { setBusy: setStageBusy, beforeLeave } = useMomentStage();
-  const [place, setPlace] = useState<StickerPlace>();
+  const [placed, setPlaced] = useState<PlacedSpots>({ home: false, friends: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const launched = useRef(false);
+  const isHere = placed[here];
 
   useEffect(() => () => {
     if (!launched.current) holdSticker();
   }, []);
 
   useEffect(() => {
-    if (place !== here) return;
+    if (!isHere) return;
     beforeLeave.current = () => {
-      if (!stuck.current || useSheetStore.getState().count > 1) return;
+      const node = stuck.current[here];
+      if (!node || useSheetStore.getState().count > 1) return;
       launched.current = true;
-      launchSticker(id, stuck.current.getBoundingClientRect());
+      launchSticker(id, node.getBoundingClientRect());
     };
     return () => { beforeLeave.current = null; };
-  }, [place, here, id, stuck, beforeLeave]);
+  }, [isHere, here, id, stuck, beforeLeave]);
 
-  async function stick(next: StickerPlace) {
-    if (busy || next === place) return;
-    const previous = place;
+  async function toggle(place: StickerPlace) {
+    if (busy) return;
+    const on = !placed[place];
+    const show = (value: boolean) => {
+      setPlaced(current => ({ ...current, [place]: value }));
+      if (place === here) holdSticker(value ? id : undefined);
+    };
     setBusy(true);
     setStageBusy(true);
     setError('');
-    setPlace(next);
-    holdSticker(next === here ? id : undefined);
+    show(on);
     try {
-      await save(next, previous);
+      await save(place, on);
     } catch (e) {
-      setPlace(previous);
-      holdSticker(previous === here ? id : undefined);
+      show(!on);
       setError(e instanceof Error ? e.message : 'Could not place the sticker. Please try again.');
     } finally {
       setBusy(false);
@@ -48,5 +55,5 @@ export function useStickerPlacing({ id, here, save, stuck }: {
     }
   }
 
-  return { place, busy, error, setError, stick };
+  return { placed, busy, error, setError, toggle };
 }

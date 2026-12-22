@@ -81,5 +81,5 @@ function MailOnToday({ uid }: { uid: string }) {
   if (shown.length > 1) return <PondMailSheet mail={mail} open={open} onClose={close} />;
   const [item] = shown;
   if (item.kind === 'gift') return open ? <OpenGift gift={item.gift} onClose={close} /> : null;
-  return <InvitePopup key={item.key} mail={item} open={open} onClose={close} />;
+  return open ? <InvitePopup key={item.key} mail={item} onClose={close} /> : null;
 }
