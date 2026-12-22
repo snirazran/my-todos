@@ -8,13 +8,13 @@ import { useStore } from 'zustand';
 import confetti from 'canvas-confetti';
 import { Sparkles } from 'lucide-react';
 import type { SweepReward, SweepRollEntry } from '@/lib/models/QuestStreakConfig';
-import type { Rarity } from '@/lib/skins/catalog';
+import { rarityRank, type Rarity } from '@/lib/skins/catalog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
-import { playCelebrate, playTick } from '@/lib/catchSounds';
+import { playPurchaseFanfare, playTick } from '@/lib/catchSounds';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import {
@@ -22,6 +22,8 @@ import {
   type QuestRewardSummary,
   type RevealCatalog,
 } from '@/components/ui/questRewardReveal';
+import { LotusBonus } from '@/components/ui/lotus-bonus/LotusBonus';
+import { lotusSteps } from '@/components/ui/lotus-bonus/ladder';
 import { cn } from '@/lib/utils';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
 
@@ -47,9 +49,10 @@ const rollStore = createStore<{ roll: RollRequest | null }>(() => ({ roll: null 
 let rollCounter = 0;
 
 /**
- * Sweep claims arrive with the table they were drawn from, so the reel can
- * show the real prize pool before landing on the prize the server already
- * granted. Everything else goes straight to the reveal pipeline.
+ * Sweep claims arrive with the table they were drawn from. A table that only
+ * pays flies opens the lotus, a mixed one spins the reel, and both land on the
+ * prize the server already granted. Everything else goes straight to the
+ * reveal pipeline.
  */
 export function revealSweepClaim(
   summary: RolledSummary | undefined,
@@ -521,7 +524,7 @@ function RewardRollOverlay({
   useEffect(() => {
     if (phase !== 'landed') return;
     hapticCelebrate();
-    playCelebrate();
+    playPurchaseFanfare(rarityRank[winner.rarity] ?? 0);
     const node = winnerRef.current;
     if (!node) return;
     node.animate(
@@ -746,7 +749,7 @@ export function RewardRollHost() {
 
   if (typeof document === 'undefined') return null;
 
-  const collect = (rect: DOMRect | null) => {
+  const collect = (rect: DOMRect | null, delayMs = 120) => {
     const current = rollStore.getState().roll;
     rollStore.setState({ roll: null });
     if (!current) return;
@@ -755,12 +758,25 @@ export function RewardRollHost() {
         ...current.options,
         source: rect,
       });
-    }, 120);
+    }, delayMs);
   };
+
+  const rolled = roll?.summary.rolled;
+  const steps =
+    rolled && !rolled.megaRewards.length ? lotusSteps(rolled.table, rolled.reward) : null;
 
   return createPortal(
     <AnimatePresence>
-      {roll && <RewardRollOverlay key={roll.id} roll={roll} onCollect={collect} />}
+      {roll && steps ? (
+        <LotusBonus
+          key={roll.id}
+          steps={steps}
+          total={Math.max(steps[steps.length - 1].amount, roll.summary.fliesGranted ?? 0)}
+          onCollect={(rect) => collect(rect, 0)}
+        />
+      ) : roll ? (
+        <RewardRollOverlay key={roll.id} roll={roll} onCollect={collect} />
+      ) : null}
     </AnimatePresence>,
     document.body,
   );

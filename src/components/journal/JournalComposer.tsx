@@ -4,13 +4,14 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, Lock } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CloseButton } from '@/components/ui/CloseButton';
+import { presentFlyReward } from '@/components/ui/questRewardReveal';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { changeJournalTag, DEFAULT_QUICK_TAGS, JOURNAL_TEXT_MAX, MOODS, type JournalTag, type JournalTagOptions, type Mood } from '@/lib/journal';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 import { patchInventoryFlies } from '@/hooks/useInventory';
-import { markFliesFlown } from '@/lib/flyEarn';
 import { randomUUID } from '@/lib/uuid';
 import { AllTags, QuickTags } from './JournalTags';
 import { JournalTagEditor } from './JournalTagEditor';
@@ -50,9 +51,11 @@ function Editor({ mode, close, onSaved }: {
   const saving = status === 'saving';
   const saved = status === 'saved';
   const lastAttempt = useRef<{ draft: string; requestId: string } | null>(null);
-  const [flies, setFlies] = useState(0);
+  const [reward, setReward] = useState({ flies: 0, balance: 0 });
+  const flyAmount = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<'choose' | 'write' | 'tags'>(mode === 'mood' ? 'choose' : 'write');
   const full = !saved && !discard && page !== 'choose';
+  const typing = page === 'write' && inset > 100;
   const title = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -77,14 +80,15 @@ function Editor({ mode, close, onSaved }: {
   useEffect(() => { closeRef.current = close; }, [close]);
   useEffect(() => {
     if (!saved) return;
-    const timer = setTimeout(() => closeRef.current(), 1500);
-    return () => clearTimeout(timer);
-  }, [saved]);
-  useEffect(() => {
-    if (inset > 0 && document.activeElement === textarea.current) {
-      textarea.current?.scrollIntoView({ block: 'nearest' });
+    if (reward.flies) {
+      presentFlyReward({ amount: reward.flies, balanceAfter: reward.balance, source: flyAmount.current });
     }
-  }, [inset, height]);
+    const timer = setTimeout(() => closeRef.current(), reward.flies ? 2200 : 1500);
+    return () => clearTimeout(timer);
+  }, [saved, reward]);
+  useEffect(() => {
+    if (typing) scroller.current?.scrollTo(0, 0);
+  }, [typing]);
 
   function dismiss() {
     if (saving || editing) return;
@@ -97,6 +101,7 @@ function Editor({ mode, close, onSaved }: {
 
   async function save() {
     if (saving || saved || (!mood && !text.trim())) return;
+    textarea.current?.blur();
     setStatus('saving');
     try {
       const draft = JSON.stringify({ mood, tags, text });
@@ -109,15 +114,17 @@ function Editor({ mode, close, onSaved }: {
       });
       if (!response.ok) throw new Error();
       const { fliesGranted, balance } = await response.json();
-      setFlies(fliesGranted);
-      if (fliesGranted) markFliesFlown(fliesGranted);
-      patchInventoryFlies(balance);
+      setReward({ flies: fliesGranted, balance });
+      if (!fliesGranted) {
+        patchInventoryFlies(balance);
+        hapticSuccess();
+      }
     } catch {
       setStatus('error');
       return;
     }
     setStatus('saved');
-    hapticSuccess();
+    playSuccess();
     onSaved?.();
   }
 
@@ -133,7 +140,9 @@ function Editor({ mode, close, onSaved }: {
       <Dialog.Overlay className="fixed inset-0 z-[1380] bg-black/45 motion-safe:animate-in motion-safe:fade-in" />
       <div className={cn('pointer-events-none fixed inset-x-0 z-[1381] flex items-center justify-center',
         !full && 'px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]')}
-        style={{ top: offsetTop, height: height ?? '100dvh' }}>
+        style={full || saved
+          ? { top: 0, height: height === null ? '100dvh' : height + offsetTop + inset }
+          : { top: offsetTop, height: height ?? '100dvh' }}>
         <Dialog.Content
           data-sentry-block
           aria-describedby={undefined}
@@ -146,8 +155,9 @@ function Editor({ mode, close, onSaved }: {
           }}
           onPointerDown={(event) => event.stopPropagation()}
           className={cn('pointer-events-auto relative flex max-h-full w-full flex-col bg-card text-foreground outline-none',
-            full ? 'h-full pt-[env(safe-area-inset-top)]' :
+            full ? 'h-full motion-safe:transition-[padding-bottom] motion-safe:duration-200' :
               'max-w-[440px] rounded-[26px] shadow-[0_3px_0_#cdddc4,0_6px_0_#fff,0_8px_0_#42643733] dark:shadow-[0_4px_0_#101d14] motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200')}
+          style={full ? { paddingTop: `calc(env(safe-area-inset-top) + ${offsetTop}px)`, paddingBottom: inset } : undefined}
         >
           {saved || discard ? (
             <div className="overflow-y-auto px-5 py-7 text-center" role="status">
@@ -156,8 +166,8 @@ function Editor({ mode, close, onSaved }: {
                 {saved ? 'Saved to your journal' : 'Discard this entry?'}
               </Dialog.Title>
               {saved ? (
-                <div className="mt-2 text-lg text-primary">
-                  {flies ? <FlyAmount amount={flies} /> : <p className="text-sm font-semibold">Thanks for taking a moment for yourself.</p>}
+                <div ref={flyAmount} className="mx-auto mt-2 w-fit text-lg text-primary">
+                  {reward.flies ? <FlyAmount amount={reward.flies} /> : <p className="text-sm font-semibold">Thanks for taking a moment for yourself.</p>}
                 </div>
               ) : (
                 <div className="mt-5 flex justify-center gap-3 text-sm font-bold">
@@ -192,24 +202,29 @@ function Editor({ mode, close, onSaved }: {
             <>
               <div className="relative mx-auto flex min-h-16 w-full max-w-2xl shrink-0 items-center justify-center px-16">
                 {mood && (
-                  <button type="button" aria-label={page === 'tags' ? 'Back to entry' : 'Change mood'}
-                    disabled={saving} onClick={() => setPage(page === 'tags' ? 'write' : 'choose')}
+                  <button type="button" aria-label={page === 'tags' || typing ? 'Back to entry' : 'Change mood'}
+                    disabled={saving} onClick={() => {
+                      if (typing) textarea.current?.blur();
+                      else setPage(page === 'tags' ? 'write' : 'choose');
+                    }}
                     className="absolute left-4 grid size-11 place-items-center rounded-full bg-muted hover:bg-accent">
                     <ChevronLeft strokeWidth={2.5} />
                   </button>
                 )}
-                <Dialog.Title tabIndex={-1} ref={title} className="text-xl font-black tracking-tight outline-none">
-                  {page === 'tags' ? 'All tags' : mood ? 'Mood check-in' : 'New note'}
+                <Dialog.Title tabIndex={-1} ref={title} className="flex items-center gap-2 text-xl font-black tracking-tight outline-none">
+                  {typing && mood && <MoodFace mood={mood} className="w-9" />}
+                  {page === 'tags' ? 'All tags' : typing && mood ? mood : mood ? 'Mood check-in' : 'New note'}
                 </Dialog.Title>
                 {page !== 'tags' && !saving && <CloseButton onClick={dismiss} ariaLabel="Close entry" className="right-4 top-2.5 size-11" />}
               </div>
-              <section ref={scroller} key={page} className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-5 pb-4 narrow:px-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200">
+              <section ref={scroller} key={page} className={cn('mx-auto min-h-0 w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-5 narrow:px-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200',
+                typing ? 'pb-2' : 'pb-4')}>
                 {page === 'tags' ? (
                   <AllTags tags={tags} onChange={setTags} custom={options.custom} onEdit={setEditing} />
                 ) : (
-                  <fieldset disabled={saving} className="min-w-0">
+                  <fieldset disabled={saving} className={cn('min-w-0', typing && 'flex h-full min-h-28 flex-col')}>
                     {mood && (
-                      <>
+                      <div className={typing ? 'hidden' : undefined}>
                         <div className="mb-5 mt-2 flex items-center gap-4 rounded-[20px] bg-[#e3f6df] px-5 py-4 text-[#193c27] dark:bg-[#193c32] dark:text-foreground">
                           <MoodFace mood={mood} className="w-20 shrink-0 narrow:w-16" />
                           <div>
@@ -219,16 +234,17 @@ function Editor({ mode, close, onSaved }: {
                         </div>
                         <QuickTags tags={tags} onChange={setTags} quick={options.quick} onEdit={setEditing}
                           onExpand={create => { setAddingTag(create); setPage('tags'); }} />
-                      </>
+                      </div>
                     )}
-                    <label className="mt-3 block text-lg font-black tracking-tight">
-                      What’s on your mind?
+                    <label className={cn('text-lg font-black tracking-tight', typing ? 'flex min-h-0 flex-1 flex-col' : 'mt-3 block')}>
+                      <span className={typing ? 'sr-only' : undefined}>What’s on your mind?</span>
                       <textarea ref={textarea} dir="auto" value={text} maxLength={JOURNAL_TEXT_MAX}
                         onChange={(e) => setText(e.target.value)}
                         placeholder={mood ? 'Add a few words if you like…' : 'Write anything…'}
                         aria-label={mood ? 'Optional note' : 'Journal entry'}
                         rows={mood ? 4 : 10}
-                        className="mt-2 block w-full resize-none rounded-2xl bg-muted/70 px-4 py-3 text-base font-medium leading-7 tracking-normal caret-primary outline-none placeholder:text-foreground/65 focus:ring-2 focus:ring-inset focus:ring-primary" />
+                        className={cn('block w-full resize-none rounded-2xl bg-muted/70 px-4 py-3 text-base font-medium leading-7 tracking-normal caret-primary outline-none placeholder:text-foreground/65 focus:ring-2 focus:ring-inset focus:ring-primary',
+                          typing ? 'min-h-0 flex-1' : 'mt-2')} />
                     </label>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       {privacy}
@@ -238,7 +254,7 @@ function Editor({ mode, close, onSaved }: {
                 )}
               </section>
               <div className={cn('mx-auto w-full max-w-2xl shrink-0 border-t border-border/60 px-5 pt-3 narrow:px-4',
-                inset ? 'pb-3' : 'pb-[calc(1.25rem+env(safe-area-inset-bottom))]')}>
+                inset ? 'pb-2' : 'pb-[calc(1.25rem+env(safe-area-inset-bottom))]')}>
                 {page === 'tags' ? (
                   <button type="button" onClick={() => setPage('write')} className={primary}>
                     Done{tags.length ? ` (${tags.length})` : ''}

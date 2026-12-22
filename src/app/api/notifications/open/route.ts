@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const visit = await NotificationVisit.findOne(filter).lean();
   if (!visit) return NextResponse.json({}, { status: 404 });
   const { destination, properties } = visit;
-  const { type, path, day, targets = [], trip, episode, nextCount } = destination;
+  const { type, path, day, targets = [], trip, episode, nextCount, mail } = destination;
   if (!visit.openedAt) {
     const first = await NotificationVisit.updateOne({ ...filter, openedAt: { $exists: false } }, { $set: { openedAt: now } });
     const platform = body.platform === 'ios' || body.platform === 'android' ? body.platform : 'web';
@@ -72,5 +72,5 @@ export async function POST(req: NextRequest) {
       { $push: { 'notificationPrefs.snoozes': { ...target, due } } });
     return NextResponse.json({ snoozed: true });
   }
-  return NextResponse.json({ path, type, day, items, nextCount, today });
+  return NextResponse.json({ path, type, day, items, nextCount, today, mail });
 }

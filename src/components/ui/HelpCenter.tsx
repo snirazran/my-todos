@@ -65,6 +65,10 @@ const HELP_CATEGORIES: HelpCategory[] = [
         a: 'Tap the + (Quick Add) button, type your task, and add it. Tap a day in the week strip to see or add tasks for that day.',
       },
       {
+        q: 'Can I change a task by talking?',
+        a: 'Yes. Open Quick Add and say or type it, like “move the dentist to Friday”, “add a note to groceries: oat milk” or “delete laundry”. Your frog asks when it is not sure which task you mean, and always checks before deleting.',
+      },
+      {
         q: 'How do I complete a task?',
         a: 'Check it off from your list. Completing tasks earns flies and pushes your quests forward.',
       },

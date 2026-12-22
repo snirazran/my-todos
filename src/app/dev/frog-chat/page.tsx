@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { notFound } from 'next/navigation';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import type { FrogHandle } from '@/components/ui/frog';
 import { RoomPoster } from '@/components/room/RoomPoster';
 import { useRoomMetrics } from '@/hooks/useRoom';
-import { TASK_CARD_SURFACE, TASK_FLY_SLOT } from '@/components/ui/taskSurfaces';
+import { TASK_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { todayYmd } from '@/components/board/helpers';
 import { useBoardChat, firstTaskDate } from '@/components/ui/quick-add/chat/useBoardChat';
 import { dateLabel } from '@/components/ui/quick-add/chat/GoalEditor';
@@ -40,7 +40,9 @@ export default function FrogChatPreview() {
   const room = useRoomMetrics('home');
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(true);
-  const { board, speech } = useBoardChat(open, frog, day, selectDay);
+  const board = useRef(tasks);
+  useEffect(() => { board.current = tasks; }, [tasks]);
+  const { board: chatBoard, speech } = useBoardChat(open, frog, day, selectDay);
   const today = todayYmd();
   const date = day ?? today;
   const visible = tasks.filter(t => (t.date || today) === date);
@@ -57,8 +59,19 @@ export default function FrogChatPreview() {
       // Keep the preview isolated from live transcription and paid interpretation.
       if (url.includes('/api/chat/interpret')) return json({ ok: false, reason: 'preview' });
       if (url.includes('/api/chat/transcribe')) return json({ available: false });
+      if (url.includes('/api/chat/command')) {
+        if (init?.method === 'POST') return json({ ok: false, reason: 'preview' });
+        const id = new URL(url, location.href).searchParams.get('task');
+        const row = board.current.find(t => t.id === id);
+        if (id) return json({ task: { type: 'regular', date: row?.date, notes: '', checklist: [], startTime: row?.time ?? '', endTime: '', reminder: '' } });
+        return json({ tasks: board.current.filter(t => !t.completed)
+          .map(t => ({ id: t.id, title: t.text, date: t.date ?? todayYmd(), time: t.time ?? '' })) });
+      }
       if (url.indexOf('/api/tasks') >= 0) {
         const body = JSON.parse(String(init?.body ?? '{}'));
+        if (body.move) setTasks(prev => prev.map(t => t.id === body.taskId ? { ...t, date: body.move.date } : t));
+        if (body.schedule) setTasks(prev => prev.map(t => t.id === body.taskId ? { ...t, time: body.schedule.startTime } : t));
+        if (body.dateKey) setTasks(prev => prev.filter(t => t.id !== body.taskId));
         const batchId = crypto.randomUUID();
         const rows: PreviewTask[] = (body.tasks ?? []).map((t: {
           text: string; dates: string[]; startTime?: string; repeatRule?: Goal['every'] & { byWeekday?: number[] }
@@ -109,9 +122,9 @@ export default function FrogChatPreview() {
           <div className="grid gap-3">
             {visible.map(t => <div key={t.id} data-task-id={t.id} className="relative">
               <div data-task-card className={'relative flex flex-row-reverse items-center gap-3 p-3 ' + TASK_CARD_SURFACE}>
-                <button data-fly-slot aria-label={'Toggle ' + t.text} className={TASK_FLY_SLOT + ' grid h-11 w-11 shrink-0 place-items-center'}
+                <button aria-label={'Toggle ' + t.text} className="shrink-0"
                   onClick={() => setTasks(rows => rows.map(row => row.id === t.id ? { ...row, completed: !row.completed } : row))}>
-                  {t.completed ? <Check size={17}/> : <Fly size={25} />}
+                  <FlyPad done={t.completed} />
                 </button>
                 <div className="min-w-0 flex-1 break-words text-sm font-semibold"><span className={t.completed ? 'line-through opacity-60' : ''}>{t.text}</span>
                   {t.time && <div className="text-xs text-muted-foreground">{t.time}</div>}</div>
@@ -136,7 +149,7 @@ export default function FrogChatPreview() {
             accountId: 'goal-preview',
             tags: [],
             tasks,
-            board,
+            board: chatBoard,
             onChange: () => {},
           }}
         />

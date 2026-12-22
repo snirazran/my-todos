@@ -1,16 +1,10 @@
 'use client';
 
-import { preload } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 const POND_MOBILE = '/leap/leap-pond-bg-mobile.webp';
 const POND_WEB = '/leap/leap-pond-bg-web.webp';
 const WEB_MEDIA = '(min-width: 768px)';
-
-export function usePreloadLeapPond() {
-  preload(POND_MOBILE, { as: 'image', fetchPriority: 'high', media: '(max-width: 767px)' });
-  preload(POND_WEB, { as: 'image', fetchPriority: 'high', media: WEB_MEDIA });
-}
 
 // A shallow bank at the edge of the scene. Leave the open water in the
 // middle free for the player's lily, reflections, and landing ripples.

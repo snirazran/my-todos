@@ -6,7 +6,7 @@ import {
   useInventory,
 } from '@/hooks/useInventory';
 import { hapticTick, hapticImpact, hapticSelect, hapticSuccess } from '@/lib/haptics';
-import { playEquip } from '@/lib/catchSounds';
+import { playEquip, playPurchaseFanfare } from '@/lib/catchSounds';
 import { frogReact } from '@/lib/frogEmotes';
 import { useMemo, useState, useEffect } from 'react';
 import React from 'react';
@@ -58,9 +58,9 @@ import { WishlistButton } from './WishlistButton';
 import { WishlistSheet } from './WishlistSheet';
 import { SavedLooksButton } from './LooksRow';
 import { SaveOutfitButton, SavedOutfitsGrid, useOutfitSaver } from './SavedOutfits';
-import { StyleShufflePill } from '@/components/ui/SkinRotation';
+import { StyleShuffleClosetButton } from '@/components/ui/SkinRotation';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal, type PaywallPreviewItem } from '@/components/ui/PlusUpgradeModal';
 import { TradePanelSkeleton, WardrobeGridSkeleton } from '@/components/ui/Skeleton';
 import { mutateBackgrounds, type BackgroundItem } from '@/hooks/useBackgrounds';
 import {
@@ -336,10 +336,10 @@ function WardrobeManagerContent({
   >(null);
   const [plusOpen, setPlusOpen] = useState(false);
   const [plusPlacement, setPlusPlacement] = useState('premium_daily_deal');
-  const [plusPreview, setPlusPreview] = useState<ItemDef | null>(null);
+  const [plusPreview, setPlusPreview] = useState<PaywallPreviewItem | null>(null);
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const pendingDealRerollRef = React.useRef(false);
-  const openPlus = (placement: string, item?: ItemDef) => {
+  const openPlus = (placement: string, item?: PaywallPreviewItem) => {
     pendingDealRerollRef.current = false;
     setPlusPlacement(placement);
     setPlusPreview(item ?? null);
@@ -1018,6 +1018,7 @@ function WardrobeManagerContent({
       }, { revalidate: false });
       if (quiet) return;
       hapticSuccess();
+      playPurchaseFanfare(look.length - 1);
       showNotification(look.length === 1 ? 'Added to your closet!' : `${look.length} pieces added to your closet!`);
     } finally {
       setBuyingId(null);
@@ -1488,7 +1489,7 @@ function WardrobeManagerContent({
                     {...stagePillMotion(1)}
                     className="fixed right-4 top-[calc(88px+env(safe-area-inset-top))] flex origin-right flex-col items-center gap-4 md:absolute md:right-0 md:top-[172px] md:gap-3"
                   >
-                    <StyleShufflePill iconOnly />
+                    <StyleShuffleClosetButton />
                     <SaveOutfitButton saved={outfits.saved} onClick={outfits.saveNow} />
                   </motion.div>
                 )}
@@ -1951,7 +1952,10 @@ function WardrobeManagerContent({
         isPremium={!!data?.isPremium}
         onUpgrade={() => openPlus('wishlist_slots')}
         onUnlockPlus={
-          purchaseItem ? () => openPlus(purchaseTarget?.plusSale ? 'shop_plus_sale' : 'shop_plus_slot', purchaseItem) : undefined
+          purchaseItem ? () => openPlus(purchaseTarget?.plusSale ? 'shop_plus_sale' : 'shop_plus_slot', {
+            slot: purchaseItem.slot, riveIndex: purchaseItem.riveIndex, name: purchaseItem.name,
+            price: purchaseTarget?.price, salePrice: purchaseTarget?.plusSale?.price,
+          }) : undefined
         }
         equipLabel={purchaseBg ? 'Use background' : 'Wear it now'}
         onBuy={async (extras) => {

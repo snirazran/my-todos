@@ -2,14 +2,13 @@
 
 import { useRef, useState, type RefObject } from 'react';
 import { BreathGuide } from './BreathGuide';
-import { Check } from 'lucide-react';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
-import { TASK_CARD_SURFACE, TASK_FLY_SLOT, TASK_PADDING, TASK_TITLE } from '@/components/ui/taskSurfaces';
+import { TASK_CARD_SURFACE, TASK_PADDING, TASK_TITLE } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
 import { useFrogTongue } from '@/hooks/useFrogTongue';
 import { CatchOverlay } from '@/components/auth/CatchOverlay';
 import type { FrogHandle } from '@/components/ui/frog';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { hapticSelect } from '@/lib/haptics';
 import type { OnboardingStepProps } from './types';
@@ -48,6 +47,7 @@ export default function AboutIntroStep({ selections, onSelect, onNext, frogRef, 
     void catchState.triggerTongue({
       key: 'breath',
       completed: true,
+      progress: () => ({ done: 1, total: 1 }),
       onPersist() {
         onCatching(false);
         setPending(false);
@@ -80,24 +80,10 @@ export default function AboutIntroStep({ selections, onSelect, onNext, frogRef, 
               aria-describedby={checked ? undefined : 'first-fly-hint'}
               aria-disabled={checked}
               onClick={feed}
-              className="relative grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-primary motion-safe:active:scale-95 md:size-12"
+              className="relative shrink-0 rounded-full focus-visible:outline-primary"
             >
-              {caught ? (
-                <span key="done" className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary dark:bg-primary/[0.14]">
-                  <Check aria-hidden className="size-5 md:size-[22px]" strokeWidth={3.5} />
-                </span>
-              ) : (
-                <span
-                  key="fly"
-                  data-fly-slot
-                  aria-hidden
-                  ref={(el) => { flyRefs.current.breath = el; }}
-                  className={cn('relative flex size-full items-center justify-center', TASK_FLY_SLOT)}
-                >
-                  <Fly size={40} y={-3} interactive={false} />
-                  {!checked && <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/35 motion-safe:animate-[ping_1.65s_ease-out_9.25s_2]" />}
-                </span>
-              )}
+              <FlyPad done={caught} flyRef={(el) => { flyRefs.current.breath = el; }} />
+              {!checked && <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/35 motion-safe:animate-[ping_1.65s_ease-out_9.25s_2]" />}
             </button>
           </div>
           {!checked && (
@@ -121,7 +107,7 @@ export default function AboutIntroStep({ selections, onSelect, onNext, frogRef, 
           <OnboardingButton onClick={onNext}>Choose my goals</OnboardingButton>
         </OnboardingFooter>
       )}
-      <CatchOverlay catchState={catchState} />
+      <CatchOverlay catchState={catchState} flySize={46} />
     </div>
   );
 }

@@ -55,7 +55,7 @@ export function revealLeapClaim(
     },
   );
   mutateInventoryCaches();
-  if (leapPlusPitchFits(view)) requestLeapPlusPitch('opened');
+  if (leapPlusPitchFits(view)) requestLeapPlusPitch();
 }
 
 export const LeapSandboxContext = createContext(false);

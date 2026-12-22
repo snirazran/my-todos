@@ -243,7 +243,7 @@ function SellerPick({ pick, left, top, onPreview }: {
       </svg>
       <span aria-hidden className="absolute top-0 grid size-[84px] -translate-y-[55%] place-items-center rounded-full bg-card p-1 narrow:size-[70px]">
         <span className={cn('relative size-full rounded-full shadow-[inset_0_-3px_0_#00000012]', CLOSET_TONE[rarity])}>
-          <span className="absolute -inset-1 -rotate-6 drop-shadow-[0_3px_1px_#663d1426] motion-safe:transition-transform motion-safe:group-hover:rotate-0 motion-safe:group-active:scale-90">
+          <span className="absolute -inset-1 -rotate-6 motion-safe:transition-transform motion-safe:group-hover:rotate-0 motion-safe:group-active:scale-90">
             {art}
           </span>
         </span>

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Fly from '@/components/ui/fly';
-import { Check, Clock3, Repeat2, RotateCcw } from 'lucide-react';
+import { Clock3, Repeat2, RotateCcw } from 'lucide-react';
 import { FirstPond } from '@/components/auth/FirstPond';
 import { CatchOverlay } from '@/components/auth/CatchOverlay';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
-import { OPEN_GOAL_FLY } from '@/components/ui/taskSurfaces';
+import { FlyPad } from '@/components/ui/FlyPad';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { StarterFrogFrame } from '@/components/ui/StarterFrogFrame';
 import { useFrogTongue } from '@/hooks/useFrogTongue';
@@ -28,7 +28,7 @@ function TaskFly() {
   const [loaded, setLoaded] = useState(false);
   return (
     <span className={loaded ? undefined : s.flyFallback}>
-      <Fly size={40} y={-3} interactive={false} paused alwaysPlay onFirstFrame={() => setLoaded(true)} />
+      <Fly size={44} oversample={1.5} interactive={false} paused alwaysPlay onFirstFrame={() => setLoaded(true)} />
     </span>
   );
 }
@@ -98,10 +98,10 @@ export function PondDemo({ children }: { children: ReactNode }) {
                     </small>}
                   </span>
                 </div>
-                <button className={s.fly + ' ' + (checked ? s.checked : OPEN_GOAL_FLY)}
+                <button className={s.fly}
                   disabled={tongue.cinematic || checked} onClick={() => finish(task)}
                   aria-label={(checked ? 'Finished ' : 'Finish ') + task.title}>
-                  {checked ? <Check strokeWidth={3.5} /> : <span ref={el => { flyRefs.current[task.id] = el; }}><TaskFly /></span>}
+                  <FlyPad done={checked} flyRef={el => { flyRefs.current[task.id] = el; }} fly={<TaskFly />} />
                 </button>
               </li>;
             })}
@@ -116,7 +116,7 @@ export function PondDemo({ children }: { children: ReactNode }) {
         </div>
       </div>
     </section>
-    <CatchOverlay catchState={tongue} />
+    <CatchOverlay catchState={tongue} flySize={44} />
     <MarketingFocusPreview reduced={reduced} />
     <WeeklyLeapPreview />
     <MarketingWardrobePreview reduced={reduced} />

@@ -3,7 +3,8 @@ import { daysBetweenYMD } from '@/lib/weekStart';
 export const GALA = {
   id: 'countdown-gala',
   title: 'Countdown Gala',
-  image: '/countdown-gala.png',
+  image: '/gala/scene.webp',
+  frog: '/gala/frog.webp',
   days: 14,
   tiles: 9,
   maxTaskDuplicates: 2,
@@ -15,6 +16,7 @@ export const GALA = {
     body: 'body_countdown_gala',
     hand_item: 'hand_item_countdown_gala',
   },
+  look: { skin: 0, mood: 0, hat: 51, body: 66, hand_item: 52 },
 } as const;
 
 export type Drop = { tile: number; duplicate: boolean; source: 'task' | 'quests' };

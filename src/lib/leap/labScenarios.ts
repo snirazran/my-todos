@@ -224,5 +224,9 @@ export function sampleLeapBoard(view: LeapView): LeapBoardView {
     lastWeekHops: 7,
     top: ranked.slice(0, 10),
     faces: others.slice(0, 5).map((entry) => entry.indices),
+    near: [
+      ...ranked.filter((entry) => entry.rank === myRank - 1),
+      ...ranked.filter((entry) => entry.rank > myRank).slice(0, 4),
+    ],
   };
 }

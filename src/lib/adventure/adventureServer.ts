@@ -1,6 +1,5 @@
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
-import TaskModel from '@/lib/models/Task';
 import { settleFlyGrant } from '@/lib/economy/ledger';
 import { roomConceptFor } from '@/lib/room/conceptServer';
 import { getZonedToday } from '@/lib/utils';
@@ -9,9 +8,10 @@ import {
   ADVENTURE_ENERGY_MAX,
   ADVENTURE_REWARD_FLIES,
   ADVENTURE_TRIP_MS,
-  adventureBoostMinutes,
+  TICKET_GIFT_ID,
+  addTicketToCard,
+  adventureCard,
   adventureEndsAt,
-  adventureTickets,
   buildAdventureStatus,
   countedTaskIds,
   energyFromCounted,
@@ -19,6 +19,7 @@ import {
   tripCoversDay,
   type AdventureBook,
   type AdventureCharge,
+  type AdventurePayout,
   type AdventureRecord,
   type AdventureResponse,
   type AdventureTalk,
@@ -26,7 +27,6 @@ import {
 import {
   STORY_TRAIT_GAIN,
   findStoryChoice,
-  shortTaskText,
   storyEpisodeAt,
   type StoryChoiceId,
 } from './story';
@@ -37,10 +37,10 @@ type AdventureUser = {
   adventure?: AdventureRecord | null;
   adventureCharge?: AdventureCharge | null;
   adventureBook?: AdventureBook | null;
-  wardrobe?: { flyDaily?: { date?: string; taskIds?: string[] } };
+  wardrobe?: { flies?: number; flyDaily?: { date?: string; taskIds?: string[] } };
 };
 
-const FIELDS = 'email adventure adventureCharge adventureBook wardrobe.flyDaily';
+const FIELDS = 'email adventure adventureCharge adventureBook wardrobe.flyDaily wardrobe.flies';
 
 async function loadUser(userId: string) {
   await connectMongo();
@@ -56,46 +56,17 @@ function tripIsOver(record: AdventureRecord | null | undefined, now: number) {
   return !!record && now >= adventureEndsAt(record);
 }
 
-async function namedTask(
-  userId: string,
-  record: AdventureRecord,
-): Promise<Pick<AdventureTalk, 'task' | 'taskKind'>> {
-  const boostIds = record.boostTaskIds ?? [];
-  const fuelIds = record.fuelTaskIds ?? [];
-  const ids = [...boostIds, ...fuelIds];
-  if (!ids.length) return { task: null, taskKind: null };
-  const tasks = await TaskModel.find({ userId, id: { $in: ids } })
-    .select('id text')
-    .lean<{ id: string; text?: string }[]>();
-  const textOf = (id: string) => shortTaskText(tasks.find((task) => task.id === id)?.text);
-  for (const id of boostIds) {
-    const text = textOf(id);
-    if (text) return { task: text, taskKind: 'boost' };
-  }
-  for (const id of fuelIds) {
-    const text = textOf(id);
-    if (text) return { task: text, taskKind: 'fuel' };
-  }
-  return { task: null, taskKind: null };
-}
-
-async function waitingTalk(user: AdventureUser, now: number): Promise<AdventureTalk | null> {
+function waitingTalk(user: AdventureUser, now: number): AdventureTalk | null {
   const record = user.adventure;
-  if (!record || record.talk || !tripIsOver(record, now)) return null;
-  const named = await namedTask(String(user._id), record).catch(() => ({
-    task: null,
-    taskKind: null,
-  }));
-  return {
-    episode: storyEpisodeAt(storyIndex(user.adventureBook)).id,
-    carry: user.adventureBook?.story?.last ?? null,
-    boosts: record.boostTaskIds?.length ?? 0,
-    boostMinutes: adventureBoostMinutes(record),
-    ...named,
-  };
+  if (!record || record.talk || record.skipped || !tripIsOver(record, now)) return null;
+  return { episode: storyEpisodeAt(storyIndex(user.adventureBook)).id };
 }
 
-async function respond(user: AdventureUser, timezone: string): Promise<AdventureResponse> {
+function respond(
+  user: AdventureUser,
+  timezone: string,
+  payout?: AdventurePayout,
+): AdventureResponse {
   const now = Date.now();
   return buildAdventureStatus({
     record: user.adventure,
@@ -104,54 +75,23 @@ async function respond(user: AdventureUser, timezone: string): Promise<Adventure
     today: getZonedToday(timezone),
     timezone,
     now,
-    talk: await waitingTalk(user, now),
+    talk: waitingTalk(user, now),
     episode: storyEpisodeAt(storyIndex(user.adventureBook)).id,
-    tickets: adventureTickets(user.adventureBook),
+    card: adventureCard(user.adventureBook),
+    payout,
   });
 }
 
-async function startAdventure(
-  userId: string,
-  today: string,
-  opts: {
-    requireNewDay: boolean;
-    occurrenceKey: string;
-    source: 'adventure' | 'admin';
-    fuelTaskIds?: string[];
-    previous?: AdventureRecord | null;
-  },
-) {
-  const record: AdventureRecord = {
-    day: today,
-    startedAt: new Date(),
-    boostTaskIds: [],
-    reward: ADVENTURE_REWARD_FLIES,
-    journey: 'train',
-    startSeen: false,
-    returnSeen: false,
-    fuelTaskIds: opts.fuelTaskIds ?? [],
-  };
-  const filter: Record<string, unknown> = { _id: userId };
-  if (opts.requireNewDay) {
-    // Only replace the exact trip checked for eligibility, never a new one
-    // started by another task request while this one was in flight.
-    if (opts.previous?.day === today) return false;
-    filter['adventure.startedAt'] = opts.previous?.startedAt ?? { $exists: false };
-  }
-  const ticketOwed =
-    !!opts.previous && !opts.previous.talk && tripIsOver(opts.previous, Date.now());
-  const started = await UserModel.updateOne(filter, {
-    $set: { adventure: record },
-    ...(ticketOwed ? { $inc: { 'adventureBook.tickets.train': 1 } } : {}),
-  });
-  if (!started.modifiedCount) return false;
-
+async function payTripFlies(userId: string, record: AdventureRecord, today: string) {
+  if (!record.payOnReturn) return;
   const settlement = await settleFlyGrant({
     userId,
-    source: opts.source,
-    occurrenceKey: opts.occurrenceKey,
+    source: record.test ? 'admin' : 'adventure',
+    occurrenceKey: record.test
+      ? `adventure-test:${new Date(record.startedAt).getTime()}`
+      : `adventure:${record.day}`,
     dayKey: today,
-    targetAmount: ADVENTURE_REWARD_FLIES,
+    targetAmount: record.reward,
     skipBreaker: true,
     meta: { adventure: record.journey },
   });
@@ -161,7 +101,58 @@ async function startAdventure(
       { $inc: { 'wardrobe.flies': settlement.delta } },
     );
   }
-  return true;
+}
+
+const unsettled = (userId: string, record: AdventureRecord) => ({
+  _id: userId,
+  'adventure.startedAt': record.startedAt,
+  'adventure.talk': { $exists: false },
+  'adventure.skipped': { $ne: true },
+});
+
+async function settleSkippedTrip(user: AdventureUser, userId: string, today: string) {
+  const record = user.adventure;
+  if (!record || record.talk || !tripIsOver(record, Date.now())) return;
+  if (!record.skipped) {
+    await UserModel.updateOne(unsettled(userId, record), {
+      $set: {
+        'adventure.skipped': true,
+        'adventureBook.card': addTicketToCard(adventureCard(user.adventureBook), false).card,
+      },
+      $inc: { 'adventureBook.tickets.train': 1 },
+    });
+  }
+  await payTripFlies(userId, record, today);
+}
+
+async function startAdventure(
+  user: AdventureUser,
+  userId: string,
+  today: string,
+  opts: { requireNewDay: boolean; test?: boolean; fuelTaskIds?: string[] },
+) {
+  const previous = user.adventure ?? null;
+  const record: AdventureRecord = {
+    day: today,
+    startedAt: new Date(),
+    boostTaskIds: [],
+    reward: ADVENTURE_REWARD_FLIES,
+    journey: 'train',
+    startSeen: false,
+    returnSeen: false,
+    fuelTaskIds: opts.fuelTaskIds ?? [],
+    payOnReturn: true,
+    ...(opts.test ? { test: true } : {}),
+  };
+  const filter: Record<string, unknown> = { _id: userId };
+  if (opts.requireNewDay) {
+    // Only replace the exact trip checked for eligibility, never a new one
+    // started by another task request while this one was in flight.
+    if (previous?.day === today) return;
+    filter['adventure.startedAt'] = previous?.startedAt ?? { $exists: false };
+  }
+  await settleSkippedTrip(user, userId, today);
+  await UserModel.updateOne(filter, { $set: { adventure: record } });
 }
 
 export async function adventureStatusFor(
@@ -212,12 +203,9 @@ export async function settleAdventureForTask(args: {
     }
 
     if (fresh && counted.includes(taskId) && energyFromCounted(counted) >= ADVENTURE_ENERGY_MAX) {
-      await startAdventure(userId, today, {
+      await startAdventure(user, userId, today, {
         requireNewDay: true,
-        occurrenceKey: `adventure:${today}`,
-        source: 'adventure',
         fuelTaskIds: counted.slice(0, ADVENTURE_ENERGY_MAX),
-        previous: record,
       });
     }
   }
@@ -270,36 +258,47 @@ export async function applyAdventureAction(args: {
     const index = storyIndex(user.adventureBook);
     const episode = storyEpisodeAt(index);
     const picked = findStoryChoice(episode, choice);
-    if (picked && !record.talk && tripIsOver(record, Date.now())) {
-      const answer = await UserModel.updateOne(
-        { _id: userId, 'adventure.day': record.day, 'adventure.talk': { $exists: false } },
-        {
-          $set: {
-            'adventure.talk': { episode: episode.id, choice: picked.id, at: new Date() },
-            'adventure.returnSeen': true,
-            'adventure.startSeen': true,
-            'adventureBook.story': {
-              next: index + 1,
-              last: { episode: episode.id, choice: picked.id },
-            },
-          },
-          $inc: {
-            'adventureBook.tickets.train': 1,
-            [`frogTraits.${picked.trait}`]: STORY_TRAIT_GAIN,
+    if (picked && !record.talk && !record.skipped && tripIsOver(record, Date.now())) {
+      const { card, gift } = addTicketToCard(adventureCard(user.adventureBook), true);
+      const giftId = gift ? TICKET_GIFT_ID : null;
+      const answer = await UserModel.updateOne(unsettled(userId, record), {
+        $set: {
+          'adventure.talk': { episode: episode.id, choice: picked.id, at: new Date() },
+          'adventure.payout': { flies: record.payOnReturn ? record.reward : 0, giftId },
+          'adventure.returnSeen': true,
+          'adventure.startSeen': true,
+          'adventureBook.card': card,
+          'adventureBook.story': {
+            next: index + 1,
+            last: { episode: episode.id, choice: picked.id },
           },
         },
-      );
+        $inc: {
+          'adventureBook.tickets.train': 1,
+          [`frogTraits.${picked.trait}`]: STORY_TRAIT_GAIN,
+          ...(giftId ? { [`wardrobe.inventory.${giftId}`]: 1 } : {}),
+        },
+        ...(giftId ? { $addToSet: { 'wardrobe.unseenItems': giftId } } : {}),
+      });
       if (answer.modifiedCount) await recordNotificationAction(userId, {
         kind: 'story', trip: +new Date(record.startedAt), episode: episode.id,
       });
     }
-  } else if (isAdmin && action === 'debug-start') {
-    await startAdventure(userId, today, {
-      requireNewDay: false,
-      occurrenceKey: `adventure-test:${Date.now()}`,
-      source: 'admin',
-      previous: user.adventure,
+    const settled = await loadUser(userId);
+    if (!settled) return { enabled: false };
+    const done = settled.adventure;
+    if (!done?.talk || !done.payout ||
+        new Date(done.startedAt).getTime() !== new Date(record.startedAt).getTime()) {
+      return respond(settled, timezone);
+    }
+    await payTripFlies(userId, done, today);
+    const paid = await loadUser(userId);
+    return respond(paid ?? settled, timezone, {
+      ...done.payout,
+      balance: paid?.wardrobe?.flies ?? 0,
     });
+  } else if (isAdmin && action === 'debug-start') {
+    await startAdventure(user, userId, today, { requireNewDay: false, test: true });
   } else if (isAdmin && action === 'debug-end' && user.adventure) {
     await UserModel.updateOne(
       { _id: userId },
@@ -309,8 +308,10 @@ export async function applyAdventureAction(args: {
           'adventure.boostTaskIds': [],
           'adventure.startSeen': true,
           'adventure.returnSeen': false,
+          'adventure.payOnReturn': true,
+          'adventure.test': true,
         },
-        $unset: { 'adventure.talk': 1, 'adventure.backPushed': 1, 'adventure.lastBoostDay': 1 },
+        $unset: { 'adventure.talk': 1, 'adventure.payout': 1, 'adventure.skipped': 1, 'adventure.backPushed': 1, 'adventure.lastBoostDay': 1 },
       },
     );
   } else if (isAdmin && action === 'debug-reset') {

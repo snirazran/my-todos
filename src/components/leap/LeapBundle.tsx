@@ -10,7 +10,7 @@ import { prizeFor } from '@/lib/plus/rewards';
 import { prizeName } from '@/lib/plusPaywall';
 import type { BonusReward, BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { giftRiveIndexFor } from './LeapJoinSheet';
+import { giftRiveIndexFor } from './leapGifts';
 import { LeapPrizeTile } from './LeapPrizeTile';
 
 function rewardName(view: LeapView, reward: BonusReward) {

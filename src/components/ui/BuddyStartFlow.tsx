@@ -16,6 +16,7 @@ import { buddyScheduleSummary, isOneTimeParams, isShareableParams } from '@/lib/
 import type { BuddyCreateParams } from '@/lib/models/TaskBond';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import type { FriendSummary, FrogIndices } from '@/lib/friends/indices';
 import { shareLink, type ShareResult } from '@/lib/share';
 
@@ -173,6 +174,7 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
         if (target) {
           setSent(true);
           hapticSuccess();
+          playSuccess();
           mutateFriendsCaches();
           void mutateGlobal(key => typeof key === 'string' && key.startsWith('/api/tasks'));
           void checkNotifGranted().then(granted => setAskNotif(!granted));
