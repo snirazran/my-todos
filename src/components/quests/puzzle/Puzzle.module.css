@@ -91,9 +91,9 @@
 }
 .picture i {
   position: absolute;
-  inset: -20% auto -20% -60%;
+  inset: -1px auto -1px -70%;
   width: 46%;
-  rotate: 18deg;
+  transform: skewX(-18deg);
   background: linear-gradient(90deg, transparent, #ffffffb0 45%, #ffffffb0 55%, transparent);
 }
 .boardWrap[data-fused=true] .picture, .intro[data-phase=shown] .picture { opacity: 1; }
@@ -417,7 +417,7 @@
 @keyframes rain { from { opacity: 0; transform: translateY(-190%) rotate(14deg) scale(1.25); } 35% { opacity: 1; } }
 @keyframes ring { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
 @keyframes spark { 0% { opacity: 1; transform: translateY(-24px) scale(.5); } 100% { opacity: 0; transform: translateY(-86px) scale(1); } }
-@keyframes sweep { to { transform: translateX(480%); } }
+@keyframes sweep { from { transform: skewX(-18deg); } to { transform: translateX(420%) skewX(-18deg); } }
 @keyframes glow { 25% { transform: scale(1.045); } 100% { transform: scale(1); } }
 @keyframes arrive { from { opacity: 0; scale: .3; } }
 @keyframes beckon { 0%, 60%, 100% { transform: none; } 15% { transform: rotate(-6deg) translateY(-3%); } 30% { transform: rotate(5deg) translateY(-4%); } 45% { transform: rotate(-3deg); } }
