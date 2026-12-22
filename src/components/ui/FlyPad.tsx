@@ -14,6 +14,7 @@ const FLY = { size: 46, left: 2, top: -5 };
 
 type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   done?: boolean;
+  preview?: boolean;
   size?: number;
   value?: number;
   paused?: boolean;
@@ -24,6 +25,7 @@ type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
 
 export function FlyPad({
   done = false,
+  preview = false,
   size = PAD_SIZE,
   value = 1,
   paused = false,
@@ -44,6 +46,7 @@ export function FlyPad({
       {...rest}
       data-fly-pad
       data-done={done || undefined}
+      data-preview={preview || undefined}
       data-solo={done || !hasFly || undefined}
       className={cn(styles.pad, className)}
       style={{ ...style, width: size, height: size }}

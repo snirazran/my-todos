@@ -108,6 +108,10 @@
   transform: scale(1.12);
 }
 
+.pad[data-preview] .front {
+  display: none;
+}
+
 .pad[data-solo] .badge {
   opacity: 0;
   transform: scale(0.5);
