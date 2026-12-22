@@ -20,7 +20,6 @@ export function FrogEnergyDeck({
   phase,
   now,
   frogName,
-  departing = false,
   className,
   onTalk,
 }: {
@@ -28,7 +27,6 @@ export function FrogEnergyDeck({
   phase: AdventurePhase | null;
   now: number;
   frogName?: string | null;
-  departing?: boolean;
   className?: string;
   onTalk?: () => void;
 }) {
@@ -141,9 +139,7 @@ export function FrogEnergyDeck({
             <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-[#a5f4df]" strokeWidth={2.5} />
           )}
           <span className={cn('w-[9em] shrink-0 whitespace-nowrap tabular-nums', feedback && 'text-amber-200')}>
-            {feedback ?? (phase === 'returning' ? 'Arriving' : departing ? (
-              <>{left} <span className="ml-1 text-amber-200">+{status.reward} flies</span></>
-            ) : `Back in ${left}`)}
+            {feedback ?? (phase === 'returning' ? 'Arriving' : `Back in ${left}`)}
           </span>
           <div role="progressbar" aria-label="Train journey" aria-valuenow={Math.round(progress * 100)}
             aria-valuetext={phase === 'returning' ? 'Arriving' : `Back in ${left}`} className="min-w-0 flex-1">

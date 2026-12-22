@@ -3,15 +3,17 @@
 import { useState } from 'react';
 import { AdventureTalk } from '@/components/adventure/AdventureTalk';
 import { TalkBubble } from '@/components/adventure/TalkBubble';
-import { TripTicket } from '@/components/adventure/TripTicket';
 import { TRAIN_STORY } from '@/lib/adventure/story';
+import { TICKET_GIFT_ID, addTicketToCard, ticketSlots } from '@/lib/adventure/adventure';
+
+const BALANCE = 128;
+const FLIES = 3;
 
 export default function AdventureTalkPreview() {
   const [open, setOpen] = useState(false);
   const [episode, setEpisode] = useState(0);
-  const [tickets, setTickets] = useState(14);
+  const [card, setCard] = useState(2);
   const story = TRAIN_STORY[episode];
-  const previous = episode > 0 ? TRAIN_STORY[episode - 1] : null;
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-sm flex-col gap-8 px-6 py-10">
@@ -34,38 +36,34 @@ export default function AdventureTalkPreview() {
           <input
             type="number"
             min={0}
-            value={tickets}
-            onChange={(event) => setTickets(Math.max(0, Number(event.target.value) || 0))}
+            max={5}
+            value={card}
+            onChange={(event) => setCard(Math.max(0, Math.min(5, Number(event.target.value) || 0)))}
             className="w-16 rounded-lg border border-border bg-card px-2 py-1"
           />
         </label>
       </div>
 
-      <div className="relative mt-28 h-24 rounded-3xl bg-foreground/[0.06]">
+      <div className="relative mt-36 h-24 rounded-3xl bg-foreground/[0.06]">
         <TalkBubble
-          text="I'm back, and I brought you something."
-          label="Pickle has something to share. Hear the story"
+          text={story.teaser}
+          tickets={ticketSlots(card)}
+          flies={FLIES}
+          label="Open the conversation with Pickle"
           onOpen={() => setOpen(true)}
         />
       </div>
 
-      <TripTicket who="Pickle" day="2026-12-07" total={tickets + 1} />
-      <TripTicket who="Bartholomew III" day="2026-09-30" total={1} />
-
       {open && (
         <AdventureTalk
           frogName="Pickle"
-          talk={{
-            episode: story.id,
-            carry: previous ? { episode: previous.id, choice: 'a' } : null,
-            task: 'Water the plants',
-            taskKind: 'boost',
-            boosts: 1,
-            boostMinutes: 30,
-          }}
-          tripDay="2026-12-07"
-          tickets={tickets}
-          onAnswer={() => undefined}
+          episodeId={story.id}
+          card={card}
+          onAnswer={async () => ({
+            flies: FLIES,
+            balance: BALANCE + FLIES,
+            giftId: addTicketToCard(card, true).gift ? TICKET_GIFT_ID : null,
+          })}
           onClose={() => setOpen(false)}
         />
       )}

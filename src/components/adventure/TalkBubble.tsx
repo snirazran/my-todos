@@ -3,6 +3,8 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { TrainFront } from 'lucide-react';
+import { TICKETS_PER_GIFT } from '@/lib/adventure/adventure';
+import { FlyIcon } from '@/components/ui/FlyAmount';
 import { hapticSelect } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
@@ -19,13 +21,18 @@ function Sparkle({ className }: { className: string }) {
 export function TalkBubble({
   text,
   label,
+  tickets,
+  flies,
   onOpen,
 }: {
   text: string;
+  tickets: number;
+  flies: number;
   label: string;
   onOpen: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const giftNext = tickets + 1 >= TICKETS_PER_GIFT;
   return (
     <div className="pointer-events-none absolute left-1/2 top-0 z-[100] h-0 w-0">
       <div className="absolute bottom-0 left-1 w-max -translate-x-1/2">
@@ -71,11 +78,25 @@ export function TalkBubble({
                   <TrainFront aria-hidden className="ml-4 mr-2.5 h-[18px] w-[18px]" strokeWidth={2.6} />
                   <span aria-hidden className="h-6 border-l-2 border-dashed border-[color:var(--ticket-rule)]" />
                   <span className="whitespace-nowrap pl-2.5 pr-[18px] text-[15px] font-black leading-none">
-                    Hear the story
+                    {giftNext ? 'Get my gift' : 'Hear the story'}
                   </span>
                   <span aria-hidden className="talk-ticket-shine absolute inset-y-0 left-0 w-1/4" />
                 </span>
               </motion.span>
+              <span className="flex items-center gap-2.5 text-[13px] font-black leading-none text-foreground/80">
+                {flies > 0 && (
+                  <span className="flex items-center gap-0.5">
+                    <FlyIcon textPx={14} />+{flies}
+                  </span>
+                )}
+                <span className="flex items-center gap-[3px]" role="img" aria-label={`${tickets} of ${TICKETS_PER_GIFT} tickets`}>
+                  {Array.from({ length: TICKETS_PER_GIFT }, (_, i) => (
+                    <span key={i} className={cn('h-3 w-2 rounded-[3px]', i < tickets ? 'bg-[#f8b73c]' : 'bg-foreground/15')} />
+                  ))}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/gift1.webp" alt="" className="ml-0.5 h-[18px] w-[18px] object-contain" />
+                </span>
+              </span>
             </span>
           </span>
         </motion.button>
