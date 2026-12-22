@@ -1,3 +1,16 @@
+.shade {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  width: 100vw;
+  height: 270px;
+  translate: -50%;
+  background: linear-gradient(rgb(4 26 44 / 26%) 65%, transparent);
+  pointer-events: none;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shade { background: linear-gradient(rgb(4 26 44 / 46%) 70%, transparent); }
+}
 .scene { position: relative; height: 244px; pointer-events: none; user-select: none; }
 .throne { left: 50%; bottom: 16px; width: min(318px, 84vw); translate: -50%; }
 .frog { position: absolute; z-index: 2; left: 28%; bottom: var(--seat); width: 44%; }

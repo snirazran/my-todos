@@ -48,8 +48,8 @@ export function LeapWorld({ mood, children, className, style, art = 'auto' }: {
             <span key={name} className={styles.layer} data-water={name} data-on={name === mood || undefined}
               style={{ zIndex: layer + 1 }}>
               <picture>
-                {art === 'auto' && <source media="(max-aspect-ratio: 1/1)" srcSet={`/leap/scene/${name}-tall.webp`} />}
-                <img src={`/leap/scene/${name}-wide.webp`} alt="" draggable={false} />
+                {art === 'auto' && <source media="(max-aspect-ratio: 1/1)" srcSet={`/leap/water/${name}-tall.webp`} />}
+                <img src={`/leap/water/${name}-wide.webp`} alt="" draggable={false} />
               </picture>
             </span>
           );
