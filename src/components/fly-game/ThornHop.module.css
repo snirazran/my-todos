@@ -247,6 +247,7 @@
   transition: filter 1400ms ease;
 }
 .tree[data-side=right] .trunk { bottom: calc(var(--u) * -130) }
+.thorns { position: absolute; inset: 0; clip-path: inset(0 calc(var(--u) * -60) 0 calc(100% - var(--u) * 3)) }
 .thorn {
   position: absolute;
   left: calc(100% - var(--u) * 8);
