@@ -123,7 +123,7 @@ export function BuddyNudgeCard() {
       {show && (
         <ActivityCard
           look="buddy"
-          scene={live => <BuddyScene indices={resolvedIndices} friendIndices={buddy?.indices} live={live} />}
+          scene={<BuddyScene indices={resolvedIndices} friendIndices={buddy?.indices} />}
           title="Share a goal"
           detail={<>Finish it together and you each get {bonusFlies} {bonusFlies === 1 ? 'fly' : 'flies'}.</>}
           action="Buddy up"

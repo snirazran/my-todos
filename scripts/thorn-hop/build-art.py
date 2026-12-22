@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 
 SOURCE = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parents[2] / 'public/thorn-hop'
@@ -39,6 +39,14 @@ loop = Image.new('RGBA', (vine.width * 2, vine.height))
 loop.paste(vine, (0, 0))
 loop.paste(vine.transpose(Image.FLIP_LEFT_RIGHT), (vine.width, 0))
 save(loop, 'vine', (1720, 120))
-for name, width in [('wing', 480), ('shell', 480), ('logo', 1000)]:
+for name, width in [('wing', 480), ('shell', 480), ('logo', 1000), ('pad', 480), ('lotus', 240), ('heart', 160)]:
     image = trim(art(name))
     save(image, name, (width, round(width * image.height / image.width)))
+
+water = Image.open(SOURCE / 'pond-water.png').convert('RGB').crop((600, 0, 3500, 868)).resize((1200, 359), Image.LANCZOS)
+water = ImageEnhance.Color(water.filter(ImageFilter.GaussianBlur(7))).enhance(1.25)
+save(water, 'pond-day', water.size, 82)
+light = np.asarray(water.convert('L')).astype(np.float32)[..., None]
+light = (light - light.min()) / (light.max() - light.min())
+night = np.array([22, 66, 74]) * (1 - light) + np.array([62, 128, 122]) * light
+save(Image.fromarray(night.round().astype(np.uint8)), 'pond-night', water.size, 82)
