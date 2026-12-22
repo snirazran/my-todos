@@ -77,6 +77,11 @@ export function furnitureImageUrl(item: Pick<FurnitureItem, 'spot' | 'theme' | '
   return path ? roomAssetUrl(path) : null;
 }
 
+export function furnitureShopArtUrl(item: Pick<FurnitureItem, 'spot' | 'theme' | 'colour' | 'image'>) {
+  const path = item.image || furnitureAssetPath(item.spot, item.theme, item.colour);
+  return path ? roomAssetUrl(`shop/${path}`) : null;
+}
+
 export function furnitureColourHex(colour: string | null): string | null {
   if (!colour || colour === ROOM_DEFAULT_COLOUR) return null;
   return ROOM_CATALOG.palettes.items[colour] ?? ROOM_CATALOG.palettes.floors[colour] ?? null;
