@@ -8,6 +8,8 @@ import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
+import { useRoomLampOn, useRoomNight } from '@/hooks/useRoom';
+import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 import type { roomBannerMetrics } from '@/lib/room/geometry';
 import type { FriendSummary } from '@/lib/friends/indices';
@@ -29,7 +31,9 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   const [landed, setLanded] = useState(false);
   const [visited, setVisited] = useState(false);
   const reduceMotion = useReducedMotion();
-  const { metrics, guest } = room;
+  const dark = !useRoomLampOn();
+  const night = useRoomNight();
+  const { metrics, guest, guestPad } = room;
 
   useEffect(() => {
     if (!visited) return;
@@ -43,12 +47,21 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   return (
     <>
       <div className="absolute inset-0 z-0 overflow-hidden">
-        <RoomScene metrics={metrics} look={entry.roomLook ?? DEFAULT_ROOM_LOOK} safeTop
+        <RoomScene metrics={metrics} centerX={room.centerX} look={entry.roomLook ?? DEFAULT_ROOM_LOOK} safeTop
           active={entered && !covered} className="absolute inset-0" />
       </div>
       {landed && !reduceMotion && (
         <FriendFocusScene frogRef={friendRef} frogBoxRef={boxRef}
           active={entered && !covered && !!entry.focusing} onGrabActive={setMouthOpen} />
+      )}
+      {myIndices && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/room/guest-pad.webp" alt="" draggable={false}
+          className={cn('pointer-events-none absolute z-[4] max-w-none', night && dark && 'brightness-[.66]')}
+          style={{
+            left: guestPad.left, top: `calc(env(safe-area-inset-top) + ${guestPad.top}px)`,
+            width: guestPad.width, height: guestPad.height,
+          }} />
       )}
       {myIndices && (
         <div className="pointer-events-none absolute z-[6]" style={{

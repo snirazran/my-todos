@@ -148,7 +148,9 @@ export function roomPhoneCss(placement: RoomPlacement) {
 const BANNER_CROP_TOP = 140;
 const BANNER_SHEET_Y = ROOM_BED_BOTTOM + 36;
 const BANNER_MAX_SCALE = 0.42;
-const BANNER_GUEST = { centerX: 1594, artBottom: 912, size: 0.68 };
+const BANNER_CENTER_X = 1310;
+const BANNER_GUEST = { centerX: 1668, artBottom: 926, size: 0.68 };
+const BANNER_GUEST_PAD = { width: 292, aspect: 505 / 722, seat: 0.56 };
 
 export function roomBannerMetrics(width: number, sheetOverlap: number) {
   const scale = Math.min(Math.max(PHONE_MIN_WIDTH, width) / ROOM_PHONE_SPAN, BANNER_MAX_SCALE);
@@ -166,7 +168,7 @@ export function roomBannerMetrics(width: number, sheetOverlap: number) {
     frogScale: frog.frogWidth / FROG_BASE_WIDTH,
     bubbleTop: 0,
   };
-  const guestCenter = width / 2 + (BANNER_GUEST.centerX - ROOM_FROG_CENTER_X) * scale;
+  const guestCenter = width / 2 + (BANNER_GUEST.centerX - BANNER_CENTER_X) * scale;
   const guestWidth = Math.round(frog.frogWidth * BANNER_GUEST.size);
   const guestHeight = Math.round(frog.frogHeight * BANNER_GUEST.size);
   const guest = {
@@ -177,5 +179,21 @@ export function roomBannerMetrics(width: number, sheetOverlap: number) {
     width: guestWidth,
     height: guestHeight,
   };
-  return { metrics, height, frogLeft: Math.round(width / 2 - frog.frogWidth / 2), guest };
+  const padWidth = Math.round(BANNER_GUEST_PAD.width * scale);
+  const padHeight = Math.round(padWidth * BANNER_GUEST_PAD.aspect);
+  const guestPad = {
+    left: Math.round(guestCenter - padWidth / 2),
+    top: Math.round(top + BANNER_GUEST.artBottom * scale - padHeight * BANNER_GUEST_PAD.seat),
+    width: padWidth,
+    height: padHeight,
+  };
+  const frogCenter = width / 2 + (ROOM_FROG_CENTER_X - BANNER_CENTER_X) * scale;
+  return {
+    metrics,
+    height,
+    centerX: BANNER_CENTER_X,
+    frogLeft: Math.round(frogCenter - frog.frogWidth / 2),
+    guest,
+    guestPad,
+  };
 }
