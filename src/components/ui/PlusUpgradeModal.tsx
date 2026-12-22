@@ -640,6 +640,8 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const endsAt = intro ? props.introEndsAt : preview?.endsAt ?? recap?.preview.endsAt;
   const endDate = endsAt ? new Date(endsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   const reward = recap?.earned.outfits?.[demo.rewardIndex ?? 0];
+  const { previewItem } = props;
+  const offer = previewItem && previewItem.slot !== 'container' ? { ...previewItem, slot: previewItem.slot } : null;
   const planLook = reward && reward.slot !== 'container' ? { ...look, [reward.slot]: reward.riveIndex } : look;
   const focus = props.focus;
   const planSticker = focus?.kind === 'stickers' ? focus.stickers[demo.stickerIndex ?? 0] : undefined;
@@ -753,6 +755,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     </section>
                   ) : (
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
+                      offer={offer}
                       demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={showSeason ? data?.nextPrize : undefined}
                       loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
                       recap={recap} fromPreview={fromPreview} ended={ended} placement={placement}
@@ -816,7 +819,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
 }
 
 
-export type PaywallPreviewItem = { slot: WardrobeSlot; riveIndex: number; name?: string };
+export type PaywallPreviewItem = { slot: WardrobeSlot; riveIndex: number; name?: string; price?: number; salePrice?: number };
 
 function usePaywallLook(open: boolean, preview?: PaywallPreviewItem | null) {
   const { ownedIndices } = useWardrobeIndices(open);

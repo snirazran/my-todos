@@ -8,12 +8,13 @@ import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
 import { presentRewardHaul } from '@/components/ui/questRewardReveal';
 import { Icon } from '@/components/ui/Icon';
 import { LeapPlusButton } from '@/components/leap/LeapPlusButton';
-import type { EarnedOutfit } from '@/lib/plus/rewards';
+import type { EarnedOutfit, PlusFocus, Prize } from '@/lib/plus/rewards';
 import type { SeasonOffer } from '@/lib/plus/seasonOffer';
 import { CATALOG, byId, sortByRarity } from '@/lib/skins/catalog';
 import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
 import type { PlusStatus } from '@/lib/plusStatus';
 import { dailyStickers } from '@/lib/friends/gifts';
+import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 
 const PLACEMENTS = [
   'settings_menu',
@@ -23,13 +24,51 @@ const PLACEMENTS = [
   'season_plus_track',
   'shop_plus_slot',
   'shop_plus_sale',
+  'room_shop',
   'leap_leagues',
   'streak_rescue',
   'wardrobe_looks',
+  'wishlist_slots',
+  'shop_reroll',
+  'trade_reroll',
+  'gift_double',
+  'quest_reward_double',
   'quick_add_tag_limit',
   'plus_preview_ended',
   'plus_preview_active',
 ];
+
+const gift = (id: 'gift_box_rare' | 'gift_box_legendary', name: string): Prize => ({
+  reward: { type: 'BOX', itemId: id, amount: 1 }, item: { ...byId[id], name, slot: 'container' },
+});
+const outfit = (name: string, slot: 'hat' | 'body' | 'hand_item', riveIndex: number): Prize => ({
+  reward: { type: 'ITEM', itemId: name, amount: 1 }, item: { name, slot, riveIndex },
+});
+const flies = (amount: number): Prize => ({ reward: { type: 'FLIES', amount } });
+const tiers = [
+  { tier: 4, free: [flies(20)], plus: [outfit('Wizard Hat', 'hat', 2)] },
+  { tier: 5, free: [flies(25)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 6, free: [gift('gift_box_rare', 'Fancy Gift')], plus: [outfit('Aurora Crown', 'hat', 44)] },
+  { tier: 7, free: [flies(40)], plus: [outfit('Aurora Staff', 'hand_item', 44)] },
+];
+
+const season: PlusFocus = {
+  kind: 'season', name: 'Starry Night', tier: 6, reached: false, ready: 1, prizes: tiers[2].plus,
+  track: { currentTier: 4, tiers, free: tiers[2].free, plus: tiers[2].plus },
+};
+
+const SAMPLE_FOCUS: Record<string, PlusFocus> = {
+  settings_menu: season,
+  friend_stickers: { kind: 'stickers', stickers: dailyStickers().stickers.filter((s) => s.plus) },
+  season_plus_track: season,
+  room_shop: {
+    kind: 'room', name: 'Seashell Bed', spot: 'bed', night: false, look: { ...DEFAULT_ROOM_LOOK, bed: { theme: 'seashell-cove' } },
+  },
+  leap_leagues: {
+    kind: 'leap', league: 'Lily Garden', current: true, landed: true, target: 20, days: 3,
+    prizes: [gift('gift_box_legendary', 'Amazing Gift'), gift('gift_box_rare', 'Fancy Gift'), flies(4)],
+  },
+};
 
 const DAY = 86_400_000;
 const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
@@ -184,10 +223,10 @@ export default function PlusPreview() {
         open={open}
         onClose={() => { setOpen(false); setSnapshot(undefined); }}
         previewSnapshot={snapshot}
-        placement={placement}
-        focus={placement === 'friend_stickers' ? { kind: 'stickers', stickers: dailyStickers().stickers.filter(s => s.plus) } : undefined}
+        placement={placement === 'room_shop' ? 'shop_plus_slot' : placement}
+        focus={wearing ? undefined : SAMPLE_FOCUS[placement]}
         frogName="Pebble"
-        previewItem={wearing ? { slot: 'hat', riveIndex: 2 } : null}
+        previewItem={wearing ? { slot: 'hat', riveIndex: 44, name: 'Aurora Crown', price: 480, salePrice: 240 } : null}
       />
       <PlusPreviewIntro frogName="Pebble" open={intro} endsAt={endsAt} onClose={() => setIntro(false)} />
       <PlusMembershipSheet open={!!membership} previewStatus={membership} onClose={() => setMembership(null)} />
