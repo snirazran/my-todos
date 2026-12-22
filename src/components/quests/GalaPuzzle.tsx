@@ -1,7 +1,7 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronLeft, ChevronRight, Clock, LockKeyhole, Puzzle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Puzzle } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { QuestDialogContent } from './QuestDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,38 +9,21 @@ import { FlyIcon } from '@/components/ui/FlyAmount';
 import { roomButton, RoomPuzzleIcon } from '@/components/room/RoomControls';
 import { PuzzleFlight, type PuzzleOrigin } from './PuzzleFlight';
 import { mutateInventoryCaches, patchInventoryFlies, useInventory } from '@/hooks/useInventory';
-import { hapticSuccess, hapticTick } from '@/lib/haptics';
+import { hapticImpact, hapticSuccess } from '@/lib/haptics';
+import { playPurchaseFanfare } from '@/lib/catchSounds';
 import { syncQuestProgress } from '@/lib/questClaims';
 import { GALA, puzzleOffer, type Drop, type PuzzleAction, type PuzzleView } from '@/lib/quests/puzzle';
 import { whenScreenIsFree } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useUIStore } from '@/lib/uiStore';
+import { BoardScene, type BoardState } from './puzzle/BoardScene';
+import { GalaFrog, GalaSky } from './puzzle/GalaSky';
+import { PuzzleFinale } from './puzzle/PuzzleFinale';
+import { PuzzleIntro } from './puzzle/PuzzleIntro';
+import { PuzzlePiece, pieceImage } from './puzzle/PuzzlePiece';
+import { PuzzleProgress } from './puzzle/PuzzleBoard';
+import stage from './puzzle/Puzzle.module.css';
 import styles from './GalaPuzzle.module.css';
-
-const tiles = Array.from({ length: GALA.tiles }, (_, i) => i);
-const slots = Array.from({ length: GALA.trade }, (_, i) => i);
-
-function Tile({ tile, highlight }: { tile?: number; highlight?: string }) {
-  return (
-    <span className={styles.tile} data-new={highlight || undefined}
-      style={tile === undefined ? undefined : {
-        backgroundImage: `url(${GALA.image})`,
-        backgroundPosition: `${(tile % 3) * 50}% ${Math.floor(tile / 3) * 50}%`,
-      }}>
-      {tile === undefined && <LockKeyhole size="26%" fill="currentColor" />}
-      {highlight && <b>{highlight}</b>}
-    </span>
-  );
-}
-
-function Progress({ count }: { count: number }) {
-  return (
-    <div className={styles.progress}>
-      <div><span style={{ width: `${100 * count / GALA.tiles}%` }} /></div>
-      <span>{count}/{GALA.tiles}<span className="sr-only"> pieces</span></span>
-    </div>
-  );
-}
 
 function Flies({ count, size = 21 }: { count: number; size?: number }) {
   return <span className={styles.flies}>
@@ -82,7 +65,9 @@ function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
           {([1, 5] as const).map(n => GALA.tiles - puzzle.pieces.length >= n && (
             <button key={n} aria-pressed={n === count} disabled={busy} onClick={() => select(n)}>
               {n === 5 && <small>1 piece free</small>}
-              <span className={styles.pack}><Puzzle fill="currentColor" size={30} /></span>
+              <span className={styles.pack} data-count={n}>
+                {(n === 1 ? [4] : [1, 7, 4]).map(tile => <PuzzlePiece key={tile} tile={tile} back />)}
+              </span>
               {n} piece{n > 1 && 's'}
               <Flies count={GALA.prices[n]} />
             </button>
@@ -115,15 +100,15 @@ function LastChance({ puzzle, offer, wallet, busy, error, decline, confirm }: {
   const review = short <= 0 && (funded || reviewed);
   const pieceLabel = count === 1 ? '1 piece' : `${count} pieces`;
   return (
-    <div className={`${styles.screen} ${styles.offer}`}>
+    <div className={`${styles.screen} ${stage.stage} ${styles.offer}`}>
       <span className={styles.badge}><Clock size={15} />{puzzle.daysLeft === 1 ? 'Ends today' : `${puzzle.daysLeft} days left`}</span>
-      <div className={styles.hero} role="img" aria-label="Countdown Gala outfit" />
+      <GalaFrog className={styles.offerFrog} />
       <div aria-live="polite">
         <h2>{review ? `Buy ${pieceLabel}?` : `${missing} ${missing === 1 ? 'piece' : 'pieces'} to go`}</h2>
         <p>{daily + trades === 0 ? 'Buy the remaining pieces to unlock the Gala outfit.' :
           daily === 1 && !trades ? `Buy ${count} and finish today’s quests for the last piece.` :
           `Buy ${count} and earn the other ${daily + trades} before the event ends.`}</p>
-        {trades > 0 && <p>Trade duplicates for {trades} of the free pieces.</p>}
+        {trades > 0 && <p>Trade doubles for {trades} of the free pieces.</p>}
         {review && <p>The outfit will arrive in your closet when ready.</p>}
       </div>
       <div className={styles.actions}>
@@ -276,7 +261,7 @@ export function GalaPuzzle({ puzzle, shortcut, preview }: {
   const count = visiblePieces(puzzle).length;
   const caption = pending ? `${pending} piece${pending === 1 ? '' : 's'} to reveal`
     : puzzle.complete ? (puzzle.granted ? 'Suit unlocked' : 'Suit earned · Coming soon')
-    : !puzzle.daysLeft ? 'Event ended' : puzzle.duplicates.length >= GALA.trade ? 'Trade duplicates'
+    : !puzzle.daysLeft ? 'Event ended' : puzzle.duplicates.length >= GALA.trade ? 'Trade doubles'
     : !puzzle.started ? 'Finish a task to start' : `${puzzle.daysLeft} day${puzzle.daysLeft === 1 ? '' : 's'} left`;
   const close = () => {
     setOpen(false);
@@ -306,7 +291,9 @@ export function GalaPuzzle({ puzzle, shortcut, preview }: {
   );
 }
 
-type Step = 'intro' | 'claim' | 'reveal' | 'placed' | 'board' | 'buy' | 'trade' | 'complete' | 'expired' | 'offer';
+const INTRO_KEY = `frogress:${GALA.id}:intro`;
+
+type Step = 'intro' | 'claim' | 'board' | 'buy' | 'trade' | 'complete' | 'expired' | 'offer';
 
 function firstStep(view: PuzzleView): Step {
   if (!view.started) return 'intro';
@@ -316,11 +303,28 @@ function firstStep(view: PuzzleView): Step {
   return 'board';
 }
 
+function openingStep(view: PuzzleView): Step {
+  const step = firstStep(view);
+  if (step !== 'claim' || visiblePieces(view).length) return step;
+  try { if (localStorage.getItem(INTRO_KEY)) return step; } catch { return step; }
+  return 'intro';
+}
+
+function boardOf(view: PuzzleView): BoardState {
+  const hidden = view.pending.filter(drop => drop.duplicate).length;
+  return {
+    pieces: visiblePieces(view),
+    duplicates: view.duplicates.slice(0, Math.max(0, view.duplicates.length - hidden)),
+  };
+}
+
 function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; preview?: Preview; close: () => void; prompt: boolean }) {
   const [view, setView] = useState(initial);
-  const [step, setStep] = useState<Step>(() => prompt && puzzleOffer(initial) ? 'offer' : firstStep(initial));
-  const [last, setLast] = useState<Drop>();
-  const [added, setAdded] = useState(0);
+  const [step, setStep] = useState<Step>(() => prompt && puzzleOffer(initial) ? 'offer' : openingStep(initial));
+  const [board, setBoard] = useState(() => boardOf(initial));
+  const [held, setHeld] = useState<Drop | null>(null);
+  const [last, setLast] = useState<Drop | null>(null);
+  const [rain, setRain] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pack, setPack] = useState<1 | 5>(1);
@@ -353,22 +357,37 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
   }, [shopping, closeShop]);
+  useEffect(() => {
+    for (let tile = 0; tile < GALA.tiles; tile++) new Image().src = pieceImage(tile);
+  }, []);
   const inFlight = useRef(false);
   const next = view.pending[0];
-  const pieces = visiblePieces(view);
   const ready = view.duplicates.length >= GALA.trade;
   const days = view.daysLeft;
-  const placed = step === 'placed';
-  const done = step === 'complete';
-  const expired = step === 'expired';
-  const showcase = step === 'intro' || step === 'claim';
-  const onBoard = step === 'board' || placed;
+  const full = board.pieces.length === GALA.tiles;
+
+  function present(before: BoardState, puzzle: PuzzleView) {
+    const added = puzzle.pieces.filter(tile => !before.pieces.includes(tile));
+    setStep('board');
+    setBoard({ pieces: added.length > 1 ? puzzle.pieces : before.pieces, duplicates: puzzle.duplicates });
+    setLast(null);
+    setRain(added.length > 1 ? added : []);
+    setHeld(added.length === 1 ? { tile: added[0], duplicate: false, source: 'task' } : null);
+  }
 
   async function act(action: PuzzleAction) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError('');
+    const before = board;
+    if (action === 'reveal') {
+      hapticImpact();
+      setLast(null);
+      setRain([]);
+      setHeld(next);
+      setStep('board');
+    }
     try {
       const { puzzle, conflict } = await (preview?.play ?? play)(action, view.revision);
       if (!puzzle) return close();
@@ -377,125 +396,156 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
       setPack(1);
       if (conflict) {
         setError('The puzzle changed. Check your progress and try again.');
+        setHeld(null);
+        setBoard(boardOf(puzzle));
         setStep(firstStep(puzzle));
         return;
       }
-      hapticSuccess();
-      setAdded(puzzle.pieces.length - view.pieces.length);
-      if (action === 'wear' || action === 'dismiss') return close();
-      if (action === 'reveal') {
-        setLast(next);
-        setStep('reveal');
-      } else if (puzzle.complete) {
-        setStep('complete');
-      } else {
-        setLast({ tile: puzzle.pieces[puzzle.pieces.length - 1], duplicate: false, source: 'task' });
-        setStep('placed');
+      if (action === 'wear' || action === 'dismiss') {
+        hapticSuccess();
+        return close();
+      }
+      if (action !== 'reveal') {
+        hapticSuccess();
+        if (action !== 'trade') playPurchaseFanfare(1);
+        present(before, puzzle);
       }
     } catch {
       setError('Couldn’t sync your puzzle. Please try again.');
+      if (action === 'reveal') {
+        setHeld(null);
+        setLast(null);
+        setBoard(before);
+        setStep('claim');
+      }
     } finally {
       setBusy(false);
       inFlight.current = false;
     }
   }
 
+  const land = useCallback(() => {
+    if (!held) return;
+    setBoard(current => held.duplicate
+      ? { ...current, duplicates: [...current.duplicates, held.tile] }
+      : { ...current, pieces: [...current.pieces, held.tile] });
+    setLast(held);
+    setHeld(null);
+  }, [held]);
+  const finish = useCallback(() => setStep('complete'), []);
+
+  function leaveIntro() {
+    try { localStorage.setItem(INTRO_KEY, 'seen'); } catch {}
+    if (view.started) setStep(firstStep(view));
+    else close();
+  }
+
   const offer = puzzleOffer(view);
-  const back = () => { setStep('board'); setError(''); };
+  const back = () => { setStep('board'); setLast(null); setRain([]); setError(''); };
   const showBuy = () => { setError(''); setStep(offer ? 'offer' : 'buy'); };
   const button = (label: string, onClick: () => void, gold = false) => (
-    <button disabled={busy} className={gold ? styles.gold : PRIMARY_BUTTON} onClick={onClick}>{busy ? 'Saving…' : label}</button>
+    <button type="button" disabled={busy} className={gold ? styles.gold : PRIMARY_BUTTON} onClick={onClick}>{busy ? 'Saving…' : label}</button>
   );
   const buying = step === 'buy';
   const trading = step === 'trade';
+  const fresh = !!last || rain.length > 0;
+  const left = GALA.tiles - board.pieces.length;
   if (shopping) return null;
   if (step === 'offer' && offer) return (
-    <QuestDialogContent title="Gala puzzle ending" busy={busy} requireChoice>
+    <QuestDialogContent title="Gala puzzle ending" busy={busy} requireChoice backdrop={<GalaSky />}>
       <LastChance puzzle={view} offer={offer} wallet={wallet} busy={busy} error={error}
         decline={close} confirm={() => act(`buyGap:${offer.count}`)} />
     </QuestDialogContent>
   );
   return (
-    <QuestDialogContent title={buying ? 'Get more pieces' : 'Gala puzzle'} busy={busy} onBack={buying || trading ? back : undefined}>
-      <div className={styles.screen}>
+    <QuestDialogContent title={buying ? 'Get more pieces' : 'Gala puzzle'} busy={busy} onBack={buying || trading ? back : undefined}
+      backdrop={<GalaSky party={step === 'claim' || step === 'complete'} />}>
+      <div className={`${styles.screen} ${stage.stage}`}>
         {buying ? <PieceShop puzzle={view} wallet={wallet} count={pack} select={setPack} busy={busy} error={error} buy={act} close={back} /> : <>
           <header className={styles.header}>
-            {trading && <button className={styles.back} aria-label="Back to puzzle" disabled={busy} onClick={back}><ChevronLeft strokeWidth={3} /></button>}
-            <h2>{trading ? 'Trade duplicates' : 'Gala puzzle'}</h2>
-            {days > 0 && view.started && !view.complete && !trading && <span className={styles.badge}><Clock size={14} />{days} day{days === 1 ? '' : 's'} left</span>}
+            {trading && <button type="button" className={styles.back} aria-label="Back to puzzle" disabled={busy} onClick={back}><ChevronLeft strokeWidth={3} /></button>}
+            {trading ? <h2>Trade doubles</h2> :
+              days > 0 && view.started && !view.complete && step === 'board' && <span className={styles.badge}><Clock size={14} />{days} day{days === 1 ? '' : 's'} left</span>}
           </header>
-          {onBoard && <div className={styles.boardArea}>
-            <div className={styles.board} role="img" aria-label={`${pieces.length} of ${GALA.tiles} pieces placed`}>
-              {tiles.map(i => <Tile key={i} tile={pieces.includes(i) ? i : undefined}
-                highlight={placed && last?.tile === i ? last.duplicate ? '×2' : 'NEW' : undefined} />)}
+          {step === 'intro' && <PuzzleIntro action={view.started ? 'Claim my first piece' : 'Back to tasks'} onDone={leaveIntro} />}
+          {step === 'claim' && next && <>
+            <div className={stage.claim} aria-live="polite">
+              <h2>{GALA.title}</h2>
+              {days > 0 && <span className={styles.badge}>Day {GALA.days - days + 1}</span>}
+              <GalaFrog />
+              <PuzzleProgress count={board.pieces.length} />
+              <strong>{next.source === 'quests' ? 'You earned a bonus piece!' : board.pieces.length ? 'You earned another puzzle piece!' : 'You earned your first puzzle piece!'}</strong>
+              {view.pending.length > 1 && <p>{view.pending.length} pieces are waiting for you.</p>}
             </div>
-            <div className={styles.rewardRow}>
-              <span className={styles.thumb} />
-              <div>
-                <strong>{GALA.title} outfit</strong>
-                <Progress count={pieces.length} />
-              </div>
+            <div className={styles.actions}>
+              {error && <p role="alert">{error}</p>}
+              {button(view.pending.length > 1 ? 'Claim pieces' : 'Claim piece', () => act('reveal'))}
             </div>
-          </div>}
-          {showcase && <div className={styles.hero} role="img" aria-label="Your frog’s reward outfit with a top hat, tuxedo and sparkler" />}
-          <div className={styles.stage} key={step} data-step={step} aria-live="polite">
-            {showcase && <h2>{GALA.title} outfit</h2>}
-            {step === 'intro' && <>
-              <strong>Collect {GALA.tiles} pieces to unlock this outfit for your frog.</strong>
-              <p>Your first task starts the {GALA.days}-day puzzle. Earn a piece on your first task each day and a bonus for finishing all daily quests.</p>
-            </>}
-            {step === 'claim' && <>
-              <strong>{next.source === 'quests' ? 'You earned a bonus piece!' : 'Your first task today earned a piece!'}</strong>
-              <p>Collect all {GALA.tiles} pieces to unlock this outfit for your frog.</p>
-              {pieces.length > 0 && <Progress count={pieces.length} />}
-            </>}
-            {step === 'reveal' && last && (
-              <button className={styles.reveal} onClick={() => { hapticTick(); setStep('placed'); }}>
-                <Tile tile={last.tile} />
-                <strong>{last.duplicate ? 'You found a duplicate piece!' : 'A new piece!'}</strong>
-                <span>{last.duplicate ? 'Tap to see where it fits.' : 'Tap to place it on your puzzle.'}</span>
-              </button>
-            )}
-            {placed && <strong>{next ? 'Another piece is waiting!' : last?.duplicate ? 'Added to your duplicates' :
-              view.complete ? 'Outfit earned!' : added > 1 ? `${added} pieces added!` : 'Piece placed!'}</strong>}
-            {step === 'board' && view.duplicates.length > 0 && (
-              <div className={styles.duplicates}>
-                <span>Duplicates · {view.duplicates.length}/{GALA.trade}</span>
-                <div>{slots.map(i => <Tile key={i} tile={view.duplicates[i]} />)}</div>
+          </>}
+          {step === 'board' && (
+            <BoardScene board={board} held={held} landed={last} rain={rain} more={!!next} onLand={land} onFinished={finish}>
+              <div aria-live="polite">
+                {fresh ? <>
+                  <strong>{next ? 'Another piece is waiting!' : last?.duplicate ? (ready ? 'That’s five doubles!' : 'Saved with your doubles') :
+                    rain.length ? `${rain.length} pieces added!` : left === 1 ? 'Just one piece to go!' : 'It fits!'}</strong>
+                  <p>{last?.duplicate ? `Trade ${GALA.trade} doubles for a new piece.` : 'Finish the puzzle to get the outfit.'}</p>
+                </> : <>
+                  <strong>{left === 1 ? 'Just one piece to go!' : `${left} pieces to go`}</strong>
+                  <p>{!view.earnedToday ? 'Finish a task for today’s piece.' : !view.bonusToday ? 'Finish all daily quests for a bonus piece.' :
+                    days > 1 ? 'Your next piece drops tomorrow.' : 'You earned both pieces today.'}</p>
+                </>}
               </div>
-            )}
-            {step === 'trade' && <>
-              <div className={styles.trade}>{view.duplicates.map((tile, i) => <Tile key={i} tile={tile} />)}</div>
-              <h2>{GALA.trade} duplicates!</h2>
-              <strong>Trade them for a new piece. Always one you don’t have yet.</strong>
-            </>}
-            {(done || expired) && <>
-              <div className={styles.art} role="img" aria-label="Countdown Gala suit with top hat, tuxedo and sparkler" />
-              <h2>{done ? 'Gala outfit earned!' : 'The gala has ended'}</h2>
-              {done && <span className={styles.badge}>Countdown Gala · 3 items</span>}
-              <p>{expired ? 'Your unfinished puzzle has expired.' : view.granted
-                ? 'Your top hat, tuxedo and sparkler are in your wardrobe.'
-                : 'You earned the suit! It’ll appear in your wardrobe as soon as it’s ready.'}</p>
-              {!!view.refund && <p>Your leftover duplicates turned into <Flies count={view.refund} />.</p>}
-            </>}
-          </div>
-          <div className={styles.actions}>
-            {error && <p role="alert">{error}</p>}
-            {step === 'intro' && button('Back to tasks', close)}
-            {step === 'claim' && button('Reveal my piece', () => act('reveal'))}
-            {placed && button(next ? 'Next piece' : view.complete ? 'See my suit' : 'Keep going', () => setStep(firstStep(view)))}
-            {step === 'board' && <>
-              {ready && <button className={styles.link} onClick={showBuy}>Get more pieces</button>}
-              {ready ? button('Trade duplicates', () => setStep('trade'), true) : button('Get more pieces', showBuy)}
-            </>}
-            {step === 'trade' && button('Get my new piece', () => act('trade'), true)}
-            {done && view.granted && <>
-              <button className={styles.link} onClick={close}>Later</button>
-              {button('Wear it now', () => act('wear'))}
-            </>}
-            {done && !view.granted && button('Got it', close)}
-            {expired && button('Got it', () => act('dismiss'))}
-          </div>
+              <div className={styles.actions}>
+                {error && <p role="alert">{error}</p>}
+                {next ? button('Next piece', () => act('reveal')) : ready ? <>
+                  <button type="button" className={styles.link} disabled={busy} onClick={showBuy}>Get more pieces</button>
+                  {button('Trade doubles', () => setStep('trade'), true)}
+                </> : fresh ? <>
+                  {days > 0 && !full && <button type="button" className={styles.link} disabled={busy} onClick={showBuy}>Get more pieces</button>}
+                  {button('Keep going', close)}
+                </> : button('Get more pieces', showBuy)}
+              </div>
+            </BoardScene>
+          )}
+          {trading && <>
+            <div className={styles.stage} aria-live="polite">
+              <div className={styles.trade} data-busy={busy}>
+                {view.duplicates.slice(0, GALA.trade).map((tile, i) => <PuzzlePiece key={i} tile={tile} />)}
+                <span className={styles.tradeNew}><PuzzlePiece tile={4} back /></span>
+              </div>
+              <h2>{GALA.trade} doubles for 1 new piece</h2>
+              <p>Always one you don’t have yet.</p>
+            </div>
+            <div className={styles.actions}>
+              {error && <p role="alert">{error}</p>}
+              {button('Trade them in', () => act('trade'), true)}
+            </div>
+          </>}
+          {step === 'complete' && <>
+            <PuzzleFinale title={view.granted ? 'Outfit unlocked!' : 'Outfit earned!'}>
+              <p>{view.granted ? 'It’s waiting in your wardrobe.' : 'It’ll appear in your wardrobe as soon as it’s ready.'}</p>
+              {!!view.refund && <p>Your leftover doubles turned into <Flies count={view.refund} />.</p>}
+            </PuzzleFinale>
+            <div className={styles.actions}>
+              {error && <p role="alert">{error}</p>}
+              {view.granted ? <>
+                <button type="button" className={styles.link} disabled={busy} onClick={close}>Later</button>
+                {button('Wear it now', () => act('wear'))}
+              </> : button('Got it', close)}
+            </div>
+          </>}
+          {step === 'expired' && <>
+            <div className={styles.stage}>
+              <GalaFrog className={styles.expiredFrog} />
+              <h2>The gala has ended</h2>
+              <p>Your unfinished puzzle has expired.</p>
+              {!!view.refund && <p>Your leftover doubles turned into <Flies count={view.refund} />.</p>}
+            </div>
+            <div className={styles.actions}>
+              {error && <p role="alert">{error}</p>}
+              {button('Got it', () => act('dismiss'))}
+            </div>
+          </>}
         </>}
       </div>
     </QuestDialogContent>
