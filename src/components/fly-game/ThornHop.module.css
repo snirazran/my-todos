@@ -1,0 +1,265 @@
+.shell {
+  --top: max(12px, env(safe-area-inset-top));
+  --bottom: max(16px, env(safe-area-inset-bottom));
+  --ink: #223a2a;
+  --snap: cubic-bezier(.23, 1, .32, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  isolation: isolate;
+  overflow: hidden;
+  background: #386830;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+}
+.shell[data-entering=true] :is(.lobbyFrog, .panel, .title, .header, .pond) { opacity: 0 }
+
+.header {
+  position: absolute;
+  z-index: 6;
+  inset: var(--top) max(14px, env(safe-area-inset-right)) auto max(14px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  justify-items: center;
+  pointer-events: none;
+}
+.header > button { pointer-events: auto }
+.header > button:last-child { grid-column: 3 }
+
+.pond {
+  --size: max(100vw * 2089 / 1170, 123dvh);
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pond img {
+  position: absolute;
+  left: 50%;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.pondWide { top: calc(56dvh - var(--size) * .6488); height: calc(var(--size) * .985) }
+.pondArt {
+  top: calc(56dvh - var(--size) * .64);
+  height: var(--size);
+  mask-image: linear-gradient(to right, transparent, black 7% 93%, transparent);
+}
+.lobby { position: absolute; inset: 0; z-index: 4; transition: opacity 200ms ease }
+.lobby[data-open=false] { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 200ms ease, visibility 0s 200ms }
+.title {
+  position: absolute;
+  inset: calc(var(--top) + 64px) 0 auto;
+  text-align: center;
+  color: #fffdf0;
+  font-size: clamp(46px, min(17vw, 9.4dvh), 92px);
+  line-height: .95;
+  transform: rotate(-3deg);
+  -webkit-text-stroke: .15em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 .07em 0 var(--ink);
+}
+.title span { color: #c8f27a }
+.lobbyFrog {
+  position: absolute;
+  top: calc(56dvh - 212px);
+  left: 50%;
+  width: 240px;
+  height: 270px;
+  margin-left: -120px;
+  transform-origin: 50% 81%;
+}
+
+.panel {
+  position: absolute;
+  inset: auto 0 var(--bottom);
+  width: min(calc(100% - 28px), 400px);
+  margin-inline: auto;
+}
+
+.arena { position: absolute; inset: 0; z-index: 2; overflow: hidden; container-type: size }
+.probe { position: absolute; visibility: hidden; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom) }
+.world { position: absolute; inset: 0 }
+.world[data-shake=true] { animation: shake 260ms linear }
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: center bottom / cover no-repeat;
+  opacity: 0;
+  transition: opacity 1400ms ease;
+}
+.backdrop[data-on=true] { opacity: 1 }
+.score {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--stage-top) + var(--u) * 176);
+  text-align: center;
+  font-size: calc(var(--u) * 132);
+  line-height: 1;
+  font-weight: 400;
+  color: #fff;
+  opacity: .7;
+  text-shadow: 0 0 .16em rgb(34 58 42 / .3);
+  animation: bump 220ms var(--snap);
+}
+.arena[data-sky=golden] .score { opacity: .95 }
+.arena .score[data-idle=true] { opacity: 0 }
+
+.tree {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--gutter) + var(--u) * 32);
+}
+.tree[data-side=right] { left: auto; right: 0; transform: scaleX(-1) }
+.trunk {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: calc(var(--u) * 120);
+  background: url(/thorn-hop/trunk.svg) right top / calc(var(--u) * 120) calc(var(--u) * 240) repeat-y;
+  transition: filter 1400ms ease;
+}
+.thorn {
+  position: absolute;
+  left: 100%;
+  overflow: visible;
+  transform: translateX(-130%);
+  transition: transform 150ms cubic-bezier(.4, 0, 1, 1), visibility 0s 150ms;
+  visibility: hidden;
+}
+.thorn[data-on=true] { transform: none; visibility: visible; transition: transform 240ms cubic-bezier(.3, 1.5, .5, 1), visibility 0s }
+.canopy {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--stage-top) + var(--u) * 30);
+  background:
+    url(/thorn-hop/canopy.svg) center bottom / calc(var(--u) * 200) calc(var(--u) * 80) repeat-x,
+    linear-gradient(#8fcb5b, #8fcb5b) center top / 100% calc(100% - var(--u) * 78) no-repeat;
+  transition: filter 1400ms ease;
+}
+.bramble {
+  position: absolute;
+  inset: calc(var(--stage-top) + var(--u) * 17) 0 auto;
+  height: calc(var(--u) * 30);
+  background: url(/thorn-hop/bramble.svg) center top / calc(var(--u) * 96) 100% repeat-x;
+}
+.hopper { position: absolute; top: 0; left: 0; transform-origin: 50% 63.7%; will-change: transform }
+.water {
+  --sea: #3f9d95;
+  position: absolute;
+  inset: calc(var(--stage-top) + var(--u) * 604) 0 0;
+  color: var(--sea);
+  background: linear-gradient(transparent calc(var(--u) * 9), color-mix(in srgb, var(--sea) 78%, transparent) calc(var(--u) * 9), var(--sea));
+}
+.water i {
+  position: absolute;
+  inset: 0 -10% auto;
+  height: calc(var(--u) * 14);
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 14' preserveAspectRatio='none'%3E%3Cpath d='M0 8Q20 -2 40 8T80 8V14H0Z'/%3E%3C/svg%3E") left top / calc(var(--u) * 80) 100% repeat-x;
+  opacity: .78;
+  animation: drift 3.6s linear infinite;
+}
+.water i:first-child { background: #eafffb; opacity: .7; translate: 0 calc(var(--u) * -2.4) }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+
+.arena[data-sky=golden] :is(.trunk, .canopy) { filter: sepia(.18) saturate(1.12) }
+.arena[data-sky=golden] .water { --sea: #a3a052 }
+.arena[data-sky=sunset] :is(.trunk, .canopy) { filter: brightness(.82) saturate(.9) hue-rotate(-12deg) }
+.arena[data-sky=sunset] .water { --sea: #a85f62 }
+.arena[data-sky=night] :is(.trunk, .canopy) { filter: brightness(.55) saturate(.75) }
+.arena[data-sky=night] .water { --sea: #1f4d6b }
+.arena[data-sky=dawn] :is(.trunk, .canopy) { filter: brightness(.95) saturate(.85) }
+.arena[data-sky=dawn] .water { --sea: #a495b8 }
+
+.toast {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--stage-top) + var(--u) * 122) 0 auto;
+  text-align: center;
+  font-size: calc(var(--u) * 27);
+  line-height: 1.1;
+  font-weight: 400;
+  color: #fff;
+  -webkit-text-stroke: .24em var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+  animation: toast 1500ms var(--snap) both;
+}
+.toast[data-tone=gold] { color: #ffe066 }
+.hint {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--stage-top) + var(--u) * 386) 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #fff;
+  -webkit-text-stroke: 4px var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.hint svg { width: 44px; animation: press 1s ease-in-out infinite }
+
+.goal {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--top) + 6px);
+  left: 50%;
+  max-width: calc(100% - 140px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.result {
+  position: absolute;
+  z-index: 7;
+  inset: calc(var(--top) + 52px) 0 auto;
+  width: min(calc(100% - 28px), 372px);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 60px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  margin-inline: auto;
+  animation: rise 300ms var(--snap);
+}
+@media (min-width: 640px) {
+  .panel { bottom: max(var(--bottom), 7dvh) }
+  .result { top: 14dvh }
+}
+
+@keyframes bump { from { transform: scale(1.14) } }
+@keyframes drift { to { transform: translateX(calc(var(--u) * 80)) } }
+@keyframes rise { from { transform: translateY(40px); opacity: 0 } }
+@keyframes press { 50% { transform: translateY(6px) scale(.92) } }
+@keyframes toast {
+  0% { transform: scale(.6); opacity: 0 }
+  12% { transform: scale(1.06); opacity: 1 }
+  20%, 78% { transform: none; opacity: 1 }
+  100% { transform: translateY(-14px); opacity: 0 }
+}
+@keyframes shake {
+  20% { transform: translate(-7px, 3px) }
+  40% { transform: translate(6px, -4px) }
+  60% { transform: translate(-4px, 2px) }
+  80% { transform: translate(3px, -1px) }
+}
+@media (max-height: 700px) {
+  .title { top: calc(var(--top) + 48px) }
+  .lobbyFrog { transform: scale(.8) }
+}
+@media (min-height: 760px) and (max-width: 639px) {
+  .result { top: 15dvh }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world[data-shake=true], .score, .water i, .hint svg, .result { animation: none }
+  .thorn, .thorn[data-on=true] { transition-duration: 1ms }
+}

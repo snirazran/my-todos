@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Daily Fly Catch — one ranked round a day';
+export const alt = 'Thorn Hop, the daily frog game';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -25,23 +25,23 @@ export default function FlyCatchOpenGraphImage() {
             FROGRESS
           </div>
           <div style={{ display: 'flex', border: '2px solid rgba(167,243,106,.35)', borderRadius: 999, padding: '12px 22px', fontSize: 22, fontWeight: 800 }}>
-            30 SECOND CHALLENGE
+            NEW THORNS EVERY DAY
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ fontSize: 104, lineHeight: 0.92, fontWeight: 1000, letterSpacing: -5 }}>
-            DAILY FLY CATCH
+            THORN HOP
           </div>
           <div style={{ marginTop: 24, color: '#dfffd0', fontSize: 42, fontWeight: 800 }}>
-            One swarm. One ranked round a day.
+            Hop from tree to tree. Don’t touch the thorns.
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 25, fontWeight: 700, color: 'rgba(255,255,255,.72)' }}>
-          <span style={{ color: '#fde047' }}>GOLD +3</span>
+          <span style={{ color: '#67e8f9' }}>TREE +1</span>
           <span>·</span>
-          <span style={{ color: '#67e8f9' }}>DOUBLE POINTS</span>
+          <span style={{ color: '#fda4af' }}>FLY +1</span>
           <span>·</span>
-          <span style={{ color: '#fda4af' }}>TRAPS −4</span>
+          <span style={{ color: '#fde047' }}>GOLD FLY +3</span>
           <span>·</span>
           <span style={{ color: '#a7f36a' }}>CAN YOU TOP THE BOARD?</span>
         </div>

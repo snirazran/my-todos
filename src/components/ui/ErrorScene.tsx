@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Play, Timer } from 'lucide-react';
+import { ArrowLeft, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { playPop } from '@/lib/catchSounds';
 import { hapticImpact } from '@/lib/haptics';
@@ -251,11 +251,7 @@ export function ErrorScene({
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-display text-base leading-none text-foreground">
-                  FLY CATCH
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-1.5 py-0.5 text-[11px] font-black text-muted-foreground">
-                  <Timer className="h-2.5 w-2.5" strokeWidth={3} />
-                  30s
+                  THORN HOP
                 </span>
                 {best > 0 ? (
                   <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-black text-primary">
@@ -265,8 +261,8 @@ export function ErrorScene({
               </span>
               <span className="mt-1 block text-xs font-semibold leading-snug text-muted-foreground">
                 {caught > 0
-                  ? 'Quick hands. The real swarm moves faster — and bites back.'
-                  : 'One frog, one swarm, thirty seconds. The red ones bite back.'}
+                  ? 'Quick hands. Now try hopping between two thorny trees.'
+                  : 'One frog, two trees. Don’t touch the thorns.'}
               </span>
             </span>
             <span className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-primary px-3 text-xs font-black text-primary-foreground shadow-sm">

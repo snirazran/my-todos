@@ -17,7 +17,7 @@ export function FriendsFlyLink() {
     <Link href="/fly-catch?from=friends" prefetch={false}
       className="flex h-10 items-center gap-1.5 rounded-full bg-card px-3 text-[13px] font-black shadow-sm active:opacity-80">
       <span aria-hidden className="size-7 bg-[url(/quest-bonus-fly.svg)] bg-contain bg-no-repeat" />
-      Fly Catch {data?.attempted ? <Trophy size={15} /> : <Play size={13} fill="currentColor" />}
+      Thorn Hop {data?.attempted ? <Trophy size={15} /> : <Play size={13} fill="currentColor" />}
     </Link>
   );
 }

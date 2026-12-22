@@ -1627,7 +1627,7 @@ function MainView({
         />
         <MenuRow
           icon={<Fly size={34} interactive={false} alwaysPlay className="dark:rounded-full dark:bg-[#cfe9bd]" />}
-          label="Daily Fly Catch"
+          label="Thorn Hop"
           description="One round a day. Race your friends."
           onClick={() => window.location.assign('/fly-catch')}
         />
