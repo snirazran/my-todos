@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject, type PointerEvent } from '
 import { Flame, Trophy } from 'lucide-react';
 import { FROG_ARTBOARD, type FrogHandle } from '@/components/ui/frog';
 import { hapticCelebrate, hapticError, hapticImpact, hapticTick } from '@/lib/haptics';
-import { playCelebrate, playComboChime, playFlyLand, playGulp, playMiss, playThwip, playTick } from '@/lib/catchSounds';
+import { playCelebrate, playComboChime, playFlyLand, playGolden, playMiss, playThwip, playTick } from '@/lib/catchSounds';
 import { FLY_GAME_DURATION_MS, type FlyGameStats } from '@/lib/flyGame';
 import {
   BOOST_MS, COMBO_STEP, COUNTDOWN_MS, MAX_SWEEP, POINTS, SWEEP_MS,
@@ -240,9 +240,9 @@ export function SwarmArena({ run, storageKey, frog, sound, target, onFinish }: P
       else hapticTick();
     } else {
       if (sound) {
-        playFlyLand(multiple ? game.power.sweep : stats.combo % COMBO_STEP, charged);
         if (charged) playComboChime(COMBO_STEP);
-        else if (fly.kind === 'gold') playGulp(true);
+        else if (fly.kind === 'gold') playGolden();
+        else playFlyLand(multiple ? game.power.sweep : stats.combo % COMBO_STEP);
       }
       if (charged || fly.kind === 'gold' || multiple) hapticImpact();
       else hapticTick();

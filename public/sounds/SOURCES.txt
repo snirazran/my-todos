@@ -1,16 +1,12 @@
 All source recordings used in this folder are public domain (Creative Commons CC0 1.0). No attribution is required.
 
-Freesound (CC0), trimmed and converted to mono MP3
-  whoosh.mp3   "Swing Woosh" by Jofae                  https://freesound.org/people/Jofae/sounds/389590/
-  slurp.mp3    "Cartoon Slurp" by Breviceps            https://freesound.org/people/Breviceps/sounds/573583/
-
-Every other file is composed for Frogress by scripts/sounds/render.py.
+Every file is composed for Frogress by scripts/sounds/render.py.
   Instruments: VCSL by Versilian Studios (CC0)  https://github.com/sgossner/VCSL
-    Kalimba (Tanzania), Hand Chimes, Glockenspiel, Balafon, Ocarina, Slit Drum, Woodblock, Guiro, Shaker, Mark Trees
-  Frog voice, water drops and splashes: synthesized by the script
+    Marimba, Grand Piano (Kawai), Vibraphone (soft mallets), Ocarina, Slit Drum, Shaker
+  Frog voice, water drops, splashes and air: synthesized by the script
 
 To rebuild:
   git clone --depth 1 https://github.com/sgossner/VCSL
   pip install numpy scipy soundfile
-  python scripts/sounds/render.py --samples VCSL --theme pond
-  Other themes: night, play
+  python scripts/sounds/render.py --samples VCSL --tone wood
+  Other tone: felt (soft piano leads instead of marimba)
