@@ -1933,6 +1933,7 @@ function WardrobeManagerContent({
         scene={fittingItem ? {
           kind: 'wear',
           before: equippedIndices,
+          art: <ItemArt item={fittingItem} />,
           indices: {
             ...(isShop ? previewIndices : equippedIndices),
             ...Object.fromEntries((fitting?.bought ?? []).map((item) => [item.slot, item.riveIndex])),

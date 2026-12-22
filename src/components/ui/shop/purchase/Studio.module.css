@@ -56,6 +56,12 @@
 
 .hero { --rest: 42cqh; --frog: min(92cqw, 62cqh); }
 
+.standIn {
+  position: absolute;
+  inset: 26% 22% 20%;
+  animation: rise 260ms cubic-bezier(.22, 1, .36, 1) 380ms both;
+}
+
 .rise { animation: rise 320ms cubic-bezier(.22, 1, .36, 1) both; }
 .stamp { animation: stamp 460ms cubic-bezier(.34, 1.56, .64, 1) 80ms both; }
 
@@ -74,6 +80,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rise, .stamp { animation: none; }
+  .standIn { animation: standIn 1ms linear 380ms both; }
 }
 @keyframes spin {
   from { transform: translate(-50%, -50%); }
@@ -89,6 +96,9 @@
 }
 @keyframes rise {
   from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes standIn {
+  from { opacity: 0; }
 }
 @keyframes stamp {
   from { opacity: 0; transform: scale(.4) rotate(-8deg); }
