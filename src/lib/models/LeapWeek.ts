@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Model } from 'mongoose';
-import type { LeapMarkId, LeapWeekOutcome } from '@/lib/leap/types';
+import type { LeapMarkId, LeapPlace, LeapWeekOutcome } from '@/lib/leap/types';
 
 export interface LeapWeekDoc {
   _id?: mongoose.Types.ObjectId;
@@ -24,6 +24,7 @@ export interface LeapWeekDoc {
   outcome?: LeapWeekOutcome;
   leagueAfter?: number;
   settledAt?: Date | null;
+  place?: LeapPlace | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,6 +52,7 @@ const LeapWeekSchema = new Schema<LeapWeekDoc>(
     outcome: { type: String },
     leagueAfter: { type: Number },
     settledAt: { type: Date, default: null },
+    place: { type: Schema.Types.Mixed },
   },
   {
     collection: 'leapWeeks',

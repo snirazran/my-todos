@@ -203,7 +203,7 @@ export function PlusMembershipSheet({
                 <ChevronLeft aria-hidden />
               </button>
             )}
-            <PondWordmark plus outline="#fff" className={styles.brand} frogClassName={styles.brandFrog} />
+            <PondWordmark plus className={styles.brand} />
             <button type="button" onClick={onClose} aria-label="Close Plus" className={styles.close}>
               <X className="size-5" strokeWidth={2.75} aria-hidden />
             </button>

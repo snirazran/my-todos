@@ -3,7 +3,7 @@ import { DAILY_PER_TIER } from '@/lib/friends/gifts';
 import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
 import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
-import type { PlusFocus, PreviewPrize, Prize } from '@/lib/plus/rewards';
+import { seasonStops, type PlusFocus, type PreviewPrize, type Prize } from '@/lib/plus/rewards';
 import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
 
 export type PlusBenefit = { icon: IconName; title: string; body: string; id?: PerkId };
@@ -280,6 +280,7 @@ export function focusedOffer(
     };
   }
   if (placement === 'settings_menu' && next) {
+    const waiting = seasonStops(next).ready.length;
     const { perks, benefits } = perksLed('season', 'gifts', 'flies', 'lilyPad');
     return {
       ...base,
@@ -287,7 +288,8 @@ export function focusedOffer(
       benefits: [{
         icon: 'wardrobe', id: 'season',
         title: next.reached ? `Claim ${prizeName(next)} with Plus` : `Earn ${prizeName(next)} at tier ${next.tier}`,
-        body: next.reached ? `You reached tier ${next.tier} in ${next.season}.` : `Finish tasks on the ${next.season} Plus track.`,
+        body: waiting > 1 ? `${waiting} prizes are waiting in ${next.season}. Collect them all.`
+          : next.reached ? `You reached tier ${next.tier} in ${next.season}.` : `Finish tasks on the ${next.season} Plus track.`,
       }, ...benefits.slice(1)],
     };
   }

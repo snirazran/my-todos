@@ -613,7 +613,7 @@ export function CollectionBook({
   const { gridClass } = useShelfGrid();
   const stuckTop = useStuckHeaderTop();
   const barRef = useRef<HTMLDivElement>(null);
-  const pillRowRef = useRef<HTMLElement>(null);
+  const pillRowRef = useRef<HTMLDivElement>(null);
   const shelfRefs = useRef(new Map<Rarity, HTMLElement>());
   const spyLockRef = useRef(0);
   const [activeTier, setActiveTier] = useState<Rarity | null>(null);
@@ -728,11 +728,7 @@ export function CollectionBook({
             stuckTop != null && 'sticky z-30',
           )}
         >
-          <nav
-            ref={pillRowRef}
-            aria-label="Jump to a rarity"
-            className="relative flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
-          >
+          <DragScrollRow rowRef={pillRowRef} role="navigation" aria-label="Jump to a rarity" className="relative gap-1.5 px-4 pb-0 md:px-6">
             {shelves.map((shelf) => {
               const isActive = activeTier === shelf.rarity;
               return (
@@ -758,7 +754,7 @@ export function CollectionBook({
                 </button>
               );
             })}
-          </nav>
+          </DragScrollRow>
         </div>
       )}
       {shelves.map((shelf) => {

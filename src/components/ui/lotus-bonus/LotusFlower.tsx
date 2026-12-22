@@ -55,7 +55,14 @@ function Petals({ petals, open }: { petals: Petal[]; open: number }) {
   });
 }
 
-export function LotusFlower({ open }: { open: number }) {
+export function LotusFlower({ open, part = 'all' }: { open: number; part?: 'all' | 'behind' | 'ahead' }) {
+  if (part === 'ahead') {
+    return (
+      <g strokeLinecap="round" strokeLinejoin="round">
+        <Petals petals={AHEAD} open={open} />
+      </g>
+    );
+  }
   return (
     <g strokeLinecap="round" strokeLinejoin="round">
       <Petals petals={BEHIND} open={open} />
@@ -69,7 +76,7 @@ export function LotusFlower({ open }: { open: number }) {
         <ellipse cy="-36" rx="29" ry="22" className={styles.pod} />
         <path d="M-15-45q5-7 14-8" className={styles.podShine} />
       </g>
-      <Petals petals={AHEAD} open={open} />
+      {part === 'all' && <Petals petals={AHEAD} open={open} />}
     </g>
   );
 }

@@ -4,20 +4,48 @@ import type { TaskDoc } from '@/lib/models/Task';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { readShieldState } from '@/lib/shields/engine';
 import { shiftYMD, type WeekStartDay } from '@/lib/weekStart';
+import { leapWeekPlace } from './board';
 import { claimLeapChest } from './chest';
 import { recordMark } from './marks';
+import { placeFlies } from './place';
+import { grantLeapRewards } from './rewards';
 import { clampLeague, readLeapState, type LeapState } from './state';
 import { readLeapWeek, weekKeyFor } from './week';
 import { leagueAfterWeek, markTargets, marksMet } from './targets';
 import type {
   LeapConfigView,
   LeapMarkId,
+  LeapPlace,
   LeapWeekOutcome,
   LeapWeekResult,
 } from './types';
 
 const MAX_WEEKS_PER_SETTLE = 26;
 const PLAYED_OUTCOMES: LeapWeekOutcome[] = ['up', 'top', 'stay', 'covered', 'down'];
+
+async function payLeapPlace(args: {
+  userId: string;
+  weekKey: string;
+  league: number;
+  leagueLabel: string;
+  hopKeys: string[];
+  dayKey: string;
+  isPremium: boolean;
+}): Promise<LeapPlace | null> {
+  const { userId, weekKey, league, leagueLabel, hopKeys, dayKey, isPremium } = args;
+  const { rank, frogs } = await leapWeekPlace({ userId, weekKey, league, hopKeys });
+  const amount = placeFlies(rank, frogs);
+  if (!amount) return null;
+  const granted = await grantLeapRewards({
+    userId,
+    rewards: [{ type: 'FLIES', amount }],
+    occurrenceKey: `leap:place:${weekKey}`,
+    dayKey,
+    isPremium,
+    meta: { place: true, rank, weekKey, league: leagueLabel },
+  });
+  return granted.fliesGranted > 0 ? { rank, flies: granted.fliesGranted } : null;
+}
 
 export async function settleLeapWeeks(args: {
   userId: string;
@@ -138,6 +166,18 @@ export async function settleLeapWeeks(args: {
       config, leagueBefore, state.leagueWeeks, goalMet, ledger.hops,
     );
     if (goalMet) state.landed += 1;
+    const boardLeague = weekDoc?.league ?? leagueBefore;
+    const place = goalMet
+      ? await payLeapPlace({
+          userId,
+          weekKey: week,
+          league: boardLeague,
+          leagueLabel: config.leagues[clampLeague(config, boardLeague)]?.label ?? '',
+          hopKeys: ledger.hopKeys,
+          dayKey: args.todayKey,
+          isPremium,
+        }).catch(() => null)
+      : null;
     state.leagueWeeks = leagueWeeks;
     state.league = league;
 
@@ -165,7 +205,9 @@ export async function settleLeapWeeks(args: {
             outcome,
             leagueAfter: state.league,
             settledAt: new Date(),
+            place,
           },
+          $addToSet: { hopKeys: { $each: ledger.hopKeys } },
         },
       );
     }
@@ -180,6 +222,8 @@ export async function settleLeapWeeks(args: {
           scheduled: ledger.scheduled,
           league_before: leagueBefore,
           league_after: state.league,
+          place: place?.rank ?? 0,
+          place_flies: place?.flies ?? 0,
           is_premium: isPremium,
         },
       }).catch(() => {});
@@ -192,6 +236,7 @@ export async function settleLeapWeeks(args: {
     if (outcome === 'quiet') continue;
     const firstWeek = played === 0;
     played += 1;
+    newFlies += result?.place?.flies ?? 0;
     const leapLine = targets.find((mark) => mark.id === 'leap');
     result = {
       weekKey: week,
@@ -211,6 +256,7 @@ export async function settleLeapWeeks(args: {
       goalMet,
       leagueWeeks: progress.earned,
       weeksToAdvance: progress.required,
+      place,
     };
   }
 

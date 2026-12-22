@@ -23,8 +23,8 @@ const MASTER_CSS_SIZE = 360;
 const MAX_MASTER_DIM = 512;
 const FRAME_CACHE_PIXEL_BUDGET = 10_000_000;
 const SETTLE_FRAMES = 2;
-const ARTBOARD_WIDTH = 128;
-const ARTBOARD_HEIGHT = 144;
+const ARTBOARD_WIDTH = 175;
+const ARTBOARD_HEIGHT = 121;
 
 export type FrogStampIndices = Partial<
   Record<'skin' | 'mood' | 'hat' | 'body' | 'hand_item', number>
@@ -62,6 +62,17 @@ const frameCache = new Map<string, HTMLCanvasElement>();
 let cachedPixels = 0;
 const frameKey = (indices: FrogStampIndices) => SLOTS.map((slot) => indices[slot] ?? 0).join(':');
 
+const artboardScale = ({ width, height }: HTMLCanvasElement) => Math.min(width / ARTBOARD_WIDTH, height / ARTBOARD_HEIGHT);
+
+function paintFrame(ctx: CanvasRenderingContext2D, source: HTMLCanvasElement, target: HTMLCanvasElement) {
+  const ratio = artboardScale(target) / artboardScale(source);
+  const width = source.width * ratio, height = source.height * ratio;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, target.width, target.height);
+  ctx.drawImage(source, (target.width - width) / 2, (target.height - height) / 2, width, height);
+}
+
 /** Copy an existing frame without initializing or advancing Rive. */
 export function drawCachedFrogStamp(target: HTMLCanvasElement, indices: FrogStampIndices): boolean {
   const key = frameKey(indices);
@@ -70,12 +81,7 @@ export function drawCachedFrogStamp(target: HTMLCanvasElement, indices: FrogStam
   if (!source || !ctx) return false;
   frameCache.delete(key);
   frameCache.set(key, source);
-  const scale = Math.min(source.width / ARTBOARD_WIDTH, source.height / ARTBOARD_HEIGHT);
-  const sw = ARTBOARD_WIDTH * scale, sh = ARTBOARD_HEIGHT * scale;
-  const fit = Math.min(target.width / ARTBOARD_WIDTH, target.height / ARTBOARD_HEIGHT);
-  const dw = ARTBOARD_WIDTH * fit, dh = ARTBOARD_HEIGHT * fit;
-  ctx.clearRect(0, 0, target.width, target.height);
-  ctx.drawImage(source, (source.width - sw) / 2, (source.height - sh) / 2, sw, sh, (target.width - dw) / 2, (target.height - dh) / 2, dw, dh);
+  paintFrame(ctx, source, target);
   return true;
 }
 
@@ -150,44 +156,7 @@ function stamp(job: Job) {
   const target = job.canvas;
   const ctx = target.getContext('2d');
   if (!ctx) return;
-  ctx.clearRect(0, 0, target.width, target.height);
-  if (
-    masterCanvas.width === target.width &&
-    masterCanvas.height === target.height
-  ) {
-    ctx.drawImage(masterCanvas, 0, 0);
-    return;
-  }
-  // Fallback (target resized between request and stamp): map the artboard's
-  // drawn region out of the master (Fit.Contain) and contain-fit it into the
-  // target, reproducing what a live Frog canvas of that size would draw.
-  const masterScale = Math.min(
-    masterCanvas.width / ARTBOARD_WIDTH,
-    masterCanvas.height / ARTBOARD_HEIGHT,
-  );
-  const sw = ARTBOARD_WIDTH * masterScale;
-  const sh = ARTBOARD_HEIGHT * masterScale;
-  const sx = (masterCanvas.width - sw) / 2;
-  const sy = (masterCanvas.height - sh) / 2;
-  const targetScale = Math.min(
-    target.width / ARTBOARD_WIDTH,
-    target.height / ARTBOARD_HEIGHT,
-  );
-  const dw = ARTBOARD_WIDTH * targetScale;
-  const dh = ARTBOARD_HEIGHT * targetScale;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(
-    masterCanvas,
-    sx,
-    sy,
-    sw,
-    sh,
-    (target.width - dw) / 2,
-    (target.height - dh) / 2,
-    dw,
-    dh,
-  );
+  paintFrame(ctx, masterCanvas, target);
 }
 
 function finishJob(stamper: Rive) {

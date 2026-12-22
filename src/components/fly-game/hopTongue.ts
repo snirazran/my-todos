@@ -36,21 +36,23 @@ function pose(age: number) {
   };
 }
 
-function lipPath(mouth: Pt) {
+function lipPath(mouth: Pt, fit: number) {
   const path = new Path2D();
-  const corner = mouth.y + LIP.corner, bottom = mouth.y + LIP.bottom, left = mouth.x - LIP.half, right = mouth.x + LIP.half;
+  const half = LIP.half * fit;
+  const corner = mouth.y + LIP.corner * fit, bottom = mouth.y + LIP.bottom * fit, left = mouth.x - half, right = mouth.x + half;
   path.moveTo(-400, -600);
   path.lineTo(400, -600);
   path.lineTo(400, corner);
   path.lineTo(right, corner);
-  path.quadraticCurveTo(mouth.x + LIP.half * .55, bottom, mouth.x, bottom);
-  path.quadraticCurveTo(mouth.x - LIP.half * .55, bottom, left, corner);
+  path.quadraticCurveTo(mouth.x + half * .55, bottom, mouth.x, bottom);
+  path.quadraticCurveTo(mouth.x - half * .55, bottom, left, corner);
   path.lineTo(-400, corner);
   path.closePath();
   return path;
 }
 
-export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: Tongue, mouth: Pt, target: Pt) {
+export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: Tongue, mouth: Pt, target: Pt, fit = 1) {
+  const fine = FINE * fit;
   const { reach, stretch, plump, bulge, push, back, gulp } = pose(tongue.age);
   const since = tongue.age - OUT;
   const size = tongue.gold ? FLY.gold : FLY.normal;
@@ -67,9 +69,9 @@ export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: T
     x: target.x - (target.x - control.x) / aim * GRIP,
     y: target.y - (target.y - control.y) / aim * GRIP,
   };
-  const fine = (point: Pt) => ({ x: point.x / FINE, y: point.y / FINE });
-  const root = fine(mouth), end = fine(contact);
-  const shape = tongueShape(root, fine(control), end, reach, {
+  const inner = (point: Pt) => ({ x: point.x / fine, y: point.y / fine });
+  const root = inner(mouth), end = inner(contact);
+  const shape = tongueShape(root, inner(control), end, reach, {
     width: 7.4, bulge, push, stretch, plump, arc: since > 0 ? 1 + impactBoing(since) * 2 : 1, side: lightSide(root, end),
   });
 
@@ -81,7 +83,7 @@ export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: T
     const body = new Path2D(shape.body);
     ctx.save();
     ctx.globalAlpha = clamp((SHUT_AT - gulp) / .15);
-    ctx.scale(FINE, FINE);
+    ctx.scale(fine, fine);
     ctx.lineJoin = 'round';
     ctx.lineWidth = 2.8;
     ctx.strokeStyle = '#7d1535';
@@ -105,13 +107,13 @@ export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: T
 
   const squash = impactSquash(since) + (back > 0 ? -.55 * Math.sin(Math.PI * clamp(back / .7)) : 0);
   const near = smooth(clamp((back - .4) / .6));
-  const small = 1 - .64 * near - .1 * gulp;
+  const small = 1 - (1 - .36 * fit) * near - .1 * gulp;
   const heading = Math.atan2(shape.dir.y, shape.dir.x);
   const hang = GRIP * small * (1 - near);
   ctx.save();
-  if (gulp > 0) ctx.clip(lipPath(mouth));
+  if (gulp > 0) ctx.clip(lipPath(mouth, fit));
   ctx.globalAlpha = clamp((SHUT_AT + .1 - gulp) / .2);
-  ctx.translate(shape.tip.x * FINE + shape.dir.x * hang, shape.tip.y * FINE + shape.dir.y * hang + 6 * gulp * gulp);
+  ctx.translate(shape.tip.x * fine + shape.dir.x * hang, shape.tip.y * fine + shape.dir.y * hang + 6 * gulp * gulp);
   ctx.rotate(heading + Math.sin(back * Math.PI * 2) * .3 * (1 - back));
   ctx.scale((1 - .26 * squash) * small, (1 + .2 * squash) * small);
   ctx.rotate(-heading);

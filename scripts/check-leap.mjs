@@ -14,6 +14,7 @@ registerHooks({
 const { LEAP_DEFAULTS } = await import('@/lib/leap/defaults');
 const { markTargets, marksMet, promotionProgress, leagueAfterWeek } = await import('@/lib/leap/targets');
 const { readLeapWeek, weekKeyFor } = await import('@/lib/leap/week');
+const { placeFlies, rankedHops } = await import('@/lib/leap/place');
 
 const monday = '2026-12-21';
 const base = {
@@ -54,6 +55,12 @@ assert.equal(readLeapWeek({ ...base, tasks, bankedKeys: week.hopKeys }).hops, 60
 const undo = readLeapWeek({ ...base, tasks: [task('0', { completed: false })], bankedKeys: week.hopKeys });
 assert.equal(undo.hops, 60);
 assert.equal(undo.openToday, 0);
+
+assert.equal(rankedHops(week.hopKeys), 10);
+assert.equal(rankedHops([...week.hopKeys, 'late|2026-12-22']), 11);
+assert.equal(rankedHops([]), 0);
+assert.deepEqual([1, 2, 3, 4, 10, 11].map((rank) => placeFlies(rank, 10)), [15, 10, 7, 5, 5, 0]);
+assert.equal(placeFlies(1, 9), 0);
 
 LEAP_DEFAULTS.leagues.forEach((_, league) => {
   const goal = 10;

@@ -8,6 +8,8 @@ import {
   History,
 } from 'lucide-react';
 import type { LeapBoardView } from '@/lib/leap/board';
+import { LEAP_PLACE_DAILY_CAP, LEAP_PLACE_LAST } from '@/lib/leap/place';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadGiftFile } from '@/lib/riveLoader';
@@ -22,6 +24,7 @@ import {
   leagueName,
   leagueTitle,
   leapTarget,
+  weekdayOf,
 } from './leapCopy';
 import { useLeapView } from './useLeapView';
 
@@ -199,6 +202,12 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
 
   return (
     <section aria-label={`${leagueTitle(leagueName(view))} standings`}>
+      {board?.placePrizes && (
+        <p className="mb-2 flex items-center justify-center gap-2 px-4 text-[14.5px] font-bold">
+          <FlyMark size={26} />
+          The top {LEAP_PLACE_LAST} win flies on {weekdayOf(view.week.weekKey)}
+        </p>
+      )}
       {items.length ? (
         <ol className={cn('-mx-3', wide && 'md:-mx-6 lg:mx-0')}>
           {items.map((item) =>
@@ -230,6 +239,11 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
           )}
         </ol>
       ) : null}
+      {!!board && !alone && (
+        <p className="mt-2 text-balance px-4 text-center text-[13px] font-semibold text-muted-foreground">
+          {board.placePrizes && 'Reach your weekly goal to win. '}Up to {LEAP_PLACE_DAILY_CAP} tasks a day count.
+        </p>
+      )}
       {(alone || !board) && (
         <p className="mt-3 flex items-center justify-center gap-2 text-center text-[13px] font-semibold text-muted-foreground">
           {board?.faces.length ? <CrowdFaces faces={board.faces} size={20} /> : null}

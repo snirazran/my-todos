@@ -6,6 +6,7 @@
   --background: 0 0% 100%;
   --plus-cta: #f5c84c;
   --plus-cta-ink: #3a2700;
+  --logo-paper: #447d3f;
   --chosen: #f1fae8;
   --stroke: #dce5db;
   --gutter: clamp(16px, 5.2vw, 26px);
@@ -24,6 +25,7 @@
   outline: none;
 }
 :global(.dark) .dialog, :global(.dark) .membership {
+  --logo-paper: #9bd17a;
   --paper: #14251e;
   --ink: #edf6ed;
   --foreground: 140 26% 94%;
@@ -39,7 +41,7 @@
   height: 100%;
   --sky-text: #456153;
 }
-.layout[data-explore] { --sky-text: #fff; color: #fff; }
+.layout[data-explore] { --sky-text: #fff; --logo: #c3ec9d; color: #fff; }
 .sky {
   position: absolute;
   inset: 0;
@@ -76,9 +78,8 @@
   min-height: 66px;
   margin: env(safe-area-inset-top, 0px) 14px 0;
 }
-.brandFrog { color: #6cc04a; }
 .brand {
-  color: #16372a;
+  color: var(--logo, var(--logo-paper));
   width: clamp(150px, 46vw, 178px);
   height: auto;
   flex: none;
@@ -106,6 +107,7 @@
 }
 :is(.dialog, .membership) .scroll:focus-visible { outline-offset: -3px; }
 .membership .toolbar {
+  --logo: #c3ec9d;
   color: #fff;
   background: linear-gradient(#0a5159, #0f6b69);
   margin: 0;
@@ -123,7 +125,7 @@
 .memberPond > div::after { background: var(--paper); height: 12%; }
 @media (max-height: 620px) {
   .memberPond { display: none; }
-  .membership .toolbar { background: var(--paper); color: var(--ink); }
+  .membership .toolbar { --logo: initial; background: var(--paper); color: var(--ink); }
   .membership .scroll { padding-top: 12px; }
 }
 .scroll {
@@ -165,7 +167,7 @@
   line-height: 1.3;
   font-weight: 700;
 }
-.layout[data-checkout] .toolbar { color: #fff; background: linear-gradient(#0a5159, #0f6b69); }
+.layout[data-checkout] .toolbar { --logo: #c3ec9d; color: #fff; background: linear-gradient(#0a5159, #0f6b69); }
 .layout[data-checkout] { padding-top: env(safe-area-inset-top, 0px); background: #0a5159; }
 .layout[data-checkout] .toolbar { margin: 0; padding-inline: 14px; }
 .layout[data-checkout] .toolbar .close { right: 14px; }
@@ -361,6 +363,7 @@
     overflow: hidden;
   }
   .layout[data-explore] .toolbar {
+    --logo: initial;
     grid-area: 1 / 2;
     margin: 0 18px 0 22px;
     justify-content: flex-start;
@@ -384,6 +387,7 @@
     padding: 0;
   }
   .layout[data-checkout] .toolbar {
+    --logo: initial;
     grid-area: 1 / 1 / 2 / -1;
     padding: 0;
     background: linear-gradient(to right, #0f6b69 var(--overview), var(--paper) var(--overview));
@@ -440,7 +444,7 @@
   .compare { margin-top: 5px; }
 }
 @media (max-height: 620px) {
-  .layout[data-checkout] .toolbar { background: var(--paper); color: var(--ink); }
+  .layout[data-checkout] .toolbar { --logo: initial; background: var(--paper); color: var(--ink); }
   .layout[data-checkout] { background: var(--paper); }
   .toolbar { min-height: 48px; }
   .dock { padding-top: 7px; }

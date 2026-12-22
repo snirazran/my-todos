@@ -4,7 +4,9 @@ const LADDER = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const CORE_SOUNDS = [
   'whoosh',
-  'slurp',
+  'tongue',
+  'flick',
+  'catch',
   'tick',
   'add',
   'pop',
@@ -231,6 +233,7 @@ const SINGLE_VOICE = new Set([
   'saved',
   'frog',
   'pop',
+  'catch',
   'box',
 ]);
 
@@ -418,7 +421,7 @@ const rung = (step: number) =>
   LADDER[clamp(Math.round(step), 0, LADDER.length - 1)];
 
 const WHOOSH_SECONDS = 0.26;
-const SLURP_SECONDS = 0.36;
+const QUICK_TONGUE_SECONDS = 0.14;
 const POP_STEPS = [0, 2, 4, 7, 9, 12, 14, 16];
 
 export type DayProgress = { done: number; total: number };
@@ -438,6 +441,20 @@ export function playThwip(options?: { duration?: number; reach?: number }) {
   });
 }
 
+export function playTongue(options?: { duration?: number; reach?: number }) {
+  const reach = clamp(options?.reach ?? 0.5, 0, 1);
+  const quick = (options?.duration ?? 0.25) < QUICK_TONGUE_SECONDS;
+  play(quick ? 'flick' : 'tongue', {
+    gain: 0.85 + 0.3 * reach,
+    rate: vary(0.2),
+  });
+}
+
+export function playCatch(combo = 0) {
+  const step = POP_STEPS[clamp(Math.round(combo), 0, POP_STEPS.length - 1)];
+  play('catch', { rate: semitone(step) });
+}
+
 export function playPop(combo = 0) {
   const step = POP_STEPS[clamp(Math.round(combo), 0, POP_STEPS.length - 1)];
   play('pop', { rate: semitone(step) * vary(0.15) });
@@ -445,14 +462,6 @@ export function playPop(combo = 0) {
 
 export function playFlyLand(step = 0, last = false) {
   play(`fly-${rung(step)}`, { gain: last ? 1.25 : 1, rate: vary(0.05) });
-}
-
-export function playSlurp(duration = 0.28) {
-  const dur = clamp(duration, 0.12, 0.42);
-  play('slurp', {
-    gain: 0.1,
-    rate: clamp(SLURP_SECONDS / dur, 0.85, 1.7) * vary(1),
-  });
 }
 
 export function playGulp() {

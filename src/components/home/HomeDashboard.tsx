@@ -991,7 +991,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       <MobileMenuCluster position="absolute" />
       {user && questsData?.puzzle && (
         <MobileHeaderActions position={puzzleAwarded ? 'fixed' : 'absolute'} visibleOnDesktop disabled={isLoadingScreenVisible}
-          className="right-16 md:right-[max(1.5rem,calc(50%-28rem))] md:top-20">
+          className="right-3 top-[calc(env(safe-area-inset-top)+4rem)] md:right-[max(1.5rem,calc(50%-28rem))] md:top-20">
           <GalaPuzzle key={user.uid} puzzle={questsData.puzzle} shortcut={{
             owner: user.uid,
             origin: puzzleLaunch,
@@ -1401,6 +1401,15 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           indices: frogIndices,
           tags,
           tasks,
+          onCreated: (created) => {
+            const today = format(new Date(), 'yyyy-MM-dd');
+            const added = created.filter((task) => task.type === 'regular' && task.date === today);
+            if (!added.length) return;
+            void mutateToday((curr) => curr && {
+              ...curr,
+              tasks: [...curr.tasks, ...added.filter(({ id }) => !curr.tasks.some((task) => task.id === id))],
+            }, false);
+          },
           onChange: () => {
             window.dispatchEvent(new Event('board-refresh'));
             void Promise.allSettled([mutateToday(), mutateBacklog(), syncQuestProgress()]);

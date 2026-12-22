@@ -11,6 +11,17 @@ const silentEntrances = new Set<string>();
 const playedIds = new Set<string>();
 const playedRows = new WeakSet<Element>();
 
+const solidMounts = new Set<string>();
+
+export function skipMountFadeFor(ids: ReadonlyArray<string>) {
+  ids.forEach((id) => solidMounts.add(id));
+  window.setTimeout(() => ids.forEach((id) => solidMounts.delete(id)), FRESH_TTL_MS);
+}
+
+export function skipsMountFade(id: string) {
+  return solidMounts.has(id);
+}
+
 let holdingEntrances = false;
 const heldIds: string[] = [];
 
@@ -113,7 +124,7 @@ function springPosition(stiffness: number, damping: number, t: number) {
 }
 
 const curveCache = new Map<string, Curve>();
-function springCurve(stiffness: number, damping: number, fallback: string): Curve {
+export function springCurve(stiffness: number, damping: number, fallback: string): Curve {
   const key = `${stiffness}:${damping}`;
   const cached = curveCache.get(key);
   if (cached) return cached;
@@ -179,7 +190,7 @@ function isInFlow(el: Element): el is HTMLElement {
   );
 }
 
-function followersOf(row: HTMLElement, stopAt: HTMLElement | null) {
+export function followersOf(row: HTMLElement, stopAt: HTMLElement | null) {
   const out: HTMLElement[] = [];
   const limit = window.innerHeight + 40;
   let node: HTMLElement | null = row;
@@ -280,6 +291,7 @@ export function flyIntoSlot(
   slot: HTMLElement,
   host: HTMLElement = document.body,
   signal?: AbortSignal,
+  { duration = FLIGHT_MS, follow = true }: { duration?: number; follow?: boolean } = {},
 ) {
   const perch = slot.querySelector('canvas') ?? slot;
   const first = perch.getBoundingClientRect();
@@ -322,14 +334,37 @@ export function flyIntoSlot(
   const onHidden = () => {
     if (document.visibilityState === 'hidden') finish();
   };
-  const fallback = window.setTimeout(finish, FLIGHT_MS + 400);
+  const fallback = window.setTimeout(finish, duration + 400);
   document.addEventListener('visibilitychange', onHidden);
   signal?.addEventListener('abort', finish, { once: true });
+
+  const pose = (p: number) => {
+    const x = startX + (targetX - startX) * easeAcross(p);
+    const y =
+      p < DIP_AT
+        ? startY + lift * easeDip(p / DIP_AT)
+        : startY + lift + (targetY - startY - lift) * easeRise((p - DIP_AT) / (1 - DIP_AT));
+    const f = flyFrame(p);
+    return {
+      transform: `translate3d(${x - size / 2}px,${y - size / 2}px,0) scale(${f.scale}) rotate(${f.turn * wobble}deg)`,
+      opacity: String(f.opacity),
+    };
+  };
+
+  if (!follow && typeof body.animate === 'function') {
+    const steps = Math.ceil(duration / 12);
+    const flight = body.animate(
+      Array.from({ length: steps + 1 }, (_, i) => pose(i / steps)),
+      { duration, fill: 'forwards' },
+    );
+    flight.onfinish = finish;
+    return;
+  }
 
   const begin = performance.now();
   const tick = (now: number) => {
     if (finished) return;
-    const p = Math.min(1, Math.max(0, (now - begin) / FLIGHT_MS));
+    const p = Math.min(1, Math.max(0, (now - begin) / duration));
     if (perch.isConnected) {
       const r = perch.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
@@ -337,14 +372,7 @@ export function flyIntoSlot(
         targetY = r.top + r.height / 2;
       }
     }
-    const x = startX + (targetX - startX) * easeAcross(p);
-    const y =
-      p < DIP_AT
-        ? startY + lift * easeDip(p / DIP_AT)
-        : startY + lift + (targetY - startY - lift) * easeRise((p - DIP_AT) / (1 - DIP_AT));
-    const f = flyFrame(p);
-    body.style.transform = `translate3d(${x - size / 2}px,${y - size / 2}px,0) scale(${f.scale}) rotate(${f.turn * wobble}deg)`;
-    body.style.opacity = String(f.opacity);
+    Object.assign(body.style, pose(p));
     if (p < 1) raf = window.requestAnimationFrame(tick);
     else finish();
   };

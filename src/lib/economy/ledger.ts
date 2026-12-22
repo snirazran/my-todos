@@ -182,6 +182,7 @@ const BREAKER_EXEMPT_MATCH = {
     { source: 'shop_gift', 'meta.first': true },
     { source: 'leap', 'meta.retro': true },
     { source: 'leap', 'meta.chest': true },
+    { source: 'leap', 'meta.place': true },
     { 'meta.reported': 'milestone' },
   ],
 };

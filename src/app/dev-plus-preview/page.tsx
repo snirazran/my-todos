@@ -20,6 +20,8 @@ const PLACEMENTS = [
   'friend_stickers',
   'first_gift',
   'season_plus_track',
+  'season_new_user',
+  'season_locked_tier',
   'shop_plus_slot',
   'shop_plus_sale',
   'room_shop',
@@ -44,21 +46,30 @@ const outfit = (name: string, slot: 'hat' | 'body' | 'hand_item', riveIndex: num
 });
 const flies = (amount: number): Prize => ({ reward: { type: 'FLIES', amount } });
 const tiers = [
-  { tier: 4, free: [flies(20)], plus: [outfit('Wizard Hat', 'hat', 2)] },
-  { tier: 5, free: [flies(25)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
-  { tier: 6, free: [gift('gift_box_rare', 'Fancy Gift')], plus: [outfit('Aurora Crown', 'hat', 44)] },
-  { tier: 7, free: [flies(40)], plus: [outfit('Aurora Staff', 'hand_item', 44)] },
+  { tier: 1, free: [flies(2)], plus: [outfit('Wizard Hat', 'hat', 2)] },
+  { tier: 2, free: [gift('gift_box_rare', 'Fancy Gift')], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 3, free: [flies(3)], plus: [outfit('Aurora Staff', 'hand_item', 44)] },
+  { tier: 4, free: [flies(2)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 5, free: [flies(5)], plus: [outfit('Cozy Scarf', 'body', 13)] },
+  { tier: 6, free: [flies(2)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 7, free: [flies(3)], plus: [outfit('Aurora Crown', 'hat', 44)] },
 ];
 
-const season: PlusFocus = {
-  kind: 'season', name: 'Starry Night', tier: 6, reached: false, ready: 1, prizes: tiers[2].plus,
-  track: { currentTier: 4, tiers, free: tiers[2].free, plus: tiers[2].plus },
+const seasonAt = (tier: number, currentTier: number): PlusFocus => {
+  const { free, plus } = tiers[tier - 1];
+  return {
+    kind: 'season', name: 'Starry Night', tier, reached: tier <= currentTier, ready: currentTier, prizes: plus,
+    track: { currentTier, tiers, free, plus },
+  };
 };
+const season = seasonAt(1, 4);
 
 const SAMPLE_FOCUS: Record<string, PlusFocus> = {
   settings_menu: season,
   friend_stickers: { kind: 'stickers', stickers: dailyStickers().stickers.filter((s) => s.plus) },
   season_plus_track: season,
+  season_new_user: seasonAt(1, 0),
+  season_locked_tier: seasonAt(7, 4),
   room_shop: {
     kind: 'room', name: 'Seashell Bed', spot: 'bed', night: false, look: { ...DEFAULT_ROOM_LOOK, bed: { theme: 'seashell-cove' } },
   },
@@ -154,6 +165,7 @@ export default function PlusPreview() {
   };
   const [sampleSeason] = useState<PlusPreviewPayload>(() => ({
     ...samplePreview(false, true),
+    nextPrize: { ...tiers[0].plus[0], season: 'Starry Night', tier: 1, reached: true, track: { currentTier: 4, tiers, free: tiers[0].free, plus: tiers[0].plus } },
     preview: { phase: 'closed', startedAt: at(-9), endsAt: at(-6), offerUntil: null, offer: false },
   }));
   const [intro, setIntro] = useState(false);
@@ -206,7 +218,7 @@ export default function PlusPreview() {
         open={open}
         onClose={() => { setOpen(false); setSnapshot(undefined); }}
         previewSnapshot={snapshot ?? sampleSeason}
-        placement={placement === 'room_shop' ? 'shop_plus_slot' : placement}
+        placement={placement === 'room_shop' ? 'shop_plus_slot' : placement.startsWith('season_') ? 'season_plus_track' : placement}
         focus={wearing ? undefined : SAMPLE_FOCUS[placement]}
         frogName="Pebble"
         previewItem={wearing ? { slot: 'hat', riveIndex: 44, name: 'Aurora Crown', price: 480, salePrice: 240 } : null}

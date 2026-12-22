@@ -9,13 +9,12 @@ import {
 } from '@/lib/haptics';
 import { catchEmote } from '@/lib/frogEmotes';
 import {
+  playCatch,
   playComboChime,
   playGolden,
   playGulp,
-  playPop,
-  playSlurp,
   playTaskDone,
-  playThwip,
+  playTongue,
   type DayProgress,
   primeCatchSounds,
 } from '@/lib/catchSounds';
@@ -174,7 +173,6 @@ export function useFrogTongue({
   const runRef = useRef<{
     hidImpact: boolean;
     thwipDone: boolean;
-    slurpDone: boolean;
     released: boolean;
     braced: boolean;
     gulped: boolean;
@@ -525,13 +523,11 @@ export function useFrogTongue({
       total: grab.duration,
     };
     const extendMs = grab.hitAt * grab.duration;
-    const retractMs = (grab.homeAt - grab.holdEnd) * grab.duration;
     const swallowMs = (1 - grab.homeAt) * grab.duration;
 
     runRef.current = {
       hidImpact: false,
       thwipDone: false,
-      slurpDone: false,
       released: false,
       braced: false,
       gulped: false,
@@ -740,7 +736,7 @@ export function useFrogTongue({
       if (!run.thwipDone && t > 0) {
         run.thwipDone = true;
         if (!grab.silent) {
-          playThwip({
+          playTongue({
             duration: extendMs / 1000 / speedRef.current,
             reach:
               Math.hypot(target.x - p0Doc.x, target.y - p0Doc.y) / 600,
@@ -759,11 +755,6 @@ export function useFrogTongue({
             target = np2;
           }
         }
-      }
-
-      if (!run.slurpDone && t > grab.holdEnd) {
-        run.slurpDone = true;
-        if (!grab.silent) playSlurp(retractMs / 1000 / speedRef.current);
       }
 
       if (!grab.reduced) p0Doc = getMouthDoc();
@@ -920,7 +911,7 @@ export function useFrogTongue({
         }
         if (!grab.silent) {
           hapticImpact();
-          playPop(grab.combo);
+          playCatch(grab.combo);
           if (!grab.reduced) {
             spawnFx(tipDocX, tipDocY, 'ring', grab.golden);
             const bits = 5 + Math.min(grab.combo, 4);
