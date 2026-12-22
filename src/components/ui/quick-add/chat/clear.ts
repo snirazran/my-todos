@@ -28,7 +28,7 @@ const he = (words: string) => new RegExp('(?:^|[\\s,(])ו?(?:' + words + ')(?=$|
 const doubtful = [
   /^(?:all|both|everything|everyone|one|the rest|same|הכל|הכול|שניהם|כולם|כולן|אותו דבר)$/i,
   /[?;!]|:(?:\s|$)/,
-  /\b(?:today|tomm?orr?ow|tmrw|tonight|yesterday|(?:sun|mon|tues|wednes|thurs|fri|satur)days?|weekly|daily|monthly|yearly|weekdays?|weekends?|every|each|noon|midnight|o['’]?clock|am|pm|later|soon|asap|by|until|till|before|after|ago|times|twice|once)\b/i,
+  /\b(?:today|tomm?orr?ow|tmrw|tonight|yesterday|(?:sun|mon|tues|wednes|thurs|fri|satur)days?|(?:weekly|daily|monthly|yearly)(?=\s*$)|weekdays?|weekends?|every|each|noon|midnight|o['’]?clock|am|pm|later|soon|asap|by|until|till|before|after|ago|times|twice|once)\b/i,
   /\b(?:at|on|in|by)\s+\d/i,
   /\d{1,2}[:.]\d\d|\d\s*[ap]m\b/i,
   /\b(?:next|this|last) (?:week|month|year|morning|afternoon|evening|night)\b/i,
@@ -48,7 +48,7 @@ const doubtful = [
   he('מה|למה|איך|איפה|מי|האם|כמה'),
 ];
 const pastFirst = /^[א-ת]{2,}תי(?=\s|$)/;
-const wishful =
+export const wishful =
   /\b(?:more|less|better|regularly|often|healthier|healthy|earlier|consistently|habit|routine|in shape|fit)\b|יותר|פחות|באופן קבוע|בריא|בכושר/i;
 const changing =
   /^(?:move|change|cancel|delete|remove|reschedule|push|postpone|switch|complete|finish(?:ed)?|done|mark|update|edit|rename|undo)\b|^ל(?:הזיז|העביר|בטל|מחוק|שנות|דחות|עדכן)(?=\s|$)/i;
@@ -89,7 +89,7 @@ const needsObject = /^(?:plan|review|organi[sz]e|schedule|prepare|book|arrange|w
 
 const boundary = new RegExp(
   '(\\s*,\\s*(?:and\\s+|then\\s+)?|\\s*\\.\\s+|\\s+(?:and(?: also| then)?|then|&)\\s+|\\s+(?:וגם|ואז|ואחר כך|אחר כך|ואחרי זה|וכן)\\s+' +
-    '|\\s+(?=ו[א-ת])|\\s+(?=(?:תזכירי? לי|תזמי(?:ן|ני)|עם (?:תזכורת|התראה)|remind me|notify me|with a reminder)(?:\\s|$)))',
+    '|\\s+(?=ו[א-ת])|\\s+(?=(?:תזכירי? לי|תזמי(?:ן|ני)|עם (?:תזכורת|התראה)|remind me|notify me|with a reminder)(?:[\\s,.]|$)))',
   'i',
 );
 
@@ -207,7 +207,7 @@ export function clearTasks(input: string, options: Options): ClearTasks | null {
         continue;
       }
       if (here.own && before.own && !recurring.test(before.when.rest)) {
-        if (verbLed(before.rest) && wordCount(here.rest) < 2) return null;
+        if (verbLed(before.rest) && wordCount(here.rest) < 2 && joined.indexOf(here.rest) === 0 && !/,/.test(part.sep)) return null;
         if (/^\s+$/.test(part.sep) && !/^ו/.test(text)) {
           merge();
           continue;

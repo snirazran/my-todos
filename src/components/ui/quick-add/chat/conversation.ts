@@ -809,7 +809,12 @@ export function adopt(
     })) }];
   const said = [history[history.length - 1]?.pending, local.text].filter(Boolean).join('\n');
   const doubts = answer.action === 'add' ? unsupportedBy(said, goals) : [];
-  if (!guessed && doubts.length) return review([...history, { ...turn, goals }]);
+  const disputed = !!local.certain && (goals.length !== local.goals.length || goals.some((goal, i) => {
+    const own = local.goals[i];
+    return goal.date !== own.date || goal.time !== own.time || goal.days.join() !== own.days.join() ||
+      (goal.reminder || '') !== (own.reminder || '');
+  }));
+  if (!guessed && (doubts.length || disputed)) return review([...history, { ...turn, goals }]);
   if (guessed) {
     const many = goals.length > 1;
     return [

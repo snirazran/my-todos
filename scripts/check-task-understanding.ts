@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
 import { chatInput, chatRequest, readAnswer } from '../src/lib/chatInterpret';
 import { main } from './task-understanding/cases';
+import { combos } from './task-understanding/combos';
 import { fresh } from './task-understanding/fresh';
 import { problems, readLocally, readWithModel } from './task-understanding/score';
 import { friends, today, type Case } from './task-understanding/cases';
@@ -10,7 +11,7 @@ import { needsModel } from '../src/components/ui/quick-add/chat/natural';
 
 const verbose = process.argv.includes('--verbose');
 let silent = 0;
-for (const [name, cases] of [['main', main], ['fresh', fresh]] as const) {
+for (const [name, cases] of [['main', main], ['fresh', fresh], ['combos', combos()]] as const) {
   const rows = cases.map((item) => ({ item, ...readLocally(item) }));
   const count = (test: (row: (typeof rows)[number]) => boolean) => rows.filter(test).length;
   const missed = rows.filter((row) => row.wrong.length && !row.paid);
@@ -21,8 +22,7 @@ for (const [name, cases] of [['main', main], ['fresh', fresh]] as const) {
       ` | left for AI ${count((r) => !!r.wrong.length && r.paid)}` +
       ` | wrong and never checked ${missed.length}`,
   );
-  if (name === 'fresh' && !process.argv.includes('--fresh')) continue;
-  for (const row of rows)
+  for (const row of name === 'combos' ? missed.slice(0, 25) : rows)
     if (row.wrong.length ? verbose || !row.paid : verbose && row.paid)
       console.log(
         `  ${row.wrong.length ? (row.paid ? 'AI  ' : 'MISS') : 'PAID'} [${row.item.group}] ${JSON.stringify(row.item.text)}` +
