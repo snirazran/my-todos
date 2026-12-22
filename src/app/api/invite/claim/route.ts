@@ -9,6 +9,7 @@ import TaskBondModel from '@/lib/models/TaskBond';
 import TaskModel from '@/lib/models/Task';
 import { ensureInviteConfig } from '@/lib/inviteConfig/defaults';
 import { getFullCatalog, buildById } from '@/lib/skins/getCatalog';
+import { equippedToIndices } from '@/lib/friends/indices';
 import { createFriendship } from '@/lib/friends/code';
 import { notifyFriendsChanged, notifyFriendUpdate } from '@/lib/taskSync';
 import { createTasksForUser } from '@/app/api/tasks/route';
@@ -65,9 +66,15 @@ export async function POST(req: NextRequest) {
     }
 
     const inviter = await UserModel.findById(referral.inviterId)
-      .select('name frogName premiumUntil')
-      .lean<{ name?: string; frogName?: string; premiumUntil?: Date }>();
+      .select('name frogName premiumUntil wardrobe.equipped')
+      .lean<{
+        name?: string;
+        frogName?: string;
+        premiumUntil?: Date;
+        wardrobe?: { equipped?: Partial<Record<string, string | null>> };
+      }>();
     const inviterName = inviter?.name || inviter?.frogName || 'A friend';
+    const inviterIndices = equippedToIndices(inviter?.wardrobe?.equipped, byId);
     // Following a link alone must not enroll someone in a shared goal.
     if (referral.buddyTask?.text && body.joinBuddy !== true) {
       return NextResponse.json({
@@ -75,7 +82,8 @@ export async function POST(req: NextRequest) {
           inviterName,
           text: referral.buddyTask.text,
           schedule: buddyScheduleSummary(referral.buddyTask),
-          giftName: gift.name,
+          inviterIndices,
+          giftRarity: gift.rarity,
         },
       });
     }
@@ -279,6 +287,7 @@ export async function POST(req: NextRequest) {
       gift,
       inviterId: referral.inviterId,
       inviterName,
+      inviterIndices,
       buddyTask: buddyTaskResult,
     });
   } catch (err) {
