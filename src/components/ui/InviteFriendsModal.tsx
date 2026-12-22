@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import useSWR from 'swr';
-import Fly from '@/components/ui/fly';
+import { FlyCoin } from '@/components/ui/FlyAmount';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { GiftOutfitPreview } from '@/components/ui/friends/GiftOutfitPreview';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
@@ -719,7 +719,7 @@ function RewardPreview({ reward, fallbackItem, ready }: {
     const amount = reward.amountMode === 'random' ? reward.maxAmount : reward.amount;
     return (
       <div className="flex h-full flex-col items-center justify-center gap-1">
-        <Fly size={46} y={-3} paused interactive={false} />
+        <FlyCoin size={36} />
         <span className="text-xs font-black text-foreground">+{amount ?? 0}</span>
       </div>
     );

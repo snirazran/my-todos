@@ -4,7 +4,7 @@ import React from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Heart, Repeat, ShoppingBag } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
-import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FlyBalance } from '@/components/ui/FlyAmount';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTradeConfig } from '@/hooks/useTradeConfig';
@@ -119,9 +119,7 @@ export function WishlistSheet({
               <p className="min-w-0 text-sm font-medium text-muted-foreground">
                 {subtitle}
               </p>
-              <span className="inline-flex shrink-0 items-center rounded-full border border-border/50 bg-card py-1 pl-3 pr-3 font-black text-foreground shadow-sm">
-                <FlyAmount amount={balance} size={14} />
-              </span>
+              <FlyBalance amount={balance} />
             </div>
           </div>
 

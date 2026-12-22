@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Loader2, PackageOpen, ShoppingBag, X } from 'lucide-react';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyBalance } from '@/components/ui/FlyAmount';
 import { RarityCornerBadge } from '@/components/ui/skins/RarityCornerBadge';
 import {
   beginEquipMutation,
@@ -165,7 +165,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
         <div className="flex items-center justify-between border-b border-border bg-card/95 px-4 py-3 sm:px-5">
           <div><p className="font-display text-2xl text-primary">FROG SHOP</p><p className="text-[12px] font-black text-muted-foreground">Catch. Unlock. Equip.</p></div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-full bg-primary/10 py-1.5 pl-3.5 pr-3 font-black text-primary"><FlyAmount amount={balance} size={14} /></div>
+            <FlyBalance amount={balance} />
             <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-muted text-foreground" aria-label="Close shop"><X className="h-4 w-4" /></button>
           </div>
         </div>

@@ -11,6 +11,7 @@ import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
+import { FlyCoin } from '@/components/ui/FlyAmount';
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -39,7 +40,7 @@ export function BuddyNudgeCardView({
           <p className="mt-1 max-w-[19rem] text-[13px] font-semibold leading-snug text-foreground/75">
             {bonusFlies > 0 ? <>Finish it together and earn{' '}
               <span className="whitespace-nowrap font-black text-primary">
-                <img src="/fly.svg" width={18} height={18} alt="" className="inline-block align-text-bottom" />{' '}
+                <FlyCoin size={18} className="align-text-bottom" />{' '}
                 {bonusFlies} {bonusFlies === 1 ? 'fly' : 'flies'} each.
               </span>
             </> : 'Pick a habit and keep each other going.'}

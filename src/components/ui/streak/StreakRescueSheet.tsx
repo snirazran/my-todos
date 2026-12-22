@@ -324,7 +324,7 @@ export function RescueStage({
       ) : !canAfford ? (
         <>
           Get
-          <FlyAmount amount={shortfall} size={18} iconClassName="-translate-y-[3px]" />
+          <FlyAmount amount={shortfall} size={18} />
           more to patch
         </>
       ) : primary ? (
@@ -333,14 +333,12 @@ export function RescueStage({
           <FlyPriceChip
             amount={price}
             size={18}
-            className="py-1.5 pl-2 pr-3"
-            iconClassName="-translate-y-[3px]"
           />
         </>
       ) : (
         <>
           Patch for
-          <FlyAmount amount={price} size={18} iconClassName="-translate-y-[3px]" />
+          <FlyAmount amount={price} size={18} />
         </>
       )}
     </button>

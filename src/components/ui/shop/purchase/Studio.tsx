@@ -26,7 +26,7 @@ function LilyPad() {
   );
 }
 
-export function Glints({ gold = false }: { gold?: boolean }) {
+function Glints({ gold = false }: { gold?: boolean }) {
   return (
     <>
       {GLINTS.map((glint) => (

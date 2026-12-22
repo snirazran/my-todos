@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Check, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { rarityRank, type Rarity } from '@/lib/skins/catalog';
-import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
 import { Studio } from '@/components/ui/shop/purchase/Studio';
 import studioStyles from '@/components/ui/shop/purchase/Studio.module.css';
@@ -141,12 +141,9 @@ export function ShopCard({
               <Check size={13} strokeWidth={3.5} /> Owned
             </span>
           ) : hidePrice ? <PlusLockTag /> : (
-            <span className={cn('flex items-center gap-1 font-black leading-none',
-              fullBleed && 'rounded-full bg-card/95 px-2 py-1 shadow-sm')}>
-              <FlyAmount amount={price} size={price >= 1000 ? 13 : 16}
-                className={!affordable ? 'text-muted-foreground' : discount && !plusPrice ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'} />
-              {plusPrice && <Icon name="frogPlus" className="-my-1 size-6 shrink-0" />}
-            </span>
+            <FlyPriceChip size={price >= 1000 ? 13 : 15}
+              amount={<>{price.toLocaleString()}{plusPrice && <Icon name="frogPlus" className="-my-1.5 -mr-1 ml-1 size-[22px] shrink-0" />}</>}
+              className={!affordable ? 'text-[#66736a]' : discount && !plusPrice ? 'text-emerald-700' : undefined} />
           )}
         </span>
       </TileArt>

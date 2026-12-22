@@ -75,7 +75,7 @@ export function MarketingFocusPreview({ reduced }: { reduced: boolean }) {
             {active && (' Flies caught: ' + caught)}
           </span>
           <span className={s.currency} ref={counter} aria-label={caught + ' flies caught'}>
-            <FlyIcon textPx={19} />{caught}
+            <FlyIcon textPx={16} />{caught}
           </span>
           <div className={sheet.stage}>
             <div className={sheet.readout + ' ' + s.readout}>

@@ -5,7 +5,7 @@ import { useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Check } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
-import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { cn } from '@/lib/utils';
@@ -194,7 +194,7 @@ export function ShieldSheet({
                     <Icon name="lilyPad" className="size-6" /> {shields.count}/{shields.cap} held
                   </span>
                   <span className="inline-flex items-center gap-1.5" aria-label={`${flyBalance} flies`}>
-                    <FlyAmount amount={flyBalance} alwaysPlay /> flies
+                    <FlyAmount amount={flyBalance} size={15} />
                   </span>
                 </div>
                 {!purchased && !full && (
@@ -204,13 +204,14 @@ export function ShieldSheet({
                         {([1, 2] as const).map((q) => (
                           <button key={q} type="button" aria-pressed={quote.quantity === q} disabled={busy}
                             onClick={() => { setSelected(q); setError(null); }}
-                            className={cn('relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-3 text-sm font-bold transition-colors',
+                            className={cn('relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 pb-4 pt-3 text-sm font-bold transition-colors',
                               quote.quantity === q ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted')}>
                             <span>{q === 1 ? '1 pad' : '2 pads'}</span>
-                            <span className="text-xs font-semibold">{q === 1 ? shields.priceFlies : shields.twoPackPriceFlies} flies</span>
+                            <FlyAmount amount={q === 1 ? shields.priceFlies : shields.twoPackPriceFlies} size={14} className="mt-0.5 font-black" />
+                            <span className="sr-only">flies</span>
                             {quote.quantity === q && <Check aria-hidden className="absolute right-2 top-2 size-4 text-primary" strokeWidth={3.5} />}
                             {q === 2 && quote.saving > 0 && (
-                              <span className="absolute -bottom-2.5 rounded-lg bg-[#ffda71] px-2 py-0.5 text-[11px] font-black text-[#59400d]">
+                              <span className="absolute -bottom-3.5 rounded-lg bg-[#ffda71] px-2 py-0.5 text-[11px] font-black text-[#59400d]">
                                 Save {quote.saving} flies
                               </span>
                             )}
@@ -224,8 +225,8 @@ export function ShieldSheet({
                     {error && <p role="alert" className="mt-4 text-sm font-bold text-red-700 dark:text-red-300">{error}</p>}
                     <button type="button" ref={buttonRef} disabled={busy || flyShopOpen} onClick={buy} className={cn(primary, 'mt-6')}>
                       {busy ? 'Adding to your pond…' : quote.shortfall
-                        ? `Get ${quote.shortfall} more flies`
-                        : `Buy ${quote.quantity === 1 ? '1 pad' : '2 pads'} for ${quote.price} flies`}
+                        ? <>Get <FlyAmount amount={quote.shortfall} size={16} /> more<span className="sr-only"> flies</span></>
+                        : <>Buy {quote.quantity === 1 ? '1 pad' : '2 pads'} <FlyPriceChip amount={quote.price} /><span className="sr-only"> flies</span></>}
                     </button>
                   </>
                 )}

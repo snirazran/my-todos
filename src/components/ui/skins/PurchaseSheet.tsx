@@ -8,17 +8,17 @@ import { SendGift } from '@/components/ui/friends/SendGift';
 import { giftButton } from '@/components/ui/friends/GiftKit';
 import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { CloseButton } from '@/components/ui/CloseButton';
-import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyBalance, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Icon } from '@/components/ui/Icon';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { RoomPreview } from '@/components/room/RoomPreview';
+import { RoomPreview, roomFocusFor } from '@/components/room/RoomPreview';
 import { BAR_TONE, CLOSET_TONE } from '@/components/ui/skins/DressingRoom';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { PurchaseBurst } from '@/components/ui/skins/PurchaseBurst';
 import { VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/shop/purchase/PurchaseButtons';
-import { Glints, Studio } from '@/components/ui/shop/purchase/Studio';
+import { Studio } from '@/components/ui/shop/purchase/Studio';
 import styles from '@/components/ui/shop/purchase/Studio.module.css';
 import { useWishlistPin } from '@/components/ui/shop/purchase/useWishlistPin';
 import { useRoomLook } from '@/hooks/useRoom';
@@ -248,6 +248,14 @@ export function PurchaseSheet({
     [scene, extras, roomLook],
   );
 
+  const stageSpot = useMemo(
+    () => scene?.kind === 'room'
+      ? roomFocusFor(scene.spot, look?.pieces.flatMap(({ furniture }) => furniture?.spot ?? []) ?? [])
+      : 'frog',
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, target?.id],
+  );
+
   const cheer = (rarity: Rarity, complete: boolean) => {
     const [first, encore] = purchaseEmotes(rarity, complete);
     frogRef.current?.fireEmote(first);
@@ -411,7 +419,7 @@ export function PurchaseSheet({
   ) : extras.length ? (
     <PrimaryButton onClick={canAfford ? handleBuy : getFlies} busy={busy}>
       {canAfford
-        ? <>{owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip amount={due} size={17} className="px-2.5 py-1 shadow-none" /></>
+        ? <>{owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip amount={due} size={17} className="shadow-none" /></>
         : <>Get <FlyAmount amount={shortBy} size={17} /> more</>}
     </PrimaryButton>
   ) : owned ? (
@@ -430,7 +438,7 @@ export function PurchaseSheet({
   ) : canAfford ? (
     <div className={cn(giftAction && 'grid grid-cols-[1.7fr_1fr] gap-3')}>
       <PrimaryButton onClick={handleBuy} busy={busy}>
-        Buy <FlyPriceChip amount={price} size={17} className="px-2.5 py-1 shadow-none" />
+        Buy <FlyPriceChip amount={price} size={17} className="shadow-none" />
       </PrimaryButton>
       {giftAction}
     </div>
@@ -438,7 +446,7 @@ export function PurchaseSheet({
     <button type="button" disabled
       className="flex h-14 w-full items-center justify-center gap-2.5 rounded-[22px] bg-muted text-[16px] font-black text-muted-foreground">
       Sign in to buy
-      <FlyPriceChip amount={price} size={20} className="bg-background py-[3px] pl-2 text-muted-foreground shadow-none" />
+      <FlyPriceChip amount={price} size={17} className="bg-background text-muted-foreground shadow-none" />
     </button>
   ) : (
     <PrimaryButton onClick={getFlies}>Get <FlyAmount amount={shortBy} size={17} /> more</PrimaryButton>
@@ -463,7 +471,7 @@ export function PurchaseSheet({
             {scene?.kind === 'room' ? (
               itemView
                 ? <Studio rarity={target.rarity} plus={gilded}>{burst}<span className="relative block h-full w-full">{scene.art}</span></Studio>
-                : <RoomPreview look={furnished} spot={extras.length ? 'room' : scene.spot} frogIndices={scene.frogIndices}
+                : <RoomPreview look={furnished} spot={stageSpot} frogIndices={scene.frogIndices}
                     frogRef={frogRef} fidget night={night} onNightChange={setNight} behindFrog={burst}
                     nightButtonClassName="bottom-9 right-4 h-10 w-10 sm:bottom-4" />
             ) : scene && inRoom ? (
@@ -478,9 +486,6 @@ export function PurchaseSheet({
             ) : (
               <Studio rarity={target.rarity} plus={gilded}>{burst}{entered && preview}</Studio>
             )}
-            {gilded && scene && inRoom && (
-              <div aria-hidden className={styles.plusVeil}><Glints gold /></div>
-            )}
 
             <div onPointerDown={(event) => {
               event.stopPropagation();
@@ -491,10 +496,7 @@ export function PurchaseSheet({
             </div>
             <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+26px)] z-10 flex items-start justify-between sm:top-4">
               {!isGuest ? (
-                <span className="flex h-10 items-center rounded-full bg-popover px-3.5 font-black shadow-[0_2px_0_rgba(15,23,42,0.12)]">
-                  <span className="sr-only">Fly balance</span>
-                  <FlyAmount size={16} amount={<AnimatedNumber value={balance} haptics />} />
-                </span>
+                <FlyBalance amount={<AnimatedNumber value={balance} haptics />} className="shadow-[0_2px_0_rgba(15,23,42,0.12)]" />
               ) : <span />}
               <CloseButton onClick={onClose} ariaLabel="Close purchase"
                 className="pointer-events-auto static h-10 w-10 bg-popover text-foreground shadow-[0_2px_0_rgba(15,23,42,0.12)] sm:hidden" />
@@ -717,8 +719,8 @@ function LookRow({ look, phase, added, busy, onTap }: {
               className={cn('relative flex w-[92px] shrink-0 touch-manipulation flex-col items-center rounded-[18px] pb-2 pt-1.5 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary short:w-[80px]',
                 CLOSET_TONE[piece.rarity], on && 'ring-[2.5px] ring-inset ring-[#447d3f] dark:ring-green-400')}>
               <span aria-hidden className="relative h-[58px] w-full overflow-hidden rounded-[14px] short:h-[46px]">{piece.art}</span>
-              <span aria-hidden className="mt-1 flex h-4 items-center text-[13px] font-black">
-                {piece.locked ? <><Icon name="frogPlus" className="mr-0.5 size-5" />Plus</> : <FlyAmount size={13} amount={piece.price} />}
+              <span aria-hidden className="mt-1 flex h-[23px] items-center text-[13px] font-black">
+                {piece.locked ? <><Icon name="frogPlus" className="mr-0.5 size-5" />Plus</> : <FlyPriceChip size={12} amount={piece.price} className="py-[5.5px] pl-1 pr-2" />}
               </span>
               {adding && (
                 <span aria-hidden className={cn('absolute -right-1 -top-1 grid size-6 place-items-center rounded-full border-2 border-popover text-white', on ? 'bg-[#447d3f]' : 'bg-foreground/45')}>

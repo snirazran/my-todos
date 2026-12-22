@@ -42,7 +42,7 @@ function FriendPicker({ item, query, setQuery, choose, onClose }: {
         <Icon name="closetGifts" className="absolute -bottom-1.5 -right-2 size-7 rotate-12 drop-shadow-sm" />
       </div>
       <p className="min-w-0 flex-1 break-words pl-1 text-[17px] font-black leading-tight tracking-tight narrow:text-[15px]">{item.name}</p>
-      <FlyAmount amount={item.price} size={15} className="shrink-0 rounded-full bg-card px-2.5 py-1 font-black text-foreground" />
+      <FlyPriceChip amount={item.price} />
     </div>
     {searchable && <div className="sticky top-0 z-10 bg-card pb-2 pt-0.5">
       <label className="flex h-11 items-center gap-2 rounded-2xl bg-muted px-3.5 text-muted-foreground focus-within:ring-2 focus-within:ring-primary/50">

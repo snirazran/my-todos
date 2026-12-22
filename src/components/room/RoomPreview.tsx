@@ -23,7 +23,7 @@ export type RoomFocus = FurnitureSpot | 'frog' | 'room';
 
 const SPOT_FOCUS: Record<RoomFocus, { x: number; y: number; span: number }> = {
   frog: { x: ROOM_FROG_CENTER_X, y: 800, span: 580 },
-  room: { x: ROOM_FROG_CENTER_X, y: 640, span: 1350 },
+  room: { x: ROOM_FROG_CENTER_X, y: 640, span: 1200 },
   window: { x: 900, y: 430, span: 920 },
   'wall-decor': { x: 1430, y: 380, span: 900 },
   lamp: { x: 1200, y: 340, span: 960 },
@@ -35,6 +35,13 @@ const SPOT_FOCUS: Record<RoomFocus, { x: number; y: number; span: number }> = {
   wallpaper: { x: 1200, y: 560, span: 1500 },
   floor: { x: 1200, y: 760, span: 1500 },
 };
+
+const EDGE_ROOM = 90;
+
+export function roomFocusFor(spot: FurnitureSpot, others: FurnitureSpot[]): RoomFocus {
+  const { x, span } = SPOT_FOCUS[spot];
+  return others.every((other) => Math.abs(SPOT_FOCUS[other].x - x) < span / 2 - EDGE_ROOM) ? spot : 'room';
+}
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));

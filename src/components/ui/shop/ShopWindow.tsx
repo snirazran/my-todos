@@ -303,7 +303,7 @@ export function RefreshButton({
       />
       {spent ? 'Refreshed' : 'Refresh'}
       {state === 'free' && (
-        <span className="text-[10px] uppercase tracking-[0.06em] opacity-70">Free</span>
+        <span className="narrow:hidden text-[10px] uppercase tracking-[0.06em] opacity-70">Free</span>
       )}
       {state === 'ad' && <AdPlayIcon className="h-3.5 w-3.5" strokeWidth={2.75} />}
       {state === 'plus' && <Icon name="frogPlus" className="-my-1 -mr-1 h-5 w-5" />}

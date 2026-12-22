@@ -56,13 +56,6 @@
 
 .hero { --rest: 42cqh; --frog: min(92cqw, 62cqh); }
 
-.plusVeil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 5px #f5c84c, inset 0 0 70px rgb(245 200 76 / 62%);
-}
-
 .rise { animation: rise 320ms cubic-bezier(.22, 1, .36, 1) both; }
 .stamp { animation: stamp 460ms cubic-bezier(.34, 1.56, .64, 1) 80ms both; }
 

@@ -25,7 +25,7 @@ import { PuzzleProgress } from './puzzle/PuzzleBoard';
 import stage from './puzzle/Puzzle.module.css';
 import styles from './GalaPuzzle.module.css';
 
-function Flies({ count, size = 21 }: { count: number; size?: number }) {
+function Flies({ count, size = 15 }: { count: number; size?: number }) {
   return <span className={styles.flies}>
     <FlyIcon textPx={size} alwaysPlay />
     {count.toLocaleString('en-US')}<span className="sr-only"> flies</span>
@@ -41,7 +41,7 @@ type Wallet = {
 function GetFlies({ short, onClick }: { short: number; onClick: () => void }) {
   return (
     <button type="button" className={PRIMARY_BUTTON} onClick={onClick}>
-      Fly shop <span aria-hidden>·</span> <Flies count={short} size={23} /> short <ChevronRight size={18} strokeWidth={3} />
+      Fly shop <span aria-hidden>·</span> <Flies count={short} size={16} /> short <ChevronRight size={18} strokeWidth={3} />
     </button>
   );
 }
@@ -82,7 +82,7 @@ function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
         {funded && short <= 0 && <span className={styles.after} role="status">{balance - price} flies left after purchase</span>}
         {short > 0 ? <GetFlies short={short} onClick={() => topUp(count, price)} /> :
           <button className={PRIMARY_BUTTON} disabled={busy} onClick={() => buy(count === 1 ? 'buy1' : 'buy5')}>
-            {busy ? 'Saving…' : <>Buy for <Flies count={price} size={24} /></>}
+            {busy ? 'Saving…' : <>Buy for <Flies count={price} size={17} /></>}
           </button>}
       </div>
     </>
@@ -118,7 +118,7 @@ function LastChance({ puzzle, offer, wallet, busy, error, decline, confirm }: {
         {error && <p role="alert">{error}</p>}
         {short > 0 ? <GetFlies short={short} onClick={() => topUp(count, cost)} /> :
           <button className={PRIMARY_BUTTON} disabled={busy} onClick={review ? confirm : () => setReviewed(true)}>
-            {busy ? 'Saving…' : <>{review ? 'Confirm purchase' : `Review ${pieceLabel}`} · <Flies count={cost} size={23} /></>}
+            {busy ? 'Saving…' : <>{review ? 'Confirm purchase' : `Review ${pieceLabel}`} · <Flies count={cost} size={16} /></>}
           </button>}
         <button type="button" className={styles.link} disabled={busy} onClick={decline}>Not now</button>
       </div>
