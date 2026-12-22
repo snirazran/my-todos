@@ -79,10 +79,19 @@
 .wings { display: flex; }
 .login .wings { transform: scaleX(-1); }
 
-.scene {
+.scene,
+.palette {
   --water: #c4f0ed;
   --shade: #80dbd7;
   --ripple: #fff;
+}
+:global(.dark) .scene,
+:global(.dark) .palette {
+  --water: #215356;
+  --shade: #307575;
+  --ripple: #72c5bc;
+}
+.scene {
   position: absolute;
   /* Centre the leaf on the frog's feet, independent of its rendered width. */
   inset: var(--seat) 0 auto;
@@ -92,11 +101,6 @@
   justify-content: center;
   pointer-events: none;
   user-select: none;
-}
-:global(.dark) .scene {
-  --water: #215356;
-  --shade: #307575;
-  --ripple: #72c5bc;
 }
 .illustration {
   width: min(100%, var(--pad));
