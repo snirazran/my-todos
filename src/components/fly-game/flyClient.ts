@@ -41,10 +41,10 @@ export type SavedRun = { runId: string; result: HopStats; reward: number };
 export const submitHop = (run: { day: string; taps: number[]; token: string; playerName: string }) =>
   postGame<SavedRun>({ action: 'submit', ...run });
 
-export function useFlyData<T extends FlyBoard | FlyStatus>(view: 'today' | 'yesterday' | 'status', uid?: string, active = true) {
+export function useFlyData<T extends FlyBoard | FlyStatus>(view: 'today' | 'yesterday' | 'status', uid?: string, active = true, poll = view !== 'status') {
   const data = useSWR<T>(active ? ['/api/fly-game', view, uid] : null,
     () => request<T>('/api/fly-game?' + (view === 'status' ? 'view=status' : 'day=' + view), undefined, uid),
-    { refreshInterval: view === 'status' ? 0 : 60_000, dedupingInterval: 3000, errorRetryCount: 2 },
+    { refreshInterval: poll ? 60_000 : 0, dedupingInterval: 3000, errorRetryCount: 2 },
   );
   const { data: board, mutate: refresh } = data;
   useEffect(() => {

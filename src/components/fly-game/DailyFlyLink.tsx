@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { Play, Trophy } from 'lucide-react';
-import { ActivityRow } from '@/components/home/ActivityRow';
+import { ActivityCard } from '@/components/home/ActivityCard';
+import { FlyCatchScene } from '@/components/home/ActivityScenes';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useNotification } from '@/components/providers/NotificationProvider';
-import type { FlyStatus } from '@/lib/flyChallenge';
+import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import type { FlyBoard, FlyStatus } from '@/lib/flyChallenge';
 import { useFlyData } from './flyClient';
 import { useFlyBanner } from './useFlyBanner';
 
@@ -22,24 +24,36 @@ export function FriendsFlyLink() {
   );
 }
 
-export function TodayFlyCatch({ paused }: { paused: boolean }) {
+function TodayScore({ status, uid, seen }: { status?: FlyStatus; uid?: string; seen: boolean }) {
+  const { data: board } = useFlyData<FlyBoard>('today', uid, !!status && seen, false);
+  if (status?.attempted) {
+    const points = typeof status.score === 'number'
+      ? `${status.score} ${status.score === 1 ? 'point' : 'points'}` : 'Played today';
+    const rank = board?.everyone.rank;
+    return <>{points}. {rank ? `You’re #${rank} today.` : 'New round tomorrow.'}</>;
+  }
+  const rival = board?.friends?.leaders[0] ?? board?.everyone.leaders[0];
+  return rival?.score ? <>Score to beat today: <strong>{rival.score}</strong></> : '30 seconds. One shot a day.';
+}
+
+export function TodayFlyCatch() {
   const { user, loading } = useAuth();
   const { showNotification } = useNotification();
   const { hidden, setHidden } = useFlyBanner(user?.uid);
+  const { resolvedIndices } = useWardrobeIndices(!!user);
   const { data, error } = useFlyData<FlyStatus>('status', user?.uid, !!user && !loading && !hidden);
-  if (paused || hidden || loading || (user && !data && !error)) return null;
+  if (hidden || loading || (user && !data && !error)) return null;
 
   const played = data?.attempted;
-  const score = typeof data?.score === 'number'
-    ? `${data.score} ${data.score === 1 ? 'point' : 'points'}`
-    : 'Played today';
   return (
-    <ActivityRow
+    <ActivityCard
+      look="game"
       href="/fly-catch?from=today"
-      art={<span className="size-full bg-[url(/quest-bonus-fly.svg)] bg-contain bg-center bg-no-repeat" />}
+      scene={live => <FlyCatchScene indices={resolvedIndices} live={live} />}
       title="Daily Fly Catch"
-      detail={played ? score : '30-second challenge'}
-      action={played ? 'Rankings' : <><Play size={12} fill="currentColor" aria-hidden /> Play</>}
+      detail={seen => <TodayScore status={data} uid={user?.uid} seen={seen} />}
+      action={played ? <><Trophy size={16} strokeWidth={2.6} aria-hidden /> Rankings</>
+        : <><Play size={15} fill="currentColor" aria-hidden /> Play</>}
       dismissLabel="Hide Daily Fly Catch for today"
       onDismiss={() => {
         setHidden(true);
