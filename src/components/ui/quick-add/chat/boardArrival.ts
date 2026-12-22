@@ -1,25 +1,32 @@
-import { burstSparksAt, flyIntoSlot, listSlide, morphPop } from '@/lib/taskEntrance';
+import { burstSparksAt, flyIntoSlot, followersOf, listSlide, morphPop, springCurve } from '@/lib/taskEntrance';
 import { reduceMotion } from './useChatSheet';
 
-// When inserting between two visible goals, let the following rows open
-// the gap. Skip rows already being repositioned by the sortable list.
-function makeRoom(rows: HTMLElement[], signal: AbortSignal) {
+const cardFlight = () => springCurve(150, 20, 'cubic-bezier(.3,.9,.3,1)');
+const CARD_LANDS_MS = 340;
+const FLY_LANDS_MS = 420;
+const IMPACT_MS = 370;
+const NO_CARD_MS = 1200;
+
+// Let everything below the new goals open the gap. Skip rows already being
+// repositioned by the sortable list.
+function makeRoom(main: HTMLElement, rows: HTMLElement[], signal: AbortSignal) {
   const row = rows[0];
   if (rows.some((el, i) => i > 0 && el.previousElementSibling !== rows[i - 1])) return;
   const last = rows[rows.length - 1];
   const next = last.nextElementSibling;
-  if (!(next instanceof HTMLElement) || !next.hasAttribute('data-task-id') || !row.animate) return;
+  if (!row.animate || !row.parentElement ||
+    row.parentElement.querySelectorAll(':scope > [data-task-id]').length === rows.length) return;
   const rect = row.getBoundingClientRect();
   if (!rect.height || rect.bottom < 0 || rect.top >= window.innerHeight) return;
-  const distance = next.getBoundingClientRect().top - rect.top;
-  if (distance <= 0 || distance > last.getBoundingClientRect().bottom - rect.top + 32) return;
+  const height = last.getBoundingClientRect().bottom - rect.top;
+  const distance = next instanceof HTMLElement && next.offsetHeight
+    ? next.getBoundingClientRect().top - rect.top : height;
+  if (distance <= 0 || distance > height + 32) return;
   const moves: Animation[] = [];
   const slide = listSlide();
-  for (let node: Element | null = next; node && moves.length < 10; node = node.nextElementSibling) {
-    if (!(node instanceof HTMLElement) || !node.hasAttribute('data-task-id')) break;
-    if (node.getBoundingClientRect().top - distance > window.innerHeight) break;
-    if (getComputedStyle(node).transform !== 'none') continue;
-    moves.push(node.animate([
+  for (const el of followersOf(last, main)) {
+    if (getComputedStyle(el).transform !== 'none') continue;
+    moves.push(el.animate([
       { transform: 'translateY(-' + distance + 'px)' },
       { transform: 'translateY(0)' },
     ], { ...slide, composite: 'add' }));
@@ -35,13 +42,14 @@ type Landing = {
   created: boolean;
   reduced: boolean;
   batch: boolean;
+  onLand?: () => void;
 };
 
 // Keep the real card in layout while its day, neighbours and scroll position
 // settle. Only one element owns the title, including during the flight.
 function land(
   { row, card }: Arrival, end: DOMRect, delay: number,
-  { start, dialog, signal, created, reduced, batch }: Landing,
+  { start, dialog, signal, created, reduced, batch, onLand }: Landing,
 ) {
   const slot = row.querySelector<HTMLElement>('[data-fly-slot], [data-arrival-slot]');
   const animations: Animation[] = [];
@@ -63,10 +71,11 @@ function land(
       { outline: '2px solid transparent' },
     ], { duration: 900 });
     if (ring) animations.push(ring);
+    onLand?.();
     return Promise.resolve();
   }
 
-  fx.style.setProperty('--fx-delay', created ? delay + 410 + 'ms' : '0ms');
+  fx.style.setProperty('--fx-delay', created ? delay + CARD_LANDS_MS + 'ms' : '0ms');
   card.appendChild(fx);
   if (!created) return Promise.resolve();
 
@@ -75,10 +84,11 @@ function land(
   const origin = new DOMRect(start.left + start.width * .57, start.top + 10, 1, 1);
   if (slot) {
     // Start the fly before transforming the card so its first measurement
-    // sees the final landing spot. It follows the live slot from then on.
+    // sees the final landing spot.
     const fly = () => {
       if (slot.isConnected && !signal.aborted)
-        flyIntoSlot(origin, slot, dialog?.open ? dialog : document.body, signal);
+        flyIntoSlot(origin, slot, dialog?.open ? dialog : document.body, signal,
+          { duration: FLY_LANDS_MS, follow: false });
     };
     if (delay) {
       const timer = window.setTimeout(fly, delay);
@@ -88,7 +98,7 @@ function land(
     animations.push(slot.animate([
       { transform: 'scale(.58)', opacity: 0 },
       { transform: 'scale(1)', opacity: 1 },
-    ], { delay: delay + 485, duration: pop.duration, easing: pop.easing, fill: 'backwards' }));
+    ], { delay: delay + IMPACT_MS, duration: pop.duration, easing: pop.easing, fill: 'backwards' }));
   }
 
   // Finish the fade while the card is still by the input so that the
@@ -96,24 +106,23 @@ function land(
   animations.push(card.animate([{ opacity: 0 }, { opacity: 1 }], {
     delay, fill: 'backwards', duration: 65, easing: 'ease-out',
   }));
+  const flight = cardFlight();
   const landing = card.animate([
-    { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.76,.72) rotate(-1.6deg)',
-      easing: 'cubic-bezier(.32,.6,.32,1)' },
-    { transform: 'translate3d(' + dx * .18 + 'px,' + dy * .24 + 'px,0) scale(.955) rotate(-.65deg)',
-      offset: .32, easing: 'cubic-bezier(.23,.77,.28,1)' },
-    { transform: 'translate3d(0,-5px,0) scale(1.012)', offset: .68,
-      easing: 'cubic-bezier(.36,0,.36,1)' },
-    { transform: 'translate3d(0,1px,0) scale(.996)', offset: .86, easing: 'ease-out' },
-    { transform: 'none' },
-  ], { delay, duration: 615 });
+    { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.76,.72) rotate(-1.6deg)' },
+    { transform: 'translate3d(0,0,0) scale(1,1) rotate(0deg)' },
+  ], { delay, duration: flight.duration, easing: flight.easing });
   animations.push(landing);
-  return landing.finished.then(() => {
-    if (slot?.isConnected && !signal.aborted) burstSparksAt(row, slot);
-  }, () => {});
+  const impact = window.setTimeout(() => {
+    onLand?.();
+    if (slot?.isConnected) burstSparksAt(row, slot);
+  }, delay + IMPACT_MS);
+  signal.addEventListener('abort', () => clearTimeout(impact), { once: true });
+  return landing.finished.then(() => {}, () => {});
 }
 
 export function revealBoardGoals(
   main: HTMLElement, ids: string[], day: string, created: boolean, signal: AbortSignal,
+  onLand?: () => void,
 ) {
   const reduced = reduceMotion();
   const items = ids.map(id => '[data-task-id="' + CSS.escape(id) + '"]').join(',');
@@ -140,6 +149,7 @@ export function revealBoardGoals(
     let replyAboveCard = 0;
     const observer = new MutationObserver(find);
     const timeout = window.setTimeout(cancel, 2600);
+    const unseen = window.setTimeout(() => { if (!group.length) onLand?.(); }, NO_CARD_MS);
     function unstage() {
       for (const { row } of group) delete row.dataset.chatStaged;
     }
@@ -148,6 +158,7 @@ export function revealBoardGoals(
       observer.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(timeout);
+      clearTimeout(unseen);
       signal.removeEventListener('abort', cancel);
     }
     function cancel() {
@@ -166,7 +177,7 @@ export function revealBoardGoals(
       if (!group.length) return;
       if (created && !reduced) {
         for (const row of rows) row.dataset.chatStaged = rows.length > 1 ? 'batch' : '';
-        makeRoom(rows, signal);
+        makeRoom(main, rows, signal);
       }
       // Measure the wrapper once, not the speech bubble's animated scale.
       const greeting = main.querySelector('[data-fly-hero] .frog-bubble')?.parentElement;
@@ -246,13 +257,13 @@ export function revealBoardGoals(
       lastLeft = rect.left;
       lastTop = rect.top;
       if (ready && !stableSince) stableSince = now;
-      const settle = group.length < ids.length ? 180 : keyboardDeadline && !inChat ? 40 : 80;
+      const settle = group.length < ids.length ? 180 : 40;
       if (ready && (reduced || now - stableSince >= settle)) {
         release();
         // Keep one shared timeline. Later cards start below the earlier
         // ones and never obscure them. Each card gets its own fly and impact.
         const step = Math.min(125, 420 / Math.max(1, positions.length - 1));
-        const context = { start: dock, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1 };
+        const context = { start: dock, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1, onLand };
         const flights = positions.map((position, i) => land(group[i], position, step * i, context));
         resolve(Promise.all(flights).then(() => {}));
         return;

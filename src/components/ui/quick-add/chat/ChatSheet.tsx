@@ -838,13 +838,22 @@ export default function ChatSheet({
         ? saved : null;
       setNotice(saved);
     }
-    if (dialog.current?.dataset.inline === 'true' && !action.undo) {
-      const goals = changed?.done ? landed(changed) : action.edited ? [action.edited] : action.created || saved?.updated ? saved?.goals : undefined;
-      arrival.current = chat.board?.reveal(goals, !!action.created);
-    }
-    if (action.created) {
+    let confirmed = false;
+    const confirm = () => {
+      if (confirmed) return;
+      confirmed = true;
       playTaskAdd();
       hapticSuccess();
+    };
+    let landing: Promise<void> | undefined;
+    if (dialog.current?.dataset.inline === 'true' && !action.undo) {
+      const goals = changed?.done ? landed(changed) : action.edited ? [action.edited] : action.created || saved?.updated ? saved?.goals : undefined;
+      landing = chat.board?.reveal(goals, !!action.created, action.created ? confirm : undefined);
+      arrival.current = landing;
+    }
+    if (action.created) {
+      if (landing) void landing.then(confirm, confirm);
+      else confirm();
     } else {
       playTick();
       hapticTick();
@@ -915,7 +924,7 @@ export default function ChatSheet({
   }
   function create(turn: Turn, index = history.length) {
     if (job || !valid(turn.goals)) return;
-    const action = createAction(turn, chat.accountId);
+    const action = createAction(turn, chat.accountId, chat.onCreated);
     const items = history.slice();
     void commit({
       label: turn.text,

@@ -4,6 +4,7 @@ import type { QuickAddSubmit, SavedTag } from '../types';
 import type { FrogAnswer, Goal, Turn } from './conversation';
 import type { WardrobeSlot } from '@/components/ui/frog';
 
+import type { Task } from '@/hooks/useTaskData';
 import type { BoardChat } from './useBoardChat';
 
 export type ChatContext = {
@@ -14,6 +15,7 @@ export type ChatContext = {
   indices?: Partial<Record<WardrobeSlot, number>>;
   tasks: { id: string; text: string; completed: boolean }[];
   onChange: (createdIds?: string[]) => void;
+  onCreated?: (tasks: Task[]) => void;
 };
 
 export function withTags(turn: Turn, tags: Map<string, SavedTag>): Turn {
@@ -72,17 +74,18 @@ async function request(method: string, body: Record<string, unknown>) {
   return data;
 }
 
-export function createAction(turn: Turn, accountId: string) {
+export function createAction(turn: Turn, accountId: string, onCreated?: (tasks: Task[]) => void) {
   const chatRequestId = randomUUID();
   const tasks = turn.goals.map(payload);
   return async () => {
-    const { ids, batchId } = await request('POST', {
+    const { ids, batchId, tasks: created } = await request('POST', {
       accountId,
       chatRequestId,
       tasks,
     });
     if (!batchId || !Array.isArray(ids) || ids.length !== tasks.length)
       throw new Error('Check the tasks on your board');
+    if (Array.isArray(created)) onCreated?.(created);
     return {
       ...turn,
       batchId,
