@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
+from scipy.ndimage import binary_opening, label
 
 SOURCE = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parents[2] / 'public/thorn-hop'
@@ -34,6 +35,20 @@ for sky in SKIES:
 save(art('trunk').crop((280, 0, 1760, 8192)), 'trunk', (434, 2400), 84)
 thorn = art('thorns').crop(THORN)
 save(thorn, 'thorn', (280, round(280 * thorn.height / thorn.width)))
+thorns = art('thorns')
+moss = Image.new('RGBA', (3 * 96, 240))
+for i, (left, right) in enumerate([(560, 820), (1360, 1640), (2110, 2420)]):
+    piece = thorns.crop((left, 560, right, 1100))
+    r, g, _, alpha = np.asarray(piece).astype(np.int16).transpose(2, 0, 1)
+    parts, _ = label((g - r > -4) & (alpha > 60))
+    solid = binary_opening(parts == np.bincount(parts.ravel())[1:].argmax() + 1, iterations=2)
+    soft = Image.fromarray((solid * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1))
+    piece.putalpha(Image.fromarray(np.minimum(np.asarray(soft), np.asarray(piece.getchannel('A')))))
+    moss.paste(trim(piece, 2).transpose(Image.FLIP_LEFT_RIGHT).resize((96, 240), Image.LANCZOS), (i * 96, 0))
+red, green, blue, alpha = ImageEnhance.Brightness(moss).enhance(.9).split()
+fade = np.tile(np.clip((np.arange(96) / 96 - .02) / .22, 0, 1), 3)
+alpha = Image.fromarray((np.asarray(alpha) * fade).astype(np.uint8))
+save(Image.merge('RGBA', (red, green, blue, alpha)), 'moss', moss.size)
 vine = art('vine').crop((0, 240, 4096, 812))
 loop = Image.new('RGBA', (vine.width * 2, vine.height))
 loop.paste(vine, (0, 0))

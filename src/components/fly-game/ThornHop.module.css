@@ -247,7 +247,7 @@
   transition: filter 1400ms ease;
 }
 .tree[data-side=right] .trunk { bottom: calc(var(--u) * -130) }
-.thorns { position: absolute; inset: 0; clip-path: inset(0 calc(var(--u) * -60) 0 calc(100% - var(--u) * 3)) }
+.thorns { position: absolute; inset: 0; clip-path: inset(0 calc(var(--u) * -60) 0 calc(100% - var(--u) * 13)) }
 .thorn {
   position: absolute;
   left: calc(100% - var(--u) * 8);
@@ -255,9 +255,22 @@
   height: calc(var(--u) * 47);
   margin-top: calc(var(--u) * -23.5);
   background: url(/thorn-hop/spike.svg) center / 100% 100% no-repeat;
-  transform: translateX(-100%);
+  transform: translateX(-120%);
   transition: transform 90ms cubic-bezier(.5, 0, 1, 1);
 }
+.thorn::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--u) * -1.4);
+  top: calc(var(--u) * -6);
+  width: calc(var(--u) * 24);
+  height: calc(var(--u) * 59);
+  background: url(/thorn-hop/moss.webp) 0 0 / 300% 100% no-repeat;
+  transition: filter 1400ms ease;
+}
+.thorn:nth-child(3n + 2)::after { background-position-x: 50%; left: calc(var(--u) * -.4); top: calc(var(--u) * -8) }
+.thorn:nth-child(3n)::after { background-position-x: 100%; left: calc(var(--u) * -2.2) }
 .thorn[data-on=true] { transform: none; transition: transform 240ms cubic-bezier(.3, 1.35, .5, 1) }
 .thorn[data-hit=true] { z-index: 1; animation: stab 300ms var(--snap) }
 
@@ -329,6 +342,10 @@
 }
 .canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 
+.arena[data-sky=golden] .thorn::after { filter: brightness(.95) sepia(.25) }
+.arena[data-sky=sunset] .thorn::after { filter: brightness(.78) sepia(.3) hue-rotate(-14deg) }
+.arena[data-sky=night] .thorn::after { filter: brightness(.58) hue-rotate(14deg) saturate(.8) }
+.arena[data-sky=dawn] .thorn::after { filter: brightness(.96) hue-rotate(-10deg) saturate(.75) }
 .arena[data-sky=golden] :is(.trunk, .vine) { filter: sepia(.28) saturate(1.2) }
 .arena[data-sky=sunset] :is(.trunk, .vine) { filter: brightness(.8) sepia(.25) hue-rotate(-18deg) saturate(1.15) }
 .arena[data-sky=night] :is(.trunk, .vine) { filter: brightness(.58) hue-rotate(14deg) saturate(.85) }
