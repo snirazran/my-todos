@@ -768,10 +768,13 @@ function checkNaturalChat() {
   const troubleshooting = 'Sorry the app is glitching. Does it still happen after a restart?';
   for (const action of ['reply', 'clarify'] as const) {
     const result = adopt(report, { action, reply: troubleshooting, goals: [] });
-    assert.equal(result, report);
+    assert.equal(result[0].goals[0].title, issue);
+    assert.equal(!!result[0].proposal, action === 'clarify');
     assert.ok(!boardReply(result[0]).includes('restart'));
   }
-  assert.equal(adopt(report, { action: 'clarify', question: 'goal', reply: '', goals: [] }), report);
+  const doubted = adopt(report, { action: 'clarify', question: 'goal', reply: '', goals: [] })[0];
+  assert.ok(doubted.proposal);
+  assert.equal(doubted.goals[0].title, issue);
   for (const text of ['tell me a joke', 'how are you', 'thanks!', 'what is 2+2?']) {
     const turn = local(text)[0];
     assert.equal(turn.goals.length, 0);

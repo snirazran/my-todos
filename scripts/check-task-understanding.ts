@@ -58,6 +58,20 @@ function guards() {
   assert.ok(unsureTurn(offline) && review(offline).slice(-1)[0].proposal);
   const clear = respond([], 'לקנות חלב מחר ולהתקשר לאמא ביום ראשון', undefined, facts);
   assert.ok(!unsureTurn(clear) && !needsModel(clear[0].text, [], clear));
+  const at = (text: string, patch: object) => {
+    const next = respond([], text, undefined, facts);
+    return adopt(next, { action: 'add', reply: '', goals: [{ ...goal, title: 'משימה', ...patch }] } as never, undefined, facts).slice(-1)[0];
+  };
+  assert.ok(at('להגיע ב8 לעבודה מחר ולא ב9', { time: '09:00' }).proposal, 'dropped hour');
+  assert.ok(at('להכין מצגת לישיבה של יום ראשון', {}).proposal, 'dropped day');
+  assert.ok(at('להתקשר לבנק לפני 5', {}).proposal, 'dropped number');
+  assert.ok(at('יום ב טיפול בשש ולצאת בחמש', { date: '2026-12-21', time: '18:00' }).proposal, 'dropped spoken hour');
+  assert.ok(!at('טכנאי מזגנים מגיע מחר בין 8 ל12', { time: '08:00' }).proposal);
+  for (const text of ['סתם בודק', 'ok cool', 'לא צריך כלום']) {
+    const chat = respond([], text, undefined, facts);
+    const turn = adopt(chat, { action: 'clarify', question: 'goal', reply: '', goals: [] } as never, undefined, facts).slice(-1)[0];
+    assert.ok(!turn.goals.length || turn.proposal, text);
+  }
   console.log('Model answers that add or drop details are shown for review first');
 }
 guards();
@@ -70,6 +84,7 @@ async function live() {
   let output = 0;
   let wrong = 0;
   let asked = 0;
+  let saved = 0;
   const queue = cases.slice();
   const worker = async () => {
     for (let item = queue.shift(); item; item = queue.shift()) {
@@ -83,16 +98,18 @@ async function live() {
       input += message.usage.input_tokens;
       output += message.usage.output_tokens;
       const answer = readAnswer(message, body.today, undefined, item.text);
-      const turn = answer ? readWithModel(local.next, answer as never) : local.turn;
+      const turn = answer ? readWithModel(local.next, answer as never)
+        : unsureTurn(local.next) ? review(local.next).slice(-1)[0] : local.turn;
       const issues = problems(item, turn);
       if (turn.proposal) asked += 1;
       if (!issues.length) continue;
       wrong += 1;
-      console.log(`  AI [${item.group}] ${JSON.stringify(item.text)} -> ${answer ? answer.action : 'no answer'}${turn.proposal ? ' (asked first)' : ''}; ${issues.join('; ')}`);
+      if (turn.goals.length && !turn.proposal) saved += 1;
+      console.log(`  AI [${item.group}] ${JSON.stringify(item.text)} -> ${answer ? answer.action : 'no answer'}${turn.proposal ? ' (asked first)' : turn.goals.length ? ' (saved)' : ' (question)'}; ${issues.join('; ')}`);
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
-  console.log(`live: ${cases.length} messages sent | right ${cases.length - wrong} | asked first ${asked} | ${input} tokens in, ${output} out`);
+  console.log(`live: ${cases.length} messages sent | right ${cases.length - wrong} | different but asked ${wrong - saved} | different and saved ${saved} | asked first ${asked} | ${input} tokens in, ${output} out`);
 }
 
 if (process.argv.includes('--live')) live().catch((error) => { console.error(error); process.exit(1); });

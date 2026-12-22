@@ -697,9 +697,14 @@ export function adopt(
   // A cached server may still send an unrestricted chat reply. Keep the
   // local goal in that case, even for dictated input.
   if (answer.action === 'reply') return fallback;
-  if (answer.action === 'clarify' && (local.timeQuestion ||
-      (local.goals.length && !local.proposal && (!answer.question || answer.question === 'goal'))))
-    return fallback;
+  if (answer.action === 'clarify') {
+    if (local.timeQuestion) return fallback;
+    const chat = answer.question === 'goal' && wordCount(local.text) <= 4 && local.goals.every((goal) =>
+      !goal.time && !goal.days.length && !goal.every && goal.date === (date || ymdLocal(facts.now ?? new Date())) &&
+      !verbLed(goal.title) && !cleanTitle(goal.title));
+    if (local.goals.length && !local.proposal && !chat && (!answer.question || answer.question === 'goal'))
+      return review(fallback);
+  }
   // Keep editable drafts if a model collapses an entire recording into one
   // title, drops an event or asks for a time we can show for review.
   const today = ymdLocal(facts.now ?? new Date());
