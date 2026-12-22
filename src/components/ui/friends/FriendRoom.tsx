@@ -8,7 +8,6 @@ import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
-import { useRoomLampOn, useRoomNight } from '@/hooks/useRoom';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 import type { roomBannerMetrics } from '@/lib/room/geometry';
@@ -31,9 +30,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   const [landed, setLanded] = useState(false);
   const [visited, setVisited] = useState(false);
   const reduceMotion = useReducedMotion();
-  const dark = !useRoomLampOn();
-  const night = useRoomNight();
-  const { metrics, guest, guestPad } = room;
+  const { metrics, guest } = room;
 
   useEffect(() => {
     if (!visited) return;
@@ -55,19 +52,14 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
           active={entered && !covered && !!entry.focusing} onGrabActive={setMouthOpen} />
       )}
       {myIndices && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src="/room/guest-pad.webp" alt="" draggable={false}
-          className={cn('pointer-events-none absolute z-[4] max-w-none', night && dark && 'brightness-[.66]')}
-          style={{
-            left: guestPad.left, top: `calc(env(safe-area-inset-top) + ${guestPad.top}px)`,
-            width: guestPad.width, height: guestPad.height,
-          }} />
-      )}
-      {myIndices && (
         <div className="pointer-events-none absolute z-[6]" style={{
           left: guest.left, top: `calc(env(safe-area-inset-top) + ${guest.top}px)`,
           width: guest.width, height: guest.height,
         }}>
+          {(landed || reduceMotion) && (
+            <span className={cn('absolute left-[10%] h-[9%] w-[80%] bg-[radial-gradient(closest-side,rgba(20,45,45,.42),rgba(20,45,45,.26)_55%,transparent)] transition-opacity duration-200',
+              visited || reduceMotion ? 'opacity-100' : 'opacity-0')} style={{ top: guest.floor - guest.height * 0.05 }} />
+          )}
           {reduceMotion ? (
             <FrogSnapshot width={guest.width} height={guest.height} visualOffsetY={0} indices={myIndices} />
           ) : landed && (
