@@ -3,18 +3,17 @@
   --line: .4;
   --horizon: calc(var(--line) * 100%);
   --ink: #fff;
-  --ink-soft: #fff;
-  --ink-shadow: 0 1px 2px rgb(4 30 44 / 45%), 0 2px 14px rgb(4 30 44 / 40%);
+  --deep: #0c4743;
   --ripple: #e4fff2;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   background: #1d5a58;
 }
-.world[data-mood="noon"] { --ripple: #e2fdff; }
-.world[data-mood="golden"] { --ripple: #fff3c9; }
-.world[data-mood="dusk"] { --ripple: #ffd9e6; }
-.world[data-mood="night"] { --ripple: #a9e0ee; }
+.world[data-mood="noon"] { --deep: #0a4260; --ripple: #e2fdff; }
+.world[data-mood="golden"] { --deep: #6b2946; --ripple: #fff3c9; }
+.world[data-mood="dusk"] { --deep: #2b1c66; --ripple: #ffd9e6; }
+.world[data-mood="night"] { --deep: #07183d; --ripple: #a9e0ee; }
 .scenery, .layer, .glints, .fireflies { position: absolute; inset: 0; pointer-events: none; }
 .scenery { z-index: -1; overflow: hidden; }
 .layer { overflow: hidden; opacity: 0; transition: opacity 0ms var(--turn); }

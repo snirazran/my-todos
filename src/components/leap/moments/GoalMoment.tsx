@@ -84,7 +84,7 @@ export function GoalMoment({ view, open, onChoice }: {
       onClose={() => choose('later')} onSkip={done ? undefined : skip}>
       {landed ? (
         <MomentTitle id="done" title="You did it!"
-          body={plusOnly ? 'Your Plus gift is ready to open.' : `${tasksWord(Math.max(hops, target))} this week. Look what landed.`} />
+          body={plusOnly ? 'Your Plus gift is ready to open.' : `${tasksWord(Math.max(hops, target))} done. You reached your weekly goal and won:`} />
       ) : (
         <MomentTitle id="count" title={<span className={styles.count}>{count}<small>/{target}</small></span>} body="tasks this week" />
       )}
@@ -103,14 +103,14 @@ export function GoalMoment({ view, open, onChoice }: {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={leagueArt(view.league + 1)} alt="" />
             {promotes ? `You move up to ${next} next week` : (
-              <><WeekStamps earned={earned} required={required} fresh={done} />{`${earned} of ${required} weeks to ${next}`}</>
+              <><WeekStamps earned={earned} required={required} fresh={done} />{`${earned} of ${required} goals to ${next}`}</>
             )}
           </p>
         )}
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {extra && !both && (
-          <LeapPlusButton title="You earned a Plus gift too" subtitle="See what’s inside"
-            prizes={<GiftImage view={view} rewards={chest.plusRewards} className="-my-3 size-12 object-contain" />}
+          <LeapPlusButton title="One more with Plus" subtitle="See your extra gift"
+            prizes={<GiftImage view={view} rewards={chest.plusRewards} className="-my-3 size-11 object-contain" />}
             onClick={() => choose('plus')} />
         )}
         <MomentButton disabled={busy} onClick={() => choose('open')}>

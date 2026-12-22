@@ -1,5 +1,5 @@
-.scene { position: relative; height: 212px; pointer-events: none; user-select: none; }
-.perch { left: 50%; bottom: 0; width: min(330px, 84vw); translate: -48.5%; }
+.scene { position: relative; height: 198px; pointer-events: none; user-select: none; }
+.perch { left: 50%; bottom: 0; width: min(304px, 77vw); translate: -48.5%; }
 .frog { position: absolute; z-index: 2; left: 26%; bottom: 27.5%; width: 45%; }
 .perch .gift { position: absolute; z-index: 2; left: 34%; bottom: 37%; width: 29%; }
 .arrow { top: 132px; }

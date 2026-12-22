@@ -21,7 +21,7 @@ SCENES = {
 MOODS = {
     "morning": {"tones": ["#0b4a4c", "#1f8478", "#6cc28a", "#f0f6c0"], "keep": 0.45, "edge": "#0d5552", "glow": "#fff0b0"},
     "noon": {"tones": ["#08466a", "#1487a0", "#4cc7bf", "#dcfff0"], "keep": 0.35, "edge": "#0a5377", "glow": "#d8fff6"},
-    "golden": {"tones": ["#6f3a66", "#d56f62", "#fbbb68", "#fff2bd"], "keep": 0.04, "edge": "#a2475f", "glow": "#ffe39a"},
+    "golden": {"tones": ["#6f3a66", "#d56f62", "#fbbb68", "#fff2bd"], "keep": 0.04, "edge": "#a23c62", "glow": "#ffe39a"},
     "dusk": {"tones": ["#2a1f63", "#6242a0", "#c46cb4", "#ffd0c4"], "keep": 0.12, "edge": "#37287a", "glow": "#ff9fc0"},
     "night": {"tones": ["#07153a", "#123a6c", "#2f7a9c", "#b8f0f4"], "keep": 0.1, "edge": "#081a45", "glow": "#7fd0f0"},
 }
@@ -57,7 +57,7 @@ def paint(plate, mood):
     water += (plate - water) * mood["keep"]
     pool = np.exp(-((x - 0.5) / 0.42) ** 2 - ((y - 0.45) / 0.17) ** 2)
     water += (rgb(mood["glow"]) - water) * pool * 0.3
-    edge = np.maximum(1 - ramp(y, 0.12, 0.40), ramp(y, 0.62, 0.98) * 0.86)
+    edge = np.maximum((1 - ramp(y, 0.18, 0.42)) * 1.22, ramp(y, 0.62, 0.98) * 0.9)
     water += (rgb(mood["edge"]) - water) * edge * 0.72
     return np.clip(water, 0, 255).astype(np.uint8)
 

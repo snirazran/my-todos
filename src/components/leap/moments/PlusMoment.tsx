@@ -9,8 +9,9 @@ import { playFlyLand, playPop, playPurchaseFanfare } from '@/lib/catchSounds';
 import { plusWeeksTotal, upcomingPlusWeeks } from '@/lib/leap/plusWeeks';
 import type { LeapView } from '@/lib/leap/types';
 import { weekEndDay } from '../leapCopy';
+import { leapMood } from '../world/LeapWorld';
 import { LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useEachStep, useOnBeat } from './LeapMoment';
-import { GiftImage, MomentFrog, Pad, PlusBubble, PlusButton } from './pieces';
+import { GiftImage, MomentFrog, Perch, PlusBubble, PlusButton } from './pieces';
 import styles from './Moments.module.css';
 
 const WEEKS = 4;
@@ -55,23 +56,23 @@ export function PlusMoment({ view, open, onClose }: {
     if (!reduce) frog.current?.fireEmote('hop');
   };
   return (
-    <LeapMoment open={open} label="One more gift with Plus" mood="plus"
+    <LeapMoment open={open} label="One more gift with Plus" mood={leapMood(view.league)}
       onClose={() => onClose(false)} onSkip={done ? undefined : skip}>
-      <MomentTitle id="plus" title="There’s one more"
-        body={beat >= 2 ? `You already earned it. Join Plus by ${weekEndDay(view.week.weekKey)} to open it.` : ' '} />
+      <MomentTitle id="plus" title="One more gift for you"
+        body={beat >= 2 ? `You earned it with your weekly goal. Join Plus by ${weekEndDay(view.week.weekKey)} to open it.` : ' '} />
       <div className={styles.stage}>
-        <Pad>
+        <Perch league={view.league} className={styles.stagePerch}>
           <motion.span className={styles.plusHero} initial={false}
             animate={beat >= 1 ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: '-30dvh', scale: 0.5 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', duration: 1, bounce: 0.3 }}>
             <PlusBubble view={view} rewards={view.week.chest.plusRewards} onClick={poke} />
           </motion.span>
           <span className={styles.plusFrog}><MomentFrog ref={frog} /></span>
-        </Pad>
+        </Perch>
       </div>
       <MomentFooter show={beat >= WEEK_BEAT}>
         <div className={styles.weeks}>
-          <strong>And a new one every week you reach your goal</strong>
+          <strong>With Plus, every weekly goal brings an extra gift</strong>
           <ol>
             {weeks.map((week, i) => (
               <motion.li key={i} initial={false}

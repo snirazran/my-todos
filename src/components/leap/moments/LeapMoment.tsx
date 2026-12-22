@@ -8,7 +8,6 @@ import { X } from 'lucide-react';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { cn } from '@/lib/utils';
 import { LeapWorld, type LeapMood } from '../world/LeapWorld';
-import { PlusPond } from './PlusPond';
 import { useLeapDialog } from '../useLeapDialog';
 import styles from './Moments.module.css';
 
@@ -108,7 +107,7 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
   open: boolean;
   onClose: () => void;
   label: string;
-  mood: LeapMood | 'plus';
+  mood: LeapMood;
   onSkip?: () => void;
   children: ReactNode;
   className?: string;
@@ -136,9 +135,7 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
           transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
           onAnimationComplete={markEntered}>
           <SheetEnteredContext.Provider value={entered}>
-            {mood === 'plus'
-              ? <PlusPond className={cn(styles.moment, className)}>{content}</PlusPond>
-              : <LeapWorld mood={mood} className={cn(styles.moment, className)}>{content}</LeapWorld>}
+            <LeapWorld mood={mood} className={cn(styles.moment, className)}>{content}</LeapWorld>
           </SheetEnteredContext.Provider>
         </motion.div>
       )}

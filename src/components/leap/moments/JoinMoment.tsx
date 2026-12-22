@@ -106,9 +106,9 @@ export function JoinMoment({ join, view, open, onClose }: {
       onSkip={ruled ? (rule.done ? undefined : rule.skip) : path.done ? undefined : path.skip}>
       {ruled ? (
         <MomentTitle id="rule" title={`${target} tasks = a gift`}
-          body="Every week. Reach the goal, move up, and the gifts get better." />
+          body="Reach the goal each week to win. The higher your league, the better the gift." />
       ) : (
-        <MomentTitle id="path" title="Welcome to Weekly Leap" body="Every task you finish takes you further up the pond." />
+        <MomentTitle id="path" title="Welcome to Weekly Leap" body="Finish tasks, win a gift every week and climb to better leagues." />
       )}
       <div className={styles.path}>
         {view.leagues.slice(0, count).map((league, i) => {

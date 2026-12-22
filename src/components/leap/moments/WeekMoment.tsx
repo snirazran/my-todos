@@ -110,14 +110,14 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
       onClose={() => onClose(false)} onSkip={gifting ? (gifts.done ? undefined : gifts.skip) : done ? undefined : skip}>
       {gifting ? (
         <MomentTitle id="gifts" title="Your gifts got better"
-          body={target ? `Yours every week you finish ${tasksWord(target)}.` : 'Yours every week you reach your goal.'} />
+          body={target ? `Finish ${tasksWord(target)} a week to win these.` : 'Reach your weekly goal to win these.'} />
       ) : up ? (
         <MomentTitle id={landed ? 'after' : 'before'}
-          title={landed ? `${league?.label} League!` : 'You made it…'}
-          body={landed ? 'A new corner of the pond, with better gifts.' : `${tasksWord(result.hops)} last week`} />
+          title={landed ? `Welcome to ${league?.label}!` : 'You’re moving up!'}
+          body={landed ? 'You’re in a higher league, so your weekly gifts are better too.' : `You finished ${tasksWord(result.hops)} last week.`} />
       ) : (
         <MomentTitle id="kept" title="We kept your gift safe"
-          body="You reached last week’s goal and it’s still waiting for you." />
+          body="You reached last week’s goal but didn’t open your gift. It’s still yours." />
       )}
       {!gifting && (
         <div className={styles.stage}>

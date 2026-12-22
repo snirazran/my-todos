@@ -70,7 +70,7 @@ export function ClimbMoment({ view, climb, open, onClose }: {
     <LeapMoment open={open} label={title} mood={leapMood(view.league)} className={styles.climbing}
       onClose={() => onClose(false)} onSkip={ready ? undefined : skip}>
       <MomentTitle id={arrived ? 'done' : 'go'} title={arrived ? title : 'Look at you go!'}
-        body={leagueTitle(leagueName(view))} />
+        body={arrived ? `You passed ${places} frogs in ${leagueName(view)} this week.` : leagueTitle(leagueName(view))} />
       <div className={styles.stage}>
         <Perch className={styles.stagePerch} dip={arrived}>
           <Splash on={arrived} />

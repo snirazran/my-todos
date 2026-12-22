@@ -35,29 +35,29 @@
 .heading {
   position: absolute;
   z-index: 3;
-  inset: calc(env(safe-area-inset-top) + clamp(48px, 8.4dvh, 84px)) 0 auto;
-  padding-inline: 26px;
+  inset: calc(env(safe-area-inset-top) + clamp(46px, 8dvh, 80px)) 0 auto;
+  padding-inline: 24px;
   text-align: center;
   text-wrap: balance;
   color: var(--ink);
-  transition: color 700ms ease;
-  text-shadow: var(--ink-shadow);
 }
 .heading h2 {
-  font-size: clamp(27px, 8.4vw, 36px);
+  font-size: clamp(28px, 8.6vw, 37px);
   font-weight: 900;
-  line-height: 1.08;
-  letter-spacing: -.035em;
+  line-height: 1.12;
+  letter-spacing: -.012em;
+  -webkit-text-stroke: 8px var(--deep);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--deep);
+  transition: -webkit-text-stroke-color 700ms ease;
 }
 .heading p {
-  max-width: 21em;
-  margin: 9px auto 0;
+  max-width: 20em;
+  margin: 10px auto 0;
   min-height: 1.4em;
-  font-size: 15.5px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.4;
-  color: var(--ink-soft);
-  transition: color 700ms ease;
+  line-height: 1.38;
 }
 .count {
   display: inline-flex;
@@ -74,19 +74,6 @@
   inset: calc(var(--horizon) + clamp(34px, 8.5dvh, 84px)) 0 auto;
   height: 0;
 }
-.pad {
-  position: absolute;
-  left: 50%;
-  bottom: -62px;
-  width: min(330px, 88%);
-  aspect-ratio: 330 / 104;
-  transform: translateX(-50%);
-  transform-origin: 50% 60%;
-}
-.pad > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.wakeOuter, .wakeInner { fill: none; stroke: var(--ripple); stroke-width: 3; stroke-linecap: round; }
-.wakeOuter { opacity: .35; }
-.wakeInner { opacity: .75; }
 .padDip { animation: pad-dip 760ms cubic-bezier(.3, .7, .4, 1); }
 @keyframes pad-dip {
   0% { translate: 0 0; }
@@ -173,8 +160,8 @@
 .goalGifts { position: absolute; z-index: 4; inset: calc(var(--horizon) + clamp(128px, 20dvh, 190px)) 14px auto; }
 .goalGifts > * + * { margin-top: 10px; }
 
-.plusHero { position: absolute; z-index: 1; right: 6%; bottom: 58%; width: 46%; }
-.plusFrog { position: absolute; z-index: 2; left: 9%; bottom: 25%; width: 47%; }
+.plusHero { position: absolute; z-index: 1; right: 11%; bottom: 57%; width: 40%; }
+.plusFrog { position: absolute; z-index: 2; left: 14%; bottom: 29%; width: 44%; }
 
 .footer {
   position: absolute;
@@ -214,9 +201,9 @@
 .plusButton > svg { width: 38px; height: 38px; flex: none; margin-block: -6px; }
 .button:active { transform: translateY(4px); box-shadow: 0 1px 0 rgb(4 34 40 / 48%); }
 .button:disabled { opacity: .7; }
-.quietButton { min-height: 44px; margin-block: -4px -10px; padding-inline: 26px; color: #fff; font-size: 15.5px; font-weight: 800; }
+.quietButton { min-height: 44px; margin-block: -4px -10px; padding-inline: 26px; color: #fff; font-size: 15.5px; white-space: nowrap; font-weight: 800; }
 .error { color: #fff; font-size: 14px; font-weight: 700; text-align: center; }
-.league { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 14.5px; font-weight: 800; }
+.league { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 15.5px; white-space: nowrap; font-weight: 800; }
 .league img { width: 38px; margin-block: -10px; }
 .stamps { display: inline-flex; gap: 5px; }
 .stamps i { width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid rgb(255 255 255 / 60%); transition: background 200ms; }
@@ -224,9 +211,9 @@
 @keyframes stamp { from { transform: scale(2.1); opacity: 0; } }
 
 .weeks { width: 100%; color: #fff; text-align: center; }
-.weeks strong { display: block; font-size: 15.5px; font-weight: 800; text-wrap: balance; }
+.weeks strong { display: block; font-size: 17px; line-height: 1.35; font-weight: 800; text-wrap: balance; }
 .weeks ol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-.weeks li { font-size: 12.5px; font-weight: 800; color: #ffeab0; }
+.weeks li { font-size: 14px; font-weight: 800; }
 .weeks li span {
   display: grid;
   place-items: center;
@@ -241,7 +228,7 @@
 .weeks p { display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; margin-top: 12px; font-size: 17px; font-weight: 800; }
 .weeks p b { font-size: 21px; font-weight: 900; color: #ffdf74; }
 .weeks p i { width: 7px; }
-.weeks p small { margin-left: 4px; font-size: 14px; font-weight: 700; }
+.weeks p small { margin-left: 4px; font-size: 15.5px; font-weight: 700; }
 
 .rank {
   position: absolute;
@@ -255,7 +242,7 @@
   letter-spacing: -.02em;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  -webkit-text-stroke: 9px #205443;
+  -webkit-text-stroke: 9px var(--deep);
   paint-order: stroke fill;
 }
 .rank small { font-size: .6em; margin-right: .14em; }
@@ -277,7 +264,7 @@
   width: 100%;
   margin-top: clamp(12px, 3.6dvh, 38px);
 }
-.plusOffer > strong { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 16px; font-weight: 900; text-shadow: 0 1px 6px rgb(4 24 40 / 45%); }
+.plusOffer > strong { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 17px; font-weight: 800; }
 .plusOffer > strong svg { width: 30px; height: 30px; }
 .plusOffer .plusButton { width: auto; min-height: 50px; margin-top: 6px; padding-inline: 16px 24px; font-size: 16.5px; }
 .weekGifts { position: absolute; z-index: 3; inset: calc(var(--horizon) + clamp(2px, 3.4dvh, 34px)) 14px auto; }
@@ -356,19 +343,17 @@
   .moment:has(.goalGifts > * + *) .league { display: none; }
 }
 @media (max-height: 700px) {
-  .pad { bottom: -50px; width: min(280px, 80%); }
   .moment { --lily: min(272px, 76vw); }
-  .heading p { margin-top: 5px; font-size: 14.5px; }
+  .heading p { margin-top: 6px; font-size: 15.5px; }
   .footer { gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .goalGifts > * + * { margin-top: 5px; }
+  .league { display: none; }
   .button { min-height: 52px; margin-top: 2px; }
   .weeks ol { margin-top: 8px; }
   .weeks li span { max-width: 52px; border-radius: 18px; }
   .weeks p { margin-top: 6px; }
 }
 @media (max-height: 600px) {
-  .pad { width: min(230px, 72%); bottom: -40px; }
-  .league { display: none; }
   .climbing .stagePerch { bottom: -34px; }
   .moment { --lily: min(216px, 66vw); }
   .goalGifts { top: calc(var(--horizon) + 96px); }
@@ -376,7 +361,13 @@
   .plusOffer { margin-top: 8px; gap: 5px; }
   .plusOffer .plusButton { min-height: 42px; margin-top: 2px; font-size: 15px; }
   .board { top: calc(var(--horizon) + 82px); }
-  .weeks strong { font-size: 14px; }
+  .weeks strong { font-size: 15px; }
+  .weeks li { font-size: 12.5px; white-space: nowrap; }
+  .weeks p { display: none; }
+}
+@media (max-width: 340px) {
+  .heading { top: calc(env(safe-area-inset-top) + 54px); }
+  .heading h2 { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .faller[data-fall], .track[data-jumped] { transition: none; }

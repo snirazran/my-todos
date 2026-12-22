@@ -49,8 +49,8 @@
   background: #fff;
   color: #1b4a3d;
   box-shadow: 0 2.5px 0 rgb(4 34 40 / 38%);
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 800;
   line-height: 1.25;
   letter-spacing: -.01em;
   white-space: nowrap;
@@ -59,7 +59,7 @@
 .label[data-on] { opacity: 1; }
 .label[data-new] { animation: label 420ms cubic-bezier(.3, 1.6, .5, 1) both; }
 .row[data-plus] .label { background: #f5c84c; color: #3a2700; box-shadow: 0 2.5px 0 #a87a0e; }
-.row[data-small] .label, .row[data-sealed] .label { font-size: 13px; padding-inline: 9px; }
+.row[data-small] .label, .row[data-sealed] .label { font-size: 13.5px; padding-inline: 9px; }
 .shell {
   position: absolute;
   z-index: 3;
