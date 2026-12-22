@@ -10,7 +10,7 @@ const LEAF =
   'M8.7 9.5Q7.3 11.2 8.1 12.7L10.3 16.8Q10.9 18.1 9.6 18.5L5.1 19.7Q3.4 20.2 3 22.2A21.6 21.6 0 1 0 8.7 9.5Z';
 const CHECK = 'M14.6 26L20.8 32L32.2 20.4';
 const PAD_SIZE = 52;
-const FLY = { size: 46, left: 2.1, top: -4.6 };
+const FLY = { size: 46, left: 2, top: -5 };
 
 type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   done?: boolean;
@@ -61,16 +61,17 @@ export function FlyPad({
           ref={flyRef}
           data-fly-slot
           className={styles.fly}
-          style={{ left: FLY.left * scale, top: FLY.top * scale }}
+          style={{ left: Math.round(FLY.left * scale), top: Math.round(FLY.top * scale) }}
         >
           <span aria-hidden className={styles.shadow} />
-          <span data-fly-perch className={cn(styles.perch, reopened && styles.returning)}>
+          <span className={cn(styles.perch, reopened && styles.returning)}>
             {fly ?? (
               <Fly
                 size={Math.round(FLY.size * scale)}
                 paused={paused}
                 alwaysPlay={alwaysPlay}
                 interactive={false}
+                oversample={1.5}
               />
             )}
           </span>

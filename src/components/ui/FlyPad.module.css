@@ -134,34 +134,23 @@
   position: absolute;
   display: block;
   pointer-events: none;
+  transform: translateY(var(--press));
+  transition: transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .shadow {
   position: absolute;
-  left: 22%;
-  top: 81%;
-  width: 58%;
-  height: 18%;
-  background: radial-gradient(closest-side, rgb(30 78 24 / 0.55), rgb(30 78 24 / 0.3) 52%, transparent);
-  transition:
-    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    opacity 180ms ease;
+  left: 24%;
+  bottom: 16%;
+  width: 52%;
+  height: 13%;
+  border-radius: 50%;
+  background: rgb(47 104 38 / 0.3);
 }
 
 .perch {
   position: relative;
   display: block;
-  transform-origin: 48% 88%;
-  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-:is(button, [role='button']):active > .pad .perch {
-  transform: translateY(-3px) rotate(-8deg) scale(1.06);
-}
-
-:is(button, [role='button']):active > .pad .shadow {
-  opacity: 0.7;
-  transform: scale(0.8);
 }
 
 .pad:has([data-tongue-hit]) {
@@ -210,8 +199,7 @@
   .front,
   .badge,
   .check,
-  .shadow,
-  .perch {
+  .fly {
     transition: none;
   }
 
@@ -219,8 +207,7 @@
     transform: none;
   }
 
-  .pad:has([data-tongue-hit]),
-  :is(button, [role='button']):active > .pad :is(.perch, .shadow) {
+  .pad:has([data-tongue-hit]) {
     transform: none;
   }
 }

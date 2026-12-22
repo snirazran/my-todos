@@ -708,17 +708,13 @@ export function useFrogTongue({
       ) {
         run.flinched = true;
         const flyEl = flyRefs.current[grab.key];
-        const perch =
-          flyEl?.querySelector<HTMLElement>('[data-fly-perch]') ?? flyEl;
+        const startled = flyEl?.closest('[data-fly-pad]') ? null : flyEl;
         try {
-          perch?.animate(
+          startled?.animate(
             [
-              { transform: 'translateY(0px) scale(1) rotate(0deg)' },
-              {
-                transform: 'translateY(-4px) scale(1.12) rotate(-9deg)',
-                offset: 0.45,
-              },
-              { transform: 'translateY(0px) scale(1) rotate(0deg)' },
+              { transform: 'scale(1) rotate(0deg)' },
+              { transform: 'scale(1.16) rotate(-9deg)', offset: 0.45 },
+              { transform: 'scale(1) rotate(0deg)' },
             ],
             {
               duration: (extendMs * (1 - FLINCH_AT)) / speedRef.current,
