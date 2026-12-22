@@ -1,24 +1,34 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react';
 import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { playTick } from '@/lib/catchSounds';
-import { leagueProgress, leagueTitle, nextLeagueName } from './leapCopy';
+import { leagueLocked, leagueName, leagueProgress, leagueTitle, nextLeagueName } from './leapCopy';
 import { GiftImage, MomentFrog } from './moments/pieces';
+import { LeapLock } from './world/LeapLock';
 import { LeapThrone } from './world/LeapThrone';
 import styles from './LeagueShowcase.module.css';
+
+function LockedLine({ children }: { children: ReactNode }) {
+  return (
+    <span className="mt-0.5 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-black/35 pl-2.5 pr-3.5 text-[15px] font-bold narrow:text-[14px]">
+      <LockKeyhole aria-hidden className="size-4 shrink-0 text-[#ffd75e]" strokeWidth={2.75} />
+      {children}
+    </span>
+  );
+}
 
 function LeagueLine({ view, league }: { view: LeapView; league: number }) {
   const next = nextLeagueName(view);
   const { earned, required, promotes } = leagueProgress(view);
   if (league < view.league) return 'You already passed this league';
-  if (league > view.league + 1) return 'Further up the pond';
+  if (league > view.league + 1) return <LockedLine>Reach {leagueName(view, league - 1)} first</LockedLine>;
   if (league > view.league) {
     const left = Math.max(1, required - earned);
-    return promotes ? 'You move here next week' : `${left} more weekly ${left === 1 ? 'goal' : 'goals'} to get here`;
+    return promotes ? 'You move here next week' : <LockedLine>{left} more weekly {left === 1 ? 'goal' : 'goals'} to unlock</LockedLine>;
   }
   if (!next || !required) return 'You’re in the top league';
   if (promotes) return `You move up to ${next} next week`;
@@ -127,6 +137,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
         <motion.div ref={track} className="mx-auto flex w-full will-change-transform" style={{ transform }}>
           {view.leagues.map((league, i) => {
             const title = leagueTitle(league.label);
+            const locked = leagueLocked(view, i);
             return (
               <div key={i} inert={i !== index} className="w-full shrink-0">
                 <div className="px-5">
@@ -141,9 +152,10 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
                   <p className="-mt-1 min-h-5 text-[14px] font-semibold text-white"><LeagueLine view={view} league={i} /></p>
                 </div>
                 <div aria-hidden className={styles.scene}>
-                  <LeapThrone league={i} className={styles.throne}>
+                  <LeapThrone league={i} locked={locked} className={styles.throne}>
                     {i === view.league
                       ? <span className={styles.frog}><MomentFrog /></span>
+                      : locked ? <span className={styles.lock} data-shown={i === index || undefined}><LeapLock /></span>
                       : <GiftImage view={view} rewards={league.weekRewards} className={styles.gift} />}
                   </LeapThrone>
                 </div>

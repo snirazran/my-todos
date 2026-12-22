@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { Check, LockKeyhole } from 'lucide-react';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { leapFocus } from '@/lib/plus/rewards';
 import type { LeapView } from '@/lib/leap/types';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
-import { leagueArt, leagueProgress, leapPlusChestWaiting, tasksWord } from './leapCopy';
+import { leagueArt, leagueLocked, leagueProgress, leapPlusChestWaiting, tasksWord } from './leapCopy';
 import { LeagueWeeks } from './LeapTaskTrail';
 import { LeapBundle } from './LeapBundle';
 import { LeapPondArt } from './LeapPondArt';
@@ -56,15 +56,18 @@ function LeagueGifts({ view, focus, onClose }: {
             {view.leagues.map((entry, i) => (
               <button type="button" key={i}
                 onClick={() => select(i)} aria-pressed={i === index}
-                aria-label={entry.label + (i === view.league ? ', your league' : '') + ', ' + tasksWord(entry.taskGoal)}
+                aria-label={entry.label + (i === view.league ? ', your league' : leagueLocked(view, i) ? ', locked' : '') + ', ' + tasksWord(entry.taskGoal)}
                 className={cn('relative flex min-w-[54px] flex-1 flex-col items-center rounded-2xl pb-2 pt-1 text-xs font-bold tabular-nums transition-colors focus-visible:outline-offset-[-2px] narrow:text-[11px]',
                   i === index ? 'bg-[#effad8] text-[#184e29]' : 'hover:bg-white/10')}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={leagueArt(i)} alt="" className="h-12 w-full object-contain object-bottom narrow:h-10" />
+                <img src={leagueArt(i)} alt="" className={cn('h-12 w-full object-contain object-bottom narrow:h-10', leagueLocked(view, i) && 'brightness-[.6] saturate-[.7]')} />
                 <span className="mt-1 max-w-full truncate px-0.5">{entry.label.replace(/^Lily\s+/, '')}</span>
                 <span className="text-[10px] font-semibold">{tasksWord(entry.taskGoal)}</span>
                 {i === view.league && <span className="absolute -top-0.5 right-0.5 rounded-full bg-primary p-0.5 text-primary-foreground">
                   <Check aria-hidden className="size-3" strokeWidth={4} />
+                </span>}
+                {leagueLocked(view, i) && <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-[#ffd45c] p-1 text-[#1d3a2a] shadow-[0_2px_0_rgb(10_24_32/45%)]">
+                  <LockKeyhole aria-hidden className="size-3.5" strokeWidth={3} />
                 </span>}
               </button>
             ))}
@@ -75,7 +78,7 @@ function LeagueGifts({ view, focus, onClose }: {
             <h3 className="text-xl font-black tracking-tight">{league.label}</h3>
             <p className="mt-0.5 text-[13px] font-semibold text-muted-foreground">
               {current ? (chest.landed ? 'Weekly goal complete' : hops + ' of ' + tasksWord(league.taskGoal) + ' this week')
-                : tasksWord(league.taskGoal) + ' per week in this league'}
+                : tasksWord(league.taskGoal) + (leagueLocked(view, index) ? ' per week once you unlock it' : ' per week in this league')}
             </p>
             {current && <LeagueWeeks view={view} />}
           </div>

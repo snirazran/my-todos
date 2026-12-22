@@ -74,7 +74,7 @@ export function PlusMoment({ view, open, onClose }: {
       </div>
       <MomentFooter show={beat >= WEEK_BEAT}>
         <div className={styles.weeks}>
-          <strong>With Plus, every weekly goal brings an extra gift</strong>
+          <strong>An extra gift for every weekly goal</strong>
           <ol>
             {weeks.map((week, i) => (
               <motion.li key={i} initial={false}
@@ -85,12 +85,20 @@ export function PlusMoment({ view, open, onClose }: {
               </motion.li>
             ))}
           </ol>
-          <motion.p initial={false} animate={beat >= TOTAL_BEAT ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.9 }}
+          <motion.div className={styles.total} initial={false} animate={beat >= TOTAL_BEAT ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.9 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', duration: 0.5, bounce: 0.4 }}>
-            <b>+{total.gifts}</b> {total.gifts === 1 ? 'gift' : 'gifts'}
-            {total.flies > 0 && <><i /><FlyIcon textPx={18} alwaysPlay /><b>+{total.flies}</b> flies</>}
-            <small>in {WEEKS} weeks</small>
-          </motion.p>
+            <p>In {WEEKS} weeks you get</p>
+            <span>
+              <GiftImage view={view} rewards={weeks[weeks.length - 1]?.rewards ?? []} />
+              <span><b>+{total.gifts}</b> {total.gifts === 1 ? 'gift' : 'gifts'}</span>
+            </span>
+            {total.flies > 0 && (
+              <span>
+                <FlyIcon textPx={26} alwaysPlay />
+                <span><b>+{total.flies}</b> flies</span>
+              </span>
+            )}
+          </motion.div>
         </div>
         <PlusButton title="Open it with Plus" onClick={(event) => { event.stopPropagation(); onClose(true); }} />
         <MomentButton quiet onClick={() => onClose(false)}>Not now</MomentButton>

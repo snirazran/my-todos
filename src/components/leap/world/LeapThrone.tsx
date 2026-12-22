@@ -8,11 +8,12 @@ const FIRST_FLOWER = 2;
 
 export const flowerSeat = (league: number) => league >= FIRST_FLOWER;
 
-export function LeapThrone({ league, layer, dip = false, crouch = false, className, children }: {
+export function LeapThrone({ league, layer, dip = false, crouch = false, locked = false, className, children }: {
   league: number;
   layer?: 'back' | 'front';
   dip?: boolean;
   crouch?: boolean;
+  locked?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
@@ -24,7 +25,7 @@ export function LeapThrone({ league, layer, dip = false, crouch = false, classNa
   );
   return (
     <span aria-hidden className={cn(styles.throne, className)} data-stage={stage} data-flower={flower || undefined}
-      data-dip={dip || undefined} data-crouch={crouch || undefined}>
+      data-dip={dip || undefined} data-crouch={crouch || undefined} data-locked={locked || undefined}>
       {layer !== 'front' && (
         <span className={styles.back}>
           <i className={styles.halo} />

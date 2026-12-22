@@ -2,6 +2,18 @@
 .throne { left: 50%; bottom: 16px; width: min(318px, 84vw); translate: -50%; }
 .frog { position: absolute; z-index: 2; left: 28%; bottom: var(--seat); width: 44%; }
 .gift { position: absolute; z-index: 2; left: 37%; bottom: 20%; width: 26%; }
+.lock { position: absolute; z-index: 4; left: 39%; bottom: 20%; width: 22%; transform-origin: 50% 90%; filter: drop-shadow(0 4px 0 rgb(10 24 32 / 35%)); }
+.lock svg { display: block; width: 100%; height: auto; }
+.lock[data-shown] { animation: rattle 620ms 260ms ease-out; }
+@keyframes rattle {
+  20% { rotate: -9deg; }
+  42% { rotate: 7deg; }
+  64% { rotate: -4deg; }
+  84% { rotate: 2deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock[data-shown] { animation: none; }
+}
 .arrow { top: 170px; }
 @media (max-height: 700px) {
   .scene { height: 194px; }

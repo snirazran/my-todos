@@ -147,7 +147,21 @@
 .bubble[data-popped] .bubbleSkin { display: none; }
 .bubble[data-popped] .bubbleGift { inset: 4%; animation: none; }
 .bubble[data-popped] { animation: none; }
-.plusTag { position: absolute; left: 50%; bottom: -14%; width: 44%; height: auto; aspect-ratio: 1; translate: -50%; filter: drop-shadow(0 2px 0 rgb(110 76 6 / 35%)); }
+.plusTag {
+  position: absolute;
+  left: 85.4%;
+  top: 14.6%;
+  display: grid;
+  place-items: center;
+  width: 40%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 2.5px solid #fff3c4;
+  border-radius: 50%;
+  background: #f5c84c;
+  box-shadow: 0 3px 0 #a87a0e;
+}
+.plusTag > * { width: 74%; height: auto; }
 @keyframes float { 50% { transform: translateY(-9px); } }
 @keyframes bob { 50% { transform: rotate(4deg) scale(1.04); } }
 .goalGifts { position: absolute; z-index: 4; inset: calc(var(--horizon) + clamp(122px, 18dvh, 176px)) 14px auto; }
@@ -202,10 +216,19 @@
   box-shadow: inset 0 0 0 2px rgb(255 223 116 / 75%);
 }
 .weeks li img { width: 70%; }
-.weeks p { display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; margin-top: 12px; font-size: 17px; font-weight: 800; }
-.weeks p b { font-size: 21px; font-weight: 900; color: #ffdf74; }
-.weeks p i { width: 7px; }
-.weeks p small { margin-left: 4px; font-size: 15.5px; font-weight: 700; }
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 9px 8px 10px;
+  border-radius: 20px;
+  background: rgb(6 28 44 / 38%);
+}
+.total p { width: 100%; margin-bottom: 4px; font-size: 14px; font-weight: 700; }
+.total > span { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.total > span + span { box-shadow: -1.5px 0 0 rgb(255 255 255 / 20%); }
+.total > span > img { width: 32px; height: 32px; object-fit: contain; }
+.total b { font-size: 25px; line-height: 1.2; font-weight: 700; color: #ffdf74; }
 
 .rank {
   position: absolute;
@@ -327,13 +350,16 @@
   .league { display: none; }
 }
 @media (max-height: 700px) {
+  .moment.pitching { --line: .38; --throne: min(250px, 36dvh); }
   .heading p { margin-top: 6px; font-size: 15.5px; }
   .footer { gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .goalGifts > * + * { margin-top: 5px; }
   .button { min-height: 52px; margin-top: 2px; }
   .weeks ol { margin-top: 8px; }
+  .weeks li { font-size: 13px; white-space: nowrap; }
   .weeks li span { max-width: 52px; border-radius: 18px; }
-  .weeks p { margin-top: 6px; }
+  .total { margin-top: 8px; padding-block: 6px; }
+  .total p { display: none; }
 }
 @media (max-height: 600px) {
   .moment.climbing { --throne: 200px; --line: .31; }
@@ -342,10 +368,13 @@
   .plusOffer { margin-top: 8px; gap: 5px; }
   .board { top: calc(var(--horizon) + 82px); }
   .weeks strong { font-size: 15px; }
-  .weeks li { font-size: 12.5px; white-space: nowrap; }
-  .weeks p { display: none; }
+  .total { display: none; }
 }
 @media (max-width: 340px) {
+  .total > span { gap: 5px; font-size: 15px; }
+  .total b { font-size: 21px; }
+  .total > span > img { width: 26px; height: 26px; }
+  .weeks strong { font-size: 15.5px; }
   .heading { top: calc(env(safe-area-inset-top) + 54px); }
   .heading h2 { font-size: 25px; }
 }

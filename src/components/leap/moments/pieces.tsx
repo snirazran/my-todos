@@ -78,7 +78,7 @@ export function PlusBubble({ view, rewards, className, onClick, popped = false }
       aria-label="Your extra gift with Plus" whileTap={{ scale: 0.9 }}>
       <span className={styles.bubbleGift}><GiftImage view={view} rewards={rewards} /></span>
       <span className={styles.bubbleSkin} />
-      <Icon name="frogPlus" className={styles.plusTag} />
+      <span className={styles.plusTag}><Icon name="frogPlus" /></span>
     </motion.button>
   );
 }

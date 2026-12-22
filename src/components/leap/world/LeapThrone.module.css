@@ -21,6 +21,8 @@
 .throne[data-stage="2"] .halo { opacity: .6; }
 .throne[data-stage="3"] .halo { opacity: .8; }
 .throne[data-stage="4"] .halo { opacity: 1; }
+.throne[data-locked] .back, .throne[data-locked] .front { filter: saturate(.72) brightness(.56); }
+.throne[data-locked] .halo { opacity: 0; }
 .throne[data-crouch] .back, .throne[data-crouch] .front { transform: translateY(5px); transition: transform 160ms ease-out; }
 .throne[data-dip] .back, .throne[data-dip] .front { animation: dip 760ms cubic-bezier(.3, .7, .4, 1); }
 @keyframes dip {

@@ -10,7 +10,7 @@ import type { LeapBoardView } from '@/lib/leap/board';
 import type { BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { GiftImage } from './moments/pieces';
-import { leagueName, leapChestState, leapLeft, leapPlusChestWaiting, leapTarget, tasksWord, weekdayOf } from './leapCopy';
+import { leagueLocked, leagueName, leapChestState, leapLeft, leapPlusChestWaiting, leapTarget, tasksWord, weekdayOf } from './leapCopy';
 import { useLeapClaim } from './useLeapClaim';
 
 export const MEDAL_TONE = [
@@ -99,7 +99,7 @@ export function LeapWeekCard({ view, league, board, onGifts }: {
           <GiftRow onClick={onGifts} label={`See the gifts in ${entry.label}`}
             gifts={<GiftPair view={view} rewards={entry.weekRewards} plusRewards={entry.plusWeekRewards} />}>
             <span className="block text-[15.5px] font-bold leading-tight">{entry.label} gifts</span>
-            <span className="mt-1 block text-[14px] font-semibold text-muted-foreground">Finish {tasksWord(entry.taskGoal)} a week</span>
+            <span className="mt-1 block text-[14px] font-semibold text-muted-foreground">{leagueLocked(view, league) ? 'Unlock the league first' : `Finish ${tasksWord(entry.taskGoal)} a week`}</span>
           </GiftRow>
         ) : ready ? (
           <button type="button" disabled={busy} onClick={() => void claim({ source: ref.current })}
