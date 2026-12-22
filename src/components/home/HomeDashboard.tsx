@@ -457,6 +457,8 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   // Data Switching
   const rawData = user ? tasks : guestTasks;
+  const tasksRef = useRef(rawData);
+  tasksRef.current = rawData;
   const data =
     frogTaskId && frogHasActivity
       ? rawData.map((t) => {
@@ -739,6 +741,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       completed,
       allowGolden: true,
       queueIfBusy: true,
+      progress: () => ({
+        done: tasksRef.current.filter((item) => item.completed && item.id !== taskId).length + 1,
+        total: tasksRef.current.length,
+      }),
       onPersist: async () => {
         onComplete?.();
         if (user) {

@@ -53,6 +53,7 @@ import {
   type GrabHandler,
 } from '@/components/home/DayDrag';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playTaskDone } from '@/lib/catchSounds';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
@@ -808,7 +809,10 @@ export function DayPeek({
     pendingRef.current.add(task.id);
     const next = !task.completed;
     if (!caught) {
-      if (next) hapticSuccess();
+      if (next) {
+        hapticSuccess();
+        playTaskDone();
+      }
       else hapticSelect();
     }
     const key = blockKey(today, blockOf(today, date));

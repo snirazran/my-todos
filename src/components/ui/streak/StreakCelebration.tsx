@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { hapticCelebrate } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { playMilestone } from '@/lib/catchSounds';
 import { Trophy } from 'lucide-react';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
@@ -94,7 +94,7 @@ export function StreakCelebration({
       zIndex: 99999,
     });
     hapticCelebrate();
-    playCelebrate();
+    playMilestone();
   }, [open]);
 
   const goal = result.goalEvent;

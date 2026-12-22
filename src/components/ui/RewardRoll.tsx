@@ -8,13 +8,13 @@ import { useStore } from 'zustand';
 import confetti from 'canvas-confetti';
 import { Sparkles } from 'lucide-react';
 import type { SweepReward, SweepRollEntry } from '@/lib/models/QuestStreakConfig';
-import type { Rarity } from '@/lib/skins/catalog';
+import { rarityRank, type Rarity } from '@/lib/skins/catalog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
-import { playCelebrate, playTick } from '@/lib/catchSounds';
+import { playPurchaseFanfare, playTick } from '@/lib/catchSounds';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import {
@@ -521,7 +521,7 @@ function RewardRollOverlay({
   useEffect(() => {
     if (phase !== 'landed') return;
     hapticCelebrate();
-    playCelebrate();
+    playPurchaseFanfare(rarityRank[winner.rarity] ?? 0);
     const node = winnerRef.current;
     if (!node) return;
     node.animate(

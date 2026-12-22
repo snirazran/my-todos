@@ -48,6 +48,7 @@ export default function AboutIntroStep({ selections, onSelect, onNext, frogRef, 
     void catchState.triggerTongue({
       key: 'breath',
       completed: true,
+      progress: () => ({ done: 1, total: 1 }),
       onPersist() {
         onCatching(false);
         setPending(false);

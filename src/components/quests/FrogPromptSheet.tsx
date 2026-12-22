@@ -20,6 +20,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { CommunityQuestion, type PromptResults } from './CommunityQuestion';
 import { nextQuestionInvite } from './questionInvites';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import type {
   QuestPromptKind,
   QuestPromptOption,
@@ -230,6 +231,7 @@ export function FrogPromptSheet({
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload?.error || 'Could not save your answer');
       hapticSuccess();
+      playSuccess();
       pendingReward.current = payload.rewardSummary ?? null;
       submitted.current = true;
       if (payload.results) {

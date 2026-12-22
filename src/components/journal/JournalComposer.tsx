@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { useKeyboardInset } from '@/components/ui/quick-add/useKeyboardInset';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { changeJournalTag, DEFAULT_QUICK_TAGS, JOURNAL_TEXT_MAX, MOODS, type JournalTag, type JournalTagOptions, type Mood } from '@/lib/journal';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
@@ -118,6 +119,7 @@ function Editor({ mode, close, onSaved }: {
     }
     setStatus('saved');
     hapticSuccess();
+    playSuccess();
     onSaved?.();
   }
 

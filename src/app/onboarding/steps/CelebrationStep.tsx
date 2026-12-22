@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { hapticCelebrate } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { playDayComplete } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
 import {
@@ -49,7 +49,7 @@ function celebrate() {
   burst(0.32, 70);
   burst(0.68, 110);
   hapticCelebrate();
-  playCelebrate();
+  playDayComplete();
 }
 
 type Props = {

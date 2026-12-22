@@ -10,7 +10,7 @@ import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { postPlusPreview, usePlusPreview } from '@/hooks/usePlusPreview';
 import { hapticCelebrate } from '@/lib/haptics';
-import { playCelebrate } from '@/lib/catchSounds';
+import { playPlusWelcome } from '@/lib/catchSounds';
 import {
   holdAutoPopups,
   releaseAutoPopups,
@@ -129,7 +129,7 @@ export function PlusPreviewIntro({
     if (!open) return;
     const timer = window.setTimeout(() => {
       hapticCelebrate();
-      playCelebrate();
+      playPlusWelcome();
       if (!reduceMotion) confetti({
         particleCount: 70, spread: 78, startVelocity: 36,
         origin: { y: 0.28 }, zIndex: 10020,

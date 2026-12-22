@@ -67,7 +67,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
-import { playTaskAdd, playTick } from '@/lib/catchSounds';
+import { playMiss, playTaskAdd, playTick } from '@/lib/catchSounds';
 import { useChatSheet, reduceMotion } from './useChatSheet';
 import s from './chat.module.css';
 
@@ -745,7 +745,10 @@ export default function ChatSheet({
       next = await action.run();
     } catch (error) {
       if (error instanceof ChatRateLimit) setWarning(error.message);
-      if (dialog.current) hapticError();
+      if (dialog.current) {
+        hapticError();
+        playMiss();
+      }
       setFailed(true);
       if (action.undo && !dialog.current) onOpenChange(true);
       return;

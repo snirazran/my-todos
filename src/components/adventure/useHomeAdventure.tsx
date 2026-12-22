@@ -12,6 +12,7 @@ import type { AdventureTalk as TalkData } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
 import { hapticSuccess } from '@/lib/haptics';
+import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
 import type { RoomMetrics } from '@/lib/room/geometry';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
@@ -91,6 +92,7 @@ export function useHomeAdventure({
       setTransition({ trip: startedAt, mode: reduceMotion ? 'ride' : 'depart' });
       if (!reduceMotion) frogRef.current?.fireEmote('hop');
       hapticSuccess();
+      playTrainDepart();
       markFlyEarn();
       void mutate(INVENTORY_SUMMARY_KEY);
       void mutate(INVENTORY_KEY);
@@ -164,6 +166,7 @@ export function useHomeAdventure({
     setCarriage(false);
     if (lastReturn.current === startedAt) return;
     lastReturn.current = startedAt;
+    playTrainReturn();
     if (!reduceMotion) frogRef.current?.fireEmote('hop');
   }, [returning, startedAt, markReturnSeen, reduceMotion, frogRef]);
 
@@ -186,6 +189,7 @@ export function useHomeAdventure({
   const openTalk = useCallback(() => {
     const current = statusRef.current;
     if (!current?.talk) return;
+    playStoryOpen();
     setTalkOpen({ talk: current.talk, tickets: current.tickets, tripDay: current.tripDay, startedAt: current.startedAt });
   }, []);
 

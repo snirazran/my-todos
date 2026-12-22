@@ -10,6 +10,7 @@ import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { hapticImpact, hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { playSuccess } from '@/lib/catchSounds';
 import { useWideStage } from '@/hooks/useWideStage';
 import {
   ROOM_FROG_ART_BOTTOM,
@@ -288,6 +289,7 @@ export function AdventureTalk({
   const pick = (choice: StoryChoice) => {
     if (picked) return;
     hapticSuccess();
+    playSuccess();
     setPicked(choice);
     onAnswer(choice);
     if (!reduceMotion) frogRef.current?.fireEmote('celebrate');

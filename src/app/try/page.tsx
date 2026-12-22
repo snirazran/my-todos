@@ -296,6 +296,7 @@ export default function TryPage() {
     await triggerTongue({
       key: TASK_KEY,
       completed: false,
+      progress: () => ({ done: 1, total: 1 }),
       onPersist: () => {
         setTaskDone(true);
         setLit(true);
