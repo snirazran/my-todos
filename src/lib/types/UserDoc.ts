@@ -197,6 +197,7 @@ export type UserDoc = {
   skins?: UserSkins;
   statistics?: UserStatistics;
   tags?: UserTag[];
+  smartTags?: { off?: boolean; dismissed?: string[] };
   premiumUntil?: Date;
   plusSubscription?: Record<string, unknown>;
   plusEarned?: Record<string, unknown>;

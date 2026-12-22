@@ -48,9 +48,11 @@ export async function editChatTask(userId: string, input: unknown) {
     );
   if (
     after.tagId &&
+    before.tagId !== after.tagId &&
     !(await UserModel.exists({ _id: userId, 'tags.id': after.tagId }))
   )
     return NextResponse.json({ error: 'Unknown tag' }, { status: 400 });
+  const retagged = before.tagId !== after.tagId;
   const filter = {
     userId,
     id: taskId,
@@ -71,7 +73,11 @@ export async function editChatTask(userId: string, input: unknown) {
     endTime: null,
     reminder: reminderKey(before.reminder) ?? null,
     ...(before.notes !== after.notes ? { notes: before.notes ?? { $in: [null, ''] } } : {}),
-    tags: before.tagId ? [before.tagId] : [],
+    ...(retagged
+      ? before.tagId
+        ? { tags: [before.tagId] }
+        : { $or: [{ 'tags.0': { $exists: false } }, { autoTagged: true }] }
+      : {}),
     ...(before.every
       ? {
           type: 'weekly',
@@ -111,7 +117,7 @@ export async function editChatTask(userId: string, input: unknown) {
   const updated = await TaskModel.updateOne(filter, {
     $set: {
       text: after.title,
-      tags: after.tagId ? [after.tagId] : [],
+      ...(retagged ? { tags: after.tagId ? [after.tagId] : [] } : {}),
       ...(after.time ? { startTime: after.time } : {}),
       ...(after.reminder ? { reminder: reminderKey(after.reminder) } : {}),
       ...(before.notes !== after.notes ? { notes: after.notes ?? '' } : {}),

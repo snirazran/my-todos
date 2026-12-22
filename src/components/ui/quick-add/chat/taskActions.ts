@@ -1,7 +1,6 @@
 import { reminderKey } from '@/lib/chatReminder';
 import { randomUUID } from '@/lib/uuid';
 import type { QuickAddSubmit, SavedTag } from '../types';
-import { matchSuggestionBuckets, nameMatchesBucket } from '../utils';
 import type { FrogAnswer, Goal, Turn } from './conversation';
 import type { WardrobeSlot } from '@/components/ui/frog';
 
@@ -17,16 +16,16 @@ export type ChatContext = {
   onChange: (createdIds?: string[]) => void;
 };
 
-export function resolveTag(goal: Goal, tags: SavedTag[], eligible: string[]) {
-  const buckets = matchSuggestionBuckets(goal.title);
-  const match = tags.find(
-    (t) =>
-      !t.disabled &&
-      eligible.includes(t.id) &&
-      (goal.tag.toLowerCase() === t.name.toLowerCase() ||
-        buckets.some((id) => nameMatchesBucket(id, t.name))),
-  );
-  return { ...goal, tagId: match?.id, tag: match?.name ?? '' };
+export function withTags(turn: Turn, tags: Map<string, SavedTag>): Turn {
+  const apply = (goal: Goal) => {
+    const tag = goal.id && !goal.tagId ? tags.get(goal.id) : undefined;
+    return tag ? { ...goal, tagId: tag.id, tag: tag.name } : goal;
+  };
+  return {
+    ...turn,
+    goals: turn.goals.map(apply),
+    ...(turn.previous ? { previous: apply(turn.previous) } : {}),
+  };
 }
 
 function payload(goal: Goal): QuickAddSubmit {
