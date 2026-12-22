@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import { Check } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import { Icon } from '@/components/ui/Icon';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { cn } from '@/lib/utils';
@@ -223,11 +224,13 @@ export function ShieldSheet({
                       <p className="mt-3 text-sm font-bold">One Lily Pad costs {quote.price} flies.</p>
                     )}
                     {error && <p role="alert" className="mt-4 text-sm font-bold text-red-700 dark:text-red-300">{error}</p>}
-                    <button type="button" ref={buttonRef} disabled={busy || flyShopOpen} onClick={buy} className={cn(primary, 'mt-6')}>
-                      {busy ? 'Adding to your pond…' : quote.shortfall
-                        ? <>Get <FlyAmount amount={quote.shortfall} size={16} /> more<span className="sr-only"> flies</span></>
+                    {quote.shortfall && !busy ? (
+                      <TopUpButton className="mt-9" amount={quote.shortfall} price={quote.price} disabled={flyShopOpen} onClick={buy}
+                        reward={`to protect your streak${quote.quantity === 2 ? ' twice' : ''}`} />
+                    ) : <button type="button" ref={buttonRef} disabled={busy || flyShopOpen} onClick={buy} className={cn(primary, 'mt-6')}>
+                      {busy ? 'Adding to your pond…'
                         : <>Buy {quote.quantity === 1 ? '1 pad' : '2 pads'} <FlyPriceChip amount={quote.price} /><span className="sr-only"> flies</span></>}
-                    </button>
+                    </button>}
                   </>
                 )}
                 {!purchased && !shields.isPremium && (shields.capPlus > shields.cap || shields.plusMonthlyGrant > 0) && (

@@ -19,7 +19,8 @@ import { FriendActions } from '@/components/ui/friends/SendGift';
 import { PinnedSticker } from '@/components/ui/friends/PondSticker';
 import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { hapticImpact } from '@/lib/haptics';
-import { FlyAmount, FlyCoin } from '@/components/ui/FlyAmount';
+import { FlyAmount, FlyMark } from '@/components/ui/FlyAmount';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import {
   useBackgrounds,
   DEFAULT_BACKGROUND_IMAGES,
@@ -532,13 +533,13 @@ export function FriendDetailModal({
                   <ProfileStat
                     label="Caught today"
                     value={entry.fliesToday}
-                    icon={<FlyCoin size={24} />}
+                    icon={<FlyMark size={24} />}
                   />
                   <ProfileStat
                     label="Sent to you"
                     value={total}
                     hint={today > 0 ? `+${today} today` : undefined}
-                    icon={<FlyCoin size={24} />}
+                    icon={<FlyMark size={24} />}
                   />
                 </div>
 
@@ -877,15 +878,8 @@ function ItemPeekSheet({
                   </button>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => openFlyShop(shortfall)}
-                      className="mt-3.5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#447d3f] text-base font-black tracking-tight text-white shadow-[0_4px_0_#2c511a] transition-[background-color,transform,box-shadow,opacity] hover:bg-[#3b6d37] active:translate-y-0.5 active:shadow-none"
-                    >
-                      Get
-                      <FlyAmount amount={shortfall} size={17} />
-                      more flies
-                    </button>
+                    <TopUpButton amount={shortfall} price={price} reward="to bring it home"
+                      onClick={() => openFlyShop(shortfall, undefined, { name: target.name, price })} />
                     <p className="mt-2.5 text-center text-[11px] font-medium text-muted-foreground">
                       Or earn flies by completing tasks, then grab it in your
                       shop.

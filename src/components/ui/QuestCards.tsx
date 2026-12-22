@@ -27,7 +27,7 @@ import type {
   ResolvedQuestLogicBlock,
 } from '@/lib/quests/types';
 import Fly from './fly';
-import { FlyCoin } from './FlyAmount';
+import { FlyMark } from './FlyAmount';
 import Frog from './frog';
 import { FrogSnapshot } from './FrogSnapshot';
 import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
@@ -174,7 +174,7 @@ function lightTileTone(tone: { border: string; bg: string; shadow: string }) {
   return { border: light(tone.border), bg: light(tone.bg), shadow: light(tone.shadow) };
 }
 
-// "worth 🪰 190" — the fly coin with its total.
+// "worth 🪰 190" — the fly with its total.
 export function FlyWorth({
   amount,
   flySize = 28,
@@ -188,7 +188,7 @@ export function FlyWorth({
 }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <FlyCoin size={Math.round(flySize * 0.86)} className={iconClassName} />
+      <FlyMark size={Math.round(flySize * 0.86)} className={iconClassName} />
       <span
         className={cn(
           'text-[13px] font-black tabular-nums text-foreground',

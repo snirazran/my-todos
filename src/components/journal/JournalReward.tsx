@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FlyCoin } from '@/components/ui/FlyAmount';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { journalReward, type JournalProgress } from '@/lib/economy/journal';
 
 export function FlyAmount({ amount }: { amount: number }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 font-black">
       +{amount}
-      <FlyCoin size={24} />
+      <FlyMark size={24} />
       <span className="sr-only">{amount === 1 ? 'fly' : 'flies'}</span>
     </span>
   );

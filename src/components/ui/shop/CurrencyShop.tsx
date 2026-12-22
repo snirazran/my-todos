@@ -200,7 +200,7 @@ export function FlyShopPanel({
   }
 
   return (
-    <BaseSheet open={open} onOpenChange={setOpen} zIndex={1700} backdropClassName="bg-black/50 backdrop-blur-sm"
+    <BaseSheet open={open} onOpenChange={setOpen} zIndex={1850} backdropClassName="bg-black/50 backdrop-blur-sm"
       className="max-h-[92dvh] bg-background sm:max-h-[90dvh] sm:max-w-xl" closeAriaLabel="Close fly shop">
       {({ bindScroll, entered }) => (
         <>

@@ -18,6 +18,7 @@ import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { PurchaseBurst } from '@/components/ui/skins/PurchaseBurst';
 import { VariantSwatchButton } from '@/components/ui/skins/VariantSwatch';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/shop/purchase/PurchaseButtons';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import { Studio } from '@/components/ui/shop/purchase/Studio';
 import styles from '@/components/ui/shop/purchase/Studio.module.css';
 import { useWishlistPin } from '@/components/ui/shop/purchase/useWishlistPin';
@@ -233,6 +234,16 @@ export function PurchaseSheet({
     if (open && phase === 'confirm') frogRef.current?.fireEmote(pickEmote('tryOn'), { soft: true });
   }, [open, phase, wornKey]);
 
+  const shortFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!open || phase !== 'confirm') {
+      shortFor.current = undefined;
+      return;
+    }
+    if (canAfford && shortFor.current === wornKey) frogRef.current?.fireEmote(pickEmote('equip'));
+    shortFor.current = canAfford ? undefined : wornKey;
+  }, [open, phase, canAfford, wornKey]);
+
   const dressed = useMemo(() => {
     if (scene?.kind !== 'wear') return undefined;
     if (before) return scene.before ?? scene.indices;
@@ -382,20 +393,19 @@ export function PurchaseSheet({
         className="plus-upgrade-button plus-club relative flex h-[60px] w-full touch-manipulation flex-col items-center justify-center rounded-[20px] pl-12 pr-8 focus-visible:outline-none short:h-[52px]">
         <Icon name="frogPlus" className="plus-cta-frog pointer-events-none absolute -top-2 left-2 h-16 w-16 drop-shadow-[0_3px_0_rgba(110,76,6,0.35)]" />
         <span className="relative flex items-center gap-1.5 text-[17px] font-black leading-tight narrow:text-base">
-          {plusSale ? <><FlyAmount amount={plusSale.price} size={20} /> with Plus</> : 'Get it with Plus'}
+          {plusSale ? <><FlyPriceChip amount={plusSale.price} size={14} className="-my-1 py-1 shadow-none" /> with Plus</> : 'Get it with Plus'}
         </span>
         <span className="plus-club-sub relative mt-0.5 text-xs font-bold leading-tight">
           {plusSale ? `Upgrade to save ${plusSale.percent}%` : `${price.toLocaleString()} flies for members`}
         </span>
         <ChevronRight aria-hidden className="absolute right-3 size-5" strokeWidth={3} />
       </button>
-      {plusSale && (
-        <SecondaryButton onClick={canAfford ? handleBuy : getFlies} disabled={busy}>
-          {busy ? <Loader2 className="size-5 animate-spin" /> : canAfford
-            ? <>{extras.length ? 'Buy look for' : 'Buy for'} <FlyAmount amount={due} size={16} /></>
-            : <>Get <FlyAmount amount={shortBy} size={16} /> more</>}
+      {plusSale && (canAfford ? (
+        <SecondaryButton onClick={handleBuy} disabled={busy}>
+          {busy ? <Loader2 className="size-5 animate-spin" />
+            : <>{extras.length ? 'Buy look for' : 'Buy for'} <FlyAmount amount={due} size={16} /></>}
         </SecondaryButton>
-      )}
+      ) : <TopUpButton variant="quiet" amount={shortBy} onClick={getFlies} />)}
     </>
   ) : notInShop && !owned ? (
     <>
@@ -416,24 +426,24 @@ export function PurchaseSheet({
     }}>
       <Repeat className="h-5 w-5" strokeWidth={3} /> Trade for it
     </PrimaryButton>
-  ) : extras.length ? (
-    <PrimaryButton onClick={canAfford ? handleBuy : getFlies} busy={busy}>
-      {canAfford
-        ? <>{owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip amount={due} size={17} className="shadow-none" /></>
-        : <>Get <FlyAmount amount={shortBy} size={17} /> more</>}
+  ) : extras.length && canAfford ? (
+    <PrimaryButton onClick={handleBuy} busy={busy}>
+      {owned ? 'Add to look' : extras.length > 1 ? `Buy all ${extras.length + 1}` : 'Buy both'} <FlyPriceChip amount={due} size={17} className="shadow-none" />
     </PrimaryButton>
+  ) : extras.length ? (
+    <TopUpButton amount={shortBy} price={due} reward="to bring the look home" onClick={getFlies} />
   ) : owned ? (
     <>
       {equipped
         ? <PrimaryButton onClick={onClose}>Keep shopping</PrimaryButton>
         : <PrimaryButton onClick={handleEquip} busy={busy}>{equipLabel}</PrimaryButton>}
-      {repeatable && !tradeOnly && !notInShop && (
-        <SecondaryButton onClick={canAfford ? handleBuy : getFlies} disabled={busy || (isGuest && !canAfford)}>
+      {repeatable && !tradeOnly && !notInShop && (canAfford || isGuest ? (
+        <SecondaryButton onClick={handleBuy} disabled={busy || !canAfford}>
           {canAfford
             ? <>Buy another <FlyAmount amount={price} size={15} className="text-muted-foreground" /></>
-            : isGuest ? 'Not enough flies' : <>Get <FlyAmount amount={shortBy} size={15} /> more</>}
+            : 'Not enough flies'}
         </SecondaryButton>
-      )}
+      ) : <TopUpButton variant="quiet" amount={shortBy} onClick={getFlies} />)}
     </>
   ) : canAfford ? (
     <div className={cn(giftAction && 'grid grid-cols-[1.7fr_1fr] gap-3')}>
@@ -449,7 +459,7 @@ export function PurchaseSheet({
       <FlyPriceChip amount={price} size={17} className="bg-background text-muted-foreground shadow-none" />
     </button>
   ) : (
-    <PrimaryButton onClick={getFlies}>Get <FlyAmount amount={shortBy} size={17} /> more</PrimaryButton>
+    <TopUpButton amount={shortBy} price={due} reward="to bring it home" onClick={getFlies} />
   );
 
   return (
@@ -617,7 +627,7 @@ export function PurchaseSheet({
                   <div className="relative h-3 overflow-hidden rounded-full bg-foreground/[0.07]">
                     <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(5, Math.min(100, (balance / due) * 100))}%` }}
                       transition={{ duration: 0.75, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-b from-amber-300 to-amber-400" />
+                      className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-b from-[#c3ec84] to-[#8fce5a]" />
                   </div>
                   <p className="mt-1.5 text-[13px] font-bold tabular-nums text-muted-foreground">
                     {balance.toLocaleString()} of {due.toLocaleString()} flies

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Loader2, PackageOpen, ShoppingBag, X } from 'lucide-react';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { FlyAmount, FlyBalance } from '@/components/ui/FlyAmount';
+import { FlyBalance, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { RarityCornerBadge } from '@/components/ui/skins/RarityCornerBadge';
 import {
   beginEquipMutation,
@@ -207,7 +207,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
                     <p className="mt-2 w-full truncate text-sm font-black text-foreground">{entry.name}</p>
                     <p className="text-[11px] font-black text-muted-foreground">{entry.kind === 'item' ? entry.item.slot.replace('_', ' ') : 'background'}</p>
                     <div className={cn('mt-auto flex min-h-8 w-full items-center justify-center rounded-lg px-2 text-[12px] font-black', tab === 'shop' ? (confirming ? 'bg-amber-400 text-amber-950' : 'bg-primary text-primary-foreground') : (equipped ? 'bg-primary/15 text-primary' : 'bg-muted text-foreground'))}>
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tab === 'shop' ? (confirming ? 'Tap again to buy' : <FlyAmount amount={entry.price} size={14} />) : (equipped ? 'Equipped' : 'Tap to equip')}
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tab === 'shop' ? (confirming ? 'Tap again to buy' : <FlyPriceChip amount={entry.price} size={13} className="py-[5px]" />) : (equipped ? 'Equipped' : 'Tap to equip')}
                     </div>
                   </button>
                 );

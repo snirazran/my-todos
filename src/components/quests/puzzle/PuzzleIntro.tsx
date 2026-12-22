@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ListChecks, Timer } from 'lucide-react';
-import { FlyCoin } from '@/components/ui/FlyAmount';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playCelebrate, playPop, playThwip } from '@/lib/catchSounds';
@@ -94,7 +94,7 @@ export function PuzzleIntro({ action, onDone }: { action: string; onDone: () => 
         </div>
       </div>
       {how && <ul className={styles.rules}>
-        <li><span><FlyCoin size={32} alwaysPlay /></span><div><strong>First task of the day</strong>Earns you a piece</div><PuzzlePiece tile={8} back raised={false} /></li>
+        <li><span><FlyMark size={32} alwaysPlay /></span><div><strong>First task of the day</strong>Earns you a piece</div><PuzzlePiece tile={8} back raised={false} /></li>
         <li><span><ListChecks size={23} strokeWidth={2.6} /></span><div><strong>All daily quests</strong>Earn a bonus piece</div><PuzzlePiece tile={7} back raised={false} /></li>
         <li><span><Timer size={23} strokeWidth={2.6} /></span><div><strong>{GALA.days} days to finish</strong>Starts with your first task</div></li>
       </ul>}

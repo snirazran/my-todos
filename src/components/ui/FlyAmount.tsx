@@ -5,11 +5,12 @@ import { useReducedMotion } from 'framer-motion';
 import Fly from '@/components/ui/fly';
 import { cn } from '@/lib/utils';
 
-const COIN_TO_TEXT = 1.62;
-const COIN_MIN = 17;
-const FLY_TO_COIN = 1.3;
+const MARK_TO_TEXT = 1.8;
+const MARK_MIN = 19;
+const ART_WIDTH = 0.55;
+const ART_CENTER_Y = 0.6225;
 const ART_DROP = 1 / 9;
-const GAP_EM = 0.3;
+const GAP_EM = 0.24;
 
 /** The Rive artboard includes space for the wing movement around the fly. */
 export function RewardFly({ className, size = 64, paused = false }: {
@@ -26,7 +27,7 @@ export function RewardFly({ className, size = 64, paused = false }: {
   );
 }
 
-export function FlyCoin({
+export function FlyMark({
   size = 28,
   alwaysPlay = false,
   className,
@@ -35,20 +36,19 @@ export function FlyCoin({
   alwaysPlay?: boolean;
   className?: string;
 }) {
-  const fly = Math.round(size * FLY_TO_COIN);
+  const box = Math.round(size / ART_WIDTH);
   return (
     <span
       aria-hidden
-      className={cn('pointer-events-none relative inline-block shrink-0 leading-none', className)}
+      data-fly-mark
+      className={cn(
+        'pointer-events-none relative inline-block shrink-0 leading-none dark:brightness-[1.2]',
+        className,
+      )}
       style={{ width: size, height: size }}
     >
-      <svg viewBox="0 0 52 52" className="absolute inset-0 h-full w-full overflow-visible">
-        <circle cx="26" cy="28.6" r="23.4" fill="#3c7431" />
-        <circle cx="26" cy="24.6" r="22" fill="#c3ec84" stroke="#3c7431" strokeWidth="3.4" />
-        <path d="M9.8 21.5A17 17 0 0 1 19 10.2" fill="none" stroke="#f2ffd0" strokeWidth="4" strokeLinecap="round" />
-      </svg>
-      <span className="absolute" style={{ left: Math.round((size - fly) / 2), top: Math.round((size - fly) / 2 - fly * ART_DROP) }}>
-        <Fly size={fly} className="block" paused={!alwaysPlay} alwaysPlay={alwaysPlay} interactive={false} oversample={1.5} />
+      <span className="absolute" style={{ left: Math.round((size - box) / 2), top: Math.round(size / 2 - box * ART_CENTER_Y) }}>
+        <Fly size={box} className="block" paused={!alwaysPlay} alwaysPlay={alwaysPlay} interactive={false} oversample={1.5} />
       </span>
     </span>
   );
@@ -63,14 +63,14 @@ export function FlyIcon({
   alwaysPlay?: boolean;
   className?: string;
 }) {
-  const size = Math.max(COIN_MIN, Math.round(textPx * COIN_TO_TEXT));
+  const size = Math.max(MARK_MIN, Math.round(textPx * MARK_TO_TEXT));
   return (
     <span
       aria-hidden
       className={cn('inline-flex shrink-0 items-center justify-center', className)}
       style={{ height: textPx, marginInlineEnd: Math.round(textPx * GAP_EM) }}
     >
-      <FlyCoin size={size} alwaysPlay={alwaysPlay} />
+      <FlyMark size={size} alwaysPlay={alwaysPlay} className="-translate-y-px" />
     </span>
   );
 }
@@ -116,7 +116,7 @@ export function FlyPriceChip({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full bg-white py-[7px] pl-[5px] pr-2.5 font-black leading-none text-[#1d3319] shadow-[0_1.5px_0_rgba(20,40,60,0.14)]',
+        'inline-flex shrink-0 items-center rounded-full bg-white py-[7px] pl-[7px] pr-2.5 font-black leading-none text-[#1d3319] shadow-[0_1.5px_0_rgba(20,40,60,0.14)] dark:[&_[data-fly-mark]]:brightness-100',
         className,
       )}
     >

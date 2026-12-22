@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Clock, Puzzle } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { QuestDialogContent } from './QuestDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlyIcon } from '@/components/ui/FlyAmount';
+import { FlyIcon, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { roomButton, RoomPuzzleIcon } from '@/components/room/RoomControls';
 import { PuzzleFlight, type PuzzleOrigin } from './PuzzleFlight';
 import { mutateInventoryCaches, patchInventoryFlies, useInventory } from '@/hooks/useInventory';
@@ -24,6 +24,7 @@ import { PuzzlePiece, pieceImage } from './puzzle/PuzzlePiece';
 import { PuzzleProgress } from './puzzle/PuzzleBoard';
 import stage from './puzzle/Puzzle.module.css';
 import styles from './GalaPuzzle.module.css';
+import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 
 function Flies({ count, size = 15 }: { count: number; size?: number }) {
   return <span className={styles.flies}>
@@ -37,14 +38,6 @@ type Wallet = {
   topUp: (count: number, price: number) => void;
   funded: boolean;
 };
-
-function GetFlies({ short, onClick }: { short: number; onClick: () => void }) {
-  return (
-    <button type="button" className={PRIMARY_BUTTON} onClick={onClick}>
-      Fly shop <span aria-hidden>·</span> <Flies count={short} size={16} /> short <ChevronRight size={18} strokeWidth={3} />
-    </button>
-  );
-}
 
 function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
   wallet: Wallet; count: 1 | 5; select: (count: 1 | 5) => void;
@@ -80,9 +73,9 @@ function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
       <div className={styles.actions}>
         {error && <p role="alert">{error}</p>}
         {funded && short <= 0 && <span className={styles.after} role="status">{balance - price} flies left after purchase</span>}
-        {short > 0 ? <GetFlies short={short} onClick={() => topUp(count, price)} /> :
+        {short > 0 ? <TopUpButton amount={short} price={price} reward={`to add ${count === 1 ? 'a piece' : `${count} pieces`}`} onClick={() => topUp(count, price)} /> :
           <button className={PRIMARY_BUTTON} disabled={busy} onClick={() => buy(count === 1 ? 'buy1' : 'buy5')}>
-            {busy ? 'Saving…' : <>Buy for <Flies count={price} size={17} /></>}
+            {busy ? 'Saving…' : <>Buy for <FlyPriceChip amount={price} size={16} /></>}
           </button>}
       </div>
     </>
@@ -116,9 +109,9 @@ function LastChance({ puzzle, offer, wallet, busy, error, decline, confirm }: {
         {short > 0 && <div className={styles.wallet}>{pieceLabel} <Flies count={cost} /></div>}
         {review && <span className={styles.after} role="status">{balance - cost} flies left after purchase</span>}
         {error && <p role="alert">{error}</p>}
-        {short > 0 ? <GetFlies short={short} onClick={() => topUp(count, cost)} /> :
+        {short > 0 ? <TopUpButton amount={short} price={cost} reward={`to get ${pieceLabel}`} onClick={() => topUp(count, cost)} /> :
           <button className={PRIMARY_BUTTON} disabled={busy} onClick={review ? confirm : () => setReviewed(true)}>
-            {busy ? 'Saving…' : <>{review ? 'Confirm purchase' : `Review ${pieceLabel}`} · <Flies count={cost} size={16} /></>}
+            {busy ? 'Saving…' : <>{review ? 'Confirm purchase' : `Review ${pieceLabel}`} · <FlyPriceChip amount={cost} size={16} /></>}
           </button>}
         <button type="button" className={styles.link} disabled={busy} onClick={decline}>Not now</button>
       </div>

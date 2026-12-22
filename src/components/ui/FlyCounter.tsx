@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
-import { FlyCoin } from '@/components/ui/FlyAmount';
+import { FlyMark } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { useSheetStore } from '@/lib/sheetStore';
 import { isFlyEarnActive } from '@/lib/flyEarn';
@@ -227,7 +227,7 @@ export function FlyCounter({
             ringRatio !== null ? 'size-[26px]' : 'size-8',
           )}
         >
-          <FlyCoin size={ringRatio !== null ? 22 : rewardGain ? 32 : 26} />
+          <FlyMark size={ringRatio !== null ? 21 : rewardGain ? 32 : 28} />
         </span>
       </span>
 
