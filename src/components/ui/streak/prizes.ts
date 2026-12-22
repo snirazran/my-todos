@@ -46,7 +46,7 @@ function fliesPrize(count: number, label = String(count)): Prize {
     kind: 'flies',
     artKey: 'flies',
     name: `${label} ${label === '1' ? 'fly' : 'flies'}`,
-    note: 'To spend in the shop',
+    note: 'Spend your flies in the shop.',
     count,
   };
 }
@@ -56,7 +56,7 @@ function shieldPrize(count: number): Prize {
     kind: 'shield',
     artKey: 'shield',
     name: count > 1 ? `${count} Lily Pads` : 'Lily Pad',
-    note: count > 1 ? 'Each saves a missed day' : 'Saves a missed day',
+    note: count > 1 ? 'Each Lily Pad saves a day you miss.' : 'A Lily Pad saves a day you miss.',
     count,
   };
 }
@@ -67,7 +67,7 @@ function itemPrize(item: QuestRewardCatalogItem, count: number): Prize {
     kind: gift ? 'gift' : 'item',
     artKey: item.id,
     name: count > 1 ? `${count}× ${item.name}` : item.name,
-    note: gift ? 'A surprise look inside' : 'For your frog',
+    note: gift ? 'There’s a surprise look inside.' : 'Something new for your frog.',
     count,
     item,
   };
@@ -123,7 +123,7 @@ export function tierPrizes(
         kind: 'outfit',
         artKey: `outfit-${reward.minRarity}`,
         name: OUTFIT_NAME[reward.minRarity] ?? 'New outfit',
-        note: 'For your frog',
+        note: 'A new look for your frog.',
         count: 1,
         minRarity: reward.minRarity,
       });
@@ -151,7 +151,7 @@ export function summaryPrizes(
     if (!item) return;
     const prize = itemPrize(item, count);
     prizes.push(
-      prize.kind === 'gift' ? { ...prize, note: 'Open it in your closet' } : prize,
+      prize.kind === 'gift' ? { ...prize, note: 'Open it in your closet.' } : prize,
     );
   });
   if (flies > 0) prizes.push(fliesPrize(flies));

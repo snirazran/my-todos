@@ -1,3 +1,66 @@
+.niche {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 48px 48px 10px 10px;
+  background: #a8723f;
+}
+
+.niche::before,
+.niche::after {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+}
+
+.niche::before {
+  inset: 0;
+  background: linear-gradient(#fff3d8 0 calc(100% - 20px), #f6d9a2 calc(100% - 20px));
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+}
+
+.lit::before {
+  opacity: 1;
+}
+
+.niche::after {
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 5px 0 0 rgba(110, 66, 26, 0.26);
+}
+
+.silhouette {
+  filter: brightness(0);
+  opacity: 0.26;
+}
+
+.water {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: min(84px, 94%);
+  height: 26px;
+  opacity: 0;
+  border: 3px solid #1f6f78;
+  border-radius: 50%;
+  background: #6fc9cd;
+  transform: translateX(-50%);
+  transition: opacity 260ms ease-out;
+}
+
+.lit .water {
+  opacity: 1;
+}
+
 .drop {
   transform-origin: 50% 100%;
   animation: drop 520ms both;
@@ -7,18 +70,12 @@
 .hop {
   transform-origin: 50% 100%;
   animation: hop 620ms both;
-  animation-delay: var(--delay, 0ms);
-}
-
-.tag {
-  animation: tag 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  animation-delay: var(--delay, 0ms);
 }
 
 @keyframes drop {
   0% {
     opacity: 0;
-    transform: translate3d(0, -38px, 0);
+    transform: translate3d(0, -64px, 0);
     animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.45);
   }
   30% {
@@ -44,7 +101,7 @@
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
   42% {
-    transform: translate3d(0, -20px, 0) scale(0.96, 1.06);
+    transform: translate3d(0, -12px, 0) scale(0.96, 1.06);
     animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4);
   }
   74% {
@@ -56,21 +113,9 @@
   }
 }
 
-@keyframes tag {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 4px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .drop,
-  .hop,
-  .tag {
+  .hop {
     animation: none;
   }
 }

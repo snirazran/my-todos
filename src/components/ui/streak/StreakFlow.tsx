@@ -8,6 +8,7 @@ import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { SkipAdsLink } from '@/components/ui/gift-box/RewardCard';
 import { Icon } from '@/components/ui/Icon';
+import { PlusButton } from '@/components/ui/plus/PlusButton';
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { addDaysToKey, localDayKey, patchStreakView } from '@/hooks/useLoginStreak';
@@ -54,7 +55,7 @@ import {
   weekStartKey,
 } from './PromiseCard';
 import { PrizeShelf } from './PrizeShelf';
-import { shelfSlots, summaryPrizes, tierPrizes, type ShelfSlot } from './prizes';
+import { shelfSlots, summaryPrizes, tierPrizes, type PrizeKind, type ShelfSlot } from './prizes';
 
 export type StreakStep = 'reveal' | 'gifts' | 'commit' | 'made' | 'home';
 export type FrogIndices = Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
@@ -242,7 +243,7 @@ function DayPicker({
           <label
             key={tier.days}
             className={cn(
-              'flex h-[52px] cursor-pointer items-baseline justify-center gap-1 rounded-2xl pt-[13px] text-[19px] font-black leading-none tabular-nums transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-95 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-[#1f3d1c] has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-[#fdf1d8] has-[:disabled]:cursor-wait short-screen:h-12 short-screen:pt-[11px]',
+              'flex h-[52px] cursor-pointer items-center justify-center rounded-2xl text-[22px] font-black leading-none tabular-nums transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-95 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-[#1f3d1c] has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-[#fdf1d8] has-[:disabled]:cursor-wait short-screen:h-12',
               selected === tier.days
                 ? 'bg-[#447d3f] text-white shadow-[0_3px_0_0_#2c511a]'
                 : 'bg-[#fffaf0] text-[#2c511a] shadow-[0_3px_0_0_#e6d6ae]',
@@ -257,7 +258,7 @@ function DayPicker({
               className="sr-only"
             />
             {tier.days}
-            <span className="text-[11px] font-extrabold">days</span>
+            <span className="sr-only"> days</span>
           </label>
         ))}
       </div>
@@ -329,8 +330,11 @@ export function StreakFlow({
   const [madeView, setMadeView] = useState<LoginStreakView | null>(null);
   const view = madeView ?? liveView;
 
+  const [spotlight, setSpotlight] = useState<{ kind: PrizeKind; tapped: boolean } | null>(null);
+
   const go = (next: StreakStep) => {
     steppedAt.current = Date.now();
+    setSpotlight(null);
     setStep(next);
   };
   const guarded = (action: () => void) => () => {
@@ -443,11 +447,26 @@ export function StreakFlow({
     if (busy) return;
     setPickedDays(days);
     setError(null);
+    const unlocked = shelfSlots(tiers, days, rewardCatalog, isPremium)
+      .filter((slot) => slot.fromDays === null)
+      .filter((slot) => slots.some((shown) => shown.kind === slot.kind && shown.fromDays !== null))
+      .pop();
+    setSpotlight(unlocked ? { kind: unlocked.kind, tapped: false } : null);
     hapticSelect();
     playPop(Math.max(0, tiers.findIndex((tier) => tier.days === days)));
     frogRef.current?.fireEmote(
       days === longestDays ? 'celebrate' : days === lowestDays ? 'hop' : 'love',
     );
+  };
+
+  const pickPrize = (slot: ShelfSlot) => {
+    if (slot.fromDays !== null) {
+      if (step === 'commit') choose(slot.fromDays);
+      return;
+    }
+    setSpotlight({ kind: slot.kind, tapped: true });
+    hapticSelect();
+    playPop(slots.indexOf(slot));
   };
 
   const enterCommit = () => {
@@ -568,6 +587,10 @@ export function StreakFlow({
         ? homeSlots
         : shelfSlots(tiers, shelfDays, rewardCatalog, isPremium);
 
+  const spotlightNote = slots.find(
+    (slot) => slot.kind === spotlight?.kind && slot.fromDays === null,
+  )?.prize.note;
+
   const board = (
     <CorkBoard>
       <BoardSwap id={onShelf ? 'shelf' : 'card'}>
@@ -575,7 +598,7 @@ export function StreakFlow({
           <>
             <TrailCard
               count={shelfOnHome ? view.count : shelfDays}
-              label={shelfOnHome ? 'day streak' : step === 'gifts' ? 'days kept' : 'days in a row'}
+              label={shelfOnHome ? 'day streak' : step === 'gifts' ? 'days kept' : 'days'}
               foot={
                 step === 'gifts' ? (
                   <InkStamp tone="gold">Kept</InkStamp>
@@ -583,7 +606,7 @@ export function StreakFlow({
                   <InkStamp>Promised</InkStamp>
                 ) : shelfOnHome
                   ? `${goal?.progress ?? 0} of ${shelfDays} days`
-                  : `ends ${formatDayFromToday(shelfDays)}`
+                  : `until ${formatDayFromToday(shelfDays, false)}`
               }
               days={shelfDays}
               progress={step === 'gifts' ? shelfDays : step === 'commit' ? 0 : (goal?.progress ?? 0)}
@@ -595,8 +618,8 @@ export function StreakFlow({
               slots={slots}
               catalog={rewardCatalog}
               moment={step === 'gifts' ? 'won' : step === 'made' ? 'cheer' : 'show'}
-              onPickDays={step === 'commit' ? choose : undefined}
-              hideLocked={step === 'made'}
+              onPick={pickPrize}
+              picked={spotlight?.tapped ? spotlight.kind : null}
             />
           </>
         ) : (
@@ -631,33 +654,31 @@ export function StreakFlow({
       <StageCopy
         title={wonSlots.length > 1 ? 'These are all yours.' : 'This is yours.'}
         sub={
-          kept?.itemsWithheld
+          spotlightNote ??
+          (kept?.itemsWithheld
             ? 'You kept this one before, so it paid flies.'
-            : 'You said it, and you did it.'
+            : 'You said it, and you did it.')
         }
       >
-        {canDouble && (
-          <button
-            type="button"
-            onClick={() => void run(grantDouble)}
-            disabled={doubling}
-            className={cn(STAGE_SECONDARY, 'mt-3')}
-          >
-            {!doubling &&
-              (mode === 'ad' ? (
-                <AdPlayIcon className="h-5 w-5" strokeWidth={2.5} />
-              ) : (
-                <Icon name="frogPlus" label="Plus" className="h-7 w-7" />
-              ))}
-            {doubling
-              ? mode === 'ad'
-                ? 'Loading ad…'
-                : 'Doubling…'
-              : mode === 'ad'
-                ? 'Double the flies'
-                : 'Double the flies with Plus'}
-          </button>
-        )}
+        {canDouble &&
+          (mode === 'ad' ? (
+            <button
+              type="button"
+              onClick={() => void run(grantDouble)}
+              disabled={doubling}
+              className={cn(STAGE_SECONDARY, 'mt-3')}
+            >
+              {!doubling && <AdPlayIcon className="h-5 w-5" strokeWidth={2.5} />}
+              {doubling ? 'Loading ad…' : 'Double the flies'}
+            </button>
+          ) : (
+            <PlusButton
+              className="mt-3"
+              onClick={() => void run(grantDouble)}
+              busy={doubling}
+              title={doubling ? 'Doubling…' : 'Double the flies with Plus'}
+            />
+          ))}
         {doubleError && (
           <p role="alert" className="mt-1.5 text-[13px] font-bold text-[#a3341f] dark:text-[#ffb4a3]">
             {doubleError}
@@ -675,6 +696,8 @@ export function StreakFlow({
             <span id="streak-goal-error" role="alert" className="font-bold text-[#a3341f] dark:text-[#ffb4a3]">
               {error}
             </span>
+          ) : spotlightNote ? (
+            spotlightNote
           ) : selectedTier && selectedTier.payoutPercent < 100 ? (
             selectedTier.itemsWithheld
               ? 'You kept this one before, so it pays flies only.'
@@ -698,16 +721,16 @@ export function StreakFlow({
       <StageCopy
         title="Promise made."
         sub={
-          goal
+          spotlightNote ?? (goal
             ? `Your gifts wait here until ${formatDayFromToday(goal.days - goal.progress)}.`
-            : undefined
+            : undefined)
         }
       />
     );
   } else {
     const text = homeCopy(view);
     copy = (
-      <StageCopy title={text.title} sub={text.sub}>
+      <StageCopy title={text.title} sub={spotlightNote ?? text.sub}>
         <div className="mt-3.5 flex flex-col gap-2.5 text-left">
           {rescue && onPatch && <RescueRow rescue={rescue} onPatch={onPatch} />}
           <LilyPadCard source="streak" />

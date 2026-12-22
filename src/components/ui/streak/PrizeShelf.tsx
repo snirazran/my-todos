@@ -2,13 +2,14 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { Lock } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import { Icon } from '@/components/ui/Icon';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { cn } from '@/lib/utils';
-import type { Prize, ShelfSlot } from './prizes';
+import type { Prize, PrizeKind, ShelfSlot } from './prizes';
 import styles from './PrizeShelf.module.css';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -44,22 +45,22 @@ function OutfitArt({ catalog, minRarity }: { catalog: Catalog; minRarity: string
 }
 
 const FLY_SPOTS = [
-  [{ x: 0, y: 2, size: 96 }],
+  [{ x: 0, y: 0, size: 92 }],
   [
-    { x: -17, y: -16, size: 66 },
-    { x: 15, y: 12, size: 74 },
+    { x: 21, y: -21, size: 46 },
+    { x: -7, y: 9, size: 80 },
   ],
   [
-    { x: -23, y: 7, size: 62 },
-    { x: 4, y: -20, size: 60 },
-    { x: 22, y: 14, size: 66 },
+    { x: -23, y: -20, size: 42 },
+    { x: 23, y: -25, size: 48 },
+    { x: 0, y: 11, size: 80 },
   ],
 ];
 
 function FlySwarm({ count, still }: { count: number; still: boolean }) {
   const spots = FLY_SPOTS[count < 5 ? 0 : count < 10 ? 1 : 2];
   return (
-    <span className="relative size-[88px]">
+    <span className="relative mb-2 size-[84px]">
       {spots.map((spot) => (
         <span
           key={`${spot.x}:${spot.y}`}
@@ -84,17 +85,17 @@ function PrizeArt({
 }) {
   if (prize.kind === 'flies') return <FlySwarm count={prize.count} still={still} />;
   if (prize.kind === 'shield') {
-    return <Icon name="lilyPad" className="-mb-1 size-[82px]" />;
+    return <Icon name="lilyPad" className="mb-2 size-[78px]" />;
   }
   if (prize.kind === 'gift') {
     return (
       <GiftRive
-        width={128}
-        height={128}
+        width={140}
+        height={140}
         color={prize.item?.riveIndex ?? 0}
         ambient="jump"
         paused={still}
-        className="-mb-1.5 shrink-0"
+        className="-mx-4 -mb-1.5 shrink-0"
       />
     );
   }
@@ -111,97 +112,74 @@ function PrizeArt({
 export function PrizeShelf({
   slots,
   catalog,
-  onPickDays,
-  hideLocked = false,
+  onPick,
+  picked = null,
   moment = 'show',
   className,
 }: {
   slots: ShelfSlot[];
   catalog: Catalog;
-  onPickDays?: (days: number) => void;
-  hideLocked?: boolean;
+  onPick: (slot: ShelfSlot) => void;
+  picked?: PrizeKind | null;
   moment?: 'show' | 'cheer' | 'won';
   className?: string;
 }) {
   const reduceMotion = !!useReducedMotion();
 
   return (
-    <div className={cn('relative flex min-h-0 flex-1 flex-col justify-end', className)}>
-      <span
-        aria-hidden
-        className="absolute inset-x-1 bottom-[58px] h-[11px] rounded-[6px] bg-[#f3cd97] shadow-[0_5px_0_0_#d59f5f,0_12px_8px_-6px_rgba(84,48,14,0.42)]"
-      />
+    <div className={cn('flex min-h-0 flex-1 flex-col justify-end pt-3.5', className)}>
       <ul
-        className="relative grid items-end justify-center gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, slots.length)}, minmax(0, 7rem))` }}
+        className={cn(
+          'grid min-h-0 flex-1 gap-[7px] rounded-[20px] bg-[#efc48b] px-[7px] pt-[7px] shadow-[0_4px_0_0_#d59f5f,0_12px_10px_-6px_rgba(84,48,14,0.45)]',
+          slots.length < 3 && 'mx-auto w-fit',
+        )}
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(1, slots.length)}, ${slots.length < 3 ? '7.5rem' : 'minmax(0, 1fr)'})`,
+        }}
       >
         {slots.map((slot, index) => {
           const locked = slot.fromDays !== null;
-          const delay = { '--delay': `${(moment === 'cheer' ? 220 : 0) + index * (moment === 'won' ? 170 : 70)}ms` } as React.CSSProperties;
-          const body = (
-            <>
-              <span className="flex h-[96px] items-end justify-center overflow-visible [@media(max-height:700px)]:h-[78px] [@media(max-height:700px)]:origin-bottom [@media(max-height:700px)]:scale-[0.82]">
-                <span
-                  key={`${slot.prize.artKey}:${locked}:${moment}`}
-                  className={cn(
-                    'flex items-end justify-center',
-                    locked ? 'opacity-50 grayscale-[0.3]' : moment === 'show' ? styles.drop : styles.hop,
-                  )}
-                  style={delay}
-                >
-                  <PrizeArt prize={slot.prize} catalog={catalog} still={locked || reduceMotion} />
-                </span>
-              </span>
-              <span
-                className={cn(
-                  'mt-[17px] flex h-[52px] w-full flex-col items-center justify-center rounded-xl px-0.5 text-center leading-[1.15]',
-                  locked
-                    ? 'border-2 border-dashed border-[#7d4c1d] text-[#402205]'
-                    : 'bg-[#fffaf0] text-[#1f3d1c] shadow-[0_2px_0_0_#e9dcbc]',
-                )}
-              >
-                <span
-                  key={`${slot.prize.name}:${slot.fromDays}`}
-                  className={cn('flex flex-col items-center', styles.tag)}
-                >
-                  {locked ? (
-                    <>
-                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums tracking-[-0.01em]">{slot.prize.name}</span>
-                      <span className="mt-0.5 text-[11.5px] font-bold tabular-nums">from {slot.fromDays} days</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums tracking-[-0.01em]">{slot.prize.name}</span>
-                      <span className="mt-0.5 text-balance text-[11.5px] font-bold text-[#6d5b2c]">
-                        {slot.prize.note}
-                      </span>
-                    </>
-                  )}
-                </span>
-              </span>
-            </>
-          );
           return (
-            <li
-              key={slot.kind}
-              aria-hidden={(locked && hideLocked) || undefined}
-              className={cn(
-                'min-w-0 transition-opacity duration-200',
-                locked && hideLocked && 'opacity-0',
-              )}
-            >
-              {locked && onPickDays ? (
-                <button
-                  type="button"
-                  onClick={() => onPickDays(slot.fromDays!)}
-                  aria-label={`${slot.prize.name}. Choose ${slot.fromDays} days to add it`}
-                  className="block w-full rounded-xl transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1f3d1c] active:scale-95"
-                >
-                  {body}
-                </button>
-              ) : (
-                <div>{body}</div>
-              )}
+            <li key={slot.kind} className="flex min-h-0 min-w-0">
+              <button
+                type="button"
+                onClick={() => onPick(slot)}
+                aria-label={
+                  locked
+                    ? `${slot.prize.name}. Choose ${slot.fromDays} days to add it`
+                    : `${slot.prize.name}. ${slot.prize.note}`
+                }
+                className="flex min-h-0 w-full flex-col rounded-2xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1f3d1c]"
+              >
+                <span className={cn(styles.niche, !locked && styles.lit)}>
+                  {slot.kind === 'shield' && <span aria-hidden className={styles.water} />}
+                  <span
+                    key={`${slot.prize.artKey}:${locked}`}
+                    className={cn('relative flex items-end justify-center', locked ? styles.silhouette : styles.drop)}
+                    style={{ '--delay': `${index * (moment === 'won' ? 170 : 70)}ms` } as React.CSSProperties}
+                  >
+                    <span
+                      className={cn(
+                        'flex items-end justify-center [@media(max-height:700px)]:origin-bottom [@media(max-height:700px)]:scale-[0.8]',
+                        slots.length > 3 && 'origin-bottom scale-[0.8] narrow:scale-[0.7]',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex items-end justify-center',
+                          !locked && (moment === 'cheer' || picked === slot.kind) && styles.hop,
+                        )}
+                      >
+                        <PrizeArt prize={slot.prize} catalog={catalog} still={locked || reduceMotion} />
+                      </span>
+                    </span>
+                  </span>
+                </span>
+                <span className="flex h-[30px] w-full shrink-0 items-center justify-center gap-1 text-balance text-center text-[13px] font-black leading-[1.05] tabular-nums tracking-[-0.01em] text-[#402205] narrow:text-[12.5px]">
+                  {locked && <Lock aria-hidden className="size-3" strokeWidth={3.4} />}
+                  {locked ? `${slot.fromDays} days` : slot.prize.name}
+                </span>
+              </button>
             </li>
           );
         })}

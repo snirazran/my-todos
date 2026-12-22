@@ -56,10 +56,10 @@ export function dayCount(n: number) {
   return n === 1 ? '1 day' : `${n} days`;
 }
 
-export function formatDayFromToday(offset: number) {
+export function formatDayFromToday(offset: number, weekday = true) {
   const end = new Date(`${addDaysToKey(localDayKey(), offset)}T12:00:00`);
   return end.toLocaleDateString('en-US', {
-    weekday: 'short',
+    weekday: weekday ? 'short' : undefined,
     month: 'short',
     day: 'numeric',
   });
