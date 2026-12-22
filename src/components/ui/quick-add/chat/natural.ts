@@ -79,7 +79,7 @@ export function editTarget(history: Turn[], now = Date.now()) {
 export function needsModel(text: string, history: Turn[], next: Turn[], voice = false) {
   const turn = next[next.length - 1];
   const last = history[history.length - 1];
-  if (turn.certain) return voice && (turn.goals.length > 1 || text.split(/\s+/).length > 8);
+  if (turn.certain) return false;
   if (turn.tooMany || turn.offsetChoice || (turn.invite && !turn.goals.length) || next.length <= history.length || last?.choices?.includes(text)) return false;
   if (last?.pending && turn.at - last.at < 30 * 60 * 1000) return true;
   if (turn.goals.length > 10) return false;
