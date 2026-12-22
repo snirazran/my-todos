@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   enqueueQuestRewardReveal,
   type RevealCatalog,
@@ -19,10 +20,10 @@ export function giftRiveIndexFor(catalog: Record<string, unknown>, giftId: strin
   return typeof item?.riveIndex === 'number' ? item.riveIndex : (GIFT_RIVE_FALLBACKS[giftId ?? ''] ?? 0);
 }
 
-export function openJoinGifts(join: LeapJoin, view: LeapView) {
-  if (!join.giftIds.length) return;
+export function openJoinGifts(giftIds: string[], view: LeapView) {
+  if (!giftIds.length) return;
   enqueueQuestRewardReveal(
-    { fliesGranted: 0, grantedItemIds: join.giftIds },
+    { fliesGranted: 0, grantedItemIds: giftIds },
     {
       catalog: view.rewardCatalog as RevealCatalog,
       isPremium: view.isPremium,
@@ -35,6 +36,8 @@ function useJoinStage(
   join: LeapJoin,
   view: LeapView,
   onClose: (openGift: boolean) => void,
+  busy = false,
+  error = '',
 ): LeapStageProps {
   const gift = join.giftIds[0];
   return {
@@ -63,9 +66,12 @@ function useJoinStage(
       </div>
     ) : null,
     actions: (
-      <LeapStageButton onGreen onClick={() => onClose(!!gift)}>
-        {gift ? 'Open welcome gift' : "Let's go"}
-      </LeapStageButton>
+      <>
+        {error && <p role="alert" className="mb-2 text-center text-sm font-semibold text-white">{error}</p>}
+        <LeapStageButton onGreen disabled={busy} onClick={() => onClose(!!gift)}>
+          {busy ? 'Opening…' : gift ? 'Open welcome gift' : "Let's go"}
+        </LeapStageButton>
+      </>
     ),
   };
 }
@@ -98,14 +104,28 @@ export function LeapJoinSheet({
   join: LeapJoin;
   view: LeapView;
   open: boolean;
-  onClose: (openGift: boolean) => void;
+  onClose: (openGift: boolean) => Promise<void> | void;
 }) {
-  const stage = useJoinStage(join, view, onClose);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const close = (openGift: boolean) => {
+    if (busy) return;
+    setError('');
+    if (!openGift) {
+      void onClose(false);
+      return;
+    }
+    setBusy(true);
+    void Promise.resolve(onClose(true))
+      .catch(() => setError('Couldn’t open your gift. Try again.'))
+      .finally(() => setBusy(false));
+  };
+  const stage = useJoinStage(join, view, close, busy, error);
   return (
     <LeapStage
       {...stage}
       open={open}
-      onClose={() => onClose(false)}
+      onClose={() => close(false)}
       label={stage.title}
     />
   );

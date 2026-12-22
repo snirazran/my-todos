@@ -103,7 +103,7 @@ export type LeapWeekResult = {
   newFlies?: number;
 };
 
-export type LeapJoin = { weekKey: string; giftIds: string[] };
+export type LeapJoin = { weekKey: string; giftIds: string[]; held?: boolean };
 
 export type LeapPrizePreview = { kind: 'item' | 'background'; id: string };
 

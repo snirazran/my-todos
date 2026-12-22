@@ -3,6 +3,7 @@
 import { leapFocus } from '@/lib/plus/rewards';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useQuestRevealActive } from '@/components/ui/questRewardReveal';
 import { warmImage } from '@/lib/imageWarmup';
@@ -25,7 +26,7 @@ import {
 } from './leapPlusPitch';
 import { LEAP_LANDED_EVENT, LEAP_PROGRESS_EVENT } from './syncLeapHop';
 import { requestLeapClaim, revealLeapClaim } from './useLeapClaim';
-import { patchLeap, useLeapView } from './useLeapView';
+import { claimJoinGifts, patchLeap, useLeapView } from './useLeapView';
 
 const LANDED_SEEN_KEY = 'leap-landed-seen';
 
@@ -47,10 +48,14 @@ function markLandedSeen(weekKey: string) {
 
 const LEAP_DAY_HOLD = 'leap-day';
 const REVEAL_AFTER_CLOSE_MS = 320;
+const JOIN_DELAY_MS = 1400;
+const JOIN_ON_TODAY_DELAY_MS = 2600;
 
 export function LeapHost() {
   const { user } = useAuth();
-  const onLeapPage = usePathname() === '/leap';
+  const pathname = usePathname();
+  const onLeapPage = pathname === '/leap';
+  const joinWelcome = onLeapPage || pathname === '/';
   const { data: view, mutate } = useLeapView(!!user);
   const [result, setResult] = useState<LeapWeekResult | null>(null);
   const [open, setOpen] = useState(false);
@@ -90,7 +95,7 @@ export function LeapHost() {
   }, [pending]);
 
   useEffect(() => {
-    if (!onLeapPage || !pendingJoin || joinShownRef.current) return;
+    if (!joinWelcome || !pendingJoin || joinShownRef.current) return;
     return whenScreenIsFree(
       () => {
         holdAutoPopups(LEAP_DAY_HOLD);
@@ -98,9 +103,9 @@ export function LeapHost() {
         setJoin(pendingJoin);
         setJoinOpen(true);
       },
-      { dropAfterMs: 120_000, initialDelayMs: 1400 },
+      { initialDelayMs: onLeapPage ? JOIN_DELAY_MS : JOIN_ON_TODAY_DELAY_MS },
     );
-  }, [onLeapPage, pendingJoin, retry]);
+  }, [joinWelcome, onLeapPage, pendingJoin, retry]);
 
   useEffect(() => {
     if (!pending || pendingJoin || joinOpen || shownRef.current === pending.weekKey) return;
@@ -175,6 +180,21 @@ export function LeapHost() {
     );
   }, [onLeapPage, pitchQueued, revealActive, stageOpen, view]);
 
+  const onJoinClose = async (openGift: boolean) => {
+    if (!openGift) setJoinOpen(false);
+    let giftIds: string[];
+    try {
+      giftIds = await claimJoinGifts();
+    } catch (error) {
+      if (openGift) throw error;
+      return;
+    }
+    setJoinOpen(false);
+    mutateInventoryCaches();
+    void mutate();
+    if (openGift && view) window.setTimeout(() => openJoinGifts(giftIds, view), REVEAL_AFTER_CLOSE_MS);
+  };
+
   const onLandedChoice = async (choice: LandedChoice) => {
     if (choice === 'plus') {
       setPremiumModalOpen(true, 'leap_leagues', leapFocus(view));
@@ -233,11 +253,7 @@ export function LeapHost() {
           join={join}
           view={view}
           open={joinOpen}
-          onClose={(openGift) => {
-            setJoinOpen(false);
-            if (openGift) window.setTimeout(() => openJoinGifts(join, view), REVEAL_AFTER_CLOSE_MS);
-            void patchLeap({ joinSeen: true }).then(() => mutate());
-          }}
+          onClose={onJoinClose}
         />
       )}
       {view.enabled && (
