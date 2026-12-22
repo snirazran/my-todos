@@ -151,8 +151,7 @@
 .details strong { display: block; overflow-wrap: anywhere; font-weight: 600; letter-spacing: -.015em; }
 .details small { display: flex; align-items: center; gap: 5px; color: var(--muted-ink); font-weight: 500; margin-top: 2px; font-size: 12px; }
 .details small svg:nth-of-type(2) { margin-left: 4px; }
-.fly { width: 46px; height: 46px; display: grid; place-items: center; flex: none; }
-.checked { border-radius: 50%; background: var(--tint); color: var(--leaf); }
+.fly { width: 48px; height: 48px; flex: none; }
 .row[data-done=true] strong { color: var(--muted-ink); text-decoration: line-through; }
 .hint { position: absolute; top: 12%; left: 103%; width: 30%; text-align: center; color: var(--leaf); font: 550 22px var(--display); }
 .hint svg { width: 76%; margin-top: 2px; }
@@ -218,10 +217,8 @@
 }
 .page :is(button, .primary, .secondary, .signIn):not(:disabled):active { transform: translateY(2px); }
 @keyframes arrive { from { opacity: .4; transform: translateY(12px); } }
-@keyframes pop { from { transform: scale(.55); } }
 @media (prefers-reduced-motion:no-preference) {
   .intro { animation: arrive .56s cubic-bezier(.22,1,.36,1); }
-  .checked { animation: pop .32s cubic-bezier(.2,1,.45,1); }
 }
 @media (max-width: 1060px) {
   .page { --edge: 4.5vw; }
@@ -241,7 +238,6 @@
   .copy p, .start p, .leap p { font-size: 16px; }
   .today h2 { font-size: 27px; gap: 9px; }
   .today h2 span, .today .textLink { font-size: 12px; }
-  .fly { width: 44px; height: 44px; }
   .row { min-height: 68px; }
   .tabs button { padding-inline: 10px; }
   .items { gap: 8px; }
@@ -338,8 +334,7 @@
 @media (max-width: 360px) {
   .tabs button { font-size: 12px; }
 }
-.fly > span, .fly > span > span { display: flex; }
-.flyFallback { background: url(/fly.svg) center / 38px no-repeat; }
+.flyFallback { background: url(/fly.svg) center / 32px no-repeat; }
 .tabs button { min-height: 44px; border-radius: 13px; font-weight: 600; }
 .tabs [aria-pressed=true] { background: var(--tint); color: var(--leaf); padding-inline: 10px; }
 .timer {

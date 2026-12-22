@@ -17,18 +17,15 @@ import {
   todayYmd,
   type Task,
 } from '@/components/board/helpers';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import {
   HOME_CARD_SURFACE,
-  OPEN_GOAL_FLY,
   OPEN_GOAL_SURFACE,
   OPEN_GOAL_TITLE,
   TASK_CARD_SURFACE,
-  TASK_FLY_SLOT,
 } from '@/components/ui/taskSurfaces';
-import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { FilteredEmptyState } from '@/components/ui/TaskFilterBar';
 import { taskFlyWorthNow } from '@/lib/flyValue';
 import { markFlyEarn } from '@/lib/flyEarn';
@@ -509,6 +506,9 @@ const DROP_SLOT =
   'rounded-[18px] border-2 border-dashed border-primary/35 bg-primary/[0.06]';
 
 
+const PAD_BUTTON =
+  'relative size-12 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
 type PeekFly = {
   ref: (el: HTMLElement | null) => void;
   onCatch: () => void;
@@ -543,7 +543,7 @@ function PeekCardBody({
         'relative flex items-center gap-3 narrow:gap-2 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
         done ? TASK_CARD_SURFACE : OPEN_GOAL_SURFACE,
         groupCount && 'py-3 md:py-3.5',
-        selecting && (done ? 'opacity-50' : '[&>[data-fly-slot]]:invisible [&>[data-arrival-slot]]:invisible'),
+        selecting && (done ? 'opacity-50' : '[&_[data-fly-pad]]:invisible'),
       )}
     >
       {onOpen && (
@@ -572,7 +572,7 @@ function PeekCardBody({
         />
       </span>
       {groupCount ? (
-        <span className="grid size-11 shrink-0 place-items-center md:size-12">
+        <span className="grid size-12 shrink-0 place-items-center">
           <span className="grid h-7 min-w-7 place-items-center rounded-[10px] bg-primary px-1.5 text-[14px] font-bold tabular-nums text-primary-foreground">
             {groupCount > 1 ? groupCount : <Check size={16} strokeWidth={3.5} />}
           </span>
@@ -580,21 +580,15 @@ function PeekCardBody({
       ) : fly && !done ? (
         <button
           type="button"
-          ref={fly.ref}
           aria-label={`Catch the fly: mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             fly.onCatch();
           }}
-          className={cn(
-            'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-12 md:w-12',
-            OPEN_GOAL_FLY,
-          )}
-          data-fly-slot
+          className={PAD_BUTTON}
         >
-          <Fly size={40} y={-3} x={0} interactive={false} />
-          <FlyValueBadge value={taskFlyWorthNow({ checklist: task.checklist })} />
+          <FlyPad flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
         </button>
       ) : onToggle ? (
         <button
@@ -607,32 +601,17 @@ function PeekCardBody({
             e.stopPropagation();
             onToggle();
           }}
-          className={cn(
-            'grid h-11 w-11 shrink-0 place-items-center rounded-full transition-[transform,background-color,color,border-color] duration-150 ease-out active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-12 md:w-12',
-            done
-              ? 'bg-primary/[0.1] text-primary dark:bg-primary/[0.14]'
-              : 'border-2 border-foreground/[0.14] text-foreground/25 dark:border-input dark:text-muted-foreground [@media(hover:hover)]:hover:border-primary/60 [@media(hover:hover)]:hover:text-primary',
-          )}
+          className={PAD_BUTTON}
         >
-          <Check className="h-5 w-5" strokeWidth={3.5} />
+          <FlyPad done={done} fly={null} />
         </button>
       ) : done ? (
-        <span
-          aria-label="Done"
-          className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/[0.1] text-primary dark:bg-primary/[0.14] md:h-12 md:w-12"
-        >
-          <Check className="h-5 w-5" strokeWidth={3.5} />
+        <span role="img" aria-label="Done" className="relative shrink-0">
+          <FlyPad done />
         </span>
       ) : (
-        <span
-          aria-hidden
-          data-arrival-slot
-          className={cn(
-            'pointer-events-none relative flex h-11 w-11 shrink-0 items-center justify-center opacity-55 grayscale md:h-12 md:w-12',
-            TASK_FLY_SLOT,
-          )}
-        >
-          <Fly size={40} y={-3} x={0} paused interactive={false} />
+        <span aria-hidden data-arrival-slot className="pointer-events-none relative shrink-0 opacity-50 grayscale">
+          <FlyPad paused />
         </span>
       )}
     </div>

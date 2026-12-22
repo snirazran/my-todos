@@ -3,7 +3,6 @@ import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import {
   Check,
   ChevronDown,
-  Circle,
   EllipsisVertical,
   CalendarCheck,
   Filter,
@@ -11,7 +10,7 @@ import {
   Plus,
   EyeOff,
 } from 'lucide-react';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
@@ -19,7 +18,6 @@ import { GoalArt } from './buddy/GoalArt';
 import {
   HOME_CARD_RADIUS,
   HOME_CARD_SURFACE,
-  OPEN_GOAL_FLY,
   OPEN_GOAL_SURFACE,
   OPEN_GOAL_TITLE,
   TASK_CARD_SURFACE,
@@ -331,9 +329,7 @@ function TaskDragPreview({
           date={new Intl.DateTimeFormat('en-CA').format(new Date())}
         />
       </span>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center md:h-12 md:w-12 ${OPEN_GOAL_FLY}`}>
-        <Fly size={40} y={-3} paused interactive={false} alwaysPlay />
-      </span>
+      <FlyPad paused alwaysPlay />
     </div>
     </div>
   );
@@ -521,8 +517,8 @@ const TaskRowBody = React.memo(function TaskRowBody(
     const lockedAxisRef = React.useRef<'x' | 'y' | null>(null);
 
     const bulletContent = React.useMemo(
-      () => renderBullet ? renderBullet(task, false, paused) : null,
-      [task.id, task.completed, paused, renderBullet],
+      () => renderBullet ? renderBullet(task, isDone, paused) : null,
+      [task, isDone, paused, renderBullet],
     );
 
     const timerPhase = useTaskTimerPhase(task.id);
@@ -1241,49 +1237,9 @@ const TaskRowBody = React.memo(function TaskRowBody(
                   e.currentTarget.click();
                 }
               }}
-              className="relative z-10 size-11 shrink-0 cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition-transform motion-safe:active:scale-95 md:size-12"
+              className="relative z-10 size-12 shrink-0 cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <AnimatePresence initial={false}>
-                {!isDone ? (
-                  <motion.div
-                    key="fly"
-                    className="absolute inset-0"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    {bulletContent ? (
-                      bulletContent
-                    ) : (
-                      <span
-                        className="flex items-center justify-center w-full h-full transition-colors text-muted-foreground/50 md:hover:text-primary"
-                      >
-                        <Circle className="w-9 h-9 md:w-10 md:h-10" />
-                      </span>
-                    )}
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="check"
-                    className="absolute inset-0"
-                    initial={{ opacity: 0, scale: 0.6 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.6 }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 400,
-                      damping: 25,
-                    }}
-                  >
-                    <span className="flex size-full items-center justify-center">
-                      <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary dark:bg-primary/[0.14]">
-                        <Check className="h-5 w-5 md:h-[22px] md:w-[22px]" strokeWidth={3.5} />
-                      </span>
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {bulletContent ?? <FlyPad done={isDone} fly={null} />}
             </div>
             </div>
 

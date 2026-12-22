@@ -60,7 +60,7 @@ import { useTaskFilters } from '@/hooks/useTaskFilters';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
-import { OPEN_GOAL_FLY } from '@/components/ui/taskSurfaces';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { StatusDock } from '@/components/home/StatusDock';
 import { getQuestsUrl } from '@/components/ui/QuestsPanel';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
@@ -1142,36 +1142,26 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   showConfetti={rate === 100}
                   visuallyCompleted={visuallyDone}
                   renderBullet={(task, isVisuallyDone, isPaused) => {
-                    if (task.completed || isVisuallyDone) return null;
+                    const done = !!task.completed || isVisuallyDone;
                     return (
-                      <div
-                        ref={(el) => {
+                      <FlyPad
+                        done={done}
+                        paused={isPaused}
+                        flyRef={(el) => {
                           flyRefs.current[task.id] = el;
                         }}
-                        className={`relative flex h-11 w-11 shrink-0 items-center justify-center md:h-12 md:w-12 ${OPEN_GOAL_FLY}`}
-                        data-fly-slot
-                        data-hint="task-fly"
+                        value={
+                          task.flyWorth ??
+                          taskFlyWorthNow({
+                            checklist: task.checklist,
+                            streak:
+                              (task.streak ?? 0) + (task.completed ? 0 : 1),
+                          })
+                        }
+                        data-hint={done ? undefined : 'task-fly'}
                         data-tag-ids={task.tags?.join(',') || undefined}
                         data-habit={task.type === 'weekly' ? 'true' : undefined}
-                      >
-                        <Fly
-                          onClick={() => null}
-                          size={40}
-                          y={-3}
-                          x={0}
-                          paused={isPaused}
-                        />
-                        <FlyValueBadge
-                          value={
-                            task.flyWorth ??
-                            taskFlyWorthNow({
-                              checklist: task.checklist,
-                              streak:
-                                (task.streak ?? 0) + (task.completed ? 0 : 1),
-                            })
-                          }
-                        />
-                      </div>
+                      />
                     );
                   }}
                   onAddRequested={(prefill, _index, opts) => {

@@ -251,6 +251,16 @@ export function useFrogTongue({
     else delete el.dataset.tongueQueued;
   };
 
+  const setClaimedMark = useCallback(
+    (key: string, on: boolean) => {
+      const el = flyRefs.current[key];
+      if (!el) return;
+      if (on) el.dataset.tongueClaimed = '';
+      else delete el.dataset.tongueClaimed;
+    },
+    [flyRefs],
+  );
+
   const drainNext = useCallback(async () => {
     const next = queueRef.current.shift();
     if (next) {
@@ -272,6 +282,7 @@ export function useFrogTongue({
   ) => {
     busyRef.current = true;
     setQueuedMark(key, false);
+    if (!silent) setClaimedMark(key, true);
 
     const flyEl = flyRefs.current[key];
     if (!flyEl || !flyEl.isConnected) {
@@ -440,6 +451,7 @@ export function useFrogTongue({
         ) {
           queueRef.current.push(req);
           setQueuedMark(key, true);
+          setClaimedMark(key, true);
         }
         return;
       }
@@ -925,6 +937,7 @@ export function useFrogTongue({
         });
 
         const finishAnimation = () => {
+          setClaimedMark(grab.key, false);
           setVisuallyDone((prev) => {
             const s = new Set(prev);
             s.delete(grab.key);
@@ -985,6 +998,7 @@ export function useFrogTongue({
     grab,
     keepTargetHiddenUntilPersist,
     reactAfterSwallow,
+    setClaimedMark,
     trackMovingTarget,
   ]);
 

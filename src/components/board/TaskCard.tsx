@@ -13,16 +13,15 @@ import {
 } from 'lucide-react';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
 import { BuddyLine } from '@/components/ui/BuddyBadge';
-import { BOARD_CARD_SURFACE, TASK_FLY_SLOT } from '@/components/ui/taskSurfaces';
+import { BOARD_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { StepsStrip } from '@/components/ui/TaskSteps';
 import { checklistPayout } from '@/lib/checklist';
 import type { Task } from './helpers';
-import Fly from '@/components/ui/fly';
+import { FlyPad } from '@/components/ui/FlyPad';
 import { useLeftTongue } from './LeftTongue';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
 import { isFreshTask, playTaskEntrance } from '@/lib/taskEntrance';
 import { taskFlyWorthNow } from '@/lib/flyValue';
-import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { useTaskTimerPhase } from '@/hooks/useTaskTimerPhase';
 
 type OnGrabParams = {
@@ -551,29 +550,17 @@ export default function TaskCard({
               onToggleComplete();
           }}
           aria-label={isDone ? 'Mark not done' : 'Mark done'}
-          className={`relative h-11 w-11 shrink-0 rounded-full transition-transform active:scale-90 md:h-10 md:w-10 ${
+          className={`relative shrink-0 rounded-full ${
             selectionMode ? 'pointer-events-none' : 'cursor-pointer'
           }`}
         >
-          <span
-            ref={(el) => registerFly(dragId, el)}
-            data-fly-slot
-            className={`absolute inset-0 flex items-center justify-center ${TASK_FLY_SLOT} transition-opacity duration-200 ${
-              isDone || grabbing ? 'pointer-events-none opacity-0' : 'opacity-100'
-            }`}
-          >
-            <Fly size={36} paused={isDone || flyPaused} y={-3} interactive={false} />
-            <FlyValueBadge value={flyValue} />
-          </span>
-          <span
-            className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 ${
-              isDone || grabbing ? 'opacity-100' : 'pointer-events-none opacity-0'
-            }`}
-          >
-            <span className="grid h-full w-full place-items-center rounded-full bg-primary/[0.1] text-primary dark:bg-primary/[0.14]">
-              <Check className="h-5 w-5" strokeWidth={3.5} />
-            </span>
-          </span>
+          <FlyPad
+            size={44}
+            done={isDone || grabbing}
+            paused={flyPaused}
+            value={flyValue}
+            flyRef={(el) => registerFly(dragId, el)}
+          />
         </button>
       )}
     </div>
