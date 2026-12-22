@@ -1,0 +1,208 @@
+.world {
+  --turn: 1400ms cubic-bezier(.45, 0, .2, 1);
+  --horizon: 40%;
+  --ink: #143c2e;
+  --ink-soft: #35594b;
+  --halo: rgb(255 255 255 / 45%);
+  --far: #b3dfc3;
+  --near: #7ccb9b;
+  --lake: #8ddcd4;
+  --deep: #175f63;
+  --ripple: #e4fff2;
+  --reed: #3f9a78;
+  --seed: #a55f3c;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--deep);
+}
+.world[data-mood="noon"] {
+  --ink: #0f3b45;
+  --ink-soft: #285661;
+  --far: #9fdcb6;
+  --near: #57bd8c;
+  --lake: #6fd6df;
+  --deep: #0f5f77;
+  --ripple: #e2fdff;
+  --reed: #2f9170;
+  --seed: #ad6038;
+}
+.world[data-mood="golden"] {
+  --ink: #4a2412;
+  --ink-soft: #6b3f28;
+  --halo: rgb(255 240 200 / 50%);
+  --far: #f3b08d;
+  --near: #8fbb83;
+  --lake: #b5dcc0;
+  --deep: #28665f;
+  --ripple: #fff7d2;
+  --reed: #4d9670;
+  --seed: #a45733;
+}
+.world[data-mood="dusk"] {
+  --ink: #fff;
+  --ink-soft: #f1eaff;
+  --halo: rgb(60 32 110 / 45%);
+  --far: #d2799a;
+  --near: #7d6299;
+  --lake: #8d86c6;
+  --deep: #35336f;
+  --ripple: #ffd4d0;
+  --reed: #54487f;
+  --seed: #5d3658;
+}
+.world[data-mood="night"] {
+  --ink: #fff;
+  --ink-soft: #dfe6ff;
+  --halo: rgb(10 16 50 / 55%);
+  --far: #4f5c92;
+  --near: #2c4670;
+  --lake: #2f6386;
+  --deep: #112a4b;
+  --ripple: #8fd0e0;
+  --reed: #18395a;
+  --seed: #4a3a55;
+}
+.scenery, .sky, .sky span, .heavens, .stars, .fireflies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scenery { z-index: -1; }
+.sky span { opacity: 0; transition: opacity var(--turn); }
+.sky span[data-sky="morning"] { background: linear-gradient(#b9e8f5, #e9f7ea 24%, #ffeec4 42%); }
+.sky span[data-sky="noon"] { background: linear-gradient(#74cffb, #b8e9ff 24%, #effcff 42%); }
+.sky span[data-sky="golden"] { background: linear-gradient(#ffb882, #ffd49a 22%, #fff0bb 42%); }
+.sky span[data-sky="dusk"] { background: linear-gradient(#5a4bab, #9a6bc0 20%, #f39cae 34%, #ffd2a1 44%); }
+.sky span[data-sky="night"] { background: linear-gradient(#0f1a42, #243c78 24%, #6a62a8 42%); }
+.world[data-mood="morning"] [data-sky="morning"],
+.world[data-mood="noon"] [data-sky="noon"],
+.world[data-mood="golden"] [data-sky="golden"],
+.world[data-mood="dusk"] [data-sky="dusk"],
+.world[data-mood="night"] [data-sky="night"] { opacity: 1; }
+.heavens { bottom: calc(100% - var(--horizon)); overflow: hidden; }
+.sun {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+  border-radius: 50%;
+  background: #ffdf64;
+  box-shadow: 0 0 0 11px #fff5c388, 0 0 0 26px #ffe89a44, 0 0 90px 30px #fff1b055;
+  transform: translate(-31vw, -44px);
+  transition: transform var(--turn), background var(--turn), opacity var(--turn);
+}
+.world[data-mood="noon"] .sun { transform: translate(-27vw, -78px); background: #ffe36c; }
+.world[data-mood="golden"] .sun { transform: translate(25vw, -62px); background: #ffc04e; }
+.world[data-mood="dusk"] .sun { transform: translate(21vw, -22px); background: #ff9d6b; }
+.world[data-mood="night"] .sun { transform: translate(16vw, 70px); opacity: 0; }
+.moon {
+  position: absolute;
+  right: 5%;
+  top: 34%;
+  width: 104px;
+  fill: #fff5c3;
+  opacity: 0;
+  transform: translateY(90px);
+  transition: transform var(--turn), opacity var(--turn);
+}
+.world[data-mood="night"] .moon { opacity: 1; transform: none; }
+.stars { opacity: 0; transition: opacity var(--turn); }
+.world[data-mood="night"] .stars { opacity: 1; }
+.world[data-mood="dusk"] .stars { opacity: .35; }
+.stars i {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff8ce;
+  animation: twinkle 3.8s ease-in-out infinite;
+}
+.cloud {
+  position: absolute;
+  width: 112px;
+  fill: #fffdf3;
+  opacity: .82;
+  transition: opacity var(--turn);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.cloudLeft { left: -20px; bottom: 62px; }
+.cloudRight { right: -14px; bottom: 92px; width: 88px; animation-direction: alternate-reverse; }
+.world[data-mood="dusk"] .cloud { opacity: .34; }
+.world[data-mood="night"] .cloud { opacity: .1; }
+.hills {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: clamp(64px, 11vh, 108px);
+  bottom: calc(100% - var(--horizon) - 14px);
+}
+.far { fill: var(--far); transition: fill var(--turn); }
+.near { fill: var(--near); transition: fill var(--turn); }
+.lake {
+  position: absolute;
+  inset: var(--horizon) 0 0;
+  background-color: var(--lake);
+  transition: background-color var(--turn);
+  border-top: 2px solid rgb(255 255 255 / 34%);
+}
+.depth {
+  position: absolute;
+  inset: 0;
+  background-color: var(--deep);
+  transition: background-color var(--turn);
+  mask-image: linear-gradient(transparent 12%, rgb(0 0 0 / 92%) 62%, #000);
+}
+.sheen {
+  position: absolute;
+  inset: 0 18% auto;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 38%), transparent);
+}
+.glints {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  min-height: 220px;
+  fill: none;
+  stroke: var(--ripple);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: .7;
+  transition: stroke var(--turn);
+}
+.glints g { animation: glint 5s ease-in-out infinite alternate; }
+.glints g:nth-child(2) { opacity: .6; animation-delay: -2s; animation-direction: alternate-reverse; }
+.glints g:nth-child(3) { opacity: .28; animation-delay: -3.4s; }
+.reeds {
+  position: absolute;
+  left: -6px;
+  top: calc(var(--horizon) - 74px);
+  width: clamp(62px, 18vw, 104px);
+  fill: var(--reed);
+  transition: fill var(--turn);
+}
+.reedsRight { left: auto; right: -6px; transform: scaleX(-1); top: calc(var(--horizon) - 48px); }
+.stem { fill: none; stroke: var(--reed); stroke-width: 4; transition: stroke var(--turn); }
+.seed { fill: none; stroke: var(--seed); stroke-width: 11; stroke-linecap: round; transition: stroke var(--turn); }
+.reedWake { fill: none; stroke: var(--ripple); stroke-width: 2.5; opacity: .6; }
+.sway { transform-origin: 14px 168px; animation: sway 6s ease-in-out infinite alternate; }
+.fireflies { opacity: 0; transition: opacity var(--turn); }
+.world[data-mood="night"] .fireflies { opacity: 1; }
+.world[data-mood="dusk"] .fireflies { opacity: .8; }
+.fireflies i { position: absolute; border-radius: 50%; background: #fff3b8; box-shadow: 0 0 10px 3px rgb(255 236 150 / 55%); }
+:global(.dark) .sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(10 24 48 / 14%);
+}
+@keyframes twinkle { 50% { opacity: .25; transform: scale(.6); } }
+@keyframes drift { to { transform: translateX(26px); } }
+@keyframes glint { from { transform: translateX(-7px); } to { transform: translateX(8px); } }
+@keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(2.6deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .stars i, .cloud, .glints g, .sway { animation: none; }
+  .world { --turn: 0ms linear; }
+}
