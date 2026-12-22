@@ -213,10 +213,10 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
 }) {
   const beat = useBeats(phase, sale ? [180, 1000, 1640] : [90, 560, 1200], onBeat, onDone);
   const { price, salePrice } = item;
-  if (phase === 'done') return null;
+  const [fresh] = useState(phase !== 'done');
   return (
     <>
-      <div className={styles.offer} data-sale={sale} data-beat={beat} aria-hidden>
+      {phase !== 'done' && <div className={styles.offer} data-sale={sale} data-beat={beat} aria-hidden>
         {beat < 2 && <span className={styles.offerArt}><ItemArt item={item} /></span>}
         {sale ? (
           <>
@@ -233,9 +233,9 @@ export function OfferTile({ item, sale, phase, onBeat, onDone }: {
         ) : (
           <span className={styles.padlock}><Lock size={20} strokeWidth={3} /></span>
         )}
-      </div>
-      {beat === 2 && (
-        <span className={styles.toss} data-slot={item.slot} aria-hidden><ItemArt item={item} /></span>
+      </div>}
+      {fresh && beat >= 2 && (
+        <span className={styles.toss} data-landed={phase === 'done'} data-slot={item.slot} aria-hidden><ItemArt item={item} /></span>
       )}
     </>
   );

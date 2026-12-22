@@ -219,10 +219,13 @@
   margin: calc(var(--art) / -2);
   aspect-ratio: 1;
   pointer-events: none;
+  --fit: 1;
   --land-x: 50cqw;
   --land-y: 12cqw;
   --art: 27cqw;
 }
+.toss[data-landed="true"] { visibility: hidden; transition: visibility 0s 80ms; }
+.toss[data-slot="hat"] { --fit: 1.35; }
 .toss[data-slot="hand_item"] { --land-x: 38cqw; --land-y: 28cqw; --art: 17cqw; }
 .toss[data-slot="body"] { --land-y: 33cqw; --art: 34cqw; }
 .toss[data-slot="skin"] { --land-y: 26cqw; --art: 40cqw; }
@@ -391,8 +394,8 @@
 @keyframes toss {
   0% { transform: translateY(calc(1cqw - var(--land-y))) rotate(0) scale(.86); animation-timing-function: cubic-bezier(.18,.65,.43,1); }
   42% { transform: translateY(calc(-15cqw - var(--land-y))) rotate(-14deg) scale(1.08); animation-timing-function: cubic-bezier(.5,0,.8,.4); }
-  92% { transform: translateY(.7cqw) scale(1.05, .92); }
-  100% { transform: none; }
+  92% { transform: translateY(.7cqw) scale(calc(var(--fit) * 1.05), calc(var(--fit) * .92)); }
+  100% { transform: scale(var(--fit)); }
 }
 @keyframes burstOut {
   0% { transform: translate(calc(84cqw - var(--x)), calc(39cqw - var(--y))) scale(.15); opacity: 0; }
