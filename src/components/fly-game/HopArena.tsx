@@ -541,12 +541,10 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
         {(['left', 'right'] as const).map((side, index) => (
           <div key={side} className={styles.tree} data-side={side} aria-hidden>
             <span className={styles.trunk} />
-            <div className={styles.thorns}>
-              {Array.from({ length: HOP.slots }, (_, slot) => (
-                <span key={slot} className={styles.thorn} data-on={thorns[index].includes(slot)} data-hit={struck?.side === index && struck.slot === slot}
-                  style={{ top: (layout?.top ?? 0) + thornY(slot) * unit }} />
-              ))}
-            </div>
+            {Array.from({ length: HOP.slots }, (_, slot) => (
+              <span key={slot} className={styles.thorn} data-on={thorns[index].includes(slot)} data-hit={struck?.side === index && struck.slot === slot}
+                style={{ top: (layout?.top ?? 0) + thornY(slot) * unit }} />
+            ))}
           </div>
         ))}
         <div ref={hero} className={styles.hero}>

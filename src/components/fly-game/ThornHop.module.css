@@ -247,7 +247,6 @@
   transition: filter 1400ms ease;
 }
 .tree[data-side=right] .trunk { bottom: calc(var(--u) * -130) }
-.thorns { position: absolute; inset: 0; clip-path: inset(0 calc(var(--u) * -60) 0 calc(100% - var(--u) * 13)) }
 .thorn {
   position: absolute;
   left: calc(100% - var(--u) * 8);
@@ -255,7 +254,8 @@
   height: calc(var(--u) * 47);
   margin-top: calc(var(--u) * -23.5);
   background: url(/thorn-hop/spike.svg) center / 100% 100% no-repeat;
-  transform: translateX(-120%);
+  transform: scale(0, .6);
+  transform-origin: calc(var(--u) * 5) 50%;
   transition: transform 90ms cubic-bezier(.5, 0, 1, 1);
 }
 .thorn::after {
