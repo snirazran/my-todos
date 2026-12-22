@@ -57,8 +57,16 @@ const LATE_START_LIMIT = 0.25;
 const LATE_MOMENT_LIMIT = 0.7;
 const LEAD_THRESHOLD = 0.01;
 const MOMENT_PRIME_DELAY_MS = 2500;
-const MOMENT_REPEAT_MS = 450;
-const DUCK_SECONDS = 0.14;
+const SCENE_REPEAT_MS = 450;
+const RELEASE_SECONDS = 0.12;
+const SCENE_RELEASE_SECONDS = 0.3;
+const UNDER_MOMENT_GAIN = 0.45;
+const REPLACE_WINDOW_SECONDS = 0.35;
+const MAX_WAIT_SECONDS = 1.1;
+const SETTLE_SECONDS = 0.05;
+const REPEAT_MEMORY_SECONDS = 7;
+const REPEAT_SOFTEN = 0.07;
+const REPEAT_FLOOR = 0.68;
 
 let ctxRef: AudioContext | null = null;
 let masterRef: GainNode | null = null;
@@ -194,31 +202,116 @@ interface PlayOptions {
   delay?: number;
   duration?: number;
   force?: boolean;
-  moment?: boolean;
+  scene?: boolean;
+  onStart?: (when: number) => void;
 }
 
-const ringing = new Set<{ gain: GainNode; end: number }>();
-const lastMomentAt: Partial<Record<SampleName, number>> = {};
+interface Voice {
+  name: SampleName;
+  family: string;
+  gain: GainNode;
+  end: number;
+}
 
-function duck(ctx: AudioContext, when: number) {
+type Reaction = 'saved' | 'quest' | 'depart' | 'return' | 'day';
+
+const REACTIONS: Record<Reaction, { rank: number; body: number }> = {
+  saved: { rank: 0, body: 0.4 },
+  quest: { rank: 1, body: 0.7 },
+  depart: { rank: 2, body: 1.5 },
+  return: { rank: 2, body: 1.5 },
+  day: { rank: 3, body: 1.6 },
+};
+const NOTE_BODY_SECONDS = 0.36;
+const SINGLE_VOICE = new Set([
+  'done',
+  'fly',
+  'add',
+  'combo',
+  'saved',
+  'frog',
+  'pop',
+  'box',
+]);
+
+const YIELDS = new Set(['fly', 'combo']);
+
+const ringing = new Set<Voice>();
+const lastSceneAt: Partial<Record<SampleName, number>> = {};
+let stage: { name: SampleName; rank: number; start: number; free: number; until: number } | null = null;
+let noteFreeAt = 0;
+let waiting: { name: Reaction; rank: number; asked: number; timer: number } | null = null;
+
+const FAMILIES: Partial<Record<SampleName, string>> = {
+  golden: 'done',
+  'box-shake': 'box',
+  'box-open': 'box',
+};
+
+const familyOf = (name: SampleName) =>
+  FAMILIES[name] ?? name.replace(/-\d$/, '');
+
+function release(when: number, seconds: number, match: (voice: Voice) => boolean) {
   ringing.forEach((voice) => {
+    if (!match(voice)) return;
     ringing.delete(voice);
     if (voice.end <= when) return;
     const param = voice.gain.gain;
     param.cancelScheduledValues(when);
-    param.setTargetAtTime(0, when, DUCK_SECONDS / 3);
+    param.setTargetAtTime(0, when, seconds / 3);
   });
+}
+
+function dropWaiting() {
+  if (!waiting) return;
+  window.clearTimeout(waiting.timer);
+  waiting = null;
+}
+
+const heard: Record<string, { count: number; at: number }> = {};
+
+function repeatGain(name: SampleName, when: number): number {
+  const family = familyOf(name);
+  const last = heard[family];
+  const count = last
+    ? last.count * Math.exp(-Math.max(0, when - last.at) / REPEAT_MEMORY_SECONDS)
+    : 0;
+  heard[family] = { count: count + 1, at: when };
+  return Math.max(REPEAT_FLOOR, 1 - REPEAT_SOFTEN * count);
 }
 
 function startSample(
   ctx: AudioContext,
+  name: SampleName,
   sample: Sample,
   options: PlayOptions,
   when: number,
 ) {
   const rate = options.rate ?? 1;
-  const level = options.gain ?? 1;
-  if (options.moment) duck(ctx, when);
+  const family = familyOf(name);
+  const length = (sample.buffer.duration - sample.lead) / rate;
+  let level = options.gain ?? 1;
+  if (options.scene) {
+    release(when, SCENE_RELEASE_SECONDS, () => true);
+    stage = { name, rank: Infinity, start: when, free: when + length * 0.6, until: when + length * 0.75 };
+  } else if (options.onStart) {
+    options.onStart(when);
+  } else {
+    if (stage && when < stage.free && YIELDS.has(family)) return;
+    level *= repeatGain(name, when);
+    if (family === 'done') {
+      noteFreeAt = when + NOTE_BODY_SECONDS;
+      if (stage && stage.rank !== Infinity) {
+        const { name: reaction } = stage;
+        release(when, SCENE_RELEASE_SECONDS, (voice) => voice.name === reaction);
+        stage = null;
+      }
+    }
+    if (stage && when < stage.until) level *= UNDER_MOMENT_GAIN;
+    if (SINGLE_VOICE.has(family)) {
+      release(when, RELEASE_SECONDS, (voice) => voice.family === family);
+    }
+  }
   const src = ctx.createBufferSource();
   src.buffer = sample.buffer;
   src.playbackRate.value = rate;
@@ -226,7 +319,7 @@ function startSample(
   gain.gain.setValueAtTime(level, when);
   src.connect(gain).connect(masterRef ?? ctx.destination);
   src.start(when, sample.lead);
-  const voice = { gain, end: when + (sample.buffer.duration - sample.lead) / rate };
+  const voice: Voice = { name, family, gain, end: when + length };
   ringing.add(voice);
   src.onended = () => ringing.delete(voice);
   if (options.duration) {
@@ -240,10 +333,11 @@ function startSample(
 
 function play(name: SampleName, options: PlayOptions = {}) {
   if (!options.force && !catchSoundsEnabled()) return;
-  if (options.moment) {
+  if (options.scene) {
     const now = performance.now();
-    if (now - (lastMomentAt[name] ?? -Infinity) < MOMENT_REPEAT_MS) return;
-    lastMomentAt[name] = now;
+    if (now - (lastSceneAt[name] ?? -Infinity) < SCENE_REPEAT_MS) return;
+    lastSceneAt[name] = now;
+    dropWaiting();
   }
   try {
     const ctx = getCtx();
@@ -251,17 +345,18 @@ function play(name: SampleName, options: PlayOptions = {}) {
     const delay = options.delay ?? 0;
     const ready = samples[name];
     if (ready) {
-      startSample(ctx, ready, options, ctx.currentTime + delay);
+      startSample(ctx, name, ready, options, ctx.currentTime + delay);
       return;
     }
     const asked = ctx.currentTime;
     void loadSample(ctx, name).then((sample) => {
       if (!sample) return;
-      const limit = options.moment ? LATE_MOMENT_LIMIT : LATE_START_LIMIT;
+      const limit = options.scene || options.onStart ? LATE_MOMENT_LIMIT : LATE_START_LIMIT;
       if (ctx.currentTime - asked > limit) return;
       try {
         startSample(
           ctx,
+          name,
           sample,
           options,
           Math.max(ctx.currentTime, asked + delay),
@@ -273,6 +368,42 @@ function play(name: SampleName, options: PlayOptions = {}) {
   } catch {
     // ignore
   }
+}
+
+function react(name: Reaction) {
+  if (!catchSoundsEnabled()) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const { rank } = REACTIONS[name];
+  if (waiting) {
+    if (waiting.rank >= rank) return;
+    dropWaiting();
+  }
+  settle(ctx, name, rank, ctx.currentTime);
+}
+
+function settle(ctx: AudioContext, name: Reaction, rank: number, asked: number) {
+  const now = ctx.currentTime;
+  const current = stage && now < stage.until ? stage : null;
+  if (current && current.rank >= rank) return;
+  const replace = current !== null && now - current.start < REPLACE_WINDOW_SECONDS;
+  const free = Math.max(noteFreeAt, current && !replace ? current.free : 0);
+  if (free > now) {
+    if (free - asked > MAX_WAIT_SECONDS) return;
+    const timer = window.setTimeout(() => {
+      waiting = null;
+      settle(ctx, name, rank, asked);
+    }, (free - now + SETTLE_SECONDS) * 1000);
+    waiting = { name, rank, asked, timer };
+    return;
+  }
+  play(name, {
+    onStart: (when) => {
+      release(when, SCENE_RELEASE_SECONDS, () => true);
+      const { body } = REACTIONS[name];
+      stage = { name, rank, start: when, free: when + body, until: when + body };
+    },
+  });
 }
 
 const clamp = (v: number, lo: number, hi: number) =>
@@ -288,6 +419,7 @@ const rung = (step: number) =>
 
 const WHOOSH_SECONDS = 0.26;
 const SLURP_SECONDS = 0.36;
+const POP_STEPS = [0, 2, 4, 7, 9, 12, 14, 16];
 
 export type DayProgress = { done: number; total: number };
 
@@ -307,29 +439,33 @@ export function playThwip(options?: { duration?: number; reach?: number }) {
 }
 
 export function playPop(combo = 0) {
-  play('pop', { rate: semitone(Math.min(combo, 7)) * vary(0.6) });
+  const step = POP_STEPS[clamp(Math.round(combo), 0, POP_STEPS.length - 1)];
+  play('pop', { rate: semitone(step) * vary(0.15) });
 }
 
 export function playFlyLand(step = 0, last = false) {
-  play(`fly-${rung(step)}`, { gain: last ? 1.25 : 1 });
+  play(`fly-${rung(step)}`, { gain: last ? 1.25 : 1, rate: vary(0.05) });
 }
 
 export function playSlurp(duration = 0.28) {
   const dur = clamp(duration, 0.12, 0.42);
   play('slurp', {
-    gain: 0.16,
+    gain: 0.1,
     rate: clamp(SLURP_SECONDS / dur, 0.85, 1.7) * vary(1),
   });
 }
 
-export function playGulp(golden = false) {
-  play('gulp', { rate: vary(0.5) });
-  if (golden) play('golden', { delay: 0.06 });
+export function playGulp() {
+  play('gulp', { rate: vary(0.3) });
+}
+
+export function playGolden() {
+  play('golden', { delay: 0.05 });
 }
 
 export function playTaskDone(progress?: DayProgress | null, combo = 0) {
   const step = progress ? dayProgressStep(progress) : combo;
-  play(`done-${rung(step)}`, { delay: 0.05 });
+  play(`done-${rung(step)}`, { delay: 0.05, rate: vary(0.05) });
 }
 
 export function playComboChime(combo: number) {
@@ -340,51 +476,55 @@ export function playComboChime(combo: number) {
 
 export function playPurchaseFanfare(tier: number) {
   const level = clamp(Math.round(tier), 0, 4) + 1;
-  play(`buy-${level as 1 | 2 | 3 | 4 | 5}`, { moment: true });
+  play(`buy-${level as 1 | 2 | 3 | 4 | 5}`, { scene: true });
 }
 
 export function playBreakChime() {
-  play('chime', { force: true, moment: true });
+  play('chime', { force: true, scene: true });
 }
 
 export function playSuccess() {
   play('saved');
 }
 
+export function playObjectiveDone() {
+  react('saved');
+}
+
 export function playQuestReady() {
-  play('quest', { moment: true });
+  react('quest');
 }
 
 export function playCelebrate() {
-  play('reward', { moment: true });
+  play('reward', { scene: true });
 }
 
 export function playDayComplete() {
-  play('day', { moment: true });
+  react('day');
 }
 
 export function playStreak() {
-  play('streak', { moment: true });
+  play('streak', { scene: true });
 }
 
 export function playMilestone() {
-  play('milestone', { moment: true });
+  play('milestone', { scene: true });
 }
 
 export function playLeapLand() {
-  play('leap', { moment: true });
+  play('leap', { scene: true });
 }
 
 export function playPlusWelcome() {
-  play('plus', { moment: true });
+  play('plus', { scene: true });
 }
 
 export function playTrainDepart() {
-  play('depart', { moment: true });
+  react('depart');
 }
 
 export function playTrainReturn() {
-  play('return', { moment: true });
+  react('return');
 }
 
 export function playStoryOpen() {

@@ -62,7 +62,7 @@ export function usePadSounds(active: boolean, gifts: PadGift[], local: number, s
       return;
     }
     if (moving[index].from && moving[index].reward.type !== 'FLIES') playBoxPop();
-    playFlyLand(3 + index * 2, index === moving.length - 1);
+    else playFlyLand(3 + index * 2, index === moving.length - 1);
     hapticImpact();
   });
 }
