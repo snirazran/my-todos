@@ -36,6 +36,17 @@ export function WaterLily({ open, className }: { open?: boolean; className?: str
   );
 }
 
+export function LilyPadArt() {
+  return (
+    <svg viewBox="0 0 128 38" aria-hidden>
+      <ellipse cx="64" cy="22" rx="61" ry="15" fill="none" stroke="#f0fff2" strokeWidth="2.5" opacity=".58" />
+      <path fill="#498844" d="M9 14a55 13 0 1 1 110 0v5c0 7-17 12-41 13l-16-8-10 8C27 31 9 26 9 19Z" />
+      <path fill="#aada5b" d="M9 14a55 13 0 1 1 110 0c0 7-17 12-41 13l-16-8-10 8C27 26 9 21 9 14Z" />
+      <path d="M21 11q8-4 21-5" stroke="#dafa87" strokeWidth="4" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
 export function WateringCan() {
   return (
     <svg className={styles.can} viewBox="0 0 114 92" aria-hidden>

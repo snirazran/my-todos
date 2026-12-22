@@ -109,6 +109,7 @@
 .play[data-scene="gifts"] .sun { transform: rotate(-6deg); }
 .play[data-scene="quests"] .sun { transform: rotate(35deg); }
 .play[data-scene="rest"] .sun { transform: rotate(78deg); }
+.play[data-scene="finale"] .sun { transform: rotate(322deg); }
 .moon { opacity: var(--night); transform: translate(23px, 100px); }
 .play[data-scene="rest"] .moon { transform: translate(0, 0); }
 .clouds { opacity: .72; transform: translateX(-22px); }
@@ -143,7 +144,7 @@
   line-height: 1.1;
   letter-spacing: -.045em;
 }
-.stage { position: relative; flex: none; display: flex; flex-direction: column; }
+.stage { position: relative; overflow-x: clip; flex: none; display: flex; flex-direction: column; }
 .bonusPreview { position: absolute; inset: 1% 30% 38%; display: grid; place-items: center; }
 .bonusPreview .prize { width: 100%; }
 .play[data-pass="true"] .bank svg { opacity: 0; }
@@ -246,7 +247,7 @@
   box-shadow: 0 4px 0 rgb(23 81 63 / 28%);
   font-weight: 700;
   font-size: 15px;
-  width: min(100%, 254px);
+  width: min(100%, 312px);
 }
 .stickerControl button {
   display: grid;
@@ -257,9 +258,23 @@
   flex: none;
 }
 .stickerControl button:active { background: #dcefcf; }
+.stickerControl .sendSticker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  width: auto;
+  border-radius: 24px;
+  line-height: 1.2;
+}
 @media (prefers-reduced-motion: no-preference) {
   .featuredSticker > svg:first-child { animation: stickerPop .32s ease-out; }
   .stickerChoice { transition: scale .15s ease-out; }
+}
+@keyframes nextIn {
+  from { opacity: 0; transform: translateX(-14px) scale(.94); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes stickerPop {
   0% { transform: scale(.65) rotate(-16deg); }
@@ -293,33 +308,9 @@
 .bank i:nth-of-type(4) { top: 52%; right: 10%; animation-delay: -1.9s; }
 .bank i:nth-of-type(5) { top: 14%; left: 32%; animation-delay: -1.3s; }
 .play[data-scene="rest"] .bank svg, .play[data-scene="gifts"] .bank svg { opacity: 0; }
+.play[data-friend] .bank .rightLily, .play[data-moment="leap"] .bank svg { opacity: 0; }
 .play[data-scene="rest"] .bank i { box-shadow: 0 0 10px 4px #fff387ad; }
-.prizes {
-  position: absolute;
-  inset: 1% 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: safe center;
-  gap: 6px;
-  overflow: auto;
-  padding: 8px;
-}
-.prizes li {
-  display: grid;
-  justify-items: center;
-  flex: 0 0 29%;
-  max-width: 45%;
-  font-size: 13px;
-  font-weight: 700;
-  color: #123624;
-}
 .prize { width: clamp(64px, 22cqw, 112px); aspect-ratio: 1; }
-.prizes li > span:last-of-type {
-  border-radius: 8px;
-  background: #fffdf5;
-  padding: 3px 6px;
-  overflow-wrap: anywhere;
-}
 .controls {
   position: relative;
   gap: 9px;
@@ -348,8 +339,38 @@
 }
 .controls svg { flex: none; }
 .controls .replay { width: 48px; padding-inline: 0; }
+
+.sampleAction[aria-disabled="true"] { opacity: .78; pointer-events: none; }
 .sampleAction:active { transform: translateY(3px); }
-.checkbox { border-radius: 6px; width: 21px; height: 21px; border: 2px solid #79a883; }
+.checkbox { display: grid; place-items: center; border-radius: 6px; width: 21px; height: 21px; border: 2px solid #79a883; }
+.checkbox[data-checked="true"] { background: #438837; border-color: #438837; color: #fff; }
+.next { padding-inline: 24px 20px; }
+.sum {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 20px;
+  border-radius: 24px;
+  background: #fffef7c9;
+  color: #1e5036;
+  font-size: 15px;
+  font-weight: 700;
+}
+.medalFly { display: grid; place-items: center; translate: 0 -6%; }
+.seen {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 9px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #438837;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.switcher button[aria-pressed="true"] .seen { box-shadow: 0 0 0 2px var(--chosen); }
 .tally {
   display: flex;
   align-items: center;
@@ -571,6 +592,8 @@
     border-radius: 50%;
     background: currentColor;
   }
+  .switcher button .seen { position: relative; inset: auto; order: 1; margin-left: auto; }
+  .switcher button:has(.seen)::after { display: none; }
   .shortLabel { display: none; }
   .fullLabel { display: inline; }
 }
@@ -624,6 +647,8 @@
   .grassRight { animation: breeze 4s -1.5s ease-in-out infinite alternate; }
   .ripples { animation: current 3s ease-in-out infinite alternate; }
   .wake { animation: wake 2.5s ease-in-out infinite alternate; }
+  .next { animation: nextIn .34s .1s ease-out both; }
+  .seen { animation: stickerPop .32s ease-out; }
   .bank i { animation: twinkle 2.5s ease-in-out infinite alternate; }
   .bank svg { animation: bob 4s ease-in-out infinite alternate; transition: opacity .25s ease-out; }
   .bank .rightLily { animation-delay: -2s; }
@@ -660,14 +685,14 @@
 @container (max-width: 365px) {
   .sampleAction { padding-inline: 11px; gap: 5px; font-size: 14px; }
 }
-.play[data-coach] .scene {
+.play[data-board] .scene {
   height: clamp(115px, min(48cqw, 70cqh - 262px), 244px);
   margin-block: clamp(18px, 4.5cqh, 34px) 0;
 }
-.play[data-coach] .skyArt { visibility: hidden; }
-.play[data-coach] .story { padding: 8px 12px 0; }
-.play[data-coach] .story h2 { font-size: clamp(22px, 7.4cqw, 34px); }
-.play[data-coach] .controls { padding-block: 4px 26px; }
+.play[data-board] .skyArt { visibility: hidden; }
+.play[data-board] .story { padding: 8px 12px 0; }
+.play[data-board] .story h2 { font-size: clamp(22px, 7.4cqw, 34px); }
+.play[data-board] .controls { padding-block: 4px 26px; }
 /* The benefits nav gets its own row above checkout, even for a tall demo.
    The wide dialog already puts it in a separate column. */
 @media (width < 820px), (height < 620px) {
@@ -687,10 +712,26 @@
   .switcher button { min-width: 0; }
 }
 @container (max-height: 530px) {
-  .play[data-coach] .story p { display: none; }
-  .play[data-coach] .scene { margin-top: 19px; }
+  .play[data-board] .story p { display: none; }
+  .play[data-board] .scene { margin-top: 19px; }
 }
 @container (max-height: 440px) {
-  .play[data-coach] .scene { height: 96px; }
-  .play[data-coach] .controls { padding-block: 0 20px; }
+  .play[data-board] .scene { height: 96px; }
+  .play[data-board] .controls { padding-block: 0 20px; }
+}
+.play[data-scene="finale"] .scene {
+  height: clamp(120px, min(56cqw, 78cqh - 262px), 300px);
+  margin-block: clamp(100px, 32cqw, 146px) 0;
+}
+.play[data-moment="room"] .scene {
+  width: calc(100% - 32px);
+  height: clamp(150px, min(80cqw, 100cqh - 290px), 380px);
+  margin: clamp(14px, 4cqh, 30px) auto 0;
+  overflow: hidden;
+  border: 5px solid #fffdf2;
+  border-radius: 26px;
+  box-shadow: 0 5px #0f3f4629, 0 12px 26px #0f3f4624;
+}
+@container (max-height: 500px) {
+  .play[data-moment="leap"] .scene { margin-top: 24px; margin-bottom: 8px; }
 }

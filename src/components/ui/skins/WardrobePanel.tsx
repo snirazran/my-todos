@@ -60,7 +60,7 @@ import { SavedLooksButton } from './LooksRow';
 import { SaveOutfitButton, SavedOutfitsGrid, useOutfitSaver } from './SavedOutfits';
 import { StyleShufflePill } from '@/components/ui/SkinRotation';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal, type PaywallPreviewItem } from '@/components/ui/PlusUpgradeModal';
 import { TradePanelSkeleton, WardrobeGridSkeleton } from '@/components/ui/Skeleton';
 import { mutateBackgrounds, type BackgroundItem } from '@/hooks/useBackgrounds';
 import {
@@ -340,10 +340,10 @@ function WardrobeManagerContent({
   >(null);
   const [plusOpen, setPlusOpen] = useState(false);
   const [plusPlacement, setPlusPlacement] = useState('premium_daily_deal');
-  const [plusPreview, setPlusPreview] = useState<ItemDef | null>(null);
+  const [plusPreview, setPlusPreview] = useState<PaywallPreviewItem | null>(null);
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const pendingDealRerollRef = React.useRef(false);
-  const openPlus = (placement: string, item?: ItemDef) => {
+  const openPlus = (placement: string, item?: PaywallPreviewItem) => {
     pendingDealRerollRef.current = false;
     setPlusPlacement(placement);
     setPlusPreview(item ?? null);
@@ -1919,7 +1919,10 @@ function WardrobeManagerContent({
         isPremium={!!data?.isPremium}
         onUpgrade={() => openPlus('wishlist_slots')}
         onUnlockPlus={
-          purchaseItem ? () => openPlus(purchaseTarget?.plusSale ? 'shop_plus_sale' : 'shop_plus_slot', purchaseItem) : undefined
+          purchaseItem ? () => openPlus(purchaseTarget?.plusSale ? 'shop_plus_sale' : 'shop_plus_slot', {
+            slot: purchaseItem.slot, riveIndex: purchaseItem.riveIndex, name: purchaseItem.name,
+            price: purchaseTarget?.price, salePrice: purchaseTarget?.plusSale?.price,
+          }) : undefined
         }
         equipLabel={purchaseBg ? 'Use background' : 'Equip now'}
         onBuy={async () => {
