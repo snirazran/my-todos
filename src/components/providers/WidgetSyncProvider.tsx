@@ -7,7 +7,7 @@ import { App } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useAuth } from '@/components/auth/AuthContext';
 import { INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
-import { todayTasksKey } from '@/hooks/useTaskData';
+import { fetchTodayTasks, todayTasksKey } from '@/hooks/useTaskData';
 import { streakKey } from '@/hooks/useLoginStreak';
 import { TASK_SYNC_EVENT } from '@/lib/taskSyncClient';
 import { useWidgetPinStore } from '@/lib/widget/pinStore';
@@ -43,9 +43,6 @@ type StreakResponse = {
 const WIDGET_ASK_WAIT_MS = 10 * 60 * 1000;
 const PLEDGE_ASK_DELAY_MS = 350;
 
-const cacheFetcher = (url: string) =>
-  fetch(url, { credentials: 'include' }).then((r) => r.json());
-
 /**
  * Mirrors today's list into the home screen widget, and replays anything the
  * widget queued while the webview was closed.
@@ -71,7 +68,7 @@ export function WidgetSyncProvider() {
   const shared = { revalidateOnMount: false, revalidateOnFocus: false };
   const { data: tasksData, mutate: refreshTasks } = useSWR<TasksResponse>(
     tasksKey,
-    cacheFetcher,
+    fetchTodayTasks,
     shared,
   );
   const { data: streakData } = useSWR<StreakResponse>(
