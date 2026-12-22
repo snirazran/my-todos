@@ -137,7 +137,7 @@ export function FriendFocusScene({
         createPortal(
           <svg
             key={grab.startAt}
-            className="pointer-events-none fixed inset-0 z-[1600]"
+            className="pointer-events-none fixed inset-0 z-[1160]"
             width={vp.w}
             height={vp.h}
             viewBox={`0 0 ${vp.w} ${vp.h}`}

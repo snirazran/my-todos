@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Model } from 'mongoose';
+import type { FriendMail } from '@/lib/friends/story';
 
 export type FriendshipSource = 'invite' | 'code' | 'qr';
 
@@ -8,6 +9,7 @@ export type FriendshipDoc = {
   userB: string;
   source: FriendshipSource;
   createdAt: Date;
+  mail?: FriendMail;
 };
 
 const FriendshipSchema = new Schema<FriendshipDoc>(
@@ -21,6 +23,7 @@ const FriendshipSchema = new Schema<FriendshipDoc>(
       default: 'code',
     },
     createdAt: { type: Date, default: Date.now },
+    mail: { type: Schema.Types.Mixed, default: undefined },
   },
   { collection: 'friendships' },
 );

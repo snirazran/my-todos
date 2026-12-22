@@ -128,7 +128,6 @@ export function AddFriendsSheet({
       </BaseSheet>
 
       <InviteFriendsModal
-        initialStep="overview"
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
       />
