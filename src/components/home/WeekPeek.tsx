@@ -507,7 +507,7 @@ const DROP_SLOT =
 
 
 const PAD_BUTTON =
-  'relative shrink-0 rounded-[50%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 type PeekFly = {
   ref: (el: HTMLElement | null) => void;

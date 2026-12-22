@@ -1237,7 +1237,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
                   e.currentTarget.click();
                 }
               }}
-              className="relative z-10 shrink-0 cursor-pointer rounded-[50%] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="relative z-10 shrink-0 cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {bulletContent ?? <FlyPad done={isDone} fly={null} />}
             </div>

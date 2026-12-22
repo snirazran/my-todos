@@ -79,10 +79,10 @@ export default function AboutIntroStep({ selections, onSelect, onNext, frogRef, 
               aria-describedby={checked ? undefined : 'first-fly-hint'}
               aria-disabled={checked}
               onClick={feed}
-              className="relative shrink-0 rounded-[50%] focus-visible:outline-primary"
+              className="relative shrink-0 rounded-full focus-visible:outline-primary"
             >
               <FlyPad done={caught} flyRef={(el) => { flyRefs.current.breath = el; }} />
-              {!checked && <span className="pointer-events-none absolute inset-0 rounded-[50%] border-2 border-primary/35 motion-safe:animate-[ping_1.65s_ease-out_9.25s_2]" />}
+              {!checked && <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/35 motion-safe:animate-[ping_1.65s_ease-out_9.25s_2]" />}
             </button>
           </div>
           {!checked && (
