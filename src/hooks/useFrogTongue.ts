@@ -82,7 +82,6 @@ export interface TongueRequest {
   allowGolden?: boolean;
   /** When the tongue is busy, line this catch up instead of dropping it. */
   queueIfBusy?: boolean;
-  /** How far through the day this catch lands, so its note climbs. */
   progress?: () => DayProgress;
   onPersist: () => Promise<void> | void;
 }
