@@ -962,14 +962,14 @@
   order: 2;
   border-radius: 17px;
 }
-.root[data-inline] .composer .primary:enabled {
+.root[data-inline] .composer .primary {
   --frog-green: #82c953;
   background-color: var(--frog-green);
   box-shadow: inset 0 -3px #509636, 0 2px #336627;
   color: #143913;
 }
-.root[data-inline] .composer .primary:enabled::before,
-.root[data-inline] .composer .primary:enabled::after {
+.root[data-inline] .composer .primary::before,
+.root[data-inline] .composer .primary::after {
   content: '';
   position: absolute;
   top: -4px;
@@ -980,6 +980,11 @@
     radial-gradient(circle at 45% 43%, white 1px, transparent 1.4px),
     radial-gradient(circle, #192d17 3px, var(--frog-green) 3.5px);
 }
+.root[data-inline] .composer .primary:disabled:not([data-waiting]) {
+  --frog-green: color-mix(in srgb, #82c953 58%, hsl(var(--card-raised)));
+  box-shadow: inset 0 -3px color-mix(in srgb, #509636 45%, var(--frog-green)), 0 2px color-mix(in srgb, #336627 40%, var(--frog-green));
+}
+.root[data-inline] .composer .primary:disabled:not([data-waiting]) svg { opacity: .55; }
 .root[data-inline] .composer .primary::before { left: 1px; }
 .root[data-inline] .composer .primary::after { right: 1px; }
 .root[data-inline] .composer .primary:enabled:active {

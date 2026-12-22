@@ -275,6 +275,7 @@ function Recorder({ inline, disabled, active, onActive, onText, onError }: Voice
       type="button"
       className={s.primary}
       disabled={disabled || isLoading}
+      data-waiting={(isLoading && !disabled) || undefined}
       aria-label={remote ? 'Record a voice message' : 'Dictate a task with your browser'}
       title={remote ? 'Record up to 30 seconds' : 'Use browser dictation'}
       onClick={start}
