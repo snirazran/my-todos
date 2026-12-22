@@ -1,7 +1,7 @@
 import { HOP } from '@/lib/thornHop';
 
 export type Particle = {
-  kind: 'drop' | 'leaf' | 'spark' | 'ring' | 'puff' | 'text';
+  kind: 'drop' | 'leaf' | 'spark' | 'ring' | 'puff' | 'text' | 'burst';
   x: number;
   y: number;
   vx: number;
@@ -14,13 +14,10 @@ export type Particle = {
   label?: string;
 };
 
-export type Tongue = { x: number; y: number; age: number; gold: boolean };
-
 export type FlyArt = { wings: HTMLImageElement; normal: HTMLImageElement; gold: HTMLImageElement };
 
 const INK = '#16382a';
-export const TONGUE_OUT = 55;
-export const TONGUE_BACK = 105;
+const ZONE = HOP.reach - 27;
 
 export function loadFlyArt(): FlyArt {
   const load = (name: string) => {
@@ -53,24 +50,52 @@ export function drawFly(ctx: CanvasRenderingContext2D, art: FlyArt, x: number, y
   ctx.restore();
 }
 
-export function drawTongue(ctx: CanvasRenderingContext2D, art: FlyArt, tongue: Tongue, mouthX: number, mouthY: number) {
-  const out = Math.min(1, tongue.age / TONGUE_OUT);
-  const back = Math.max(0, Math.min(1, (tongue.age - TONGUE_OUT) / TONGUE_BACK));
-  const reach = (1 - (1 - out) ** 3) * (1 - back * back);
-  const x = mouthX + (tongue.x - mouthX) * reach;
-  const y = mouthY + (tongue.y - mouthY) * reach;
-  const bend = Math.sin(reach * Math.PI) * 5;
-  if (out >= 1 || back > 0) drawFly(ctx, art, x, y, 30 * (1 - back * .5), 0, tongue.gold, back * .8);
-  else drawFly(ctx, art, tongue.x, tongue.y, 30, 0, tongue.gold);
+export function drawZone(ctx: CanvasRenderingContext2D, x: number, y: number, near: number, time: number, gold: boolean, open: number) {
+  const radius = ZONE * (1.35 - .35 * open) - near * 3;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = open * (.1 + .16 * near);
+  ctx.fillStyle = gold ? '#ffe066' : '#fffbea';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(time / 2600);
+  ctx.globalAlpha = open * (.6 + .4 * near);
   ctx.lineCap = 'round';
-  for (const [width, color] of [[8, '#661937'], [5, '#ff6380'], [1.6, '#ffb3bd']] as const) {
+  ctx.setLineDash([radius * Math.PI / 12, radius * Math.PI / 12]);
+  for (const [width, color] of [[4.4 + near, 'rgba(22,56,42,.35)'], [2.2 + near, gold ? '#ffe066' : '#fffbea']] as const) {
     ctx.lineWidth = width;
     ctx.strokeStyle = color;
     ctx.beginPath();
-    ctx.moveTo(mouthX, mouthY);
-    ctx.quadraticCurveTo((mouthX + x) / 2, (mouthY + y) / 2 - bend, x, y);
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+export function drawFlag(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, font: string, open: number) {
+  ctx.save();
+  ctx.font = '15px ' + font;
+  const width = ctx.measureText(label).width + 20;
+  ctx.translate(Math.max(HOP.trunk + 34 + width / 2, Math.min(HOP.width - HOP.trunk - 34 - width / 2, x)), y + 25);
+  ctx.scale(open, open);
+  ctx.beginPath();
+  ctx.arc(11.5 - width / 2, 11.5, 11.5, Math.PI / 2, Math.PI * 1.5);
+  ctx.lineTo(-6, 0);
+  ctx.lineTo(0, -6);
+  ctx.lineTo(6, 0);
+  ctx.arc(width / 2 - 11.5, 11.5, 11.5, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.fillStyle = '#ffd75e';
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'center';
+  ctx.fillText(label, 0, 17);
+  ctx.restore();
 }
 
 export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle[], dt: number, font: string) {
@@ -108,6 +133,22 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, p.size * open, p.size * open * .26, 0, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (p.kind === 'burst') {
+      const open = 1 - (1 - t) ** 3;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.spin);
+      ctx.lineCap = 'round';
+      for (const [width, color] of [[p.size * .24, INK], [p.size * .13, p.color]] as const) {
+        ctx.lineWidth = width * (1 - t);
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        for (let ray = 0; ray < 8; ray++) {
+          const angle = ray * Math.PI / 4, long = ray % 2 ? .8 : 1;
+          ctx.moveTo(Math.cos(angle) * p.size * (.55 + .5 * open), Math.sin(angle) * p.size * (.55 + .5 * open));
+          ctx.lineTo(Math.cos(angle) * p.size * (.75 + .75 * open) * long, Math.sin(angle) * p.size * (.75 + .75 * open) * long);
+        }
+        ctx.stroke();
+      }
     } else if (p.kind === 'puff') {
       ctx.globalAlpha = (1 - t) * .55;
       ctx.fillStyle = p.color;
@@ -166,7 +207,7 @@ export function sparkle(x: number, y: number, gold: boolean): Particle[] {
     const angle = i / count * Math.PI * 2;
     const speed = between(60, gold ? 150 : 100);
     return {
-      kind: 'spark', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      kind: 'spark', x: x + Math.cos(angle) * 19, y: y + Math.sin(angle) * 15, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
       age: 0, life: between(260, 460), size: gold ? 3.4 : 2.4, spin: 0, color: gold ? '#ffe066' : '#ffffff',
     };
   });

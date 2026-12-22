@@ -62,6 +62,9 @@
   font-weight: 700;
 }
 .chip svg { flex: none }
+.chase { height: 38px; padding-left: 5px; border-radius: 19px; animation: rise 300ms var(--snap) }
+.chase > svg { margin-left: 8px }
+.chase b { color: #ffd75e; font-weight: 700 }
 
 .button {
   display: flex;
@@ -139,6 +142,32 @@
   text-wrap: balance;
 }
 .today b { color: #ffd75e; font-weight: 700 }
+.race {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 64px;
+  margin-bottom: 14px;
+  padding: 7px 14px 7px 9px;
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  background: var(--cream);
+  box-shadow: inset 0 -4px 0 #ece2bd, 0 4px 0 var(--ink);
+  text-align: left;
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+.race:active { transform: translateY(4px); box-shadow: inset 0 -4px 0 #ece2bd, 0 0 0 var(--ink) }
+.race[data-tone=alert] { background: #ffe9a8; box-shadow: inset 0 -4px 0 #f3cd63, 0 4px 0 var(--ink) }
+.race > strong { flex: none; font-size: 24px; font-weight: 400; color: #2f7a35 }
+.race > svg { flex: none }
+.faces { display: flex; align-items: flex-end; flex: none }
+.faces > span { border-radius: 50%; box-shadow: 0 0 0 2.5px var(--ink) }
+.faces > span + span { margin-left: -15px; box-shadow: 0 0 0 2.5px var(--ink) }
+.faces > span[data-first=true] { z-index: 1 }
+.call { min-width: 0; flex: 1; font-size: 15px; line-height: 1.22; font-weight: 700 }
+.call b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 700 }
+.call small { display: block; margin-top: 1px; font-size: 13px; font-weight: 600; color: #5f6b4e }
 .signIn {
   display: flex;
   align-items: center;
@@ -181,6 +210,25 @@
   animation: bump 240ms var(--snap);
 }
 .arena .score[data-idle=true] { opacity: 0 }
+
+.place {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--stage-top) + var(--u) * 222);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 8);
+  font-size: calc(var(--u) * 25);
+  line-height: 1;
+  color: var(--cream);
+  text-shadow: 0 calc(var(--u) * 2) 0 rgb(22 56 42 / .35), 0 0 calc(var(--u) * 12) rgb(22 56 42 / .45);
+  transition: opacity 200ms ease;
+}
+.place[data-idle=true] { opacity: 0 }
+.place span { animation: roll 260ms var(--snap) }
+.place i { font-size: .82em; font-style: normal; color: #c6f27a; animation: climb 1100ms var(--snap) both }
 
 .tree {
   position: absolute;
@@ -366,11 +414,17 @@
   box-shadow: 0 4px 0 var(--ink);
 }
 .ribbon[data-gold=true] { background: linear-gradient(#ffdc62, #f7ab2c) }
-.total { display: block; height: 92px; font-size: 104px; line-height: 1.05; font-weight: 400; color: #2f7a35 }
-.facts { display: flex; justify-content: center; gap: 8px; margin-top: 12px }
-.facts div { flex: 1; padding: 7px 4px 6px; border-radius: 14px; background: #f3ebcb }
-.facts dt { font-size: 12px; font-weight: 600; color: #5f6b4e }
-.facts dd { font-size: 20px; line-height: 1.2; font-weight: 700 }
+.total { display: block; height: 78px; font-size: 90px; line-height: 1.05; font-weight: 400; color: #2f7a35 }
+.standing { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+.standing span { padding: 4px 11px; border-radius: 12px; background: #f3ebcb; font-size: 14px; font-weight: 600; color: #5f6b4e }
+.standing b { font-weight: 700; color: var(--ink) }
+.ladder { display: grid; gap: 4px; margin-top: 12px; text-align: left }
+.ladder li { position: relative; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px 0 6px; border-radius: 15px; background: #f3ebcb; font-size: 15px; font-weight: 700 }
+.ladder li[data-me=true] { z-index: 1; background: linear-gradient(#b6e85c, #8ccb45); box-shadow: 0 0 0 2.5px var(--ink) }
+.ladder bdi { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ladder em { padding: 2px 8px; border-radius: 9px; background: #dfe8c3; font-size: 12px; font-style: normal; color: #2f7a35; animation: fade 260ms 240ms ease backwards }
+.ladder strong { font-size: 21px; font-weight: 400 }
+.climbed { animation: shine 520ms ease }
 .next { margin-top: 14px; font-size: 15px; font-weight: 600 }
 .next b { font-weight: 700; color: #2f7a35 }
 .next span { display: block; height: 16px; margin-top: 8px; padding: 2px; border: 2.5px solid var(--ink); border-radius: 9px; background: #dfe8c3 }
@@ -379,6 +433,13 @@
 .note b { color: #2f7a35 }
 .card .signIn { color: #2f7a35; margin-bottom: -8px }
 
+@keyframes roll { from { transform: translateY(60%); opacity: 0 } }
+@keyframes climb {
+  0% { transform: translateY(70%) scale(.6); opacity: 0 }
+  18%, 70% { transform: none; opacity: 1 }
+  100% { opacity: 0 }
+}
+@keyframes shine { 40% { transform: scale(1.04) } }
 @keyframes bump { from { transform: scale(1.14) } }
 @keyframes drift { to { transform: translateX(calc(var(--u) * 80)) } }
 @keyframes rise { from { transform: translateY(40px); opacity: 0 } }
@@ -399,12 +460,12 @@
   80% { transform: translate(3px, -1px) }
 }
 @media (max-height: 700px) {
-  .title { top: calc(var(--top) + 30px) }
-  .title img { width: min(66vw, 38dvh) }
+  .title { top: calc(var(--top) + 44px) }
+  .title img { width: min(60vw, 35dvh) }
   .result { padding: calc(var(--top) + 66px) 0 calc(var(--bottom) + 10px) }
-  .total { height: 72px; font-size: 80px }
+  .total { height: 62px; font-size: 70px }
 }
 @media (prefers-reduced-motion: reduce) {
-  .world[data-shake=true], .score, .water > span, .hint svg, .card, .result > *, .title img, .next i { animation: none }
+  .world[data-shake=true], .score, .place > *, .chase, .climbed, .water > span, .hint svg, .card, .result > *, .title img, .next i { animation: none }
   .thorn, .thorn[data-on=true] { transition-duration: 1ms }
 }

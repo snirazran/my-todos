@@ -11,6 +11,7 @@ registerHooks({
 });
 const { flyDay, flyStreak } = await import('../src/lib/flyChallenge.ts');
 const { flyGameReward, sanitizeFlyGameName, seededFlyGameRandom } = await import('../src/lib/flyGame.ts');
+const { beatenShare, placeOf, raceCall, raceRows, raceTargets } = await import('../src/lib/flyRace.ts');
 const { HOP, createHop, hopSeed, replayHop, thornCount, wallFor } = await import('../src/lib/thornHop.ts');
 
 const end = Date.parse('2026-12-31T23:59:59.999Z');
@@ -91,6 +92,19 @@ for (let i = 0; i < 366; i++) {
   assert(replayed.score >= stats.score);
   assert.deepEqual(replayed, replayHop(seed, taps));
 }
+
+const ladder = [[0, 5], [1, 56], [3, 40], [9, 20], [20, 3], [33, 1]].map(([score, count], i) => ({ score, count, name: 'P' + i }));
+const friend = (name, score, passedYou) => ({ name, score, passedYou, me: false });
+assert.equal(placeOf(ladder, 33), 1);
+assert.equal(placeOf(ladder, 9), 5);
+assert.equal(beatenShare(ladder, 34), 100);
+assert.equal(beatenShare([], 4), null);
+assert.equal(raceCall({ friends: [friend('Dan', 7, true)], ladder }, 5).title, 'Dan passed you!');
+assert.equal(raceCall({ friends: [friend('Maya', 9), friend('Dan', 4)], ladder }, 5).title, 'Maya is 4 ahead of you');
+assert.equal(raceCall({ friends: [friend('Maya', 9)], ladder }, 10).tone, 'lead');
+assert.deepEqual(raceRows({ friends: [friend('Maya', 9), friend('Dan', 4), friend('Lior', null)], ladder }, 5).rows.map(row => row.name), ['Maya', 'You', 'Dan']);
+assert.equal(raceTargets({ friends: [], ladder }, 0, 0, 0).at(-1).kind, 'lead');
+for (let best = 0; best < 40; best++) assert(raceCall({ friends: [], ladder }, best));
 
 const seed = hopSeed('2027-01-01');
 assert.equal(replayHop(seed, [0]).score <= 1, true);

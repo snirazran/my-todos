@@ -1,3 +1,4 @@
+import type { FrogIndices } from './friends/indices';
 import type { HopStats } from './thornHop';
 
 export const DAY_MS = 86_400_000;
@@ -25,17 +26,24 @@ export function flyStreak(days: string[], current: string) {
   return streak;
 }
 
-export type FlyLeader = { name: string; score: number; me: boolean; rank: number };
-export type FlyStanding = {
-  leaders: FlyLeader[];
-  next: { name: string; score: number } | null;
-  total: number;
+export type FlyPlayer = {
+  name: string;
+  score: number | null;
   rank: number | null;
+  me: boolean;
+  indices?: FrogIndices;
+  passedYou?: boolean;
 };
+export type FlyRung = { score: number; count: number; name: string; indices?: FrogIndices };
+
 export type FlyBoard = ReturnType<typeof flyDay> & {
   boardDay: string;
-  everyone: FlyStanding;
-  friends: FlyStanding | null;
+  total: number;
+  rank: number | null;
+  leaders: FlyPlayer[];
+  near: FlyPlayer[];
+  ladder: FlyRung[];
+  friends: FlyPlayer[] | null;
   eligible: boolean;
   attempted: boolean;
   result: HopStats | null;

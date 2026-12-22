@@ -14,9 +14,11 @@ import { hapticCelebrate } from '@/lib/haptics';
 import { containsProfanity } from '@/lib/profanity';
 import { shareLink } from '@/lib/share';
 import { cn } from '@/lib/utils';
-import type { FlyBoard } from '@/lib/flyChallenge';
+import type { FlyBoard, FlyRung } from '@/lib/flyChallenge';
 import type { HopStats } from '@/lib/thornHop';
-import { HopArena, type Goal } from './HopArena';
+import { beatenShare, fieldSize, placeOf, raceRows, raceTargets, rankText, type RaceRow, type Target } from '@/lib/flyRace';
+import { HopArena } from './HopArena';
+import { Face, RaceCard, RaceLadder } from './Race';
 import { SKIES } from './skies';
 import { FlyReminder, FlyStandings, ResetClock } from './FlyStandings';
 import { readLocal, saveLocal } from './flyClient';
@@ -26,23 +28,6 @@ import styles from './ThornHop.module.css';
 
 const PRIMARY = cn('font-display', styles.button, styles.primary);
 const QUIET = cn(styles.button, styles.quiet);
-
-type Target = { score: number; text: string; passed: string };
-
-function targetsFor(board: FlyBoard | undefined, allTime: number, rival: number): Target[] {
-  const people = new Map<string, number>();
-  for (const group of [board?.friends, board?.everyone]) {
-    if (!group) continue;
-    for (const row of [...group.leaders.filter(leader => !leader.me), ...(group.next ? [group.next] : [])]) {
-      people.set(row.name, Math.max(row.score, people.get(row.name) ?? 0));
-    }
-  }
-  return [
-    ...Array.from(people, ([name, score]) => ({ score, text: 'to pass ' + name, passed: 'Passed ' + name + '!' })),
-    ...(rival ? [{ score: rival, text: 'to beat your friend', passed: 'Challenge beaten!' }] : []),
-    ...(allTime ? [{ score: allTime, text: 'for a new record', passed: 'New record!' }] : []),
-  ].sort((a, b) => a.score - b.score);
-}
 
 function nextGoal(score: number, targets: Target[]) {
   const target = targets.find(item => item.score >= score);
@@ -76,34 +61,43 @@ function ShareScore({ score, day }: { score: number; day: string }) {
   );
 }
 
-function ResultCard({ result, best, tries, targets, rank, day, onAgain, onBoard, children }: {
+function ResultCard({ result, best, tries, targets, board, indices, day, onAgain, onBoard, children }: {
   result: HopResult;
   best: number;
   tries: number;
   targets: Target[];
-  rank: number | null | undefined;
+  board: FlyBoard | undefined;
+  indices: RaceRow['indices'];
   day: string;
   onAgain: () => void;
   onBoard: () => void;
   children?: React.ReactNode;
 }) {
   const { score } = result.stats;
-  const goal = nextGoal(score, targets.filter(target => target.passed !== 'New record!' || target.score > score));
-  const title = result.record ? 'New record!' : result.dayBest && result.previous > 0 ? 'New best today!' : 'Try ' + tries;
+  const { rows } = raceRows(board, best, indices);
+  const above = rows[rows.findIndex(row => row.me) - 1];
+  const far = nextGoal(best, targets.filter(target => target.kind !== 'best'));
+  const goal = above && (!far || above.score + 1 < far.at) ? { at: above.score + 1, text: 'to pass ' + above.name } : far;
+  const improved = result.record || (result.dayBest && result.previous > 0);
+  const title = result.record ? 'New record!' : improved ? 'New best today!' : 'Try ' + tries;
+  const ladder = board?.ladder ?? [];
+  const crowd = fieldSize(ladder);
+  const share = beatenShare(ladder, best);
   return (
     <section className={styles.result} aria-live="polite">
       <div className={styles.card}>
-        <p className={cn('font-display', styles.ribbon)} data-gold={result.record || (result.dayBest && result.previous > 0)}>{title}</p>
+        <p className={cn('font-display', styles.ribbon)} data-gold={improved}>{title}</p>
         <strong className={cn('font-display', styles.total)}>{score}</strong>
-        <dl className={styles.facts}>
-          <div><dt>Best today</dt><dd>{best}</dd></div>
-          {!!rank && <div><dt>Rank</dt><dd>#{rank}</dd></div>}
-          <div><dt>Flies</dt><dd>{result.stats.flies}</dd></div>
-        </dl>
+        <p className={styles.standing}>
+          {!result.dayBest && <span>Best today <b>{best}</b></span>}
+          {crowd > 0 && <span><b>{rankText(placeOf(ladder, best))}</b> of {(crowd + 1).toLocaleString('en-US')}</span>}
+          {result.dayBest && crowd >= 20 && !!share && share >= 50 && <span>Ahead of <b>{share}%</b></span>}
+        </p>
+        <RaceLadder board={board} from={result.dayBest ? result.previous : best} to={best} indices={indices} />
         {goal && (
           <div className={styles.next}>
-            <p><b>{goal.at - score} more</b> {goal.text}</p>
-            <span><i style={{ width: Math.max(8, 100 * score / goal.at) + '%' }} /></span>
+            <p><b>{goal.at - best} more</b> {goal.text}</p>
+            <span><i style={{ width: Math.max(8, 100 * best / goal.at) + '%' }} /></span>
           </div>
         )}
         {children}
@@ -140,6 +134,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const [result, setResult] = useState<HopResult | null>(null);
   const [goals, setGoals] = useState<Target[]>([]);
   const [boardOpen, setBoardOpen] = useState(false);
+  const [ladder, setLadder] = useState<FlyRung[]>([]);
   const [points, setPoints] = useState(0);
   const [editing, setEditing] = useState(false);
   const soundsEnabled = useCatchSoundsEnabled();
@@ -152,8 +147,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const challenge = Number(params.get('challenge'));
   const pastLink = !!params.get('day') && params.get('day') !== daily.day;
   const rival = !pastLink && challenge > 0 && Number.isSafeInteger(challenge) && challenge < 1000 ? challenge : 0;
-  const rank = friends ? board?.friends?.rank : board?.everyone.rank;
-  const targets = useMemo(() => targetsFor(board, allTime, rival), [board, allTime, rival]);
+  const targets = useMemo(() => raceTargets(board, best, allTime, rival), [board, best, allTime, rival]);
 
   useEffect(() => {
     run.current = daily.begin;
@@ -167,6 +161,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     primeCatchSounds();
     const next = run.current();
     setGoals(targets);
+    setLadder(board?.ladder ?? []);
     setPoints(0);
     setCourse(value => ({ ...next, round: value.round + 1 }));
     setPhase('play');
@@ -207,7 +202,6 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   };
 
   const live = goals.find(goal => goal.score >= points);
-  const rivals: Goal[] = goals.map(goal => ({ score: goal.score, label: goal.passed }));
   const signIn = !uid && !daily.loading && (
     <Link href={login} className={styles.signIn}
       onClick={() => trackAnalyticsEvent('fly_game_signup_clicked', { score: best, fly_amount: daily.reward })}>
@@ -233,7 +227,10 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
           <span className={styles.chip}><Flame size={17} fill="#ffb52e" color="#f08a24" />{board.streak} day{board.streak === 1 ? '' : 's'}</span>
         )}
         {phase === 'play' && live && (
-          <span className={styles.chip}><Trophy size={15} strokeWidth={3} color="#ffd75e" /><span className="truncate">{live.score + 1} {live.text}</span></span>
+          <span key={live.score} className={cn(styles.chip, styles.chase)}>
+            {live.indices ? <Face indices={live.indices} size={30} /> : <Trophy size={16} strokeWidth={3} color="#ffd75e" />}
+            <span className="truncate"><b>{live.score + 1 - points}</b> {live.text}</span>
+          </span>
         )}
         {soundsEnabled && (
           <button type="button" aria-label={sound ? 'Mute game sounds' : 'Turn on game sounds'} className={styles.round}
@@ -245,7 +242,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
 
       {visible && (
         <HopArena seed={course.seed} round={course.round} active={phase !== 'lobby'} resting={phase === 'over'}
-          sound={sound && soundsEnabled} best={course.best} rivals={rivals} indices={indices}
+          sound={sound && soundsEnabled} targets={goals} ladder={ladder} indices={indices}
           onScore={setPoints} onEnd={finish} />
       )}
 
@@ -256,11 +253,13 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
         </h1>
         <div className={styles.lobbyFrog} data-fly-game-frog />
         <div className={styles.panel} data-fly-game-card>
-          <p className={styles.today}>
-            {best > 0 ? (
-              <>Best today <b>{best}</b>{rank ? <> · <b>#{rank}</b>{friends ? ' among friends' : ''}</> : ''}</>
-            ) : rival ? <>Your friend got <b>{rival}</b>. Same thorns for you.</> : 'Fly from tree to tree. Don’t touch the thorns.'}
-          </p>
+          {rival && !best ? (
+            <p className={styles.today}>Your friend got <b>{rival}</b>. Same course for you.</p>
+          ) : board && (board.ladder.length || best) ? (
+            <RaceCard board={board} best={best} indices={indices} onOpen={() => setBoardOpen(true)} />
+          ) : (
+            <p className={styles.today}>Eat the flies. Don’t touch the thorns.</p>
+          )}
           {pastLink && <p className={styles.today}>That course is gone. Today’s thorns are new.</p>}
           <button type="button" className={PRIMARY} disabled={invalidName || !visible} onClick={again}>
             <Play size={24} fill="currentColor" /> Play
@@ -274,7 +273,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
       </div>
 
       {phase === 'over' && result && (
-        <ResultCard result={result} best={best} tries={tries} targets={targets} rank={rank} day={daily.day}
+        <ResultCard result={result} best={best} tries={tries} targets={targets} board={board} indices={indices} day={daily.day}
           onAgain={again} onBoard={() => setBoardOpen(true)}>
           {notes}
         </ResultCard>
@@ -297,7 +296,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
               </button>
             ))}
             {editing && invalidName && <p className="mb-2 text-[13px] font-semibold text-destructive">Choose a friendly name.</p>}
-            <FlyStandings today={today} uid={uid} startWithFriends={friends} login={login} />
+            <FlyStandings today={today} uid={uid} best={best} indices={indices} login={login} />
             {board && <p className="mt-4 text-center text-[13px] font-semibold text-muted-foreground"><ResetClock board={board} /></p>}
             {board && <FlyReminder board={board} onChange={reminder => void today.mutate({ ...board, reminder }, false)} />}
             {banner.hidden && (

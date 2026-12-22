@@ -17,7 +17,8 @@ export const HOP = {
   slots: 12,
   thorn: 30,
   thornBase: 8,
-  reach: 46,
+  reach: 76,
+  flyWait: 24,
   goldTicks: 330,
   maxTicks: 36_000,
 };
@@ -62,7 +63,8 @@ export function wallFor(seed: number, tree: number, previous: number) {
 
 function flyFor(seed: number, id: number, from: number): HopFly {
   const random = stream(seed, 0x2f17, id);
-  const side = random() < .5 ? 0 : 1;
+  if (!id) return { id, from, gold: false, x: 262, y: 236 };
+  const side = (id + (random() < .25 ? 1 : 0)) % 2;
   return {
     id, from, gold: id % 6 === 5,
     x: 112 + side * 84 + random() * 52,
@@ -106,7 +108,7 @@ export function createHop(seed: number) {
   const hop = {
     seed, tick: 0, x: HOP.width / 2, y: 330, vy: 0, dir: 1 as 1 | -1,
     tilt: 0, speed: HOP.speed, trees: 0, flies: 0, gold: 0, score: 0,
-    ...wallFor(seed, 0, 5), fly: flyFor(seed, 0, 60), over: false, nearest: Infinity,
+    ...wallFor(seed, 0, 5), fly: flyFor(seed, 0, 0), over: false, nearest: Infinity,
   };
 
   function thornGap() {
@@ -156,9 +158,9 @@ export function createHop(seed: number) {
         if (fly.gold) hop.gold++;
         hop.flies++;
         events.push({ type: 'fly', fly });
-        hop.fly = flyFor(seed, fly.id + 1, hop.tick + 30);
+        hop.fly = flyFor(seed, fly.id + 1, hop.tick + HOP.flyWait);
       } else if (fly.gold && hop.tick >= fly.from + HOP.goldTicks) {
-        hop.fly = flyFor(seed, fly.id + 1, hop.tick + 30);
+        hop.fly = flyFor(seed, fly.id + 1, hop.tick + HOP.flyWait);
       }
     }
 
@@ -166,7 +168,6 @@ export function createHop(seed: number) {
       hop.x = hop.dir > 0 ? RIGHT : LEFT;
       hop.dir = hop.dir > 0 ? -1 : 1;
       hop.trees++;
-      hop.score++;
       hop.speed = Math.min(HOP.topSpeed, HOP.speed + hop.trees * HOP.speedGain);
       Object.assign(hop, wallFor(seed, hop.trees, hop.gap));
       events.push({ type: 'tree', close: hop.nearest < 4 });
@@ -200,7 +201,7 @@ export function replayHop(seed: number, taps: unknown): HopStats | null {
 
 export function hopSeed(day: string) {
   let hash = 0x811c9dc5;
-  for (const char of 'thorn-hop-v2:' + day) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  for (const char of 'thorn-hop-v3:' + day) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
   hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
   return (hash ^ (hash >>> 13)) >>> 0;
 }

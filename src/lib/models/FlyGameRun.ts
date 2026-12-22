@@ -61,6 +61,7 @@ const FlyGameRunSchema = new Schema<FlyGameRunDoc>(
 
 FlyGameRunSchema.index({ verified: 1, score: -1, maxCombo: -1, submittedAt: 1 });
 FlyGameRunSchema.index({ day: 1, verified: 1, score: -1, maxCombo: -1, submittedAt: 1 });
+FlyGameRunSchema.index({ day: 1, game: 1, verified: 1, score: -1, submittedAt: 1 });
 FlyGameRunSchema.index({ ownerUserId: 1, verified: 1, day: -1 });
 
 if (mongoose.models.FlyGameRun && !mongoose.models.FlyGameRun.schema.path('game')) {
