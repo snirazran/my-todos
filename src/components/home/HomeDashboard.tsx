@@ -92,6 +92,7 @@ import {
   useRoomNight,
 } from '@/hooks/useRoom';
 import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
+import { useStyleMoment } from '@/components/home/useStyleMoment';
 import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
 import { TRAIN_FROG_ART_BOTTOM, withFrogArtBottom } from '@/lib/room/geometry';
@@ -802,6 +803,21 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const [frogDressed, setFrogDressed] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
   const markFrogDressed = useCallback(() => setFrogDressed(true), []);
+  const styleMoment = useStyleMoment({
+    enabled:
+      roomDocked &&
+      frogDressed &&
+      !adventure.carriageVisible &&
+      !adventure.talkBubble &&
+      chatSpeech === null &&
+      !grab &&
+      !cinematic,
+    frogRef,
+  });
+  const speechCue =
+    (styleMoment.speechCue?.at ?? 0) > (adventure.speechCue?.at ?? 0)
+      ? styleMoment.speechCue
+      : adventure.speechCue;
   const markRoomReady = useCallback(() => setRoomReady(true), []);
   const showingSkeleton = sessionLoading || (!!user && isLoading && tasks.length === 0);
   const launchReady =
@@ -1017,10 +1033,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               hunger={roomConcept ? undefined : user ? hungerStatus.hunger : 1000}
               maxHunger={roomConcept ? undefined : user ? hungerStatus.maxHunger : 10000}
               animateHunger={!!user}
-              speechCue={adventure.speechCue}
+              speechCue={speechCue}
               fixedSpeech={chatSpeech}
               showSpeechBubble={chatSpeech !== ''}
-              speechOverride={chatSpeech !== null ? null : adventure.talkBubble}
+              speechOverride={chatSpeech !== null ? null : (adventure.talkBubble ?? styleMoment.bubble)}
               onFrogTap={chatSpeech !== null ? undefined : adventure.onFrogTap}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Icon } from '@/components/ui/Icon';
+import { ItemArt, TILE_TONE } from '@/components/ui/skins/ItemArt';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { STATUS_DOCK_CARD } from '@/components/home/StatusDock';
 import { useTryOnStore } from '@/lib/tryOnStore';
@@ -110,12 +110,13 @@ export function TryOnPill({
               )}
             >
               <span
+                aria-hidden
                 className={cn(
-                  'grid h-11 w-11 shrink-0 place-items-center rounded-xl',
-                  config.bg,
+                  'relative h-12 w-12 shrink-0 overflow-hidden rounded-xl ring-1',
+                  TILE_TONE[offer.rarity],
                 )}
               >
-                <Icon name="shuffle" className="h-7 w-7" />
+                <ItemArt item={offer} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-bold leading-tight text-foreground">
