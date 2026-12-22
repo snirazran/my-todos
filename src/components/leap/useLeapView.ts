@@ -16,6 +16,17 @@ export function useLeapView(enabled = true) {
   });
 }
 
+export async function claimJoinGifts(): Promise<string[]> {
+  const res = await fetch('/api/leap', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ joinSeen: true }),
+  });
+  if (!res.ok) throw new Error('Could not claim the welcome gift');
+  const payload = await res.json();
+  return payload.joinGiftIds ?? [];
+}
+
 export async function patchLeap(body: Record<string, unknown>) {
   await fetch('/api/leap', {
     method: 'PATCH',
