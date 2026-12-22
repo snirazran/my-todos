@@ -6,7 +6,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { Check, CalendarDays } from 'lucide-react';
 import { animate, motion, useMotionValue } from 'framer-motion';
 import { useDaySwipe } from './useDaySwipe';
-import TaskDetailSheet from '@/components/board/TaskDetailSheet';
+import { PeekTaskSheet } from '@/components/home/PeekTaskSheet';
 import { EditScopeDialog } from '@/components/board/EditScopeDialog';
 import { DeleteDialog } from '@/components/ui/DeleteDialog';
 import { EditTaskDialog } from '@/components/ui/EditTaskDialog';
@@ -1097,36 +1097,16 @@ export function DayPeek({
         </ul>
       )}
 
-      <TaskDetailSheet
-          open={!!detail}
-          onOpenChange={open => { if (!open) setDetailId(null); }}
-          task={detail}
-          tags={tags?.map(tag => ({ ...tag, color: tag.color ?? 'currentColor' }))}
-          isCompleted={!!detail?.completed}
-          isWeekly={detail?.type === 'weekly'}
-          isPast={isPast}
-          monthlyAnchorYmd={date}
-          onEdit={detail ? () => setAction({ kind: 'edit', task: detail }) : undefined}
-          onDelete={detail ? () => setAction({ kind: 'delete', task: detail }) : undefined}
-          onComplete={isPast && detail ? () => void togglePast(detail) : undefined}
-          onDuplicate={onDuplicate && detailId ? when => void onDuplicate(detailId, when).then(refreshBoard) : undefined}
-          onUpdateDetails={async details => {
-            if (!detailId) return;
-            try {
-              const res = await fetch('/api/tasks', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  taskId: detailId, date, details,
-                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                }),
-              });
-              if (!res.ok) throw new Error();
-              refreshBoard();
-            } catch {
-              showNotification('Couldn’t save task details. Try again.');
-            }
-          }}
+      <PeekTaskSheet
+        date={date}
+        task={detail}
+        tags={tags ?? []}
+        isPast={isPast}
+        onClose={() => setDetailId(null)}
+        onToggle={(t) => void togglePast(t)}
+        onEdit={(t) => setAction({ kind: 'edit', task: t })}
+        onDelete={(t) => setAction({ kind: 'delete', task: t })}
+        onDuplicate={onDuplicate && ((t, when) => void onDuplicate(t.id, when).then(refreshBoard))}
       />
       <EditTaskDialog
         open={action?.kind === 'edit' && pendingName === null}
