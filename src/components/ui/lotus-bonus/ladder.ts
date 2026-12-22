@@ -44,8 +44,8 @@ export function fliesShown(amount: number, steps: LotusStep[]) {
 }
 
 const ROWS = [
-  { max: 5, y: -214, gap: 62, sag: 8 },
-  { max: 6, y: -266, gap: 54, sag: 6 },
+  { max: 5, y: -242, gap: 62, sag: 8 },
+  { max: 6, y: -292, gap: 54, sag: 6 },
 ];
 
 export function flySlots(count: number) {

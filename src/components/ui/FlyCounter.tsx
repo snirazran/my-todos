@@ -7,7 +7,7 @@ import Fly from '@/components/ui/fly';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { useSheetStore } from '@/lib/sheetStore';
 import { isFlyEarnActive } from '@/lib/flyEarn';
-import { isFlyCounterHeld, subscribeFlyCounterHold } from '@/lib/flyFlight';
+import { afterFliesLand, isFlyCounterHeld, subscribeFlyCounterHold } from '@/lib/flyFlight';
 import { hapticTick } from '@/lib/haptics';
 import { useWishlist } from '@/hooks/useWishlist';
 import { cn } from '@/lib/utils';
@@ -148,14 +148,14 @@ export function FlyCounter({
       pendingDeltaRef.current += delta;
       return;
     }
-    celebrate(delta);
+    afterFliesLand(() => celebrate(delta));
   }, [balance, alwaysCelebrate, anySheetOpen, celebrate]);
 
   useEffect(() => {
     if (anySheetOpen || pendingDeltaRef.current <= 0) return;
     const delta = pendingDeltaRef.current;
     pendingDeltaRef.current = 0;
-    celebrate(delta);
+    afterFliesLand(() => celebrate(delta));
   }, [anySheetOpen, celebrate]);
 
   const isMobile = variant === 'mobile';
