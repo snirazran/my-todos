@@ -4,6 +4,8 @@
   --lip: #5a963e;
   --groove: #a3d27f;
   --tick: #57983c;
+  --done: #6cb553;
+  --done-rim: #539a40;
   --press: 0px;
   position: relative;
   display: block;
@@ -19,6 +21,8 @@
   --lip: #4b7d38;
   --groove: #83b763;
   --tick: #8fce6c;
+  --done: #4b913a;
+  --done-rim: #3a742d;
 }
 
 :is(button, [role='button']):active > .pad:not([data-done]) {
@@ -65,7 +69,9 @@
   transform-origin: 95% 92%;
   transition:
     transform 280ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 100ms ease-out;
+    opacity 100ms ease-out,
+    fill 400ms ease 240ms,
+    stroke 400ms ease 240ms;
 }
 
 .front {
@@ -126,8 +132,13 @@
   stroke: #fff;
 }
 
-.pad[data-done] {
-  transform: scale(0.8);
+.pad[data-done] .fill {
+  fill: var(--done);
+  stroke: var(--done-rim);
+}
+
+.pad[data-done] .check {
+  transform: translate(24.7px, 24.6px) scale(0.92) translate(-23.4px, -26.2px);
 }
 
 .fly {
