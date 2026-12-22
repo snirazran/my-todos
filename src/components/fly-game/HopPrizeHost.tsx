@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
+import { useLeapView } from '@/components/leap/useLeapView';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import type { FlyStatus } from '@/lib/flyChallenge';
 import type { FlyPrizeClaim } from '@/lib/flyPrize';
@@ -20,15 +21,18 @@ export function HopPrizeHost() {
   const pathname = usePathname();
   const inGame = pathname === '/fly-catch';
   if (loading || !user || !(inGame || pathname === '/')) return null;
-  return <PrizeOnArrival key={user.uid + pathname} uid={user.uid} delay={inGame ? GAME_DELAY_MS : HOME_DELAY_MS} />;
+  return <PrizeOnArrival key={user.uid + pathname} uid={user.uid} inGame={inGame} />;
 }
 
-function PrizeOnArrival({ uid, delay }: { uid: string; delay: number }) {
+function PrizeOnArrival({ uid, inGame }: { uid: string; inGame: boolean }) {
+  const delay = inGame ? GAME_DELAY_MS : HOME_DELAY_MS;
   const { data } = useFlyData<FlyStatus>('status', uid);
   const [won, setWon] = useState<FlyPrizeClaim>();
   const settled = useRef(false);
   const focusing = useFrogodoroStore(state => state.timerActive && state.isRunning && state.phase === 'focus');
-  const day = focusing ? undefined : data?.prize?.day;
+  const { data: leap, isLoading: leapLoading } = useLeapView(!inGame);
+  const leapFirst = !inGame && (leapLoading || !!leap?.weekResult);
+  const day = focusing || leapFirst ? undefined : data?.prize?.day;
 
   useEffect(() => {
     if (!day || settled.current) return;
