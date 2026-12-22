@@ -145,6 +145,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const [result, setResult] = useState<HopResult | null>(null);
   const [goals, setGoals] = useState<Target[]>([]);
   const [boardOpen, setBoardOpen] = useState(false);
+  const [points, setPoints] = useState(0);
   const [editing, setEditing] = useState(false);
   const soundsEnabled = useCatchSoundsEnabled();
   const [sound, setSound] = useState(true);
@@ -177,6 +178,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     primeCatchSounds();
     const next = run.current();
     setGoals(targets);
+    setPoints(0);
     setCourse(value => ({ ...next, round: value.round + 1 }));
     setPhase('play');
   };
@@ -215,7 +217,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     else router.push(friends && user ? '/friends' : user ? '/' : '/welcome');
   };
 
-  const live = goals.find(goal => goal.score >= course.best) ?? goals.at(-1);
+  const live = goals.find(goal => goal.score >= points);
   const rivals: Goal[] = goals.map(goal => ({ score: goal.score, label: goal.passed }));
   const signIn = !uid && !daily.loading && (
     <Link href={login} className="mt-3 flex min-h-9 items-center justify-center gap-1 text-sm font-black text-primary"
@@ -253,7 +255,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
       {visible && (
         <HopArena seed={course.seed} round={course.round} active={phase !== 'lobby'} resting={phase === 'over'}
           sound={sound && soundsEnabled} best={course.best} rivals={rivals} indices={indices}
-          onEnd={finish} />
+          onScore={setPoints} onEnd={finish} />
       )}
 
       {phase === 'play' && live && (

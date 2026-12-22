@@ -24,6 +24,7 @@ type Props = {
   best: number;
   rivals: Goal[];
   indices?: Partial<Record<WardrobeSlot, number>>;
+  onScore: (score: number) => void;
   onEnd: (stats: HopStats, taps: number[]) => void;
 };
 
@@ -51,7 +52,7 @@ function newScene(seed: number) {
   };
 }
 
-export function HopArena({ seed, round, active, resting, sound, best, rivals, indices, onEnd }: Props) {
+export function HopArena({ seed, round, active, resting, sound, best, rivals, indices, onScore, onEnd }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -65,10 +66,10 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
   const [mode, setMode] = useState<Mode>('ready');
   const [paused, setPaused] = useState(false);
   const scene = useRef<ReturnType<typeof newScene> | null>(null);
-  const live = useRef({ sound, best, rivals, onEnd, active });
+  const live = useRef({ sound, best, rivals, onScore, onEnd, active });
 
   useEffect(() => {
-    live.current = { sound, best, rivals, onEnd, active };
+    live.current = { sound, best, rivals, onScore, onEnd, active };
   });
 
   useEffect(() => {
@@ -171,6 +172,7 @@ export function HopArena({ seed, round, active, resting, sound, best, rivals, in
       }
       if (hop.score === before) return;
       setScore(hop.score);
+      live.current.onScore(hop.score);
       const passed = others.filter(rival => before <= rival.score && hop.score > rival.score).at(-1);
       const horizon = skyAt(hop.score);
       if (skyAt(before) !== horizon) {
