@@ -255,7 +255,7 @@ function ThanksDialog({ status, season, onDone }: {
           >
             <div className={offer.sky} aria-hidden />
             <div className={styles.hero}>
-              <PondWordmark plus outline="#fff" className={styles.brand} frogClassName={offer.brandFrog} />
+              <PondWordmark plus className={styles.brand} />
               <div className={styles.message}>
                 <Dialog.Title asChild><h2>Thank you!</h2></Dialog.Title>
                 <Dialog.Description asChild>

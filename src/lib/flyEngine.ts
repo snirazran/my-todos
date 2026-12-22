@@ -46,7 +46,7 @@ const MAX_PAINT_PROBE_FRAMES = 120;
 const MIP_SIZES = [144, 72, 36];
 const PREMIUM_MIP_SIZES = [72, 36];
 
-export type FlyVariant = 'default' | 'premium';
+export type FlyVariant = 'default' | 'premium' | 'premiumLarge';
 
 export interface FlyCanvasHandle {
   setPlaying: (playing: boolean) => void;
@@ -112,11 +112,13 @@ function createMaster(variant: FlyVariant): Master {
 const masters: Record<FlyVariant, Master> = {
   default: createMaster('default'),
   premium: createMaster('premium'),
+  premiumLarge: createMaster('premiumLarge'),
 };
 
 function forEachMaster(fn: (master: Master) => void) {
   fn(masters.default);
   fn(masters.premium);
+  fn(masters.premiumLarge);
 }
 
 let interactionPaused = false;
@@ -166,7 +168,7 @@ function bindFlyViewModel(master: Master) {
   if (master.lightMode) master.lightMode.value = 0;
   master.wings = instance.trigger(FLY_WINGS_TRIGGER);
   const premium = instance.boolean(FLY_PREMIUM_PROPERTY);
-  if (premium) premium.value = master.variant === 'premium';
+  if (premium) premium.value = master.variant !== 'default';
   invalidateMaster(master);
   master.wings?.trigger();
 }
