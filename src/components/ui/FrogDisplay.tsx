@@ -71,6 +71,7 @@ type Props = {
   room?: RoomMetrics | null;
   speechCue?: { text: string; at: number } | null;
   speechOverride?: React.ReactNode;
+  onFrogTap?: () => void;
   onFrogDressed?: () => void;
   homeReady?: boolean;
 };
@@ -106,6 +107,7 @@ export function FrogDisplay({
   room = null,
   speechCue = null,
   speechOverride = null,
+  onFrogTap,
   onFrogDressed,
   homeReady,
 }: Props) {
@@ -295,6 +297,10 @@ export function FrogDisplay({
       }}
       onClick={(e) => {
         if (frogRef.current?.hitTest(e.clientX, e.clientY) === false) return;
+        if (onFrogTap) {
+          onFrogTap();
+          return;
+        }
         setClickedAt(Date.now());
       }}
     >

@@ -4025,17 +4025,20 @@ body.dragging {
   }
 }
 
-.trip-ticket {
+:is(.trip-ticket, .talk-ticket) {
   --ticket-top: #ffd573;
   --ticket-bottom: #f8b73c;
   --ticket-under: #e9a52b;
   --ticket-ink: #5a3303;
   --ticket-rule: rgba(90, 51, 3, 0.4);
   --ticket-shadow: rgba(140, 84, 8, 0.34);
+}
+
+.trip-ticket {
   container-type: inline-size;
 }
 
-.dark .trip-ticket {
+.dark :is(.trip-ticket, .talk-ticket) {
   --ticket-top: #f0c260;
   --ticket-bottom: #d99c2b;
   --ticket-under: #a9741a;
@@ -4066,6 +4069,118 @@ body.dragging {
 
 .trip-ticket-under {
   background: var(--ticket-under);
+}
+
+.talk-bubble {
+  transform-origin: 50% 100%;
+}
+
+.talk-ticket {
+  filter: drop-shadow(0 3px 0 #b87414);
+  transition:
+    translate 0.12s ease-out,
+    filter 0.12s ease-out;
+}
+
+.group:active .talk-ticket {
+  translate: 0 2px;
+  filter: drop-shadow(0 1px 0 #b87414);
+}
+
+.dark .talk-ticket {
+  filter: drop-shadow(0 3px 0 #7d4d0b);
+}
+
+.dark .group:active .talk-ticket {
+  filter: drop-shadow(0 1px 0 #7d4d0b);
+}
+
+.talk-ticket-sheet {
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--ticket-top), var(--ticket-bottom));
+  color: var(--ticket-ink);
+  -webkit-mask:
+    radial-gradient(circle 6px at 0 50%, transparent 94%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 6px at 100% 50%, transparent 94%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 6px at 0 50%, transparent 94%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 6px at 100% 50%, transparent 94%, #000) right / 51% 100% no-repeat;
+}
+
+.talk-ticket-shine {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  transform: translateX(-160%) skewX(-20deg);
+}
+
+.talk-sparkle {
+  fill: #ffc637;
+  stroke: hsl(var(--card));
+  stroke-width: 2.5;
+  paint-order: stroke;
+  overflow: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .talk-ticket-sheet {
+    filter: brightness(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .talk-bubble {
+    animation: talk-bubble-call 4.8s 1.6s infinite;
+  }
+
+  .talk-ticket-shine {
+    animation: talk-ticket-shine 4.8s 1.9s infinite;
+  }
+
+  .talk-sparkle {
+    animation: talk-sparkle 2.6s ease-in-out infinite;
+  }
+}
+
+@keyframes talk-bubble-call {
+  0%,
+  20%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  5% {
+    transform: translateY(-7px) rotate(-1.6deg);
+    animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  10% {
+    transform: translateY(0) rotate(1deg);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  14% {
+    transform: translateY(-3px) rotate(0.4deg);
+    animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+}
+
+@keyframes talk-ticket-shine {
+  0% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  18%,
+  100% {
+    transform: translateX(560%) skewX(-20deg);
+  }
+}
+
+@keyframes talk-sparkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.68) rotate(18deg);
+  }
 }
 
 [data-room-frog] {

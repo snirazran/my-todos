@@ -11,7 +11,7 @@ import { answerAdventureTalk, refreshAdventure, useAdventure } from '@/hooks/use
 import type { AdventureTalk as TalkData } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
-import { hapticSuccess } from '@/lib/haptics';
+import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
 import { TalkBubble } from './TalkBubble';
 import { AdventureTalk } from './AdventureTalk';
@@ -205,6 +205,11 @@ export function useHomeAdventure({
 
   const closeTalk = useCallback(() => setTalkOpen(null), []);
 
+  const tapFrog = useCallback(() => {
+    hapticSelect();
+    openTalk();
+  }, [openTalk]);
+
   const talkBubble =
     talkWaiting && !talkOpen ? (
       <TalkBubble
@@ -266,6 +271,7 @@ export function useHomeAdventure({
     deck,
     popup,
     talkBubble,
+    onFrogTap: talkWaiting && !talkOpen ? tapFrog : undefined,
     speechCue,
     carriageVisible: mode !== null && journeyShown && carriage,
     opensOnTrain,
