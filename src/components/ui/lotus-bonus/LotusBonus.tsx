@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import Fly from '@/components/ui/fly';
@@ -39,15 +39,9 @@ const OPENNESS: Record<Phase, number> = {
 };
 
 const PETAL_COLORS: Record<LotusTone, string[]> = {
-  pink: ['#ff87aa', '#ffb8cc', '#ffd1d9'],
-  violet: ['#a58bff', '#cbbcff', '#efe9ff'],
-  gold: ['#ffc23d', '#ffe08a', '#fff6cf'],
-};
-
-const RAYS: Record<LotusTone, string> = {
-  pink: 'text-pink-100/10',
-  violet: 'text-violet-100/15',
-  gold: 'text-amber-100/25',
+  pink: ['#ff6f9b', '#ff94b4', '#ffb3c9'],
+  violet: ['#8f74f2', '#a58bff', '#ff94b4'],
+  gold: ['#f59f14', '#ffb92e', '#ff8aac'],
 };
 
 const PRAISE: Record<LotusTone, string> = {
@@ -79,6 +73,28 @@ function throwPetals(tone: LotusTone, from: DOMRect) {
       y: (from.top + from.height / 2) / window.innerHeight,
     },
   });
+}
+
+const WATER = 'M-150 2C-180-18-122-34-62-30Q4-46 66-32C130-38 180-20 154 0C190 14 178 42 140 50C132 76 62 88-4 82C-64 92-134 80-142 56C-186 50-186 18-150 2Z';
+
+function PondWater() {
+  const clip = useId();
+  return (
+    <g strokeLinecap="round" fill="none">
+      <clipPath id={clip}>
+        <path d={WATER} />
+      </clipPath>
+      <path d={WATER} className={styles.water} />
+      <g clipPath={`url(#${clip})`}>
+        <ellipse cy="42" rx="148" ry="32" className={styles.shade} />
+        <g className={styles.rings}>
+          <ellipse cy="26" rx="140" ry="34" />
+          <ellipse cy="26" rx="140" ry="34" />
+        </g>
+      </g>
+      <path className={styles.wave} d="M-164 18h20M136-14h14M-88 74h34M-42 76h4M66 74h24" />
+    </g>
+  );
 }
 
 function Swarm({ count, gathered }: { count: number; gathered: boolean }) {
@@ -273,16 +289,13 @@ export function LotusBonus({
         </header>
 
         <div className={styles.stage}>
+          <span className={styles.disc} />
           <div className={cn(styles.rays, done && styles.raysOn)}>
-            <RotatingRays colorClass={RAYS[step.tone]} masked={false} size="170vmax" />
+            <RotatingRays colorClass={styles.rayTint} masked={false} size="170vmax" />
           </div>
-          <span className={styles.glow} />
           <button type="button" aria-label="Open the lotus" disabled={phase !== 'waiting'} className={styles.flower}>
             <svg viewBox="-170 -190 340 260" aria-hidden className={styles.art}>
-              <g fill="none" className={styles.rings}>
-                <ellipse cy="26" rx="150" ry="36" />
-                <ellipse cy="26" rx="150" ry="36" />
-              </g>
+              <PondWater />
               <g className={styles.pad} strokeLinecap="round" strokeLinejoin="round">
                 <path
                   className={styles.padEdge}
@@ -304,7 +317,12 @@ export function LotusBonus({
             </svg>
           </button>
           <span ref={mouthRef} className={styles.mouth} />
-          <span ref={heartRef} className={styles.leak} />
+          <span ref={heartRef} className={styles.core} />
+          <svg viewBox="-130 -90 260 100" aria-hidden className={styles.pops}>
+            {[-68, -34, 0, 34, 68].map((angle) => (
+              <path key={angle} d="M0-58V-78" transform={`rotate(${angle})`} />
+            ))}
+          </svg>
           <div className={styles.swarm} aria-hidden>
             <Swarm count={count} gathered={phase === 'leaving'} />
           </div>
