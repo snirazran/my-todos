@@ -523,6 +523,29 @@ export default function ChatSheet({
     return () => cancelAnimationFrame(frame);
   }, [open, inline, sheet]);
 
+  // Anchor the tint to the actual list edge, independent of the Rive layout.
+  useLayoutEffect(() => {
+    if (!open || !inline) return;
+    const root = dialog.current;
+    const main = document.getElementById('main-scroll');
+    const list = main?.querySelector<HTMLElement>('[data-fly-sheet]');
+    if (!root || !main || !list) return;
+    const track = () => {
+      const top = list.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      root.style.setProperty('--list-top', Math.max(-32, top) + 'px');
+    };
+    const observer = new ResizeObserver(track);
+    observer.observe(root);
+    observer.observe(main);
+    observer.observe(list);
+    if (list.parentElement) observer.observe(list.parentElement);
+    main.addEventListener('scroll', track, { passive: true });
+    track();
+    return () => {
+      main.removeEventListener('scroll', track);
+      observer.disconnect();
+    };
+  }, [open, inline, dialog, viewport.offsetTop]);
   const last = history.length - 1;
   const { data: profile } = useSWR<{ frogName?: string }>(
     open ? '/api/user' : null,
@@ -578,8 +601,7 @@ export default function ChatSheet({
       };
     }
     const example = commandExample(boardTasks ?? []);
-    const reply = browse && touch ? ''
-      : recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
+    const reply = recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
       : undone ? 'Poof. Undone.'
       : continuing ? boardReply(recent)
       : showExamples ? 'Pick an example to edit, or type your own goal.'
@@ -587,7 +609,7 @@ export default function ChatSheet({
       : recent && quiet ? 'What’s next?' : 'What’s on your mind?';
     speaker(reply);
     return () => speaker(null);
-  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job, boardTasks, hasGoals, browse, touch]);
+  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job, boardTasks, hasGoals]);
 
   // A confirmed creation hands off to the board immediately. Keep a new
   // draft or an unanswered prompt intact if it arrived during the request.
@@ -1463,6 +1485,7 @@ export default function ChatSheet({
       className={'pond-panel ' + s.root}
       data-inline={inline || undefined}
       data-editing={!!edit || undefined}
+      data-clear={(!!job && !failed) || !!notice || undone || undefined}
       data-inset={viewport.inset > 80 || undefined}
       lang="en"
       dir="ltr"

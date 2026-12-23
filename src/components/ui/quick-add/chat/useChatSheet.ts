@@ -17,15 +17,16 @@ function animate(
 
 function fadeScrim(modal: HTMLElement) {
   if (!modal.animate || reduceMotion()) return;
-  const { backgroundColor, opacity } = getComputedStyle(modal, '::before');
+  const { backgroundColor, clipPath, opacity } = getComputedStyle(modal, '::before');
+  if (opacity === '0') return;
   const scrim = document.createElement('div');
   scrim.setAttribute('aria-hidden', 'true');
   Object.assign(scrim.style, {
-    position: 'fixed', inset: '0', zIndex: '1399', pointerEvents: 'none', backgroundColor,
+    position: 'fixed', inset: '0', zIndex: '1399', pointerEvents: 'none', backgroundColor, clipPath,
   });
   document.body.append(scrim);
   const remove = () => scrim.remove();
-  void scrim.animate([{ opacity }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' })
+  void scrim.animate([{ opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' })
     .finished.then(remove, remove);
 }
 
