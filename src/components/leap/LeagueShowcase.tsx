@@ -96,14 +96,14 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
   };
 
   return (
-    <div role="group" aria-label="Browse leagues" className="relative w-full text-center text-white"
+    <div role="group" aria-label="Browse leagues" className="relative flex min-h-0 w-full flex-1 flex-col text-center text-white"
       onKeyDown={(event) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
         goTo(index + (event.key === 'ArrowLeft' ? -1 : 1));
       }}>
       <span aria-hidden className={styles.shade} />
-      <div dir="ltr" className="w-full cursor-grab select-none overflow-clip [touch-action:pan-y_pinch-zoom] active:cursor-grabbing"
+      <div dir="ltr" className="flex min-h-0 w-full flex-1 cursor-grab select-none overflow-clip [touch-action:pan-y_pinch-zoom] active:cursor-grabbing"
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0 || drag.current || (event.target as Element).closest('button')) return;
           const el = event.currentTarget;
@@ -140,7 +140,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
             const title = leagueTitle(league.label);
             const locked = leagueLocked(view, i);
             return (
-              <div key={i} inert={i !== index} className="w-full shrink-0">
+              <div key={i} inert={i !== index} className="flex w-full shrink-0 flex-col">
                 <div className="px-5">
                   <h1 className="px-9 leading-tight">
                     <button type="button" aria-haspopup="dialog" aria-expanded={expanded} onClick={() => onOpen(i)}

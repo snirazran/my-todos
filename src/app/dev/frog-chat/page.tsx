@@ -37,7 +37,7 @@ export default function FrogChatPreview() {
   const [tasks, setTasks] = useState(TASKS);
   const [day, selectDay] = useState<string | null>(null);
   const frog = useRef<FrogHandle>(null);
-  const room = useRoomMetrics('home');
+  const room = useRoomMetrics();
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(true);
   const board = useRef(tasks);

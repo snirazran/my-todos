@@ -138,7 +138,6 @@ const TalkRoom = React.memo(function TalkRoom({
       (wide || Math.abs(from.y) < size.height * 0.7);
     const bleed = near && !wide ? Math.ceil(Math.abs(from.y) + size.width * 0.1) : 0;
     const metrics: RoomMetrics = {
-      placement: 'closet',
       wide: false,
       sides: false,
       scale,
