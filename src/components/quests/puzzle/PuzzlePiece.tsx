@@ -3,14 +3,14 @@ import { PIECE_PATHS, PIECE_VIEWBOX } from '@/lib/quests/puzzleShape';
 import styles from './Puzzle.module.css';
 
 const BACKS = [
-  { face: '#9a70fa', edge: '#5f35c4', mark: '#dccbff' },
-  { face: '#7f54ec', edge: '#4c2aa8', mark: '#cbb6ff' },
+  { face: '#8cc957', edge: '#1f621c', mark: '#e6f8cf' },
+  { face: '#74b544', edge: '#1f621c', mark: '#d8f2b8' },
 ];
 
-const SEAM = '#4a2aa6';
+const SEAM = '#1f621c';
 
 export function pieceImage(tile: number) {
-  return `/gala/piece-${tile}.webp`;
+  return `/gala/piece-${tile}.webp?v=2`;
 }
 
 function FrogMark({ fill, eyes }: { fill: string; eyes: string }) {
@@ -41,7 +41,7 @@ export function PieceBack({ tile, raised = false }: { tile: number; raised?: boo
       <clipPath id={id}><path d={path} /></clipPath>
       {raised && <path d={path} transform="translate(0 6)" fill={edge} />}
       <g clipPath={`url(#${id})`} strokeLinejoin="round">
-        <path d={path} fill={face} stroke="#b496ff" strokeWidth="6.4" />
+        <path d={path} fill={face} stroke="#b2e07f" strokeWidth="6.4" />
         <path d={path} fill="none" stroke={SEAM} strokeWidth="1.8" />
       </g>
       <FrogMark fill={mark} eyes={face} />

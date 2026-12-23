@@ -48,7 +48,7 @@ export function QuestDialogContent({ title, children, busy = false, onBack, requ
           opener.current?.focus({ preventScroll: true });
         }}
         className={cn('fixed z-[1321] flex flex-col overflow-hidden text-card-foreground', backdrop
-          ? 'dark inset-0 bg-[#1c1c54] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-300 animate-in fade-in-0'
+          ? 'dark inset-0 bg-[#0b2c2b] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-300 animate-in fade-in-0'
           : 'left-1/2 top-1/2 max-h-[86dvh] w-[calc(100%-1.5rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[26px] bg-card shadow-2xl')}
       >
         {backdrop}

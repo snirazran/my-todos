@@ -3,7 +3,7 @@ import { daysBetweenYMD } from '@/lib/weekStart';
 export const GALA = {
   id: 'countdown-gala',
   title: 'Countdown Gala',
-  image: '/gala/scene.webp',
+  image: '/gala/scene.webp?v=2',
   frog: '/gala/frog.webp',
   days: 14,
   tiles: 9,
