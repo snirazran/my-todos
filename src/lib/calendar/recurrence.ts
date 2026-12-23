@@ -1,6 +1,8 @@
 import type { TaskDoc } from '@/lib/models/Task';
 import {
   addDaysYMD,
+  daysBetweenYMD,
+  domFromYMD,
   dowFromYMD,
   monthlyShapeOccursOn,
   normalizeNthWeekday,
@@ -283,6 +285,38 @@ export function parseRRule(rrule: string, tz?: string): ParsedRRule {
   }
 
   return { supported: true, recurrence: rec, count };
+}
+
+export function localizeRecurrence(
+  rec: NeutralRecurrence,
+  eventStart: string,
+  localStart: string,
+): NeutralRecurrence | null {
+  const shift = daysBetweenYMD(eventStart, localStart);
+  if (shift === 0 || rec.freq === 'daily') return rec;
+  if (Math.abs(shift) !== 1) return null;
+
+  if (rec.freq === 'weekly') {
+    const days = rec.byWeekday?.length ? rec.byWeekday : [dowFromYMD(eventStart)];
+    const wraps = days.some((d) => d + shift < 0 || d + shift > 6);
+    if (wraps && days.length > 1 && rec.interval > 1) return null;
+    return {
+      ...rec,
+      byWeekday: days.map((d) => (d + shift + 7) % 7).sort((a, b) => a - b),
+    };
+  }
+
+  if (rec.nthWeekday) return null;
+  const days = rec.byMonthday?.length ? rec.byMonthday : [domFromYMD(eventStart)];
+  const moved: number[] = [];
+  for (const day of days) {
+    if (shift === 1 && day >= 1 && day <= 27) moved.push(day + 1);
+    else if (shift === 1 && day === -1 && days.length === 1) moved.push(1);
+    else if (shift === -1 && day >= 2 && day <= 28) moved.push(day - 1);
+    else if (shift === -1 && day === 1 && days.length === 1) moved.push(-1);
+    else return null;
+  }
+  return { ...rec, byMonthday: moved.sort((a, b) => a - b) };
 }
 
 /** Resolve COUNT=n to a concrete inclusive end date by walking occurrences. */

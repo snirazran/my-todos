@@ -6,6 +6,7 @@ import {
   siblingOccursOn,
   repeatStartForDoc,
 } from '@/lib/taskOccurrence';
+import { fingerprint } from './fingerprint';
 import { appRepeatToNeutral } from './recurrence';
 import { reminderToMinutes } from './reminders';
 import { defaultEnd } from './time';
@@ -126,24 +127,13 @@ export function movedOccurrenceUnits(
   return out;
 }
 
-export function taskUnitToNeutral(
+function unitSeries(
   unit: TaskUnit,
   tz: string,
   todayYMD: string,
-): NeutralEvent | null {
+): { repeatStart: string; recurrence: NeutralRecurrence } | null {
   const primary = unit.docs[0];
-  if (!primary || primary.type === 'backlog') return null;
-
-  const base = eventBase(primary, tz, unit.key);
-  const startTime = base.startTime;
-  const allDay = !startTime;
-
-  if (primary.type === 'regular') {
-    if (!primary.date) return null;
-    return { ...base, allDay, startDate: primary.date };
-  }
-
-  // weekly / repeating unit
+  if (primary?.type !== 'weekly') return null;
   const repeatMode = primary.repeatMode ?? 'weekly';
   const repeatStart =
     unit.docs
@@ -169,7 +159,44 @@ export function taskUnitToNeutral(
     repeatStartDate: repeatStart,
     repeatEndDate: primary.repeatEndDate,
   });
-  if (!recurrence) return null;
+  return recurrence ? { repeatStart, recurrence } : null;
+}
+
+export function unitRecurrence(unit: TaskUnit, tz: string, todayYMD: string) {
+  return unitSeries(unit, tz, todayYMD)?.recurrence;
+}
+
+export function unitContentFingerprint(unit: TaskUnit, tz: string): string {
+  const primary = unit.docs[0];
+  const base = eventBase(primary, tz, unit.key);
+  return fingerprint({
+    ...base,
+    allDay: !base.startTime,
+    startDate: primary.type === 'regular' ? (primary.date ?? '') : '',
+    recurrence: unitRecurrence(unit, tz, ''),
+  });
+}
+
+export function taskUnitToNeutral(
+  unit: TaskUnit,
+  tz: string,
+  todayYMD: string,
+): NeutralEvent | null {
+  const primary = unit.docs[0];
+  if (!primary || primary.type === 'backlog') return null;
+
+  const base = eventBase(primary, tz, unit.key);
+  const startTime = base.startTime;
+  const allDay = !startTime;
+
+  if (primary.type === 'regular') {
+    if (!primary.date) return null;
+    return { ...base, allDay, startDate: primary.date };
+  }
+
+  const series = unitSeries(unit, tz, todayYMD);
+  if (!series) return null;
+  const { repeatStart, recurrence } = series;
 
   const anchorFrom = repeatStart > todayYMD ? repeatStart : todayYMD;
   const startDate = firstOccurrenceOnOrAfter(unit.docs, anchorFrom);

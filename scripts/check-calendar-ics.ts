@@ -1,5 +1,6 @@
 import { buildVEVENT, parseVEVENT, expandInstances } from '../src/lib/calendar/apple/ics';
 import { fingerprint } from '../src/lib/calendar/fingerprint';
+import { addDaysYMD, customOccursOn } from '../src/lib/taskOccurrence';
 import type { NeutralEvent } from '../src/lib/calendar/types';
 
 let failures = 0;
@@ -60,6 +61,19 @@ const cases: { name: string; event: NeutralEvent }[] = [
       recurrence: { freq: 'monthly', interval: 1, byMonthday: [1] },
     },
   },
+  {
+    name: 'monthly last friday with exdate',
+    event: {
+      title: 'Team lunch',
+      allDay: false,
+      startDate: '2026-07-31',
+      startTime: '12:30',
+      endTime: '13:30',
+      timezone: tz,
+      recurrence: { freq: 'monthly', interval: 1, nthWeekday: { nth: -1, weekday: 5 } },
+      exdates: ['2026-08-28'],
+    },
+  },
 ];
 
 for (const c of cases) {
@@ -90,29 +104,68 @@ check(
   foldedParsed.kind === 'event' && foldedParsed.neutral.title === longTitle,
 );
 
-// expansion of an unsupported-for-app rule (2nd Tuesday monthly)
-const secondTuesday = [
-  'BEGIN:VCALENDAR',
-  'VERSION:2.0',
-  'PRODID:-//Test//EN',
-  'BEGIN:VEVENT',
-  'UID:x@y',
-  'DTSTAMP:20260701T000000Z',
-  'SUMMARY:Board meeting',
-  'DTSTART:20260714T100000',
-  'DTEND:20260714T110000',
-  'RRULE:FREQ=MONTHLY;BYDAY=2TU',
-  'END:VEVENT',
-  'END:VCALENDAR',
-].join('\r\n');
+// monthly weekday rules: 2nd Tuesday repeats in the app, 5th Thursday is expanded
+const monthlyIcs = (start: string, rrule: string) =>
+  [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Test//EN',
+    'BEGIN:VEVENT',
+    'UID:x@y',
+    'DTSTAMP:20260701T000000Z',
+    'SUMMARY:Board meeting',
+    `DTSTART:${start}T100000`,
+    `DTEND:${start}T110000`,
+    `RRULE:${rrule}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+const secondTuesday = monthlyIcs('20260714', 'FREQ=MONTHLY;BYDAY=2TU');
 const stParsed = parseVEVENT(secondTuesday, tz);
-check('2nd tuesday: unsupported', stParsed.kind === 'unsupported-recurrence', stParsed);
+const stRule = stParsed.kind === 'event' ? stParsed.neutral.recurrence : undefined;
+check(
+  '2nd tuesday: imported as a repeating event',
+  stRule?.freq === 'monthly' &&
+    stRule.nthWeekday?.nth === 2 &&
+    stRule.nthWeekday.weekday === 2,
+  stParsed,
+);
 const instances = expandInstances(secondTuesday, '2026-07-01', '2026-10-31', tz);
+const expectedDates = ['2026-07-14', '2026-08-11', '2026-09-08', '2026-10-13'];
 check(
   '2nd tuesday: expands correctly',
-  JSON.stringify(instances.map((i) => i.date)) ===
-    JSON.stringify(['2026-07-14', '2026-08-11', '2026-09-08', '2026-10-13']),
+  JSON.stringify(instances.map((i) => i.date)) === JSON.stringify(expectedDates),
   instances,
+);
+const appDates: string[] = [];
+for (let d = '2026-07-01'; d <= '2026-10-31'; d = addDaysYMD(d, 1)) {
+  if (
+    customOccursOn(
+      {
+        repeatRule: { freq: 'monthly', interval: 1, nthWeekday: stRule?.nthWeekday },
+        repeatStartDate: '2026-07-14',
+      },
+      d,
+    )
+  )
+    appDates.push(d);
+}
+check(
+  '2nd tuesday: app shows the same days',
+  JSON.stringify(appDates) === JSON.stringify(expectedDates),
+  appDates,
+);
+
+const fifthThursday = monthlyIcs('20260730', 'FREQ=MONTHLY;BYDAY=5TH');
+const ftParsed = parseVEVENT(fifthThursday, tz);
+check('5th thursday: unsupported', ftParsed.kind === 'unsupported-recurrence', ftParsed);
+const ftInstances = expandInstances(fifthThursday, '2026-07-01', '2026-12-31', tz);
+check(
+  '5th thursday: expands correctly',
+  JSON.stringify(ftInstances.map((i) => i.date)) ===
+    JSON.stringify(['2026-07-30', '2026-10-29', '2026-12-31']),
+  ftInstances,
 );
 
 // inbound UTC-timestamped event from another client converts to user tz

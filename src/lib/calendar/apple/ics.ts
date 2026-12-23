@@ -1,6 +1,11 @@
 import ICAL from 'ical.js';
 import { addDaysYMD } from '@/lib/taskOccurrence';
-import { neutralToRRule, parseRRule, countToEndDate } from '../recurrence';
+import {
+  countToEndDate,
+  localizeRecurrence,
+  neutralToRRule,
+  parseRRule,
+} from '../recurrence';
 import { defaultEnd, instantToZoned } from '../time';
 import type { NeutralEvent } from '../types';
 import type { RemoteParse } from '../engine';
@@ -246,7 +251,16 @@ export function parseVEVENT(
     const parsed = parseRRule(rrule.toString(), userTz);
     if (!parsed.supported)
       return { kind: 'unsupported-recurrence', neutral, reason: parsed.reason, uid };
-    const rec = parsed.recurrence;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const eventStart = `${dtstart.year}-${pad(dtstart.month)}-${pad(dtstart.day)}`;
+    const rec = localizeRecurrence(parsed.recurrence, eventStart, start.ymd);
+    if (!rec)
+      return {
+        kind: 'unsupported-recurrence',
+        neutral,
+        reason: 'timezone day shift',
+        uid,
+      };
     if (parsed.count !== undefined) {
       rec.until = countToEndDate(rec, start.ymd, parsed.count);
       if (!rec.until)

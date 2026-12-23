@@ -11,6 +11,8 @@ import {
   MAX_IMPORTED_EVENTS,
   SYNC_WINDOW_FUTURE_DAYS,
   SYNC_WINDOW_PAST_DAYS,
+  expansionRefreshDue,
+  listExpandedParents,
   type RemoteChange,
 } from '../engine';
 import { INITIAL_SYNC_TIMEOUT_MS, runGuardedSync } from '../health';
@@ -19,6 +21,7 @@ import { googleAdapter } from './adapter';
 import {
   GoogleSyncTokenGoneError,
   ensureAppCalendar,
+  getSourceEvent,
   listEvents,
   type GoogleEvent,
 } from './client';
@@ -159,6 +162,16 @@ export async function googleInbound(conn: CalendarConnectionDoc): Promise<boolea
     ({ items, nextSyncToken } = await fullList(conn, tz));
   }
 
+  const refreshExpanded = expansionRefreshDue(conn);
+  if (refreshExpanded) {
+    const listed = new Set(items.map((e) => e.id));
+    for (const id of await listExpandedParents(conn)) {
+      if (listed.has(id)) continue;
+      const event = await getSourceEvent(conn, id);
+      if (event) items.push(event);
+    }
+  }
+
   const changes = await toRemoteChanges(conn, items, tz);
   const appChanged = await processRemoteChanges(conn, googleAdapter, changes, tz);
 
@@ -168,6 +181,7 @@ export async function googleInbound(conn: CalendarConnectionDoc): Promise<boolea
       $set: {
         ...(nextSyncToken ? { syncToken: nextSyncToken } : {}),
         lastIncrementalSyncAt: new Date(),
+        ...(refreshExpanded ? { lastExpansionAt: new Date() } : {}),
       },
     },
   );
