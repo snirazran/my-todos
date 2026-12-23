@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthContext';
 import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { useBuddyBonusFlies, useBuddyState, type BuddyTaskState } from '@/hooks/useBuddyState';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { buddyProgress, type BuddyProgress } from '@/lib/buddy/progress';
+import { assignPondScenes, type PondScene } from '@/lib/buddy/scenes';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { EMOTE_MS, type FrogEmote } from '@/lib/frogEmotes';
 import { cn } from '@/lib/utils';
+import { PadDetails, PondBackdrop } from './PondScenery';
 import styles from './BuddyPond.module.css';
 
 const GREET_LEAD_MS = 900;
@@ -114,10 +116,12 @@ function words(state: BuddyTaskState, progress: BuddyProgress, bonusFlies: numbe
 
 function Pond({
   state,
+  scene,
   progress,
   className,
 }: {
   state: BuddyTaskState;
+  scene: PondScene;
   progress: BuddyProgress;
   className?: string;
 }) {
@@ -127,25 +131,20 @@ function Pond({
   const [title, detail] = words(state, progress, useBuddyBonusFlies());
 
   return (
-    <span className={cn(styles.pond, className)}>
+    <span className={cn(styles.pond, className)} data-scene={scene}>
       <span aria-hidden className={styles.water}>
-        <svg className={styles.shore} viewBox="0 0 360 64" preserveAspectRatio="none">
-          <path className={styles.bank} d="M0 12C28 3 62 4 98 8S168 15 206 9S292 1 360 10V64H0Z" />
-          <path className={styles.surface} d="M0 16C28 7 62 8 98 12S168 19 206 13S292 5 360 14V64H0Z" />
-        </svg>
-        <svg className={styles.ripples} viewBox="0 0 220 64" fill="none" strokeLinecap="round">
-          <path d="M8 58h11M76 57h24m7 0h4M172 58h14" />
-        </svg>
+        <PondBackdrop scene={scene} />
       </span>
       <span aria-hidden className={styles.pair}>
         <svg className={styles.pad} viewBox="70 70 360 122" preserveAspectRatio="none" strokeLinecap="round" strokeLinejoin="round">
           <g stroke="#203b26" strokeWidth="4.5">
-            <path fill="#65ae47" d="M76 121H424V131C424 156 360 173 284 177L247 152L240 178C150 176 76 158 76 131Z" />
-            <path fill="#b1e764" d="M240 168C150 166 76 148 76 121C76 89 167 75 250 75C338 75 424 93 424 121C424 146 360 163 284 167L247 142Z" />
+            <path fill="var(--pad-side)" d="M76 121H424V131C424 156 360 173 284 177L247 152L240 178C150 176 76 158 76 131Z" />
+            <path fill="var(--pad)" d="M240 168C150 166 76 148 76 121C76 89 167 75 250 75C338 75 424 93 424 121C424 146 360 163 284 167L247 142Z" />
           </g>
-          <ellipse cx="250" cy="124" rx="142" ry="22" fill="#528a30" opacity=".3" />
-          <path fill="none" stroke="#efffa8" strokeWidth="6" d="M90 118Q95 110 116 105M354 150Q381 145 396 136" />
+          <ellipse cx="250" cy="124" rx="142" ry="22" fill="var(--pad-shade)" opacity=".34" />
+          <path fill="none" stroke="var(--pad-glint)" strokeWidth="6" d="M90 118Q95 110 116 105M354 150Q381 145 396 136" />
         </svg>
+        <PadDetails scene={scene} />
         <PondFrog
           indices={resolvedIndices}
           cheer={cheer.mine}
@@ -177,7 +176,16 @@ export function BuddyPond({
   isDone?: boolean;
   className?: string;
 }) {
-  const state = useBuddyState()[taskId];
+  const states = useBuddyState();
+  const scenes = useMemo(() => assignPondScenes(states), [states]);
+  const state = states[taskId];
   if (!state) return null;
-  return <Pond state={state} progress={buddyProgress(state, date, isDone)} className={className} />;
+  return (
+    <Pond
+      state={state}
+      scene={scenes[taskId]}
+      progress={buddyProgress(state, date, isDone)}
+      className={className}
+    />
+  );
 }

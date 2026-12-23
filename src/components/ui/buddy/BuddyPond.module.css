@@ -1,23 +1,189 @@
 .pond {
   --water: #c4f0ed;
+  --deep: #aee8e4;
   --bank: #86d3cd;
   --ripple: #fff;
   --ink: #184b47;
+  --pad: #b1e764;
+  --pad-side: #65ae47;
+  --pad-shade: #528a30;
+  --pad-glint: #efffa8;
   --frog: 80px;
   position: relative;
   display: flex;
   height: 66px;
   min-width: 0;
-  contain: inline-size;
+  container-type: inline-size;
   align-items: flex-end;
   pointer-events: none;
 }
 
 :global(.dark) .pond {
   --water: #1c484b;
+  --deep: #183f42;
   --bank: #307575;
   --ripple: #3f8886;
   --ink: #d3f1ea;
+}
+
+.pond[data-scene="sunset"] {
+  --water: #ffdfc4;
+  --deep: #ffcfa8;
+  --bank: #ffa077;
+  --ripple: #fff3dc;
+  --ink: #7a3418;
+  --pad: #d2e26c;
+  --pad-side: #8ea646;
+  --pad-shade: #6f7f2c;
+  --pad-glint: #fff6b4;
+}
+
+:global(.dark) .pond[data-scene="sunset"] {
+  --water: #5a322d;
+  --deep: #4d2a26;
+  --bank: #a35f49;
+  --ripple: #d98d66;
+  --ink: #ffe6d3;
+  --pad: #c0cf60;
+  --pad-side: #778b3c;
+  --pad-shade: #5d6c26;
+  --pad-glint: #f4eda0;
+}
+
+.pond[data-scene="night"] {
+  --water: #3b4c8c;
+  --deep: #33427e;
+  --bank: #6a7fca;
+  --ripple: #8b9ee0;
+  --ink: #f3f5ff;
+  --pad: #7fcf8e;
+  --pad-side: #3f8a68;
+  --pad-shade: #2c6650;
+  --pad-glint: #d3ffd8;
+}
+
+:global(.dark) .pond[data-scene="night"] {
+  --water: #1f2a57;
+  --deep: #1a234b;
+  --bank: #43549a;
+  --ripple: #6b7dc6;
+  --ink: #e8ecff;
+  --pad: #6cbc84;
+  --pad-side: #327659;
+  --pad-shade: #25573f;
+  --pad-glint: #c0f5c8;
+}
+
+.pond[data-scene="rain"] {
+  --water: #cbdef0;
+  --deep: #b5cfe7;
+  --bank: #8fb2d3;
+  --ripple: #fff;
+  --ink: #23466a;
+  --pad: #93d66c;
+  --pad-side: #4a9a52;
+  --pad-shade: #3a7a3c;
+  --pad-glint: #e4ffd0;
+}
+
+:global(.dark) .pond[data-scene="rain"] {
+  --water: #263c54;
+  --deep: #203349;
+  --bank: #4a6c90;
+  --ripple: #7396b8;
+  --ink: #dbe9f7;
+  --pad: #82c661;
+  --pad-side: #438c4b;
+  --pad-shade: #336d36;
+  --pad-glint: #d5f7c0;
+}
+
+.pond[data-scene="blossom"] {
+  --water: #ffe6ee;
+  --deep: #ffd5e2;
+  --bank: #ffabc4;
+  --ripple: #fff;
+  --ink: #7b2b4a;
+  --pad: #b8e870;
+  --pad-side: #6cb04e;
+  --pad-shade: #528a30;
+  --pad-glint: #f3ffb8;
+}
+
+:global(.dark) .pond[data-scene="blossom"] {
+  --water: #4f2c3e;
+  --deep: #442535;
+  --bank: #8e546f;
+  --ripple: #bd7c97;
+  --ink: #ffe1eb;
+}
+
+.pond[data-scene="snow"] {
+  --water: #dcf0fb;
+  --deep: #c5e4f5;
+  --bank: #9fcde8;
+  --ripple: #fff;
+  --ink: #1f4f6e;
+  --pad: #a4deab;
+  --pad-side: #5fae86;
+  --pad-shade: #4b9470;
+  --pad-glint: #fff;
+}
+
+:global(.dark) .pond[data-scene="snow"] {
+  --water: #234556;
+  --deep: #1d3b4a;
+  --bank: #4f8aa6;
+  --ripple: #8dc0d8;
+  --ink: #def2fc;
+  --pad: #95d09d;
+  --pad-side: #549c78;
+  --pad-shade: #418362;
+  --pad-glint: #fff;
+}
+
+.pond[data-scene="autumn"] {
+  --water: #f9e9b8;
+  --deep: #f2d994;
+  --bank: #e3b34f;
+  --ripple: #fffbe6;
+  --ink: #664310;
+  --pad: #c6da58;
+  --pad-side: #88992f;
+  --pad-shade: #6c7a24;
+  --pad-glint: #fbffb0;
+}
+
+:global(.dark) .pond[data-scene="autumn"] {
+  --water: #4a3a1a;
+  --deep: #3f3115;
+  --bank: #92722c;
+  --ripple: #c9a24c;
+  --ink: #fbecc2;
+  --pad: #b9cc52;
+  --pad-side: #7c8c2b;
+  --pad-shade: #626f20;
+  --pad-glint: #f3f7a4;
+}
+
+.pond[data-scene="lavender"] {
+  --water: #ebe1fc;
+  --deep: #dccdf8;
+  --bank: #b99cec;
+  --ripple: #fff;
+  --ink: #4d2f80;
+  --pad: #b4e37a;
+  --pad-side: #6aad5c;
+  --pad-shade: #4f8a3c;
+  --pad-glint: #f1ffb8;
+}
+
+:global(.dark) .pond[data-scene="lavender"] {
+  --water: #392c5c;
+  --deep: #30254f;
+  --bank: #6d56a6;
+  --ripple: #9c85d4;
+  --ink: #ebe1ff;
 }
 
 :global(.dark) .frog[data-away] > :first-child {
@@ -44,6 +210,19 @@
 
 .surface {
   fill: var(--water);
+}
+
+.deep {
+  fill: var(--deep);
+}
+
+.corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 84px;
+  height: 66px;
+  overflow: visible;
 }
 
 .ripples {
@@ -76,6 +255,15 @@
   height: 40px;
 }
 
+.details {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 146px;
+  height: 66px;
+  overflow: visible;
+}
+
 .frog {
   position: relative;
   display: block;
@@ -104,7 +292,7 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  padding: 0 12px 15px 10px;
+  padding: 0 70px 15px 10px;
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
@@ -124,6 +312,27 @@
   line-height: 18px;
 }
 
+@container (max-width: 350px) {
+  .corner {
+    width: 63px;
+    height: 49.5px;
+  }
+
+  .words {
+    padding-right: 44px;
+  }
+}
+
+@container (max-width: 310px) {
+  .corner {
+    display: none;
+  }
+
+  .words {
+    padding-right: 10px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .pair {
     animation: float 2.8s ease-in-out infinite alternate;
@@ -133,7 +342,17 @@
     animation: arrive 320ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
   }
 
-  :global(.app-idle) .pair {
+  .hover {
+    animation: hover 4.6s ease-in-out infinite alternate;
+  }
+
+  .glow {
+    animation: glow 3.4s ease-in-out infinite alternate;
+  }
+
+  :global(.app-idle) .pair,
+  :global(.app-idle) .hover,
+  :global(.app-idle) .glow {
     animation-play-state: paused;
   }
 }
@@ -141,6 +360,22 @@
 @keyframes float {
   to {
     transform: translateY(1.6px);
+  }
+}
+
+@keyframes hover {
+  from {
+    transform: translate(1.5px, -1.5px);
+  }
+
+  to {
+    transform: translate(-2px, 2px);
+  }
+}
+
+@keyframes glow {
+  to {
+    opacity: 0.6;
   }
 }
 
