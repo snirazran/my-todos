@@ -8,9 +8,10 @@ const WIDE_SRC = '/pond/pond-wide.webp';
 export const POND_OVERLAY_BOTTOM = styles.dock;
 export const POND_BANNER = 'flex min-h-[76px] w-full items-center gap-3 rounded-[18px] bg-[#eef6e9] px-3 py-2 dark:bg-white/[0.08]';
 
-export function PondStage({ boxRef, scene, children }: {
+export function PondStage({ boxRef, scene, sky, children }: {
   boxRef?: React.Ref<HTMLDivElement>;
   scene?: React.ReactNode;
+  sky?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -39,6 +40,7 @@ export function PondStage({ boxRef, scene, children }: {
           />
           {scene}
         </div>
+        {sky && <div className={styles.sky}>{sky}</div>}
       </div>
       {children}
     </div>
