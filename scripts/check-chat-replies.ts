@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './css-modules-stub';
 import { encodeWave, sampleRate, waveDuration } from '../src/lib/voiceWave';
 import { reminderKey, taskReminderMinutes } from '../src/lib/chatReminder';
 import { boardArrivalDate, boardReply, firstTaskDate } from '../src/components/ui/quick-add/chat/useBoardChat';
