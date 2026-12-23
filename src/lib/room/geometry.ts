@@ -130,12 +130,6 @@ export function roomMetrics(
   };
 }
 
-export function roomSafeTop({ wide, top }: Pick<RoomMetrics, 'wide' | 'top'>) {
-  return wide
-    ? 'env(safe-area-inset-top)'
-    : `min(env(safe-area-inset-top), ${Math.max(0, -top)}px)`;
-}
-
 export function roomWideMetrics(placement: RoomPlacement): RoomMetrics {
   return { ...roomMetrics(WIDE_MIN_WIDTH, placement), sides: true };
 }
@@ -193,4 +187,10 @@ export function roomBannerMetrics(width: number, sheetOverlap: number) {
     frogLeft: Math.round(frogCenter - frog.frogWidth / 2),
     guest,
   };
+}
+
+export function roomSafeTop({ wide, top }: Pick<RoomMetrics, 'wide' | 'top'>) {
+  return wide
+    ? 'env(safe-area-inset-top)'
+    : `min(env(safe-area-inset-top), ${Math.max(0, -top)}px)`;
 }
