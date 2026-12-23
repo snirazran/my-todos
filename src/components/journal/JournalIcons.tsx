@@ -1,17 +1,8 @@
+import { Icon } from '@/components/ui/Icon';
 import type { Mood } from '@/lib/journal';
 
 export function JournalIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 48 48" className={className} fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <g transform="rotate(-9 24 24)" strokeWidth="2.4" stroke="#51634a">
-        <path d="M10 10q0-6 6-6h21q3 0 3 3v32q0 3-3 3H15q-5 0-5-5Z" fill="#70b548"/>
-        <path d="M40 34H15c-6 0-6 8 0 8h25" fill="#fffbea"/>
-        <path d="M17 6v26" stroke="#397831"/>
-        <path d="M28.5 27C24 24 20 21 20 17a4.7 4.7 0 0 1 8.5-3 4.7 4.7 0 0 1 8.5 3c0 4-4 7-8.5 10Z" stroke="#fff" strokeWidth="1.8" fill="#ff828f"/>
-        <path d="M29 38v7l3-2 3 2v-7" stroke="#a54555" strokeWidth="1.5" fill="#ff828f"/>
-      </g>
-    </svg>
-  );
+  return <Icon name="journal" className={className} />;
 }
 
 const faces = {

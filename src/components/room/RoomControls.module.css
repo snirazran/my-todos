@@ -27,7 +27,6 @@
 }
 [data-light="day"] .button { --lighting: brightness(1); }
 [data-light="lamp"] .button { --lighting: brightness(.96) saturate(.93); }
-[data-icons="flat"] .depth { display: none; }
 [data-icons="flat"] .art { filter: var(--lighting, brightness(1)); }
 .button:active > .art { translate: 0 2px; scale: .9; }
 @media (prefers-reduced-motion: no-preference) {
