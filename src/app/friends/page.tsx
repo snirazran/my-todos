@@ -220,7 +220,7 @@ export default function FriendsPage() {
   );
 
   return (
-    <main className="fixed inset-0 z-0 overflow-y-auto overscroll-contain">
+    <main className="fixed inset-0 z-0 overflow-y-auto overscroll-none">
       <PondScene
         indices={indices}
         paused={isAnyPanelOpen}

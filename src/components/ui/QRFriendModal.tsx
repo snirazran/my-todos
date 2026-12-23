@@ -65,7 +65,7 @@ export function QRFriendModal({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <div className="relative flex h-full w-full flex-col overflow-x-hidden overflow-y-auto bg-[#23a6f0] text-white overscroll-contain sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[24rem] sm:max-w-[calc(100vw-3rem)] sm:rounded-[32px] sm:shadow-2xl">
+          <div className="relative flex h-full w-full flex-col overflow-x-hidden overflow-y-auto bg-[#23a6f0] text-white overscroll-none sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[24rem] sm:max-w-[calc(100vw-3rem)] sm:rounded-[32px] sm:shadow-2xl">
             <button
               type="button"
               onClick={onClose}

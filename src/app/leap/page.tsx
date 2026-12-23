@@ -14,7 +14,7 @@ export default function LeapPage() {
   }, []);
 
   return (
-    <main className="min-h-[100dvh] bg-background">
+    <main className="min-h-full bg-background md:min-h-[100dvh]">
       {loading ? (
         <LeapPageSkeleton />
       ) : user ? (

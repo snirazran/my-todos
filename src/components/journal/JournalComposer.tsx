@@ -217,7 +217,7 @@ function Editor({ mode, close, onSaved }: {
                 </Dialog.Title>
                 {page !== 'tags' && !saving && <CloseButton onClick={dismiss} ariaLabel="Close entry" className="right-4 top-2.5 size-11" />}
               </div>
-              <section ref={scroller} key={page} className={cn('mx-auto min-h-0 w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-5 narrow:px-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200',
+              <section ref={scroller} key={page} className={cn('mx-auto min-h-0 w-full max-w-2xl flex-1 overflow-y-auto overscroll-none px-5 narrow:px-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200',
                 typing ? 'pb-2' : 'pb-4')}>
                 {page === 'tags' ? (
                   <AllTags tags={tags} onChange={setTags} custom={options.custom} onEdit={setEditing} />

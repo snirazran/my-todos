@@ -62,7 +62,7 @@ export function QuestDialogContent({ title, children, busy = false, onBack, requ
             <X size={18} strokeWidth={2.75} />
           </span>
         </Dialog.Close>}
-        <div className={cn('min-h-0 overflow-y-auto overscroll-contain', backdrop && 'relative flex flex-1 flex-col overflow-x-hidden')}>{children}</div>
+        <div className={cn('min-h-0 overflow-y-auto overscroll-none', backdrop && 'relative flex flex-1 flex-col overflow-x-hidden')}>{children}</div>
       </Dialog.Content>
     </Dialog.Portal>
   );

@@ -946,7 +946,7 @@ export function FocusWrapUp({
                 ? { duration: reduceMotion ? 0.2 : 0.28, ease: 'easeOut' }
                 : { duration: 0.5, ease: EXPAND_EASE }
             }
-            className="fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-background text-white outline-none"
+            className="fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-none bg-background text-white outline-none"
             style={{ zIndex: Z_INDEX }}
           >
             {content}

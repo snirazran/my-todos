@@ -1294,7 +1294,7 @@ function MobileSheet({
           className="fixed z-[1340] inset-0 h-[100dvh] w-full overflow-hidden bg-[hsl(var(--board-list))] will-change-transform"
         >
         <motion.div
-          className="absolute inset-0 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-contain"
+          className="absolute inset-0 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-none"
           style={{ x: mainParallaxX }}
         >
         <div className="w-full" inert={view !== 'main'} aria-hidden={view !== 'main'}>
@@ -1338,7 +1338,7 @@ function MobileSheet({
               subviewControls.start({ x: 0, transition: settleSpring(info.velocity.x) });
             }
           }}
-          className="absolute inset-0 z-20 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-contain bg-[hsl(var(--board-list))] shadow-[-12px_0_32px_rgba(15,23,42,0.12)] will-change-transform"
+          className="absolute inset-0 z-20 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-none bg-[hsl(var(--board-list))] shadow-[-12px_0_32px_rgba(15,23,42,0.12)] will-change-transform"
         >
         <div className="w-full">
           <SettingsHeader title={viewTitles[view]} onBack={goBack} />

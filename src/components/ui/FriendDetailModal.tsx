@@ -159,7 +159,7 @@ function FriendPage({ entry, onClose, onRemove, onBuddyUp }: {
           <FriendTopBar entry={entry} name={name} compact={nameHidden} onClose={onClose} onRemove={onRemove} />
 
           <div ref={scrollerRef} onScroll={syncScroll}
-            className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+            className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none">
             <div ref={bannerRef} className="sticky top-0"
               style={{ height: `calc(env(safe-area-inset-top) + ${room?.height ?? 379}px)` }}>
               {room && (
