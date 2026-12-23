@@ -6,11 +6,10 @@ import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { cn } from '@/lib/utils';
 import styles from './FlyPad.module.css';
 
-const LEAF =
-  'M8.7 9.5Q7.3 11.2 8.1 12.7L10.3 16.8Q10.9 18.1 9.6 18.5L5.1 19.7Q3.4 20.2 3 22.2A21.6 21.6 0 1 0 8.7 9.5Z';
+const DISC = 'M25 3.4A21.6 21.6 0 1 1 25 46.6A21.6 21.6 0 1 1 25 3.4Z';
 const CHECK = 'M14.6 26L20.8 32L32.2 20.4';
 const PAD_SIZE = 52;
-const FLY = { size: 46, left: 2, top: -5 };
+const FLY = { size: 46, left: 2, top: -4 };
 
 type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   done?: boolean;
@@ -53,10 +52,10 @@ export function FlyPad({
     >
       <span aria-hidden className={styles.ripple} />
       <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
-        <path className={styles.lip} d={LEAF} />
+        <path className={styles.lip} d={DISC} />
         <g className={styles.top}>
-          <path className={styles.leaf} d={LEAF} />
-          <path className={styles.fill} d={LEAF} />
+          <path className={styles.face} d={DISC} />
+          <path className={styles.fill} d={DISC} />
         </g>
       </svg>
       {!done && hasFly && (
@@ -80,7 +79,7 @@ export function FlyPad({
         </span>
       )}
       <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cn(styles.art, styles.front)}>
-        <circle className={styles.badge} cx="45.2" cy="44.4" r="8.2" />
+        <circle className={styles.badge} cx="44.6" cy="44" r="8.9" />
         <path className={styles.check} d={CHECK} />
       </svg>
       {!done && (
