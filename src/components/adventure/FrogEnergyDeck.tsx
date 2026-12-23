@@ -13,6 +13,7 @@ import {
 } from '@/lib/adventure/adventure';
 
 const BAR = 'flex h-9 w-full items-center gap-2 rounded-[18px] bg-[#103a37]/85 px-3 text-left text-[13px] font-extrabold leading-none text-white shadow-[inset_0_1px_0_#ffffff29,0_2px_0_#103a3740] backdrop-blur-[6px] [container-type:inline-size]';
+const WELCOME_MS = 3200;
 const BOOST_MINUTES = ADVENTURE_TASK_BOOST_MS / 60_000;
 
 export function FrogEnergyDeck({
@@ -21,6 +22,7 @@ export function FrogEnergyDeck({
   now,
   frogName,
   className,
+  covered = false,
   onTalk,
 }: {
   status: AdventureStatus | null;
@@ -28,6 +30,7 @@ export function FrogEnergyDeck({
   now: number;
   frogName?: string | null;
   className?: string;
+  covered?: boolean;
   onTalk?: () => void;
 }) {
   const previous = React.useRef<AdventureStatus | null>(null);
@@ -52,6 +55,20 @@ export function FrogEnergyDeck({
     const timer = window.setTimeout(() => setFlash(null), flash.phase === 'charging' ? 2600 : 1600);
     return () => window.clearTimeout(timer);
   }, [flash]);
+
+  const home = phase === 'rested' && !onTalk;
+  const justBack = phase === 'returning' || (phase === 'rested' && !!onTalk);
+  const [welcome, setWelcome] = React.useState(false);
+
+  React.useEffect(() => {
+    if (justBack) setWelcome(true);
+  }, [justBack]);
+
+  React.useEffect(() => {
+    if (!home || !welcome || covered) return;
+    const timer = window.setTimeout(() => setWelcome(false), WELCOME_MS);
+    return () => window.clearTimeout(timer);
+  }, [home, welcome, covered]);
 
   const who = frogName || 'Your frog';
   const shell = { 'data-fly-hero-card': '', 'data-hint': 'energy-bar' };
@@ -78,6 +95,41 @@ export function FrogEnergyDeck({
           Let’s chat <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={3} />
         </span>
       </button>
+    );
+  }
+
+  if (home) {
+    return (
+      <div {...shell} className={cn('flex h-9 w-full items-center justify-center', className)}>
+        <div
+          className={cn(
+            BAR,
+            'relative justify-center overflow-hidden px-0 motion-safe:transition-[width,height,background-color] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]',
+            !welcome && 'h-7 w-[7.25rem] bg-[#103a37]/70 text-[12px]',
+          )}
+        >
+          <span
+            aria-hidden={!welcome}
+            className={cn(
+              'absolute inset-x-3 flex items-center gap-2 motion-safe:transition-opacity motion-safe:duration-200',
+              !welcome && 'opacity-0',
+            )}
+          >
+            <Check aria-hidden className="h-4 w-4 shrink-0 text-amber-300" strokeWidth={3} />
+            <span className="truncate">{who} is home</span>
+          </span>
+          <span
+            aria-hidden={welcome}
+            className={cn(
+              'flex shrink-0 items-center gap-1.5 whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-300',
+              welcome ? 'opacity-0' : 'motion-safe:delay-200',
+            )}
+          >
+            <TrainMarker className="h-[18px] w-[22px] shrink-0" />
+            <span className="sr-only">Next trip </span>Tomorrow
+          </span>
+        </div>
+      </div>
     );
   }
 
@@ -124,12 +176,6 @@ export function FrogEnergyDeck({
           </div>
           <span className="w-[2em] text-right tabular-nums text-amber-200">{status.energy}/{status.max}</span>
           <TrainMarker className="h-5 w-6 shrink-0" />
-        </>
-      ) : phase === 'rested' ? (
-        <>
-          <Check aria-hidden className="h-4 w-4 shrink-0 text-amber-300" strokeWidth={3} />
-          <span className="truncate">{who} is home</span>
-          <span className="ml-auto shrink-0 text-white/85">Next trip tomorrow</span>
         </>
       ) : (
         <>
