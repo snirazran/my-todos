@@ -77,7 +77,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
         ) : entered && (
           <Frog ref={friendRef} width={metrics.frogWidth} height={metrics.frogHeight} visualOffsetY={0}
             indices={entry.indices} mouthOpen={mouthOpen} paused={covered} onDressed={onReady}
-            arrive="drop" onArrived={() => setLanded(true)} />
+            mouthOffset="auto" arrive="drop" onArrived={() => setLanded(true)} />
         )}
         {entry.premium && landed && !reduceMotion && (
           <PlusFirefly frogRef={friendRef} width={metrics.frogWidth} roof={0.85} paused={covered}
