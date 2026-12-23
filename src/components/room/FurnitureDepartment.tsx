@@ -190,9 +190,9 @@ function FurnitureShopTile({
     <ShopCard name={familyName(family)} rarity={rep.rarity} price={price}
       owned={allOwned} affordable={affordable} index={index} onTap={() => onTap(rep)}
       plus={plus} hidePrice={hidePrice} discount={sale?.percent} plusPrice={!!sale && !isPlus}
-      fullBleed={wide} colors={family.items.length}
+      tall fullBleed={wide} colors={family.items.length}
       swatches={family.items.length > 1 && <ColourDots items={family.items} />}>
-      <span className={cn('absolute inset-0', !wide && 'bottom-[21%]')}>
+      <span className={cn('absolute inset-0', !wide && 'top-3.5 bottom-[calc(5%+2rem)]')}>
         <FurnitureArt item={rep} />
       </span>
     </ShopCard>
@@ -374,7 +374,7 @@ export function FurnitureShopShelves({
                 <PlusHero name={familyName(plusHero)} rarity={plusHero.items[0].rarity} action="See it in my room"
                   price={isPlus ? plusHero.items[0].priceFlies : undefined}
                   onTap={() => onOpen(plusHero.items.find((item) => !owned.has(item.id)) ?? plusHero.items[0])}>
-                  <span className="relative block h-full w-full"><FurnitureArt item={plusHero.items[0]} /></span>
+                  <span className="relative block h-[74%] w-full self-start"><FurnitureArt item={plusHero.items[0]} /></span>
                 </PlusHero>
               )}>
                 {plusPicks.filter((family) => family !== plusHero).map((family, index) => (
