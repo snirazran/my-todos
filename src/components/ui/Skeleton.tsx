@@ -318,7 +318,7 @@ export function WardrobePageSkeleton({ tabs = 2 }: { tabs?: number }) {
         <div className="relative -mx-4 flex flex-1 flex-col rounded-t-[24px] bg-background md:-mx-6">
           <div className="flex items-center gap-3 px-4 pt-4 md:px-6">
             <Skeleton className="h-12 flex-1 rounded-2xl" />
-            <Skeleton className="h-11 w-24 rounded-[14px]" />
+            <Skeleton className="h-12 w-24 rounded-[14px]" />
           </div>
           <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
           <div className="flex gap-2 overflow-hidden border-b border-border/60 px-4 pb-1.5 pt-5 md:px-6 md:pt-3">

@@ -20,7 +20,7 @@ import { useRoomMetrics } from '@/hooks/useRoom';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useFurniture } from '@/hooks/useFurniture';
 import { useNotification } from '@/components/providers/NotificationProvider';
-import type { FurnitureItem } from '@/lib/room/furniture';
+import type { FurnitureItem, FurnitureSpot } from '@/lib/room/furniture';
 import {
   DepartmentSwitch,
   FurnitureClosetFilters,
@@ -39,6 +39,8 @@ import {
 const WIDE_HEADER_HEIGHT = 64;
 const STICKY_HEADROOM_PHONE = 80;
 const STICKY_HEADROOM_WIDE = 60;
+const ROOM_REVEAL_MS = 2400;
+const HIGH_SPOTS: ReadonlySet<FurnitureSpot> = new Set<FurnitureSpot>(['wallpaper', 'window', 'wall-decor', 'lamp']);
 
 export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const router = useRouter();
@@ -50,7 +52,22 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const roomConcept = useRoomConcept();
   const room = useRoomMetrics();
   const roomStage = roomConcept && section === 'wardrobe';
-  const stageStickyTop = room.wide
+  const [showingRoom, setShowingRoom] = useState(0);
+  useEffect(() => {
+    if (!showingRoom) return;
+    const hide = () => setShowingRoom(0);
+    const timer = window.setTimeout(hide, ROOM_REVEAL_MS);
+    window.addEventListener('touchmove', hide, { passive: true });
+    window.addEventListener('wheel', hide, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('touchmove', hide);
+      window.removeEventListener('wheel', hide);
+    };
+  }, [showingRoom]);
+  const stageStickyTop = showingRoom
+    ? 0
+    : room.wide
     ? WIDE_HEADER_HEIGHT + STICKY_HEADROOM_WIDE - room.frogArtTop
     : `calc(env(safe-area-inset-top) + ${STICKY_HEADROOM_PHONE - room.frogArtTop}px)`;
   const requestedTab = searchParams.get('tab');
@@ -154,6 +171,9 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
                 furniture={furniture}
                 filter={furnitureFilter}
                 onVisitShop={() => router.push('/shop?dept=furniture')}
+                onPlaced={(item) => {
+                  if (HIGH_SPOTS.has(item.spot)) setShowingRoom((count) => count + 1);
+                }}
               />
             ),
           }

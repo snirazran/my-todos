@@ -468,17 +468,25 @@ export function FurnitureClosetGrid({
   furniture,
   filter,
   onVisitShop,
+  onPlaced,
 }: {
   furniture: FurnitureState;
   filter: FurnitureFilter;
   onVisitShop: () => void;
+  onPlaced: (item: FurnitureItem) => void;
 }) {
   const { catalog, owned, counts, isPlaced, place, isLoading, data } = furniture;
   const { gridClass } = useShelfGrid();
 
   const items = useMemo(() => {
-    const mine = catalog.filter(
-      (item) => !isFreeFurniture(item) && owned.has(item.id) && (filter === 'all' || item.spot === filter),
+    const available = catalog.filter((item) => owned.has(item.id));
+    const collectedSpots = new Set(
+      available.filter((item) => !isFreeFurniture(item)).map((item) => item.spot),
+    );
+    const mine = available.filter(
+      (item) =>
+        (filter === 'all' || item.spot === filter) &&
+        (collectedSpots.has(item.spot) || !isPlaced(item)),
     );
     return mine.sort(
       (a, b) =>
@@ -486,7 +494,7 @@ export function FurnitureClosetGrid({
         rarityRank[b.rarity] - rarityRank[a.rarity] ||
         a.name.localeCompare(b.name),
     );
-  }, [catalog, owned, filter]);
+  }, [catalog, owned, filter, isPlaced]);
 
   if (isLoading && !data) {
     return <GridSkeleton gridClass={gridClass} count={8} />;
@@ -506,6 +514,7 @@ export function FurnitureClosetGrid({
               onClick={() => {
                 if (placed) return;
                 hapticSelect();
+                onPlaced(item);
                 void place(item);
               }}
               className="group block w-full"

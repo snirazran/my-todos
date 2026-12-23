@@ -47,7 +47,7 @@ const ALBUM_FILTERS: { id: ClosetSlot; label: string; icon: ReactNode }[] = [
   { id: 'all', label: 'All', icon: <Icon name="closetAll" /> },
   { id: 'skin', label: 'Skins', icon: <Icon name="closetSkins" /> },
   { id: 'hat', label: 'Hats', icon: <Icon name="closetHats" /> },
-  { id: 'body', label: 'Body', icon: <Icon name="wardrobe" /> },
+  { id: 'body', label: 'Body', icon: <Icon name="closetBody" /> },
   { id: 'hand_item', label: 'Held', icon: <Icon name="closetHeld" /> },
   {
     id: 'background',

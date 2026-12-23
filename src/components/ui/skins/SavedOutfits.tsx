@@ -343,7 +343,7 @@ export function SavedOutfitsGrid({
     return (
       <ClosetEmptyPrompt
         icon={<Icon name="closetSaved" className="h-12 w-12" />}
-        line="Tap the heart to save the outfit you're wearing!"
+        line="Tap the bookmark to save the outfit you're wearing!"
         action={{ label: 'Save this outfit', onClick: onSaveNow }}
       />
     );

@@ -44,7 +44,7 @@ type FrogIndices = Record<Slot, number>;
 const SLOTS: { slot: Slot; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { slot: 'skin', label: 'Skin', icon: 'closetSkins' },
   { slot: 'hat', label: 'Hat', icon: 'closetHats' },
-  { slot: 'body', label: 'Body', icon: 'wardrobe' },
+  { slot: 'body', label: 'Body', icon: 'closetBody' },
   { slot: 'hand_item', label: 'Held', icon: 'closetHeld' },
 ];
 
