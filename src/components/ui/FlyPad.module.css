@@ -1,9 +1,8 @@
 .pad {
-  --leaf: #dcf3bd;
-  --rim: #74b152;
-  --lip: #5a963e;
+  --face: #e6f7d5;
+  --rim: #58a83f;
+  --lip: #3f8230;
   --groove: #a3d27f;
-  --tick: #57983c;
   --done: #6cb553;
   --done-rim: #539a40;
   --press: 0px;
@@ -16,11 +15,10 @@
 }
 
 :global(.dark) .pad {
-  --leaf: #b5da90;
-  --rim: #7fba5f;
-  --lip: #4b7d38;
+  --face: #cfe7bc;
+  --rim: #58a83f;
+  --lip: #396f2c;
   --groove: #83b763;
-  --tick: #8fce6c;
   --done: #4b913a;
   --done-rim: #3a742d;
 }
@@ -52,26 +50,21 @@
   transition: transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.leaf {
-  fill: var(--leaf);
-  stroke: var(--rim);
-  stroke-width: 2.4;
-  transition: stroke 200ms ease;
+.face {
+  fill: var(--face);
 }
 
-.fill {
-  fill: #58a83f;
-  stroke: #3b7f30;
-  stroke-width: 2.4;
-  opacity: 0;
-  transform: scale(0.3);
-  transform-box: fill-box;
-  transform-origin: 95% 92%;
+.base {
+  fill: var(--rim);
   transition:
-    transform 280ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 100ms ease-out,
-    fill 400ms ease 240ms,
-    stroke 400ms ease 240ms;
+    transform 380ms cubic-bezier(0.3, 0.7, 0.3, 1),
+    fill 400ms ease 240ms;
+}
+
+.ring {
+  stroke: var(--rim);
+  stroke-width: 2.4;
+  transition: stroke 400ms ease 240ms;
 }
 
 .front {
@@ -80,46 +73,26 @@
   transition: transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.badge {
-  fill: hsl(var(--card-raised));
-  stroke: var(--rim);
-  stroke-width: 2.2;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition:
-    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    fill 120ms ease,
-    stroke 120ms ease,
-    opacity 140ms ease-out;
-}
-
 .check {
-  stroke: var(--tick);
-  stroke-width: 5.4;
-  transform: translate(45.2px, 44.6px) scale(0.47) translate(-23.4px, -26.2px);
+  stroke: #fff;
+  stroke-width: 5.8;
+  transform: translate(26px, 39.4px) scale(0.55) translate(-23.4px, -26.2px);
   transition:
     transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1),
     stroke 120ms ease;
-}
-
-.pad:has([data-tongue-claimed]) .badge {
-  fill: #58a83f;
-  stroke: #fff;
-  transform: scale(1.12);
 }
 
 .pad[data-preview] .front {
   display: none;
 }
 
-.pad[data-solo] .badge {
-  opacity: 0;
-  transform: scale(0.5);
+.pad:is([data-solo], [data-preview]):not([data-done]) .base {
+  transform: translateY(18px);
 }
 
 .pad[data-solo] .check {
   stroke: var(--groove);
-  transform: translate(24.7px, 24.8px) scale(1) translate(-23.4px, -26.2px);
+  transform: translate(26px, 24.4px) scale(1) translate(-23.4px, -26.2px);
 }
 
 .pad:is([data-done], :has([data-tongue-claimed])) {
@@ -127,22 +100,32 @@
   --press: 1.6px;
 }
 
-.pad:is([data-done], :has([data-tongue-claimed])) .fill {
-  opacity: 1;
-  transform: scale(1);
+.pad:has([data-tongue-claimed]) .base {
+  transform: translateY(-10px);
+  transition-duration: 300ms, 400ms;
+  transition-timing-function: cubic-bezier(0.34, 1.4, 0.64, 1), ease;
 }
 
-.pad:is([data-done], :has([data-tongue-claimed])) .check {
-  stroke: #fff;
+.pad:is([data-done], :has([data-tongue-hit])) .base {
+  transform: translateY(-38px);
 }
 
-.pad[data-done] .fill {
+.pad:has([data-tongue-hit]) .base {
+  transition-duration: 200ms, 400ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1), ease;
+}
+
+.pad[data-done] .base {
   fill: var(--done);
+}
+
+.pad[data-done] .ring {
   stroke: var(--done-rim);
 }
 
 .pad[data-done] .check {
-  transform: translate(24.7px, 24.6px) scale(0.92) translate(-23.4px, -26.2px);
+  stroke: #fff;
+  transition-delay: 60ms;
 }
 
 .fly {
@@ -172,27 +155,14 @@
   opacity: 0;
 }
 
-.ripple {
-  position: absolute;
-  inset: 2px;
-  border: 2.5px solid #6fbd55;
-  border-radius: 50%;
-  opacity: 0;
-  pointer-events: none;
-}
-
 @media (hover: hover) and (pointer: fine) {
   :is(button, [role='button']):hover > .pad:not([data-done]) {
     --groove: #6fb04d;
-    --rim: #57983c;
+    --rim: #4c9935;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pad:has([data-tongue-claimed]) .ripple {
-    animation: ripple 460ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
   .returning {
     animation: land 340ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
   }
@@ -202,29 +172,17 @@
   .pad,
   .top,
   .front,
-  .badge,
   .check,
   .fly {
     transition: none;
   }
 
-  .fill {
-    transform: none;
+  .base {
+    transition: fill 200ms ease;
   }
 
   .pad:has([data-tongue-hit]) {
     transform: none;
-  }
-}
-
-@keyframes ripple {
-  from {
-    opacity: 0.85;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.45);
   }
 }
 
