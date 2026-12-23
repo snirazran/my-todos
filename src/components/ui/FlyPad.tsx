@@ -54,7 +54,6 @@ export function FlyPad({
       className={cn(styles.pad, className)}
       style={{ ...style, width: size, height: size }}
     >
-      <span aria-hidden className={styles.ripple} />
       <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
         <defs>
           <clipPath id={clipId}>
