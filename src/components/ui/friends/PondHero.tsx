@@ -6,11 +6,12 @@ import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { PinnedSticker } from './PondSticker';
 import { PondPlank, PondPost } from './PondPlank';
+import { PlusPad } from './PlusPad';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Headphones, Plus, UserPlus, Users } from 'lucide-react';
-import Fly from '@/components/ui/fly';
+import { Firefly } from '@/components/ui/companion/Firefly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
@@ -144,8 +145,9 @@ function FriendTag({ friend, pad, height, compact, paused }: { friend: FriendSum
       )}
     >
       <PondPlank gold={friend.premium} className={cn('relative max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]')}>
-        {friend.premium && <span className="absolute -left-[22px] -top-[22px] z-10"><Fly size={27} premium interactive={false} paused={paused} oversample={1.5} /></span>}
+        {friend.premium && <span className={cn('absolute -top-[20px] z-10', compact ? '-left-[15px]' : '-left-[19px]')}><Firefly size={26} paused={paused} halo /></span>}
         <span dir="auto" className="min-w-0 truncate leading-tight">{name}</span>
+        {friend.premium && <Icon name="frogPlus" className={cn('-my-1 shrink-0', small || compact ? 'size-[17px]' : 'size-5')} />}
         {!showStatus && status && mark}
       </PondPlank>
       {status && showStatus && (
@@ -179,10 +181,11 @@ function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number
   );
 }
 
-export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
+export function PondScene({ indices, premium, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
   stickerPin?: FriendSummary['stickerPin'];
   onManageStickers?: () => void;
   indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
+  premium?: boolean;
   paused?: boolean;
   friends: FriendSummary[];
   pinnedKeepsakeId?: string | null;
@@ -208,6 +211,10 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
       scene={
         sceneWidth > 0 && (
           <>
+            {premium && <PlusPad pad={MY_PAD} sceneWidth={sceneWidth} paused={paused} />}
+            {seated.map((friend, index) => friend.premium && (
+              <PlusPad key={friend.userId} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} />
+            ))}
             {seated.map((friend, index) => (
               <FriendOnPad key={friend.userId} friend={friend} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} onOpen={onOpenFriend} />
             ))}

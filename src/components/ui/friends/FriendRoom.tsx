@@ -8,12 +8,23 @@ import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
+import { PlusLights } from './PlusPad';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 import type { roomBannerMetrics } from '@/lib/room/geometry';
 import type { FriendSummary } from '@/lib/friends/indices';
 
 type FrogIndices = FriendSummary['indices'];
+
+function PlusGlow({ top, left, width, height, paused }: { top: number; left: number; width: number; height: number; paused: boolean }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute z-[4] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700"
+      style={{ left: left - width * 0.35, top: `calc(env(safe-area-inset-top) + ${top + height * 0.1}px)`, width: width * 1.7, height: height * 1.05 }}>
+      <span className="absolute inset-x-[-8%] bottom-[34%] top-[-34%] bg-[radial-gradient(closest-side,rgba(255,224,112,.72),rgba(255,214,96,.3)_58%,transparent)]" />
+      <PlusLights lift={height * 0.55} paused={paused} />
+    </span>
+  );
+}
 
 export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }: {
   entry: FriendSummary;
@@ -67,6 +78,9 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
               indices={myIndices} paused={covered} arrive="hop" onArrived={() => setVisited(true)} />
           )}
         </div>
+      )}
+      {entry.premium && (landed || reduceMotion) && (
+        <PlusGlow top={metrics.frogTop} left={room.frogLeft} width={metrics.frogWidth} height={metrics.frogHeight} paused={covered} />
       )}
       <div ref={boxRef} className="pointer-events-none absolute z-[5]" style={{
         left: room.frogLeft, top: `calc(env(safe-area-inset-top) + ${metrics.frogTop}px)`,

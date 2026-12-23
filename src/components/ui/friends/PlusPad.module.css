@@ -1,0 +1,40 @@
+.halo {
+  position: absolute;
+  inset: -46% -17%;
+  background: radial-gradient(closest-side, rgb(255 236 150 / 85%), rgb(255 214 92 / 42%) 55%, transparent);
+  animation: breathe 4.8s ease-in-out infinite;
+}
+.pad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lotus {
+  position: absolute;
+  width: 19%;
+  filter: drop-shadow(0 2px 2px rgb(10 34 18 / 35%));
+}
+.light {
+  position: absolute;
+  border-radius: 50%;
+  background: #fffbd8;
+  box-shadow: 0 0 5px 2px #ffe27a, 0 0 13px 5px rgb(255 206 74 / 55%);
+  animation: rise 5s ease-in-out infinite;
+  opacity: 0;
+}
+.still, .still * { animation-play-state: paused; }
+@keyframes breathe {
+  50% { opacity: 0.62; }
+}
+@keyframes rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  22% { opacity: 1; }
+  55% { opacity: 0.75; transform: translate(var(--sway), calc(var(--lift) * -0.6)) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(0, calc(var(--lift) * -1)) scale(0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .halo, .light { animation: none; }
+  .light { opacity: 0.85; }
+}

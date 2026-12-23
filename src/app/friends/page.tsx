@@ -240,6 +240,7 @@ export default function FriendsPage() {
     <main className="fixed inset-0 z-0 overflow-y-auto overscroll-contain">
       <PondScene
         indices={indices}
+        premium={friendsData?.me?.premium}
         paused={isAnyPanelOpen}
         friends={rows}
         stickerPin={gifts.data ? gifts.data.friendsPin : friendsData?.me?.stickerPin}
@@ -312,6 +313,7 @@ export default function FriendsPage() {
       />
       <FriendDetailModal
         entry={detailTarget}
+        viewerPremium={friendsData?.me?.premium}
         onClose={() => setDetailTarget(null)}
         onRemove={(entry) => {
           setDetailTarget(null);

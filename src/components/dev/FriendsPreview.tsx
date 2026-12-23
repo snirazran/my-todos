@@ -74,6 +74,7 @@ export function FriendsPreview() {
   const [pinned, setPinned] = React.useState<string | null>('first-duo');
   const [roomOpen, setRoomOpen] = React.useState(false);
   const [selectedRoom, setSelectedRoom] = React.useState<string | null>(null);
+  const [plusMe, setPlusMe] = React.useState(false);
   const [joined, setJoined] = React.useState(false);
   const [claimed, setClaimed] = React.useState(false);
   const [view, setView] = React.useState<PondView | null>(null);
@@ -162,6 +163,7 @@ export function FriendsPreview() {
             <button type="button" onClick={() => setUnwrap('sticker')}>Open sticker</button>
             <button type="button" onClick={() => setMemory({ item: KEEPSAKE_ITEMS[1], fresh: true })}>New memory</button>
             <button type="button" onClick={() => setPinned(pinned ? null : 'first-duo')}>Toggle worn</button>
+            <button type="button" onClick={() => setPlusMe(!plusMe)}>Toggle my Plus</button>
             <button type="button" onClick={() => setGallery(!gallery)}>Sticker gallery</button>
           </div>
           {gallery && <div className="relative z-40 grid grid-cols-4 gap-2 rounded-xl bg-card p-3 md:grid-cols-6">
@@ -172,7 +174,7 @@ export function FriendsPreview() {
       {unwrap && <OpenGift gift={{ id: 'preview-' + unwrap, createdAt: Date.now(), from: 'Maya',
         sticker: unwrap === 'sticker' ? STICKERS[3] : undefined }} onClose={() => setUnwrap(undefined)} />}
       <div className="fixed inset-0 z-0 overflow-y-auto">
-        <PondScene indices={indices} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || album || !!memory || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} keepsakes={keepsakes} onOpenMemories={() => setAlbum(true)} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
+        <PondScene indices={indices} premium={plusMe} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || album || !!memory || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} keepsakes={keepsakes} onOpenMemories={() => setAlbum(true)} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
           <PondHeader count={friends.length} alerts={alerts} onOpen={() => setView(busy ? 'inbox' : 'friends')} />
           <div data-fly-sheet className={POND_OVERLAY_BOTTOM}>
             <PondFriendActions onAdd={() => setInviteOpen(true)} onBuddy={() => setGoalOpen(true)} />
@@ -185,7 +187,7 @@ export function FriendsPreview() {
         <TogetherSection data={data} completedById={{}} onComplete={async () => setDone(true)} onStartBuddy={() => setGoalOpen(true)}
           onOpenRoom={id => { setSelectedRoom(id ?? null); setRoomOpen(true); }} hasFriends={!!friends.length} paused={roomOpen} />
       </PondSheet>
-      <FriendDetailModal entry={detail} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
+      <FriendDetailModal entry={detail} viewerPremium={plusMe} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <BuddyStartFlow open={goalOpen || !!buddy} friends={friends} indices={indices} presetFriend={buddy} source="friends_pond" onClose={() => { setGoalOpen(false); setBuddy(null); }} />
       <BuddyPickerSheet open={buddyPicker} friends={FRIENDS} onClose={() => setBuddyPicker(false)} onSelect={(friend) => { setBuddyPicker(false); setBuddy(friend); }} />
