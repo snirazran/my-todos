@@ -133,7 +133,6 @@ export default function BulkTagsSheet({
               partialTagIds={mixed}
               doneLabel={dirty ? `Apply to ${taskLabel}` : 'Done'}
               doneCountLabel=""
-              showFocusConnect={false}
             />
           </div>
         )}

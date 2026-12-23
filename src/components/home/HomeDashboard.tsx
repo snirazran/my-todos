@@ -76,7 +76,6 @@ import {
 } from '@/hooks/useTaskData';
 import { isFocusWrapUp, useFrogodoroStore } from '@/lib/frogodoroStore';
 import { randomUUID } from '@/lib/uuid';
-import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
@@ -116,7 +115,7 @@ import { markFreshTasks } from '@/lib/taskEntrance';
 import { frogReact, pickEmote } from '@/lib/frogEmotes';
 import type {
   FocusCategoryTagMap,
-  MacroCategoryDefinition,
+  FocusArea,
   MacroCategoryId,
 } from '@/lib/quests/types';
 
@@ -146,8 +145,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const sessionLoading = loading;
   const router = useRouter();
   const {
-    isQuestOnboardingOpen,
-    closeQuestOnboarding,
     isWardrobeOpen,
     setWardrobeOpen,
     setIsCinematicActive,
@@ -302,7 +299,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const anySheetOpen = useSheetStore((s) => s.count > 0);
   const isAnyPanelOpen =
     isWardrobeOpen ||
-    isQuestOnboardingOpen ||
     showQuickAdd ||
     showTimer ||
     isBacklogOpen ||
@@ -599,7 +595,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const giftTotal = data.length;
   const flyBalance = user ? flyStatus.balance : 5;
   const laterThisWeek = user ? backlogTasks : [];
-  const [dismissQuestOnboarding, setDismissQuestOnboarding] = useState(false);
   const {
     data: questsData,
     mutate: mutateQuests,
@@ -622,7 +617,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       selectedCategoryIds: MacroCategoryId[];
       categoryTagMap: FocusCategoryTagMap[];
     };
-    macroCategories?: MacroCategoryDefinition[];
+    focusAreas?: FocusArea[];
   }>(
     user
       ? `/api/quests?view=home&timezone=${encodeURIComponent(timezone)}`
@@ -631,6 +626,29 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     { revalidateOnFocus: false },
   );
   const questOnboarding = questsData?.onboarding;
+  const saveFocusAreas = async (selectedCategoryIds: MacroCategoryId[]) => {
+    const withAreas = (ids: MacroCategoryId[]) =>
+      mutateQuests(
+        (current) => current?.onboarding && {
+          ...current,
+          onboarding: { ...current.onboarding, complete: true, selectedCategoryIds: ids },
+        },
+        { revalidate: false },
+      );
+    const previous = questOnboarding?.selectedCategoryIds ?? [];
+    void withAreas(selectedCategoryIds);
+    try {
+      const res = await fetch('/api/quests/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selectedCategoryIds, timezone }),
+      });
+      if (!res.ok) throw new Error('Focus areas were not saved');
+    } catch {
+      void withAreas(previous);
+      showNotification('Couldn’t save your choices. Try again.');
+    }
+  };
   const [puzzleLaunch, setPuzzleLaunch] = useState<PuzzleOrigin | null>(null);
   const puzzleAwarded = !!puzzleLaunch && !!questsData?.puzzle?.earnedToday;
 
@@ -639,12 +657,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     const timer = window.setTimeout(() => setPuzzleLaunch(null), puzzleAwarded ? 6500 : 10000);
     return () => window.clearTimeout(timer);
   }, [puzzleLaunch, puzzleAwarded]);
-
-  useEffect(() => {
-    if (questOnboarding?.complete) {
-      setDismissQuestOnboarding(false);
-    }
-  }, [questOnboarding?.complete]);
 
   // Block Scrolling during cinematic
   useEffect(() => {
@@ -1410,6 +1422,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               tasks: [...curr.tasks, ...added.filter(({ id }) => !curr.tasks.some((task) => task.id === id))],
             }, false);
           },
+          focus: questsData?.focusAreas && questOnboarding ? {
+            areas: questsData.focusAreas,
+            selected: questOnboarding.selectedCategoryIds,
+            save: saveFocusAreas,
+          } : undefined,
           onChange: () => {
             window.dispatchEvent(new Event('board-refresh'));
             void Promise.allSettled([mutateToday(), mutateBacklog(), syncQuestProgress()]);
@@ -1599,30 +1616,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         presetMinutes={timerMinutes}
         onMutateToday={() => mutateToday()}
         onSubjectChange={(picked) => setTimerTask(picked as unknown as Task)}
-      />
-
-      <QuestOnboardingPopup
-        show={
-          !!user &&
-          !!questOnboarding &&
-          (isQuestOnboardingOpen ||
-            (!questOnboarding.complete && !dismissQuestOnboarding))
-        }
-        isCompleted={!!questOnboarding?.complete}
-        initialSelectedCategoryIds={questOnboarding?.selectedCategoryIds ?? []}
-        initialCategoryTagMap={questOnboarding?.categoryTagMap ?? []}
-        categories={questsData?.macroCategories ?? []}
-        isPremium={!!questsData?.isPremium}
-        onClose={() => {
-          closeQuestOnboarding();
-          setDismissQuestOnboarding(true);
-        }}
-        onCompleted={() => {
-          closeQuestOnboarding();
-          setDismissQuestOnboarding(false);
-          mutateQuests();
-          mutateToday();
-        }}
       />
 
       <div

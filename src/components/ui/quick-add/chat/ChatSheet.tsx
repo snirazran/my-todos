@@ -40,6 +40,7 @@ import { reminderKey, reminderLabels } from '@/lib/chatReminder';
 import { editTarget, needsModel, leadTime } from './natural';
 import { boardReply, firstTaskDate } from './useBoardChat';
 import { Icon as AppIcon } from '@/components/ui/Icon';
+import { FocusAreaSheet } from './FocusAreaSheet';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import { VoiceInput } from './VoiceInput';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
@@ -415,6 +416,9 @@ export default function ChatSheet({
   const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
   const ideasFirst = touch && !!chat.board && !initialText.trim();
   const [browse, setBrowse] = useState(open && ideasFirst);
+  const [choosing, setChoosing] = useState(false);
+  const focusAreas = (chat.focus?.areas ?? []).filter((area) => chat.focus?.selected.includes(area.id));
+  const areaIdeas = focusAreas.flatMap((area) => area.ideas);
   const [edit, setEdit] = useState<[number, number] | null>(null);
   const [picker, setPicker] = useState<EditorView>(null);
   const leaving = useRef(false);
@@ -675,6 +679,7 @@ export default function ChatSheet({
     setQuiet(!job && !thinking);
     setBrowse(ideasFirst && !job && !thinking);
     setMenu(false);
+    setChoosing(false);
     setEdit(null);
     setPicker(null);
     setWarning('');
@@ -794,7 +799,8 @@ export default function ChatSheet({
     fade.onfinish = () => { if (editor.current === overlay) endEdit(); };
   }
   function back(instant = false) {
-    if (edit) {
+    if (choosing) setChoosing(false);
+    else if (edit) {
       if (picker) setPicker(null);
       else closeEdit(instant);
     } else if (menu) setMenu(false);
@@ -1225,6 +1231,7 @@ export default function ChatSheet({
       weekend: deviceWeekend(),
       friends: circle?.friends,
       bonus,
+      areaIdeas,
     });
     const turn = next[next.length - 1];
     if (turn.tooMany) {
@@ -1448,6 +1455,21 @@ export default function ChatSheet({
       })}
     </div>
   );
+  const shownIdeas = ideas(areaIdeas, chat.tasks);
+  const ideaButton = (idea: string) => (
+    <button
+      key={idea}
+      onClick={() =>
+        send(idea.slice(idea.indexOf(' ') + 1), idea.split(' ')[0])
+      }
+    >
+      {inline ? <>
+        <GoalArt text={idea} taskRow />
+        <span className={s.ideaText}>{idea.slice(idea.indexOf(' ') + 1)}</span>
+      </> : idea}
+      <Plus size={18} strokeWidth={inline ? 2.75 : 2} />
+    </button>
+  );
   const placeholder = asked
     ? ANSWERS[asked]
     : inline
@@ -1484,7 +1506,7 @@ export default function ChatSheet({
       aria-label="Add or change a goal"
       className={'pond-panel ' + s.root}
       data-inline={inline || undefined}
-      data-editing={!!edit || undefined}
+      data-editing={!!edit || choosing || undefined}
       data-clear={(!!job && !failed) || !!notice || undone || undefined}
       data-inset={viewport.inset > 80 || undefined}
       lang="en"
@@ -1517,7 +1539,7 @@ export default function ChatSheet({
         if (startedOutside.current) event.preventDefault();
       }}
       onClick={event => {
-        if (inline && !edit && startedOutside.current && event.target === event.currentTarget) {
+        if (inline && !edit && !choosing && startedOutside.current && event.target === event.currentTarget) {
           startedOutside.current = false;
           event.stopPropagation();
           close();
@@ -2008,21 +2030,28 @@ export default function ChatSheet({
                 <X />
               </button>
             </header>
+            {chat.focus && chat.focus.areas.length > 0 && (
+              <div className={s.pickedFor}>
+                <span>{focusAreas.length ? 'Picked for you' : 'Make these yours'}</span>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={focusAreas.length ? 'Change what your ideas are about' : 'Choose what your ideas are about'}
+                  onClick={() => {
+                    hapticSelect();
+                    setChoosing(true);
+                  }}
+                >
+                  {focusAreas.length > 0 && (
+                    <span aria-hidden>{focusAreas.slice(0, 3).map((area) => area.emoji).join('')}</span>
+                  )}
+                  {focusAreas.length ? 'Change' : 'Choose'}
+                </button>
+              </div>
+            )}
+            {shownIdeas.picked.map(ideaButton)}
             {inline && samples}
-            {ideas().map((idea) => (
-              <button
-                key={idea}
-                onClick={() =>
-                  send(idea.slice(idea.indexOf(' ') + 1), idea.split(' ')[0])
-                }
-              >
-                {inline ? <>
-                  <GoalArt text={idea} taskRow />
-                  <span className={s.ideaText}>{idea.slice(idea.indexOf(' ') + 1)}</span>
-                </> : idea}
-                <Plus size={18} strokeWidth={inline ? 2.75 : 2} />
-              </button>
-            ))}
+            {shownIdeas.more.map(ideaButton)}
           </div>
         )}
         {showActions && <CommandBar onPick={(kind, say) => {
@@ -2143,6 +2172,15 @@ export default function ChatSheet({
           </button>}
         </form>
       </section>
+      {choosing && chat.focus && (
+        <FocusAreaSheet
+          areas={chat.focus.areas}
+          selected={chat.focus.selected}
+          style={{ top: viewport.offsetTop, height: viewport.height ?? '100dvh' }}
+          onSave={chat.focus.save}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {edit && (
         <dialog
           aria-label="Edit goal"

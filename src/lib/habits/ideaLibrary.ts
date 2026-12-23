@@ -12,7 +12,8 @@ export type IdeaCategoryId =
   | 'selfcare'
   | 'money'
   | 'learn'
-  | 'unplug';
+  | 'unplug'
+  | 'fun';
 
 export type IdeaCategory = {
   id: IdeaCategoryId;
@@ -107,7 +108,7 @@ export const IDEA_CATEGORIES: IdeaCategory[] = [
     label: 'Learn',
     tagName: 'Learning',
     color: '#a855f7',
-    tagAliases: ['learning', 'learn', 'reading', 'growth', 'skills', 'creativity', 'hobbies'],
+    tagAliases: ['learning', 'learn', 'reading', 'growth', 'skills'],
   },
   {
     id: 'unplug',
@@ -115,6 +116,13 @@ export const IDEA_CATEGORIES: IdeaCategory[] = [
     tagName: 'Unplug',
     color: '#3b82f6',
     tagAliases: ['unplug', 'screen time', 'digital', 'phone', 'offline'],
+  },
+  {
+    id: 'fun',
+    label: 'Make & play',
+    tagName: 'Fun',
+    color: '#d946ef',
+    tagAliases: ['fun', 'creativity', 'creative', 'hobbies', 'hobby', 'art', 'play'],
   },
 ];
 
@@ -309,6 +317,18 @@ export const HABIT_IDEAS: HabitIdea[] = [
     ['🌙', 'Put your phone to bed 30 minutes before you', 'night'],
     ['🛏️', 'Keep your phone off the bed', 'night'],
   ]),
+  ...group('fun', [
+    ['🎤', 'Sing along to one song', 'morning'],
+    ['💡', 'Jot down one idea', 'morning'],
+    ['📸', 'Take one photo you like', 'day'],
+    ['✏️', 'Doodle for five minutes', 'day'],
+    ['🎶', 'Find one new song to love', 'day'],
+    ['🎲', 'Play a game you love', 'evening'],
+    ['🧶', 'Spend 15 minutes on a hobby', 'evening'],
+    ['✂️', 'Make something small with your hands', 'evening'],
+    ['🖍️', 'Draw one thing from today', 'night'],
+    ['🧩', 'Solve one puzzle', 'any'],
+  ]),
 ];
 
 const CATEGORY_BY_ID: Record<string, IdeaCategory> = {};
@@ -346,6 +366,14 @@ export function normalizeIdeaText(text: string): string {
 }
 
 const NOW_LIMIT = 10;
+const PICKED_LIMIT = 6;
+const PICKED_PER_AREA = 3;
+const NEXT_BEST: Record<Exclude<IdeaMoment, 'any'>, IdeaMoment> = {
+  morning: 'day',
+  day: 'evening',
+  evening: 'day',
+  night: 'evening',
+};
 
 function roundRobin(pool: HabitIdea[], limit: number, taken: HabitIdea[]): HabitIdea[] {
   const queues = IDEA_CATEGORIES.map((category) =>
@@ -362,6 +390,33 @@ function roundRobin(pool: HabitIdea[], limit: number, taken: HabitIdea[]): Habit
         added = true;
       }
     }
+  }
+  return out;
+}
+
+export function ideasForAreas(
+  categories: IdeaCategoryId[],
+  moment: Exclude<IdeaMoment, 'any'>,
+  turn = 0,
+  skip?: (idea: HabitIdea) => boolean,
+): HabitIdea[] {
+  const rotate = <T,>(items: T[]) =>
+    items.map((_, i) => items[(i + turn) % items.length]);
+  const queues = rotate(
+    categories.filter((id, i) => categories.indexOf(id) === i),
+  ).map((id) => {
+    const pool = ideasForCategory(id).filter(
+      (idea) => !idea.weekly && !(skip && skip(idea)),
+    );
+    return [moment, 'any' as const, NEXT_BEST[moment]]
+      .flatMap((when) => rotate(pool.filter((idea) => idea.when === when)))
+      .slice(0, PICKED_PER_AREA);
+  });
+  const out: HabitIdea[] = [];
+  for (let row = 0; row < PICKED_PER_AREA; row += 1) {
+    queues.forEach((queue) => {
+      if (queue[row] && out.length < PICKED_LIMIT) out.push(queue[row]);
+    });
   }
   return out;
 }

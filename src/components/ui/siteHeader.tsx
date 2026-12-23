@@ -73,12 +73,6 @@ import { JournalPanel } from '@/components/journal/JournalPanel';
 import { StreakChip } from '@/components/ui/streak/StreakChip';
 import { CurrencyShop } from './shop/CurrencyShop';
 import { HelpCenterPanel, ContactPanel } from '@/components/ui/HelpCenter';
-import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
-import type {
-  FocusCategoryTagMap,
-  MacroCategoryDefinition,
-  MacroCategoryId,
-} from '@/lib/quests/types';
 import { cn } from '@/lib/utils';
 
 export default function SiteHeader() {
@@ -699,7 +693,6 @@ function MobileSheet({
   const [toast, setToast] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
-  const [areasOpen, setAreasOpen] = useState(false);
   const [railGuestSignOut, setRailGuestSignOut] = useState(false);
   const openFocusLauncher = useFrogodoroUiStore((state) => state.openFocusLauncher);
   const { canEnable: canEnableNotifs, isEnabled: notifsEnabled, isNative, isWeb, enableOrConfigure, disable: disableNotifs, loading: notifLoading } = useNotificationStatus();
@@ -718,7 +711,7 @@ function MobileSheet({
   useEffect(() => {
     if (cover && isOpen) new Image().src = cover;
   }, [cover, isOpen]);
-  const { data: questsData, error: questsError, mutate: mutateQuests } = useSWR<QuestAreasInfo>(
+  const { data: questsData, error: questsError, mutate: mutateQuests } = useSWR<{ achievements?: ProfileData['achievements'] }>(
     isOpen && showAuth && user
       ? `/api/quests?view=home&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`
       : null,
@@ -849,7 +842,6 @@ function MobileSheet({
           router.push('/insights');
           onClose();
         }}
-        onOpenQuestFocus={() => setAreasOpen(true)}
         onInviteFriends={() => setInviteOpen(true)}
         onOpenCommunity={() => setView('community')}
         onOpenProfile={() => setView('profile')}
@@ -887,7 +879,6 @@ function MobileSheet({
       <PreferencesView
         theme={theme}
         setTheme={setTheme}
-        onOpenQuestOnboarding={() => setAreasOpen(true)}
       />
     ) : view === 'notifications' ? (
       <NotificationsView
@@ -996,25 +987,6 @@ function MobileSheet({
       </AnimatePresence>
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <PlusUpgradeModal open={plusOpen} placement="settings_menu" onClose={() => setPlusOpen(false)} />
-      {questsData?.onboarding && (
-        <QuestOnboardingPopup
-          show={areasOpen}
-          zIndex={1360}
-          isCompleted={!!questsData.onboarding.complete}
-          initialSelectedCategoryIds={questsData.onboarding.selectedCategoryIds ?? []}
-          initialCategoryTagMap={questsData.onboarding.categoryTagMap ?? []}
-          categories={questsData.macroCategories ?? []}
-          isPremium={!!questsData.isPremium}
-          onClose={() => setAreasOpen(false)}
-          onCompleted={() => {
-            setAreasOpen(false);
-            void mutateQuests();
-            void swrMutate(
-              (key: unknown) => typeof key === 'string' && key.startsWith('/api/tasks'),
-            );
-          }}
-        />
-      )}
       {railGuestSignOut && (
         <GuestSignOutConfirm
           onCancel={() => setRailGuestSignOut(false)}
@@ -1386,17 +1358,6 @@ function SettingsHeader({ title, onClose, onBack }: {
   );
 }
 
-type QuestAreasInfo = {
-  achievements?: ProfileData['achievements'];
-  isPremium?: boolean;
-  onboarding?: {
-    complete: boolean;
-    selectedCategoryIds: MacroCategoryId[];
-    categoryTagMap: FocusCategoryTagMap[];
-  };
-  macroCategories?: MacroCategoryDefinition[];
-};
-
 function MainView({
   displayName,
   frogName,
@@ -1415,7 +1376,6 @@ function MainView({
   onOpenIntegrations,
   onOpenFocusTimer,
   onOpenPatterns,
-  onOpenQuestFocus,
   onInviteFriends,
   onOpenCommunity,
   onOpenProfile,
@@ -1450,7 +1410,6 @@ function MainView({
   onOpenIntegrations: () => void;
   onOpenFocusTimer: () => void;
   onOpenPatterns: () => void;
-  onOpenQuestFocus: () => void;
   onInviteFriends: () => void;
   onOpenCommunity: () => void;
   onOpenProfile: () => void;
@@ -1539,7 +1498,7 @@ function MainView({
         </div>
       )}
 
-      <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenQuestFocus={onOpenQuestFocus} onOpenPatterns={onOpenPatterns} />
+      <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenPatterns={onOpenPatterns} />
 
       {!isDesktop && (
         <div className={cn(HOME_CARD_SURFACE, 'overflow-hidden')}>
@@ -1746,11 +1705,9 @@ function GuestSignOutConfirm({
 function PreferencesView({
   theme,
   setTheme,
-  onOpenQuestOnboarding,
 }: {
   theme?: string;
   setTheme: (t: string) => void;
-  onOpenQuestOnboarding: () => void;
 }) {
   return (
     <div className="space-y-5">
@@ -1769,15 +1726,6 @@ function PreferencesView({
       <MenuSection title="Feedback">
         <HapticsToggleRow />
         <CatchSoundsToggleRow />
-      </MenuSection>
-
-      <MenuSection title="Quests">
-        <MenuRow
-          icon={<Icon name="compass" className="size-10" />}
-          label="Areas"
-          description="Pick what your quests focus on"
-          onClick={onOpenQuestOnboarding}
-        />
       </MenuSection>
 
       <MenuSection title="Wardrobe">
@@ -2147,11 +2095,9 @@ function WidgetPromoIcon() {
 function ShortcutGrid({
   onOpenFocusTimer,
   onOpenPatterns,
-  onOpenQuestFocus,
 }: {
   onOpenFocusTimer: () => void;
   onOpenPatterns: () => void;
-  onOpenQuestFocus: () => void;
 }) {
   const { user } = useAuth();
   const router = useRouter();
@@ -2163,11 +2109,10 @@ function ShortcutGrid({
     { icon: 'clock', label: 'Focus timer', onClick: onOpenFocusTimer },
     { icon: 'patterns', label: 'Your patterns', onClick: onOpenPatterns },
     { icon: 'shuffle', label: 'Style Shuffle', onClick: () => openStyleShuffle('menu') },
-    { icon: 'compass', label: 'Areas', onClick: onOpenQuestFocus },
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-2 md:gap-3">
+    <div className="grid grid-cols-3 gap-2 md:gap-3">
       {shortcuts.map((shortcut) => (
         <button
           key={shortcut.label}

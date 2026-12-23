@@ -1106,6 +1106,28 @@
   padding: 10px 16px;
 }
 .root[data-inline] .ideas header { background: hsl(var(--card-raised)); padding: 2px 4px 4px 12px; font-size: 16px; }
+.pickedFor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 6px;
+  color: var(--pond-eyebrow);
+  font-size: 14px;
+  font-weight: 700;
+}
+.root .pickedFor button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 99px;
+  background: var(--pond-surface-top);
+  box-shadow: none;
+  color: var(--pond-eyebrow);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pickedFor button > span { font-size: 16px; letter-spacing: .1em; }
 .root[data-inline] .ideas > button { margin: 0; background: none; box-shadow: none; }
 .root[data-inline] .ideas .history { margin-inline-start: auto; font-size:13px; padding-inline:12px; background:none; box-shadow:none; color:var(--pond-eyebrow); }
 .root[data-inline] .error { padding: 14px 16px; }

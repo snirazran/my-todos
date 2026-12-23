@@ -11,6 +11,7 @@ import {
 import { cleanBulkTaskLine } from '@/components/ui/quick-add/bulkTasks';
 import {
   HABIT_IDEAS,
+  ideasForAreas,
   ideasForMoment,
   momentForHour,
   normalizeIdeaText,
@@ -121,6 +122,7 @@ export type ChatFacts = {
   weekend?: number[];
   friends?: ChatFriend[];
   bonus?: number;
+  areaIdeas?: IdeaCategoryId[];
 };
 
 const tags: Record<string, [string, string]> = {
@@ -150,10 +152,22 @@ function classify(text: string): [string, string] {
   return tags[matchSuggestionBuckets(text)[0]] ?? ['', '🌱'];
 }
 
-export function ideas() {
-  return ideasForMoment(momentForHour(new Date().getHours())).map(
-    (i) => i.emoji + ' ' + i.text,
+const dayTurn = (now: Date) =>
+  Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+
+export function ideas(
+  areaIdeas: IdeaCategoryId[] = [],
+  tasks: { text: string }[] = [],
+  now = new Date(),
+) {
+  const moment = momentForHour(now.getHours());
+  const taken = new Set(tasks.map((task) => normalizeIdeaText(task.text)));
+  const label = (idea: HabitIdea) => idea.emoji + ' ' + idea.text;
+  const picked = ideasForAreas(areaIdeas, moment, dayTurn(now), (idea) =>
+    taken.has(normalizeIdeaText(idea.text)),
   );
+  const more = ideasForMoment(moment, (idea) => picked.includes(idea));
+  return { picked: picked.map(label), more: more.map(label) };
 }
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
@@ -979,7 +993,7 @@ function converse(
             Number(b.when === moment || b.when === 'any') -
             Number(a.when === moment || a.when === 'any'),
         )
-      : ideasForMoment(moment);
+      : ideasForAreas(facts.areaIdeas ?? [], moment, dayTurn(now)).concat(ideasForMoment(moment));
     return pool.filter((item) => !seen(item.text))[0] ?? pool[0];
   };
   const offerIdea = (

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { focusAreaView } from '@/lib/quests/starterPlanServer';
 import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import { buildRewardCatalog, syncQuestState } from '@/lib/quests/engine';
@@ -682,7 +683,12 @@ export async function GET(req: Request) {
           },
           activeSeason,
           graceSeason,
-          ...(includeCategories ? { macroCategories: lightMacroCategories } : {}),
+          ...(includeCategories
+            ? {
+                macroCategories: lightMacroCategories,
+                focusAreas: dashboard.macroCategories.map(focusAreaView),
+              }
+            : {}),
         },
         {
           headers: {

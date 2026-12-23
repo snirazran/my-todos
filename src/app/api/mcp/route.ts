@@ -210,7 +210,7 @@ const handler = createMcpHandler(
       {
         title: 'List tags',
         description:
-          'Lists the user\'s tags with their ids. Tags connect tasks to the focus areas that drive quest progress, so prefer an existing tag over none. Only ever pass ids returned here.',
+          'Lists the user\'s tags with their ids. Tags group related tasks, so prefer an existing tag over none. Only ever pass ids returned here.',
         inputSchema: z.object({}),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },

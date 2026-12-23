@@ -1,14 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import useSWR from 'swr';
+import React, { useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Lock, Pencil, Plus, Sparkles, Tag } from 'lucide-react';
+import { Lock, Pencil, Plus, Tag } from 'lucide-react';
 import { TAG_MAX_LENGTH } from './constants';
 import {
-  AreaOption,
   FIELD_TILE,
   KitSection,
   PRIMARY_BUTTON,
@@ -17,26 +14,10 @@ import {
   TagPillContent,
   tagPillProps,
 } from './kit';
-import { fetcher } from './utils';
 import { IDEA_CATEGORIES } from '@/lib/habits/ideaLibrary';
 import type { SavedTag } from './types';
 import type { TagManager } from './useTagManager';
 import { TagManagerSheet } from './TagManagerSheet';
-
-type QuestContext = {
-  isPremium?: boolean;
-  activeFocusCategoryId?: string | null;
-  onboarding?: {
-    selectedCategoryIds?: string[];
-    categoryTagMap?: { categoryId: string; tagIds: string[] }[];
-  };
-  macroCategories?: {
-    id: string;
-    name: string;
-    shortLabel?: string;
-    accent?: string;
-  }[];
-};
 
 type Props = {
   tagManager: TagManager;
@@ -48,13 +29,10 @@ type Props = {
   /** Max tags the user can have selected. When provided, toggling additional tags is blocked. */
   maxSelectedTags?: number;
   onMaxSelectedTags?: () => void;
-  onBlockedTagToggle?: (tag: SavedTag) => boolean;
   /** Override the Done button label. */
   doneLabel?: string;
   /** When set, offers a one-tap chip to create/select a tag with this name. */
   suggestedTagName?: string;
-  /** Show the "connect to focus area" chips when creating a new tag. */
-  showFocusConnect?: boolean;
   /**
    * Multi-task editing: tags carried by only *some* of the tasks. They render
    * selected-but-dashed instead of checked, so "on all of them" and "on a few
@@ -74,10 +52,8 @@ export function TagsView({
   tagInputRef,
   maxSelectedTags,
   onMaxSelectedTags,
-  onBlockedTagToggle,
   doneLabel = 'Done',
   suggestedTagName,
-  showFocusConnect = true,
   partialTagIds,
   doneCountLabel,
 }: Props) {
@@ -108,87 +84,9 @@ export function TagsView({
   // the input's onChange). Drives the bottom button's "Create" label/action.
   const isCreatingNewTag = showColorPicker && !!tagInput.trim();
 
-  const tz =
-    typeof window !== 'undefined'
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : 'UTC';
-  const questKey = `/api/quests?view=home&timezone=${encodeURIComponent(tz)}`;
-  const { data: questContext, mutate: mutateQuests } = useSWR<QuestContext>(
-    showFocusConnect ? questKey : null,
-    fetcher,
-    { revalidateOnFocus: false },
-  );
-  const isPremium = !!questContext?.isPremium;
-  const activeFocusCategoryId = questContext?.activeFocusCategoryId ?? null;
-  const focusAreas = useMemo(() => {
-    const categories = questContext?.macroCategories ?? [];
-    const selected = questContext?.onboarding?.selectedCategoryIds ?? [];
-    return selected
-      .map((id) => categories.find((entry) => entry.id === id))
-      .filter((entry): entry is NonNullable<typeof entry> => !!entry);
-  }, [questContext]);
-  const categoryTagMap = questContext?.onboarding?.categoryTagMap ?? [];
-
-  const [newTagAreaId, setNewTagAreaId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!showColorPicker) setNewTagAreaId(null);
-  }, [showColorPicker]);
-
-  const newTagAreaOccupant = useMemo(() => {
-    if (!newTagAreaId) return null;
-    const occupiedId = categoryTagMap.find(
-      (entry) => entry.categoryId === newTagAreaId,
-    )?.tagIds[0];
-    if (!occupiedId) return null;
-    return savedTags.find((t) => t.id === occupiedId) ?? null;
-  }, [newTagAreaId, categoryTagMap, savedTags]);
-
-  const connectTagToArea = async (tagId: string, areaId: string) => {
-    const onboarding = questContext?.onboarding;
-    if (!onboarding?.selectedCategoryIds?.length) return;
-    const nextMap = (onboarding.categoryTagMap ?? [])
-      .map((entry) => ({
-        categoryId: entry.categoryId,
-        tagIds: entry.tagIds.filter((id) => id !== tagId),
-      }))
-      .filter((entry) => entry.tagIds.length > 0 && entry.categoryId !== areaId);
-    const existing =
-      (onboarding.categoryTagMap ?? [])
-        .find((entry) => entry.categoryId === areaId)
-        ?.tagIds.filter((id) => id !== tagId) ?? [];
-    nextMap.push({
-      categoryId: areaId,
-      tagIds: isPremium ? [...existing, tagId] : [tagId],
-    });
-    try {
-      const res = await fetch('/api/quests/onboarding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          selectedCategoryIds: onboarding.selectedCategoryIds,
-          categoryTagMap: nextMap,
-          createSuggestions: false,
-          timezone: tz,
-        }),
-      });
-      if (!res.ok) throw new Error('Focus connect failed');
-      await mutateQuests();
-      window.dispatchEvent(new Event('tags-updated'));
-    } catch (error) {
-      console.error('Failed to connect tag to focus area', error);
-    }
-  };
-
-  const handleCreate = async () => {
-    const areaId = newTagAreaId;
-    const createdId = await createAndSaveTag();
-    setNewTagAreaId(null);
-    if (createdId && areaId) await connectTagToArea(createdId, areaId);
-  };
-
   const submitTagInput = () => {
     if (isCreatingNewTag) {
-      void handleCreate();
+      void createAndSaveTag();
     } else {
       handleAddTag();
     }
@@ -254,9 +152,6 @@ export function TagsView({
       selectedTagIds.length >= maxSelectedTags
     ) {
       onMaxSelectedTags?.();
-      return;
-    }
-    if (!isSelected && onBlockedTagToggle?.(st)) {
       return;
     }
     toggleTag(st);
@@ -468,56 +363,6 @@ export function TagsView({
             >
               <SwatchGrid value={newTagColor} onChange={setNewTagColor} />
 
-              {showFocusConnect && focusAreas.length > 0 && (
-                <div className="px-1 pb-1 pt-3">
-                  <div className="mb-1 flex items-center gap-1.5 text-[13px] font-black text-foreground">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-500" strokeWidth={2.75} />
-                    Count toward a focus area
-                    <span className="ml-auto text-[12px] font-bold text-muted-foreground">
-                      Optional
-                    </span>
-                  </div>
-                  <p className="mb-2.5 text-[12px] font-semibold leading-snug text-muted-foreground">
-                    Tasks with this tag will count toward that area&rsquo;s quest.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {focusAreas.map((area) => {
-                      const isPicked = newTagAreaId === area.id;
-                      const occupied =
-                        !isPremium &&
-                        (categoryTagMap.find((entry) => entry.categoryId === area.id)
-                          ?.tagIds.length ?? 0) > 0;
-                      return (
-                        <AreaOption
-                          key={area.id}
-                          label={area.name}
-                          accent={area.accent}
-                          picked={isPicked}
-                          locked={occupied}
-                          badge={
-                            !isPremium && activeFocusCategoryId === area.id
-                              ? 'ACTIVE'
-                              : undefined
-                          }
-                          onClick={() => setNewTagAreaId(isPicked ? null : area.id)}
-                        />
-                      );
-                    })}
-                  </div>
-                  {!isPremium && newTagAreaOccupant && (
-                    <div className="mt-3 flex flex-col items-start gap-2.5">
-                      <p className="text-[13px] font-semibold leading-snug text-muted-foreground">
-                        This replaces{' '}
-                        <span className="font-bold" style={{ color: newTagAreaOccupant.color }}>
-                          {newTagAreaOccupant.name}
-                        </span>
-                        . The free plan connects one tag to each area.
-                      </p>
-                      <PlusButton shape="small" title="Keep both with Plus" onClick={onPremiumLimit} />
-                    </div>
-                  )}
-                </div>
-              )}
             </KitSection>
           </motion.div>
         )}
@@ -564,7 +409,7 @@ export function TagsView({
         type="button"
         onClick={async () => {
           if (isCreatingNewTag) {
-            await handleCreate();
+            await createAndSaveTag();
           } else {
             onDone();
           }
