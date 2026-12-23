@@ -45,8 +45,8 @@ const FROG_SPOT: Record<FrogSpot, CSSProperties> = {
   away: { transform: 'translateY(24px)', opacity: 0 },
 };
 
-export function MomentStage({ label, zoom = 1, frogAt = 'center', without, onClose, children }: {
-  label: string; zoom?: number; frogAt?: FrogSpot; without?: string; onClose: () => void; children: ReactNode;
+export function MomentStage({ label, zoom = 1, frogSize = 1, frogAt = 'center', without, onClose, children }: {
+  label: string; zoom?: number; frogSize?: number; frogAt?: FrogSpot; without?: string; onClose: () => void; children: ReactNode;
 }) {
   const { resolvedIndices } = useWardrobeIndices(true);
   const frog = useRef<FrogHandle>(null);
@@ -86,7 +86,7 @@ export function MomentStage({ label, zoom = 1, frogAt = 'center', without, onClo
     <StageContext.Provider value={stage}>
       <div role="dialog" aria-modal="true" aria-label={label} aria-busy={busy}
         onKeyDown={event => dialogKeys(event, !!busy, close)}
-        style={{ '--zoom': zoom } as CSSProperties}
+        style={{ '--zoom': zoom, '--frog-size': frogSize } as CSSProperties}
         className={cn(styles.stage, styles.enter, leaving && styles.leave, 'fixed inset-0 z-[1700] select-none overflow-hidden bg-[#1c5a52] text-white', leaving && 'pointer-events-none')}>
         <div aria-hidden className={styles.scene}>
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />

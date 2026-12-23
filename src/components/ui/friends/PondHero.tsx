@@ -18,7 +18,9 @@ import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
 import { GrowPondCard } from './GrowPondCard';
 import { FRIEND_PADS, MY_PAD, pickSeats, readSeen, SIGN_SRC, writeSeen, type Pad } from './pondPads';
 import { PondStage, POND_BANNER } from './PondStage';
-import { keepsakeEmoji } from '@/lib/friends/social';
+import { isKeepsakeId, nextKeepsake, type Keepsake } from '@/lib/friends/social';
+import { MemoryArt } from '@/components/ui/memories/MemoryArt';
+import { MemorySpot } from '@/components/ui/memories/MemorySpot';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
@@ -108,6 +110,11 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
         <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 308} />
       </button>
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
+      {isKeepsakeId(friend.pinnedKeepsakeId) && (
+        <span aria-hidden className="absolute bottom-[8%] right-[-2%] z-10" style={{ width: Math.max(26, Math.round(width * .3)) }}>
+          <MemoryArt id={friend.pinnedKeepsakeId} className="aspect-square w-full" />
+        </span>
+      )}
     </motion.div>
   );
 }
@@ -117,7 +124,6 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
   const showStatus = !small && !compact;
   const name = friend.name || friend.frogName;
   const status = statusLine(friend);
-  const pin = keepsakeEmoji(friend.pinnedKeepsakeId);
   return (
     <span
       aria-hidden
@@ -135,11 +141,6 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
       <span
         className={cn('flex max-w-full items-center gap-1', small ? 'min-h-4' : 'min-h-[18px]')}
       >
-        {pin && !compact && (
-          <span className={cn('grid shrink-0 place-items-center rounded-full bg-amber-100', small ? 'h-[18px] w-[18px] text-[10px]' : 'h-5 w-5 text-[11px]')}>
-            {pin}
-          </span>
-        )}
         <span dir="auto" className="min-w-0 truncate">{name}</span>
         {!showStatus && status && (friend.focusing
           ? <span className="size-1.5 shrink-0 rounded-full bg-[#447d3f]" />
@@ -176,13 +177,15 @@ function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number
   );
 }
 
-export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
+export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
   stickerPin?: FriendSummary['stickerPin'];
   onManageStickers?: () => void;
   indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
   paused?: boolean;
   friends: FriendSummary[];
   pinnedKeepsakeId?: string | null;
+  keepsakes?: Keepsake[];
+  onOpenMemories?: () => void;
   onOpenFriend: (friend: FriendSummary) => void;
   onInvite: () => void;
   children?: React.ReactNode;
@@ -192,7 +195,6 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
   const [boxRef, sceneWidth] = useBoxWidth<HTMLDivElement>();
   const seated = usePondSeats(friends, FRIEND_SLOTS);
   const emptyPads = FRIEND_PADS.slice(seated.length);
-  const pin = keepsakeEmoji(pinnedKeepsakeId);
   const myWidth = Math.round(sceneWidth * MY_PAD.w);
   const myHeight = Math.round(myWidth * 1.125);
   // The friend status above the sticker takes a fixed height even on narrow screens.
@@ -223,9 +225,7 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
                     className="pointer-events-auto absolute bottom-0 left-1/2 h-[72%] w-[64%] -translate-x-1/2 touch-manipulation rounded-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   />
                   <PinnedSticker mine pin={stickerPin} position="pad" size={stickerSize} onManage={onManageStickers} />
-                  {pin ? (
-                    <span className="pointer-events-none absolute bottom-[10%] right-[6%] grid h-8 w-8 place-items-center rounded-full bg-white/95 text-base shadow-[0_2px_6px_-1px_rgba(12,40,10,0.35)] ring-2 ring-amber-200">{pin}</span>
-                  ) : null}
+                  <MemorySpot pinnedId={pinnedKeepsakeId} next={keepsakes && nextKeepsake(keepsakes)} size={stickerSize} onOpen={onOpenMemories} />
                 </div>
             </div>
           </>

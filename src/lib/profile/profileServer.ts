@@ -4,6 +4,7 @@ import TaskModel from '@/lib/models/Task';
 import FocusSessionModel from '@/lib/models/FocusSession';
 import { adventureTickets } from '@/lib/adventure/adventure';
 import { STICKER_LIFETIME } from '@/lib/friends/gifts';
+import { earnedKeepsakes } from '@/lib/friends/pondServer';
 import { loadLeapConfig } from '@/lib/leap/config';
 import { readLeapState } from '@/lib/leap/state';
 import { readPlusEarned } from '@/lib/plus/earned';
@@ -138,7 +139,7 @@ export async function loadProfileStory(userId: string, timezone: string): Promis
   const names = new Map((user.tags ?? []).map((tag) => [tag.id, tag]));
   const top = totals.tags.find(({ _id }) => names.has(_id));
   const tag = top && names.get(top._id);
-  const [stickers, league] = await Promise.all([collectedStickers(user), bestLeague(user)]);
+  const [stickers, league, memories] = await Promise.all([collectedStickers(user), bestLeague(user), earnedKeepsakes(userId)]);
   const earned = readPlusEarned(user.plusEarned);
   const plus = new Date(user.premiumUntil ?? 0).getTime() > Date.now();
 
@@ -155,6 +156,7 @@ export async function loadProfileStory(userId: string, timezone: string): Promis
     tickets: adventureTickets(user.adventureBook),
     storiesHeard: Math.max(0, Math.floor(Number(user.adventureBook?.story?.next) || 0)),
     stickers,
+    memories,
     traits: user.frogTraits ?? {},
     closet: showcase(user, catalog),
     plusEarned:

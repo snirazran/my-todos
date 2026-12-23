@@ -1,7 +1,7 @@
 import { ONE_TIME_OCCURRENCE } from '@/lib/buddy/bond';
 import { daysBetweenYMD, shiftYMD } from '@/lib/weekStart';
 import { STICKERS, type Sticker } from './gifts';
-import { sharedOccurrences } from './social';
+import { sharedOccurrences, type KeepsakeId } from './social';
 
 export const FRIEND_DAY_MILESTONES = [7, 30, 50, 100, 200, 365, 500, 730, 1000] as const;
 const GOAL_MILESTONES = [10, 25, 50, 100, 200, 365] as const;
@@ -14,7 +14,7 @@ export type StoryMoment = {
   date: string;
   title: string;
   detail?: string;
-  emoji?: string;
+  keepsakeId?: KeepsakeId;
 };
 
 export type StoryHabit = {
@@ -49,7 +49,7 @@ export type FriendStory = {
 
 type BondLike = { initialText: string; completedFrom: string[]; completedTo: string[]; updatedAt: Date };
 type FocusLike = { date: string; minutes: number };
-type KeepsakeLike = { id: string; name: string; emoji: string; date: string };
+type KeepsakeLike = { id: KeepsakeId; name: string; date: string };
 
 export function friendMilestone(days: number): FriendStory['milestone'] {
   const target = FRIEND_DAY_MILESTONES.find((mark) => mark > days) ?? (Math.floor(days / 365) + 1) * 365;
@@ -107,7 +107,7 @@ export function storyMoments({
     moments.push({ id: 'focus-last', kind: 'focus', date: last.date, title: 'Focused together', detail: minutesLabel(last.minutes) });
   }
   for (const item of keepsakes) {
-    moments.push({ id: `keepsake-${item.id}`, kind: 'keepsake', date: item.date, title: item.name, detail: 'A memory you share', emoji: item.emoji });
+    moments.push({ id: `keepsake-${item.id}`, kind: 'keepsake', date: item.date, title: item.name, detail: 'A memory you share', keepsakeId: item.id });
   }
   return moments
     .map((moment, index) => ({ moment, index }))

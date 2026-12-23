@@ -12,25 +12,36 @@ export function giftPreviewIndices(item?: { slot: string; riveIndex: number } | 
 }
 
 export const KEEPSAKES = [
-  { id: 'first-duo', name: 'First little win', emoji: '🌱', description: 'Complete your first habit together.', required: 1, kind: 'habits' },
-  { id: 'seven-together', name: 'Better together', emoji: '🍀', description: 'Complete 7 habits with the same buddy.', required: 7, kind: 'habits' },
-  { id: 'thirty-together', name: 'Pond legends', emoji: '🌟', description: 'Complete 30 habits with the same buddy.', required: 30, kind: 'habits' },
-  { id: 'quiet-company', name: 'Quiet company', emoji: '🎧', description: 'Focus in a room with a friend for at least 5 minutes.', required: 1, kind: 'focus' },
+  { id: 'first-duo', name: 'First little win', description: 'Finish a shared goal with a friend.', required: 1, kind: 'goals' },
+  { id: 'seven-together', name: 'Better together', description: 'Finish 7 shared goals with the same friend.', required: 7, kind: 'goals' },
+  { id: 'thirty-together', name: 'Pond legends', description: 'Finish 30 shared goals with the same friend.', required: 30, kind: 'goals' },
+  { id: 'hundred-together', name: 'A hundred hops', description: 'Finish 100 shared goals with the same friend.', required: 100, kind: 'goals' },
+  { id: 'in-step', name: 'In step', description: 'Keep a shared goal going 7 times in a row.', required: 7, kind: 'streak' },
+  { id: 'quiet-company', name: 'Quiet company', description: 'Focus with a friend for at least 5 minutes.', required: 1, kind: 'focus' },
+  { id: 'study-buddies', name: 'Study buddies', description: 'Focus together with friends 5 times.', required: 5, kind: 'focus' },
+  { id: 'full-pond', name: 'Full pond', description: 'Have 4 friends in your pond.', required: 4, kind: 'friends' },
+  { id: 'one-moon', name: 'One moon', description: 'Be friends for 30 days.', required: 30, kind: 'days' },
+  { id: 'around-the-sun', name: 'Around the sun', description: 'Be friends for a whole year.', required: 365, kind: 'days' },
+  { id: 'wrapped-with-love', name: 'Wrapped with love', description: 'Send a friend a gift.', required: 1, kind: 'gifts' },
+  { id: 'pen-pals', name: 'Pen pals', description: 'Swap 10 stickers with the same friend.', required: 10, kind: 'stickers' },
 ] as const;
 
+export type KeepsakeKind = (typeof KEEPSAKES)[number]['kind'] | 'party';
 export type KeepsakeId = (typeof KEEPSAKES)[number]['id'] | `pond-party-${string}`;
 export type Keepsake = {
   id: KeepsakeId;
   name: string;
-  emoji: string;
+  kind: KeepsakeKind;
   description: string;
   earnedAt: string | null;
+  partnerId?: string;
   partnerName?: string;
   progress: number;
   required: number;
 };
+export type EarnedKeepsake = Pick<Keepsake, 'id' | 'partnerId' | 'partnerName'> & { earnedAt: string };
 
-const PARTY_EMOJI = ['❄️', '💌', '🌷', '🌦️', '🌼', '☀️', '🐚', '🍉', '🍂', '🎃', '🍄', '🎁'];
+const PARTY_ID = /^pond-party-\d{4}-(0[1-9]|1[0-2])$/;
 
 export function partyKeepsake(monthKey: string): Omit<Keepsake, 'earnedAt'> {
   const [year, month] = monthKey.split('-').map(Number);
@@ -40,19 +51,32 @@ export function partyKeepsake(monthKey: string): Omit<Keepsake, 'earnedAt'> {
     : 'Monthly';
   return {
     id: `pond-party-${monthKey}`,
-    name: `${name} pond party`,
-    emoji: PARTY_EMOJI[valid ? month - 1 : 0],
-    description: 'Show up together on 3 different days this month. Keep a little memory of being here.',
+    name: `${name} party`,
+    kind: 'party',
+    description: `Finish shared goals on 3 different days in ${valid ? name : 'one month'}.`,
     progress: 0,
     required: 3,
   };
 }
 
-export function keepsakeEmoji(id?: string | null): string | null {
-  if (!id) return null;
-  const known = KEEPSAKES.find((item) => item.id === id);
-  if (known) return known.emoji;
-  return /^pond-party-\d{4}-\d{2}$/.test(id) ? partyKeepsake(id.slice(11)).emoji : null;
+export function isKeepsakeId(id: unknown): id is KeepsakeId {
+  return typeof id === 'string' && (KEEPSAKES.some((item) => item.id === id) || PARTY_ID.test(id));
+}
+
+export function keepsakeName(id: string) {
+  return KEEPSAKES.find((item) => item.id === id)?.name ?? partyKeepsake(id.slice(11)).name;
+}
+
+export type KeepsakeCounts = Record<KeepsakeKind, { count: number; partnerId?: string }>;
+
+export function keepsakeProgress(item: Pick<Keepsake, 'kind' | 'required'>, counts: KeepsakeCounts) {
+  return Math.min(item.required, Math.max(0, Math.floor(counts[item.kind].count)));
+}
+
+export function nextKeepsake(keepsakes: Keepsake[]): Keepsake | undefined {
+  return keepsakes
+    .filter((item) => !item.earnedAt)
+    .sort((a, b) => b.progress / b.required - a.progress / a.required || a.required - b.required)[0];
 }
 
 export type PondHabit = {

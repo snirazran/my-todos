@@ -15,7 +15,8 @@ import { friendDays, friendMilestone, storyMoments, swappedMail, togetherLog, ty
 
 const FOCUS_ROOM_LIMIT = 200;
 const RECENT_MAIL_LIMIT = 12;
-const SHARED_KEEPSAKES = KEEPSAKES.filter((item) => item.id === 'seven-together' || item.id === 'thirty-together');
+const STORY_KEEPSAKES = new Set<string>(['seven-together', 'thirty-together', 'in-step', 'study-buddies', 'pen-pals']);
+const SHARED_KEEPSAKES = KEEPSAKES.filter((item) => STORY_KEEPSAKES.has(item.id));
 
 async function sharedFocus(me: string, friend: string) {
   const rooms = await PondFocusRoomModel.find({
@@ -107,7 +108,7 @@ export async function loadFriendStory(me: string, friend: string, timezone: stri
       focus: rooms.map((room) => ({ date: dayOf(room.at), minutes: room.minutes })),
       keepsakes: awards.flatMap((award) => {
         const item = SHARED_KEEPSAKES.find((entry) => entry.id === award.keepsakeId);
-        return item ? [{ id: item.id, name: item.name, emoji: item.emoji, date: dayOf(award.earnedAt) }] : [];
+        return item ? [{ id: item.id, name: item.name, date: dayOf(award.earnedAt) }] : [];
       }),
     }),
     pieces: clothes + furniture,
