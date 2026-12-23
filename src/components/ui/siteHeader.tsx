@@ -323,7 +323,6 @@ export default function SiteHeader() {
 // ג”€ג”€ג”€ Sub-Components ג”€ג”€ג”€
 
 import {
-  Menu,
   X,
   Settings,
   CloudUpload,
@@ -559,7 +558,7 @@ function MobileMenuButton({
         'text-muted-foreground hover:text-foreground',
       )}
     >
-      {isOpen ? <X className="w-6 h-6" /> : room ? <RoomMenuIcon /> : <Menu className="w-6 h-6" />}
+      {isOpen ? <X className="w-6 h-6" /> : room ? <RoomMenuIcon /> : <Icon name="menu" className="size-8" />}
     </button>
   );
 }

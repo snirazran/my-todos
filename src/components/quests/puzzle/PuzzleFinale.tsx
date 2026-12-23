@@ -19,7 +19,7 @@ export function PuzzleFinale({ title, children }: { title: string; children: Rea
 
   useEffect(() => {
     if (reduced) return;
-    const colors = ['#ffd25e', '#ff8db4', '#7fdcff', '#b9a2ff', '#ffffff'];
+    const colors = ['#ffd25e', '#ff8db4', '#7fdcff', '#a6e06a', '#ffffff'];
     const timers = [250, 700].map((delay, i) => window.setTimeout(() => {
       hapticSuccess();
       if (!i) playSuccess();

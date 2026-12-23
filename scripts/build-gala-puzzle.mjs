@@ -11,7 +11,7 @@ const bursts = [
   { x: 60, y: 60, r: 47, rays: 20, color: '#ffd25e', core: '#fff3c2' },
   { x: 150, y: 30, r: 30, rays: 18, color: '#7fdcff', core: '#e4f8ff' },
   { x: 235, y: 47, r: 40, rays: 18, color: '#ff8db4', core: '#ffe1ec' },
-  { x: 35, y: 145, r: 25, rays: 16, color: '#b9a2ff', core: '#eee7ff' },
+  { x: 35, y: 145, r: 25, rays: 16, color: '#c4f088', core: '#f2ffdc' },
   { x: 264, y: 126, r: 27, rays: 16, color: '#ffd25e', core: '#fff3c2' },
 ];
 
@@ -45,8 +45,8 @@ const frogTop = SIZE - Math.round((frogWidth * height) / width) + Math.round(SIZ
 
 const sky = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 300 300">
   <defs>
-    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#1c1f5c"/><stop offset=".5" stop-color="#46308f"/><stop offset="1" stop-color="#7a45b4"/></linearGradient>
-    <radialGradient id="glow"><stop stop-color="#ffdf9e" stop-opacity=".8"/><stop offset=".55" stop-color="#f3a6c4" stop-opacity=".32"/><stop offset="1" stop-color="#b877dd" stop-opacity="0"/></radialGradient>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#0c3233"/><stop offset=".5" stop-color="#17603f"/><stop offset="1" stop-color="#3f9143"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffdf9e" stop-opacity=".8"/><stop offset=".55" stop-color="#d8ef8e" stop-opacity=".3"/><stop offset="1" stop-color="#8fd06a" stop-opacity="0"/></radialGradient>
     <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
   </defs>
   <path fill="url(#night)" d="M0 0h300v300H0Z"/>
@@ -70,7 +70,7 @@ await Promise.all(PIECE_PATHS.map(async (path, tile) => {
     <g clip-path="url(#cut)">
       <image href="data:image/png;base64,${scene.toString('base64')}" x="${-(tile % 3) * 100}" y="${-Math.floor(tile / 3) * 100}" width="300" height="300"/>
       <path d="${path}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="5" stroke-linejoin="round"/>
-      <path d="${path}" fill="none" stroke="#1b1244" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="${path}" fill="none" stroke="#12391b" stroke-width="1.8" stroke-linejoin="round"/>
     </g>
   </svg>`;
   await sharp(Buffer.from(svg), { unlimited: true }).webp({ quality: 88, alphaQuality: 100, effort: 6 }).toFile(`${DIR}piece-${tile}.webp`);

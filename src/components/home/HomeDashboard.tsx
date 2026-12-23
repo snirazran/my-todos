@@ -11,7 +11,6 @@ import {
   CalendarClock,
   EllipsisVertical,
   Layers,
-  MessageCirclePlus,
   Sparkles,
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
@@ -1658,13 +1657,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
-          className="relative grid h-[52px] w-14 touch-manipulation place-items-center rounded-[20px] bg-[#82c953] text-[#143913] shadow-[inset_0_-3px_#509636,0_2px_#336627] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="grid h-16 w-[60px] touch-manipulation place-items-center rounded-full drop-shadow-[0_2px_1px_#1230104d] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          {['left-[3px]', 'right-[3px]'].map((side) => (
-            <span key={side} aria-hidden
-              className={`absolute -top-[5px] size-[19px] rounded-full bg-[radial-gradient(circle_at_45%_43%,white_1.2px,transparent_1.7px),radial-gradient(circle,#192d17_3.6px,#82c953_4.1px)] ${side}`} />
-          ))}
-          <MessageCirclePlus aria-hidden className="mt-1 size-[26px]" strokeWidth={2.6} />
+          <Icon name="chat" viewBox="17 14 102 108" className="size-full" />
         </button>
       </div>
 
