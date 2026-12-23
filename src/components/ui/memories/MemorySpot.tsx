@@ -1,11 +1,11 @@
 'use client';
 
+import { Plus } from 'lucide-react';
 import { PondPlank } from '@/components/ui/friends/PondPlank';
 import { hapticTick } from '@/lib/haptics';
 import { isKeepsakeId } from '@/lib/friends/social';
 import { cn } from '@/lib/utils';
 import { MemoryArt } from './MemoryArt';
-import { MemoryBook } from './MemoryBook';
 import styles from './Memories.module.css';
 
 export function MemorySpot({ pinnedId, size, onOpen }: {
@@ -22,8 +22,10 @@ export function MemorySpot({ pinnedId, size, onOpen }: {
       {worn ? (
         <span key={worn} className={cn(styles.spot, 'block')} style={{ width: size, height: size }}><MemoryArt id={worn} className="size-full" /></span>
       ) : <>
-        <span className={cn(styles.book, 'block')} style={{ width: size * 0.74, height: size * 0.74 }}><MemoryBook className="size-full overflow-visible" /></span>
-        <PondPlank small className="relative -mt-1.5 min-h-[22px] w-max rotate-2 text-[12px]">Memories</PondPlank>
+        <span className={cn(styles.empty, 'grid place-items-center')} style={{ width: size * 0.72, height: size * 0.72 }}>
+          <Plus aria-hidden className="size-[46%]" strokeWidth={4} />
+        </span>
+        <PondPlank small className="relative -mt-1 min-h-[22px] w-max rotate-2 text-[12px]">Memories</PondPlank>
       </>}
     </button>
   );
