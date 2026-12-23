@@ -8,9 +8,9 @@ export function RoomMenuIcon() {
 }
 
 export function RoomJournalIcon() {
-  return <Icon name="journal" viewBox="-6 -11 152 152" className={styles.art} />;
+  return <Icon name="journal" viewBox="15.5 10.5 110 110" className={styles.art} />;
 }
 
 export function RoomPuzzleIcon({ arrived = false }: { arrived?: boolean }) {
-  return <Icon name="puzzle" viewBox="0.5 -11 152 152" className={styles.art} data-arrived={arrived} />;
+  return <Icon name="puzzle" viewBox="19 7.5 114.5 114.5" className={styles.art} data-arrived={arrived} />;
 }
