@@ -14,6 +14,7 @@ import {
   playComboChime,
   playFlyLand,
 } from '@/lib/catchSounds';
+import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 import { LotusFlower } from './LotusFlower';
 import { fliesShown, flySlots, type LotusStep, type LotusTone } from './ladder';
@@ -258,103 +259,107 @@ export function LotusBonus({
 
   return (
     <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Daily bonus"
-      className={cn('sheet-backdrop-in', styles.overlay)}
-      data-phase={phase}
-      data-tone={step.tone}
-      data-more={stage > 0}
-      data-empty={amount === 0}
+      className={cn('sheet-backdrop-in fixed inset-0 z-[9999]', STAGE_BACKDROP)}
       initial={false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.2 } }}
-      onClick={tap}
     >
-      <div className={styles.content}>
-        <header className={styles.header}>
-          <p key={title} className={cn('roll-rise-in', styles.title)}>
-            {title || ' '}
-          </p>
-          <p className={styles.count} aria-live="polite">
-            {amount > 0 && (
-              <>
-                <span key={amount} className={styles.number}>
-                  {amount}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Daily bonus"
+        className={cn(styles.overlay, STAGE_WINDOW, 'framed:h-[min(46rem,calc(100dvh-2rem))]')}
+        data-phase={phase}
+        data-tone={step.tone}
+        data-more={stage > 0}
+        data-empty={amount === 0}
+        onClick={tap}
+      >
+        <div className={styles.content}>
+          <header className={styles.header}>
+            <p key={title} className={cn('roll-rise-in', styles.title)}>
+              {title || ' '}
+            </p>
+            <p className={styles.count} aria-live="polite">
+              {amount > 0 && (
+                <>
+                  <span key={amount} className={styles.number}>
+                    {amount}
+                  </span>
+                  <span className={styles.unit}>{amount === 1 ? 'fly' : 'flies'}</span>
+                </>
+              )}
+            </p>
+            <div className={styles.plus}>
+              {doubled && done && amount === total && (
+                <span className="roll-pop-in">
+                  <PlusBonusTag>×2</PlusBonusTag>
                 </span>
-                <span className={styles.unit}>{amount === 1 ? 'fly' : 'flies'}</span>
-              </>
-            )}
-          </p>
-          <div className={styles.plus}>
-            {doubled && done && amount === total && (
-              <span className="roll-pop-in">
-                <PlusBonusTag>×2</PlusBonusTag>
-              </span>
-            )}
-          </div>
-        </header>
+              )}
+            </div>
+          </header>
 
-        <div className={styles.stage}>
-          <span className={styles.disc} />
-          <div className={cn(styles.rays, done && styles.raysOn)}>
-            <RotatingRays colorClass={styles.rayTint} masked={false} size="170vmax" />
-          </div>
-          <button type="button" aria-label="Open the lotus" disabled={phase !== 'waiting'} className={styles.flower}>
-            <svg viewBox="-170 -190 340 260" aria-hidden className={styles.art}>
-              <PondWater />
-              <g className={styles.pad} strokeLinecap="round" strokeLinejoin="round">
-                <path
-                  className={styles.padEdge}
-                  d="M-134 22V32C-134 58-60 70 22 69L46 52L70 64C112 57 134 46 134 32V22Z"
-                />
-                <path
-                  className={styles.padTop}
-                  d="M26 58C-72 62-134 46-134 22C-134-14 134-14 134 22C134 38 110 49 72 54L42 38Z"
-                />
-                <path className={styles.padVein} d="M0 20L-92 34M0 20L-46 48M0 20L94 32M0 20L-98 12M0 20L96 10" />
-                <path className={styles.padShine} d="M-116 15q8-10 34-15M104 6l10 5" />
-                <ellipse cx="0" cy="20" rx="66" ry="15" className={styles.padShade} />
-              </g>
-              <g transform="translate(0 18)">
-                <g className={styles.body}>
-                  <LotusFlower open={OPENNESS[phase]} />
+          <div className={styles.stage}>
+            <span className={styles.disc} />
+            <div className={cn(styles.rays, done && styles.raysOn)}>
+              <RotatingRays colorClass={styles.rayTint} masked={false} size="170vmax" />
+            </div>
+            <button type="button" aria-label="Open the lotus" disabled={phase !== 'waiting'} className={styles.flower}>
+              <svg viewBox="-170 -190 340 260" aria-hidden className={styles.art}>
+                <PondWater />
+                <g className={styles.pad} strokeLinecap="round" strokeLinejoin="round">
+                  <path
+                    className={styles.padEdge}
+                    d="M-134 22V32C-134 58-60 70 22 69L46 52L70 64C112 57 134 46 134 32V22Z"
+                  />
+                  <path
+                    className={styles.padTop}
+                    d="M26 58C-72 62-134 46-134 22C-134-14 134-14 134 22C134 38 110 49 72 54L42 38Z"
+                  />
+                  <path className={styles.padVein} d="M0 20L-92 34M0 20L-46 48M0 20L94 32M0 20L-98 12M0 20L96 10" />
+                  <path className={styles.padShine} d="M-116 15q8-10 34-15M104 6l10 5" />
+                  <ellipse cx="0" cy="20" rx="66" ry="15" className={styles.padShade} />
                 </g>
-              </g>
-            </svg>
-          </button>
-          <span ref={heartRef} className={styles.core} />
-          <svg viewBox="-130 -90 260 100" aria-hidden className={styles.pops}>
-            {[-68, -34, 0, 34, 68].map((angle) => (
-              <path key={angle} d="M0-58V-78" transform={`rotate(${angle})`} />
-            ))}
-          </svg>
-          <div ref={swarmRef} className={styles.swarm} aria-hidden>
-            {phase !== 'leaving' && <Swarm count={count} />}
-          </div>
-        </div>
-
-        <footer className={styles.footer}>
-          {collectable ? (
-            <button
-              type="button"
-              disabled={phase === 'leaving'}
-              onClick={(event) => {
-                event.stopPropagation();
-                collect();
-              }}
-              className={cn('roll-rise-in', styles.collect)}
-            >
-              Collect
+                <g transform="translate(0 18)">
+                  <g className={styles.body}>
+                    <LotusFlower open={OPENNESS[phase]} />
+                  </g>
+                </g>
+              </svg>
             </button>
-          ) : (
-            hint && (
-              <p key={`${hint}-${stage}`} className={styles.hint}>
-                {hint}
-              </p>
-            )
-          )}
-        </footer>
+            <span ref={heartRef} className={styles.core} />
+            <svg viewBox="-130 -90 260 100" aria-hidden className={styles.pops}>
+              {[-68, -34, 0, 34, 68].map((angle) => (
+                <path key={angle} d="M0-58V-78" transform={`rotate(${angle})`} />
+              ))}
+            </svg>
+            <div ref={swarmRef} className={styles.swarm} aria-hidden>
+              {phase !== 'leaving' && <Swarm count={count} />}
+            </div>
+          </div>
+
+          <footer className={styles.footer}>
+            {collectable ? (
+              <button
+                type="button"
+                disabled={phase === 'leaving'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  collect();
+                }}
+                className={cn('roll-rise-in', styles.collect)}
+              >
+                Collect
+              </button>
+            ) : (
+              hint && (
+                <p key={`${hint}-${stage}`} className={styles.hint}>
+                  {hint}
+                </p>
+              )
+            )}
+          </footer>
+        </div>
       </div>
     </motion.div>
   );

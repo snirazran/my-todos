@@ -24,6 +24,7 @@ module.exports = {
         'short-screen': { raw: '(max-height: 800px)' },
         'roomy-screen': { raw: '(min-height: 700px)' },
         'tall-screen': { raw: '(min-height: 1000px)' },
+        framed: { raw: '(min-width: 768px) and (min-height: 540px)' },
       },
       fontFamily: {
         // Heebo follows Poppins so Hebrew text (which Poppins lacks) renders in

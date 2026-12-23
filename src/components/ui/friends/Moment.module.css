@@ -1,12 +1,13 @@
 .stage {
+  container-type: size;
   --zoom: 1;
-  --base: max(110dvh, 43.2vw);
+  --base: max(110cqh, 43.2cqw);
   --scene: calc(var(--base) * var(--zoom));
   --pad: calc(var(--base) * 0.641);
-  --frog: calc(clamp(150px, 27dvh, 250px) * var(--zoom) * var(--frog-size, 1));
+  --frog: calc(clamp(150px, 27cqh, 250px) * var(--zoom) * var(--frog-size, 1));
   --above: calc(var(--pad) - var(--frog) * 0.46 - var(--copy));
-  --u: min(var(--above), 74vw, 340px);
-  --copy: calc(env(safe-area-inset-top) + clamp(148px, 25dvh, 220px));
+  --u: min(var(--above), 74cqw, 340px);
+  --copy: calc(env(safe-area-inset-top) + clamp(148px, 25cqh, 220px));
   --foot: calc(env(safe-area-inset-bottom) + 132px);
 }
 
@@ -90,7 +91,7 @@
 
 @keyframes deliver {
   0% {
-    transform: translate3d(0, -95dvh, 0) rotate(-14deg);
+    transform: translate3d(0, -95cqh, 0) rotate(-14deg);
     animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
   }
   52% {
@@ -112,7 +113,7 @@
 
 @keyframes land {
   0% {
-    transform: translate3d(0, -100dvh, 0) rotate(-6deg);
+    transform: translate3d(0, -100cqh, 0) rotate(-6deg);
     animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
   }
   54% {

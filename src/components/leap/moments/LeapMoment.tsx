@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
+import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 import { LeapWorld, type LeapMood } from '../world/LeapWorld';
 import { useLeapDialog } from '../useLeapDialog';
@@ -127,14 +128,15 @@ export function LeapMoment({ open, onClose, label, mood, onSkip, children, class
     <AnimatePresence>
       {open && (
         <motion.div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}
-          className={styles.overlay}
+          className={cn(styles.overlay, STAGE_BACKDROP)}
+          onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
           initial={reduce ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
           onAnimationComplete={markEntered}>
           <SheetEnteredContext.Provider value={entered}>
-            <LeapWorld mood={mood} className={cn(styles.moment, className)}>{content}</LeapWorld>
+            <LeapWorld mood={mood} art="framed" className={cn(styles.moment, STAGE_WINDOW, className)}>{content}</LeapWorld>
           </SheetEnteredContext.Provider>
         </motion.div>
       )}

@@ -102,7 +102,7 @@ function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, bus
         else playThwip({ duration: 0.2, reach: 0.4 });
         onToggle();
       }}
-      className="group relative w-[min(44vw,190px,23dvh)] min-w-0 touch-manipulation outline-none short:w-[min(43vw,25dvh)]"
+      className="group relative w-[min(44cqw,190px,23cqh)] min-w-0 touch-manipulation outline-none short:w-[min(43cqw,25cqh)]"
     >
       <span className={cn('block rounded-[18px] bg-white p-2 pb-3 shadow-[0_10px_24px_rgba(3,28,26,.35)] transition-transform duration-200 ease-out group-focus-visible:ring-4 group-focus-visible:ring-[#a4dc5c]')}
         style={{ transform: hovered ? 'scale(1.06)' : `rotate(${tilt}deg)` }}>

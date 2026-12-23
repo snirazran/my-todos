@@ -22,6 +22,7 @@ import {
   type RoomMetrics,
 } from '@/lib/room/geometry';
 import { findFrogTrait } from '@/lib/frogTraits';
+import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 import { ticketSlots, type AdventurePayout } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
@@ -407,7 +408,7 @@ export function AdventureTalk({
       className={cn(
         'relative shrink-0 overflow-hidden',
         wide
-          ? 'h-[460px] rounded-[40px] shadow-[0_18px_40px_-22px_rgba(60,35,10,0.55)]'
+          ? 'h-[460px] rounded-[28px] shadow-[0_18px_40px_-22px_rgba(60,35,10,0.55)]'
           : 'min-h-[calc(env(safe-area-inset-top)+13rem)] flex-1',
       )}
     >
@@ -560,21 +561,24 @@ export function AdventureTalk({
       exit={{ opacity: 0, transition: { duration: 0.18, delay: home && !trade && !reduceMotion ? 0.2 : 0, ease: 'easeOut' } }}
       transition={{ duration: 0.18, ease: EASE_OUT }}
       onAnimationComplete={markEntered}
-      className="fixed inset-0 z-[10002] flex select-none flex-col overflow-clip bg-background outline-none"
+      className={cn(
+        'fixed inset-0 z-[10002] flex select-none flex-col overflow-clip outline-none',
+        wide ? 'bg-black/60' : cn('bg-background', STAGE_BACKDROP),
+      )}
     >
       {wide ? (
-        <div className="no-scrollbar relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none px-12 py-10">
-          <div className="m-auto grid w-full max-w-[64rem] grid-cols-[1.15fr_1fr] items-center gap-16">
+        <div className="no-scrollbar relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none p-8">
+          <div className="relative m-auto grid w-full max-w-[66rem] grid-cols-[1.15fr_1fr] items-center gap-12 rounded-[40px] bg-background p-6 shadow-2xl">
             {scene}
             <motion.div ref={panelRef} {...enter} className="flex min-h-[400px] w-full max-w-[26rem] flex-col justify-self-center pt-8">
               {panel}
               <div className="mt-6 min-h-[3.5rem]">{action}</div>
             </motion.div>
+            {close}
           </div>
-          {close}
         </div>
       ) : (
-        <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-none">
+        <div className={cn('no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-none bg-background framed:flex-none', STAGE_WINDOW)}>
           {scene}
           <motion.div ref={panelRef} {...enter} className="relative z-10 -mt-8 shrink-0 rounded-t-[32px] bg-background px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] short-screen:pt-5">
             <span

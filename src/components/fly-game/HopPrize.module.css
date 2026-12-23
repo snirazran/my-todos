@@ -1,5 +1,6 @@
-.stage { z-index: 1700; outline: none; animation: appear 240ms ease both }
-.stage[data-leaving=true] { opacity: 0; pointer-events: none; transition: opacity 220ms ease; animation: none }
+.veil { position: fixed; inset: 0; z-index: 1700; animation: appear 240ms ease both }
+.veil[data-leaving=true] { opacity: 0; pointer-events: none; transition: opacity 220ms ease; animation: none }
+.stage { container-type: size; outline: none }
 .bar {
   position: absolute;
   z-index: 3;
@@ -9,7 +10,7 @@
   justify-content: space-between;
 }
 .column {
-  --k: clamp(.66px, .118dvh, 1.1px);
+  --k: clamp(.66px, .118cqh, 1.1px);
   position: absolute;
   z-index: 2;
   inset: 0;
@@ -110,5 +111,5 @@
   .collect { margin-top: 16px }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage *, .stage { animation: none }
+  .stage *, .veil { animation: none }
 }

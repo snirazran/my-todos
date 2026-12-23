@@ -11,6 +11,7 @@ import { playBoxShake, playPop, playPurchaseFanfare } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import type { Prize } from '@/lib/plus/rewards';
 import { rarityRank, type Rarity } from '@/lib/skins/catalog';
+import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 
 export type HaulPrize = {
@@ -177,66 +178,68 @@ export function RewardHaul({
         if (act === 'done') close(false);
         else setAct('done');
       }}
-      className="fixed inset-0 z-[9999] flex flex-col overflow-hidden bg-slate-950 pt-[env(safe-area-inset-top)] text-white outline-none"
+      className={cn('fixed inset-0 z-[9999] outline-none', STAGE_BACKDROP)}
     >
-      <RotatingRays colorClass={act === 'ticket' ? 'text-amber-300/25' : 'text-amber-200/10'} masked={false} />
-      <header className="relative z-10 flex shrink-0 flex-col items-center px-5 pt-5 text-center short:pt-2">
-        <motion.div
-          aria-hidden
-          className="size-[76px] short:size-14"
-          initial={reduceMotion ? false : { y: '34dvh', scale: 0.4, rotate: -30 }}
-          animate={act === 'ticket'
-            ? { y: '34dvh', scale: [0.4, 2.2, 2.1, 2.2, 2.1, 2.6], rotate: [-30, 0, -9, 9, -7, 0] }
-            : { y: 0, scale: 1, rotate: -6 }}
-          transition={act === 'ticket'
-            ? { duration: BURST_MS / 1000, times: [0, 0.3, 0.5, 0.66, 0.82, 1], ease: 'easeOut' }
-            : { type: 'spring', stiffness: 260, damping: 22 }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/SeasonPass.svg" alt="" draggable={false} className="size-full drop-shadow-[0_6px_0_rgba(0,0,0,0.25)]" />
-        </motion.div>
-        <div className={cn('transition-opacity duration-200', landed === 0 && 'opacity-0')}>
-          <h2 className="mt-1 text-[32px] font-black leading-tight tracking-tight tabular-nums short:text-2xl">
-            {shown} {shown === 1 ? 'reward' : 'rewards'}!
-          </h2>
-          <p className="mt-0.5 text-[14.5px] font-bold text-amber-200">
-            {plusTotal > 0 ? `${title} · ${plusTotal} from Plus` : title}
-          </p>
-        </div>
-      </header>
-      <div className="no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-3 pb-6 pt-6 [mask-image:linear-gradient(transparent,#000_16px,#000_calc(100%-28px),transparent)]">
-        <ul className={cn('m-auto flex flex-wrap justify-center gap-x-3 gap-y-4', columns)}>
-          {prizes.map((entry, index) => (
-            <li
-              key={entry.key}
-              ref={(node) => { tiles.current[index] = node; }}
-              className={cn('flex w-[calc((100%-(var(--cols)-1)*12px)/var(--cols))] flex-col items-center', act === 'ticket' && 'opacity-0')}
-            >
-              <HaulTile entry={entry} />
-            </li>
-          ))}
-        </ul>
-      </div>
-      <footer
-        inert={act !== 'done' || undefined}
-        className={cn(
-          'relative z-10 mx-auto w-full max-w-[420px] shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 transition-[opacity,transform] duration-300 ease-out',
-          act !== 'done' && 'translate-y-4 opacity-0',
-        )}
-      >
-        <button type="button" className={GOLD_BUTTON} onClick={() => close(gifts > 0)}>
-          {gifts > 0 ? `Open ${gifts === 1 ? 'your gift' : `${gifts} gifts`}` : 'Awesome!'}
-        </button>
-        {gifts > 0 && (
-          <button
-            type="button"
-            className="mt-2 min-h-11 w-full rounded-xl text-[14.5px] font-bold text-white/80 hover:bg-white/10 hover:text-white"
-            onClick={() => close(false)}
+      <div className={cn(STAGE_WINDOW, 'absolute inset-0 flex flex-col overflow-hidden bg-slate-950 pt-[env(safe-area-inset-top)] text-white framed:h-[min(46rem,calc(100dvh-2rem))] framed:w-[46rem]')}>
+        <RotatingRays colorClass={act === 'ticket' ? 'text-amber-300/25' : 'text-amber-200/10'} masked={false} />
+        <header className="relative z-10 flex shrink-0 flex-col items-center px-5 pt-5 text-center short:pt-2">
+          <motion.div
+            aria-hidden
+            className="size-[76px] short:size-14"
+            initial={reduceMotion ? false : { y: '34dvh', scale: 0.4, rotate: -30 }}
+            animate={act === 'ticket'
+              ? { y: '34dvh', scale: [0.4, 2.2, 2.1, 2.2, 2.1, 2.6], rotate: [-30, 0, -9, 9, -7, 0] }
+              : { y: 0, scale: 1, rotate: -6 }}
+            transition={act === 'ticket'
+              ? { duration: BURST_MS / 1000, times: [0, 0.3, 0.5, 0.66, 0.82, 1], ease: 'easeOut' }
+              : { type: 'spring', stiffness: 260, damping: 22 }}
           >
-            Save {gifts === 1 ? 'it' : 'them'} for later
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/SeasonPass.svg" alt="" draggable={false} className="size-full drop-shadow-[0_6px_0_rgba(0,0,0,0.25)]" />
+          </motion.div>
+          <div className={cn('transition-opacity duration-200', landed === 0 && 'opacity-0')}>
+            <h2 className="mt-1 text-[32px] font-black leading-tight tracking-tight tabular-nums short:text-2xl">
+              {shown} {shown === 1 ? 'reward' : 'rewards'}!
+            </h2>
+            <p className="mt-0.5 text-[14.5px] font-bold text-amber-200">
+              {plusTotal > 0 ? `${title} · ${plusTotal} from Plus` : title}
+            </p>
+          </div>
+        </header>
+        <div className="no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-3 pb-6 pt-6 [mask-image:linear-gradient(transparent,#000_16px,#000_calc(100%-28px),transparent)]">
+          <ul className={cn('m-auto flex flex-wrap justify-center gap-x-3 gap-y-4', columns)}>
+            {prizes.map((entry, index) => (
+              <li
+                key={entry.key}
+                ref={(node) => { tiles.current[index] = node; }}
+                className={cn('flex w-[calc((100%-(var(--cols)-1)*12px)/var(--cols))] flex-col items-center', act === 'ticket' && 'opacity-0')}
+              >
+                <HaulTile entry={entry} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <footer
+          inert={act !== 'done' || undefined}
+          className={cn(
+            'relative z-10 mx-auto w-full max-w-[420px] shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 transition-[opacity,transform] duration-300 ease-out',
+            act !== 'done' && 'translate-y-4 opacity-0',
+          )}
+        >
+          <button type="button" className={GOLD_BUTTON} onClick={() => close(gifts > 0)}>
+            {gifts > 0 ? `Open ${gifts === 1 ? 'your gift' : `${gifts} gifts`}` : 'Awesome!'}
           </button>
-        )}
-      </footer>
+          {gifts > 0 && (
+            <button
+              type="button"
+              className="mt-2 min-h-11 w-full rounded-xl text-[14.5px] font-bold text-white/80 hover:bg-white/10 hover:text-white"
+              onClick={() => close(false)}
+            >
+              Save {gifts === 1 ? 'it' : 'them'} for later
+            </button>
+          )}
+        </footer>
+      </div>
     </motion.div>,
     document.body,
   );

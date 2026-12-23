@@ -16,6 +16,7 @@ import { rankText } from '@/lib/flyRace';
 import { createFlySprite } from '@/lib/flySprite';
 import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
+import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 import game from './ThornHop.module.css';
 import styles from './HopPrize.module.css';
@@ -132,45 +133,48 @@ export function HopPrize({ prize, onClose }: { prize: FlyPrizeClaim; onClose: ()
   }
 
   return createPortal(
-    <div ref={dialog} role="dialog" aria-modal="true" tabIndex={-1} onKeyDown={onKeyDown}
-      aria-label={dayName(prize.day) + ' in Thorn Hop: place ' + rank + ' of ' + total + ', ' + amount + ' flies'}
-      className={cn(game.shell, styles.stage)} data-leaving={leaving}>
-      <div className={game.backdrop} aria-hidden />
-      <header className={styles.bar}>
-        <button type="button" aria-label="Close" className={game.round} onClick={dismiss}><X size={22} strokeWidth={3} /></button>
-        <FlyCounter balance={shown} alwaysCelebrate flyTarget />
-      </header>
-      <div className={styles.column}>
-        <div className={styles.scene} aria-hidden>
-          <div className={styles.catch} data-popped={popped} onClick={collect}>
-            <span className={styles.bubble} />
-            {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ rotate: i * 45 + 20 + 'deg' }} />)}
-            {!popped && (
-              <span ref={flies}>
-                {SEATS[amount].map(([x, y], i) => (
-                  <span key={i} className={styles.fly} style={{ left: x + '%', top: y + '%', animationDelay: i * -430 + 'ms' }}><Sprite /></span>
-                ))}
+    <div className={cn(styles.veil, STAGE_BACKDROP)} data-leaving={leaving}
+      onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
+      <div ref={dialog} role="dialog" aria-modal="true" tabIndex={-1} onKeyDown={onKeyDown}
+        aria-label={dayName(prize.day) + ' in Thorn Hop: place ' + rank + ' of ' + total + ', ' + amount + ' flies'}
+        className={cn(game.shell, styles.stage, STAGE_WINDOW)}>
+        <div className={game.backdrop} aria-hidden />
+        <header className={styles.bar}>
+          <button type="button" aria-label="Close" className={game.round} onClick={dismiss}><X size={22} strokeWidth={3} /></button>
+          <FlyCounter balance={shown} alwaysCelebrate flyTarget />
+        </header>
+        <div className={styles.column}>
+          <div className={styles.scene} aria-hidden>
+            <div className={styles.catch} data-popped={popped} onClick={collect}>
+              <span className={styles.bubble} />
+              {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ rotate: i * 45 + 20 + 'deg' }} />)}
+              {!popped && (
+                <span ref={flies}>
+                  {SEATS[amount].map(([x, y], i) => (
+                    <span key={i} className={styles.fly} style={{ left: x + '%', top: y + '%', animationDelay: i * -430 + 'ms' }}><Sprite /></span>
+                  ))}
+                </span>
+              )}
+            </div>
+            <div className={styles.boat}>
+              <span className={styles.wing} />
+              <span className={styles.wing} />
+              <span className={styles.frog}>
+                <Frog ref={frog} width="100%" height="100%" indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} />
               </span>
-            )}
+              <span className={styles.shell} />
+            </div>
           </div>
-          <div className={styles.boat}>
-            <span className={styles.wing} />
-            <span className={styles.wing} />
-            <span className={styles.frog}>
-              <Frog ref={frog} width="100%" height="100%" indices={indices} visualOffsetY={0} ignoreIdlePause pokeable={false} />
-            </span>
-            <span className={styles.shell} />
-          </div>
+          <section className={cn(game.card, styles.card)}>
+            <p className={cn('font-display', game.ribbon)} data-gold={rank <= 3 && total > 3}>{dayName(prize.day)}</p>
+            <strong className={cn('font-display', game.total)} data-long={rank > 999}>{rankText(rank)}</strong>
+            <p className={styles.of}>of {total.toLocaleString('en-US')} in Thorn Hop</p>
+            <p className={styles.praise}>{praise(rank, total)}</p>
+          </section>
+          <button type="button" className={cn('font-display', game.button, game.primary, styles.collect)} disabled={popped} onClick={collect}>
+            Collect <FlyPriceChip amount={amount} size={19} inset />
+          </button>
         </div>
-        <section className={cn(game.card, styles.card)}>
-          <p className={cn('font-display', game.ribbon)} data-gold={rank <= 3 && total > 3}>{dayName(prize.day)}</p>
-          <strong className={cn('font-display', game.total)} data-long={rank > 999}>{rankText(rank)}</strong>
-          <p className={styles.of}>of {total.toLocaleString('en-US')} in Thorn Hop</p>
-          <p className={styles.praise}>{praise(rank, total)}</p>
-        </section>
-        <button type="button" className={cn('font-display', game.button, game.primary, styles.collect)} disabled={popped} onClick={collect}>
-          Collect <FlyPriceChip amount={amount} size={19} inset />
-        </button>
       </div>
     </div>,
     document.body,
