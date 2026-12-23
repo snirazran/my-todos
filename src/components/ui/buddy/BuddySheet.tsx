@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef } from 'react';
-import { ChevronLeft, Heart, X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BaseSheet, type BaseSheetRenderProps } from '@/components/ui/BaseSheet';
 import { cn } from '@/lib/utils';
@@ -15,7 +15,6 @@ import type { FrogIndices } from '@/lib/friends/indices';
 import { PondNeighbors } from '@/components/ui/friends/PondNeighbors';
 import { FRONT_PADS } from '@/components/ui/friends/pondPads';
 import { MiniEnvelope } from '@/components/ui/friends/StickerEnvelope';
-import { GoalArt } from './GoalArt';
 
 type Props = {
   open: boolean;
@@ -30,8 +29,7 @@ type Props = {
   covered?: boolean;
   zIndex?: number;
   indices?: Partial<FrogIndices>;
-  partner?: Partial<FrogIndices>;
-  letters?: number;
+  letters: number;
   cheers?: number;
 };
 
@@ -40,8 +38,6 @@ const LETTERS: React.CSSProperties[] = [
   { left: '15%', top: '61.5%', rotate: '-10deg' },
   { left: '26%', top: '64.5%', rotate: '6deg' },
 ];
-
-const inviteBuddy: Partial<FrogIndices> = { skin: 2 };
 
 function starterImage(look: Partial<FrogIndices>) {
   if (look.hat || look.body || look.hand_item) return;
@@ -67,7 +63,6 @@ function useBuddyPreview(look: Partial<FrogIndices> | undefined, open: boolean) 
 
 export function BuddySheet(props: Props) {
   useBuddyPreview(props.indices, props.open);
-  useBuddyPreview(props.partner ?? inviteBuddy, props.open);
   return (
     <BaseSheet
       open={props.open}
@@ -103,13 +98,12 @@ function PondBuddy({ look, paused, cheers = 0 }: { look: Partial<FrogIndices>; p
 }
 
 function Content({
-  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, partner, letters, cheers,
+  onBack, onClose, title, subtitle, step, children, footer, covered, busy, bindScroll, indices, letters, cheers,
 }: Props & Pick<BaseSheetRenderProps, 'bindScroll'>) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reduce = useReducedMotion();
-  const solo = letters !== undefined;
 
   useEffect(() => {
     const launcher = document.activeElement;
@@ -158,27 +152,22 @@ function Content({
       className="flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-10px))] flex-col sm:max-h-[calc(100dvh-48px)] [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-[-3px] [&_button:focus-visible]:outline-sky-500"
     >
       <div aria-hidden className="pointer-events-none relative aspect-[2.1] max-h-[29dvh] w-full shrink-0 overflow-hidden bg-[#70bbbc] [@media(max-height:620px)]:aspect-[2.65] [@media(max-height:480px)]:hidden">
-        {/* Anchor the feet to the two middle lily pads, even when the top is cropped. */}
-        <div className={cn('absolute bottom-0 left-1/2 aspect-[1170/2089] -translate-x-1/2', solo ? 'w-[72%] translate-y-[25%]' : 'w-[83%] translate-y-[41%]')}>
+        <div className="absolute bottom-0 left-1/2 aspect-[1170/2089] w-[72%] -translate-x-1/2 translate-y-[25%]">
           <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
-          {solo && <PondNeighbors pads={FRONT_PADS} />}
-          {(solo ? [indices] : [indices, partner ?? inviteBuddy]).map((look, i) => look && (
-            <div key={i} className={cn('absolute aspect-[8/9] w-[39%] -translate-x-1/2 -translate-y-full', solo ? 'left-1/2 top-[69%] w-[44%]' : i ? 'left-[78%] top-[56%] -scale-x-100' : 'left-[22.8%] top-[56%]')}>
+          <PondNeighbors pads={FRONT_PADS} />
+          {indices && (
+            <div className="absolute left-1/2 top-[69%] aspect-[8/9] w-[44%] -translate-x-1/2 -translate-y-full">
               <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
-              <PondBuddy key={[look.skin, look.hat, look.body, look.hand_item].join(':')} look={look} paused={covered} cheers={cheers} />
+              <PondBuddy key={[indices.skin, indices.hat, indices.body, indices.hand_item].join(':')} look={indices} paused={covered} cheers={cheers} />
             </div>
-          ))}
-          {solo ? (
-            <AnimatePresence initial={false}>
-              {LETTERS.slice(0, letters).map((spot, i) => (
-                <motion.span key={i} className="absolute w-[17%]" style={spot} exit={reduce ? { scale: 0 } : { y: '-160%', scale: 0.3, rotate: 40, transition: { duration: 0.34, ease: 'easeIn' } }}>
-                  <MiniEnvelope className="w-full drop-shadow-[0_3px_2px_rgba(23,59,21,.35)]" />
-                </motion.span>
-              ))}
-            </AnimatePresence>
-          ) : (
-            <Heart className="absolute left-1/2 top-[42%] h-[8%] w-[8%] -translate-x-1/2 fill-[#ff8187] text-white drop-shadow-sm" strokeWidth={2} />
           )}
+          <AnimatePresence initial={false}>
+            {LETTERS.slice(0, letters).map((spot, i) => (
+              <motion.span key={i} className="absolute w-[17%]" style={spot} exit={reduce ? { scale: 0 } : { y: '-160%', scale: 0.3, rotate: 40, transition: { duration: 0.34, ease: 'easeIn' } }}>
+                <MiniEnvelope className="w-full drop-shadow-[0_3px_2px_rgba(23,59,21,.35)]" />
+              </motion.span>
+            ))}
+          </AnimatePresence>
         </div>
       </div>
       <div className="relative z-10 -mt-4 flex min-h-0 flex-col rounded-t-[24px] bg-card [@media(max-height:480px)]:mt-9">
@@ -194,18 +183,6 @@ function Content({
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 [&_button]:pointer-events-auto">
         {onBack && <button type="button" className={cn(control, 'left-3')} aria-label="Back" disabled={busy} onClick={onBack}><ChevronLeft strokeWidth={2.6} /></button>}
         <button type="button" className={cn(control, 'right-3')} aria-label="Close" disabled={busy} onClick={onClose}><X size={21} strokeWidth={2.6} /></button>
-      </div>
-    </div>
-  );
-}
-
-export function GoalSummary({ text, schedule }: { text: string; schedule?: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-[#eff7e8] px-3.5 py-3.5 dark:bg-emerald-300/10">
-      <GoalArt text={text} />
-      <div className="min-w-0">
-        <p dir="auto" className="break-words text-[16px] font-bold leading-snug text-[#234626] dark:text-foreground">{text}</p>
-        {schedule && <p className="mt-0.5 text-[13px] font-semibold text-[#4f7047] dark:text-emerald-100/80">{schedule}</p>}
       </div>
     </div>
   );

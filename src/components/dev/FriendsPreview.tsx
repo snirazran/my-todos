@@ -9,6 +9,7 @@ import { TogetherSection, KeepsakeShelf } from '@/components/ui/friends/PondSoci
 import { FriendsPageSkeleton } from '@/components/ui/Skeleton';
 import { BuddyPickerSheet, KeepsakeSheet, FocusRoomSheet } from '@/components/ui/friends/PondSheets';
 import { FriendDetailModal } from '@/components/ui/FriendDetailModal';
+import { WelcomeInvite, type JoinIssue, type WelcomeGift } from '@/components/ui/invite/WelcomeInvite';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
 import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
 import { CATALOG } from '@/lib/skins/catalog';
@@ -48,6 +49,7 @@ const KEEPSAKE_ITEMS: Keepsake[] = [...KEEPSAKES.map((item, index) => ({ ...item
 export function FriendsPreview() {
   const [detail, setDetail] = React.useState<FriendSummary | null>(null);
   const [unwrap, setUnwrap] = React.useState<'sticker' | 'gift'>();
+  const [welcome, setWelcome] = React.useState<{ goal: boolean; joined?: WelcomeGift; issue?: JoinIssue }>();
   const [gallery, setGallery] = React.useState(false);
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const [goalOpen, setGoalOpen] = React.useState(false);
@@ -141,6 +143,10 @@ export function FriendsPreview() {
         <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-3 md:px-6">
           <div className="relative z-40 flex flex-wrap justify-center gap-3 rounded-xl bg-card p-2 text-xs font-bold">
             <button type="button" onClick={() => setDetail(FRIENDS[0])}>Visit Maya</button>
+            <button type="button" onClick={() => setWelcome({ goal: true })}>Goal link</button>
+            <button type="button" onClick={() => setWelcome({ goal: true, issue: 'expired' })}>Ended link</button>
+            <button type="button" onClick={() => setWelcome({ goal: true, issue: 'retry' })}>Offline link</button>
+            <button type="button" onClick={() => setWelcome({ goal: false, joined: { gift: GIFTS[2].item, buddies: false } })}>Friend link</button>
             <button type="button" onClick={() => setUnwrap('gift')}>Open gift</button>
             <button type="button" onClick={() => setUnwrap('sticker')}>Open sticker</button>
             <button type="button" onClick={() => setGallery(!gallery)}>Sticker gallery</button>
@@ -150,6 +156,10 @@ export function FriendsPreview() {
           </div>}
         </div>
       </details>
+      {welcome && <WelcomeInvite inviterName="Maya Cohen" inviterIndices={FRIENDS[0].indices} giftRarity={GIFTS[2].item.rarity} joined={welcome.joined}
+        goal={welcome.goal ? { text: 'Walk for 10 minutes after a meal', schedule: 'Every day' } : undefined}
+        onJoin={async () => { await new Promise(resolve => setTimeout(resolve, 500)); if (welcome.issue) return welcome.issue; setWelcome({ goal: true, joined: { gift: GIFTS[2].item, buddies: true } }); }}
+        onClose={() => setWelcome(undefined)} />}
       {unwrap && <OpenGift gift={{ id: 'preview-' + unwrap, createdAt: Date.now(), from: 'Maya',
         sticker: unwrap === 'sticker' ? STICKERS[3] : undefined }} onClose={() => setUnwrap(undefined)} />}
       <div className="fixed inset-0 z-0 overflow-y-auto">
