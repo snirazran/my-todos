@@ -161,6 +161,13 @@ export const SHEET_LINE_STYLE = {
   '--sheet-line-wide': `${roomWideMetrics().sheetTop + SHEET_LINE_GAP}px`,
 } as CSSProperties;
 
+export const ROOM_FROG_STYLE = {
+  '--room-frog-phone': roomPhoneCss().frogWidth,
+  '--room-frog-wide': `${roomWideMetrics().frogWidth}px`,
+} as CSSProperties;
+
+export const ROOM_FROG = '[--room-frog:var(--room-frog-phone)] md:[--room-frog:var(--room-frog-wide)]';
+
 export const SHEET_LINE =
   '[--sheet-line:var(--sheet-line-phone)] md:[--sheet-line:var(--sheet-line-wide)]';
 

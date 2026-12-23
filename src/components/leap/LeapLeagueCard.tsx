@@ -13,7 +13,7 @@ import { FlyMark } from '@/components/ui/FlyAmount';
 import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { preloadGiftFile } from '@/lib/riveLoader';
-import { SHEET_LINE, SHEET_LINE_STYLE } from '@/components/room/RoomPoster';
+import { ROOM_FROG, ROOM_FROG_STYLE, SHEET_LINE, SHEET_LINE_STYLE } from '@/components/room/RoomPoster';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { LeapView } from '@/lib/leap/types';
@@ -262,7 +262,7 @@ function useLeapWide() {
 function LeapLayout({ mood, header, children }: { mood: LeapMood; header: ReactNode; children: ReactNode }) {
   const wide = useLeapWide();
   return (
-    <div style={SHEET_LINE_STYLE} className={cn('leap-stage', SHEET_LINE, wide && 'lg:mx-auto lg:grid lg:max-w-[68rem] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-16 lg:pt-24')}>
+    <div style={{ ...SHEET_LINE_STYLE, ...ROOM_FROG_STYLE }} className={cn('leap-stage', SHEET_LINE, wide && ROOM_FROG, wide && 'lg:mx-auto lg:grid lg:max-w-[68rem] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-16 lg:pt-24')}>
       <header className={cn('leap-pond', wide && 'lg:sticky lg:top-24 lg:overflow-hidden lg:rounded-[32px] lg:shadow-[0_18px_40px_-20px_rgba(4,24,40,0.55)]')}>
         <LeapWorld mood={mood} art="wide">
           <div className={cn('mx-auto flex w-full max-w-[36rem] flex-col pb-12 pt-[calc(1.25rem+env(safe-area-inset-top))]', wide && 'h-[calc(var(--sheet-line)+1.5rem)] md:pb-14 md:pt-24 lg:h-auto lg:pb-8 lg:pt-6')}>

@@ -122,6 +122,7 @@ export function roomPhoneCss() {
     length,
     top: 0,
     sheetTop: `calc(${length(ROOM_BED_BOTTOM)} + ${ENERGY_BAR_ROOM}px)`,
+    frogWidth: length((FROG_ARTBOARD_WIDTH * ROOM_FROG_ART_WIDTH) / FROG_ART_WIDTH),
   };
 }
 
