@@ -134,7 +134,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   scrollbar-width: thin;
 }
 .layout[data-explore] .scroll { container-type: size; }

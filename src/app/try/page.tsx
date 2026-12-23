@@ -444,7 +444,7 @@ export default function TryPage() {
   return (
     <main
       ref={mainRef}
-      className="fixed inset-0 z-[100] overflow-y-auto overflow-x-hidden bg-background"
+      className="fixed inset-0 z-[100] overflow-y-auto overflow-x-hidden overscroll-none bg-background"
     >
       <div
         aria-hidden

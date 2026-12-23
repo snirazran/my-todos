@@ -271,7 +271,7 @@ function LeapLayout({ mood, header, children }: { mood: LeapMood; header: ReactN
         </LeapWorld>
       </header>
       <div className={cn('relative z-10 -mt-6 rounded-t-[28px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)]', wide && 'lg:mt-0 lg:overflow-hidden lg:rounded-[28px] lg:bg-card lg:shadow-none lg:ring-1 lg:ring-border')}>
-        <div className={cn('mx-auto flex w-full max-w-[36rem] flex-col gap-4 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3', wide && 'md:px-6 md:pb-16 lg:max-w-none lg:px-0 lg:pb-4 lg:pt-4')}>
+        <div className={cn('mx-auto flex w-full max-w-[36rem] flex-col gap-4 px-3 pb-12 pt-3', wide && 'md:px-6 md:pb-16 lg:max-w-none lg:px-0 lg:pb-4 lg:pt-4')}>
           {children}
         </div>
       </div>

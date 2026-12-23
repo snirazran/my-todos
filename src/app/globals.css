@@ -675,6 +675,7 @@ html,
 body {
   /* Helps old iOS Safari stretch to the screen */
   height: -webkit-fill-available;
+  overscroll-behavior-y: none;
 }
 
 .animate-bounce {

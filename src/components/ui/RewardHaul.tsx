@@ -204,7 +204,7 @@ export function RewardHaul({
           </p>
         </div>
       </header>
-      <div className="no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-6 pt-6 [mask-image:linear-gradient(transparent,#000_16px,#000_calc(100%-28px),transparent)]">
+      <div className="no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-3 pb-6 pt-6 [mask-image:linear-gradient(transparent,#000_16px,#000_calc(100%-28px),transparent)]">
         <ul className={cn('m-auto flex flex-wrap justify-center gap-x-3 gap-y-4', columns)}>
           {prizes.map((entry, index) => (
             <li

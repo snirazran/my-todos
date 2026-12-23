@@ -548,7 +548,7 @@ export default function OnboardingPage() {
     <main
       ref={mainRef}
       inert={!!dayOne || leaving}
-      className={cn(pond.pond, 'no-scrollbar fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden px-5 lg:px-0')}
+      className={cn(pond.pond, 'no-scrollbar fixed inset-0 isolate flex flex-col items-center overflow-y-auto overflow-x-hidden overscroll-none px-5 lg:px-0')}
     >
       {!paywallOpen && !dayOne && (
         <>

@@ -756,7 +756,7 @@ export function PromiseStage({
   return (
     <div className={cn(shell, 'flex-col')}>
       {backdrop}
-      <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+      <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-none px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <div className="mx-auto flex w-full max-w-[23rem] shrink-0 flex-col items-center pt-[max(0px,calc((100dvh-45rem)*0.4))]">
           {boardBlock}
           <div className="mt-5 w-full px-2 text-center short-screen:mt-3">

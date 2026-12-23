@@ -43,7 +43,7 @@ export function CommunityQuestion({
       <div aria-hidden className="absolute inset-0 text-[#e8ab35]/[0.12] dark:text-white/[0.035]"
         style={{ backgroundImage: 'linear-gradient(90deg,currentColor 50%,transparent 50%),linear-gradient(currentColor 50%,transparent 50%)', backgroundSize: '36px 36px' }} />
       <div className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.625rem)] z-20 rounded-full bg-card">{close}</div>
-      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-none">
         {/* Anchor the frog to the viewport so late votes and friend names grow downwards. */}
         <div className="mx-auto flex min-h-full w-full max-w-[34rem] flex-col px-3 pb-5 pt-[calc(env(safe-area-inset-top)+clamp(1.125rem,50dvh_-_22.5rem,8rem))]">
           <div className="flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-widest text-[#79521b] dark:text-amber-200">

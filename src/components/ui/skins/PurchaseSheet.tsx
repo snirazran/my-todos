@@ -551,7 +551,7 @@ export function PurchaseSheet({
 
           <div className="relative z-10 -mt-6 flex max-h-[62dvh] shrink-0 flex-col rounded-t-[28px] bg-popover sm:mt-0 sm:max-h-none sm:w-[380px] sm:rounded-none">
             <CloseButton onClick={onClose} ariaLabel="Close purchase" className="hidden sm:flex" />
-            <div ref={bindScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-5 narrow:px-4 sm:pt-14">
+            <div ref={bindScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-none px-5 pb-4 pt-5 narrow:px-4 sm:pt-14">
               <div key={target.id + phase} className={styles.rise}>
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1" aria-live="polite" aria-atomic>

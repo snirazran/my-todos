@@ -563,7 +563,7 @@ export function AdventureTalk({
       className="fixed inset-0 z-[10002] flex select-none flex-col overflow-clip bg-background outline-none"
     >
       {wide ? (
-        <div className="no-scrollbar relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-12 py-10">
+        <div className="no-scrollbar relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none px-12 py-10">
           <div className="m-auto grid w-full max-w-[64rem] grid-cols-[1.15fr_1fr] items-center gap-16">
             {scene}
             <motion.div ref={panelRef} {...enter} className="flex min-h-[400px] w-full max-w-[26rem] flex-col justify-self-center pt-8">
@@ -574,7 +574,7 @@ export function AdventureTalk({
           {close}
         </div>
       ) : (
-        <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div className="no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-none">
           {scene}
           <motion.div ref={panelRef} {...enter} className="relative z-10 -mt-8 shrink-0 rounded-t-[32px] bg-background px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] short-screen:pt-5">
             <span
