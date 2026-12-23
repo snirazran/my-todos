@@ -203,7 +203,7 @@ function IdeaRow({
               transition={{ type: 'spring', duration: 0.5, bounce: 0.32 }}
               className="relative"
             >
-              <FlyPad preview size={42} paused />
+              <FlyPad preview size={45} paused />
               <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-[#447d3f] text-white ring-2 ring-[hsl(var(--card-raised))]">
                 <Check className="h-2.5 w-2.5" strokeWidth={4} />
               </span>
@@ -311,7 +311,7 @@ function SavedRow({
           <Check className="h-4 w-4" strokeWidth={3.5} />
         </span>
       ) : (
-        <FlyPad preview size={42} paused className="mr-0.5" value={taskFlyWorthNow({ checklist: task.checklist })} />
+        <FlyPad preview size={45} paused className="mr-0.5" value={taskFlyWorthNow({ checklist: task.checklist })} />
       )}
     </button>
   );

@@ -241,7 +241,7 @@ export function SuggestionTabs({
                 </span>
               )}
             </span>
-            <FlyPad preview size={40} paused value={taskFlyWorthNow({ checklist: t.checklist })} />
+            <FlyPad preview size={43} paused value={taskFlyWorthNow({ checklist: t.checklist })} />
           </button>
         );
       })}

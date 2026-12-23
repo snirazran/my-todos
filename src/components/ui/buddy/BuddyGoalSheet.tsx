@@ -397,7 +397,7 @@ export function BuddyGoalSheet({
             )}
 
             <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[#447d3f]/25 bg-[#447d3f]/[0.07] px-3.5 py-3">
-              <FlyPad size={42} paused />
+              <FlyPad size={45} paused />
               <p className="text-[13px] font-semibold leading-snug text-foreground">
                 <span className="font-black">You both check it off</span> →{' '}
                 {bonusFlies} bonus flies each

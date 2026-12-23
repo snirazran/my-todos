@@ -178,7 +178,7 @@ function HabitRow({
         {busy ? (
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
         ) : (
-          <FlyPad size={48} paused />
+          <FlyPad size={52} paused />
         )}
       </button>
     </div>
@@ -380,7 +380,7 @@ export function TogetherSection({
             {!due.length && doneToday > 0 && (
               <motion.div key="done" layout={reduceMotion ? false : 'position'} {...rowMotion}>
                 <div className={cn('flex items-center gap-3 py-3 pl-3.5 pr-3.5 md:pl-4', POND_ROW)}>
-                  <FlyPad done size={40} />
+                  <FlyPad done size={43} />
                   <span className="min-w-0 flex-1 text-[15px] font-bold leading-tight text-foreground md:text-[16px]">
                     Your part is done today
                   </span>

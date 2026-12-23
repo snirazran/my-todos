@@ -549,7 +549,7 @@ export default function TaskCard({
           }`}
         >
           <FlyPad
-            size={44}
+            size={47}
             done={isDone || grabbing}
             paused={flyPaused}
             value={flyValue}

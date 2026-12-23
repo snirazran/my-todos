@@ -373,6 +373,7 @@ function loadThread(key: string): Stored {
 }
 
 const PICK_MS = 360;
+const TYPING_PAUSE_MS = 900;
 
 export default function ChatSheet({
   chat,
@@ -441,6 +442,8 @@ export default function ChatSheet({
     preview(initialText, defaultDateKey, deviceWeekend()),
   );
   const [draft, setDraft] = useState<Draft | null>(null);
+  const settling = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(settling.current), [open]);
   const [picked, setPicked] = useState<{ text: string; ideas: Suggestion[] } | null>(null);
   const picking = useRef<typeof picked>(null);
   const busy = useRef(false);
@@ -671,9 +674,22 @@ export default function ChatSheet({
       tasks: chat.tasks, weekend: deviceWeekend(), friends: circle?.friends, areaIdeas,
     }, chat.board && { tasks: boardTasks ?? [], weekend: deviceWeekend(), viewed: defaultDateKey });
   }
+  function readLater(value: string) {
+    window.clearTimeout(settling.current);
+    if (!inline) return;
+    if (!value.trim()) {
+      setDraft(null);
+      return;
+    }
+    settling.current = window.setTimeout(() => {
+      const read = sketch(value);
+      setDraft((shown) => (JSON.stringify(read) === JSON.stringify(shown) ? shown : read));
+    }, TYPING_PAUSE_MS);
+  }
   function fill(value: string) {
     const field = input.current;
     if (!field) return;
+    window.clearTimeout(settling.current);
     field.value = value;
     voiceDraft.current = false;
     setHasDraft(!!value.trim());
@@ -2040,21 +2056,21 @@ export default function ChatSheet({
         )}
         {inline && hasDraft && !asked && !clear && !thinking && (draft ? (
           <div className={s.draft}>
-            <GoalArt text={draft.art ?? draft.title} taskRow />
-            <span className={s.ideaText}>
+            <GoalArt key={draft.art} text={draft.art} taskRow />
+            <span key={draft.title + draft.detail + draft.reminder} className={s.ideaText} role="status">
               <span dir="auto">{draft.title}</span>
-              <small role="status" data-timed={draft.timed || undefined}>
-                <span>{draft.detail}</span>
+              <small>
+                <b>{draft.detail}</b>
                 {draft.reminder && <span><Bell size={13} strokeWidth={2.6} aria-hidden />{draft.reminder}</span>}
-                {!draft.timed && <i>Try adding “at 6pm”</i>}
+                {draft.hint && <span>{draft.hint}</span>}
               </small>
             </span>
           </div>
         ) : (
-          <p className={s.tip}>
+          <p className={s.tip + ' ' + s.waiting}>
             {changing && commandExample(boardTasks ?? [])
               ? 'Try “' + commandExample(boardTasks ?? []) + '”'
-              : 'Add a day or time, like “tomorrow at 6pm”'}
+              : 'You can add a day or time'}
           </p>
         ))}
         {starting && canChange && (
@@ -2143,8 +2159,7 @@ export default function ChatSheet({
                 setHasDraft(!!e.target.value.trim());
                 const next = preview(e.target.value, defaultDateKey, deviceWeekend());
                 if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
-                const read = sketch(e.target.value);
-                if (JSON.stringify(read) !== JSON.stringify(draft)) setDraft(read);
+                readLater(e.target.value);
                 if (warning) setWarning('');
               }}
               onKeyDown={(e) => {
