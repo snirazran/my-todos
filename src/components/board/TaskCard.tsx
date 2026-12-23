@@ -558,7 +558,7 @@ export default function TaskCard({
         </button>
       )}
       <BuddyPond
-        className={`-mb-3 -ml-3.5 -mr-2.5 mt-1 flex-[1_0_100%] md:-mb-2.5 md:-ml-3 md:-mr-2 ${floating ? 'rounded-b-[14px]' : ''}`}
+        className={`-mb-3 -ml-3.5 -mr-2.5 flex-[1_0_calc(100%+1.5rem)] md:-mb-2.5 md:-ml-3 md:-mr-2 md:basis-[calc(100%+1.25rem)] ${showFly ? 'mt-1' : 'mt-4'} ${floating ? 'rounded-b-[14px]' : ''}`}
         taskId={task.id}
         isDone={isDone}
         date={occurrenceDate}

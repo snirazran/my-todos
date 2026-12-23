@@ -59,7 +59,7 @@
 .pair {
   position: relative;
   display: flex;
-  width: 138px;
+  width: 146px;
   height: 100%;
   flex: none;
   margin-left: 8px;
@@ -80,9 +80,9 @@
   position: relative;
   display: block;
   width: var(--frog);
-  height: calc(var(--frog) * 121 / 175);
+  height: calc(var(--frog) * 145 / 175);
   flex: none;
-  margin-inline: calc(var(--frog) * -0.165);
+  margin: 0 calc(var(--frog) * -0.14) calc(var(--frog) * -12 / 175);
 }
 
 .frog[data-away] > :first-child {
@@ -91,21 +91,11 @@
 
 .check {
   position: absolute;
-  right: 9px;
-  bottom: -8px;
-  display: grid;
-  width: 17px;
-  height: 17px;
-  place-items: center;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #3f8f2f;
-  color: #fff;
-}
-
-.check svg {
-  width: 9px;
-  height: 9px;
+  bottom: -6px;
+  left: calc(50% - 9.5px);
+  width: 19px;
+  height: 19px;
+  overflow: visible;
 }
 
 .words {

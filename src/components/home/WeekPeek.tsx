@@ -620,7 +620,7 @@ function PeekCardBody({
       )}
       <BuddyPond
         className={cn(
-          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_100%] rounded-b-[18px] md:-ml-4 md:-mr-3',
+          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_calc(100%+1.5rem)] rounded-b-[18px] md:-ml-4 md:-mr-3 md:basis-[calc(100%+1.75rem)]',
           groupCount ? '-mb-3 md:-mb-3.5' : '-mb-[15px]',
         )}
         taskId={task.id}

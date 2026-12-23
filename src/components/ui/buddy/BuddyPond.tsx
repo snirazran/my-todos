@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthContext';
 import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
@@ -84,9 +83,10 @@ function PondFrog({
         </span>
       )}
       {done && (
-        <span className={styles.check}>
-          <Check strokeWidth={5} />
-        </span>
+        <svg className={styles.check} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10.6" fill="#4fa53a" stroke="#203b26" strokeWidth="2.4" />
+          <path d="M7.4 12.5 10.7 15.7 16.6 9.1" fill="none" stroke="#fff" strokeWidth="3" />
+        </svg>
       )}
     </span>
   );
@@ -140,8 +140,8 @@ function Pond({
       <span aria-hidden className={styles.pair}>
         <svg className={styles.pad} viewBox="70 70 360 122" preserveAspectRatio="none" strokeLinecap="round" strokeLinejoin="round">
           <g stroke="#203b26" strokeWidth="4.5">
-            <path fill="#65ae47" d="M76 121H424V131C424 148 393 164 345 171L284 150L309 175C202 188 76 163 76 131Z" />
-            <path fill="#b1e764" d="M309 165C199 178 76 154 76 121C76 89 167 75 250 75C338 75 424 93 424 121Q424 145 345 161L284 140Z" />
+            <path fill="#65ae47" d="M76 121H424V131C424 156 360 173 284 177L247 152L240 178C150 176 76 158 76 131Z" />
+            <path fill="#b1e764" d="M240 168C150 166 76 148 76 121C76 89 167 75 250 75C338 75 424 93 424 121C424 146 360 163 284 167L247 142Z" />
           </g>
           <ellipse cx="250" cy="124" rx="142" ry="22" fill="#528a30" opacity=".3" />
           <path fill="none" stroke="#efffa8" strokeWidth="6" d="M90 118Q95 110 116 105M354 150Q381 145 396 136" />
