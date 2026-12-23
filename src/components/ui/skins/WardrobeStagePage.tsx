@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
+import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { WardrobePageContent, type WardrobeSection } from '@/components/ui/skins/WardrobePanel';
 import { useInventory } from '@/hooks/useInventory';
 import { GiftModeProvider } from '@/components/ui/friends/GiftMode';
@@ -202,7 +202,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
       >
         <div
           ref={frogBoxRef}
-          className="absolute pointer-events-none"
+          className="absolute isolate pointer-events-none"
           style={{
             top: `calc(env(safe-area-inset-top) + ${room.frogTop}px)`,
             left: `calc(50% - ${room.frogWidth / 2}px)`,
@@ -229,7 +229,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
               />
             </div>
           </div>
-          <PremiumFrogAura />
+          <GoldenCompanion frogRef={frogRef} />
         </div>
         <RoomLampButton metrics={room} safeTop className="pointer-events-auto z-10" />
       </div>
@@ -246,7 +246,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
       >
         <div
           ref={frogBoxRef}
-          className="relative translate-y-[73px] pointer-events-none md:translate-y-[5.21rem]"
+          className="relative isolate translate-y-[73px] pointer-events-none md:translate-y-[5.21rem]"
         >
           {purchaseBurst && (
             <PurchaseBurst
@@ -266,7 +266,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
               />
             </div>
           </div>
-          <PremiumFrogAura />
+          <GoldenCompanion frogRef={frogRef} />
         </div>
       </div>
     </div>

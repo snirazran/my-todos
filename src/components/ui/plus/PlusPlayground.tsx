@@ -14,8 +14,9 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { StarterFrogFrame } from '@/components/ui/StarterFrogFrame';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { tricks } from '@/components/ui/companion/tricks';
 import {
-  BuddyFly, GiftExample, GiftHaul, giftPairs, giftPause, GoldenBuddy, preyFill, QuestCard, QuestFlies, QuestTally, StreakCard, tricks, useQuest,
+  BuddyFly, GiftExample, GiftHaul, giftPairs, giftPause, GoldenBuddy, preyFill, QuestCard, QuestFlies, QuestTally, StreakCard, useQuest,
   type GiftPhase, type QuestFlyKey,
 } from './PlusExamples';
 import { PhoneArt, needsPhoneArt, SeasonBoard, type SeasonHaul } from './SeasonExample';

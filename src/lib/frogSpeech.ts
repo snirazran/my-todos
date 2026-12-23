@@ -24,13 +24,14 @@ export type FrogFacts = {
   leapNext: string | null;
   leapLeague: string | null;
   leapWeekStart: boolean;
+  fly: string | null;
 };
 
 export type FrogSpeechContext = Pick<
   FrogFacts,
   'hungerPercent' | 'streak' | 'name' | 'frogName'
 > &
-  Partial<Pick<FrogFacts, 'leapLeft' | 'leapNext' | 'leapLeague' | 'leapWeekStart'>>;
+  Partial<Pick<FrogFacts, 'fly' | 'leapLeft' | 'leapNext' | 'leapLeague' | 'leapWeekStart'>>;
 
 export function makeFacts(partial: Partial<FrogFacts>): FrogFacts {
   const now = new Date();
@@ -50,6 +51,7 @@ export function makeFacts(partial: Partial<FrogFacts>): FrogFacts {
     leapNext: null,
     leapLeague: null,
     leapWeekStart: false,
+    fly: null,
     ...partial,
   };
 }
@@ -194,6 +196,7 @@ const WELCOME_RULES: Rule[] = [
       'Ribbit! Ready\nwhen you are.',
       'Oh good, backup\nhas arrived.',
       'Something is buzzing above...\nTry swiping me up.',
+      '{fly} says hi.\nI think. It was a buzz.',
     ],
   },
 ];
@@ -245,6 +248,8 @@ const TAP_RULES: Rule[] = [
       'Yes? Can I help you?',
       '*happy ribbit*',
       'Ribbit! Hi!',
+      '{fly} and I have a deal.\nNo snacking.',
+      'I love flies.\nI like {fly}. Big difference.',
     ],
   },
 ];
@@ -296,6 +301,8 @@ const CATCH_RULES: Rule[] = [
       '*happy munch*',
       "Chef's kiss.",
       'Another one!',
+      'Not you, {fly}.\nYou’re family.',
+      '*gulp*\nDon’t look, {fly}.',
     ],
   },
 ];
@@ -331,6 +338,7 @@ function recordRecent(line: string) {
 function lineIsUsable(line: string, f: FrogFacts): boolean {
   if (line.includes('{name}') && !f.name) return false;
   if (line.includes('{frog}') && !f.frogName) return false;
+  if (line.includes('{fly}') && !f.fly) return false;
   if (line.includes('{streak}') && f.streak <= 0) return false;
   if (line.includes('{left}') && left(f) <= 0) return false;
   if (line.includes('{leapMore}') && f.leapLeft <= 0) return false;
@@ -343,6 +351,7 @@ function fillLine(line: string, f: FrogFacts): string {
   return line
     .replace(/\{name\}/g, f.name ?? '')
     .replace(/\{frog\}/g, f.frogName ?? '')
+    .replace(/\{fly\}/g, f.fly ?? '')
     .replace(/\{streak\}/g, String(f.streak))
     .replace(/\{left\}/g, String(left(f)))
     .replace(/\{leapMore\}/g, `${f.leapLeft} more task${f.leapLeft === 1 ? '' : 's'}`)

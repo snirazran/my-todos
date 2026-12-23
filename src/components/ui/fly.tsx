@@ -39,6 +39,8 @@ type FlyProps = {
    * Premium flies share their own master instance, so mixing both variants on
    * one screen costs a second Rive instance. */
   premium?: boolean;
+  /** Folds the wings while false (a fly that has landed). */
+  flapping?: boolean;
 };
 
 const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
@@ -57,6 +59,7 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
       interactive = true,
       oversample = 1,
       premium = false,
+      flapping = true,
     },
     ref,
   ) => {
@@ -147,6 +150,10 @@ const Fly = memo(forwardRef<HTMLSpanElement, FlyProps>(
     useEffect(() => {
       handleRef.current?.setPlaying(playing);
     }, [playing]);
+
+    useEffect(() => {
+      handleRef.current?.setFlapping(flapping);
+    }, [flapping, alwaysPlay, ignoreIdlePause, premium, large]);
 
     const instanceId = useId();
     const fullId = `fly-${instanceId}`;

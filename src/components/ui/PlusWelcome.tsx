@@ -11,7 +11,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import type { FrogHandle } from '@/components/ui/frog';
 import { Icon } from '@/components/ui/Icon';
 import { PondWordmark } from '@/components/ui/PondWordmark';
-import { tricks } from '@/components/ui/plus/PlusExamples';
+import { tricks } from '@/components/ui/companion/tricks';
 import { PlusGoldButton } from '@/components/ui/plus/PlusKit';
 import { PrizeArt } from '@/components/ui/plus/PrizeArt';
 import { ThanksPond } from '@/components/ui/plus/PlusPlayground';

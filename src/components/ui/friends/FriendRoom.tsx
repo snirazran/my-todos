@@ -5,7 +5,7 @@ import { useReducedMotion } from 'framer-motion';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
-import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
+import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
 import { cn } from '@/lib/utils';
@@ -79,7 +79,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
             indices={entry.indices} mouthOpen={mouthOpen} paused={covered} onDressed={onReady}
             arrive="drop" onArrived={() => setLanded(true)} />
         )}
-        {landed && !reduceMotion && <PremiumFrogAura show={!!entry.premium} alwaysPlay />}
+        {landed && !reduceMotion && <GoldenCompanion frogRef={friendRef} show={!!entry.premium} alwaysPlay />}
         <PinnedSticker pin={entry.stickerPin} size={62} />
       </div>
     </>

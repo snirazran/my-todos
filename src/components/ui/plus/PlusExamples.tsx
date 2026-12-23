@@ -2,9 +2,10 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import { Check, Heart, Infinity as Loop, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import Fly from '@/components/ui/fly';
+import type { tricks } from '@/components/ui/companion/tricks';
 import { byId } from '@/lib/skins/catalog';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
@@ -18,42 +19,6 @@ export function BuddyFly({ size = 66 }: { size?: number }) {
   const frozen = useReducedMotion();
   return <Fly premium interactive={false} size={size} oversample={1.5} alwaysPlay paused={!!frozen} />;
 }
-
-function Wings() {
-  return (
-    <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffa9c2" stroke="#9f466e" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
-      <path d="M12 13C1 -6 -2 12 6 13C0 19 10 23 12 15C14 23 24 19 18 13C26 12 23 -6 12 13Z" />
-    </svg>
-  );
-}
-
-// Each path starts and ends at the fly's perch in the 440 × 255 pond.
-export const tricks = [
-  {
-    title: 'A heart for you!', emote: 'loveHeartbeat', seconds: 1.75,
-    icon: <Heart size={19} fill="#fc8293" color="#973f5c" aria-hidden />,
-    ink: '#fff9ca', shadow: '#d47725',
-    path: 'M374 60 C374 -27 279 -54 220 13 C161 -54 66 -27 66 60 C66 156 136 176 220 211 C304 176 374 156 374 60Z',
-  },
-  {
-    title: 'Loop the loop!', emote: 'dizzy', seconds: 1.95,
-    icon: <Loop size={22} color="#087d88" strokeWidth={2.6} aria-hidden />,
-    ink: '#d4fffb', shadow: '#19888b',
-    path: 'M374 60 C412 -8 337 -73 220 27 C103 127 28 62 66 -6 C90 -49 153 -30 220 27 C287 84 350 103 374 60Z',
-  },
-  {
-    title: 'Butterfly wings!', emote: 'hop', seconds: 2.15,
-    icon: <Wings />,
-    ink: '#ffe3ed', shadow: '#b64b76',
-    path: 'M374 60 C406 -40 298 -55 220 37 C142 -55 34 -40 66 60 Q76 88 100 100 C10 148 99 248 191 189 L220 173 L249 189 C341 248 430 148 340 100 Q364 88 374 60Z',
-  },
-  {
-    title: 'Make a wish!', emote: 'celebrate', seconds: 2.1,
-    icon: <Star size={20} color="#975309" fill="#ffcf46" aria-hidden />,
-    ink: '#fff7a9', shadow: '#b76412',
-    path: 'M374 60 Q390 44 366 41 L278 35 L232 -21 Q220 -37 208 -21 L162 35 L74 41 Q50 44 66 60 L114 118 L96 194 Q91 217 113 208 L220 173 L327 208 Q349 217 344 194 L326 118Z',
-  },
-] as const;
 
 const perch = { x: 374, y: 60 };
 
