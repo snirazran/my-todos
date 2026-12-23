@@ -202,7 +202,7 @@ function TaskCheckRow({
         </span>
       </span>
       <span className="relative grid shrink-0 place-items-center">
-        <FlyPad done={done} size={big ? 46 : 40} paused />
+        <FlyPad done={done} size={big ? 50 : 43} paused />
         {done && <Burst count={6} radius={big ? 26 : 22} delay={0} size={5} />}
       </span>
     </button>
