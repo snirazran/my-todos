@@ -269,7 +269,7 @@ const SWIPE_COMMIT_X = SWIPE_ACTION_WIDTH + 40;
 const SWIPE_SPRING = { type: 'spring' as const, stiffness: 900, damping: 80, mass: 1 };
 const SWIPE_MAX_RELEASE_VELOCITY = 1500;
 const TASK_CARD_GAP = 'pb-2.5';
-const POND_INSET = '-mb-3 -ml-4 -mr-3 mt-1 rounded-b-[18px] narrow:-ml-3 narrow:-mr-2.5 md:-mb-3.5';
+const POND_INSET = '-mb-3 -ml-4 -mr-3 mt-1 rounded-b-[18px] shadow-[0_4px_0_var(--water)] narrow:-ml-3 narrow:-mr-2.5 md:-mb-3.5';
 type TodayGroupGrab = (task: Task, x: number, y: number, el: HTMLElement) => void;
 const TodayGroupGrabContext = React.createContext<TodayGroupGrab | null>(null);
 const LIFT_COLLAPSE =

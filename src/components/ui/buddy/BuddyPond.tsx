@@ -5,7 +5,6 @@ import { Check } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthContext';
 import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { PondLotus } from '@/components/ui/PondLotus';
 import { useBuddyBonusFlies, useBuddyState, type BuddyTaskState } from '@/hooks/useBuddyState';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { buddyProgress, type BuddyProgress } from '@/lib/buddy/progress';
@@ -128,23 +127,14 @@ function Pond({
   const [title, detail] = words(state, progress, useBuddyBonusFlies());
 
   return (
-    <span className={cn(styles.pond, className)} data-progress={progress}>
+    <span className={cn(styles.pond, className)}>
       <span aria-hidden className={styles.water}>
         <svg className={styles.shore} viewBox="0 0 360 64" preserveAspectRatio="none">
           <path className={styles.bank} d="M0 12C28 3 62 4 98 8S168 15 206 9S292 1 360 10V64H0Z" />
           <path className={styles.surface} d="M0 16C28 7 62 8 98 12S168 19 206 13S292 5 360 14V64H0Z" />
         </svg>
         <svg className={styles.ripples} viewBox="0 0 220 64" fill="none" strokeLinecap="round">
-          <path d="M76 57h24m7 0h4M150 24h12m6 0h2M8 58h11" />
-        </svg>
-        <svg className={styles.lotus} viewBox="0 0 120 104" strokeLinecap="round" strokeLinejoin="round">
-          <g stroke="#224735" strokeWidth="4">
-            <path fill="#5da343" d="M8 78V84C10 104 108 106 112 84V78Z" />
-            <path fill="#88ce5c" d="M54 92C-8 88 0 62 60 63C122 63 122 90 72 92L62 82Z" />
-          </g>
-          <g transform="translate(60 78) scale(.92)">
-            <PondLotus open={progress === 'both'} />
-          </g>
+          <path d="M8 58h11M76 57h24m7 0h4M172 58h14" />
         </svg>
       </span>
       <span aria-hidden className={styles.pair}>
