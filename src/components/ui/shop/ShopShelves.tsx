@@ -63,12 +63,11 @@ export function PlusShelf({ hero, children }: { hero?: ReactNode; children: Reac
   );
 }
 
-export function EverydayShelf<T>({ items, category, categories, render, gridClass, icon, loading }: {
+export function EverydayShelf<T>({ items, category, categories, render, icon, loading }: {
   items: T[];
   category: (item: T) => string;
   categories: FilterOption[];
   render: (item: T, index: number) => ReactNode;
-  gridClass: string;
   icon: ReactNode;
   loading?: ReactNode;
 }) {
@@ -85,7 +84,7 @@ export function EverydayShelf<T>({ items, category, categories, render, gridClas
       {options.length > 2 && (
         <FilterBar compact centerActiveOnMount={false} active={active} options={options} onChange={setFilter} />
       )}
-      {loading || <div className={gridClass}>{shown.map(render)}</div>}
+      {loading || <div className={PICK_GRID}>{shown.map(render)}</div>}
     </section>
   );
 }

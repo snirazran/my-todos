@@ -65,7 +65,7 @@ export function DepartmentSwitch({
     <div
       role="tablist"
       aria-label="Department"
-      className={cn('grid h-12 grid-cols-2 gap-1 rounded-[16px] bg-muted p-1', className)}
+      className={cn('grid h-12 grid-cols-2 grid-rows-1 gap-1 rounded-[16px] bg-muted p-1', className)}
     >
       {options.map((option) => {
         const active = option.id === value;
@@ -81,9 +81,9 @@ export function DepartmentSwitch({
               onChange(option.id);
             }}
             className={cn(
-              'flex min-w-0 items-center justify-center gap-2 rounded-[12px] text-[14px] font-black [@container(max-width:280px)]:gap-1 [@container(max-width:280px)]:text-xs [@container(max-width:225px)]:flex-col [@container(max-width:225px)]:gap-0 [@container(max-width:225px)]:text-[11px] [@container(max-width:225px)]:leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              'flex min-w-0 items-center justify-center gap-2 rounded-[12px] text-[14px] font-black [@container(min-width:226px)_and_(max-width:280px)]:gap-1 [@container(min-width:226px)_and_(max-width:280px)]:text-xs [@container(max-width:225px)]:flex-col [@container(max-width:225px)]:gap-0.5 [@container(max-width:225px)]:text-[11px] [@container(max-width:225px)]:leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               active
-                ? 'bg-card text-primary shadow-[0_2px_0_0_rgba(15,23,42,0.08)]'
+                ? 'bg-card text-primary shadow-[0_0_4px_rgba(15,23,42,0.12)]'
                 : 'text-muted-foreground',
             )}
           >
@@ -278,7 +278,6 @@ export function FurnitureShopShelves({
   } = furniture;
   const owned = useGiftMode() ? new Set<string>() : myFurniture;
   const countdown = useCountdown(endsAt);
-  const { cols, gridClass } = useShelfGrid();
 
   const { special, plusPicks, everyday } = useMemo(() => {
     const visible = catalog.filter((item) => !item.hidden && !isFreeFurniture(item));
@@ -389,9 +388,9 @@ export function FurnitureShopShelves({
       </section>
       <EverydayShelf
         icon={<Icon name="closetRoom" className="mr-1 size-9 shrink-0" />}
-        items={everyday} categories={furnitureCategories(furniture)} gridClass={gridClass}
+        items={everyday} categories={furnitureCategories(furniture)}
         category={(family) => family.items[0].spot}
-        loading={loading && <GridSkeleton gridClass={gridClass} count={cols * 2} />}
+        loading={loading && <GridSkeleton gridClass={PICK_GRID} count={12} />}
         render={(family, index) => (
           <FurnitureShopTile key={family.key} family={family} owned={owned} balance={balance}
             index={index} onTap={onOpen} />

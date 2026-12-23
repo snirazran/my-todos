@@ -28,7 +28,6 @@ import {
   ItemArt,
   ShelfHeader,
   shelfActionClass,
-  useShelfGrid,
 } from '@/components/ui/skins/DressingRoom';
 import { ROUND_BUTTON } from '@/components/ui/skins/WardrobeMobileChrome';
 import { VariantDots } from '@/components/ui/skins/VariantSwatch';
@@ -375,7 +374,6 @@ export function ShopWindow({
   const byId = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog]);
   const backgroundsHidden = useBackgroundsHidden();
   const isMd = useMediaQuery('(min-width: 768px)');
-  const { cols, gridClass } = useShelfGrid();
   const pickCols = isMd ? 6 : 3;
   const compact = useMediaQuery('(max-width: 419px)');
   const narrow = useMediaQuery('(max-width: 359px)');
@@ -572,13 +570,13 @@ export function ShopWindow({
       const stampSize = (columns: number) =>
         Math.round(Math.min(150, width / columns) * 1.24 * riveDevicePixelRatio());
       cancels.push(warmFrogStamps(pickWarmList, stampSize(pickCols)));
-      cancels.push(warmFrogStamps(everydayWarmList, stampSize(cols)));
+      cancels.push(warmFrogStamps(everydayWarmList, stampSize(pickCols)));
     }, 250);
     return () => {
       window.clearTimeout(timer);
       cancels.forEach((cancel) => cancel());
     };
-  }, [pickWarmList, everydayWarmList, pickCols, cols]);
+  }, [pickWarmList, everydayWarmList, pickCols]);
 
   const owns = (item: ItemDef) => !giftMode && (inventory[item.id] ?? 0) > 0;
   const canAfford = (price: number) => balance === undefined || balance >= price;
@@ -863,9 +861,9 @@ export function ShopWindow({
         </section>
         <EverydayShelf
           icon={<Icon name="store" className="mr-1 size-9 shrink-0" />}
-          items={everyday} categories={CLOTHES_CATEGORIES} gridClass={gridClass}
+          items={everyday} categories={CLOTHES_CATEGORIES}
           category={([entry]) => entry.kind === 'item' ? entry.item.slot : 'bg'}
-          loading={loading && <GridSkeleton gridClass={gridClass} count={cols * 2} />}
+          loading={loading && <GridSkeleton gridClass={PICK_GRID} count={pickCols * 2} />}
           render={everydayTile}
         />
         </>)}
