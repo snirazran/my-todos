@@ -15,7 +15,7 @@ export function PondWordmark({ className, plus = false }: Props) {
       className={className}
       overflow="visible"
     >
-      <path id={arcId} d="M -94 82 Q 158 28 410 82" fill="none" />
+      <path id={arcId} d="M -94 103 Q 158 1 410 103" fill="none" />
       <text
         fill="currentColor"
         fontSize="68"
