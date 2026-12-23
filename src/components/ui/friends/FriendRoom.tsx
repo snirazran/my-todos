@@ -10,7 +10,7 @@ import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
-import type { roomBannerMetrics } from '@/lib/room/geometry';
+import { roomSafeTop, type roomBannerMetrics } from '@/lib/room/geometry';
 import type { FriendSummary } from '@/lib/friends/indices';
 
 type FrogIndices = FriendSummary['indices'];
@@ -31,6 +31,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   const [visited, setVisited] = useState(false);
   const reduceMotion = useReducedMotion();
   const { metrics, guest } = room;
+  const safeTop = roomSafeTop(metrics);
 
   useEffect(() => {
     if (!visited) return;
@@ -53,7 +54,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
       )}
       {myIndices && (
         <div className="pointer-events-none absolute z-[6]" style={{
-          left: guest.left, top: `calc(env(safe-area-inset-top) + ${guest.top}px)`,
+          left: guest.left, top: `calc(${safeTop} + ${guest.top}px)`,
           width: guest.width, height: guest.height,
         }}>
           {(landed || reduceMotion) && (
@@ -69,7 +70,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
         </div>
       )}
       <div ref={boxRef} className="pointer-events-none absolute z-[5]" style={{
-        left: room.frogLeft, top: `calc(env(safe-area-inset-top) + ${metrics.frogTop}px)`,
+        left: room.frogLeft, top: `calc(${safeTop} + ${metrics.frogTop}px)`,
         width: metrics.frogWidth, height: metrics.frogHeight,
       }}>
         {reduceMotion ? (

@@ -28,7 +28,7 @@ import { contributionFrom, type FriendSummary } from '@/lib/friends/indices';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
-import { roomBannerMetrics } from '@/lib/room/geometry';
+import { roomBannerMetrics, roomSafeTop } from '@/lib/room/geometry';
 import { cn } from '@/lib/utils';
 
 const ROOM_SHEET_OVERLAP = 28;
@@ -161,7 +161,7 @@ function FriendPage({ entry, onClose, onRemove, onBuddyUp }: {
           <div ref={scrollerRef} onScroll={syncScroll}
             className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
             <div ref={bannerRef} className="sticky top-0"
-              style={{ height: `calc(env(safe-area-inset-top) + ${room?.height ?? 379}px)` }}>
+              style={{ height: `calc(${room ? roomSafeTop(room.metrics) : 'env(safe-area-inset-top)'} + ${room?.height ?? 379}px)` }}>
               {room && (
                 <FriendRoom entry={entry} room={room} myIndices={myIndices} entered={entered}
                   covered={covered} onReady={() => setRiveReady(true)} />

@@ -18,6 +18,7 @@ import { useRoomMetrics } from '@/hooks/useRoom';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useFurniture } from '@/hooks/useFurniture';
 import { useNotification } from '@/components/providers/NotificationProvider';
+import { roomSafeTop } from '@/lib/room/geometry';
 import type { FurnitureItem } from '@/lib/room/furniture';
 import {
   DepartmentSwitch,
@@ -50,6 +51,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const roomConcept = useRoomConcept();
   const room = useRoomMetrics('closet');
   const roomStage = roomConcept && section === 'wardrobe';
+  const safeTop = roomSafeTop(room);
   const stageHeight =
     room.sheetTop - (room.wide ? STAGE_TO_SHEET_WIDE : STAGE_TO_SHEET_PHONE);
   const stageStickyTop = room.wide
@@ -197,14 +199,14 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
         data-fly-hero
         className="relative pointer-events-none"
         style={{
-          height: `calc(env(safe-area-inset-top) + ${stageHeight}px)`,
+          height: `calc(${safeTop} + ${stageHeight}px)`,
         }}
       >
         <div
           ref={frogBoxRef}
           className="absolute pointer-events-none"
           style={{
-            top: `calc(env(safe-area-inset-top) + ${room.frogTop}px)`,
+            top: `calc(${safeTop} + ${room.frogTop}px)`,
             left: `calc(50% - ${room.frogWidth / 2}px)`,
           }}
         >
@@ -278,7 +280,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
       safeTop
       className="absolute inset-x-0 top-0"
       style={{
-        height: `calc(env(safe-area-inset-top) + ${room.sheetTop + 40}px)`,
+        height: `calc(${safeTop} + ${room.sheetTop + 40}px)`,
       }}
     />
   ) : (

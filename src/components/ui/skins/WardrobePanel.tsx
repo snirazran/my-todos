@@ -1487,7 +1487,7 @@ function WardrobeManagerContent({
                   <motion.div
                     key="stage-rail"
                     {...stagePillMotion(1)}
-                    className="fixed right-4 top-[calc(88px+env(safe-area-inset-top))] flex origin-right flex-col items-center gap-4 md:absolute md:right-0 md:top-[172px] md:gap-3"
+                    className="fixed right-4 top-[calc(68px+env(safe-area-inset-top))] flex origin-right flex-col items-center gap-4 md:absolute md:right-0 md:top-[172px] md:gap-3"
                   >
                     <StyleShuffleClosetButton />
                     <SaveOutfitButton saved={outfits.saved} onClick={outfits.saveNow} />
