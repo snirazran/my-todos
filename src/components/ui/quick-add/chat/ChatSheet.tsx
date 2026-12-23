@@ -551,6 +551,7 @@ export default function ChatSheet({
   );
   const asked = quiet ? undefined : recent?.command?.ask;
   const speaker = chat.board?.speak;
+  const cramped = viewport.inset > 80 && (viewport.height ?? 0) < 440;
   const hasGoals = !!chat.board && (!!boardTasks?.length || chat.tasks.some((task) => !task.completed));
   const awaitingChoice = recent && (recent.proposal || !!recent.command?.ask || recent.invite?.step === 'ask' ||
     recent.invite?.step === 'who' || recent.invite?.step === 'link' || (!recent.batchId && (
@@ -577,12 +578,13 @@ export default function ChatSheet({
     const reply = recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
       : undone ? 'Poof. Undone.'
       : continuing ? boardReply(recent)
+      : cramped ? ''
       : hasDraft ? (touch ? 'Tap the arrow when you’re ready.' : 'Press Enter when you’re ready.')
       : canChange ? 'What should I change?'
       : 'What’s next? Type it, say it or tap an idea.';
     speaker(reply);
     return () => speaker(null);
-  }, [speaker, continuing, recent, undone, recording, inline, open, canChange, hasDraft, touch, quiet, notice, job, boardTasks]);
+  }, [speaker, continuing, recent, undone, recording, inline, open, canChange, hasDraft, cramped, touch, quiet, notice, job, boardTasks]);
 
   // A confirmed creation hands off to the board immediately. Keep a new
   // draft or an unanswered prompt intact if it arrived during the request.

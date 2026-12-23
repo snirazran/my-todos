@@ -1650,6 +1650,15 @@
   padding-bottom: 10px;
 }
 .root[data-inline][data-inset] .sheet > :is(.ideas, .changes) { display: none; }
+@media (max-width: 767px), (max-height: 540px) {
+  .root[data-inline][data-inset] .sheet {
+    min-height: calc(clamp(0px, 100% - var(--list-top, 50%), 480px) + var(--kb));
+    max-height: calc(100% - 12px + var(--kb));
+    margin-bottom: calc(-1 * var(--kb));
+    padding-bottom: calc(12px + var(--kb));
+  }
+  .root[data-inline][data-closing] .sheet { margin-bottom: calc(-1 * var(--exit-pad)); }
+}
 .root[data-inline][data-clear] .sheet { background: none; box-shadow: none; }
 .root[data-inline][data-clear] .composer { opacity: 0; pointer-events: none; }
 .root[data-inline] .composer {
