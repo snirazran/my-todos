@@ -5,9 +5,9 @@ import { useReducedMotion } from 'framer-motion';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
+import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
-import { PlusFirefly } from './PlusFirefly';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
 import { roomSafeTop, type roomBannerMetrics } from '@/lib/room/geometry';
@@ -80,10 +80,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
             indices={entry.indices} mouthOpen={mouthOpen} paused={covered} onDressed={onReady}
             mouthOffset="auto" arrive="drop" onArrived={() => setLanded(true)} />
         )}
-        {entry.premium && landed && !reduceMotion && (
-          <PlusFirefly frogRef={friendRef} width={metrics.frogWidth} roof={0.85} paused={covered}
-            left={-room.frogLeft} right={metrics.frogWidth * 2} />
-        )}
+        {landed && !reduceMotion && <GoldenCompanion frogRef={friendRef} show={!!entry.premium} alwaysPlay />}
         <PinnedSticker pin={entry.stickerPin} size={62} />
       </div>
     </>

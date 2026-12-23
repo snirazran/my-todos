@@ -23,6 +23,7 @@ import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { adOffersFrom } from '@/lib/adOffers';
 import { plusPreviewState } from '@/lib/plus/preview';
 import { activeStickerPin } from '@/lib/friends/gifts';
+import { COMPANION_NAME_MAX } from '@/lib/companion/name';
 
 export async function GET(req: NextRequest) {
   let uid: string;
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
     await connectMongo();
     
     const user = await UserModel.findById(uid)
-      .select('createdAt premiumUntil plusSubscription plusPreview calendarSyncEnabled calendarAccessToken name frogName birthday onboardingCompleted weekStartsOn pondPin smartTags.off')
+      .select('createdAt premiumUntil plusSubscription plusPreview calendarSyncEnabled calendarAccessToken name frogName companionName birthday onboardingCompleted weekStartsOn pondPin smartTags.off')
       .lean();
 
     if (!user) {
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
       hasCalendarToken: !!user.calendarAccessToken,
       name: user.name ?? null,
       frogName: user.frogName ?? null,
+      companionName: user.companionName ?? null,
       stickerPin: activeStickerPin(user.pondPin, 'home'),
       birthday: user.birthday ?? null,
       onboardingCompleted: user.onboardingCompleted ?? null,
@@ -207,7 +209,7 @@ export async function PATCH(req: NextRequest) {
     await connectMongo();
 
     const body = await req.json();
-    const { calendarSyncEnabled, calendarAccessToken, name, frogName, birthday } = body;
+    const { calendarSyncEnabled, calendarAccessToken, name, frogName, companionName, birthday } = body;
 
     const updates: any = {};
     if (body.weekStartsOn !== undefined) {
@@ -253,6 +255,10 @@ export async function PATCH(req: NextRequest) {
     if (typeof frogName === 'string') {
       const trimmed = frogName.trim().slice(0, 24);
       if (trimmed) updates.frogName = trimmed;
+    }
+    if (typeof companionName === 'string') {
+      const trimmed = companionName.trim().slice(0, COMPANION_NAME_MAX);
+      if (trimmed) updates.companionName = trimmed;
     }
     if (typeof birthday === 'string') {
       const trimmed = birthday.trim();

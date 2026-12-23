@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import Frog, { type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import Fly from '@/components/ui/fly';
 import { FrogSpeechBubble } from './FrogSpeechBubble';
-import { PremiumFrogAura } from './PremiumFrogAura';
+import { GoldenCompanion } from './companion/GoldenCompanion';
 import { PinnedSticker } from './friends/PondSticker';
 import type { StickerPin } from '@/lib/friends/gifts';
 import { useInventory } from '@/hooks/useInventory';
 import { useLoginStreak } from '@/hooks/useLoginStreak';
 import { useIntros } from '@/hooks/useIntros';
+import { useCompanion } from '@/hooks/useCompanion';
 import useSWR from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import {
@@ -75,6 +76,7 @@ type Props = {
   onFrogTap?: () => void;
   onFrogDressed?: () => void;
   homeReady?: boolean;
+  openGoals?: () => HTMLElement[];
 };
 
 export function FrogDisplay({
@@ -112,6 +114,7 @@ export function FrogDisplay({
   onFrogTap,
   onFrogDressed,
   homeReady,
+  openGoals,
 }: Props) {
   const router = useRouter();
   const { unseenCount, unseenContainerCount } = useInventory(
@@ -164,6 +167,9 @@ export function FrogDisplay({
     revalidateOnFocus: false,
   });
   const { data: leapView } = useLeapView(speechEnabled);
+  const companion = useCompanion();
+  const companionName = companion.active ? companion.name : null;
+  const [gulping, setGulping] = React.useState(false);
 
   const speechFacts = React.useMemo<FrogSpeechContext>(() => {
     const rawName = profile?.name?.trim();
@@ -182,6 +188,7 @@ export function FrogDisplay({
           ? firstName
           : null,
       frogName: frogName && frogName.length <= 12 ? frogName : null,
+      fly: companionName,
       ...(leapView?.enabled
         ? {
             leapLeft:
@@ -192,7 +199,7 @@ export function FrogDisplay({
           }
         : {}),
     };
-  }, [profile, streakView, hunger, maxHunger, leapView]);
+  }, [profile, streakView, hunger, maxHunger, leapView, companionName]);
 
   const pendingGreeting = usePushGreeting((s) => s.greeting);
   const [greetingAt, setGreetingAt] = React.useState(0);
@@ -308,7 +315,7 @@ export function FrogDisplay({
     >
       <Frog
         ref={frogRef}
-        mouthOpen={!!mouthOpen}
+        mouthOpen={!!mouthOpen || gulping}
         mouthOffset={mouthOffset}
         indices={indices}
         paused={paused}
@@ -347,6 +354,23 @@ export function FrogDisplay({
     />
   );
 
+  const say = React.useCallback((text: string) => setCue({ text, at: Date.now() }), []);
+  const companionLayer = !isGuest && (
+    <GoldenCompanion
+      frogRef={frogRef}
+      home={{
+        ready: !!homeReady && !firstHome,
+        catching: mouthOpen,
+        cleared: !!total && done === total,
+        meet: seenIntros !== undefined && !seenIntros.companion,
+        onMet: () => markIntroSeen('companion'),
+        onMouth: setGulping,
+        onSay: say,
+        goals: openGoals,
+      }}
+    />
+  );
+
   if (room) {
     const hatClearance = indices?.hat ? Math.round(room.frogHeight / 9) : 0;
     return (
@@ -364,7 +388,7 @@ export function FrogDisplay({
           }}
         >
           {tapArea}
-          {!isGuest && <PremiumFrogAura />}
+          {companionLayer}
           <PinnedSticker mine pin={profile?.stickerPin} size={Math.min(62, room.frogWidth * .3)} />
           <div
             className="absolute inset-x-0 h-0"
@@ -395,7 +419,7 @@ export function FrogDisplay({
       >
         {tapArea}
 
-        {!isGuest && <PremiumFrogAura />}
+        {companionLayer}
         <PinnedSticker mine pin={profile?.stickerPin} size={60} />
 
         {bubble}

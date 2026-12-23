@@ -14,7 +14,8 @@ export type IntroKey =
   | 'tapToWear'
   | 'tryOn'
   | 'fliesRescale'
-  | 'backgroundsRefund';
+  | 'backgroundsRefund'
+  | 'companion';
 
 type IntrosResponse = {
   seenIntros?: Partial<Record<IntroKey, boolean>>;

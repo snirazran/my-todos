@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react';
 import { TONGUE_STROKE, type useFrogTongue } from '@/hooks/useFrogTongue';
 import Fly from '@/components/ui/fly';
 
-export function CatchOverlay({ catchState, flySize = 40, mirror = false }: {
+export function CatchOverlay({ catchState, flySize = 40, mirror = false, prey }: {
   catchState: ReturnType<typeof useFrogTongue>;
   flySize?: number;
   mirror?: boolean;
+  prey?: ReactNode;
 }) {
   const { grab, vp, worldGroupEl, tonguePathEl, fxGroupEl, tipGroupEl } = catchState;
   if (!grab) return null;
@@ -34,15 +36,17 @@ export function CatchOverlay({ catchState, flySize = 40, mirror = false }: {
       <g ref={worldGroupEl}>
         <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
           <circle r={10} fill="transparent" />
-          <foreignObject
-            transform={mirror ? 'scale(-1 1)' : undefined}
-            x={-flySize / 2}
-            y={-flySize / 2}
-            width={flySize}
-            height={flySize}
-          >
-            <Fly size={flySize} interactive={false} alwaysPlay />
-          </foreignObject>
+          {prey ?? (
+            <foreignObject
+              transform={mirror ? 'scale(-1 1)' : undefined}
+              x={-flySize / 2}
+              y={-flySize / 2}
+              width={flySize}
+              height={flySize}
+            >
+              <Fly size={flySize} interactive={false} alwaysPlay />
+            </foreignObject>
+          )}
         </g>
         <path
           ref={tonguePathEl}

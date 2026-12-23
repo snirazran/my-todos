@@ -164,6 +164,7 @@ export type UserDoc = {
   _id: string;
   name: string;
   frogName?: string;
+  companionName?: string;
   birthday?: string;
   ageRange?: string;
   aboutGender?: string;

@@ -14,7 +14,7 @@ For the quickest rollout, use [App Store Connect retention messages](https://dev
 
 Suggested default copy, suitable for both paying and trial subscribers
 
-> **Keep your golden fly by your side**
+> **Keep your golden firefly by your side**
 >
 > Plus brings extra gift prizes, more flies from daily quests and a weekly coach. Your frog and earned rewards stay with you either way.
 
@@ -29,7 +29,7 @@ Suggested trial copy
 
 > **What changes after your trial?**
 >
-> When Plus ends, your golden fly takes a break and gifts return to one prize. You keep your frog, tasks and collected rewards.
+> When Plus ends, your golden firefly takes a break and gifts return to one prize. You keep your frog, tasks and collected rewards.
 
 [Apple advises](https://support.apple.com/en-us/118428) cancelling at least 24 hours before a trial ends. Avoid promising continued trial access after cancellation.
 

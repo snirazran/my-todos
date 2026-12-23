@@ -773,6 +773,24 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     });
   };
 
+  const lastPickRef = useRef<string | null>(null);
+  const openGoals = useCallback(() => {
+    const open = tasksRef.current.filter((task) => !task.completed && flyRefs.current[task.id]?.isConnected);
+    if (open.length < 2) return [];
+    const now = format(new Date(), 'HH:mm');
+    const due = open
+      .filter((task) => task.startTime && task.startTime <= now)
+      .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
+    const pool = due.length ? due.slice(0, 1) : open.filter((task) => task.id !== lastPickRef.current);
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    const passed = open.filter((task) => task !== chosen).slice(0, 2);
+    lastPickRef.current = chosen.id;
+    return [...passed, chosen].flatMap((task) => {
+      const card = flyRefs.current[task.id]?.closest<HTMLElement>('[data-task-card]');
+      return card ? [card] : [];
+    });
+  }, []);
+
   const registerPeekFly = useCallback((key: string, el: HTMLElement | null) => {
     if (el) flyRefs.current[key] = el;
     else delete flyRefs.current[key];
@@ -1052,6 +1070,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               onFrogTap={chatSpeech !== null ? undefined : adventure.onFrogTap}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}
+              openGoals={openGoals}
               isGuest={!user}
               questClaimableCount={questsData?.claimableCount ?? 0}
               questActiveCount={questsData?.activeCount ?? 0}

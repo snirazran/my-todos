@@ -2,7 +2,7 @@
 
 import React from 'react';
 import useSWR from 'swr';
-import Fly from '@/components/ui/fly';
+import { Firefly } from '@/components/ui/companion/Firefly';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -82,13 +82,7 @@ export function PremiumFrogAura({
         <div className="premium-fly-orbit" style={{ ...phase.orbit, ...playState }}>
           <div className="premium-fly-bob" style={{ ...phase.bob, ...playState }}>
             <div className="premium-fly-tilt" style={{ ...phase.tilt, ...playState }}>
-              <Fly
-                size={flySize ?? (compact ? 26 : 46)}
-                interactive={false}
-                alwaysPlay={alwaysPlay}
-                paused={paused}
-                premium
-              />
+              <Firefly size={flySize ?? (compact ? 26 : 46)} paused={frozen} />
             </div>
           </div>
         </div>

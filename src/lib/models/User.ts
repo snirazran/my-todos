@@ -10,6 +10,7 @@ const UserSchema = new Schema<UserDoc>(
     _id: { type: String, required: true },
     name: { type: String, required: true },
     frogName: { type: String, default: 'Cookie' },
+    companionName: { type: String },
     birthday: { type: String },
     ageRange: { type: String },
     aboutGender: { type: String },
