@@ -5,6 +5,7 @@ import { useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
 import { Firefly } from '@/components/ui/companion/Firefly';
 import { CompanionFlight, type CompanionMood, type Stage } from '@/lib/companion/flight';
+import { hasArrived, markArrived, perchOf, rememberPerch } from '@/lib/companion/presence';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import styles from './PlusFirefly.module.css';
 
@@ -13,8 +14,10 @@ const BODY_Y = 0.6;
 const EDGE = 0.46;
 const SURFACE_MS = 500;
 const LATEST_START_MS = 1400;
+const SETTLE_BY_MS = 6000;
 
-export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ratio = 0.38, perch, paused, halo }: {
+export function PlusFirefly({ who, frogRef, width, left, right, roof = 0.6, scale: ratio = 0.38, perch, paused, halo }: {
+  who: string;
   frogRef: RefObject<FrogHandle | null>;
   width: number;
   left: number;
@@ -38,11 +41,6 @@ export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ra
   const idle = useRiveIdlePause((s) => s.idle);
   const size = Math.round(width * ratio);
   const live = started && !paused && !idle && !reduceMotion;
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setStarted(true), Math.random() * LATEST_START_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const paint = useCallback(() => {
     const now = flight.current;
@@ -74,25 +72,60 @@ export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ra
       top: head - unit * roof,
     };
     let known = { x: NaN, at: 0, y: null as number | null };
-    flight.current = new CompanionFlight({
+    const surface = (x: number) => {
+      if (perch !== undefined) return perch;
+      const now = performance.now();
+      if (Math.abs(known.x - x) < 1 && now - known.at < SURFACE_MS) return known.y;
+      const rect = host.current?.getBoundingClientRect();
+      const top = rect && frogRef.current?.topAt(rect.left + x);
+      known = { x, at: now, y: rect && typeof top === 'number' ? top - rect.top : null };
+      return known.y;
+    };
+    const mine = new CompanionFlight({
       size,
       stage: () => stage,
-      surface: (x) => {
-        if (perch !== undefined) return perch;
-        const now = performance.now();
-        if (Math.abs(known.x - x) < 1 && now - known.at < SURFACE_MS) return known.y;
-        const rect = host.current?.getBoundingClientRect();
-        const top = rect && frogRef.current?.topAt(rect.left + x);
-        known = { x, at: now, y: rect && typeof top === 'number' ? top - rect.top : null };
-        return known.y;
-      },
+      surface,
       calm: () => false,
       talking: () => false,
       ready: () => true,
     });
-    if (reduceMotion) flight.current.settle();
-    paint();
-  }, [frogRef, width, left, right, perch, size, reduceMotion, paint]);
+    flight.current = mine;
+    if (reduceMotion) {
+      mine.settle();
+      paint();
+      setStarted(true);
+      return;
+    }
+    const place = 'pond:' + who;
+    if (!hasArrived(place)) {
+      paint();
+      const timer = window.setTimeout(() => {
+        markArrived(place);
+        setStarted(true);
+      }, Math.random() * LATEST_START_MS);
+      return () => {
+        window.clearTimeout(timer);
+        rememberPerch(who, mine.perch);
+      };
+    }
+    let frame = 0;
+    const since = performance.now();
+    const rest = () => {
+      known = { x: NaN, at: 0, y: null };
+      if (surface(width / 2) === null && performance.now() - since < SETTLE_BY_MS) {
+        frame = requestAnimationFrame(rest);
+        return;
+      }
+      mine.rest(perchOf(who));
+      paint();
+      setStarted(true);
+    };
+    rest();
+    return () => {
+      cancelAnimationFrame(frame);
+      rememberPerch(who, mine.perch);
+    };
+  }, [who, frogRef, width, left, right, perch, size, reduceMotion, paint]);
 
   useEffect(() => {
     if (!live) return;

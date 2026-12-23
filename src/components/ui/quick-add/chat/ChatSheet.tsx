@@ -100,6 +100,7 @@ import {
 } from '@/lib/haptics';
 import { playMiss, playTaskAdd, playTick } from '@/lib/catchSounds';
 import { useChatSheet, reduceMotion } from './useChatSheet';
+import { useSteadyKeyboard } from './useSteadyKeyboard';
 import s from './chat.module.css';
 
 import { createPortal } from 'react-dom';
@@ -474,6 +475,7 @@ export default function ChatSheet({
     if (active) setBrowse(false);
   }, []);
   const viewport = useKeyboardInset(open);
+  useSteadyKeyboard(open && inline, input);
   // Keep the last task reachable above the dock, including a visual viewport
   // reduced by the software keyboard. The sheet itself never scrolls the page.
   useLayoutEffect(() => {
@@ -557,7 +559,8 @@ export default function ChatSheet({
   );
   const asked = quiet ? undefined : recent?.command?.ask;
   const speaker = chat.board?.speak;
-  const cramped = viewport.inset > 80 && (viewport.height ?? 0) < 440;
+  const keyboard = viewport.inset + viewport.offsetTop > 80;
+  const cramped = keyboard && (viewport.height ?? 0) < 440;
   const hasGoals = !!chat.board && (!!boardTasks?.length || chat.tasks.some((task) => !task.completed));
   const awaitingChoice = recent && (recent.proposal || !!recent.command?.ask || recent.invite?.step === 'ask' ||
     recent.invite?.step === 'who' || recent.invite?.step === 'link' || (!recent.batchId && (
@@ -1490,7 +1493,7 @@ export default function ChatSheet({
       data-inline={inline || undefined}
       data-editing={!!edit || choosing || undefined}
       data-clear={clear || undefined}
-      data-inset={viewport.inset > 80 || undefined}
+      data-inset={keyboard || undefined}
       lang="en"
       dir="ltr"
       style={
