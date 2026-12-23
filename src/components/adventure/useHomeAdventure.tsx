@@ -268,6 +268,7 @@ export function useHomeAdventure({
       phase={phase}
       frogName={frogName}
       now={now}
+      covered={!active || !!talkOpen || !!openingGift}
       onTalk={talkWaiting ? openTalk : undefined}
     />
   );
