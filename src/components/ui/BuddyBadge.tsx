@@ -2,6 +2,7 @@
 
 import { Check, Clock } from 'lucide-react';
 import { useBuddyBonusFlies, useBuddyState } from '@/hooks/useBuddyState';
+import { buddyProgress } from '@/lib/buddy/progress';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { cn } from '@/lib/utils';
@@ -209,77 +210,39 @@ export function BuddyLine({
   const state = byTaskId[taskId];
   if (!state) return null;
 
-  const firstName = state.partnerName?.trim().split(/\s+/)[0] || 'your buddy';
-  const pending = state.status === 'pending';
-  const partnerDone =
-    !pending &&
-    (state.oneTime
-      ? state.partnerCompletedDates.length > 0
-      : !!date && state.partnerCompletedDates.includes(date));
-
-  const tone = pending
-    ? 'text-amber-600 dark:text-amber-400'
-    : partnerDone
-      ? 'text-[#3d7a38] dark:text-emerald-400'
-      : 'text-muted-foreground';
-
-  const message = pending ? (
-    <>Waiting for {firstName} to join</>
-  ) : partnerDone && isDone ? (
-    <>You both finished · +{bonusFlies} each</>
-  ) : partnerDone ? (
-    <>
-      <b className="font-black">{firstName}</b> finished · your turn
-    </>
-  ) : isDone ? (
-    <>Your part is done · With {firstName}</>
-  ) : !state.oneTime && state.streak > 0 ? (
-    <>With {firstName} · {state.streak} in a row</>
-  ) : (
-    <>
-      With <b className="font-black text-foreground/80">{firstName}</b> · +
-      {bonusFlies} each
-    </>
+  const name = (
+    <bdi className="font-bold">
+      {state.partnerName?.trim().split(/\s+/)[0] || 'your buddy'}
+    </bdi>
   );
+  const progress = buddyProgress(state, date, isDone);
+  const together = !state.oneTime && state.streak > 0;
+
+  const message = {
+    pending: <>Waiting for {name} to join</>,
+    both: <>You both finished · +{bonusFlies} each</>,
+    friend: <>{name} finished · your turn</>,
+    mine: <>Your part is done · With {name}</>,
+    open: together ? (
+      <>With {name} · {state.streak} in a row</>
+    ) : (
+      <>With {name} · +{bonusFlies} each</>
+    ),
+  }[progress];
 
   return (
-    <span className={cn('flex h-7 min-w-0 items-center gap-2', className)}>
-      <span className="relative shrink-0">
-        <BuddyFrogFace
-          indices={state.partnerIndices}
-          size={22}
-          className={cn(
-            'ring-2',
-            pending
-              ? 'opacity-70 ring-amber-400/60'
-              : partnerDone
-                ? 'ring-[#447d3f]'
-                : 'ring-border',
-          )}
-        />
-        {(pending || partnerDone) && (
-          <span
-            className={cn(
-              'absolute -bottom-0.5 -right-1 grid h-3 w-3 place-items-center rounded-full text-white ring-2 ring-card',
-              pending ? 'bg-amber-500' : 'bg-[#447d3f]',
-            )}
-          >
-            {pending ? (
-              <Clock className="h-2 w-2" strokeWidth={3.5} />
-            ) : (
-              <Check className="h-2 w-2" strokeWidth={4} />
-            )}
-          </span>
-        )}
-      </span>
-      <span
-        className={cn(
-          'min-w-0 truncate text-[12.5px] font-semibold md:text-[13px]',
-          tone,
-        )}
-      >
-        {message}
-      </span>
+    <span
+      className={cn(
+        'line-clamp-2 min-w-0 break-words text-[13px] font-semibold leading-5',
+        progress === 'pending'
+          ? 'text-amber-700 dark:text-amber-400'
+          : progress === 'friend' || progress === 'both'
+            ? 'text-[#3d7a38] dark:text-emerald-400'
+            : 'text-foreground/70',
+        className,
+      )}
+    >
+      {message}
     </span>
   );
 }

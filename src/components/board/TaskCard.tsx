@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
 import { BuddyLine } from '@/components/ui/BuddyBadge';
+import { SharedGoalArt } from '@/components/ui/buddy/SharedGoalArt';
 import { BOARD_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { StepsStrip } from '@/components/ui/TaskSteps';
 import { checklistPayout } from '@/lib/checklist';
@@ -475,6 +476,14 @@ export default function TaskCard({
         </span>
       )}
 
+      <SharedGoalArt
+        taskId={task.id}
+        text={task.text}
+        date={occurrenceDate}
+        isDone={isDone}
+        soloArt={false}
+      />
+
       <div
         className={`min-w-0 flex-1 transition-opacity duration-200 ${
           isDone ? 'opacity-60 dark:opacity-100' : ''
@@ -496,6 +505,12 @@ export default function TaskCard({
             </span>
           )}
         </span>
+        <BuddyLine
+          className="mt-0.5"
+          taskId={task.id}
+          isDone={isDone}
+          date={occurrenceDate}
+        />
         {steps ? (
           <StepsStrip
             renderMeta={(chip) => renderMeta(chip)}
@@ -518,12 +533,6 @@ export default function TaskCard({
         ) : (
           renderMeta()
         )}
-        <BuddyLine
-          className="mt-0.5"
-          taskId={task.id}
-          isDone={isDone}
-          date={occurrenceDate}
-        />
       </div>
 
       {showDoToday && (

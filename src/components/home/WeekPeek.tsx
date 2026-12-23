@@ -19,7 +19,8 @@ import {
 } from '@/components/board/helpers';
 import { FlyPad } from '@/components/ui/FlyPad';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
-import { GoalArt } from '@/components/ui/buddy/GoalArt';
+import { SharedGoalArt } from '@/components/ui/buddy/SharedGoalArt';
+import { BuddyLine } from '@/components/ui/BuddyBadge';
 import {
   HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
@@ -517,6 +518,7 @@ type PeekFly = {
 
 function PeekCardBody({
   task,
+  date,
   onOpen,
   tags,
   lift,
@@ -525,6 +527,7 @@ function PeekCardBody({
   fly,
 }: {
   task: Task;
+  date?: string;
   tags: TaskMetaTag[];
   lift?: boolean;
   groupCount?: number;
@@ -556,13 +559,14 @@ function PeekCardBody({
           onClick={onOpen}
         />
       )}
-      <GoalArt text={task.text} taskRow />
+      <SharedGoalArt taskId={task.id} text={task.text} date={date} isDone={done} />
       <span className="pointer-events-none min-w-0 flex-1">
         <span className={done
           ? 'line-clamp-2 break-words text-base font-semibold leading-snug text-muted-foreground line-through decoration-muted-foreground/40'
           : OPEN_GOAL_TITLE}>
           {task.text}
         </span>
+        <BuddyLine className="mt-0.5" taskId={task.id} date={date} isDone={done} />
         <TaskMetaLine
           tags={tags}
           startTime={task.startTime}
@@ -621,6 +625,7 @@ function PeekCardBody({
 
 function PeekTaskCard({
   task,
+  date,
   onOpen,
   tags,
   shift,
@@ -633,6 +638,7 @@ function PeekTaskCard({
   fly,
 }: {
   task: Task;
+  date: string;
   tags: TaskMetaTag[];
   shift: number;
   onOpen?: () => void;
@@ -672,7 +678,7 @@ function PeekTaskCard({
       }}
     >
       <div className={cn('relative min-h-0 pb-3', collapsed && 'overflow-hidden')}>
-      <PeekCardBody task={task} tags={tags} onToggle={onToggle} fly={fly}
+      <PeekCardBody task={task} date={date} tags={tags} onToggle={onToggle} fly={fly}
         onOpen={onOpen && (() => { if (!grabbedRef.current) onOpen(); })} />
       <SelectRowOverlay
         task={task}
@@ -722,6 +728,7 @@ export function DayDragGhost() {
         ) : null}
         <PeekCardBody
           task={session.task}
+          date={session.from}
           tags={session.tags}
           lift
           groupCount={session.group ? session.group.length + 1 : undefined}
@@ -1011,6 +1018,7 @@ export function DayPeek({
               <PeekTaskCard
                 key={task.id}
                 task={task}
+                date={date}
                 // Keep the pressed button mounted so the browser continues
                 // delivering touch moves to this list after a long press.
                 onOpen={!sel?.active ? () => {

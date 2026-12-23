@@ -14,7 +14,7 @@ import { FlyPad } from '@/components/ui/FlyPad';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
-import { GoalArt } from './buddy/GoalArt';
+import { SharedGoalArt } from './buddy/SharedGoalArt';
 import {
   HOME_CARD_RADIUS,
   HOME_CARD_SURFACE,
@@ -308,11 +308,20 @@ function TaskDragPreview({
       data-tilt
       className={`relative flex h-full w-full items-center gap-3 narrow:gap-2 overflow-hidden ${TASK_PADDING} ${OPEN_GOAL_SURFACE}`}
     >
-      <GoalArt text={task.text} taskRow />
+      <SharedGoalArt
+        taskId={task.id}
+        text={task.text}
+        date={new Intl.DateTimeFormat('en-CA').format(new Date())}
+      />
       <span className="min-w-0 flex-1">
         <span className={OPEN_GOAL_TITLE}>
           {task.text}
         </span>
+        <BuddyLine
+          className="mt-0.5"
+          taskId={task.id}
+          date={new Intl.DateTimeFormat('en-CA').format(new Date())}
+        />
         <TaskMetaLine
           tags={tags}
           startTime={task.startTime}
@@ -323,11 +332,6 @@ function TaskDragPreview({
               <StepsChip done={stepsDone} total={steps.length} />
             ) : undefined
           }
-        />
-        <BuddyLine
-          className="mt-0.5"
-          taskId={task.id}
-          date={new Intl.DateTimeFormat('en-CA').format(new Date())}
         />
       </span>
       <FlyPad paused alwaysPlay />
@@ -1102,7 +1106,12 @@ const TaskRowBody = React.memo(function TaskRowBody(
             </div>
 
             {/* The row opens details. Only the fly toggles completion. */}
-            <GoalArt text={task.text} taskRow />
+            <SharedGoalArt
+              taskId={task.id}
+              text={task.text}
+              isDone={isDone}
+              date={new Intl.DateTimeFormat('en-CA').format(new Date())}
+            />
             <div
               className="relative z-10 min-w-0 flex-1 self-center"
             >
@@ -1117,6 +1126,12 @@ const TaskRowBody = React.memo(function TaskRowBody(
                     {task.text}
                   </span>
                 </span>
+                <BuddyLine
+                  className="mt-0.5"
+                  taskId={task.id}
+                  isDone={isDone}
+                  date={new Intl.DateTimeFormat('en-CA').format(new Date())}
+                />
                 {checklist.length > 0 ? (
                   <StepsStrip
                     taskText={task.text}
@@ -1139,12 +1154,6 @@ const TaskRowBody = React.memo(function TaskRowBody(
                   renderMeta()
                 )}
 
-                <BuddyLine
-                  className="mt-0.5"
-                  taskId={task.id}
-                  isDone={isDone}
-                  date={new Intl.DateTimeFormat('en-CA').format(new Date())}
-                />
                 {showFocusNudge && !isDone && onStartTimer && (
                   <FocusNudge
                     className="mt-1"
