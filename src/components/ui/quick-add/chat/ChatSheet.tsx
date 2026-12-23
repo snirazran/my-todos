@@ -2,6 +2,7 @@
 
 import { ExampleIcon } from './ExampleIcon';
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -330,6 +331,7 @@ const ANSWERS: Record<NonNullable<Command['ask']>, string> = {
   scope: 'Once or every time…',
   confirm: 'Yes or no…',
 };
+const CHANGE_HINT = 'Add or change a goal…';
 const STARTERS = ['Give me an idea', 'I want to read more', 'What should I do first?'];
 function mirror(items: Turn[], goal: Goal) {
   return items.map((item) =>
@@ -410,7 +412,9 @@ export default function ChatSheet({
   const arrival = useRef<Promise<void> | undefined>(undefined);
   const [quiet, setQuiet] = useState(open);
   const [full, setFull] = useState(false);
-  const [browse, setBrowse] = useState(false);
+  const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
+  const ideasFirst = touch && !!chat.board && !initialText.trim();
+  const [browse, setBrowse] = useState(open && ideasFirst);
   const [edit, setEdit] = useState<[number, number] | null>(null);
   const [picker, setPicker] = useState<EditorView>(null);
   const leaving = useRef(false);
@@ -464,7 +468,15 @@ export default function ChatSheet({
     setFull,
     () => onOpenChange(false),
     inline,
+    touch,
   );
+  const refocus = () => {
+    if (!touch) input.current?.focus({ preventScroll: true });
+  };
+  const onRecording = useCallback((active: boolean) => {
+    setRecording(active);
+    if (active) setBrowse(false);
+  }, []);
   const viewport = useKeyboardInset(open);
   // Keep the last task reachable above the dock, including a visual viewport
   // reduced by the software keyboard. The sheet itself never scrolls the page.
@@ -511,36 +523,6 @@ export default function ChatSheet({
     return () => cancelAnimationFrame(frame);
   }, [open, inline, sheet]);
 
-  // Anchor the tint to the actual list edge, independent of the Rive layout.
-  useLayoutEffect(() => {
-    if (!open || !inline) return;
-    const root = dialog.current;
-    const main = document.getElementById('main-scroll');
-    const list = main?.querySelector<HTMLElement>('[data-fly-sheet]');
-    if (!root || !main || !list) return;
-    const nav = document.querySelector<HTMLElement>('[data-app-bottom-nav]');
-    const track = () => {
-      const top = list.getBoundingClientRect().top - root.getBoundingClientRect().top;
-      root.style.setProperty('--list-top', Math.max(-32, top) + 'px');
-    };
-    const measure = () => {
-      const bottom = nav?.offsetHeight ? root.getBoundingClientRect().bottom - nav.getBoundingClientRect().top : 0;
-      root.style.setProperty('--list-bottom', Math.max(0, bottom) + 'px');
-      track();
-    };
-    const observer = new ResizeObserver(measure);
-    if (nav) observer.observe(nav);
-    observer.observe(root);
-    observer.observe(main);
-    observer.observe(list);
-    if (list.parentElement) observer.observe(list.parentElement);
-    main.addEventListener('scroll', track, { passive: true });
-    measure();
-    return () => {
-      main.removeEventListener('scroll', track);
-      observer.disconnect();
-    };
-  }, [open, inline, dialog, viewport.offsetTop]);
   const last = history.length - 1;
   const { data: profile } = useSWR<{ frogName?: string }>(
     open ? '/api/user' : null,
@@ -580,7 +562,7 @@ export default function ChatSheet({
       recent.askingAbout || recent.clarification || recent.pending || recent.choices?.length)));
   const continuing = recent && !quiet;
   const showActions = inline && hasGoals && !showExamples && !hasDraft && !job && !thinking &&
-    !recording && !browse && !warning && !undone && !notice && !(recent && !quiet && awaitingChoice);
+    !recording && (!browse || touch) && !warning && !undone && !notice && !(recent && !quiet && awaitingChoice);
   const showAnswer = !!continuing && !undone && !hasDraft && !recording && !job && !thinking && !browse;
   useLayoutEffect(() => {
     if (!inline || !speaker) return;
@@ -596,7 +578,8 @@ export default function ChatSheet({
       };
     }
     const example = commandExample(boardTasks ?? []);
-    const reply = recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
+    const reply = browse && touch ? ''
+      : recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
       : undone ? 'Poof. Undone.'
       : continuing ? boardReply(recent)
       : showExamples ? 'Pick an example to edit, or type your own goal.'
@@ -604,7 +587,7 @@ export default function ChatSheet({
       : recent && quiet ? 'What’s next?' : 'What’s on your mind?';
     speaker(reply);
     return () => speaker(null);
-  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job, boardTasks, hasGoals]);
+  }, [speaker, continuing, recent, undone, recording, inline, open, showExamples, quiet, notice, job, boardTasks, hasGoals, browse, touch]);
 
   // A confirmed creation hands off to the board immediately. Keep a new
   // draft or an unanswered prompt intact if it arrived during the request.
@@ -668,7 +651,7 @@ export default function ChatSheet({
     setExpandedThread(false);
     setUndone(false);
     setQuiet(!job && !thinking);
-    setBrowse(false);
+    setBrowse(ideasFirst && !job && !thinking);
     setMenu(false);
     setEdit(null);
     setPicker(null);
@@ -686,7 +669,7 @@ export default function ChatSheet({
     setMenu(false);
     setBrowse(false);
     setWarning('');
-    field.focus({ preventScroll: true });
+    refocus();
   }
   function latest() {
     const el = log.current;
@@ -744,8 +727,8 @@ export default function ChatSheet({
       if (trigger.isConnected) trigger.focus({ preventScroll: true });
     } else if (menu)
       options.current?.querySelector('button')?.focus({ preventScroll: true });
-    else if (!browse) input.current?.focus({ preventScroll: true });
-  }, [open, browse, edit, menu, inline]);
+    else if (!browse && !touch) input.current?.focus({ preventScroll: true });
+  }, [open, browse, edit, menu, inline, touch]);
   useEffect(() => {
     if (!open) {
       voiceDraft.current = false;
@@ -1110,6 +1093,7 @@ export default function ChatSheet({
     if (job || busy.current) return;
     hapticSelect();
     latest();
+    setBrowse(false);
     settle(command, said);
   }
   function commandFocus() {
@@ -1229,7 +1213,7 @@ export default function ChatSheet({
     if (!interpret && turn.goals.length && !turn.proposal && !valid(turn.goals)) return;
     setBrowse(false);
     if (!emoji) fill('');
-    else input.current?.focus({ preventScroll: true });
+    else refocus();
     if (turn.invite?.step === 'send') {
       deliver(next);
       return;
@@ -1433,7 +1417,7 @@ export default function ChatSheet({
         const detail = 'detail' in example ? example.detail : '';
         const draft = detail ? `${text}, ${detail.toLowerCase()}` : text;
         return (
-          <button key={icon} type="button" onClick={() => fill(draft)}>
+          <button key={icon} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => fill(draft)}>
             <ExampleIcon kind={icon} />
             <span>{text}{detail && <small>{detail}</small>}</span>
             <ArrowDownLeft size={15} strokeWidth={2.5} aria-hidden />
@@ -1442,6 +1426,13 @@ export default function ChatSheet({
       })}
     </div>
   );
+  const placeholder = asked
+    ? ANSWERS[asked]
+    : inline
+    ? defaultDateKey && defaultDateKey !== ymdLocal(new Date())
+      ? 'Goal for ' + dateLabel(defaultDateKey) + '…'
+      : hasGoals ? CHANGE_HINT : 'Add a goal…'
+    : profile?.frogName ? 'Message ' + name + '…' : 'Message your frog…';
   const linkSheet = link && (
     <BuddyTaskInvite
       linkOnly
@@ -1515,7 +1506,7 @@ export default function ChatSheet({
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => back()}
       />}
-      <section ref={sheet} inert={!!edit} className={s.sheet} data-full={full} data-board-composer={inline ? '' : undefined}>
+      <section ref={sheet} tabIndex={-1} inert={!!edit} className={s.sheet} data-full={full} data-board-composer={inline ? '' : undefined}>
         {!inline && <>
         <button
           className={s.handle}
@@ -1982,11 +1973,6 @@ export default function ChatSheet({
           </p>
         )}
         {showExamples && samples}
-        {showActions && <CommandBar onPick={(kind, say) => {
-          const start = (tasks: BoardTask[]) => respondTo(startCommand(kind, tasks, defaultDateKey), say);
-          if (boardTasks) start(boardTasks);
-          else void refreshTasks().then((tasks) => tasks && start(tasks)).catch(() => undefined);
-        }} />}
         {browse && (
           <div className={s.ideas}>
             <header>
@@ -2016,6 +2002,11 @@ export default function ChatSheet({
             ))}
           </div>
         )}
+        {showActions && <CommandBar onPick={(kind, say) => {
+          const start = (tasks: BoardTask[]) => respondTo(startCommand(kind, tasks, defaultDateKey), say);
+          if (boardTasks) start(boardTasks);
+          else void refreshTasks().then((tasks) => tasks && start(tasks)).catch(() => undefined);
+        }} />}
         {peek && !browse && !asked && (!inline || hasDraft) && (
           <div className={s.meta + ' ' + s.peek} role="status">
             {(peek.repeat || peek.date) && (
@@ -2055,55 +2046,54 @@ export default function ChatSheet({
             onClick={() => {
               hapticSelect();
               setMenu(false);
+              if (touch) input.current?.blur();
               setBrowse(!browse);
             }}
           >
             <Lightbulb />
           </button>}
-          <textarea
-            hidden={recording}
-            ref={input}
-            dir="auto"
-            rows={1}
-            defaultValue={initialText}
-            maxLength={1500}
-            aria-label={inline ? 'Add or change a goal' : 'Message'}
-            placeholder={
-              asked
-                ? ANSWERS[asked]
-                : inline
-                ? defaultDateKey && defaultDateKey !== ymdLocal(new Date())
-                  ? 'Goal for ' + dateLabel(defaultDateKey) + '…'
-                  : hasGoals ? 'Add or change a goal…' : 'Add a goal…'
-                : profile?.frogName ? 'Message ' + name + '…' : 'Message your frog…'
-            }
-            enterKeyHint="send"
-            onChange={(e) => {
-              if (examples) setExamples(false);
-              if (!e.target.value.trim()) voiceDraft.current = false;
-              followTyping(e.currentTarget.value);
-              setHasDraft(!!e.target.value.trim());
-              const next = preview(e.target.value, defaultDateKey, deviceWeekend());
-              if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
-              if (warning) setWarning('');
-            }}
-            onKeyDown={(e) => {
-              if (
-                e.key === 'Enter' &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                send(e.currentTarget.value);
-              }
-            }}
-          />
-          {!hasDraft && open && !browse ? (
+          <div className={s.field} hidden={recording}>
+            <textarea
+              ref={input}
+              dir="auto"
+              rows={1}
+              defaultValue={initialText}
+              maxLength={1500}
+              aria-label={inline ? 'Add or change a goal' : 'Message'}
+              placeholder=" "
+              enterKeyHint="send"
+              onFocus={() => { if (touch) setBrowse(false); }}
+              onChange={(e) => {
+                if (examples) setExamples(false);
+                if (!e.target.value.trim()) voiceDraft.current = false;
+                followTyping(e.currentTarget.value);
+                setHasDraft(!!e.target.value.trim());
+                const next = preview(e.target.value, defaultDateKey, deviceWeekend());
+                if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
+                if (warning) setWarning('');
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === 'Enter' &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  send(e.currentTarget.value);
+                }
+              }}
+            />
+            <span className={s.placeholder} aria-hidden>
+              <span>{placeholder}</span>
+              {placeholder === CHANGE_HINT && <span>Add or change…</span>}
+            </span>
+          </div>
+          {!hasDraft && open && (!browse || (inline && touch)) ? (
             <VoiceInput
               inline={inline}
               disabled={!!job || !!thinking}
               active={recording}
-              onActive={setRecording}
+              onActive={onRecording}
               onKeyboard={() => {
                 input.current?.focus({ preventScroll: true });
                 setWarning('Tap the microphone on your iPhone keyboard to dictate a goal.');

@@ -15,6 +15,20 @@ function animate(
   return node.animate(frames, { duration, easing });
 }
 
+function fadeScrim(modal: HTMLElement) {
+  if (!modal.animate || reduceMotion()) return;
+  const { backgroundColor, opacity } = getComputedStyle(modal, '::before');
+  const scrim = document.createElement('div');
+  scrim.setAttribute('aria-hidden', 'true');
+  Object.assign(scrim.style, {
+    position: 'fixed', inset: '0', zIndex: '1399', pointerEvents: 'none', backgroundColor,
+  });
+  document.body.append(scrim);
+  const remove = () => scrim.remove();
+  void scrim.animate([{ opacity }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' })
+    .finished.then(remove, remove);
+}
+
 // A native modal keeps focus and the mobile back action inside the sheet.
 // Use transforms while dragging. Reflow the log just once at the new snap point.
 export function useChatSheet(
@@ -23,6 +37,7 @@ export function useChatSheet(
   setFull: (full: boolean) => void,
   dismiss: () => void,
   inline = false,
+  touch = false,
 ) {
   const dialog = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -125,7 +140,7 @@ export function useChatSheet(
     delete modal.dataset.closing;
     // Let the browser focus the composer once, instead of first scrolling
     // the drag handle into view and then activating the software keyboard.
-    modal.querySelector('textarea')?.setAttribute('autofocus', '');
+    (touch ? sheet.current : modal.querySelector('textarea'))?.setAttribute('autofocus', '');
     // The transparent part of the board is still modal. Keep background
     // controls inert until the closing animation has finished.
     modal.showModal();
@@ -147,7 +162,7 @@ export function useChatSheet(
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus({ preventScroll: true });
     };
-  }, [open, inline]);
+  }, [open, inline, touch]);
   useLayoutEffect(() => {
     if (from.current === null || !sheet.current) return;
     const dy = from.current - sheet.current.getBoundingClientRect().top;
@@ -168,6 +183,7 @@ export function useChatSheet(
     if (!modal || !panel || closing.current) return;
     closing.current = true;
     if (instant || reduceMotion() || !modal.animate) {
+      if (inline) fadeScrim(modal);
       dismiss();
       return;
     }

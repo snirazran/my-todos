@@ -412,10 +412,39 @@
     0 0 0 2px var(--pond-accent),
     var(--lift);
 }
-.composer textarea {
-  background: none;
+.field {
+  position: relative;
   flex: 1;
   min-width: 0;
+  container-type: inline-size;
+}
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  padding-inline: 5px;
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 24px;
+  pointer-events: none;
+}
+.composer textarea:placeholder-shown + .placeholder { display: flex; }
+.placeholder > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.placeholder > span + span { display: none; }
+@container (max-width: 12.9em) {
+  .placeholder > span:not(:last-child) { display: none; }
+  .placeholder > span + span { display: block; }
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  background: none;
   padding: 6px 0;
   font-size: 16px;
   line-height: 24px;
@@ -442,9 +471,6 @@
   background: #d43a51;
 }
 .voice span {
-  color: var(--quiet);
-}
-.composer textarea::placeholder {
   color: var(--quiet);
 }
 .composer button:first-child {
@@ -604,6 +630,7 @@
   flex-shrink: 0;
 }
 .root .sheet {
+  outline: none;
   container-type: size;
   isolation: isolate;
 }
@@ -879,9 +906,9 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  clip-path: inset(var(--list-top, 100%) 0 var(--list-bottom, 0px) round var(--list-radius, 28px) var(--list-radius, 28px) 0 0);
-  background: rgb(9 25 22 / 20%);
+  background: rgb(6 18 15 / 58%);
 }
+:global(.dark) .root[data-inline]::before { background: rgb(0 0 0 / 64%); }
 .root[data-inline][data-arriving]::before { opacity: .1; }
 @media (prefers-reduced-motion:no-preference) {
   .root[data-inline]::before { transition: opacity 240ms var(--ease-out); }
@@ -925,10 +952,9 @@
   font-size: 16px;
   font-weight: 500;
 }
-.root[data-inline] .composer textarea::placeholder {
+.root[data-inline] .placeholder {
   color: var(--pond-ink-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-weight: 500;
 }
 .root[data-inline] .composer button:not(.primary) {
   width: 44px;
@@ -1447,7 +1473,6 @@
 }
 @media (min-width: 768px) and (min-height: 541px) {
   .root[data-inline] { --dock-bottom: clamp(90px, 15dvh, 176px); }
-  .root[data-inline]::before { --list-radius: 32px; }
   .root[data-inline] .sheet { width: min(688px, calc(100% - 96px)); }
 }
 @media (prefers-reduced-motion:no-preference) {
