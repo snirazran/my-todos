@@ -87,11 +87,10 @@ export function raceRows(board: FlyBoard | undefined, score: number, indices: Fr
   };
 }
 
-export function pondCall(board: FlyBoard | undefined): { title: string; rival?: { indices?: FrogIndices } } {
-  const best = board?.result?.score ?? 0;
-  if (!playedFriends(board).length) return { title: best ? 'You got ' + best + ' today' : 'Set the score to beat' };
-  const call = raceCall(board, best)!;
-  return call.tone === 'lead' ? { title: 'You lead with ' + best } : { title: call.title, rival: call.rival };
+export function pondCall(board: FlyBoard | undefined) {
+  if (!playedFriends(board).some(friend => friend.score > 0)) return null;
+  const call = raceCall(board, board?.result?.score ?? 0);
+  return call?.rival && call.tone !== 'lead' ? { title: call.title, rival: call.rival, passed: call.tone === 'alert' } : null;
 }
 
 export type RaceCall = { title: string; detail: string; tone: 'chase' | 'lead' | 'alert'; rival?: { name: string; score: number; indices?: FrogIndices } };

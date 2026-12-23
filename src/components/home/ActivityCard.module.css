@@ -300,9 +300,6 @@
     .friend .afloat { animation-delay: -1.3s; }
     .heart { animation: beat 2.8s ease-in-out infinite; }
   }
-  .boat[data-flying="true"] {
-    animation: glide 1.5s linear infinite;
-    .wing { animation: flap 1.5s linear infinite; }
-  }
+  .boat[data-flying="true"] .wing { animation: flap 1.5s linear infinite; }
   :global(.app-idle) .card *, :global(.app-idle) .boat, :global(.app-idle) .wing { animation-play-state: paused; }
 }
