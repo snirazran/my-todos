@@ -1,7 +1,21 @@
 .fly { display: block; overflow: visible; }
-.face, .head, .tail { transition: none; }
-.face { transform: translateX(calc(var(--look, 0) * 9px)); }
-.head { transform: translateX(calc(var(--look, 0) * 3px)); }
+.face { transform: translate(calc(var(--look, 0) * 9px), calc(var(--look-y, 0) * 5px)); }
+.cheeks { transform: translate(calc(var(--look, 0) * 6px), calc(var(--look-y, 0) * 4px)); }
+.head { transform: translate(calc(var(--look, 0) * 3px), calc(var(--look-y, 0) * 2px)); }
+.upper, .head, .tail, .legs { translate: 0 0; transition: translate .18s ease-out, scale .18s ease-out, opacity .12s ease-out; }
+.tail { transform-origin: 100px 146px; }
+.legs { opacity: 0; }
+.leg { transform-origin: 100px 166px; }
+.fly[data-seated] :is(.upper, .head) { translate: 0 6px; }
+.fly[data-seated] .tail { translate: 0 6px; scale: 1.1 .52; }
+.fly[data-seated] .legs { opacity: 1; }
+.fly[data-seated] .leg { animation: swing 1.5s ease-in-out infinite alternate; }
+.fly[data-seated] .leg + .leg { animation-direction: alternate-reverse; }
+@keyframes swing { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+.wave { transform-origin: 134px 130px; animation: wave .32s ease-in-out infinite alternate; }
+@keyframes wave { from { transform: rotate(-24deg); } to { transform: rotate(16deg); } }
+.swirl { animation: swirl .8s linear infinite; }
+@keyframes swirl { to { transform: rotate(-360deg); } }
 .tail { transform: translateX(calc(var(--look, 0) * -5px)); }
 .wing { transform-origin: 80px 120px; transform: rotate(-38deg) scaleX(.72); transition: transform .16s ease-out; }
 .fly[data-flapping] .wing { animation: flap .13s ease-in-out infinite alternate; }
@@ -16,7 +30,7 @@
 }
 .halo { opacity: .75; transform-origin: 100px 168px; animation: halo 2.6s ease-in-out infinite; }
 @keyframes halo { 50% { opacity: 1; transform: scale(1.12); } }
-.fly[data-paused] :is(.wing, .eyes, .halo) { animation-play-state: paused; }
+.fly[data-paused] :is(.wing, .eyes, .halo, .leg, .wave, .swirl) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .fly :is(.wing, .eyes, .halo) { animation: none; }
+  .fly :is(.wing, .eyes, .halo, .leg, .wave, .swirl) { animation: none; }
 }

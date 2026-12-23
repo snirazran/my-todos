@@ -11,7 +11,6 @@ import styles from './PlusFirefly.module.css';
 const ARTBOARD = { width: 128, artWidth: 93, artTop: 66.4, artBottom: 117.75 };
 const BODY_Y = 0.6;
 const EDGE = 0.46;
-const SEAT = 0.07;
 const SURFACE_MS = 500;
 const LATEST_START_MS = 1400;
 
@@ -34,6 +33,7 @@ export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ra
   const [started, setStarted] = useState(false);
   const [flapping, setFlapping] = useState(true);
   const [mood, setMood] = useState<CompanionMood>('happy');
+  const [waving, setWaving] = useState(false);
   const reduceMotion = !!useReducedMotion();
   const idle = useRiveIdlePause((s) => s.idle);
   const size = Math.round(width * ratio);
@@ -51,10 +51,12 @@ export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ra
     fly.current.style.zIndex = front ? '10' : '-1';
     fly.current.style.transform = `translate3d(${pos.x - size / 2}px, ${pos.y - size * BODY_Y}px, 0) scale(${depth})`;
     body.current.style.transform = `scale(${1 + squash * 0.14}, ${1 - squash * 0.2})`;
-    turn.current.style.transform = `rotate(${tilt * now.turn}deg)`;
+    turn.current.style.transform = `rotate(${tilt * now.turn + now.lean + now.roll}deg)`;
     turn.current.style.setProperty('--look', String(-now.turn));
+    turn.current.style.setProperty('--look-y', String(now.lookUp));
     setFlapping(now.flapping);
     setMood(now.mood);
+    setWaving(now.waving);
   }, [size]);
 
   useEffect(() => {
@@ -80,10 +82,8 @@ export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ra
         const now = performance.now();
         if (Math.abs(known.x - x) < 1 && now - known.at < SURFACE_MS) return known.y;
         const rect = host.current?.getBoundingClientRect();
-        const tops = rect ? [-SEAT, 0, SEAT]
-          .map((side) => frogRef.current?.topAt(rect.left + x + side * size))
-          .filter((top): top is number => typeof top === 'number') : [];
-        known = { x, at: now, y: rect && tops.length ? Math.min(...tops) - rect.top : null };
+        const top = rect && frogRef.current?.topAt(rect.left + x);
+        known = { x, at: now, y: rect && typeof top === 'number' ? top - rect.top : null };
         return known.y;
       },
       calm: () => false,
@@ -111,7 +111,7 @@ export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ra
       <span ref={fly} className={styles.fly} data-shown={started || undefined} style={{ width: size, height: size }}>
         <span ref={body} className={styles.body}>
           <span ref={turn} className={styles.turn}>
-            <Firefly size={size} mood={mood} flapping={flapping && !reduceMotion} paused={!live} halo={halo} />
+            <Firefly size={size} mood={mood} flapping={flapping && !reduceMotion} paused={!live} halo={halo} waving={waving} />
           </span>
         </span>
       </span>

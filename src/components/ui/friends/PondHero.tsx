@@ -118,7 +118,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
       </button>
       {friend.premium && (
         <PlusFirefly frogRef={frogRef} width={width} paused={paused} halo
-          left={edge} right={edge + sceneWidth} perch={pad.far ? height * 0.38 - 27 : undefined} />
+          left={edge} right={edge + sceneWidth} perch={pad.far ? height * 0.38 - 31 : undefined} />
       )}
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
       {isKeepsakeId(friend.pinnedKeepsakeId) && (
