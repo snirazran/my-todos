@@ -5,9 +5,9 @@ import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import type { FrogIndices } from '@/lib/friends/indices';
 import styles from './ActivityCard.module.css';
 
-export function NutBoat({ indices }: { indices?: Partial<FrogIndices> }) {
+export function NutBoat({ indices, flying }: { indices?: Partial<FrogIndices>; flying?: boolean }) {
   return (
-    <span className={styles.boat}>
+    <span className={styles.boat} data-flying={flying}>
       <i className={styles.wing} />
       <i className={styles.wing} />
       <span className={styles.pilot}>

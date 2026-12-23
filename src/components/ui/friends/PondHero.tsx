@@ -1,7 +1,7 @@
 'use client';
 
 import { Icon } from '@/components/ui/Icon';
-import { FriendsFlyLink } from '@/components/fly-game/DailyFlyLink';
+import { PondRace } from '@/components/fly-game/PondRace';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { PinnedSticker } from './PondSticker';
@@ -201,6 +201,7 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
   return (
     <PondStage
       boxRef={boxRef}
+      sky={<PondRace indices={indices} paused={paused} />}
       scene={
         sceneWidth > 0 && (
           <>
@@ -244,7 +245,6 @@ export function PondHeader({ count, alerts, onOpen }: { count: number; alerts: n
       <MobileMenuCluster position="absolute" />
       <MobileHeaderActions position="absolute" visibleOnDesktop
         className="right-[max(16px,env(safe-area-inset-right))] md:top-[calc(64px+0.75rem)]">
-        <FriendsFlyLink />
         <button type="button" onClick={onOpen} aria-haspopup="dialog"
           aria-label={`Your pond, ${count} ${count === 1 ? 'friend' : 'friends'}${alerts ? ', ' + alerts + ' waiting' : ''}`}
           className={cn(HEADER_CONTROL_ICON_BUTTON,

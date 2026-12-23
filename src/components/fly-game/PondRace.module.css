@@ -1,0 +1,69 @@
+.race {
+  --u: clamp(.62px, var(--sky) / 112, 1.12px);
+  position: relative;
+  display: flex;
+  max-width: calc(100% - 24px);
+  min-height: 48px;
+  align-items: center;
+  pointer-events: auto;
+  touch-action: manipulation;
+  border-radius: 18px;
+}
+.race:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.banner {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 7px 6px 13px;
+  border-radius: 16px;
+  color: #1d3a17;
+  background: rgb(255 255 255 / .96);
+  box-shadow: 0 2px 6px -1px rgb(12 40 10 / .35);
+  transition: scale .12s ease-out;
+}
+.race:active .banner { scale: .97; }
+.copy { display: grid; min-width: 0; }
+.name { font-size: 11.5px; line-height: 1.2; font-weight: 700; color: #356532; }
+.title {
+  display: -webkit-box;
+  max-width: 168px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  padding-bottom: 2px;
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.play {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  background: #447d3f;
+  box-shadow: 0 3px 0 #2c511a;
+}
+.play svg { translate: 1px 0; }
+.flier { position: relative; width: calc(var(--u) * 100); height: calc(var(--u) * 84); flex: none; }
+.flier > span { left: 54%; top: 68%; }
+.rope { position: absolute; left: -1px; top: calc(var(--u) * 32); width: calc(var(--u) * 34); stroke: #6b4a2b; stroke-width: 2; stroke-linecap: round; }
+
+@keyframes arrive { from { transform: translateX(-100vw); } }
+@keyframes trail { 0%, 100% { transform: translateY(2px) rotate(-.6deg); } 45% { transform: translateY(-3px) rotate(.6deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .race { animation: arrive .9s cubic-bezier(.2, .75, .3, 1) both; }
+  .banner { animation: trail 1.5s ease-in-out -.2s infinite; transform-origin: 100% 50%; }
+  .race[data-paused="true"] .banner, :global(.app-idle) .banner { animation-play-state: paused; }
+}
+@media (min-width: 568px) and (max-width: 767px) and (max-height: 540px) {
+  .title { max-width: 210px; -webkit-line-clamp: 1; }
+  .banner { min-height: 44px; padding-block: 4px; }
+}
