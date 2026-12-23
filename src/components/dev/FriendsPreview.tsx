@@ -27,7 +27,7 @@ const FRIENDS: FriendSummary[] = [
   { userId: 'maya', name: 'Maya', frogName: 'Pebble', indices: { skin: 1, hat: 3, body: 3, hand_item: 0 }, fliesToday: 12, tasksToday: 3, focusing: true, pinnedKeepsakeId: 'quiet-company', streak: 12, premium: true },
   { userId: 'noam', name: 'Noam', frogName: 'Beans', indices: { skin: 2, hat: 4, body: 0, hand_item: 3 }, fliesToday: 8, tasksToday: 2, pinnedKeepsakeId: 'seven-together', streak: 4 },
   { userId: 'alex', name: 'Alex with a very long display name', frogName: 'Sprout', indices: { skin: 0, hat: 1, body: 0, hand_item: 1 }, fliesToday: 0, tasksToday: 0 },
-  { userId: 'leo', name: 'Leo', frogName: 'Puddle', indices: { skin: 1, hat: 0, body: 1, hand_item: 0 }, fliesToday: 4, tasksToday: 1, streak: 1 },
+  { userId: 'leo', name: 'Leo', frogName: 'Puddle', indices: { skin: 1, hat: 0, body: 1, hand_item: 0 }, fliesToday: 4, tasksToday: 1, streak: 1, premium: true },
 ];
 const GIFTS = ['skin_blue', 'body_sailor_scarf', 'hat_pirate', 'skin_rainbow'].map(id => { const item = CATALOG.find(item => item.id === id)!; return { id, name: item.name, itemId: id, item }; });
 const PREVIEW_CONFIG = { headline: 'Share Frogress, get rewards!', subheading: 'Invite a friend to gift them an outfit and earn rewards for yourself!', shareTitle: 'Join my pond', shareMessage: 'A welcome gift for you', giftOptions: GIFTS, rewards: ['hat_sailor', 'hat_pirate', 'skin_rainbow'].map((id, index) => { const item = CATALOG.find(item => item.id === id)!; return { tier: index + 1, label: (index + 1) + ['st', 'nd', 'rd'][index] + ' friend', item, itemId: id, rewards: [{ type: 'ITEM', itemId: id }] }; }) };

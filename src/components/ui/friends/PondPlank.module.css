@@ -16,6 +16,7 @@
   border-width: 2px 10px 3px;
   border-image-width: 4px 10px 5px;
 }
+.gold { border-image-source: url('/pond/plank-gold.svg'); }
 .post {
   position: absolute;
   left: 50%;

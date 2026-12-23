@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import styles from './PondPlank.module.css';
 
-export function PondPlank({ small, className, children }: { small?: boolean; className?: string; children: ReactNode }) {
-  return <span className={cn(styles.plank, small && styles.small, className)}>{children}</span>;
+export function PondPlank({ small, gold, className, children }: { small?: boolean; gold?: boolean; className?: string; children: ReactNode }) {
+  return <span className={cn(styles.plank, small && styles.small, gold && styles.gold, className)}>{children}</span>;
 }
 
 export function PondPost({ bottom, height }: { bottom: number; height: number }) {

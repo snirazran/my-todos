@@ -10,6 +10,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Headphones, Plus, UserPlus, Users } from 'lucide-react';
+import Fly from '@/components/ui/fly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
@@ -95,7 +96,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
       className="pointer-events-none absolute"
     >
       <span aria-hidden className="absolute inset-x-[16%] bottom-[1%] h-[9%] rounded-[50%] bg-[#173a12]/30 blur-[3px]" />
-      {pad.w < 0.2 && <PondPost bottom={height * 0.3} height={height * 0.38 + 14} />}
+      {pad.far && <PondPost bottom={height * 0.3} height={height * 0.32 + 14} />}
       <span className="absolute inset-0 [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
         {reduceMotion ? (
           <FrogSnapshot width={width} height={height} indices={friend.indices} visualOffsetY={0} />
@@ -106,10 +107,10 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
       <button
         type="button"
         onClick={() => { hapticTick(); onOpen(friend); }}
-        aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '')}
+        aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '') + (friend.premium ? ', Frogress Plus member' : '')}
         className="pointer-events-auto absolute bottom-[4%] left-1/2 h-[54%] min-h-11 w-[72%] min-w-11 -translate-x-1/2 touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 340} />
+        <FriendTag friend={friend} pad={pad} height={height} paused={paused || !!reduceMotion} compact={sceneWidth < 340} />
       </button>
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
       {isKeepsakeId(friend.pinnedKeepsakeId) && (
@@ -121,8 +122,8 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
   );
 }
 
-function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pad: Pad; height: number; compact: boolean }) {
-  const small = pad.w < 0.2;
+function FriendTag({ friend, pad, height, compact, paused }: { friend: FriendSummary; pad: Pad; height: number; compact: boolean; paused: boolean }) {
+  const small = !!pad.far;
   const showStatus = !small && !compact;
   const name = friend.name || friend.frogName;
   const status = statusLine(friend);
@@ -132,7 +133,7 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
   return (
     <span
       aria-hidden
-      style={small ? { bottom: height * 0.68 + 4 } : {
+      style={small ? { bottom: height * 0.62 + 4 } : {
         top: 'calc(100% - 9px)',
         left: pad.x < 50 ? '24%' : '72%',
       }}
@@ -142,7 +143,8 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
         !small && (pad.x < 50 ? '-rotate-2' : 'rotate-2'),
       )}
     >
-      <PondPlank className={cn('relative max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]')}>
+      <PondPlank gold={friend.premium} className={cn('relative max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]')}>
+        {friend.premium && <span className="absolute -left-[22px] -top-[22px] z-10"><Fly size={27} premium interactive={false} paused={paused} oversample={1.5} /></span>}
         <span dir="auto" className="min-w-0 truncate leading-tight">{name}</span>
         {!showStatus && status && mark}
       </PondPlank>
@@ -158,7 +160,7 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
 
 function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number; onInvite: () => void }) {
   const reduceMotion = useReducedMotion();
-  const width = Math.round(sceneWidth * pad.w * (pad.w < 0.2 ? 0.62 : 0.51));
+  const width = Math.round(sceneWidth * pad.w * 0.51);
   const height = Math.round(width * (356 / 280));
   return (
     <motion.button

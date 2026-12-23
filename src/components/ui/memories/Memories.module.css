@@ -61,7 +61,22 @@
 @keyframes land {
   from { opacity: 0; transform: translateY(-34px) scale(1.35) rotate(14deg); }
 }
+
+.book {
+  position: relative;
+  transform: rotate(-7deg);
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 3px 2px rgb(10 34 18 / 40%));
+  animation: nudge 7s 2.5s infinite;
+}
+@keyframes nudge {
+  0%, 9%, 100% { transform: rotate(-7deg); }
+  2% { transform: translateY(-5px) rotate(5deg); }
+  4.5% { transform: rotate(-11deg); }
+  6.5% { transform: translateY(-2px) rotate(-3deg); }
+}
 @media (prefers-reduced-motion: reduce) {
+  .book { animation: none; }
   .spot { animation: none; }
   .tile { transition: none; }
 }

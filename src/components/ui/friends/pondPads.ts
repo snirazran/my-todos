@@ -2,13 +2,13 @@ import type { FriendSummary } from '@/lib/friends/indices';
 
 export const SIGN_SRC = '/pond/pond-sign.webp';
 
-export type Pad = { x: number; y: number; w: number; cy: number };
+export type Pad = { x: number; y: number; w: number; cy: number; far?: boolean };
 export const MY_PAD: Pad = { x: 49.6, y: 71.2, w: 0.52, cy: 64 };
 export const FRIEND_PADS: Pad[] = [
   { x: 22.8, y: 54.4, w: 0.29, cy: 51.6 },
   { x: 78, y: 54.4, w: 0.29, cy: 51.6 },
-  { x: 25, y: 42.4, w: 0.18, cy: 40.6 },
-  { x: 76, y: 42.4, w: 0.18, cy: 40.6 },
+  { x: 25, y: 43.4, w: 0.225, cy: 40.6, far: true },
+  { x: 76, y: 43.4, w: 0.225, cy: 40.6, far: true },
 ];
 export const FRONT_PADS = FRIEND_PADS.slice(0, 2);
 
