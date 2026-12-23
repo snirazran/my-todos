@@ -1720,7 +1720,6 @@
   min-height: clamp(0px, 100% - var(--list-top, 50%), 480px);
   padding-bottom: 10px;
 }
-.root[data-inline][data-inset] .sheet > :is(.ideas, .changes) { display: none; }
 @media (max-width: 767px), (max-height: 540px) {
   .root[data-inline][data-inset] .sheet {
     min-height: calc(clamp(0px, 100% - var(--list-top, 50%), 480px) + var(--kb));
@@ -1846,6 +1845,13 @@
   flex: 1 1 0;
   margin: -4px -12px 0;
   padding: 4px 12px max(16px, env(safe-area-inset-bottom));
+}
+.root[data-inline][data-inset] .sheet > :is(.ideas, .changes) {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  overflow: hidden;
 }
 .root[data-inline] .sheet > .log {
   flex: 0 1 auto;
