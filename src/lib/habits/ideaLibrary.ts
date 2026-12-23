@@ -382,18 +382,18 @@ export type StarterGoal = {
 type StarterRow = [categoryId: IdeaCategoryId, text: string, when: string, detail: string];
 
 const STARTER_ROWS: StarterRow[] = [
-  ['home', 'Buy groceries', '{soon} at 6pm', '{Soon} at 6 PM'],
   ['move', 'Go to the gym', 'every Monday, Wednesday and Friday', 'Every Mon, Wed and Fri'],
-  ['selfcare', 'Dentist appointment', 'tomorrow at 3pm, remind me 15 min before', 'Tomorrow at 3 PM, with a reminder'],
   ['people', 'Call Mom', '{soon} at 8pm', '{Soon} at 8 PM'],
+  ['learn', 'Read before bed', 'every night at 10pm', 'Every night at 10 PM'],
+  ['food', 'Buy groceries', '{soon} at 6pm', '{Soon} at 6 PM'],
+  ['easy', 'Drink more water', 'every day', 'Every day'],
+  ['home', 'Clean the house', 'every Saturday', 'Every Saturday'],
   ['money', 'Pay the bills', 'on the 1st of every month', 'On the 1st of every month'],
-  ['people', 'Dinner with friends', 'on Friday at 8pm, remind me 1 hour before', 'Friday at 8 PM, with a reminder'],
-  ['focus', 'Finish the presentation', 'tomorrow at 10am', 'Tomorrow at 10 AM'],
-  ['learn', 'Spanish class', 'every Tuesday at 7pm', 'Every Tuesday at 7 PM'],
-  ['calm', 'Yoga class', 'every Thursday at 6pm', 'Every Thursday at 6 PM'],
-  ['fun', 'Guitar practice', 'every Sunday at 5pm', 'Every Sunday at 5 PM'],
-  ['food', 'Meal prep', 'every Sunday at 4pm', 'Every Sunday at 4 PM'],
-  ['easy', 'Take vitamins', 'every morning at 8am', 'Every morning at 8'],
+  ['focus', 'Plan my week', 'every Sunday at 6pm', 'Every Sunday at 6 PM'],
+  ['calm', 'Meditate', 'every morning at 8am', 'Every morning at 8'],
+  ['selfcare', 'Take vitamins', 'every morning at 8am', 'Every morning at 8'],
+  ['sleep', 'Go to bed on time', 'every night at 11pm', 'Every night at 11 PM'],
+  ['fun', 'Make time for a hobby', 'every Saturday at 5pm', 'Every Saturday at 5 PM'],
 ];
 const STARTER_LIMIT = 3;
 const STARTER_MIX = 6;

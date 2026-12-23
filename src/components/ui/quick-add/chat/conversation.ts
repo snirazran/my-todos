@@ -156,22 +156,33 @@ function classify(text: string): [string, string] {
 const dayTurn = (now: Date) =>
   Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
 
+export type Suggestion = { text: string; emoji?: string; detail?: string; say?: string };
+
+const subject = (text: string) =>
+  normalizeIdeaText(text)
+    .split(' ')
+    .filter((word) => word.length > 3 && !/^(?:your|with|before|minutes?|take|make|more|time)$/.test(word));
+
 export function ideas(
   areaIdeas: IdeaCategoryId[] = [],
   tasks: { text: string }[] = [],
   now = new Date(),
-) {
+): Suggestion[] {
   const moment = momentForHour(now.getHours());
   const taken = new Set(tasks.map((task) => normalizeIdeaText(task.text)));
-  const label = (idea: HabitIdea) => idea.emoji + ' ' + idea.text;
   const added = (text: string) => taken.has(normalizeIdeaText(text));
-  const picked = ideasForAreas(areaIdeas, moment, dayTurn(now), (idea) => added(idea.text));
-  const more = ideasForMoment(moment, (idea) => picked.includes(idea) || added(idea.text));
-  return {
-    picked: picked.map(label),
-    starters: starterGoals(areaIdeas, now.getHours(), dayTurn(now), added),
-    more: more.map(label),
-  };
+  const planned = starterGoals(areaIdeas, now.getHours(), dayTurn(now), added);
+  const covered = new Set(planned.flatMap((goal) => subject(goal.text)));
+  const skip = (idea: HabitIdea) =>
+    added(idea.text) || subject(idea.text).some((word) => covered.has(word));
+  const picked = ideasForAreas(areaIdeas, moment, dayTurn(now), skip);
+  const quick = picked.concat(
+    ideasForMoment(moment, (idea) => picked.includes(idea) || skip(idea)),
+  );
+  return quick.flatMap(({ text, emoji }, i) => [
+    ...(planned[i] ? [planned[i]] : []),
+    { text, emoji },
+  ]);
 }
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;

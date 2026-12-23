@@ -221,8 +221,7 @@ export function revealBoardGoals(
       const bottomEdge = Math.min(bounds.bottom, window.innerHeight);
       const nav = document.querySelector('[data-app-bottom-nav]')?.getBoundingClientRect();
       const edge = nav?.height && nav.top > bounds.top ? Math.min(bottomEdge, nav.top) : bottomEdge;
-      const dock = inChat ? form.getBoundingClientRect()
-        : new DOMRect(origin.left, edge - 72, origin.width, origin.height);
+      const dock = new DOMRect(origin.left, edge - 72, origin.width, origin.height);
       const top = Math.max(bounds.top, inChat ? dialog.getBoundingClientRect().top : 0) + 18;
       // Frame one screenful, even with wrapped titles or intervening rows.
       const rect = group[0].card.getBoundingClientRect();
@@ -239,7 +238,10 @@ export function revealBoardGoals(
         ? room - replyAboveCard : gapLimit;
       const gap = Math.max(12, Math.min(gapLimit, replyGap, room * .36));
       const max = Math.max(0, main.scrollHeight - main.clientHeight);
-      const target = Math.min(max, Math.max(0, main.scrollTop + bottom + gap - dock.top));
+      const inView = rect.top >= top && bottom + 12 <= dock.top &&
+        (destination === -Infinity || destination === main.scrollTop);
+      const target = inView ? main.scrollTop
+        : Math.min(max, Math.max(0, main.scrollTop + bottom + gap - dock.top));
       if (rect.height && Math.abs(destination - target) > 4) {
         destination = target;
         if (Math.abs(main.scrollTop - target) > 2)
@@ -249,7 +251,7 @@ export function revealBoardGoals(
       // The day slider translates horizontally while the page scrolls vertically.
       // At a short list's scroll limit the last row may sit behind the
       // transient Undo toast. It can still land above the navigation bar.
-      const visibleBottom = !inChat && target === max ? edge : dock.top;
+      const visibleBottom = target === max ? edge : dock.top;
       const ready = rect.height > 0 && rect.left >= -1 && rect.right <= window.innerWidth + 1 &&
         rect.top >= top - 2 && bottom <= visibleBottom + 1 && Math.abs(main.scrollTop - destination) <= 3;
       if (!ready || Math.abs(lastLeft - rect.left) > .5 || Math.abs(lastTop - rect.top) > .5)
@@ -263,7 +265,7 @@ export function revealBoardGoals(
         // Keep one shared timeline. Later cards start below the earlier
         // ones and never obscure them. Each card gets its own fly and impact.
         const step = Math.min(125, 420 / Math.max(1, positions.length - 1));
-        const context = { start: dock, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1, onLand };
+        const context = { start: origin, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1, onLand };
         const flights = positions.map((position, i) => land(group[i], position, step * i, context));
         resolve(Promise.all(flights).then(() => {}));
         return;
