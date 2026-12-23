@@ -246,7 +246,7 @@ export function WardrobePageContent({
   focusItemKind?: 'item' | 'background';
   stage?: React.ReactNode;
   stageBackground?: React.ReactNode;
-  stageStickyTop?: number;
+  stageStickyTop?: number | string;
   department?: WardrobeDepartment;
   onClose: () => void;
 }) {
@@ -296,7 +296,7 @@ function WardrobeManagerContent({
   focusItemKind?: 'item' | 'background';
   stage?: React.ReactNode;
   stageBackground?: React.ReactNode;
-  stageStickyTop?: number;
+  stageStickyTop?: number | string;
   department?: WardrobeDepartment;
   embedded: boolean;
   isDesktop: boolean;
