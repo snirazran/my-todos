@@ -15,7 +15,7 @@ export type CompanionSpark = 'heart' | 'sparks' | 'boom';
 export type StuntName = 'kiss' | 'peekaboo' | 'lights' | 'firework' | 'spin' | 'visit';
 export type TrickPath = { seconds: number; at: (progress: number) => Point };
 
-type Perch = 'left' | 'top' | 'right';
+export type Perch = 'left' | 'top' | 'right';
 type Aim = Point | (() => Point);
 type Script = Generator<void, void, void>;
 
@@ -63,6 +63,7 @@ export class CompanionFlight {
   waving = false;
   trailing = -1;
   mood: CompanionMood = 'happy';
+  perch: Perch = 'right';
 
   private vel: Point = { x: 0, y: 0 };
   private goal: Point;
@@ -123,6 +124,19 @@ export class CompanionFlight {
     this.facing = 1;
     this.turn = 1;
     this.tilt = 0;
+  }
+
+  rest(perch: Perch) {
+    this.settle();
+    const x = this.seat(perch);
+    const ground = this.world.surface(x) ?? this.world.stage().head;
+    this.perch = perch;
+    this.pos = { x, y: ground - this.world.size * SEAT };
+    this.goal = { ...this.pos };
+    this.slope = this.slopeAt(x);
+    this.lean = this.slope;
+    const calm = this.world.calm();
+    this.script = this.sit(calm ? between(40, 80) : between(5, 9), calm);
   }
 
   startle(busy: boolean) {
@@ -235,6 +249,14 @@ export class CompanionFlight {
     return flat[Math.floor(flat.length / 2)].at;
   }
 
+  private slopeAt(x: number) {
+    const { unit } = this.world.stage();
+    const before = this.world.surface(x - unit * 0.07);
+    const after = this.world.surface(x + unit * 0.07);
+    const slope = before === null || after === null ? 0 : Math.atan2(after - before, unit * 0.14) * (180 / Math.PI);
+    return clamp(slope * 0.4, -9, 9);
+  }
+
   private *land(perch: Perch): Script {
     const { size } = this.world;
     const { head, unit } = this.world.stage();
@@ -247,10 +269,8 @@ export class CompanionFlight {
     this.wobble = 0;
     yield* this.fly(() => ({ x, y: ground - size * (SEAT + 0.04) }), { speed: 0.9, arc: 0 });
     yield* this.wait(0.12);
-    const before = this.world.surface(x - unit * 0.07);
-    const after = this.world.surface(x + unit * 0.07);
-    const slope = before === null || after === null ? 0 : Math.atan2(after - before, unit * 0.14) * (180 / Math.PI);
-    this.touchDown(clamp(slope * 0.4, -9, 9));
+    this.touchDown(this.slopeAt(x));
+    this.perch = perch;
     this.goal = { x, y: ground - size * SEAT };
   }
 
