@@ -5,11 +5,11 @@ import { repeatText, respond, weekdays, type ChatFacts, type Goal } from './conv
 import { firstTaskDate } from './useBoardChat';
 
 export type Draft = {
+  art: string;
   title: string;
-  art?: string;
   detail: string;
   reminder?: string;
-  timed: boolean;
+  hint?: string;
 };
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -51,24 +51,25 @@ export function draftOf(
     if ('think' in found || !found.command || found.command.ask) return null;
     const { changes } = found.command;
     const detail = changes.length === 1 ? changeOf(changes[0].patch, now) : '';
-    return detail ? { title: changes[0].task.title, detail, timed: true } : null;
+    return detail ? { art: changes[0].task.title, title: changes[0].task.title, detail } : null;
   }
   const next = respond([], text, date, facts);
   const { goals, proposal, unsure, needs, clarification } = next[next.length - 1];
   if (!goals.length || proposal || unsure || needs || clarification) return null;
   if (goals.length > 1)
     return {
-      title: goals.length + ' goals',
       art: goals[0].title,
+      title: goals.length + ' goals',
       detail: goals.map((goal) => cap(goal.title)).join(' · '),
-      timed: true,
     };
   const [goal] = goals;
+  const timed = !!goal.time || !!goal.days.length || !!goal.every || goal.date !== (date || ymdLocal(now));
   const reminder = goal.time ? reminderKey(goal.reminder) : undefined;
   return {
+    art: goal.title,
     title: cap(goal.title),
     detail: whenOf(goal, now),
-    reminder: reminder && (reminder === 'at_time' ? 'Reminder' : reminderLabels[reminder]),
-    timed: !!goal.time || !!goal.days.length || !!goal.every || goal.date !== (date || ymdLocal(now)),
+    reminder: reminder && (reminder === 'at_time' ? 'Reminder' : reminderLabels[reminder].replace(' before', '')),
+    hint: timed ? undefined : 'Add a time, like “at 6pm”',
   };
 }
