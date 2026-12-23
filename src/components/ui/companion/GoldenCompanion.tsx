@@ -9,6 +9,7 @@ import type { FrogEmote } from '@/lib/frogEmotes';
 import { useCompanion } from '@/hooks/useCompanion';
 import { playPop } from '@/lib/catchSounds';
 import { CompanionFlight, type CompanionMood, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
+import { hasArrived, lastSeen, markArrived, markGreeted, owesHello, perchOf, rememberPerch, watchAbsence } from '@/lib/companion/presence';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { hapticImpact, hapticSelect } from '@/lib/haptics';
 import { isScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
@@ -44,10 +45,9 @@ const ROUTINE: Array<{ shape: ShapeName } | { stunt: StuntName }> = [
   { shape: 'wings' }, { stunt: 'spin' }, { shape: 'star' }, { stunt: 'lights' }, { shape: 'moon' }, { shape: 'loop' },
 ];
 const ROUTINE_KEY = 'frogress.companion-act';
-const SEEN_KEY = 'frogress.companion-seen';
-const HELLO_AFTER_MS = 3 * 60_000;
 const MISSED_AFTER_MS = 2 * 86_400_000;
 const HELLO_DELAY_MS = 1500;
+const SETTLE_BY_MS = 6000;
 const SPOOK_DAY_KEY = 'frogress.companion-spook';
 const SPOOK_CHECK_MS = 1500;
 const BUSY_TARGETS =
@@ -98,8 +98,6 @@ function writeNumber(key: string, value: number) {
   } catch {}
 }
 
-const markSeen = () => writeNumber(SEEN_KEY, Date.now());
-
 function tookSpookToday() {
   try {
     const today = new Date().toDateString();
@@ -111,10 +109,11 @@ function tookSpookToday() {
   }
 }
 
-export function GoldenCompanion({ frogRef, show, home, alwaysPlay = false }: {
+export function GoldenCompanion({ frogRef, show, home, who = 'me', alwaysPlay = false }: {
   frogRef: RefObject<FrogHandle | null>;
   show?: boolean;
   home?: CompanionHome;
+  who?: string;
   alwaysPlay?: boolean;
 }) {
   const mine = useCompanion();
@@ -138,14 +137,14 @@ export function GoldenCompanion({ frogRef, show, home, alwaysPlay = false }: {
     <>
       <span className="sr-only">Frogress Plus member</span>
       {!meet && (
-        <Companion frogRef={frogRef} home={home} alwaysPlay={alwaysPlay}
+        <Companion frogRef={frogRef} home={home} who={who} alwaysPlay={alwaysPlay}
           name={show === undefined ? mine.name : 'Firefly'} named={mine.named}
           onRename={() => { setRename(true); setStage('rename'); }} />
       )}
       {home && (
         <MeetCompanion open={stage !== null} rename={rename} onNotice={() => frogRef.current?.fireEmote('question')} onClose={() => {
           if (stage === 'meet') {
-            markSeen();
+            markGreeted();
             homeRef.current?.onMet();
           }
           setStage(null);
@@ -155,9 +154,10 @@ export function GoldenCompanion({ frogRef, show, home, alwaysPlay = false }: {
   );
 }
 
-function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
+function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   frogRef: RefObject<FrogHandle | null>;
   home?: CompanionHome;
+  who: string;
   alwaysPlay: boolean;
   name: string;
   named: boolean;
@@ -174,6 +174,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   const gaze = useRef<{ at: number; x: number; y: number } | null>(null);
   const glint = useRef<Animation | null>(null);
   const [size, setSize] = useState(0);
+  const [placed, setPlaced] = useState(false);
   const [flapping, setFlapping] = useState(true);
   const [mood, setMood] = useState<CompanionMood>('happy');
   const [trail, setTrail] = useState<Trail | null>(null);
@@ -187,7 +188,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   const reduceMotion = !!useReducedMotion();
   const sheetPause = useRiveInteractionPause((s) => s.count > 0);
   const idle = useRiveIdlePause((s) => s.idle);
-  const live = !reduceMotion && !idle && (!sheetPause || alwaysPlay) && (onScreen || errand);
+  const live = placed && !reduceMotion && !idle && (!sheetPause || alwaysPlay) && (onScreen || errand);
 
   useEffect(() => {
     homeRef.current = home;
@@ -286,16 +287,41 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
         setGlowing(false);
       },
     };
-    flight.current = new CompanionFlight(world);
-    if (!reduceMotion) return;
+    const mine = new CompanionFlight(world);
+    flight.current = mine;
+    if (!reduceMotion) {
+      let frame = 0;
+      const since = performance.now();
+      const rest = () => {
+        const seen = world.surface(world.stage().x) !== null || performance.now() - since > SETTLE_BY_MS;
+        if (!seen || !world.ready() || homeRef.current?.catching) {
+          frame = requestAnimationFrame(rest);
+          return;
+        }
+        mine.rest(perchOf(who));
+        paint();
+        setPlaced(true);
+      };
+      if (hasArrived(who)) rest();
+      else {
+        paint();
+        setPlaced(true);
+      }
+      return () => {
+        cancelAnimationFrame(frame);
+        if (hasArrived(who)) rememberPerch(who, mine.perch);
+        setPlaced(false);
+      };
+    }
     const settle = () => {
       flight.current?.settle();
       paint();
     };
     settle();
+    setPlaced(true);
     const timer = window.setInterval(settle, 1500);
     return () => window.clearInterval(timer);
-  }, [size, stage, frogRef, reduceMotion, paint, local, coverRoom]);
+  }, [size, stage, who, frogRef, reduceMotion, paint, local, coverRoom]);
 
   useEffect(() => {
     if (!live || !size) return;
@@ -303,13 +329,14 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     let last = performance.now();
     const tick = (now: number) => {
       flight.current?.step((now - last) / 1000);
+      if (homeRef.current?.ready !== false) markArrived(who);
       last = now;
       paint();
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [live, size, paint]);
+  }, [live, size, who, paint]);
 
   const openPill = useCallback(() => {
     const bar = [...document.querySelectorAll<HTMLElement>('[data-fly-hero-card]')].find((el) => el.offsetWidth);
@@ -403,11 +430,15 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   useEffect(() => { nameRef.current = name; });
   useEffect(() => {
     if (!ready || reduceMotion || !size) return;
+    watchAbsence();
     let stop = () => {};
     let poll = 0;
     const greetUser = () => {
-      const seen = readNumber(SEEN_KEY);
-      if (Date.now() - seen < HELLO_AFTER_MS) return;
+      if (!owesHello()) {
+        markGreeted();
+        return;
+      }
+      const seen = lastSeen();
       stop();
       stop = whenScreenIsFree(() => {
         window.clearInterval(poll);
@@ -418,7 +449,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
           if (useFrogodoroStore.getState().timerActive) return;
           if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
           window.clearInterval(poll);
-          markSeen();
+          markGreeted();
           const newDay = new Date(seen).toDateString() !== new Date().toDateString();
           const missed = !!seen && Date.now() - seen > MISSED_AFTER_MS;
           now.play(now.hello(newDay ? draw(hi) : null, () => {
@@ -435,7 +466,6 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
       }
       stop();
       window.clearInterval(poll);
-      if (Date.now() - readNumber(SEEN_KEY) < HELLO_AFTER_MS) markSeen();
     };
     greetUser();
     document.addEventListener('visibilitychange', seenChange);
@@ -586,7 +616,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
           progress={() => flight.current?.trailing ?? -1}
           onGone={() => setTrail((shown) => (shown?.key === trail.key ? null : shown))} />
       )}
-      <div ref={fly} className={styles.fly} data-lights={lights || undefined} style={{ width: size * DETAIL, height: size * DETAIL, visibility: size ? undefined : 'hidden' }}>
+      <div ref={fly} className={styles.fly} data-placed={placed || undefined} data-lights={lights || undefined} style={{ width: size * DETAIL, height: size * DETAIL }}>
         <span aria-hidden className={styles.glow} />
         <span aria-hidden className={styles.beams} />
         <span ref={body} className={styles.body}>

@@ -80,7 +80,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
             indices={entry.indices} mouthOpen={mouthOpen} paused={covered} onDressed={onReady}
             mouthOffset="auto" arrive="drop" onArrived={() => setLanded(true)} />
         )}
-        {landed && !reduceMotion && <GoldenCompanion frogRef={friendRef} show={!!entry.premium} alwaysPlay />}
+        {landed && !reduceMotion && <GoldenCompanion frogRef={friendRef} show={!!entry.premium} who={entry.userId} alwaysPlay />}
         <PinnedSticker pin={entry.stickerPin} size={62} />
       </div>
     </>

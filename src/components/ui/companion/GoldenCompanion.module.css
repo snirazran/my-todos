@@ -4,6 +4,13 @@
   left: 0;
   transform-origin: 50% 60%;
   will-change: transform;
+  opacity: 0;
+  visibility: hidden;
+}
+.fly[data-placed] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .15s ease-out;
 }
 .touch {
   position: absolute;

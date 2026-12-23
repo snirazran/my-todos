@@ -117,7 +117,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
         <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 340} />
       </button>
       {friend.premium && (
-        <PlusFirefly frogRef={frogRef} width={width} paused={paused} halo
+        <PlusFirefly who={friend.userId} frogRef={frogRef} width={width} paused={paused} halo
           left={edge} right={edge + sceneWidth} perch={pad.far ? height * 0.38 - 31 : undefined} />
       )}
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
@@ -239,7 +239,7 @@ export function PondScene({ indices, premium, paused = false, friends, pinnedKee
                     <Frog ref={frogRef} width={myWidth} height={myHeight} indices={indices} visualOffsetY={0} paused={paused || !!reduceMotion} stage fidget />
                   </div>
                   {premium && (
-                    <PlusFirefly frogRef={frogRef} width={myWidth} scale={0.27} roof={0.3} paused={paused} halo
+                    <PlusFirefly who="me" frogRef={frogRef} width={myWidth} scale={0.27} roof={0.3} paused={paused} halo
                       left={myWidth * -0.04} right={myWidth * 1.04} />
                   )}
                   <button

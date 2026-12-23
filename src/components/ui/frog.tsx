@@ -1044,7 +1044,7 @@ const Frog = memo(
     );
 
     const topAt = React.useCallback((clientX: number) => {
-      const canvas = wrapperRef.current?.querySelector('canvas');
+      const canvas = dressedRef.current ? wrapperRef.current?.querySelector('canvas') : null;
       const rect = canvas?.getBoundingClientRect();
       if (!canvas || !rect?.width || !rect.height) return null;
       const column = Math.round(((clientX - rect.left) * canvas.width) / rect.width);
