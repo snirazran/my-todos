@@ -69,7 +69,7 @@ function TodayListSkeleton() {
           <div key={width} className={cn('mb-2.5 flex items-center gap-3 narrow:gap-2', TASK_PADDING, OPEN_GOAL_SURFACE)}>
             <Skeleton className="size-11 shrink-0 rounded-[15px] narrow:size-9 narrow:rounded-xl" />
             <div className="min-w-0 flex-1"><Skeleton className={cn('h-4 rounded-full', width)} /></div>
-            <Skeleton className="-my-0.5 size-[52px] shrink-0 rounded-full" />
+            <Skeleton className="-my-1 size-14 shrink-0 rounded-full" />
           </div>
         ))}
         <div className="flex h-12 items-center justify-center gap-2">

@@ -99,7 +99,7 @@ function ReminderList({ arrival, tasks, onDate, onDone, refresh }: Props & { arr
                 </span>
                 <ChevronRight size={15} className="shrink-0 text-muted-foreground" />
               </button>
-              {done ? <span role="img" aria-label="Done" className="grid size-12 shrink-0 place-items-center"><FlyPad done size={44} /></span>
+              {done ? <span role="img" aria-label="Done" className="grid size-12 shrink-0 place-items-center"><FlyPad done size={47} /></span>
                 : current && <div className="ml-auto flex items-center gap-2">
                   {alarm && <button type="button" disabled={!!busy || snoozed.includes(item.id)}
                     className="min-h-11 px-1 text-xs font-bold text-muted-foreground" onClick={() => act(item.id, true)}>
@@ -107,7 +107,7 @@ function ReminderList({ arrival, tasks, onDate, onDone, refresh }: Props & { arr
                   </button>}
                   <button type="button" disabled={!!busy} aria-label={`Mark ${name} done`} onClick={() => act(item.id, false)}
                     className="grid size-12 shrink-0 touch-manipulation place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <FlyPad size={44} paused value={taskFlyWorthNow({ checklist: current.checklist })} />
+                    <FlyPad size={47} paused value={taskFlyWorthNow({ checklist: current.checklist })} />
                   </button>
                 </div>}
             </li>

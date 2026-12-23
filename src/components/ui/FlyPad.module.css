@@ -9,7 +9,7 @@
   position: relative;
   display: block;
   flex: none;
-  margin-block: -2px;
+  margin-block: -4px;
   line-height: 0;
   transition: transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
@@ -76,7 +76,7 @@
 .check {
   stroke: #fff;
   stroke-width: 5.8;
-  transform: translate(26px, 39.4px) scale(0.55) translate(-23.4px, -26.2px);
+  transform: translate(28px, 43.1px) scale(0.55) translate(-23.4px, -26.2px);
   transition:
     transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1),
     stroke 120ms ease;
@@ -92,7 +92,7 @@
 
 .pad[data-solo] .check {
   stroke: var(--groove);
-  transform: translate(26px, 24.4px) scale(1) translate(-23.4px, -26.2px);
+  transform: translate(28px, 26.4px) scale(1.06) translate(-23.4px, -26.2px);
 }
 
 .pad:is([data-done], :has([data-tongue-claimed])) {
@@ -107,7 +107,7 @@
 }
 
 .pad:is([data-done], :has([data-tongue-hit])) .base {
-  transform: translateY(-38px);
+  transform: translateY(-42px);
 }
 
 .pad:has([data-tongue-hit]) .base {
