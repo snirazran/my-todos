@@ -11,9 +11,15 @@ import studioStyles from '@/components/ui/shop/purchase/Studio.module.css';
 import { PlusLockTag } from '@/components/ui/PlusLock';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { FilterBar, type FilterOption } from '@/components/ui/skins/FilterBar';
-import { ShelfHeader, TileArt } from '@/components/ui/skins/DressingRoom';
+import { ShelfHeader } from '@/components/ui/skins/DressingRoom';
 
 export const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
+
+const RARITY_LABEL: Partial<Record<Rarity, string>> = {
+  rare: 'text-sky-700 dark:text-sky-300',
+  epic: 'text-violet-700 dark:text-violet-300',
+  legendary: 'text-amber-700 dark:text-amber-300',
+};
 
 export function topPlusPick<T>(picks: T[], rarity: (pick: T) => Rarity, owned: (pick: T) => boolean) {
   return picks
@@ -63,12 +69,11 @@ export function PlusShelf({ hero, children }: { hero?: ReactNode; children: Reac
   );
 }
 
-export function EverydayShelf<T>({ items, category, categories, render, gridClass, icon, loading }: {
+export function EverydayShelf<T>({ items, category, categories, render, icon, loading }: {
   items: T[];
   category: (item: T) => string;
   categories: FilterOption[];
   render: (item: T, index: number) => ReactNode;
-  gridClass: string;
   icon: ReactNode;
   loading?: ReactNode;
 }) {
@@ -85,14 +90,14 @@ export function EverydayShelf<T>({ items, category, categories, render, gridClas
       {options.length > 2 && (
         <FilterBar compact centerActiveOnMount={false} active={active} options={options} onChange={setFilter} />
       )}
-      {loading || <div className={gridClass}>{shown.map(render)}</div>}
+      {loading || <div className={PICK_GRID}>{shown.map(render)}</div>}
     </section>
   );
 }
 
 export function ShopCard({
   name, rarity, price, owned, affordable, plus, hidePrice, discount, plusPrice,
-  wished, colors, index, onTap, children, fullBleed, swatches, trying,
+  wished, colors, index, onTap, children, fullBleed, swatches, trying, tall,
 }: {
   name: string;
   rarity: Rarity;
@@ -111,7 +116,10 @@ export function ShopCard({
   fullBleed?: boolean;
   swatches?: ReactNode;
   trying?: boolean;
+  tall?: boolean;
 }) {
+  const rarityLabel = RARITY_LABEL[rarity];
+  const discounted = !owned && !!discount;
   const status = owned ? 'owned' : hidePrice ? 'Plus pick'
     : `${plus ? 'Plus pick, ' : ''}${discount ? `${discount}% off, ` : ''}${price} flies${plusPrice ? ' with Plus' : ''}`;
   return (
@@ -119,19 +127,27 @@ export function ShopCard({
       aria-label={`${name}, ${RARITY_CONFIG[rarity].label}${colors && colors > 1 ? `, ${colors} colors` : ''}, ${status}`}
       style={index == null ? undefined : { animationDelay: `${Math.min(index, 11) * 35}ms` }}
       className={cn('group flex w-full min-w-0 flex-col text-left outline-none [-webkit-tap-highlight-color:transparent]', index != null && 'shop-tile-rise')}>
-      <TileArt rarity={rarity} tone="closet"
-        className={cn('aspect-[6/7] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
+      <span
+        className={cn('closet-tile relative block w-full overflow-hidden rounded-2xl bg-[#f3f6f1] dark:bg-white/[0.07] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
+          tall ? 'aspect-[4/5]' : 'aspect-[6/7]',
           trying && 'ring-2 ring-primary ring-offset-1 ring-offset-background')}>
         {children}
         {trying ? (
           <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check size={14} strokeWidth={4} /></span>
-        ) : !owned && discount ? (
-          <span className="absolute left-1 top-1 rounded-md bg-[#447d3f] px-1 text-[10px] font-black leading-[16px] text-white">−{discount}%</span>
-        ) : null}
+        ) : (discounted || rarityLabel) && (
+          <span className={cn('absolute left-2.5 top-1.5 flex', swatches ? 'flex-col items-start gap-0.5' : 'items-center gap-1')}>
+            {discounted && <span className="rounded-md bg-[#447d3f] px-1 text-[10px] font-black leading-[16px] text-white">−{discount}%</span>}
+            {rarityLabel && (
+              <span className={cn('text-[11px] font-black leading-[16px]', rarityLabel, fullBleed && 'rounded-md bg-white/90 px-1 dark:bg-black/60')}>
+                {RARITY_CONFIG[rarity].label}
+              </span>
+            )}
+          </span>
+        )}
         {swatches}
         {wished && !owned && (
           <span className={cn('absolute grid size-5 place-items-center rounded-full bg-white text-[#447d3f] shadow-sm',
-            swatches ? 'left-1 top-1' : 'right-1 top-1', swatches && (discount || trying) && 'top-7')}>
+            !swatches ? 'right-1 top-1' : discounted && rarityLabel ? 'left-1 top-11' : discounted || rarityLabel || trying ? 'left-1 top-7' : 'left-1 top-1')}>
             <Heart size={12} strokeWidth={3} fill="currentColor" />
           </span>
         )}
@@ -146,7 +162,7 @@ export function ShopCard({
               className={cn(plusPrice && 'relative mr-2 pr-[30px]', !affordable ? 'text-[#66736a]' : discount && !plusPrice && 'text-emerald-700')} />
           )}
         </span>
-      </TileArt>
+      </span>
     </button>
   );
 }
