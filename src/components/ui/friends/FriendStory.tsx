@@ -6,6 +6,7 @@ import { Check, ChevronDown, Heart, Plus } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
+import { MemoryArt } from '@/components/ui/memories/MemoryArt';
 import { PondMeter } from '@/components/ui/PondMeter';
 import { StreakPill } from '@/components/ui/TaskAdornments';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
@@ -236,9 +237,11 @@ function MomentRow({ moment, last }: { moment: StoryMoment; last: boolean }) {
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
       {!last && <span aria-hidden className="absolute bottom-0 left-[21px] top-11 w-0.5 rounded-full bg-primary/20" />}
-      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/[0.09] text-[24px] leading-none">
-        {moment.emoji ?? <Icon name={MOMENT_ICON[moment.kind]} className="size-8" />}
-      </span>
+      {moment.keepsakeId ? <MemoryArt id={moment.keepsakeId} className="size-11" /> : (
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/[0.09]">
+          <Icon name={MOMENT_ICON[moment.kind]} className="size-8" />
+        </span>
+      )}
       <div className="min-w-0 flex-1 self-center">
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 break-words text-[15px] font-bold leading-snug text-foreground">{moment.title}</p>

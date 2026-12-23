@@ -8,6 +8,7 @@ import FriendRequestModel from '@/lib/models/FriendRequest';
 import UserModel from '@/lib/models/User';
 import BackgroundModel from '@/lib/models/Background';
 import { friendshipKey } from '@/lib/friends/code';
+import { earnedKeepsakes } from '@/lib/friends/pondServer';
 import { activeStickerPin, type StickerPins } from '@/lib/friends/gifts';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
 
     const friendIds = edges.map((e) => (e.userA === userId ? e.userB : e.userA));
 
-    const [users, me, catalog, waitingGift] = await Promise.all([
+    const [users, me, catalog, waitingGift, freshMemories] = await Promise.all([
       UserModel.find({ _id: { $in: friendIds } })
         .select(
           'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId pondPin',
@@ -83,6 +84,7 @@ export async function GET(req: NextRequest) {
         .lean(),
       getCachedCatalog(),
       UserModel.exists({ 'pondParcels.to': userId }),
+      earnedKeepsakes(userId, true),
     ]);
     const byId = buildById(catalog);
 
@@ -229,6 +231,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       friends,
       giftWaiting: !!waitingGift,
+      freshMemories,
       me: me ? toSummary(me) : null,
       claimable,
       gate,

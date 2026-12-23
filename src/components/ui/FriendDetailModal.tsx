@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { MoreVertical, X, UserMinus, Check, Loader2, Clock } from 'lucide-react';
+import { MoreVertical, X, UserMinus, Check, ChevronRight, Loader2, Clock } from 'lucide-react';
 import useSWR from 'swr';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { FriendActions } from '@/components/ui/friends/SendGift';
@@ -29,6 +29,7 @@ import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import { roomBannerMetrics, roomSafeTop } from '@/lib/room/geometry';
+import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
 
 const ROOM_SHEET_OVERLAP = 28;
@@ -47,11 +48,13 @@ const inviteFetcher = (url: string) => fetch(url).then((r) => r.json());
 
 export function FriendDetailModal({
   entry,
+  viewerPremium,
   onClose,
   onRemove,
   onBuddyUp,
 }: {
   entry: FriendSummary | null;
+  viewerPremium?: boolean;
   onClose: () => void;
   onRemove: (entry: FriendSummary) => void;
   onBuddyUp: (entry: FriendSummary) => void;
@@ -61,15 +64,16 @@ export function FriendDetailModal({
   return createPortal(
     <AnimatePresence>
       {entry && (
-        <FriendPage key={entry.userId} entry={entry} onClose={onClose} onRemove={onRemove} onBuddyUp={onBuddyUp} />
+        <FriendPage key={entry.userId} entry={entry} viewerPremium={viewerPremium} onClose={onClose} onRemove={onRemove} onBuddyUp={onBuddyUp} />
       )}
     </AnimatePresence>,
     document.body,
   );
 }
 
-function FriendPage({ entry, onClose, onRemove, onBuddyUp }: {
+function FriendPage({ entry, viewerPremium, onClose, onRemove, onBuddyUp }: {
   entry: FriendSummary;
+  viewerPremium?: boolean;
   onClose: () => void;
   onRemove: (entry: FriendSummary) => void;
   onBuddyUp: (entry: FriendSummary) => void;
@@ -181,7 +185,7 @@ function FriendPage({ entry, onClose, onRemove, onBuddyUp }: {
                     </p>
                   )}
                 </div>
-                <FriendFacts entry={entry} pieces={story?.pieces ?? 0} />
+                <FriendFacts entry={entry} viewerPremium={viewerPremium} pieces={story?.pieces ?? 0} />
                 <FriendActions friend={entry} />
               </div>
 
@@ -288,12 +292,19 @@ function FriendTopBar({ entry, name, compact, onClose, onRemove }: {
   );
 }
 
-function FriendFacts({ entry, pieces }: { entry: FriendSummary; pieces: number }) {
+function FriendFacts({ entry, viewerPremium, pieces }: { entry: FriendSummary; viewerPremium?: boolean; pieces: number }) {
   const chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full bg-card px-2.5 text-[14px] font-bold text-foreground shadow-[0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08)]';
   const streak = entry.streak ?? 0;
-  if (!entry.focusing && !streak && !entry.fliesToday && !pieces) return null;
+  if (!entry.focusing && !streak && !entry.fliesToday && !pieces && !entry.premium) return null;
+  const plus = 'inline-flex min-h-8 items-center gap-1 rounded-full bg-[#f5c84c] px-2.5 text-[14px] font-black text-[#3a2700] shadow-[inset_0_-2px_0_rgba(168,122,14,0.55)]';
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5">
+      {entry.premium && (viewerPremium === false ? (
+        <button type="button" onClick={() => useUIStore.getState().setPremiumModalOpen(true, 'friend_plus')}
+          className={cn(plus, 'relative after:absolute after:-inset-1.5 focus-visible:outline-primary motion-safe:transition-transform motion-safe:active:scale-95')}>
+          Plus member<ChevronRight className="-mr-1 size-4" strokeWidth={3} aria-hidden />
+        </button>
+      ) : <span className={plus}>Plus member</span>)}
       {entry.focusing && (
         <span className={cn(chip, 'font-black text-primary')}>
           <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />Focusing now

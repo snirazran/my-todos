@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { ChevronRight, Lock } from 'lucide-react';
 import { FrogCharacter } from '@/components/profile/FrogCharacter';
 import { GrowingPond } from '@/components/profile/GrowingPond';
+import { MemoryShelf } from '@/components/profile/MemoryShelf';
 import { ProfileHero } from '@/components/profile/ProfileHero';
 import { RareFinds } from '@/components/profile/RareFinds';
 import { StickerAlbum } from '@/components/profile/StickerAlbum';
@@ -102,7 +103,7 @@ const storyFetcher = (url: string) =>
     return res.json() as Promise<ProfileStory>;
   });
 
-export type ProfilePlace = 'closet' | 'friends';
+export type ProfilePlace = 'closet' | 'friends' | 'memories';
 
 export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpenPlace }: {
   data: ProfileData;
@@ -160,6 +161,7 @@ export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpe
       {story && (
         <>
           <TicketWallet tickets={story.tickets} storiesHeard={story.storiesHeard} frogName={frogName} />
+          <MemoryShelf memories={story.memories ?? []} onOpen={() => onOpenPlace('memories')} />
           <StickerAlbum stickers={story.stickers} onOpenFriends={() => onOpenPlace('friends')} />
           <FrogCharacter traits={story.traits} frogName={frogName} />
           <RareFinds closet={story.closet} onOpenCloset={() => onOpenPlace('closet')} />

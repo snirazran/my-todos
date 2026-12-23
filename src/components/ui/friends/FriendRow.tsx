@@ -6,7 +6,8 @@ import { StreakPill } from '@/components/ui/TaskAdornments';
 import { StickerSheet } from './SendGift';
 import { PinnedSticker, PondSticker } from './PondSticker';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
-import { keepsakeEmoji } from '@/lib/friends/social';
+import { MemoryArt } from '@/components/ui/memories/MemoryArt';
+import { isKeepsakeId } from '@/lib/friends/social';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
@@ -26,7 +27,6 @@ export function FriendRow({
 }) {
   const [stickers, setStickers] = React.useState(false);
   const name = entry.name || entry.frogName;
-  const pin = keepsakeEmoji(entry.pinnedKeepsakeId);
   const tasks = entry.tasksToday ?? 0;
   const streak = entry.streak ?? 0;
 
@@ -41,11 +41,9 @@ export function FriendRow({
         <span className="relative shrink-0">
           <LeagueFrogFace indices={entry.indices} />
           <PinnedSticker pin={entry.stickerPin} position="avatar" size={22} />
-          {pin ? (
-            <span aria-label="Friendship keepsake" className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-card text-[11px] shadow-sm ring-1 ring-border/60">
-              {pin}
-            </span>
-          ) : null}
+          {isKeepsakeId(entry.pinnedKeepsakeId) && (
+            <MemoryArt id={entry.pinnedKeepsakeId} className="absolute -bottom-1.5 -right-1.5 size-[22px]" />
+          )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">

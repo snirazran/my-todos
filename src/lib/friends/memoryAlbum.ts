@@ -1,0 +1,22 @@
+import { create } from 'zustand';
+import { mutate } from 'swr';
+import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
+import type { KeepsakeId, PondData } from './social';
+
+export const useMemoryAlbum = create<{ requested: boolean }>(() => ({ requested: false }));
+
+export async function wearMemory(id: KeepsakeId | null) {
+  const response = await fetch('/api/friends/pond', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keepsakeId: id }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Could not save this. Try again.');
+  await mutate<PondData>(
+    (key) => typeof key === 'string' && key.startsWith('/api/friends/pond'),
+    (current) => (current ? { ...current, pinnedKeepsakeId: id } : current),
+    { revalidate: false },
+  );
+  mutateFriendsCaches();
+}

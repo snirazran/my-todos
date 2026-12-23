@@ -31,7 +31,6 @@ export function PondNeighbors({ without, pads = FRIEND_PADS }: { without?: strin
   if (!seats) return null;
   return pads.map((pad, i) => {
     const friend = friends?.find(({ userId }) => userId === seats[i]);
-    const small = pad.w < 0.2;
     return friend ? (
       <span key={friend.userId} className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: pad.x + '%', top: pad.y + '%', width: pad.w * 100 + '%' }}>
         <span className="absolute inset-x-[16%] bottom-[17%] h-[8%] rounded-[50%] bg-[#173a12]/30 blur-[2px]" />
@@ -40,7 +39,7 @@ export function PondNeighbors({ without, pads = FRIEND_PADS }: { without?: strin
     ) : (
       // eslint-disable-next-line @next/next/no-img-element
       <img key={'sign' + i} src={SIGN_SRC} alt="" draggable={false} className="absolute -translate-x-1/2 -translate-y-[96%]"
-        style={{ left: pad.x + '%', top: pad.cy + '%', width: pad.w * (small ? 62 : 51) + '%' }} />
+        style={{ left: pad.x + '%', top: pad.cy + '%', width: pad.w * 51 + '%' }} />
     );
   });
 }

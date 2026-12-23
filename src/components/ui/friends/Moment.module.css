@@ -3,7 +3,7 @@
   --base: max(110dvh, 43.2vw);
   --scene: calc(var(--base) * var(--zoom));
   --pad: calc(var(--base) * 0.641);
-  --frog: calc(clamp(150px, 27dvh, 250px) * var(--zoom));
+  --frog: calc(clamp(150px, 27dvh, 250px) * var(--zoom) * var(--frog-size, 1));
   --above: calc(var(--pad) - var(--frog) * 0.46 - var(--copy));
   --u: min(var(--above), 74vw, 340px);
   --copy: calc(env(safe-area-inset-top) + clamp(148px, 25dvh, 220px));

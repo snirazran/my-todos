@@ -2,6 +2,7 @@
 'use client';
 
 import { PondWordmark } from '@/components/ui/PondWordmark';
+import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 import { plusTrialOffered } from '@/lib/plus/trialOffer';
 import { NotificationPreferences } from './NotificationPreferences';
 import Link from 'next/link';
@@ -927,6 +928,7 @@ function MobileSheet({
         onOpenPlus={() => setPlusOpen(true)}
         onOpenPlace={(place) => {
           router.push(place === 'closet' ? '/wardrobe' : '/friends');
+          if (place === 'memories') useMemoryAlbum.setState({ requested: true });
           onClose();
         }}
         onCreateAccount={() => {

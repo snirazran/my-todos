@@ -163,6 +163,8 @@ export interface FrogHandle {
   /** True when the viewport point lands on painted frog pixels, not the
    *  transparent rest of the canvas. */
   hitTest: (clientX: number, clientY: number) => boolean;
+  /** Viewport y of the highest painted pixel in the column at `clientX`. */
+  topAt: (clientX: number) => number | null;
   /** Imperatively set a slot to a numeric index (Rive input value) */
   setSlotIndex: (slot: WardrobeSlot, index: number) => void;
   /** Play a one-shot emote; a smaller one never cuts off a bigger one.
@@ -1041,6 +1043,22 @@ const Frog = memo(
       [],
     );
 
+    const topAt = React.useCallback((clientX: number) => {
+      const canvas = wrapperRef.current?.querySelector('canvas');
+      const rect = canvas?.getBoundingClientRect();
+      if (!canvas || !rect?.width || !rect.height) return null;
+      const column = Math.round(((clientX - rect.left) * canvas.width) / rect.width);
+      if (column < 0 || column >= canvas.width) return null;
+      try {
+        const data = canvas.getContext('2d')?.getImageData(column, 0, 1, canvas.height).data;
+        if (!data) return null;
+        for (let y = 0; y < canvas.height; y += 1) {
+          if (data[y * 4 + 3] > HIT_TEST_MIN_ALPHA) return rect.top + (y * rect.height) / canvas.height;
+        }
+      } catch {}
+      return null;
+    }, []);
+
     const pokeEnabled = pokeable && !paused;
     useEffect(() => {
       if (!pokeEnabled) return;
@@ -1088,6 +1106,7 @@ const Frog = memo(
         );
       },
       hitTest: hitTestCanvas,
+      topAt,
       setSlotIndex(slot, index) {
         setBoundSlotIndex(slot, index);
       },

@@ -18,6 +18,7 @@ const PLACEMENTS = [
   'settings_menu',
   'insights_weekly',
   'friend_stickers',
+  'friend_plus',
   'first_gift',
   'season_plus_track',
   'season_new_user',
