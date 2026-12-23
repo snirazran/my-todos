@@ -20,6 +20,7 @@ import {
   ROOM_WIDTH,
   SHEET_LINE_GAP,
   roomPhoneCss,
+  roomSafeTop,
   roomWideMetrics,
   type RoomMetrics,
 } from '@/lib/room/geometry';
@@ -48,7 +49,7 @@ export function RoomSides({
   const { scale } = metrics;
   const offsetTop = (roomY: number) =>
     safeTop
-      ? `calc(env(safe-area-inset-top) + ${metrics.top + roomY * scale}px)`
+      ? `calc(${roomSafeTop(metrics)} + ${metrics.top + roomY * scale}px)`
       : `${metrics.top + roomY * scale}px`;
   const tileWidth = ROOM_WALLPAPER_TILE_WIDTH * scale;
   const floorStyle: CSSProperties = {

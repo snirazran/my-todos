@@ -25,6 +25,7 @@ import {
   ROOM_HEIGHT,
   ROOM_LAMP_BOX,
   ROOM_WIDTH,
+  roomSafeTop,
   type RoomMetrics,
 } from '@/lib/room/geometry';
 import { onRoomSway, setRoomLampOn, swayRoom } from '@/lib/room/roomStore';
@@ -339,7 +340,7 @@ export function RoomScene({
 
   const { scale } = metrics;
   const planeTop = safeTop
-    ? `calc(env(safe-area-inset-top) + ${metrics.top}px)`
+    ? `calc(${roomSafeTop(metrics)} + ${metrics.top}px)`
     : `${metrics.top}px`;
   const poster = roomPosterUrl(look, night);
 
@@ -418,7 +419,7 @@ export function RoomLampButton({
       }}
       className={cn('absolute rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70', className)}
       style={{
-        top: safeTop ? `calc(env(safe-area-inset-top) + ${top}px)` : top,
+        top: safeTop ? `calc(${roomSafeTop(metrics)} + ${top}px)` : top,
         left: `calc(50% + ${(ROOM_LAMP_BOX.left - centerX) * scale}px)`,
         width: ROOM_LAMP_BOX.width * scale,
         height: ROOM_LAMP_BOX.height * scale,

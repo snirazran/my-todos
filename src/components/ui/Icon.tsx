@@ -12,6 +12,7 @@ import ClosetAlbum from '../../../public/icons/ClosetAlbum.svg';
 import Furniture from '../../../public/icons/Furniture.svg';
 import ClosetAll from '../../../public/icons/ClosetAll.svg';
 import ClosetBackgrounds from '../../../public/icons/ClosetBackgrounds.svg';
+import ClosetBody from '../../../public/icons/ClosetBody.svg';
 import ClosetGifts from '../../../public/icons/ClosetGifts.svg';
 import ClosetHats from '../../../public/icons/ClosetHats.svg';
 import ClosetHeld from '../../../public/icons/ClosetHeld.svg';
@@ -56,6 +57,7 @@ const ICONS = {
   closetRoom: Furniture,
   closetAll: ClosetAll,
   closetBackgrounds: ClosetBackgrounds,
+  closetBody: ClosetBody,
   closetGifts: ClosetGifts,
   closetHats: ClosetHats,
   closetHeld: ClosetHeld,

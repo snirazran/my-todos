@@ -174,6 +174,9 @@ function closetShopLine(balance: number, slot: ClosetSlot) {
   return `Spend your ${flies} on ${SHOP_NOUN[slot]} at the Shop!`;
 }
 
+const FULL_ROW_HEIGHT = 96;
+const OPENING_LIST_HEIGHT = 140;
+
 const CLOSET_FILTER_ORDER = ['looks', 'all', 'skin', 'hat', 'body', 'held', 'background', 'container'] as const;
 
 const SET_SLOTS = ['skin', 'hat', 'body', 'hand_item', 'background'] as const;
@@ -547,21 +550,43 @@ function WardrobeManagerContent({
     }
   };
 
+  const openingScroll = () => {
+    if (activeTab !== 'inventory' || stageStickyTop === undefined) return 0;
+    const sheetTop = document.querySelector<HTMLElement>('[data-wardrobe-sticky]')?.offsetHeight ?? 0;
+    const nav = document.querySelector('[data-app-bottom-nav]')?.getBoundingClientRect();
+    if (!nav?.height) return 0;
+    const visible = nav.top - sheetTop;
+    return visible >= FULL_ROW_HEIGHT ? 0 : OPENING_LIST_HEIGHT - visible;
+  };
+
   const scrollPageToTop = () => {
     if (!embedded) return;
     document
       .getElementById('main-scroll')
-      ?.scrollTo({ top: 0, behavior: 'smooth' });
+      ?.scrollTo({ top: openingScroll(), behavior: 'smooth' });
   };
 
   const scrolledTabRef = React.useRef(activeTab);
   React.useLayoutEffect(() => {
     if (!embedded || scrolledTabRef.current === activeTab) return;
     scrolledTabRef.current = activeTab;
-    document
-      .getElementById('main-scroll')
-      ?.scrollTo({ top: 0, behavior: 'instant' });
+    const open = () =>
+      document
+        .getElementById('main-scroll')
+        ?.scrollTo({ top: openingScroll(), behavior: 'instant' });
+    open();
+    const frame = requestAnimationFrame(open);
+    return () => cancelAnimationFrame(frame);
   }, [embedded, activeTab]);
+
+  const listReady = !!data;
+  React.useLayoutEffect(() => {
+    if (!embedded || !listReady) return;
+    const scroller = document.getElementById('main-scroll');
+    if (scroller && scroller.scrollTop === 0) {
+      scroller.scrollTo({ top: openingScroll(), behavior: 'instant' });
+    }
+  }, [embedded, listReady]);
 
   // Filter change handler to mark category as visited
   const handleFilterChange = (cat: FilterCategory | 'album') => {
@@ -1487,7 +1512,7 @@ function WardrobeManagerContent({
                   <motion.div
                     key="stage-rail"
                     {...stagePillMotion(1)}
-                    className="fixed right-4 top-[calc(88px+env(safe-area-inset-top))] flex origin-right flex-col items-center gap-4 md:absolute md:right-0 md:top-[172px] md:gap-3"
+                    className="fixed right-4 top-[calc(68px+env(safe-area-inset-top))] flex origin-right flex-col items-center gap-4 md:absolute md:right-0 md:top-[172px] md:gap-3"
                   >
                     <StyleShuffleClosetButton />
                     <SaveOutfitButton saved={outfits.saved} onClick={outfits.saveNow} />
@@ -1513,7 +1538,7 @@ function WardrobeManagerContent({
             )}
             style={
               embedded && activeTab !== 'trade' && stageStickyTop !== undefined
-                ? { top: stageStickyTop }
+                ? { top: stageStickyTop, transition: 'top 320ms cubic-bezier(0.32, 0.72, 0, 1)' }
                 : undefined
             }
           >
@@ -1670,7 +1695,7 @@ function WardrobeManagerContent({
                           { id: 'all', label: 'All', icon: <AppIcon name="closetAll" /> },
                           { id: 'skin', label: 'Skins', icon: <AppIcon name="closetSkins" /> },
                           { id: 'hat', label: 'Hats', icon: <AppIcon name="closetHats" /> },
-                          { id: 'body', label: 'Body', icon: <AppIcon name="wardrobe" /> },
+                          { id: 'body', label: 'Body', icon: <AppIcon name="closetBody" /> },
                           { id: 'held', label: 'Held', icon: <AppIcon name="closetHeld" /> },
                           ...(backgroundsHidden
                             ? []
@@ -1786,7 +1811,7 @@ function WardrobeManagerContent({
                         equipped={data.wardrobe?.equipped ?? {}}
                         equippedBgId={bg.equipped}
                         unseen={unseenInventorySet}
-                        leading={
+                        trailing={
                           activeFilter === 'all'
                             ? ownedGiftCards.map(renderGiftTile)
                             : undefined
