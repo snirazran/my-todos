@@ -1640,7 +1640,7 @@ function QuestSeasonEventOverlay({
       >
         <div
           ref={scrollAreaRef}
-          className="no-scrollbar relative min-h-0 flex-1 select-none overflow-y-auto overscroll-contain md:bg-muted/40"
+          className="no-scrollbar relative min-h-0 flex-1 select-none overflow-y-auto overscroll-none md:bg-muted/40"
         >
           <div className="mx-auto min-h-full w-full bg-background md:max-w-[36rem] md:border-x md:border-border/50">
             <div className="relative z-10">

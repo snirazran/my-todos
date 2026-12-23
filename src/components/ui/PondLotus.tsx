@@ -1,9 +1,10 @@
+import type { CSSProperties } from 'react';
 import styles from './PondLotus.module.css';
 
 // Petals pivot at their shared base so the bud can bloom without moving the stem.
-export function PondLotus({ open }: { open: boolean }) {
+export function PondLotus({ open }: { open: boolean | number }) {
   return (
-    <g data-open={open} stroke="#63334a" strokeWidth="3.5">
+    <g style={{ '--open': Number(open) } as CSSProperties} stroke="#63334a" strokeWidth="3.5">
       <path fill="#ff87aa" d="M0 0Q-34-19 0-57Q34-19 0 0Z" />
       <path fill="#ffb8cc" d="M0-50Q-13-33-8-19Q-1-33 0-50" stroke="none" />
       <g className={styles.rear}>

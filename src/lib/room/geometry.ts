@@ -34,28 +34,16 @@ const WIDE_HEADER_HEIGHT = 64;
 const PHONE_MIN_WIDTH = 320;
 const BUBBLE_GAP = 6;
 
-export type RoomPlacement = 'home' | 'closet';
-
-type RoomFraming = { crop: number; sheetY: number; sheetPad?: number };
-
 const ROOM_BED_BOTTOM = 1050;
 const ROOM_ENERGY_BAR_HEIGHT = 36;
 const ROOM_ENERGY_BAR_GAP = 8;
 const ENERGY_BAR_ROOM = ROOM_ENERGY_BAR_HEIGHT + ROOM_ENERGY_BAR_GAP + 2;
 
-const FRAMING: Record<RoomPlacement, { phone: RoomFraming; wide: RoomFraming }> = {
-  home: {
-    phone: { crop: 0, sheetY: ROOM_BED_BOTTOM, sheetPad: ENERGY_BAR_ROOM },
-    wide: { crop: 70, sheetY: ROOM_BED_BOTTOM, sheetPad: ENERGY_BAR_ROOM },
-  },
-  closet: {
-    phone: { crop: 110, sheetY: 1124 },
-    wide: { crop: 150, sheetY: 1260 },
-  },
-};
+const WIDE_CROP = 70;
+
+export const SHEET_LINE_GAP = 8;
 
 export type RoomMetrics = {
-  placement: RoomPlacement;
   wide: boolean;
   sides: boolean;
   scale: number;
@@ -98,27 +86,20 @@ export function withFrogArtBottom(metrics: RoomMetrics, artBottom: number): Room
   return { ...metrics, ...roomFrogBox(metrics.scale, metrics.top, artBottom) };
 }
 
-export function roomMetrics(
-  viewportWidth: number,
-  placement: RoomPlacement,
-): RoomMetrics {
+export function roomMetrics(viewportWidth: number): RoomMetrics {
   const wide = viewportWidth >= WIDE_MIN_WIDTH;
   const scale = wide
     ? WIDE_SCALE
     : Math.max(PHONE_MIN_WIDTH, viewportWidth) / ROOM_PHONE_SPAN;
-  const { crop, sheetY, sheetPad = 0 } = wide
-    ? FRAMING[placement].wide
-    : FRAMING[placement].phone;
-  const top = (wide ? WIDE_HEADER_HEIGHT : 0) - crop * scale;
+  const top = wide ? WIDE_HEADER_HEIGHT - WIDE_CROP * scale : 0;
   const { frogWidth, frogHeight, frogTop, frogArtTop } = roomFrogBox(scale, top);
 
   return {
-    placement,
     wide,
     sides: viewportWidth > ROOM_WIDTH * scale,
     scale,
     top,
-    sheetTop: Math.round(top + sheetY * scale + sheetPad),
+    sheetTop: Math.round(top + ROOM_BED_BOTTOM * scale + ENERGY_BAR_ROOM),
     frogWidth,
     frogHeight,
     frogTop,
@@ -130,18 +111,18 @@ export function roomMetrics(
   };
 }
 
-export function roomWideMetrics(placement: RoomPlacement): RoomMetrics {
-  return { ...roomMetrics(WIDE_MIN_WIDTH, placement), sides: true };
+export function roomWideMetrics(): RoomMetrics {
+  return { ...roomMetrics(WIDE_MIN_WIDTH), sides: true };
 }
 
-export function roomPhoneCss(placement: RoomPlacement) {
-  const { crop, sheetY, sheetPad = 0 } = FRAMING[placement].phone;
+export function roomPhoneCss() {
   const length = (units: number) =>
     `calc(max(${PHONE_MIN_WIDTH}px, 100vw) * ${units / ROOM_PHONE_SPAN})`;
   return {
     length,
-    top: length(-crop),
-    sheetTop: `calc(${length(sheetY - crop)} + ${sheetPad}px)`,
+    top: 0,
+    sheetTop: `calc(${length(ROOM_BED_BOTTOM)} + ${ENERGY_BAR_ROOM}px)`,
+    frogWidth: length((FROG_ARTBOARD_WIDTH * ROOM_FROG_ART_WIDTH) / FROG_ART_WIDTH),
   };
 }
 
@@ -157,7 +138,6 @@ export function roomBannerMetrics(width: number, sheetOverlap: number) {
   const frog = roomFrogBox(scale, top);
   const height = Math.round((BANNER_SHEET_Y - BANNER_CROP_TOP) * scale + sheetOverlap);
   const metrics: RoomMetrics = {
-    placement: 'closet',
     wide: false,
     sides: false,
     scale,
@@ -187,4 +167,10 @@ export function roomBannerMetrics(width: number, sheetOverlap: number) {
     frogLeft: Math.round(frogCenter - frog.frogWidth / 2),
     guest,
   };
+}
+
+export function roomSafeTop({ wide, top }: Pick<RoomMetrics, 'wide' | 'top'>) {
+  return wide
+    ? 'env(safe-area-inset-top)'
+    : `min(env(safe-area-inset-top), ${Math.max(0, -top)}px)`;
 }

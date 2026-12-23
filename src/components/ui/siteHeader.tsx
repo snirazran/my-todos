@@ -2,6 +2,7 @@
 'use client';
 
 import { PondWordmark } from '@/components/ui/PondWordmark';
+import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 import { plusTrialOffered } from '@/lib/plus/trialOffer';
 import { NotificationPreferences } from './NotificationPreferences';
 import Link from 'next/link';
@@ -63,7 +64,7 @@ import {
 } from 'framer-motion';
 import { ShieldCheck, Tags } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
-import Fly from '@/components/ui/fly';
+import { ThornHopIcon } from '@/components/fly-game/ThornHopIcon';
 import { FlyCounter } from '@/components/ui/FlyCounter';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { JournalComposer } from '@/components/journal/JournalComposer';
@@ -73,12 +74,6 @@ import { JournalPanel } from '@/components/journal/JournalPanel';
 import { StreakChip } from '@/components/ui/streak/StreakChip';
 import { CurrencyShop } from './shop/CurrencyShop';
 import { HelpCenterPanel, ContactPanel } from '@/components/ui/HelpCenter';
-import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
-import type {
-  FocusCategoryTagMap,
-  MacroCategoryDefinition,
-  MacroCategoryId,
-} from '@/lib/quests/types';
 import { cn } from '@/lib/utils';
 
 export default function SiteHeader() {
@@ -187,7 +182,7 @@ export default function SiteHeader() {
           href="/"
           className="relative inline-flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
         >
-          <PondWordmark curved className="w-[108px] text-primary transition-opacity group-hover:opacity-90" />
+          <PondWordmark className="w-[108px] text-primary transition-opacity group-hover:opacity-90" />
         </Link>
 
         <CurrencyShop />
@@ -323,7 +318,6 @@ export default function SiteHeader() {
 // ג”€ג”€ג”€ Sub-Components ג”€ג”€ג”€
 
 import {
-  Menu,
   X,
   Settings,
   CloudUpload,
@@ -559,7 +553,7 @@ function MobileMenuButton({
         'text-muted-foreground hover:text-foreground',
       )}
     >
-      {isOpen ? <X className="w-6 h-6" /> : room ? <RoomMenuIcon /> : <Menu className="w-6 h-6" />}
+      {isOpen ? <X className="w-6 h-6" /> : room ? <RoomMenuIcon /> : <Icon name="menu" className="size-8" />}
     </button>
   );
 }
@@ -699,7 +693,6 @@ function MobileSheet({
   const [toast, setToast] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
-  const [areasOpen, setAreasOpen] = useState(false);
   const [railGuestSignOut, setRailGuestSignOut] = useState(false);
   const openFocusLauncher = useFrogodoroUiStore((state) => state.openFocusLauncher);
   const { canEnable: canEnableNotifs, isEnabled: notifsEnabled, isNative, isWeb, enableOrConfigure, disable: disableNotifs, loading: notifLoading } = useNotificationStatus();
@@ -718,7 +711,7 @@ function MobileSheet({
   useEffect(() => {
     if (cover && isOpen) new Image().src = cover;
   }, [cover, isOpen]);
-  const { data: questsData, error: questsError, mutate: mutateQuests } = useSWR<QuestAreasInfo>(
+  const { data: questsData, error: questsError, mutate: mutateQuests } = useSWR<{ achievements?: ProfileData['achievements'] }>(
     isOpen && showAuth && user
       ? `/api/quests?view=home&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`
       : null,
@@ -849,7 +842,6 @@ function MobileSheet({
           router.push('/insights');
           onClose();
         }}
-        onOpenQuestFocus={() => setAreasOpen(true)}
         onInviteFriends={() => setInviteOpen(true)}
         onOpenCommunity={() => setView('community')}
         onOpenProfile={() => setView('profile')}
@@ -887,7 +879,6 @@ function MobileSheet({
       <PreferencesView
         theme={theme}
         setTheme={setTheme}
-        onOpenQuestOnboarding={() => setAreasOpen(true)}
       />
     ) : view === 'notifications' ? (
       <NotificationsView
@@ -937,6 +928,7 @@ function MobileSheet({
         onOpenPlus={() => setPlusOpen(true)}
         onOpenPlace={(place) => {
           router.push(place === 'closet' ? '/wardrobe' : '/friends');
+          if (place === 'memories') useMemoryAlbum.setState({ requested: true });
           onClose();
         }}
         onCreateAccount={() => {
@@ -996,25 +988,6 @@ function MobileSheet({
       </AnimatePresence>
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <PlusUpgradeModal open={plusOpen} placement="settings_menu" onClose={() => setPlusOpen(false)} />
-      {questsData?.onboarding && (
-        <QuestOnboardingPopup
-          show={areasOpen}
-          zIndex={1360}
-          isCompleted={!!questsData.onboarding.complete}
-          initialSelectedCategoryIds={questsData.onboarding.selectedCategoryIds ?? []}
-          initialCategoryTagMap={questsData.onboarding.categoryTagMap ?? []}
-          categories={questsData.macroCategories ?? []}
-          isPremium={!!questsData.isPremium}
-          onClose={() => setAreasOpen(false)}
-          onCompleted={() => {
-            setAreasOpen(false);
-            void mutateQuests();
-            void swrMutate(
-              (key: unknown) => typeof key === 'string' && key.startsWith('/api/tasks'),
-            );
-          }}
-        />
-      )}
       {railGuestSignOut && (
         <GuestSignOutConfirm
           onCancel={() => setRailGuestSignOut(false)}
@@ -1294,7 +1267,7 @@ function MobileSheet({
           className="fixed z-[1340] inset-0 h-[100dvh] w-full overflow-hidden bg-[hsl(var(--board-list))] will-change-transform"
         >
         <motion.div
-          className="absolute inset-0 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-contain"
+          className="absolute inset-0 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-none"
           style={{ x: mainParallaxX }}
         >
         <div className="w-full" inert={view !== 'main'} aria-hidden={view !== 'main'}>
@@ -1338,7 +1311,7 @@ function MobileSheet({
               subviewControls.start({ x: 0, transition: settleSpring(info.velocity.x) });
             }
           }}
-          className="absolute inset-0 z-20 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-contain bg-[hsl(var(--board-list))] shadow-[-12px_0_32px_rgba(15,23,42,0.12)] will-change-transform"
+          className="absolute inset-0 z-20 scroll-pt-[calc(env(safe-area-inset-top)+4rem)] overflow-y-auto overscroll-none bg-[hsl(var(--board-list))] shadow-[-12px_0_32px_rgba(15,23,42,0.12)] will-change-transform"
         >
         <div className="w-full">
           <SettingsHeader title={viewTitles[view]} onBack={goBack} />
@@ -1386,17 +1359,6 @@ function SettingsHeader({ title, onClose, onBack }: {
   );
 }
 
-type QuestAreasInfo = {
-  achievements?: ProfileData['achievements'];
-  isPremium?: boolean;
-  onboarding?: {
-    complete: boolean;
-    selectedCategoryIds: MacroCategoryId[];
-    categoryTagMap: FocusCategoryTagMap[];
-  };
-  macroCategories?: MacroCategoryDefinition[];
-};
-
 function MainView({
   displayName,
   frogName,
@@ -1415,7 +1377,6 @@ function MainView({
   onOpenIntegrations,
   onOpenFocusTimer,
   onOpenPatterns,
-  onOpenQuestFocus,
   onInviteFriends,
   onOpenCommunity,
   onOpenProfile,
@@ -1450,7 +1411,6 @@ function MainView({
   onOpenIntegrations: () => void;
   onOpenFocusTimer: () => void;
   onOpenPatterns: () => void;
-  onOpenQuestFocus: () => void;
   onInviteFriends: () => void;
   onOpenCommunity: () => void;
   onOpenProfile: () => void;
@@ -1539,7 +1499,7 @@ function MainView({
         </div>
       )}
 
-      <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenQuestFocus={onOpenQuestFocus} onOpenPatterns={onOpenPatterns} />
+      <ShortcutGrid onOpenFocusTimer={onOpenFocusTimer} onOpenPatterns={onOpenPatterns} />
 
       {!isDesktop && (
         <div className={cn(HOME_CARD_SURFACE, 'overflow-hidden')}>
@@ -1616,9 +1576,9 @@ function MainView({
           onClick={onOpenCommunity}
         />
         <MenuRow
-          icon={<Fly size={34} interactive={false} alwaysPlay className="dark:rounded-full dark:bg-[#cfe9bd]" />}
+          icon={<ThornHopIcon />}
           label="Thorn Hop"
-          description="One round a day. Race your friends."
+          description="New course daily. Race your friends."
           onClick={() => window.location.assign('/fly-catch')}
         />
       </MenuSection>
@@ -1746,11 +1706,9 @@ function GuestSignOutConfirm({
 function PreferencesView({
   theme,
   setTheme,
-  onOpenQuestOnboarding,
 }: {
   theme?: string;
   setTheme: (t: string) => void;
-  onOpenQuestOnboarding: () => void;
 }) {
   return (
     <div className="space-y-5">
@@ -1769,15 +1727,6 @@ function PreferencesView({
       <MenuSection title="Feedback">
         <HapticsToggleRow />
         <CatchSoundsToggleRow />
-      </MenuSection>
-
-      <MenuSection title="Quests">
-        <MenuRow
-          icon={<Icon name="compass" className="size-10" />}
-          label="Areas"
-          description="Pick what your quests focus on"
-          onClick={onOpenQuestOnboarding}
-        />
       </MenuSection>
 
       <MenuSection title="Wardrobe">
@@ -2147,11 +2096,9 @@ function WidgetPromoIcon() {
 function ShortcutGrid({
   onOpenFocusTimer,
   onOpenPatterns,
-  onOpenQuestFocus,
 }: {
   onOpenFocusTimer: () => void;
   onOpenPatterns: () => void;
-  onOpenQuestFocus: () => void;
 }) {
   const { user } = useAuth();
   const router = useRouter();
@@ -2163,11 +2110,10 @@ function ShortcutGrid({
     { icon: 'clock', label: 'Focus timer', onClick: onOpenFocusTimer },
     { icon: 'patterns', label: 'Your patterns', onClick: onOpenPatterns },
     { icon: 'shuffle', label: 'Style Shuffle', onClick: () => openStyleShuffle('menu') },
-    { icon: 'compass', label: 'Areas', onClick: onOpenQuestFocus },
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-2 md:gap-3">
+    <div className="grid grid-cols-3 gap-2 md:gap-3">
       {shortcuts.map((shortcut) => (
         <button
           key={shortcut.label}

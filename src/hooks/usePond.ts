@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { mutateFriendsCaches } from './useFriendsSync';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
-import type { PondData, KeepsakeId } from '@/lib/friends/social';
+import type { PondData } from '@/lib/friends/social';
 import type { ActiveFrogodoroTimer } from '@/lib/types/UserDoc';
 
 export async function pondFetcher<T>(url: string): Promise<T> {
@@ -32,17 +32,5 @@ export function usePond(enabled: boolean) {
     } catch (err) { setActionError(err instanceof Error ? err.message : 'Could not open this room. Try again.'); return null; }
     finally { setBusy(false); }
   }, [busy, mutate]);
-  const pinKeepsake = useCallback(async (id: KeepsakeId | null) => {
-    if (busy) return false;
-    setBusy(true); setActionError(null);
-    try {
-      const response = await fetch('/api/friends/pond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepsakeId: id }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not wear this keepsake. Try again.');
-      await mutate((current) => current ? { ...current, pinnedKeepsakeId: id } : current, { revalidate: false });
-      mutateFriendsCaches(); return true;
-    } catch (err) { setActionError(err instanceof Error ? err.message : 'Could not wear this keepsake. Try again.'); return false; }
-    finally { setBusy(false); }
-  }, [busy, mutate]);
-  return { data, error, mutate, busy, actionError, clearActionError: () => setActionError(null), roomAction, pinKeepsake };
+  return { data, error, mutate, busy, actionError, clearActionError: () => setActionError(null), roomAction };
 }

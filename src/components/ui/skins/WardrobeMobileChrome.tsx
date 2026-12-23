@@ -39,13 +39,15 @@ export function WardrobeMobileChrome() {
       {!onTrade && (
       <button
         type="button"
+        aria-label="Shop"
+        title="Shop"
         data-fly-fade
         onClick={() => {
           hapticTick();
           router.push('/shop');
         }}
         className={cn(
-          'group fixed right-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[90] flex flex-col items-center gap-0.5 focus-visible:outline-none md:hidden',
+          'group fixed right-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[90] focus-visible:outline-none md:hidden',
           loading && 'pointer-events-none',
         )}
       >
@@ -60,9 +62,6 @@ export function WardrobeMobileChrome() {
           {shopGiftReady && (
             <GiftBadge className="absolute -right-2 -top-2 animate-in zoom-in duration-300" />
           )}
-        </span>
-        <span className="text-[11px] font-black leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]">
-          Shop
         </span>
       </button>
       )}

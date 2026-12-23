@@ -1,6 +1,11 @@
 import { addDaysYMD } from '@/lib/taskOccurrence';
-import { neutralToRRule, parseRRule, countToEndDate } from '../recurrence';
-import { defaultEnd, instantToZoned, untilUtcForDate } from '../time';
+import {
+  countToEndDate,
+  localizeRecurrence,
+  neutralToRRule,
+  parseRRule,
+} from '../recurrence';
+import { defaultEnd, instantToZoned, untilUtcForDate, zonedToUtc } from '../time';
 import type { NeutralEvent } from '../types';
 import type { GoogleEvent } from './client';
 
@@ -88,10 +93,17 @@ function parseExdates(recurrence: string[], tz: string): string[] {
     if (!line.toUpperCase().startsWith('EXDATE')) continue;
     const colon = line.indexOf(':');
     if (colon < 0) continue;
+    const tzid = line.slice(0, colon).match(/TZID=([^;]+)/i)?.[1];
     for (const value of line.slice(colon + 1).split(',')) {
-      const m = value.match(/^(\d{4})(\d{2})(\d{2})/);
-      if (m) out.push(`${m[1]}-${m[2]}-${m[3]}`);
-      void tz;
+      const m = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{2}(Z?))?/);
+      if (!m) continue;
+      const ymd = `${m[1]}-${m[2]}-${m[3]}`;
+      const zone = m[6] ? 'UTC' : tzid;
+      out.push(
+        m[4] && zone
+          ? instantToZoned(zonedToUtc(ymd, `${m[4]}:${m[5]}`, zone).toISOString(), tz).ymd
+          : ymd,
+      );
     }
   }
   return Array.from(new Set(out)).sort();
@@ -158,7 +170,13 @@ export function googleToNeutral(g: GoogleEvent, userTz: string): GoogleParseResu
     const parsed = parseRRule(rruleLine.slice(6), userTz);
     if (!parsed.supported)
       return { kind: 'unsupported-recurrence', neutral, reason: parsed.reason };
-    const rec = parsed.recurrence;
+    const eventStart =
+      g.start.dateTime && g.start.timeZone
+        ? instantToZoned(g.start.dateTime, g.start.timeZone).ymd
+        : startDate;
+    const rec = localizeRecurrence(parsed.recurrence, eventStart, startDate);
+    if (!rec)
+      return { kind: 'unsupported-recurrence', neutral, reason: 'timezone day shift' };
     if (parsed.count !== undefined) {
       rec.until = countToEndDate(rec, startDate, parsed.count);
       if (!rec.until)

@@ -16,7 +16,9 @@ import {
   type StarterProfile,
   type StarterTaskTemplate,
 } from './starterPlan';
+import type { FocusArea } from './types';
 import {
+  defaultAreaIdeasFor,
   defaultAreaPresentationFor,
   defaultBarriersFor,
   defaultStarterTasksFor,
@@ -70,6 +72,20 @@ export function starterAreaPresentation(category: {
   return {
     emoji: preset?.emoji ?? '✨',
     label: sentence || preset?.label || category.name,
+  };
+}
+
+export function focusAreaView(category: {
+  id: string;
+  name: string;
+  shortLabel?: string;
+  onboardingSentence?: string;
+}): FocusArea {
+  return {
+    id: category.id,
+    ...starterAreaPresentation(category),
+    short: category.name,
+    ideas: defaultAreaIdeasFor(category.name, category.shortLabel),
   };
 }
 

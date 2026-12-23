@@ -36,6 +36,7 @@ export interface CalendarConnectionDoc {
   calendarCtags?: Record<string, string>; // per source-calendar ctag (Apple)
   lastFullSyncAt?: Date;
   lastIncrementalSyncAt?: Date;
+  lastExpansionAt?: Date;
   nextPollAt?: Date;
   syncRequestedAt?: Date;
   channelId?: string;
@@ -79,6 +80,7 @@ const CalendarConnectionSchema = new Schema<CalendarConnectionDoc>(
     calendarCtags: { type: Schema.Types.Mixed },
     lastFullSyncAt: { type: Date },
     lastIncrementalSyncAt: { type: Date },
+    lastExpansionAt: { type: Date },
     nextPollAt: { type: Date },
     syncRequestedAt: { type: Date },
     channelId: { type: String },

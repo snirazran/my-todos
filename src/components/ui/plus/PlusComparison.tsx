@@ -1,7 +1,7 @@
 'use client';
 
 import { useReducedMotion } from 'framer-motion';
-import Fly from '@/components/ui/fly';
+import { Firefly } from '@/components/ui/companion/Firefly';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { PLUS_PERKS as perks } from '@/lib/plusPaywall';
 import { DEFAULT_SHOP_SALES as shop, rerollsAllowed } from '@/lib/skins/shopSales';
@@ -38,13 +38,13 @@ export function PlusComparison({ frogName, leaving = false }: { frogName?: strin
       {!leaving && <h2>Free vs Plus</h2>}
       <div className={styles.buddy}>
         <div className={styles.art} aria-hidden>
-          <Fly premium interactive={false} alwaysPlay size={118} paused={!!reduced} />
+          <Firefly size={92} halo paused={!!reduced} />
         </div>
         <div>
-          <h3>Golden fly companion</h3>
+          <h3>Golden firefly companion</h3>
           <p>{leaving
-            ? `When Plus ends, the golden fly will stop following ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`
-            : `Only with Plus, a little friend flutters beside ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`}</p>
+            ? `When Plus ends, the golden firefly will stop following ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`
+            : `Only with Plus, a golden firefly lives beside ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`}</p>
         </div>
       </div>
       <table className={styles.table}>

@@ -1493,7 +1493,10 @@ export function RewardDetailsPopup({
       onClick={onClose}
     >
       <div
-        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-2xl sm:p-6"
+        className={cn(
+          'max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-2xl sm:p-6',
+          rewards.length === 1 && 'sm:max-w-sm',
+        )}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4 pb-4 border-b border-border/40">
@@ -1515,7 +1518,7 @@ export function RewardDetailsPopup({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mt-5 sm:gap-4">
+        <div className={cn('grid grid-cols-2 gap-3 mt-5 sm:gap-4', rewards.length === 1 && 'sm:mx-auto sm:max-w-60 sm:grid-cols-1')}>
           {rewards.map((reward, index) => (
             <QuestRewardDetailCard
               key={`${index}-${reward.type}-${reward.itemId ?? reward.amount ?? reward.minAmount ?? ''}`}

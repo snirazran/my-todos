@@ -3,6 +3,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 
@@ -47,8 +48,8 @@ export function QuestDialogContent({ title, children, busy = false, onBack, requ
           event.preventDefault();
           opener.current?.focus({ preventScroll: true });
         }}
-        className={cn('fixed z-[1321] flex flex-col overflow-hidden text-card-foreground', backdrop
-          ? 'dark inset-0 bg-[#1c1c54] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-300 animate-in fade-in-0'
+        className={cn('fixed z-[1321] flex flex-col overflow-hidden text-card-foreground', backdrop && [STAGE_WINDOW, 'framed:h-[min(46rem,calc(100dvh-2rem))]'], backdrop
+          ? 'dark inset-0 bg-[#0b2c2b] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-300 animate-in fade-in-0'
           : 'left-1/2 top-1/2 max-h-[86dvh] w-[calc(100%-1.5rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[26px] bg-card shadow-2xl')}
       >
         {backdrop}
@@ -62,7 +63,7 @@ export function QuestDialogContent({ title, children, busy = false, onBack, requ
             <X size={18} strokeWidth={2.75} />
           </span>
         </Dialog.Close>}
-        <div className={cn('min-h-0 overflow-y-auto overscroll-contain', backdrop && 'relative flex flex-1 flex-col overflow-x-hidden')}>{children}</div>
+        <div className={cn('min-h-0 overflow-y-auto overscroll-none', backdrop && 'relative flex flex-1 flex-col overflow-x-hidden')}>{children}</div>
       </Dialog.Content>
     </Dialog.Portal>
   );

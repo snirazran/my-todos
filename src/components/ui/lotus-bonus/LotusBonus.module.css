@@ -13,9 +13,8 @@
   --petal-line: #63334a;
   --pod: #ffc24f;
   --pod-shine: #fff1a1;
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 9999;
   display: flex;
   align-items: center;
   justify-content: center;

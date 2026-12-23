@@ -65,7 +65,7 @@ export function DepartmentSwitch({
     <div
       role="tablist"
       aria-label="Department"
-      className={cn('grid h-12 grid-cols-2 gap-1 rounded-[16px] bg-muted p-1', className)}
+      className={cn('grid h-12 grid-cols-2 grid-rows-1 gap-1 rounded-[16px] bg-muted p-1', className)}
     >
       {options.map((option) => {
         const active = option.id === value;
@@ -81,9 +81,9 @@ export function DepartmentSwitch({
               onChange(option.id);
             }}
             className={cn(
-              'flex min-w-0 items-center justify-center gap-2 rounded-[12px] text-[14px] font-black [@container(max-width:280px)]:gap-1 [@container(max-width:280px)]:text-xs [@container(max-width:225px)]:flex-col [@container(max-width:225px)]:gap-0 [@container(max-width:225px)]:text-[11px] [@container(max-width:225px)]:leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              'flex min-w-0 items-center justify-center gap-2 rounded-[12px] text-[14px] font-black [@container(min-width:226px)_and_(max-width:280px)]:gap-1 [@container(min-width:226px)_and_(max-width:280px)]:text-xs [@container(max-width:225px)]:flex-col [@container(max-width:225px)]:gap-0.5 [@container(max-width:225px)]:text-[11px] [@container(max-width:225px)]:leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               active
-                ? 'bg-card text-primary shadow-[0_2px_0_0_rgba(15,23,42,0.08)]'
+                ? 'bg-card text-primary shadow-[0_0_4px_rgba(15,23,42,0.12)]'
                 : 'text-muted-foreground',
             )}
           >
@@ -190,9 +190,9 @@ function FurnitureShopTile({
     <ShopCard name={familyName(family)} rarity={rep.rarity} price={price}
       owned={allOwned} affordable={affordable} index={index} onTap={() => onTap(rep)}
       plus={plus} hidePrice={hidePrice} discount={sale?.percent} plusPrice={!!sale && !isPlus}
-      fullBleed={wide} colors={family.items.length}
+      tall fullBleed={wide} colors={family.items.length}
       swatches={family.items.length > 1 && <ColourDots items={family.items} />}>
-      <span className={cn('absolute inset-0', !wide && 'bottom-[21%]')}>
+      <span className={cn('absolute inset-0', !wide && 'top-3.5 bottom-[calc(5%+2rem)]')}>
         <FurnitureArt item={rep} />
       </span>
     </ShopCard>
@@ -278,7 +278,6 @@ export function FurnitureShopShelves({
   } = furniture;
   const owned = useGiftMode() ? new Set<string>() : myFurniture;
   const countdown = useCountdown(endsAt);
-  const { cols, gridClass } = useShelfGrid();
 
   const { special, plusPicks, everyday } = useMemo(() => {
     const visible = catalog.filter((item) => !item.hidden && !isFreeFurniture(item));
@@ -375,7 +374,7 @@ export function FurnitureShopShelves({
                 <PlusHero name={familyName(plusHero)} rarity={plusHero.items[0].rarity} action="See it in my room"
                   price={isPlus ? plusHero.items[0].priceFlies : undefined}
                   onTap={() => onOpen(plusHero.items.find((item) => !owned.has(item.id)) ?? plusHero.items[0])}>
-                  <span className="relative block h-full w-full"><FurnitureArt item={plusHero.items[0]} /></span>
+                  <span className="relative block h-[74%] w-full self-start"><FurnitureArt item={plusHero.items[0]} /></span>
                 </PlusHero>
               )}>
                 {plusPicks.filter((family) => family !== plusHero).map((family, index) => (
@@ -389,9 +388,9 @@ export function FurnitureShopShelves({
       </section>
       <EverydayShelf
         icon={<Icon name="closetRoom" className="mr-1 size-9 shrink-0" />}
-        items={everyday} categories={furnitureCategories(furniture)} gridClass={gridClass}
+        items={everyday} categories={furnitureCategories(furniture)}
         category={(family) => family.items[0].spot}
-        loading={loading && <GridSkeleton gridClass={gridClass} count={cols * 2} />}
+        loading={loading && <GridSkeleton gridClass={PICK_GRID} count={12} />}
         render={(family, index) => (
           <FurnitureShopTile key={family.key} family={family} owned={owned} balance={balance}
             index={index} onTap={onOpen} />
@@ -468,17 +467,25 @@ export function FurnitureClosetGrid({
   furniture,
   filter,
   onVisitShop,
+  onPlaced,
 }: {
   furniture: FurnitureState;
   filter: FurnitureFilter;
   onVisitShop: () => void;
+  onPlaced: (item: FurnitureItem) => void;
 }) {
   const { catalog, owned, counts, isPlaced, place, isLoading, data } = furniture;
   const { gridClass } = useShelfGrid();
 
   const items = useMemo(() => {
-    const mine = catalog.filter(
-      (item) => !isFreeFurniture(item) && owned.has(item.id) && (filter === 'all' || item.spot === filter),
+    const available = catalog.filter((item) => owned.has(item.id));
+    const collectedSpots = new Set(
+      available.filter((item) => !isFreeFurniture(item)).map((item) => item.spot),
+    );
+    const mine = available.filter(
+      (item) =>
+        (filter === 'all' || item.spot === filter) &&
+        (collectedSpots.has(item.spot) || !isPlaced(item)),
     );
     return mine.sort(
       (a, b) =>
@@ -486,7 +493,7 @@ export function FurnitureClosetGrid({
         rarityRank[b.rarity] - rarityRank[a.rarity] ||
         a.name.localeCompare(b.name),
     );
-  }, [catalog, owned, filter]);
+  }, [catalog, owned, filter, isPlaced]);
 
   if (isLoading && !data) {
     return <GridSkeleton gridClass={gridClass} count={8} />;
@@ -506,6 +513,7 @@ export function FurnitureClosetGrid({
               onClick={() => {
                 if (placed) return;
                 hapticSelect();
+                onPlaced(item);
                 void place(item);
               }}
               className="group block w-full"

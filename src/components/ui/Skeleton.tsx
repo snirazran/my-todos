@@ -10,7 +10,7 @@ import {
   OPEN_GOAL_SURFACE,
   TASK_PADDING,
 } from './taskSurfaces';
-import { ROOM_SHEET_HEIGHT, RoomPoster, roomSheetVars } from '@/components/room/RoomPoster';
+import { ROOM_SHEET_HEIGHT, RoomPoster, SHEET_LINE, SHEET_LINE_STYLE, roomSheetVars } from '@/components/room/RoomPoster';
 
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn('skeleton rounded-lg', className)} />;
@@ -19,14 +19,16 @@ export function Skeleton({ className }: { className?: string }) {
 function SkeletonShell({
   label,
   className,
+  style,
   children,
 }: {
   label: string;
   className?: string;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   return (
-    <div role="status" aria-busy="true" className={className}>
+    <div role="status" aria-busy="true" className={className} style={style}>
       <span className="sr-only">{label}</span>
       {children}
     </div>
@@ -102,7 +104,7 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
       className="relative min-h-screen overflow-x-hidden pb-20 md:pb-8 [&_.skeleton]:bg-foreground/[0.075] dark:[&_.skeleton]:bg-foreground/10"
     >
       {room ? (
-        <div aria-hidden style={roomSheetVars('home')}>
+        <div aria-hidden style={roomSheetVars()}>
           <RoomPoster className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(var(--room-sheet-phone)+40px)] md:h-[calc(var(--room-sheet-wide)+40px)]" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 top-[calc(var(--room-sheet-phone)+40px)] bg-[hsl(var(--board-list))] dark:hidden md:top-[calc(var(--room-sheet-wide)+40px)]" />
         </div>
@@ -119,14 +121,14 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
         )}
       >
         {room ? (
-          <div className={ROOM_SHEET_HEIGHT} style={roomSheetVars('home')} />
+          <div className={ROOM_SHEET_HEIGHT} style={roomSheetVars()} />
         ) : (
           <div className="h-[226px] md:h-[254px]" />
         )}
         <div
           className={cn(
             'relative z-[25] w-full md:mx-auto md:w-[calc(min(100%,48rem)-6rem)] xl:w-[calc(min(100%,48rem)-7rem)]',
-            room ? '-mt-2 flex flex-col' : '-mt-2 pt-6',
+            room ? 'flex flex-col' : '-mt-2 pt-6',
           )}
         >
           <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 top-0 -z-10 w-screen -translate-x-1/2 rounded-t-[28px] bg-[hsl(var(--board-list))] shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:bg-background dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-t-[32px]" />
@@ -154,7 +156,7 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
           className={cn(
             'relative z-20 -mx-3 bg-[hsl(var(--board-list))] px-1.5 dark:bg-background md:mx-auto md:w-full md:max-w-3xl md:bg-transparent md:px-8 xl:px-10',
             room
-              ? 'rounded-t-[28px] pt-1 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-none md:pt-6 md:shadow-none'
+              ? 'mt-2 rounded-t-[28px] pt-1 shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:rounded-none md:pt-6 md:shadow-none'
               : '-mt-8 pt-10 md:pt-12',
           )}
         >
@@ -287,7 +289,7 @@ export function TradePanelSkeleton() {
     <div className="pb-24 md:pb-10 md:pt-4" aria-hidden>
       <div className="md:grid md:grid-cols-[320px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8">
         <div>
-          <div className="-mx-4 h-[calc(328px+env(safe-area-inset-top))] bg-gradient-to-b from-[#2b9c88] to-[#14665f] short:h-[calc(276px+env(safe-area-inset-top))] md:mx-0 md:h-[332px] md:rounded-[28px]" />
+          <div className="-mx-4 h-[calc(var(--sheet-line)+20px)] bg-gradient-to-b from-[#2b9c88] to-[#14665f] md:mx-0 md:h-[332px] md:rounded-[28px]" />
           <div className="relative -mx-4 -mt-5 rounded-t-[24px] bg-background px-4 pb-2.5 pt-4 md:mx-0 md:mt-0 md:bg-transparent md:px-0">
             <Skeleton className="mb-3 h-12 w-full rounded-[16px] md:hidden" />
             <Skeleton className="h-10 w-full rounded-full" />
@@ -308,14 +310,15 @@ export function WardrobePageSkeleton({ tabs = 2 }: { tabs?: number }) {
   return (
     <SkeletonShell
       label="Loading wardrobe"
-      className="relative flex min-h-[100dvh] flex-col overflow-x-clip md:min-h-[calc(100vh-4rem)]"
+      className={cn('relative flex min-h-[100dvh] flex-col overflow-x-clip md:min-h-[calc(100vh-4rem)]', SHEET_LINE)}
+      style={SHEET_LINE_STYLE}
     >
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 md:px-6">
-        <div className="h-[calc(252px+env(safe-area-inset-top))] shrink-0 md:h-[calc(302px+env(safe-area-inset-top))]" />
-        <div className="relative -mx-4 mt-[60px] flex flex-1 flex-col rounded-t-[24px] bg-background md:-mx-6 md:mt-[136px]">
+        <div className="h-[var(--sheet-line)] shrink-0" />
+        <div className="relative -mx-4 flex flex-1 flex-col rounded-t-[24px] bg-background md:-mx-6">
           <div className="flex items-center gap-3 px-4 pt-4 md:px-6">
             <Skeleton className="h-12 flex-1 rounded-2xl" />
-            <Skeleton className="h-11 w-24 rounded-[14px]" />
+            <Skeleton className="h-12 w-24 rounded-[14px]" />
           </div>
           <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
           <div className="flex gap-2 overflow-hidden border-b border-border/60 px-4 pb-1.5 pt-5 md:px-6 md:pt-3">
@@ -337,10 +340,11 @@ function ShopPageSkeleton() {
   return (
     <SkeletonShell
       label="Loading shop"
-      className="relative flex min-h-[100dvh] flex-col overflow-x-clip md:min-h-[calc(100vh-4rem)]"
+      className={cn('relative flex min-h-[100dvh] flex-col overflow-x-clip md:min-h-[calc(100vh-4rem)]', SHEET_LINE)}
+      style={SHEET_LINE_STYLE}
     >
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 md:px-6">
-        <div className="relative h-[calc(312px+env(safe-area-inset-top))] shrink-0 md:h-[438px]">
+        <div className="relative h-[var(--sheet-line)] shrink-0">
           <Skeleton className="absolute left-0 top-[calc(env(safe-area-inset-top)+0.5rem)] h-10 w-24 rounded-full md:hidden" />
           <Skeleton className="absolute right-0 top-[calc(env(safe-area-inset-top)+0.5rem)] h-11 w-11 rounded-full md:top-[5.5rem]" />
         </div>

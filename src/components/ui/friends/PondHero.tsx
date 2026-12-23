@@ -1,14 +1,17 @@
 'use client';
 
 import { Icon } from '@/components/ui/Icon';
-import { FriendsFlyLink } from '@/components/fly-game/DailyFlyLink';
+import { PondRace } from '@/components/fly-game/PondRace';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { PinnedSticker } from './PondSticker';
+import { PondPlank, PondPost } from './PondPlank';
+import { PlusPad } from './PlusPad';
+import { PlusFirefly } from './PlusFirefly';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Plus, UserPlus, Users } from 'lucide-react';
+import { Check, Headphones, Plus, UserPlus, Users } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
@@ -18,11 +21,14 @@ import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
 import { GrowPondCard } from './GrowPondCard';
 import { FRIEND_PADS, MY_PAD, pickSeats, readSeen, SIGN_SRC, writeSeen, type Pad } from './pondPads';
 import { PondStage, POND_BANNER } from './PondStage';
-import { keepsakeEmoji } from '@/lib/friends/social';
+import { isKeepsakeId, type Keepsake } from '@/lib/friends/social';
+import { MemoryArt } from '@/components/ui/memories/MemoryArt';
+import { MemorySpot } from '@/components/ui/memories/MemorySpot';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
 
+const PLUS_CREST = 'absolute top-[38%] -translate-y-1/2 -rotate-6';
 const NO_CATALOG = {};
 const FRIEND_SLOTS = FRIEND_PADS.length;
 
@@ -84,6 +90,8 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
   const height = Math.round(width * 1.125);
   const name = friend.name || friend.frogName;
   const status = statusLine(friend);
+  const frogRef = React.useRef<FrogHandle | null>(null);
+  const edge = width / 2 - (sceneWidth * pad.x) / 100;
   return (
     <motion.div
       whileTap={reduceMotion ? undefined : { scale: 0.95 }}
@@ -92,64 +100,71 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
       className="pointer-events-none absolute"
     >
       <span aria-hidden className="absolute inset-x-[16%] bottom-[1%] h-[9%] rounded-[50%] bg-[#173a12]/30 blur-[3px]" />
+      {pad.far && <PondPost bottom={height * 0.3} height={height * 0.32 + 14} />}
       <span className="absolute inset-0 [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
         {reduceMotion ? (
           <FrogSnapshot width={width} height={height} indices={friend.indices} visualOffsetY={0} />
         ) : (
-          <Frog width={width} height={height} indices={friend.indices} visualOffsetY={0} paused={paused} fidget />
+          <Frog ref={frogRef} width={width} height={height} indices={friend.indices} visualOffsetY={0} paused={paused} fidget />
         )}
       </span>
       <button
         type="button"
         onClick={() => { hapticTick(); onOpen(friend); }}
-        aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '')}
+        aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '') + (friend.premium ? ', Frogress Plus member' : '')}
         className="pointer-events-auto absolute bottom-[4%] left-1/2 h-[54%] min-h-11 w-[72%] min-w-11 -translate-x-1/2 touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 308} />
+        <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 340} />
       </button>
+      {friend.premium && (
+        <PlusFirefly frogRef={frogRef} width={width} paused={paused} halo
+          left={edge} right={edge + sceneWidth} perch={pad.far ? height * 0.38 - 31 : undefined} />
+      )}
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
+      {isKeepsakeId(friend.pinnedKeepsakeId) && (
+        <span aria-hidden className="absolute bottom-[8%] right-[-2%] z-10" style={{ width: Math.max(26, Math.round(width * .3)) }}>
+          <MemoryArt id={friend.pinnedKeepsakeId} className="aspect-square w-full" />
+        </span>
+      )}
     </motion.div>
   );
 }
 
 function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pad: Pad; height: number; compact: boolean }) {
-  const small = pad.w < 0.2;
+  const small = !!pad.far;
   const showStatus = !small && !compact;
   const name = friend.name || friend.frogName;
   const status = statusLine(friend);
-  const pin = keepsakeEmoji(friend.pinnedKeepsakeId);
+  const mark = friend.focusing
+    ? <Headphones className="size-3 shrink-0" strokeWidth={3} />
+    : <Check className="size-3 shrink-0" strokeWidth={4} />;
   return (
     <span
       aria-hidden
-      style={small ? { bottom: height * 0.68 + 4 } : {
-        top: 'calc(100% - 3px)',
+      style={small ? { bottom: height * 0.62 + 4 } : {
+        top: 'calc(100% - 9px)',
         left: pad.x < 50 ? '24%' : '72%',
       }}
       className={cn(
-        'absolute left-1/2 flex w-max -translate-x-1/2 flex-col items-center whitespace-nowrap bg-white/95 font-black leading-none text-[#1d3a17] shadow-[0_2px_6px_-1px_rgba(12,40,10,0.35)]',
-        small ? 'max-w-[calc(var(--pw)*0.4)] rounded-full px-2 py-1 text-[12px]' : 'max-w-[calc(var(--pw)*0.29)] px-2 py-1 text-[13px]',
-        compact && 'px-1.5 text-[12px]',
-        showStatus && status ? 'gap-0.5 rounded-[14px]' : 'rounded-full',
+        'absolute left-1/2 flex w-max -translate-x-1/2 flex-col items-center',
+        small ? 'max-w-[calc(var(--pw)*0.32)]' : 'max-w-[calc(var(--pw)*0.31)]',
+        !small && (pad.x < 50 ? '-rotate-2' : 'rotate-2'),
       )}
     >
-      <span
-        className={cn('flex max-w-full items-center gap-1', small ? 'min-h-4' : 'min-h-[18px]')}
-      >
-        {pin && !compact && (
-          <span className={cn('grid shrink-0 place-items-center rounded-full bg-amber-100', small ? 'h-[18px] w-[18px] text-[10px]' : 'h-5 w-5 text-[11px]')}>
-            {pin}
-          </span>
+      <PondPlank gold={friend.premium} className={cn('relative z-[1] max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]',
+        friend.premium && (small || compact ? 'pl-3.5' : 'pl-[18px]'))}>
+        {friend.premium && (
+          <Icon name="frogPlus" className={cn(PLUS_CREST, small || compact ? '-left-[19px] size-[31px]' : '-left-[22px] size-[38px]')} />
         )}
-        <span dir="auto" className="min-w-0 truncate">{name}</span>
-        {!showStatus && status && (friend.focusing
-          ? <span className="size-1.5 shrink-0 rounded-full bg-[#447d3f]" />
-          : <Check className="size-3 shrink-0 text-[#447d3f]" strokeWidth={4} />)}
-      </span>
+        <span dir="auto" className="min-w-0 truncate leading-tight">{name}</span>
+        {!showStatus && status && mark}
+      </PondPlank>
       {status && showStatus && (
-        <span className="flex max-w-full items-center gap-1 text-[11px] font-bold leading-tight text-[#356532]">
-          {friend.focusing ? <span className="size-1.5 shrink-0 rounded-full bg-[#447d3f]" /> : <Check className="size-3 shrink-0" strokeWidth={3.5} />}
-          <span className="truncate">{friend.focusing ? 'Focusing' : friend.tasksToday + ' today'}</span>
-        </span>
+        <PondPlank small className={cn('min-h-[19px] max-w-full text-[11px]', pad.x < 50 ? 'rotate-3' : '-rotate-3',
+          friend.premium ? '-mt-0.5 translate-x-3' : pad.x < 50 ? '-mt-1 translate-x-1.5' : '-mt-1 -translate-x-1.5')}>
+          {mark}
+          <span className="truncate leading-tight">{friend.focusing ? 'Focusing' : friend.tasksToday + ' today'}</span>
+        </PondPlank>
       )}
     </span>
   );
@@ -157,7 +172,7 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
 
 function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number; onInvite: () => void }) {
   const reduceMotion = useReducedMotion();
-  const width = Math.round(sceneWidth * pad.w * (pad.w < 0.2 ? 0.62 : 0.51));
+  const width = Math.round(sceneWidth * pad.w * 0.51);
   const height = Math.round(width * (356 / 280));
   return (
     <motion.button
@@ -176,13 +191,16 @@ function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number
   );
 }
 
-export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
+export function PondScene({ indices, premium, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
   stickerPin?: FriendSummary['stickerPin'];
   onManageStickers?: () => void;
   indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
+  premium?: boolean;
   paused?: boolean;
   friends: FriendSummary[];
   pinnedKeepsakeId?: string | null;
+  keepsakes?: Keepsake[];
+  onOpenMemories?: () => void;
   onOpenFriend: (friend: FriendSummary) => void;
   onInvite: () => void;
   children?: React.ReactNode;
@@ -192,7 +210,6 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
   const [boxRef, sceneWidth] = useBoxWidth<HTMLDivElement>();
   const seated = usePondSeats(friends, FRIEND_SLOTS);
   const emptyPads = FRIEND_PADS.slice(seated.length);
-  const pin = keepsakeEmoji(pinnedKeepsakeId);
   const myWidth = Math.round(sceneWidth * MY_PAD.w);
   const myHeight = Math.round(myWidth * 1.125);
   // The friend status above the sticker takes a fixed height even on narrow screens.
@@ -201,9 +218,14 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
   return (
     <PondStage
       boxRef={boxRef}
+      sky={<PondRace indices={indices} paused={paused} />}
       scene={
         sceneWidth > 0 && (
           <>
+            {premium && <PlusPad pad={MY_PAD} sceneWidth={sceneWidth} paused={paused} />}
+            {seated.map((friend, index) => friend.premium && (
+              <PlusPad key={friend.userId} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} />
+            ))}
             {seated.map((friend, index) => (
               <FriendOnPad key={friend.userId} friend={friend} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} onOpen={onOpenFriend} />
             ))}
@@ -216,6 +238,10 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
                   <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
                     <Frog ref={frogRef} width={myWidth} height={myHeight} indices={indices} visualOffsetY={0} paused={paused || !!reduceMotion} stage fidget />
                   </div>
+                  {premium && (
+                    <PlusFirefly frogRef={frogRef} width={myWidth} scale={0.27} roof={0.3} paused={paused} halo
+                      left={myWidth * -0.04} right={myWidth * 1.04} />
+                  )}
                   <button
                     type="button"
                     aria-label="Say hello with your frog"
@@ -223,9 +249,7 @@ export function PondScene({ indices, paused = false, friends, pinnedKeepsakeId, 
                     className="pointer-events-auto absolute bottom-0 left-1/2 h-[72%] w-[64%] -translate-x-1/2 touch-manipulation rounded-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   />
                   <PinnedSticker mine pin={stickerPin} position="pad" size={stickerSize} onManage={onManageStickers} />
-                  {pin ? (
-                    <span className="pointer-events-none absolute bottom-[10%] right-[6%] grid h-8 w-8 place-items-center rounded-full bg-white/95 text-base shadow-[0_2px_6px_-1px_rgba(12,40,10,0.35)] ring-2 ring-amber-200">{pin}</span>
-                  ) : null}
+                  {keepsakes && <MemorySpot pinnedId={pinnedKeepsakeId} size={stickerSize} onOpen={onOpenMemories} />}
                 </div>
             </div>
           </>
@@ -244,7 +268,6 @@ export function PondHeader({ count, alerts, onOpen }: { count: number; alerts: n
       <MobileMenuCluster position="absolute" />
       <MobileHeaderActions position="absolute" visibleOnDesktop
         className="right-[max(16px,env(safe-area-inset-right))] md:top-[calc(64px+0.75rem)]">
-        <FriendsFlyLink />
         <button type="button" onClick={onOpen} aria-haspopup="dialog"
           aria-label={`Your pond, ${count} ${count === 1 ? 'friend' : 'friends'}${alerts ? ', ' + alerts + ' waiting' : ''}`}
           className={cn(HEADER_CONTROL_ICON_BUTTON,

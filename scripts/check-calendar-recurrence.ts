@@ -87,6 +87,27 @@ const cases: { name: string; repeat: AppRepeat; rrule: string; back: string }[] 
     rrule: 'FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=1,15',
     back: 'custom',
   },
+  {
+    name: 'custom monthly 2nd Tuesday',
+    repeat: {
+      repeatMode: 'custom',
+      repeatRule: { freq: 'monthly', interval: 1, nthWeekday: { nth: 2, weekday: 2 } },
+      repeatStartDate: '2026-07-14',
+    },
+    rrule: 'FREQ=MONTHLY;BYDAY=2TU',
+    back: 'custom',
+  },
+  {
+    name: 'custom last Friday every 3 months with end',
+    repeat: {
+      repeatMode: 'custom',
+      repeatRule: { freq: 'monthly', interval: 3, nthWeekday: { nth: -1, weekday: 5 } },
+      repeatStartDate: '2026-07-31',
+      repeatEndDate: '2027-07-30',
+    },
+    rrule: 'FREQ=MONTHLY;INTERVAL=3;BYDAY=-1FR;UNTIL=20270730T235959Z',
+    back: 'custom',
+  },
 ];
 
 for (const c of cases) {
@@ -111,6 +132,13 @@ for (const c of cases) {
     (app?.repeatEndDate ?? undefined) === (c.repeat.repeatEndDate ?? undefined),
     { got: app?.repeatEndDate, want: c.repeat.repeatEndDate },
   );
+  if (c.repeat.repeatRule && app?.kind === 'custom') {
+    check(
+      `${c.name}: round-trip rule`,
+      JSON.stringify(app.rule) === JSON.stringify(c.repeat.repeatRule),
+      { got: app.rule, want: c.repeat.repeatRule },
+    );
+  }
 }
 
 // Inbound-only shapes
@@ -120,9 +148,20 @@ check(
   seven.supported && neutralToAppRepeat(seven.recurrence, '2026-07-08')?.kind === 'daily',
 );
 
+const setpos = parseRRule('FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2');
+check(
+  'BYSETPOS=2 Tuesday -> 2nd Tuesday',
+  setpos.supported &&
+    setpos.recurrence.nthWeekday?.nth === 2 &&
+    setpos.recurrence.nthWeekday.weekday === 2,
+  setpos,
+);
+
 const unsupported = [
   'FREQ=YEARLY',
-  'FREQ=MONTHLY;BYDAY=2TU',
+  'FREQ=MONTHLY;BYDAY=5TU',
+  'FREQ=MONTHLY;BYDAY=TU',
+  'FREQ=MONTHLY;BYDAY=2TU,4TU',
   'FREQ=WEEKLY;BYSETPOS=1;BYDAY=MO',
   'FREQ=DAILY;INTERVAL=500',
   'FREQ=HOURLY',
@@ -142,6 +181,12 @@ const countedWeekly = parseRRule('FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4');
 if (countedWeekly.supported) {
   const end = countToEndDate(countedWeekly.recurrence, '2026-07-06', countedWeekly.count!);
   check('COUNT=4 weekly Mon/Wed end', end === '2026-07-15', end);
+}
+
+const countedMonthly = parseRRule('FREQ=MONTHLY;BYDAY=2TU;COUNT=3');
+if (countedMonthly.supported) {
+  const end = countToEndDate(countedMonthly.recurrence, '2026-07-14', countedMonthly.count!);
+  check('COUNT=3 monthly 2nd Tuesday end', end === '2026-09-08', end);
 }
 
 // UNTIL parse both forms

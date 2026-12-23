@@ -11,12 +11,13 @@ import { useAuth } from '@/components/auth/AuthContext';
 import type { FrogHandle } from '@/components/ui/frog';
 import { Icon } from '@/components/ui/Icon';
 import { PondWordmark } from '@/components/ui/PondWordmark';
-import { tricks } from '@/components/ui/plus/PlusExamples';
+import { tricks } from '@/components/ui/companion/tricks';
 import { PlusGoldButton } from '@/components/ui/plus/PlusKit';
 import { PrizeArt } from '@/components/ui/plus/PrizeArt';
 import { ThanksPond } from '@/components/ui/plus/PlusPlayground';
 import { enqueueQuestRewardReveal, presentRewardHaul, type SeasonClaimPayload } from '@/components/ui/questRewardReveal';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
+import { useIntros } from '@/hooks/useIntros';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
@@ -24,6 +25,7 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate, hapticSelect } from '@/lib/haptics';
 import { playPlusWelcome, playPop } from '@/lib/catchSounds';
 import { fetchSeasonOffer, type SeasonOffer } from '@/lib/plus/seasonOffer';
+import { setPlusWelcomePending } from '@/lib/plus/welcomeQueue';
 import { PLUS_PERKS } from '@/lib/plusPaywall';
 import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
 import {
@@ -62,17 +64,18 @@ const usePlusWelcomeStore = create<{
   season: SeasonOffer | null;
 }>(() => ({ open: false, status: null, season: null }));
 
-let pending = false;
+let queued = false;
 
 export function showPlusWelcome() {
-  if (pending) return;
-  pending = true;
+  setPlusWelcomePending(true);
+  if (queued) return;
+  queued = true;
   void Promise.all([prefetchPlusStatus().catch(() => null), fetchSeasonOffer()])
     .then(([status, season]) => {
       if (status) void mutate(PLUS_STATUS_KEY, status, { revalidate: false });
       whenScreenIsFree(
         () => {
-          pending = false;
+          queued = false;
           usePlusWelcomeStore.setState({ open: true, status, season });
         },
         { initialDelayMs: 1200 },
@@ -87,7 +90,10 @@ export function PlusWelcomeHost() {
       open={open}
       status={status}
       season={season}
-      onDone={() => usePlusWelcomeStore.setState({ open: false })}
+      onDone={() => {
+        usePlusWelcomeStore.setState({ open: false });
+        setPlusWelcomePending(false);
+      }}
     />
   );
 }
@@ -132,6 +138,7 @@ function ThanksDialog({ status, season, onDone }: {
   const inShop = usePathname() === '/shop';
   const { user } = useAuth();
   const { indices } = useWardrobeIndices(true);
+  const { seenIntros } = useIntros(true);
   const { data: me } = useSWR<{ frogName?: string | null }>(
     user ? '/api/user' : null,
     bootstrapFetcher,
@@ -267,7 +274,7 @@ function ThanksDialog({ status, season, onDone }: {
                 </Dialog.Description>
               </div>
               <div className={styles.pond}>
-                <ThanksPond look={indices} frog={frog} trick={shownTrick} playId={playId} onPlay={playTrick} />
+                <ThanksPond mystery={!seenIntros?.companion} look={indices} frog={frog} trick={shownTrick} playId={playId} onPlay={playTrick} />
               </div>
             </div>
             <ThanksPanel

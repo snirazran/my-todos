@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
+import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { WardrobePageContent, type WardrobeSection } from '@/components/ui/skins/WardrobePanel';
 import { useInventory } from '@/hooks/useInventory';
 import { GiftModeProvider } from '@/components/ui/friends/GiftMode';
@@ -14,11 +14,13 @@ import { pickEmote } from '@/lib/frogEmotes';
 import { byId as staticById, type WardrobeSlot } from '@/lib/skins/catalog';
 import { BackgroundCrossfade } from '@/components/ui/BackgroundCrossfade';
 import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
+import { SHEET_LINE, SHEET_LINE_STYLE } from '@/components/room/RoomPoster';
+import { cn } from '@/lib/utils';
 import { useRoomMetrics } from '@/hooks/useRoom';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useFurniture } from '@/hooks/useFurniture';
 import { useNotification } from '@/components/providers/NotificationProvider';
-import type { FurnitureItem } from '@/lib/room/furniture';
+import type { FurnitureItem, FurnitureSpot } from '@/lib/room/furniture';
 import {
   DepartmentSwitch,
   FurnitureClosetFilters,
@@ -34,11 +36,11 @@ import {
   usePurchaseCelebration,
 } from '@/components/ui/skins/PurchaseBurst';
 
-const STAGE_TO_SHEET_PHONE = 60;
-const STAGE_TO_SHEET_WIDE = 136;
 const WIDE_HEADER_HEIGHT = 64;
 const STICKY_HEADROOM_PHONE = 80;
 const STICKY_HEADROOM_WIDE = 60;
+const ROOM_REVEAL_MS = 2400;
+const HIGH_SPOTS: ReadonlySet<FurnitureSpot> = new Set<FurnitureSpot>(['wallpaper', 'window', 'wall-decor', 'lamp']);
 
 export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const router = useRouter();
@@ -48,13 +50,26 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const { data } = useInventory(true);
   const { data: bgData } = useBackgrounds(true);
   const roomConcept = useRoomConcept();
-  const room = useRoomMetrics('closet');
+  const room = useRoomMetrics();
   const roomStage = roomConcept && section === 'wardrobe';
-  const stageHeight =
-    room.sheetTop - (room.wide ? STAGE_TO_SHEET_WIDE : STAGE_TO_SHEET_PHONE);
-  const stageStickyTop = room.wide
+  const [showingRoom, setShowingRoom] = useState(0);
+  useEffect(() => {
+    if (!showingRoom) return;
+    const hide = () => setShowingRoom(0);
+    const timer = window.setTimeout(hide, ROOM_REVEAL_MS);
+    window.addEventListener('touchmove', hide, { passive: true });
+    window.addEventListener('wheel', hide, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('touchmove', hide);
+      window.removeEventListener('wheel', hide);
+    };
+  }, [showingRoom]);
+  const stageStickyTop = showingRoom
+    ? 0
+    : room.wide
     ? WIDE_HEADER_HEIGHT + STICKY_HEADROOM_WIDE - room.frogArtTop
-    : STICKY_HEADROOM_PHONE - room.frogArtTop;
+    : `calc(env(safe-area-inset-top) + ${STICKY_HEADROOM_PHONE - room.frogArtTop}px)`;
   const requestedTab = searchParams.get('tab');
   const defaultTab = section === 'shop' ? 'shop' : requestedTab === 'trade' ? 'trade' : 'inventory';
   const focusItemId = searchParams.get('item') || null;
@@ -156,6 +171,9 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
                 furniture={furniture}
                 filter={furnitureFilter}
                 onVisitShop={() => router.push('/shop?dept=furniture')}
+                onPlaced={(item) => {
+                  if (HIGH_SPOTS.has(item.spot)) setShowingRoom((count) => count + 1);
+                }}
               />
             ),
           }
@@ -195,16 +213,13 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
     <div className="relative shrink-0">
       <div
         data-fly-hero
-        className="relative pointer-events-none"
-        style={{
-          height: `calc(env(safe-area-inset-top) + ${stageHeight}px)`,
-        }}
+        className="relative pointer-events-none h-[calc(var(--sheet-line)-60px)] md:h-[calc(var(--sheet-line)-136px)]"
       >
         <div
           ref={frogBoxRef}
-          className="absolute pointer-events-none"
+          className="absolute isolate pointer-events-none"
           style={{
-            top: `calc(env(safe-area-inset-top) + ${room.frogTop}px)`,
+            top: room.frogTop,
             left: `calc(50% - ${room.frogWidth / 2}px)`,
           }}
         >
@@ -229,9 +244,9 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
               />
             </div>
           </div>
-          <PremiumFrogAura />
+          <GoldenCompanion frogRef={frogRef} />
         </div>
-        <RoomLampButton metrics={room} safeTop className="pointer-events-auto z-10" />
+        <RoomLampButton metrics={room} className="pointer-events-auto z-10" />
       </div>
     </div>
   ) : (
@@ -246,7 +261,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
       >
         <div
           ref={frogBoxRef}
-          className="relative translate-y-[73px] pointer-events-none md:translate-y-[5.21rem]"
+          className="relative isolate translate-y-[73px] pointer-events-none md:translate-y-[5.21rem]"
         >
           {purchaseBurst && (
             <PurchaseBurst
@@ -266,7 +281,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
               />
             </div>
           </div>
-          <PremiumFrogAura />
+          <GoldenCompanion frogRef={frogRef} />
         </div>
       </div>
     </div>
@@ -275,11 +290,8 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const stageBackground = roomStage ? (
     <RoomScene
       metrics={room}
-      safeTop
       className="absolute inset-x-0 top-0"
-      style={{
-        height: `calc(env(safe-area-inset-top) + ${room.sheetTop + 40}px)`,
-      }}
+      style={{ height: room.sheetTop + 40 }}
     />
   ) : (
     <div className="absolute inset-x-0 top-0 h-[calc(440px+env(safe-area-inset-top))] md:h-[600px]">
@@ -288,7 +300,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   );
 
   return (
-    <main className="relative min-h-[100dvh] md:min-h-[calc(100vh-4rem)] flex flex-col overflow-x-clip">
+    <main style={SHEET_LINE_STYLE} className={cn('relative min-h-[100dvh] md:min-h-[calc(100vh-4rem)] flex flex-col overflow-x-clip', SHEET_LINE)}>
       <div className="relative z-10 flex flex-1 flex-col w-full min-h-[100dvh] md:min-h-[calc(100vh-4rem)] mx-auto px-4 md:px-6 max-w-3xl">
         <section data-fly-sheet className="relative z-10 flex flex-col flex-1 px-4 -mx-4 md:-mx-6 md:px-6">
           <GiftModeProvider to={section === 'shop' ? searchParams.get('giftTo') : null}>

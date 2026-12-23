@@ -39,7 +39,7 @@ export function ClosetNavigation({ trading, department, count, hint, onSwitch }:
         {department ?? <h1 className="text-xl font-black tracking-tight">Closet</h1>}
       </div>
       <button type="button" data-hint="wardrobe-trade-tab" onClick={switchView} title={hint}
-        className="relative mb-0.5 flex h-11 shrink-0 items-center justify-center gap-1 rounded-[14px] bg-primary px-3 text-sm font-bold text-primary-foreground shadow-[0_3px_0_#2c571f] active:translate-y-0.5 active:shadow-none motion-safe:transition-[transform,box-shadow] narrow:px-2 narrow:text-[13px]">
+        className="relative flex h-12 shrink-0 items-center justify-center gap-1 rounded-[14px] bg-primary/10 px-3 text-sm font-bold text-primary hover:bg-primary/15 active:scale-[0.97] motion-safe:transition-[transform,background-color] narrow:px-2 narrow:text-[13px]">
         <ChevronsUp className="size-5 narrow:size-4" strokeWidth={3} aria-hidden />
         Trade Up
         {badge}

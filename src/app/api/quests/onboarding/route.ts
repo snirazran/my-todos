@@ -43,10 +43,9 @@ export async function POST(req: NextRequest) {
       ? body.selectedCategoryIds.filter((value: string) => isValidCategoryId(value))
       : [];
     const usedTagIds = new Set<string>();
-    const categoryTagMap = (Array.isArray(body.categoryTagMap)
-      ? body.categoryTagMap
-      : []
-    )
+    const categoryTagMap = !Array.isArray(body.categoryTagMap)
+      ? undefined
+      : body.categoryTagMap
       .filter(
         (entry: FocusCategoryTagMap) =>
           isValidCategoryId(entry.categoryId) &&
@@ -74,9 +73,9 @@ export async function POST(req: NextRequest) {
         (entry: FocusCategoryTagMap) => entry.tagIds.length > 0,
       );
 
-    if (!selectedCategoryIds.length) {
+    if (!Array.isArray(body.selectedCategoryIds)) {
       return NextResponse.json(
-        { error: 'Select at least one focus category' },
+        { error: 'Focus categories are required' },
         { status: 400 },
       );
     }

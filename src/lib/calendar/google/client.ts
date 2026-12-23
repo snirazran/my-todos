@@ -262,6 +262,19 @@ export async function getEvent(
   return res.json();
 }
 
+export async function getSourceEvent(
+  conn: CalendarConnectionDoc,
+  eventId: string,
+): Promise<GoogleEvent | null> {
+  const res = await gcalFetch(
+    conn,
+    `${readCalPath(conn)}/events/${encodeURIComponent(eventId)}`,
+  );
+  if (res.status === 404 || res.status === 410) return null;
+  if (!res.ok) throw new Error(`events.get ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
 export async function getInstances(
   conn: CalendarConnectionDoc,
   eventId: string,

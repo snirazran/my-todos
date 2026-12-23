@@ -11,7 +11,6 @@ import {
   CalendarClock,
   EllipsisVertical,
   Layers,
-  MessageCirclePlus,
   Sparkles,
 } from 'lucide-react';
 import BacklogTray from '@/components/board/BacklogTray';
@@ -61,6 +60,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { DayMeter } from '@/components/home/DayMeter';
 import { StatusDock } from '@/components/home/StatusDock';
 import { getQuestsUrl } from '@/components/ui/QuestsPanel';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
@@ -76,14 +76,12 @@ import {
 } from '@/hooks/useTaskData';
 import { isFocusWrapUp, useFrogodoroStore } from '@/lib/frogodoroStore';
 import { randomUUID } from '@/lib/uuid';
-import { QuestOnboardingPopup } from '@/components/ui/QuestOnboardingPopup';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { useFirstTaskEntrance } from './useFirstTaskEntrance';
 import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
 import activityStyles from '@/components/home/ActivityCard.module.css';
-import { PondMeter } from '@/components/ui/PondMeter';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -116,7 +114,7 @@ import { markFreshTasks } from '@/lib/taskEntrance';
 import { frogReact, pickEmote } from '@/lib/frogEmotes';
 import type {
   FocusCategoryTagMap,
-  MacroCategoryDefinition,
+  FocusArea,
   MacroCategoryId,
 } from '@/lib/quests/types';
 
@@ -146,8 +144,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const sessionLoading = loading;
   const router = useRouter();
   const {
-    isQuestOnboardingOpen,
-    closeQuestOnboarding,
     isWardrobeOpen,
     setWardrobeOpen,
     setIsCinematicActive,
@@ -263,7 +259,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   const frogBoxRef = useRef<HTMLDivElement | null>(null);
   const roomConcept = useRoomConcept(roomHint);
-  const room = useRoomMetrics('home');
+  const room = useRoomMetrics();
   useHomeRoomPresence(roomConcept);
   useRoomNight();
   const roomMouthOffset = useMemo(
@@ -302,7 +298,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const anySheetOpen = useSheetStore((s) => s.count > 0);
   const isAnyPanelOpen =
     isWardrobeOpen ||
-    isQuestOnboardingOpen ||
     showQuickAdd ||
     showTimer ||
     isBacklogOpen ||
@@ -599,7 +594,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   const giftTotal = data.length;
   const flyBalance = user ? flyStatus.balance : 5;
   const laterThisWeek = user ? backlogTasks : [];
-  const [dismissQuestOnboarding, setDismissQuestOnboarding] = useState(false);
   const {
     data: questsData,
     mutate: mutateQuests,
@@ -622,7 +616,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       selectedCategoryIds: MacroCategoryId[];
       categoryTagMap: FocusCategoryTagMap[];
     };
-    macroCategories?: MacroCategoryDefinition[];
+    focusAreas?: FocusArea[];
   }>(
     user
       ? `/api/quests?view=home&timezone=${encodeURIComponent(timezone)}`
@@ -631,6 +625,29 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     { revalidateOnFocus: false },
   );
   const questOnboarding = questsData?.onboarding;
+  const saveFocusAreas = async (selectedCategoryIds: MacroCategoryId[]) => {
+    const withAreas = (ids: MacroCategoryId[]) =>
+      mutateQuests(
+        (current) => current?.onboarding && {
+          ...current,
+          onboarding: { ...current.onboarding, complete: true, selectedCategoryIds: ids },
+        },
+        { revalidate: false },
+      );
+    const previous = questOnboarding?.selectedCategoryIds ?? [];
+    void withAreas(selectedCategoryIds);
+    try {
+      const res = await fetch('/api/quests/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selectedCategoryIds, timezone }),
+      });
+      if (!res.ok) throw new Error('Focus areas were not saved');
+    } catch {
+      void withAreas(previous);
+      showNotification('Couldn’t save your choices. Try again.');
+    }
+  };
   const [puzzleLaunch, setPuzzleLaunch] = useState<PuzzleOrigin | null>(null);
   const puzzleAwarded = !!puzzleLaunch && !!questsData?.puzzle?.earnedToday;
 
@@ -639,12 +656,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     const timer = window.setTimeout(() => setPuzzleLaunch(null), puzzleAwarded ? 6500 : 10000);
     return () => window.clearTimeout(timer);
   }, [puzzleLaunch, puzzleAwarded]);
-
-  useEffect(() => {
-    if (questOnboarding?.complete) {
-      setDismissQuestOnboarding(false);
-    }
-  }, [questOnboarding?.complete]);
 
   // Block Scrolling during cinematic
   useEffect(() => {
@@ -761,6 +772,24 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       },
     });
   };
+
+  const lastPickRef = useRef<string | null>(null);
+  const openGoals = useCallback(() => {
+    const open = tasksRef.current.filter((task) => !task.completed && flyRefs.current[task.id]?.isConnected);
+    if (open.length < 2) return [];
+    const now = format(new Date(), 'HH:mm');
+    const due = open
+      .filter((task) => task.startTime && task.startTime <= now)
+      .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
+    const pool = due.length ? due.slice(0, 1) : open.filter((task) => task.id !== lastPickRef.current);
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    const passed = open.filter((task) => task !== chosen).slice(0, 2);
+    lastPickRef.current = chosen.id;
+    return [...passed, chosen].flatMap((task) => {
+      const card = flyRefs.current[task.id]?.closest<HTMLElement>('[data-task-card]');
+      return card ? [card] : [];
+    });
+  }, []);
 
   const registerPeekFly = useCallback((key: string, el: HTMLElement | null) => {
     if (el) flyRefs.current[key] = el;
@@ -936,9 +965,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 aria-valuetext={`${doneCount} of ${data.length} done`}
                 className="min-w-0 flex-1"
               >
-                <PondMeter fraction={rate / 100} />
+                <DayMeter done={doneCount} total={data.length} />
               </div>
-              <span data-today-count className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[13px] font-bold leading-4 tabular-nums text-primary">
+              <span data-today-count className="min-w-[88px] shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-center text-[13px] font-bold leading-4 tabular-nums text-primary">
                 {dayCleared ? 'All done' : openTaskCount === 1 ? 'One to go!' : `${openTaskCount} left`}
               </span>
             </div>
@@ -1041,6 +1070,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               onFrogTap={chatSpeech !== null ? undefined : adventure.onFrogTap}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}
+              openGoals={openGoals}
               isGuest={!user}
               questClaimableCount={questsData?.claimableCount ?? 0}
               questActiveCount={questsData?.activeCount ?? 0}
@@ -1410,6 +1440,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               tasks: [...curr.tasks, ...added.filter(({ id }) => !curr.tasks.some((task) => task.id === id))],
             }, false);
           },
+          focus: questsData?.focusAreas && questOnboarding ? {
+            areas: questsData.focusAreas,
+            selected: questOnboarding.selectedCategoryIds,
+            save: saveFocusAreas,
+          } : undefined,
           onChange: () => {
             window.dispatchEvent(new Event('board-refresh'));
             void Promise.allSettled([mutateToday(), mutateBacklog(), syncQuestProgress()]);
@@ -1601,30 +1636,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         onSubjectChange={(picked) => setTimerTask(picked as unknown as Task)}
       />
 
-      <QuestOnboardingPopup
-        show={
-          !!user &&
-          !!questOnboarding &&
-          (isQuestOnboardingOpen ||
-            (!questOnboarding.complete && !dismissQuestOnboarding))
-        }
-        isCompleted={!!questOnboarding?.complete}
-        initialSelectedCategoryIds={questOnboarding?.selectedCategoryIds ?? []}
-        initialCategoryTagMap={questOnboarding?.categoryTagMap ?? []}
-        categories={questsData?.macroCategories ?? []}
-        isPremium={!!questsData?.isPremium}
-        onClose={() => {
-          closeQuestOnboarding();
-          setDismissQuestOnboarding(true);
-        }}
-        onCompleted={() => {
-          closeQuestOnboarding();
-          setDismissQuestOnboarding(false);
-          mutateQuests();
-          mutateToday();
-        }}
-      />
-
       <div
         data-home-add
         aria-hidden={fabHidden || undefined}
@@ -1658,13 +1669,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             setQuickDate(peekDate);
             setShowQuickAdd(true);
           }}
-          className="relative grid h-[52px] w-14 touch-manipulation place-items-center rounded-[20px] bg-[#82c953] text-[#143913] shadow-[inset_0_-3px_#509636,0_2px_#336627] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="grid h-16 w-[60px] touch-manipulation place-items-center rounded-full drop-shadow-[0_2px_1px_#1230104d] motion-safe:transition-transform hover:brightness-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          {['left-[3px]', 'right-[3px]'].map((side) => (
-            <span key={side} aria-hidden
-              className={`absolute -top-[5px] size-[19px] rounded-full bg-[radial-gradient(circle_at_45%_43%,white_1.2px,transparent_1.7px),radial-gradient(circle,#192d17_3.6px,#82c953_4.1px)] ${side}`} />
-          ))}
-          <MessageCirclePlus aria-hidden className="mt-1 size-[26px]" strokeWidth={2.6} />
+          <Icon name="chat" viewBox="17 14 102 108" className="size-full" />
         </button>
       </div>
 

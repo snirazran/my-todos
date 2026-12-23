@@ -22,11 +22,11 @@ export const PAD_Y = 51.6;
 export const FRONT_PAD_Y = 66.4;
 export const FROG_W = 0.37;
 export const FROG_FEET = 117.75 / 144;
-const BOX_W = 0.39;
-const BOX_RATIO = 381 / 282;
+export const BOX_W = 0.39;
+export const BOX_RATIO = 381 / 282;
 const LIFT_W = 0.32;
 
-const BOX_COLOR: Record<Rarity, number> = { common: 0, uncommon: 0, rare: 1, epic: 1, legendary: 2 };
+export const BOX_COLOR: Record<Rarity, number> = { common: 0, uncommon: 0, rare: 1, epic: 1, legendary: 2 };
 const WORN_AT: Record<string, number> = { hat: 0.5, body: 0.73, hand_item: 0.66, skin: 0.62, container: 0.72 };
 
 const COLORS = ['#f16988', '#ffa637', '#a4dc5c', '#ffd24a', '#b49cf0', '#7fd0f5'];

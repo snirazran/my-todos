@@ -1,20 +1,20 @@
 .entry, .screen {
-  --violet: #7141c4;
-  --lilac: #eeeafd;
+  --violet: #2f6f28;
+  --lilac: #e6f4d8;
   --leaf: hsl(var(--primary));
   -webkit-tap-highlight-color: transparent;
 }
 :global(.dark) .screen, :global(.dark) .entry {
-  --violet: #cbb3ff;
-  --lilac: #352e4b;
+  --violet: #b9e59a;
+  --lilac: #283d28;
 }
 .screen.screen {
   --lilac: #ffffff1c;
-  --violet: #e2d6ff;
-  --leaf: #a9e07f;
-  --muted: 253 42% 34%;
-  --muted-foreground: 256 70% 90%;
-  --border: 254 40% 58%;
+  --violet: #dff3cb;
+  --leaf: #c3f09a;
+  --muted: 148 48% 17%;
+  --muted-foreground: 95 56% 87%;
+  --border: 112 32% 52%;
 }
 .desktopLabel { display: none; }
 @media (min-width: 768px) {
@@ -29,7 +29,7 @@
     border-radius: 12px;
     background: hsl(var(--card) / 92%);
     color: hsl(var(--card-foreground));
-    box-shadow: 0 2px 3px #35264229;
+    box-shadow: 0 2px 3px #26422829;
     font-size: 13px;
     font-weight: 800;
   }
@@ -50,7 +50,7 @@
   padding: 10px 14px 10px 10px;
   border-radius: 21px;
   background: hsl(var(--card));
-  box-shadow: 0 3px 0 #6545911f, 0 0 0 1px #65459115;
+  box-shadow: 0 3px 0 #4591451f, 0 0 0 1px #45914515;
 }
 .flight {
   position: absolute;
@@ -74,7 +74,7 @@
   background: #ffce43;
   clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
 }
-.flight i:nth-child(odd) { background: #b081ff; width: 11px; height: 11px; }
+.flight i:nth-child(odd) { background: #8fd45f; width: 11px; height: 11px; }
 .unread {
   position: absolute;
   top: -2px;
@@ -97,7 +97,7 @@
   max-width: calc(100vw - 184px);
   border-radius: 15px;
   background: white;
-  color: #7146b4;
+  color: #2f6f28;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -106,7 +106,7 @@
   font-size: 12px;
   font-weight: 650;
   line-height: 1.35;
-  box-shadow: 0 3px 0 #37245426, 0 6px 18px #2912551a;
+  box-shadow: 0 3px 0 #24542b26, 0 6px 18px #1255221a;
   transform-origin: right center;
 }
 .notice::after {
@@ -120,10 +120,10 @@
   border-radius: 2px;
   transform: rotate(45deg);
 }
-.notice strong { display: block; color: #312247; font-size: 13px; font-weight: 850; }
+.notice strong { display: block; color: #1f3a22; font-size: 13px; font-weight: 850; }
 .thumb {
   display: block;
-  background: #272051 url('/gala/scene.webp') center / cover;
+  background: #12402f url('/gala/scene.webp?v=2') center / cover;
   aspect-ratio: 1;
   width: 56px;
   border-radius: 14px;

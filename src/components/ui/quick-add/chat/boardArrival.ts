@@ -1,5 +1,6 @@
 import { burstSparksAt, flyIntoSlot, followersOf, listSlide, morphPop, springCurve } from '@/lib/taskEntrance';
 import { reduceMotion } from './useChatSheet';
+import s from './chat.module.css';
 
 const cardFlight = () => springCurve(150, 20, 'cubic-bezier(.3,.9,.3,1)');
 const CARD_LANDS_MS = 340;
@@ -34,6 +35,33 @@ function makeRoom(main: HTMLElement, rows: HTMLElement[], signal: AbortSignal) {
   signal.addEventListener('abort', () => moves.forEach(move => move.cancel()), { once: true });
 }
 
+function liftPick(dialog: HTMLElement, signal: AbortSignal) {
+  const row = dialog.querySelector<HTMLElement>('[data-picked]');
+  const panel = dialog.querySelector<HTMLElement>('[data-board-composer]');
+  if (!row || !panel || reduceMotion() || !row.animate) return null;
+  const rect = row.getBoundingClientRect();
+  const place = (node: HTMLElement, box: DOMRect) => {
+    node.setAttribute('aria-hidden', 'true');
+    Object.assign(node.style, {
+      left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px',
+    });
+    document.body.append(node);
+    signal.addEventListener('abort', () => node.remove(), { once: true });
+  };
+  const sheet = document.createElement('div');
+  sheet.className = s.leavingSheet;
+  place(sheet, panel.getBoundingClientRect());
+  void sheet.animate(
+    [{ transform: 'none', opacity: 1 }, { transform: 'translateY(36px)', opacity: 0 }],
+    { duration: 240, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' },
+  ).finished.then(() => sheet.remove(), () => sheet.remove());
+  const ghost = document.createElement('div');
+  ghost.className = s.liftedIdea;
+  ghost.append(...Array.from(row.childNodes, (node) => node.cloneNode(true)));
+  place(ghost, rect);
+  return { ghost, rect };
+}
+
 type Arrival = { row: HTMLElement; card: HTMLElement };
 type Landing = {
   start: DOMRect;
@@ -43,13 +71,14 @@ type Landing = {
   reduced: boolean;
   batch: boolean;
   onLand?: () => void;
+  ghost?: HTMLElement;
 };
 
 // Keep the real card in layout while its day, neighbours and scroll position
 // settle. Only one element owns the title, including during the flight.
 function land(
   { row, card }: Arrival, end: DOMRect, delay: number,
-  { start, dialog, signal, created, reduced, batch, onLand }: Landing,
+  { start, dialog, signal, created, reduced, batch, onLand, ghost }: Landing,
 ) {
   const slot = row.querySelector<HTMLElement>('[data-fly-slot], [data-arrival-slot]');
   const animations: Animation[] = [];
@@ -81,7 +110,9 @@ function land(
 
   const dx = start.left + start.width / 2 - end.left - end.width / 2;
   const dy = start.top + start.height / 2 - end.top - end.height / 2;
-  const origin = new DOMRect(start.left + start.width * .57, start.top + 10, 1, 1);
+  const tick = ghost?.lastElementChild?.getBoundingClientRect();
+  const origin = tick ?? new DOMRect(start.left + start.width * .57, start.top + 10, 1, 1);
+  const size = ghost ? start.width / end.width : 0;
   if (slot) {
     // Start the fly before transforming the card so its first measurement
     // sees the final landing spot.
@@ -104,11 +135,23 @@ function land(
   // Finish the fade while the card is still by the input so that the
   // titles it passes never show through its surface.
   animations.push(card.animate([{ opacity: 0 }, { opacity: 1 }], {
-    delay, fill: 'backwards', duration: 65, easing: 'ease-out',
+    delay: ghost ? 110 : delay, fill: 'backwards', duration: ghost ? 30 : 65, easing: 'ease-out',
   }));
   const flight = cardFlight();
+  if (ghost) {
+    const ride = ghost.animate([
+      { transform: 'none' },
+      { transform: 'translate3d(' + -dx + 'px,' + -dy + 'px,0) scale(' + 1 / size + ')' },
+    ], { duration: flight.duration, easing: flight.easing, fill: 'forwards' });
+    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+      delay: 150, duration: 120, easing: 'ease-out', fill: 'forwards',
+    });
+    animations.push(ride, fade);
+    void fade.finished.then(() => ghost.remove(), () => {});
+  }
   const landing = card.animate([
-    { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.76,.72) rotate(-1.6deg)' },
+    { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) ' +
+        (ghost ? 'scale(' + size + ')' : 'scale(.76,.72) rotate(-1.6deg)') },
     { transform: 'translate3d(0,0,0) scale(1,1) rotate(0deg)' },
   ], { delay, duration: flight.duration, easing: flight.easing });
   animations.push(landing);
@@ -131,7 +174,8 @@ export function revealBoardGoals(
   const dialog = form?.closest('dialog');
   if (!ids.length || signal.aborted || !form || !dialog) return Promise.resolve();
 
-  const origin = form.getBoundingClientRect();
+  const lifted = created ? liftPick(dialog, signal) : null;
+  const origin = lifted?.rect ?? form.getBoundingClientRect();
   // The layout viewport can stay fixed while iOS retracts the keyboard.
   // Capture the inset now, before React unmounts the successful composer.
   const viewport = window.visualViewport;
@@ -163,6 +207,7 @@ export function revealBoardGoals(
     }
     function cancel() {
       release();
+      lifted?.ghost.remove();
       resolve();
     }
     function find() {
@@ -221,8 +266,7 @@ export function revealBoardGoals(
       const bottomEdge = Math.min(bounds.bottom, window.innerHeight);
       const nav = document.querySelector('[data-app-bottom-nav]')?.getBoundingClientRect();
       const edge = nav?.height && nav.top > bounds.top ? Math.min(bottomEdge, nav.top) : bottomEdge;
-      const dock = inChat ? form.getBoundingClientRect()
-        : new DOMRect(origin.left, edge - 72, origin.width, origin.height);
+      const dock = new DOMRect(origin.left, edge - 72, origin.width, origin.height);
       const top = Math.max(bounds.top, inChat ? dialog.getBoundingClientRect().top : 0) + 18;
       // Frame one screenful, even with wrapped titles or intervening rows.
       const rect = group[0].card.getBoundingClientRect();
@@ -237,9 +281,12 @@ export function revealBoardGoals(
       const room = dock.top - top - (bottom - rect.top);
       const replyGap = !inChat && replyAboveCard > 0 && replyAboveCard <= room
         ? room - replyAboveCard : gapLimit;
-      const gap = Math.max(12, Math.min(gapLimit, replyGap, room * .36));
+      const gap = Math.max(12, Math.min(created ? 28 : gapLimit, replyGap, room * .36));
       const max = Math.max(0, main.scrollHeight - main.clientHeight);
-      const target = Math.min(max, Math.max(0, main.scrollTop + bottom + gap - dock.top));
+      const inView = rect.top >= top && bottom + 12 <= dock.top &&
+        (destination === -Infinity || destination === main.scrollTop);
+      const target = inView ? main.scrollTop
+        : Math.min(max, Math.max(0, main.scrollTop + bottom + gap - dock.top));
       if (rect.height && Math.abs(destination - target) > 4) {
         destination = target;
         if (Math.abs(main.scrollTop - target) > 2)
@@ -249,7 +296,7 @@ export function revealBoardGoals(
       // The day slider translates horizontally while the page scrolls vertically.
       // At a short list's scroll limit the last row may sit behind the
       // transient Undo toast. It can still land above the navigation bar.
-      const visibleBottom = !inChat && target === max ? edge : dock.top;
+      const visibleBottom = target === max ? edge : dock.top;
       const ready = rect.height > 0 && rect.left >= -1 && rect.right <= window.innerWidth + 1 &&
         rect.top >= top - 2 && bottom <= visibleBottom + 1 && Math.abs(main.scrollTop - destination) <= 3;
       if (!ready || Math.abs(lastLeft - rect.left) > .5 || Math.abs(lastTop - rect.top) > .5)
@@ -263,8 +310,10 @@ export function revealBoardGoals(
         // Keep one shared timeline. Later cards start below the earlier
         // ones and never obscure them. Each card gets its own fly and impact.
         const step = Math.min(125, 420 / Math.max(1, positions.length - 1));
-        const context = { start: dock, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1, onLand };
-        const flights = positions.map((position, i) => land(group[i], position, step * i, context));
+        const context = { start: origin, dialog: inChat ? dialog : null, signal, created, reduced, batch: created && !reduced && group.length > 1, onLand };
+        if (positions.length > 1) lifted?.ghost.remove();
+        const flights = positions.map((position, i) => land(group[i], position, step * i,
+          positions.length === 1 ? { ...context, ghost: lifted?.ghost } : context));
         resolve(Promise.all(flights).then(() => {}));
         return;
       }

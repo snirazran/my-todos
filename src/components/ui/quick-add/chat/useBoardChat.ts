@@ -109,7 +109,7 @@ function revealQuestion(main: HTMLElement, signal: AbortSignal) {
     const panel = document.querySelector('[data-board-composer]')?.getBoundingClientRect();
     const top = main.getBoundingClientRect().top;
     const shift = speech && panel
-      ? Math.min(speech.top + main.scrollTop - top - 12, speech.bottom + main.scrollTop - panel.top + 108)
+      ? Math.min(speech.top + main.scrollTop - top - 12, speech.bottom + main.scrollTop - panel.top + 96)
       : 0;
     main.scrollTo({ top: Math.max(0, shift), behavior: reduceMotion() ? 'instant' : 'smooth' });
   });

@@ -2,9 +2,13 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import { Check, Heart, Infinity as Loop, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import Fly from '@/components/ui/fly';
+import { Firefly } from '@/components/ui/companion/Firefly';
+import { FireflyLight } from '@/components/ui/companion/FireflyLight';
+import { LightTrail } from '@/components/ui/companion/LightTrail';
+import type { tricks } from '@/components/ui/companion/tricks';
 import { byId } from '@/lib/skins/catalog';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
@@ -16,64 +20,32 @@ import styles from './PlusExamples.module.css';
 
 export function BuddyFly({ size = 66 }: { size?: number }) {
   const frozen = useReducedMotion();
-  return <Fly premium interactive={false} size={size} oversample={1.5} alwaysPlay paused={!!frozen} />;
+  return <Firefly size={size * 0.86} paused={!!frozen} />;
 }
-
-function Wings() {
-  return (
-    <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffa9c2" stroke="#9f466e" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
-      <path d="M12 13C1 -6 -2 12 6 13C0 19 10 23 12 15C14 23 24 19 18 13C26 12 23 -6 12 13Z" />
-    </svg>
-  );
-}
-
-// Each path starts and ends at the fly's perch in the 440 × 255 pond.
-export const tricks = [
-  {
-    title: 'A heart for you!', emote: 'loveHeartbeat', seconds: 1.75,
-    icon: <Heart size={19} fill="#fc8293" color="#973f5c" aria-hidden />,
-    ink: '#fff9ca', shadow: '#d47725',
-    path: 'M374 60 C374 -27 279 -54 220 13 C161 -54 66 -27 66 60 C66 156 136 176 220 211 C304 176 374 156 374 60Z',
-  },
-  {
-    title: 'Loop the loop!', emote: 'dizzy', seconds: 1.95,
-    icon: <Loop size={22} color="#087d88" strokeWidth={2.6} aria-hidden />,
-    ink: '#d4fffb', shadow: '#19888b',
-    path: 'M374 60 C412 -8 337 -73 220 27 C103 127 28 62 66 -6 C90 -49 153 -30 220 27 C287 84 350 103 374 60Z',
-  },
-  {
-    title: 'Butterfly wings!', emote: 'hop', seconds: 2.15,
-    icon: <Wings />,
-    ink: '#ffe3ed', shadow: '#b64b76',
-    path: 'M374 60 C406 -40 298 -55 220 37 C142 -55 34 -40 66 60 Q76 88 100 100 C10 148 99 248 191 189 L220 173 L249 189 C341 248 430 148 340 100 Q364 88 374 60Z',
-  },
-  {
-    title: 'Make a wish!', emote: 'celebrate', seconds: 2.1,
-    icon: <Star size={20} color="#975309" fill="#ffcf46" aria-hidden />,
-    ink: '#fff7a9', shadow: '#b76412',
-    path: 'M374 60 Q390 44 366 41 L278 35 L232 -21 Q220 -37 208 -21 L162 35 L74 41 Q50 44 66 60 L114 118 L96 194 Q91 217 113 208 L220 173 L327 208 Q349 217 344 194 L326 118Z',
-  },
-] as const;
 
 const perch = { x: 374, y: 60 };
+const SKY = { x: 0, y: -48, w: 440, h: 303 };
 
-export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance }: {
+export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance, mystery }: {
+  mystery?: boolean;
   entrance?: boolean;
   onArrive?: () => void;
   trick?: typeof tricks[number]; playId: number; onPlay: () => void;
 }) {
   const frozen = useReducedMotion();
-  const trail = useRef<SVGPathElement>(null);
+  const traced = useRef(-1);
   const fly = useRef<HTMLButtonElement>(null);
   const wings = useRef<HTMLSpanElement>(null);
   const arrive = useRef(onArrive);
   const away = useRef(!!entrance && !trick);
   useEffect(() => { arrive.current = onArrive; });
   useEffect(() => {
-    const path = trail.current;
     const target = fly.current;
     const art = wings.current;
-    if (!path || !target || !art || !trick || frozen) return;
+    if (!target || !art || !trick || frozen) return;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', trick.path);
+    traced.current = -1;
     let last = perch;
     let facing = 1;
     let tilt = 0;
@@ -85,7 +57,8 @@ export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance }: {
       tilt += ((settling ? 0 : Math.max(-16, Math.min(16, -dy * 3))) - tilt) * .18;
       target.style.opacity = '1';
       target.style.transform = `translate(${(x - perch.x) / 4.4}cqw, ${(y - perch.y) / 4.4}cqw)`;
-      art.style.transform = `scaleX(${Math.sign(facing) * Math.max(.6, Math.abs(facing))}) rotate(${tilt}deg)`;
+      art.style.transform = `rotate(${tilt * facing}deg)`;
+      art.style.setProperty('--look', String(-facing));
     };
     const draw = () => {
       const length = path.getTotalLength();
@@ -93,11 +66,12 @@ export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance }: {
         duration: trick.seconds, ease: [.22, .06, .54, 1],
         onUpdate(progress) {
           const { x, y } = path.getPointAtLength(progress * length);
-          path.style.strokeDashoffset = String(1 - progress);
+          traced.current = progress;
           move(x, y, progress > .93);
         },
         onComplete() {
           art.style.transform = '';
+          art.style.setProperty('--look', '0');
           arrive.current?.();
         },
       });
@@ -119,16 +93,13 @@ export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance }: {
   return (
     <>
       {trick && (
-        <svg key={playId} className={styles.flight} viewBox="0 -48 440 303" aria-hidden
-          style={{ color: trick.shadow, animationDelay: `${trick.seconds + (entrance && playId < 2 ? 1 : 0)}s` }}>
-          <path ref={trail} pathLength="1" strokeDasharray="1" strokeDashoffset={frozen ? 0 : 1}
-            d={trick.path} fill="none" stroke={trick.ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <LightTrail key={playId} className={styles.flight} d={trick.path} tint={trick.tint} view={SKY} rest={!!frozen}
+          progress={() => (frozen ? 1 : traced.current)} />
       )}
       <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} data-away={(entrance && !trick && !frozen) || undefined}
-        aria-label="Ask the golden fly for a trick">
+        aria-label={mystery ? 'Ask the little light for a trick' : 'Ask the firefly for a trick'}>
         <span ref={wings} className={styles.flyArt}>
-          <span className={styles.sway}><span className={styles.bob}><BuddyFly size={80} /></span></span>
+          <span className={styles.sway}><span className={styles.bob}>{mystery ? <FireflyLight /> : <BuddyFly size={80} />}</span></span>
         </span>
       </button>
     </>

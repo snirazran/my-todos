@@ -7,7 +7,7 @@ import TaskModel from '@/lib/models/Task';
 import UserModel from '@/lib/models/User';
 import PondKeepsakeModel from '@/lib/models/PondKeepsake';
 import { loadKeepsakes, loadPondRooms } from '@/lib/friends/pondServer';
-import { sharedOccurrences, keepsakeEmoji, type PondData, type PondHabit, type KeepsakeId } from '@/lib/friends/social';
+import { sharedOccurrences, isKeepsakeId, type PondData, type PondHabit, type KeepsakeId } from '@/lib/friends/social';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import { equippedToIndices } from '@/lib/friends/indices';
 import { getZonedToday } from '@/lib/utils';
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     const [tasks, partners, keepsakes, rooms, weekCounts] = await Promise.all([
       TaskModel.find({ userId, bondId: { $in: activeBonds.map((bond) => bond.bondId) }, deletedAt: { $exists: false } }).lean(),
       UserModel.find({ _id: { $in: friendIds } }).select('name frogName wardrobe.equipped').lean(),
-      loadKeepsakes(userId, today, bonds), loadPondRooms(userId, friendIds),
+      loadKeepsakes(userId, today, bonds, edges), loadPondRooms(userId, friendIds),
       Promise.all(activeBonds.map((bond) => countPaidOccurrencesInRange(userId, weekStart, shiftYMD(weekStart, 6), 'buddy', { bondId: bond.bondId }))),
     ]);
     const byId = buildById(catalog);
@@ -76,7 +76,7 @@ export async function PUT(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Choose a keepsake from your collection.' }, { status: 400 });
   const id = body.keepsakeId;
-  if (id !== null && (typeof id !== 'string' || !keepsakeEmoji(id))) return NextResponse.json({ error: 'Choose a keepsake from your collection.' }, { status: 400 });
+  if (id !== null && !isKeepsakeId(id)) return NextResponse.json({ error: 'Choose a keepsake from your collection.' }, { status: 400 });
   try {
     await connectMongo();
     if (id && !(await PondKeepsakeModel.exists({ userId, keepsakeId: id }))) return NextResponse.json({ error: 'Earn this keepsake first.' }, { status: 403 });

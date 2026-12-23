@@ -15,6 +15,21 @@ function animate(
   return node.animate(frames, { duration, easing });
 }
 
+function fadeScrim(modal: HTMLElement) {
+  if (!modal.animate || reduceMotion()) return;
+  const { backgroundColor, clipPath, opacity } = getComputedStyle(modal, '::before');
+  if (opacity === '0') return;
+  const scrim = document.createElement('div');
+  scrim.setAttribute('aria-hidden', 'true');
+  Object.assign(scrim.style, {
+    position: 'fixed', inset: '0', zIndex: '1399', pointerEvents: 'none', backgroundColor, clipPath,
+  });
+  document.body.append(scrim);
+  const remove = () => scrim.remove();
+  void scrim.animate([{ opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' })
+    .finished.then(remove, remove);
+}
+
 // A native modal keeps focus and the mobile back action inside the sheet.
 // Use transforms while dragging. Reflow the log just once at the new snap point.
 export function useChatSheet(
@@ -23,6 +38,7 @@ export function useChatSheet(
   setFull: (full: boolean) => void,
   dismiss: () => void,
   inline = false,
+  touch = false,
 ) {
   const dialog = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -41,7 +57,7 @@ export function useChatSheet(
 
   useLayoutEffect(() => {
     const el = sheet.current;
-    if (!open || inline || !el) return;
+    if (!open || !el) return;
     let startX = 0;
     let startY = 0;
     let time = 0;
@@ -72,7 +88,10 @@ export function useChatSheet(
         }
         let node = e.target as HTMLElement | null;
         while (node && node !== el) {
-          if (node.scrollTop > 0) return;
+          if (node.scrollTop > 0) {
+            skip = true;
+            return;
+          }
           node = node.parentElement;
         }
         active = true;
@@ -125,7 +144,7 @@ export function useChatSheet(
     delete modal.dataset.closing;
     // Let the browser focus the composer once, instead of first scrolling
     // the drag handle into view and then activating the software keyboard.
-    modal.querySelector('textarea')?.setAttribute('autofocus', '');
+    (touch ? sheet.current : modal.querySelector('textarea'))?.setAttribute('autofocus', '');
     // The transparent part of the board is still modal. Keep background
     // controls inert until the closing animation has finished.
     modal.showModal();
@@ -147,7 +166,7 @@ export function useChatSheet(
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus({ preventScroll: true });
     };
-  }, [open, inline]);
+  }, [open, inline, touch]);
   useLayoutEffect(() => {
     if (from.current === null || !sheet.current) return;
     const dy = from.current - sheet.current.getBoundingClientRect().top;
@@ -168,6 +187,7 @@ export function useChatSheet(
     if (!modal || !panel || closing.current) return;
     closing.current = true;
     if (instant || reduceMotion() || !modal.animate) {
+      if (inline) fadeScrim(modal);
       dismiss();
       return;
     }
@@ -175,14 +195,11 @@ export function useChatSheet(
     // painted position and pin the viewport while the keyboard retracts.
     const opacity = getComputedStyle(modal).opacity;
     const transform = getComputedStyle(panel).transform;
-    const dockBottom = inline ? getComputedStyle(panel).marginBottom : null;
     const rect = modal.getBoundingClientRect();
     modal.style.setProperty('--exit-top', rect.top + 'px');
     modal.style.setProperty('--exit-height', rect.height + 'px');
     modal.style.setProperty('--exit-pad', getComputedStyle(modal).paddingBottom);
-    // The visual viewport can lose its keyboard inset mid-fade. Freeze the
-    // panel's own margin too, including safe area and short-screen rules.
-    if (dockBottom) modal.style.setProperty('--exit-dock-bottom', dockBottom);
+    if (inline) panel.style.height = panel.offsetHeight + 'px';
     modal.dataset.closing = 'true';
     panel.getAnimations().forEach((a) => a.cancel());
     modal.getAnimations().forEach((a) => a.cancel());

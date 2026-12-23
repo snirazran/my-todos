@@ -5,12 +5,12 @@ import { useReducedMotion } from 'framer-motion';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
-import { PremiumFrogAura } from '@/components/ui/PremiumFrogAura';
+import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { RoomScene } from '@/components/room/RoomScene';
 import { PinnedSticker } from './PondSticker';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
-import type { roomBannerMetrics } from '@/lib/room/geometry';
+import { roomSafeTop, type roomBannerMetrics } from '@/lib/room/geometry';
 import type { FriendSummary } from '@/lib/friends/indices';
 
 type FrogIndices = FriendSummary['indices'];
@@ -31,6 +31,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   const [visited, setVisited] = useState(false);
   const reduceMotion = useReducedMotion();
   const { metrics, guest } = room;
+  const safeTop = roomSafeTop(metrics);
 
   useEffect(() => {
     if (!visited) return;
@@ -53,7 +54,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
       )}
       {myIndices && (
         <div className="pointer-events-none absolute z-[6]" style={{
-          left: guest.left, top: `calc(env(safe-area-inset-top) + ${guest.top}px)`,
+          left: guest.left, top: `calc(${safeTop} + ${guest.top}px)`,
           width: guest.width, height: guest.height,
         }}>
           {(landed || reduceMotion) && (
@@ -69,7 +70,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
         </div>
       )}
       <div ref={boxRef} className="pointer-events-none absolute z-[5]" style={{
-        left: room.frogLeft, top: `calc(env(safe-area-inset-top) + ${metrics.frogTop}px)`,
+        left: room.frogLeft, top: `calc(${safeTop} + ${metrics.frogTop}px)`,
         width: metrics.frogWidth, height: metrics.frogHeight,
       }}>
         {reduceMotion ? (
@@ -77,9 +78,9 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
         ) : entered && (
           <Frog ref={friendRef} width={metrics.frogWidth} height={metrics.frogHeight} visualOffsetY={0}
             indices={entry.indices} mouthOpen={mouthOpen} paused={covered} onDressed={onReady}
-            arrive="drop" onArrived={() => setLanded(true)} />
+            mouthOffset="auto" arrive="drop" onArrived={() => setLanded(true)} />
         )}
-        {landed && !reduceMotion && <PremiumFrogAura show={!!entry.premium} alwaysPlay />}
+        {landed && !reduceMotion && <GoldenCompanion frogRef={friendRef} show={!!entry.premium} alwaysPlay />}
         <PinnedSticker pin={entry.stickerPin} size={62} />
       </div>
     </>

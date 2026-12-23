@@ -1,3 +1,5 @@
+import type { IdeaCategoryId } from '@/lib/habits/ideaLibrary';
+
 export type MacroCategoryId = string;
 
 export type QuestRewardType =
@@ -119,6 +121,14 @@ export type QuestTemplateView = {
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
+};
+
+export type FocusArea = {
+  id: MacroCategoryId;
+  emoji: string;
+  label: string;
+  short: string;
+  ideas: IdeaCategoryId[];
 };
 
 export type FocusCategoryTagMap = {

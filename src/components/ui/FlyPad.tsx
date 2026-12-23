@@ -1,16 +1,17 @@
 'use client';
 
-import { useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useId, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import Fly from '@/components/ui/fly';
 import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
 import { cn } from '@/lib/utils';
 import styles from './FlyPad.module.css';
 
-const LEAF =
-  'M8.7 9.5Q7.3 11.2 8.1 12.7L10.3 16.8Q10.9 18.1 9.6 18.5L5.1 19.7Q3.4 20.2 3 22.2A21.6 21.6 0 1 0 8.7 9.5Z';
+const DISC = { cx: 26, cy: 24.4, r: 22.6 };
+const BASE = 'M0 36.4Q26 28.6 52 36.4V96H0Z';
 const CHECK = 'M14.6 26L20.8 32L32.2 20.4';
 const PAD_SIZE = 52;
-const FLY = { size: 46, left: 2, top: -5 };
+const FLY = { size: 42, left: 6, top: -7 };
+const FLY_ALONE = { size: 46, left: 4, top: -5 };
 
 type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   done?: boolean;
@@ -38,6 +39,8 @@ export function FlyPad({
 }: FlyPadProps) {
   const scale = size / PAD_SIZE;
   const hasFly = fly !== null;
+  const spot = preview ? FLY_ALONE : FLY;
+  const clipId = `fly-pad-${useId().replace(/[^\w-]/g, '')}`;
   const [reopened, setReopened] = useState(done);
   if (done && !reopened) setReopened(true);
 
@@ -51,12 +54,19 @@ export function FlyPad({
       className={cn(styles.pad, className)}
       style={{ ...style, width: size, height: size }}
     >
-      <span aria-hidden className={styles.ripple} />
       <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={styles.art}>
-        <path className={styles.lip} d={LEAF} />
+        <defs>
+          <clipPath id={clipId}>
+            <circle {...DISC} />
+          </clipPath>
+        </defs>
+        <circle className={styles.lip} {...DISC} />
         <g className={styles.top}>
-          <path className={styles.leaf} d={LEAF} />
-          <path className={styles.fill} d={LEAF} />
+          <circle className={styles.face} {...DISC} />
+          <g clipPath={`url(#${clipId})`}>
+            <path className={styles.base} d={BASE} />
+          </g>
+          <circle className={styles.ring} {...DISC} />
         </g>
       </svg>
       {!done && hasFly && (
@@ -64,12 +74,12 @@ export function FlyPad({
           ref={flyRef}
           data-fly-slot
           className={styles.fly}
-          style={{ left: Math.round(FLY.left * scale), top: Math.round(FLY.top * scale) }}
+          style={{ left: Math.round(spot.left * scale), top: Math.round(spot.top * scale) }}
         >
           <span className={cn(styles.perch, reopened && styles.returning)}>
             {fly ?? (
               <Fly
-                size={Math.round(FLY.size * scale)}
+                size={Math.round(spot.size * scale)}
                 paused={paused}
                 alwaysPlay={alwaysPlay}
                 interactive={false}
@@ -80,7 +90,6 @@ export function FlyPad({
         </span>
       )}
       <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cn(styles.art, styles.front)}>
-        <circle className={styles.badge} cx="45.2" cy="44.4" r="8.2" />
         <path className={styles.check} d={CHECK} />
       </svg>
       {!done && (

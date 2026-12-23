@@ -12,7 +12,7 @@ export function MainScroll({ children }: { children: ReactNode }) {
     <main
       id="main-scroll"
       className={cn(
-        'relative flex-1 overflow-y-auto no-scrollbar',
+        'relative flex-1 overflow-y-auto overscroll-none md:overscroll-x-auto no-scrollbar',
         fullBleed ? 'pb-0' : 'pb-16 md:pb-0',
       )}
     >

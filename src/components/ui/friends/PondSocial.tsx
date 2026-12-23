@@ -12,7 +12,7 @@ import { QuestTrack } from '@/components/ui/QuestTrack';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { HOME_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import type { FrogIndices } from '@/lib/friends/indices';
-import type { PondData, PondHabit, Keepsake, PondRoom } from '@/lib/friends/social';
+import type { PondData, PondHabit, PondRoom } from '@/lib/friends/social';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { hapticTick } from '@/lib/haptics';
@@ -411,63 +411,6 @@ export function TogetherSection({
           />
         </div>
       )}
-    </section>
-  );
-}
-
-export function KeepsakeShelf({
-  keepsakes,
-  pinnedId,
-  onSelect,
-}: {
-  keepsakes: Keepsake[];
-  pinnedId?: string | null;
-  onSelect: (item: Keepsake) => void;
-}) {
-  if (!keepsakes.length) return null;
-  const earned = keepsakes.filter((item) => !!item.earnedAt).length;
-  const party =
-    keepsakes.find((item) => item.id.startsWith('pond-party-') && !item.earnedAt) ??
-    keepsakes.find((item) => item.id.startsWith('pond-party-'));
-  const ordered = party ? [party, ...keepsakes.filter((item) => item !== party)] : keepsakes;
-  return (
-    <section aria-labelledby="pond-memories">
-      <PondSectionHeader id="pond-memories" title="Memories" count={earned + '/' + keepsakes.length} />
-      <div className={cn('overflow-hidden', POND_ROW)}>
-        <div className="no-scrollbar grid auto-cols-[minmax(68px,1fr)] grid-flow-col overflow-x-auto px-1.5 py-1.5">
-          {ordered.map((item) => {
-            const owned = !!item.earnedAt;
-            const wearing = pinnedId === item.id;
-            const ratio = Math.min(1, item.progress / Math.max(1, item.required));
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelect(item)}
-                aria-label={item.name + (owned ? ', collected' : ', ' + item.progress + ' of ' + item.required) + (wearing ? ', wearing' : '')}
-                className="flex min-w-0 touch-manipulation flex-col items-center gap-1.5 rounded-2xl px-1 pb-2 pt-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:bg-foreground/[0.04] [@media(hover:hover)]:hover:bg-foreground/[0.03]"
-              >
-                <span
-                  className={cn(
-                    'grid h-12 w-12 place-items-center rounded-full text-[26px]',
-                    owned ? 'bg-primary/10' : 'bg-muted',
-                    wearing && 'ring-2 ring-[#447d3f] ring-offset-2 ring-offset-card',
-                  )}
-                  aria-hidden
-                >
-                  <span className={cn(!owned && 'opacity-45 grayscale')}>{item.emoji}</span>
-                </span>
-                <span className="line-clamp-2 min-h-[26px] text-center text-[11px] font-bold leading-tight text-muted-foreground">
-                  {item.name}
-                </span>
-                <span aria-hidden className={cn('h-1 w-9 overflow-hidden rounded-full', owned || ratio === 0 ? 'invisible' : 'bg-foreground/[0.08]')}>
-                  <span className="block h-full rounded-full bg-amber-400" style={{ width: Math.max(12, ratio * 100) + '%' }} />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </section>
   );
 }

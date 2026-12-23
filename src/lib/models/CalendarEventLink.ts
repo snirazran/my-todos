@@ -13,9 +13,11 @@ export interface CalendarEventLinkDoc {
   providerUid?: string;
   etag?: string;
   recurrenceInstanceId?: string;
+  instanceDate?: string;
   origin: 'app' | 'calendar';
   lastSyncedAt: Date;
   lastSyncedFingerprint: string;
+  appFingerprint?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,9 +38,11 @@ const CalendarEventLinkSchema = new Schema<CalendarEventLinkDoc>(
     providerUid: { type: String },
     etag: { type: String },
     recurrenceInstanceId: { type: String },
+    instanceDate: { type: String },
     origin: { type: String, enum: ['app', 'calendar'], required: true },
     lastSyncedAt: { type: Date, required: true },
     lastSyncedFingerprint: { type: String, required: true },
+    appFingerprint: { type: String },
   },
   {
     collection: 'calendareventlinks',

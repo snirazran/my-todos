@@ -11,7 +11,7 @@ const BURSTS = [
   { x: 17, y: 9, size: 130, color: '#ffd25e', delay: 0 },
   { x: 82, y: 11, size: 142, color: '#ff8db4', delay: .5 },
   { x: 50, y: 6, size: 100, color: '#7fdcff', delay: 1.1 },
-  { x: 5, y: 47, size: 100, color: '#b9a2ff', delay: 1.6 },
+  { x: 5, y: 47, size: 100, color: '#c4f088', delay: 1.6 },
   { x: 96, y: 44, size: 112, color: '#ffd25e', delay: 2.1 },
 ];
 

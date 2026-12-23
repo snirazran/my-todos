@@ -13,7 +13,7 @@ import { FriendRow } from './FriendRow';
 import { PondGifts } from './GiftInbox';
 import { POND_PAD, POND_ROW, POND_ROW_PRESS, PondRowSkeleton } from './PondSocial';
 
-export type PondView = 'friends' | 'inbox' | 'stickers';
+export type PondView = 'friends' | 'together' | 'inbox' | 'stickers';
 
 type SheetProps = {
   view: PondView | null;
@@ -89,7 +89,7 @@ export function PondSheet({ view, onClose, friends, invites, onOpenFriend, onAdd
     <BaseSheet open={!!view} onOpenChange={open => { if (!open) onClose(); }}
       className="sm:max-w-xl" showClose={false}>
       {({ bindScroll }) => (
-        <Tabs role="dialog" aria-label="Your pond" aria-modal="true" defaultValue={view === 'friends' ? 'friends' : 'inbox'}
+        <Tabs role="dialog" aria-label="Your pond" aria-modal="true" defaultValue={view === 'friends' || view === 'together' ? view : 'inbox'}
           onValueChange={() => scroll.current?.scrollTo(0, 0)}
           onKeyDown={event => {
             if (event.key === 'Escape' && event.currentTarget.contains(event.target as Node)) onClose();
@@ -101,8 +101,8 @@ export function PondSheet({ view, onClose, friends, invites, onOpenFriend, onAdd
             <h2 className="mb-1 pl-1 text-[22px] font-black tracking-tight">Your pond</h2>
             <TabsList aria-label="Your pond" className="-mb-px grid h-auto grid-cols-3 bg-transparent p-0">
               <TabsTrigger value="friends" autoFocus={view === 'friends'} className={tab}>Friends {friends.length > 0 && <span className="text-xs tabular-nums">{friends.length}</span>}</TabsTrigger>
-              <TabsTrigger value="together" className={tab}>Together</TabsTrigger>
-              <TabsTrigger value="inbox" autoFocus={view !== 'friends'} className={tab}>
+              <TabsTrigger value="together" autoFocus={view === 'together'} className={tab}>Together</TabsTrigger>
+              <TabsTrigger value="inbox" autoFocus={view === 'inbox' || view === 'stickers'} className={tab}>
                 Inbox
                 {alerts > 0 && <span className="min-w-5 rounded-full bg-rose-600 px-1 text-[11px] font-black text-white">{alerts > 9 ? '9+' : alerts}</span>}
               </TabsTrigger>

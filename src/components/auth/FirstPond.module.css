@@ -59,8 +59,6 @@
   width: min(51vw, 226px);
   color: hsl(var(--foreground));
 }
-.pupils { transform: translate(2px, 1px); }
-.login .pupils { transform: translate(-1px, 1px); }
 
 /* Counter-rotate around a point above the frog to trace an arc, keeping the
    fly upright. The inner bob and the tongue's target stay independent. */
@@ -201,7 +199,6 @@
   .fly { transition: opacity 150ms var(--ease-pond); }
   .wings { transition: transform 0s 250ms; }
   .hover { animation: buzz 3.5s ease-in-out infinite; }
-  .pupils { transition: transform 250ms var(--ease-pond); }
   .wake { animation: ripple 3s ease-in-out infinite alternate; }
   .wave { animation: shimmer 2.8s ease-in-out infinite alternate; }
   .drift { animation: float 3.6s ease-in-out infinite alternate; }

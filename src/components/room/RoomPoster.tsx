@@ -18,10 +18,11 @@ import {
   ROOM_WALLPAPER_TILE_HEIGHT,
   ROOM_WALLPAPER_TILE_WIDTH,
   ROOM_WIDTH,
+  SHEET_LINE_GAP,
   roomPhoneCss,
+  roomSafeTop,
   roomWideMetrics,
   type RoomMetrics,
-  type RoomPlacement,
 } from '@/lib/room/geometry';
 import { preloadRoomFile, preloadTrainJourneyFile } from '@/lib/riveLoader';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,7 @@ export function RoomSides({
   const { scale } = metrics;
   const offsetTop = (roomY: number) =>
     safeTop
-      ? `calc(env(safe-area-inset-top) + ${metrics.top + roomY * scale}px)`
+      ? `calc(${roomSafeTop(metrics)} + ${metrics.top + roomY * scale}px)`
       : `${metrics.top + roomY * scale}px`;
   const tileWidth = ROOM_WALLPAPER_TILE_WIDTH * scale;
   const floorStyle: CSSProperties = {
@@ -146,30 +147,39 @@ function PosterPair({ style }: { style: CSSProperties }) {
   );
 }
 
-export function roomSheetVars(placement: RoomPlacement): CSSProperties {
+export function roomSheetVars(): CSSProperties {
   return {
-    ['--room-sheet-phone' as string]: roomPhoneCss(placement).sheetTop,
-    ['--room-sheet-wide' as string]: `${roomWideMetrics(placement).sheetTop}px`,
+    ['--room-sheet-phone' as string]: roomPhoneCss().sheetTop,
+    ['--room-sheet-wide' as string]: `${roomWideMetrics().sheetTop}px`,
   };
 }
 
 export const ROOM_SHEET_HEIGHT =
   'h-[var(--room-sheet-phone)] md:h-[var(--room-sheet-wide)]';
 
-export function RoomPoster({
-  placement = 'home',
-  className,
-}: {
-  placement?: RoomPlacement;
-  className?: string;
-}) {
+export const SHEET_LINE_STYLE = {
+  '--sheet-line-phone': `calc(${roomPhoneCss().sheetTop} + ${SHEET_LINE_GAP}px)`,
+  '--sheet-line-wide': `${roomWideMetrics().sheetTop + SHEET_LINE_GAP}px`,
+} as CSSProperties;
+
+export const ROOM_FROG_STYLE = {
+  '--room-frog-phone': roomPhoneCss().frogWidth,
+  '--room-frog-wide': `${roomWideMetrics().frogWidth}px`,
+} as CSSProperties;
+
+export const ROOM_FROG = '[--room-frog:var(--room-frog-phone)] md:[--room-frog:var(--room-frog-wide)]';
+
+export const SHEET_LINE =
+  '[--sheet-line:var(--sheet-line-phone)] md:[--sheet-line:var(--sheet-line-wide)]';
+
+export function RoomPoster({ className }: { className?: string }) {
   useEffect(() => {
     void preloadRoomFile();
     void preloadTrainJourneyFile();
   }, []);
 
-  const phone = roomPhoneCss(placement);
-  const wide = roomWideMetrics(placement);
+  const phone = roomPhoneCss();
+  const wide = roomWideMetrics();
 
   return (
     <div aria-hidden className={cn('overflow-hidden bg-[#fdecd4]', className)}>

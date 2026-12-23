@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Check, ChevronRight, Loader2, LockKeyhole, Sparkles, X } from 'lucide-react';
+import { Check, ChevronRight, Loader2, X } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import type { FriendSummary } from '@/lib/friends/indices';
-import { ROOM_DURATIONS, ROOM_CAPACITY, type Keepsake, type KeepsakeId, type PondRoom } from '@/lib/friends/social';
+import { ROOM_DURATIONS, ROOM_CAPACITY, type PondRoom } from '@/lib/friends/social';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { POND_PRIMARY, POND_SECONDARY } from './PondSocial';
 import { cn } from '@/lib/utils';
@@ -35,11 +35,6 @@ function DialogBody({ title, onClose, children, bindScroll }: { title: string; o
 
 export function BuddyPickerSheet({ open, onClose, friends, onSelect }: { open: boolean; onClose: () => void; friends: FriendSummary[]; onSelect: (friend: FriendSummary) => void }) {
   return <BaseSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }} showClose={false} className="sm:max-w-md">{({ bindScroll }) => <DialogBody title="Who’s coming along?" onClose={onClose} bindScroll={bindScroll}><p className="mb-4 text-[13px] font-medium text-muted-foreground">Pick a friend. Then pick one little habit to share.</p><div className="flex flex-col gap-2">{friends.map((friend) => <button key={friend.userId} type="button" onClick={() => onSelect(friend)} className="flex min-h-[76px] w-full items-center gap-3 rounded-2xl border border-border/60 bg-background px-2.5 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><FrogSnapshot width={68} height={60} indices={friend.indices} visualOffsetY={0} /><span className="min-w-0 flex-1 truncate text-[14px] font-black text-foreground">{friend.name || friend.frogName}</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></button>)}</div></DialogBody>}</BaseSheet>;
-}
-
-export function KeepsakeSheet({ item, onClose, pinnedId, onPin, busy, error }: { item: Keepsake | null; onClose: () => void; pinnedId?: string | null; onPin: (id: KeepsakeId | null) => Promise<boolean>; busy: boolean; error: string | null }) {
-  const wearing = pinnedId === item?.id;
-  return <BaseSheet open={!!item} onOpenChange={(value) => { if (!value) onClose(); }} showClose={false} className="sm:max-w-md">{({ bindScroll }) => item && <DialogBody title="A little memory" onClose={onClose} bindScroll={bindScroll}><div className="text-center"><div className={cn('mx-auto grid h-28 w-28 place-items-center rounded-full border-4 text-6xl shadow-sm', item.earnedAt ? 'border-primary/15 bg-primary/10' : 'border-border bg-muted grayscale')} aria-hidden>{item.emoji}</div><h3 className="mt-5 text-2xl font-black tracking-tight text-foreground">{item.name}</h3><p className="mx-auto mt-2 max-w-xs text-[13px] font-medium leading-relaxed text-muted-foreground">{item.description}</p>{item.earnedAt ? <p className="mt-3 text-[12px] font-bold text-primary">{item.partnerName ? 'Earned with ' + item.partnerName + ' · ' : 'Collected · '}{new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(item.earnedAt))}</p> : <p className="mt-3 text-[12px] font-bold text-muted-foreground">{item.progress}/{item.required} · Something to look forward to</p>}</div>{error && <p role="alert" className="mt-4 text-center text-[12px] font-bold text-destructive">{error}</p>}<button type="button" disabled={busy || !item.earnedAt} onClick={() => void onPin(wearing ? null : item.id).then((success) => { if (success) onClose(); })} className={cn(POND_PRIMARY, 'mt-6 w-full')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : item.earnedAt ? <Sparkles className="h-4 w-4" aria-hidden /> : <LockKeyhole className="h-4 w-4" aria-hidden />}{!item.earnedAt ? 'Keep showing up together' : wearing ? 'Take off this keepsake' : 'Wear on my pond profile'}</button><p className="mt-3 text-center text-[11px] font-medium text-muted-foreground">Your friends can see the keepsake beside your frog.</p></DialogBody>}</BaseSheet>;
 }
 
 export function FocusRoomSheet({ open, room, roomId, serverNow, busy, error, onClose, onAction }: {

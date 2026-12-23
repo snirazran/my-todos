@@ -1,0 +1,34 @@
+.meter {
+  --start: 18px;
+  --end: 5px;
+  --overhang: 12px;
+  --bloom-time: 600ms;
+  --bloom-ease: cubic-bezier(.34, 1.7, .5, 1);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  padding-right: var(--overhang);
+}
+
+.stem { transform: translateX(calc((100% - var(--start) - var(--end)) * var(--progress) + var(--start) + 1px - 100%)); }
+.meter[data-full] .stem { transform: translateX(0); }
+.rail { position: absolute; inset: 0 calc(var(--overhang) + var(--end)) 0 var(--start); }
+.tip { position: absolute; inset: 0; transform: translateX(calc(100% * var(--progress))); }
+
+.flower {
+  position: absolute;
+  left: -19px;
+  bottom: 3px;
+  width: 38px;
+  height: 25px;
+  overflow: visible;
+  transform-origin: 50% 91%;
+  transform: scale(calc(.9 + .1 * var(--bloom)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stem, .tip { transition: transform 500ms cubic-bezier(.22, .76, .18, 1); }
+  .flower { transition: transform var(--bloom-time) var(--bloom-ease); }
+}

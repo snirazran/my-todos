@@ -119,7 +119,7 @@ body {
   background: rgba(250, 204, 21, 0.16);
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.3);
 }
-.e-badge img { width: 28px; height: 28px; animation: e-hover 2.6s ease-in-out infinite; }
+.e-badge img { width: 40px; height: 40px; animation: e-hover 2.6s ease-in-out infinite; }
 .e-card-title { margin: 0; font-size: 16px; font-weight: 900; letter-spacing: 0.01em; }
 .e-card-sub { margin: 3px 0 0; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--e-muted); }
 .e-chev { margin-left: auto; color: var(--e-muted); font-size: 20px; font-weight: 800; }
@@ -181,12 +181,12 @@ export default function GlobalError({
           <a className="e-card" href="/fly-catch?from=error">
             <span className="e-badge">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/fly.svg" alt="" draggable={false} />
+              <img src="/thorn-hop/icon.webp" alt="" draggable={false} />
             </span>
             <span>
-              <p className="e-card-title">FLY CATCH</p>
+              <p className="e-card-title">THORN HOP</p>
               <p className="e-card-sub">
-                One frog, one swarm, thirty seconds. The red ones bite back.
+                One frog, two trees. Don&rsquo;t touch the thorns.
               </p>
             </span>
             <span className="e-chev">›</span>

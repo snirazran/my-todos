@@ -6,11 +6,13 @@ import type { FC, SVGProps } from 'react';
 import AppleCalendar from '../../../public/icons/AppleCalendar.svg';
 import AutoFill from '../../../public/icons/AutoFill.svg';
 import BuddyUp from '../../../public/icons/BuddyUp.svg';
+import Chat from '../../../public/icons/Chat.svg';
 import Clock from '../../../public/icons/clock.svg';
 import ClosetAlbum from '../../../public/icons/ClosetAlbum.svg';
 import Furniture from '../../../public/icons/Furniture.svg';
 import ClosetAll from '../../../public/icons/ClosetAll.svg';
 import ClosetBackgrounds from '../../../public/icons/ClosetBackgrounds.svg';
+import ClosetBody from '../../../public/icons/ClosetBody.svg';
 import ClosetGifts from '../../../public/icons/ClosetGifts.svg';
 import ClosetHats from '../../../public/icons/ClosetHats.svg';
 import ClosetHeld from '../../../public/icons/ClosetHeld.svg';
@@ -28,10 +30,13 @@ import FrogPlus from '../../../public/frogPlus.svg';
 import GoogleCalendar from '../../../public/icons/GoogleCalendar.svg';
 import Home from '../../../public/icons/Home.svg';
 import InviteFriends from '../../../public/icons/InviteFriends.svg';
+import Journal from '../../../public/icons/Journal.svg';
 import Leap from '../../../public/leapicon.svg';
 import LilyPad from '../../../public/icons/LilyPad.svg';
+import MenuIcon from '../../../public/icons/Menu.svg';
 import Patterns from '../../../public/icons/Patterns.svg';
 import Planner from '../../../public/icons/Planner.svg';
+import Puzzle from '../../../public/icons/Puzzle.svg';
 import Quests from '../../../public/icons/Quests.svg';
 import Repeat from '../../../public/icons/Repeat.svg';
 import Saved from '../../../public/icons/saved.svg';
@@ -46,11 +51,13 @@ const ICONS = {
   appleCalendar: AppleCalendar,
   autoFill: AutoFill,
   buddyUp: BuddyUp,
+  chat: Chat,
   clock: Clock,
   closetAlbum: ClosetAlbum,
   closetRoom: Furniture,
   closetAll: ClosetAll,
   closetBackgrounds: ClosetBackgrounds,
+  closetBody: ClosetBody,
   closetGifts: ClosetGifts,
   closetHats: ClosetHats,
   closetHeld: ClosetHeld,
@@ -68,10 +75,13 @@ const ICONS = {
   googleCalendar: GoogleCalendar,
   home: Home,
   inviteFriends: InviteFriends,
+  journal: Journal,
   leap: Leap,
   lilyPad: LilyPad,
+  menu: MenuIcon,
   patterns: Patterns,
   planner: Planner,
+  puzzle: Puzzle,
   quests: Quests,
   repeat: Repeat,
   saved: Saved,

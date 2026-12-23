@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { RiveFile } from '@rive-app/react-canvas-lite';
 import { getRoomFile, preloadRoomFile } from '@/lib/riveLoader';
-import { roomMetrics, type RoomPlacement } from '@/lib/room/geometry';
+import { roomMetrics } from '@/lib/room/geometry';
 import { ROOM_DARK_ATTRIBUTE, ROOM_NIGHT_ATTRIBUTE } from '@/lib/room/concept';
 import {
   hydrateRoomLook,
@@ -21,7 +21,7 @@ const viewportWidth = () =>
     ? FALLBACK_VIEWPORT_WIDTH
     : document.documentElement.clientWidth || window.innerWidth;
 
-export function useRoomMetrics(placement: RoomPlacement) {
+export function useRoomMetrics() {
   const [width, setWidth] = useState(FALLBACK_VIEWPORT_WIDTH);
 
   useIsomorphicLayoutEffect(() => {
@@ -31,7 +31,7 @@ export function useRoomMetrics(placement: RoomPlacement) {
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  return useMemo(() => roomMetrics(width, placement), [width, placement]);
+  return useMemo(() => roomMetrics(width), [width]);
 }
 
 export function useRoomLook() {

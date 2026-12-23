@@ -16,6 +16,11 @@ const FIREFLIES = [
   [81, 55, 5, 2.1, 5.9], [92, 24, 4, 3.3, 6.1], [73, 74, 4, 1.9, 7.2], [47, 82, 4, 2.9, 6.6],
 ];
 
+const TALL_ART = {
+  auto: '(max-aspect-ratio: 1/1)',
+  framed: '(max-aspect-ratio: 1/1), (min-width: 768px) and (min-height: 540px)',
+};
+
 const GLINTS = [
   [12, 31, 46], [70, 27, 58], [40, 36, 34], [84, 44, 40], [6, 53, 54], [58, 62, 38], [24, 70, 44], [78, 73, 52],
 ];
@@ -33,7 +38,7 @@ export function LeapWorld({ mood, children, className, style, art = 'auto' }: {
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
-  art?: 'auto' | 'wide';
+  art?: 'auto' | 'wide' | 'framed';
 }) {
   const order = useLayers(mood);
   const at = LEAP_MOODS.indexOf(mood);
@@ -48,7 +53,7 @@ export function LeapWorld({ mood, children, className, style, art = 'auto' }: {
             <span key={name} className={styles.layer} data-water={name} data-on={name === mood || undefined}
               style={{ zIndex: layer + 1 }}>
               <picture>
-                {art === 'auto' && <source media="(max-aspect-ratio: 1/1)" srcSet={`/leap/water/${name}-tall.webp`} />}
+                {art !== 'wide' && <source media={TALL_ART[art]} srcSet={`/leap/water/${name}-tall.webp`} />}
                 <img src={`/leap/water/${name}-wide.webp`} alt="" draggable={false} />
               </picture>
             </span>

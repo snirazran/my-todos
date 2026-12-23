@@ -444,7 +444,7 @@ export default function TryPage() {
   return (
     <main
       ref={mainRef}
-      className="fixed inset-0 z-[100] overflow-y-auto overflow-x-hidden bg-background"
+      className="fixed inset-0 z-[100] overflow-y-auto overflow-x-hidden overscroll-none bg-background"
     >
       <div
         aria-hidden
@@ -500,7 +500,7 @@ export default function TryPage() {
           alt=""
           className="h-8 w-8 rounded-[10px] shadow-[0_2px_0_0_rgba(0,0,0,0.25)]"
         />
-        <PondWordmark curved className="w-24 text-white [filter:drop-shadow(0_2px_0_rgba(8,52,33,0.8))]" />
+        <PondWordmark className="w-24 text-white [filter:drop-shadow(0_2px_0_rgba(8,52,33,0.8))]" />
       </div>
 
       <div className="fixed right-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[90] flex items-center gap-2">
@@ -797,7 +797,7 @@ export default function TryPage() {
                       className="h-16 w-16 shrink-0 rounded-[18px] shadow-[0_2px_0_0_rgba(0,0,0,0.15)]"
                     />
                     <div className="min-w-0 flex-1 text-left">
-                      <PondWordmark curved className="w-28 text-foreground" />
+                      <PondWordmark className="w-28 text-foreground" />
                       <p className="mt-1.5 text-[13px] font-bold leading-tight text-muted-foreground">
                         To-do list and focus timer
                       </p>

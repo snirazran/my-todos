@@ -5,10 +5,13 @@ import { SWRConfig } from 'swr';
 import { PondSheet, type PondView } from '@/components/ui/friends/PondSheet';
 import { POND_OVERLAY_BOTTOM } from '@/components/ui/friends/PondStage';
 import { PondScene, PondHeader, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
-import { TogetherSection, KeepsakeShelf } from '@/components/ui/friends/PondSocial';
+import { MemoryAlbum } from '@/components/ui/memories/MemoryAlbum';
+import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
+import { TogetherSection } from '@/components/ui/friends/PondSocial';
 import { FriendsPageSkeleton } from '@/components/ui/Skeleton';
-import { BuddyPickerSheet, KeepsakeSheet, FocusRoomSheet } from '@/components/ui/friends/PondSheets';
+import { BuddyPickerSheet, FocusRoomSheet } from '@/components/ui/friends/PondSheets';
 import { FriendDetailModal } from '@/components/ui/FriendDetailModal';
+import { WelcomeInvite, type JoinIssue, type WelcomeGift } from '@/components/ui/invite/WelcomeInvite';
 import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
 import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
 import { CATALOG } from '@/lib/skins/catalog';
@@ -25,7 +28,7 @@ const FRIENDS: FriendSummary[] = [
   { userId: 'maya', name: 'Maya', frogName: 'Pebble', indices: { skin: 1, hat: 3, body: 3, hand_item: 0 }, fliesToday: 12, tasksToday: 3, focusing: true, pinnedKeepsakeId: 'quiet-company', streak: 12, premium: true },
   { userId: 'noam', name: 'Noam', frogName: 'Beans', indices: { skin: 2, hat: 4, body: 0, hand_item: 3 }, fliesToday: 8, tasksToday: 2, pinnedKeepsakeId: 'seven-together', streak: 4 },
   { userId: 'alex', name: 'Alex with a very long display name', frogName: 'Sprout', indices: { skin: 0, hat: 1, body: 0, hand_item: 1 }, fliesToday: 0, tasksToday: 0 },
-  { userId: 'leo', name: 'Leo', frogName: 'Puddle', indices: { skin: 1, hat: 0, body: 1, hand_item: 0 }, fliesToday: 4, tasksToday: 1, streak: 1 },
+  { userId: 'leo', name: 'Leo', frogName: 'Puddle', indices: { skin: 1, hat: 0, body: 1, hand_item: 0 }, fliesToday: 4, tasksToday: 1, streak: 1, premium: true },
 ];
 const GIFTS = ['skin_blue', 'body_sailor_scarf', 'hat_pirate', 'skin_rainbow'].map(id => { const item = CATALOG.find(item => item.id === id)!; return { id, name: item.name, itemId: id, item }; });
 const PREVIEW_CONFIG = { headline: 'Share Frogress, get rewards!', subheading: 'Invite a friend to gift them an outfit and earn rewards for yourself!', shareTitle: 'Join my pond', shareMessage: 'A welcome gift for you', giftOptions: GIFTS, rewards: ['hat_sailor', 'hat_pirate', 'skin_rainbow'].map((id, index) => { const item = CATALOG.find(item => item.id === id)!; return { tier: index + 1, label: (index + 1) + ['st', 'nd', 'rd'][index] + ' friend', item, itemId: id, rewards: [{ type: 'ITEM', itemId: id }] }; }) };
@@ -43,11 +46,24 @@ const STORY: FriendStory = {
   ],
 };
 const TODAY = new Intl.DateTimeFormat('en-CA').format(new Date());
-const KEEPSAKE_ITEMS: Keepsake[] = [...KEEPSAKES.map((item, index) => ({ ...item, progress: index < 2 ? item.required : 0, earnedAt: index < 2 ? new Date().toISOString() : null, partnerName: 'Maya' })), { ...partyKeepsake(TODAY.slice(0, 7)), earnedAt: null, progress: 2 }];
+const EARNED: Record<string, [string, string, string]> = {
+  'first-duo': ['2026-11-08', 'maya', 'Maya'], 'seven-together': ['2026-12-01', 'maya', 'Maya'], 'quiet-company': ['2026-12-10', 'noam', 'Noam'],
+  'one-moon': ['2026-12-05', 'leo', 'Leo'], 'full-pond': ['2026-11-20', '', ''],
+};
+const PROGRESS: Record<string, number> = { 'thirty-together': 18, 'hundred-together': 18, 'in-step': 6, 'study-buddies': 2, 'around-the-sun': 47, 'pen-pals': 7 };
+const KEEPSAKE_ITEMS: Keepsake[] = [
+  ...KEEPSAKES.map((item) => {
+    const [at, partnerId, partnerName] = EARNED[item.id] ?? [];
+    return { ...item, progress: at ? item.required : PROGRESS[item.id] ?? 0, earnedAt: at ? at + 'T10:00:00Z' : null, partnerId: partnerId || undefined, partnerName: partnerName || undefined };
+  }),
+  { ...partyKeepsake(TODAY.slice(0, 7)), earnedAt: null, progress: 2 },
+  { ...partyKeepsake('2026-10'), earnedAt: '2026-10-21T10:00:00Z', progress: 3 },
+];
 
 export function FriendsPreview() {
   const [detail, setDetail] = React.useState<FriendSummary | null>(null);
   const [unwrap, setUnwrap] = React.useState<'sticker' | 'gift'>();
+  const [welcome, setWelcome] = React.useState<{ goal: boolean; joined?: WelcomeGift; issue?: JoinIssue }>();
   const [gallery, setGallery] = React.useState(false);
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const [goalOpen, setGoalOpen] = React.useState(false);
@@ -55,10 +71,12 @@ export function FriendsPreview() {
   const [done, setDone] = React.useState(false);
   const [buddyPicker, setBuddyPicker] = React.useState(false);
   const [buddy, setBuddy] = React.useState<FriendSummary | null>(null);
-  const [keepsake, setKeepsake] = React.useState<Keepsake | null>(null);
+  const [album, setAlbum] = React.useState(false);
+  const [memory, setMemory] = React.useState<{ item: Keepsake; fresh?: boolean } | null>(null);
   const [pinned, setPinned] = React.useState<string | null>('first-duo');
   const [roomOpen, setRoomOpen] = React.useState(false);
   const [selectedRoom, setSelectedRoom] = React.useState<string | null>(null);
+  const [plusMe, setPlusMe] = React.useState(false);
   const [joined, setJoined] = React.useState(false);
   const [claimed, setClaimed] = React.useState(false);
   const [view, setView] = React.useState<PondView | null>(null);
@@ -80,8 +98,9 @@ export function FriendsPreview() {
     ...(state === 'quiet' && { focusing: false, tasksToday: 0, streak: 0, premium: false, pinnedKeepsakeId: null }),
   }));
   const endsAt = React.useMemo(() => new Date(Date.now() + 25 * 60_000).toISOString(), []);
+  const keepsakes = state === 'empty' ? KEEPSAKE_ITEMS.slice(0, 13).map((item) => ({ ...item, earnedAt: null, partnerId: undefined, partnerName: undefined, progress: 0 })) : KEEPSAKE_ITEMS;
   const data: PondData = {
-    today: TODAY, serverNow: Date.now(), pinnedKeepsakeId: pinned as PondData['pinnedKeepsakeId'], keepsakes: KEEPSAKE_ITEMS,
+    today: TODAY, serverNow: Date.now(), pinnedKeepsakeId: pinned as PondData['pinnedKeepsakeId'], keepsakes,
     habits: state === 'empty' || state === 'quiet' ? [] : [{ bondId: 'read', taskId: 'read', text: 'Read 10 pages', partnerId: 'maya', partnerName: 'Maya', partnerIndices: FRIENDS[0].indices, schedule: 'Every day', dueToday: true, mineDone: done, partnerDone: true, togetherCount: 6, streak: 3, weekProgress: done ? 4 : 3 }, { bondId: 'walk', taskId: 'walk', text: 'Evening walk', partnerId: 'noam', partnerName: 'Noam', partnerIndices: FRIENDS[1].indices, schedule: 'Mon, Wed, Fri', dueToday: true, mineDone: false, partnerDone: false, togetherCount: 2, streak: 0, weekProgress: 1 }],
     rooms: state !== 'active' ? [] : [{ id: 'room', hostId: 'maya', hostName: 'Maya', duration: 25, endsAt, joined, members: [{ userId: 'maya', name: 'Maya', indices: FRIENDS[0].indices, focusing: true, isYou: false }, ...(joined ? [{ userId: 'you', name: 'You', indices, focusing: true, isYou: true }] : [])] }],
     weekReward: { required: 5, giftName: 'a Rare Gift', giftRiveIndex: 1, enabled: true, earned: false },
@@ -124,6 +143,7 @@ export function FriendsPreview() {
         }
         return Response.json({ from: 'Maya', contents: { ...STICKERS[3], kind: 'sticker', price: 0 } });
       }
+      if (path === '/api/friends/pond' && init?.method === 'PUT') return Response.json({ ok: true });
       if (path === '/api/buddy/invite' && init?.method === 'POST') return Response.json({ ok: true });
       if (path === '/api/invite/create') return Response.json({ ok: true, code: 'PREVIEW' });
       if (path.startsWith('/api/') && init?.method && init.method !== 'GET') return Response.json({ error: 'This is a design preview.' }, { status: 400 });
@@ -141,8 +161,15 @@ export function FriendsPreview() {
         <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-3 md:px-6">
           <div className="relative z-40 flex flex-wrap justify-center gap-3 rounded-xl bg-card p-2 text-xs font-bold">
             <button type="button" onClick={() => setDetail(FRIENDS[0])}>Visit Maya</button>
+            <button type="button" onClick={() => setWelcome({ goal: true })}>Goal link</button>
+            <button type="button" onClick={() => setWelcome({ goal: true, issue: 'expired' })}>Ended link</button>
+            <button type="button" onClick={() => setWelcome({ goal: true, issue: 'retry' })}>Offline link</button>
+            <button type="button" onClick={() => setWelcome({ goal: false, joined: { gift: GIFTS[2].item, buddies: false } })}>Friend link</button>
             <button type="button" onClick={() => setUnwrap('gift')}>Open gift</button>
             <button type="button" onClick={() => setUnwrap('sticker')}>Open sticker</button>
+            <button type="button" onClick={() => setMemory({ item: KEEPSAKE_ITEMS[1], fresh: true })}>New memory</button>
+            <button type="button" onClick={() => setPinned(pinned ? null : 'first-duo')}>Toggle worn</button>
+            <button type="button" onClick={() => setPlusMe(!plusMe)}>Toggle my Plus</button>
             <button type="button" onClick={() => setGallery(!gallery)}>Sticker gallery</button>
           </div>
           {gallery && <div className="relative z-40 grid grid-cols-4 gap-2 rounded-xl bg-card p-3 md:grid-cols-6">
@@ -150,10 +177,14 @@ export function FriendsPreview() {
           </div>}
         </div>
       </details>
+      {welcome && <WelcomeInvite inviterName="Maya Cohen" inviterIndices={FRIENDS[0].indices} giftRarity={GIFTS[2].item.rarity} joined={welcome.joined}
+        goal={welcome.goal ? { text: 'Walk for 10 minutes after a meal', schedule: 'Every day' } : undefined}
+        onJoin={async () => { await new Promise(resolve => setTimeout(resolve, 500)); if (welcome.issue) return welcome.issue; setWelcome({ goal: true, joined: { gift: GIFTS[2].item, buddies: true } }); }}
+        onClose={() => setWelcome(undefined)} />}
       {unwrap && <OpenGift gift={{ id: 'preview-' + unwrap, createdAt: Date.now(), from: 'Maya',
         sticker: unwrap === 'sticker' ? STICKERS[3] : undefined }} onClose={() => setUnwrap(undefined)} />}
       <div className="fixed inset-0 z-0 overflow-y-auto">
-        <PondScene indices={indices} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || !!keepsake || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
+        <PondScene indices={indices} premium={plusMe} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || album || !!memory || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} keepsakes={keepsakes} onOpenMemories={() => setAlbum(true)} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
           <PondHeader count={friends.length} alerts={alerts} onOpen={() => setView(busy ? 'inbox' : 'friends')} />
           <div data-fly-sheet className={POND_OVERLAY_BOTTOM}>
             <PondFriendActions onAdd={() => setInviteOpen(true)} onBuddy={() => setGoalOpen(true)} />
@@ -165,13 +196,16 @@ export function FriendsPreview() {
         onAdd={() => setInviteOpen(true)} inbox={inbox} alerts={alerts}>
         <TogetherSection data={data} completedById={{}} onComplete={async () => setDone(true)} onStartBuddy={() => setGoalOpen(true)}
           onOpenRoom={id => { setSelectedRoom(id ?? null); setRoomOpen(true); }} hasFriends={!!friends.length} paused={roomOpen} />
-        <KeepsakeShelf keepsakes={data.keepsakes} pinnedId={pinned} onSelect={setKeepsake} />
       </PondSheet>
-      <FriendDetailModal entry={detail} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
+      <FriendDetailModal entry={detail} viewerPremium={plusMe} onClose={() => setDetail(null)} onRemove={() => setDetail(null)} onBuddyUp={(friend) => { setDetail(null); setBuddy(friend); }} />
       <InviteFriendsModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <BuddyStartFlow open={goalOpen || !!buddy} friends={friends} indices={indices} presetFriend={buddy} source="friends_pond" onClose={() => { setGoalOpen(false); setBuddy(null); }} />
       <BuddyPickerSheet open={buddyPicker} friends={FRIENDS} onClose={() => setBuddyPicker(false)} onSelect={(friend) => { setBuddyPicker(false); setBuddy(friend); }} />
-      <KeepsakeSheet item={keepsake} pinnedId={pinned} onClose={() => setKeepsake(null)} onPin={async (id) => { setPinned(id); return true; }} busy={false} error={null} />
+      <MemoryAlbum open={album} onClose={() => setAlbum(false)} keepsakes={keepsakes} pinnedId={data.pinnedKeepsakeId} friends={friends}
+        onSelect={(item) => setMemory({ item })} onAction={() => { setAlbum(false); setGoalOpen(true); }} />
+      {memory && <MemoryMoment key={memory.item.id} memory={memory.item} fresh={memory.fresh} worn={pinned === memory.item.id}
+        partner={friends.find((friend) => friend.userId === memory.item.partnerId)}
+        onWorn={(id) => { setPinned(id); setAlbum(false); }} onAction={() => { setMemory(null); setAlbum(false); setGoalOpen(true); }} onClose={() => setMemory(null)} />}
       <FocusRoomSheet open={roomOpen} roomId={selectedRoom} room={data.rooms.find((room) => room.id === selectedRoom)} serverNow={data.serverNow} busy={false} error={null} onClose={() => setRoomOpen(false)} onAction={async (action) => { if (action === 'leave') { setJoined(false); return 'room'; } setJoined(true); setSelectedRoom('room'); return 'room'; }} />
     </main>
   </SWRConfig>;

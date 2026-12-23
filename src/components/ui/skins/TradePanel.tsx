@@ -770,7 +770,7 @@ export function TradePanel({
       )}
     >
       <div className="md:grid md:grid-cols-[320px_minmax(0,1fr)] md:items-start md:gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8">
-        <div className="sticky top-[calc(-52px-var(--lotus-h))] z-30 [--lotus-h:156px] short:[--lotus-h:104px] md:top-[188px] md:z-auto md:[--lotus-h:196px]">
+        <div className="sticky top-[calc(-52px-var(--lotus-room))] z-30 [--lotus-h:min(var(--lotus-room),208px)] [--lotus-room:calc(var(--sheet-line)-148px-env(safe-area-inset-top))] md:top-[188px] md:z-auto md:[--lotus-room:196px]">
           <section
             ref={stageRef}
             aria-label="Trade"
@@ -815,7 +815,7 @@ export function TradePanel({
               <span className="text-[color:var(--accent)]">1 {outcome.fresh.length > 0 && 'new '}{to.label}</span>
             </p>
 
-            <div className="relative -mt-6 h-[var(--lotus-h)] md:-mt-4">
+            <div className="relative mb-[calc((var(--lotus-room)-var(--lotus-h))/2)] mt-[calc((var(--lotus-room)-var(--lotus-h))/2-1.5rem)] h-[var(--lotus-h)] md:mb-0 md:-mt-4">
               <TradeLotus
                 ref={lotusRef}
                 open={0.2 + (settled / need) * 0.18}
