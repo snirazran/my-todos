@@ -1,9 +1,8 @@
 .pad {
-  --face: #fff;
-  --rim: #74b152;
-  --lip: #5a963e;
+  --face: #e6f7d5;
+  --rim: #58a83f;
+  --lip: #3f8230;
   --groove: #a3d27f;
-  --tick: #57983c;
   --done: #6cb553;
   --done-rim: #539a40;
   --press: 0px;
@@ -16,11 +15,10 @@
 }
 
 :global(.dark) .pad {
-  --face: #dfeed3;
-  --rim: #7fba5f;
-  --lip: #4b7d38;
+  --face: #cfe7bc;
+  --rim: #58a83f;
+  --lip: #396f2c;
   --groove: #83b763;
-  --tick: #8fce6c;
   --done: #4b913a;
   --done-rim: #3a742d;
 }
@@ -54,24 +52,19 @@
 
 .face {
   fill: var(--face);
-  stroke: var(--rim);
-  stroke-width: 2.4;
-  transition: stroke 200ms ease;
 }
 
-.fill {
-  fill: #58a83f;
-  stroke: #3b7f30;
-  stroke-width: 2.4;
-  opacity: 0;
-  transform: scale(0.3);
-  transform-box: fill-box;
-  transform-origin: 95% 92%;
+.base {
+  fill: var(--rim);
   transition:
-    transform 280ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 100ms ease-out,
-    fill 400ms ease 240ms,
-    stroke 400ms ease 240ms;
+    transform 380ms cubic-bezier(0.3, 0.7, 0.3, 1),
+    fill 400ms ease 240ms;
+}
+
+.ring {
+  stroke: var(--rim);
+  stroke-width: 2.4;
+  transition: stroke 400ms ease 240ms;
 }
 
 .front {
@@ -80,46 +73,26 @@
   transition: transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.badge {
-  fill: hsl(var(--card-raised));
-  stroke: var(--rim);
-  stroke-width: 2.2;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition:
-    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    fill 120ms ease,
-    stroke 120ms ease,
-    opacity 140ms ease-out;
-}
-
 .check {
-  stroke: var(--tick);
-  stroke-width: 5.4;
-  transform: translate(44.6px, 44.2px) scale(0.51) translate(-23.4px, -26.2px);
+  stroke: #fff;
+  stroke-width: 5.8;
+  transform: translate(26px, 39.4px) scale(0.55) translate(-23.4px, -26.2px);
   transition:
     transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1),
     stroke 120ms ease;
-}
-
-.pad:has([data-tongue-claimed]) .badge {
-  fill: #58a83f;
-  stroke: #fff;
-  transform: scale(1.12);
 }
 
 .pad[data-preview] .front {
   display: none;
 }
 
-.pad[data-solo] .badge {
-  opacity: 0;
-  transform: scale(0.5);
+.pad:is([data-solo], [data-preview]):not([data-done]) .base {
+  transform: translateY(18px);
 }
 
 .pad[data-solo] .check {
   stroke: var(--groove);
-  transform: translate(25px, 25px) scale(1) translate(-23.4px, -26.2px);
+  transform: translate(26px, 24.4px) scale(1) translate(-23.4px, -26.2px);
 }
 
 .pad:is([data-done], :has([data-tongue-claimed])) {
@@ -127,22 +100,21 @@
   --press: 1.6px;
 }
 
-.pad:is([data-done], :has([data-tongue-claimed])) .fill {
-  opacity: 1;
-  transform: scale(1);
+.pad:is([data-done], :has([data-tongue-claimed])) .base {
+  transform: translateY(-38px);
 }
 
-.pad:is([data-done], :has([data-tongue-claimed])) .check {
-  stroke: #fff;
-}
-
-.pad[data-done] .fill {
+.pad[data-done] .base {
   fill: var(--done);
+}
+
+.pad[data-done] .ring {
   stroke: var(--done-rim);
 }
 
 .pad[data-done] .check {
-  transform: translate(25px, 24.8px) scale(0.96) translate(-23.4px, -26.2px);
+  stroke: #fff;
+  transition-delay: 60ms;
 }
 
 .fly {
@@ -184,7 +156,7 @@
 @media (hover: hover) and (pointer: fine) {
   :is(button, [role='button']):hover > .pad:not([data-done]) {
     --groove: #6fb04d;
-    --rim: #57983c;
+    --rim: #4c9935;
   }
 }
 
@@ -202,14 +174,13 @@
   .pad,
   .top,
   .front,
-  .badge,
   .check,
   .fly {
     transition: none;
   }
 
-  .fill {
-    transform: none;
+  .base {
+    transition: fill 200ms ease;
   }
 
   .pad:has([data-tongue-hit]) {
