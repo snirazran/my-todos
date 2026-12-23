@@ -19,6 +19,7 @@ import { ROOM_DARK_ATTRIBUTE } from '@/lib/room/concept';
 import { WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
 import { CompanionSparkle } from './CompanionSparkle';
 import { Firefly } from './Firefly';
+import { LightTrail } from './LightTrail';
 import { hi, shapes, type Shape, type ShapeName } from './tricks';
 import styles from './GoldenCompanion.module.css';
 
@@ -30,8 +31,12 @@ const MeetCompanion = dynamic(
 const ARTBOARD = { width: 128, height: 144, artWidth: 93, artTop: 66.4, artBottom: 117.75 };
 const SIZE = 0.38;
 const BODY_Y = 0.6;
+const TAIL = 0.2;
+const POND = { x: 0, y: -60, w: 440, h: 360 };
 const EDGE = 0.46;
 const PILL_MS = 6500;
+const PILL_ROOM = 62;
+const PILL_GAP = 13;
 const DETAIL = 2;
 const GAZE_MS = 2600;
 const ROUTINE: Array<{ shape: ShapeName } | { stunt: StuntName }> = [
@@ -73,7 +78,7 @@ export type CompanionHome = {
 };
 
 type Spark = { key: number; kind: CompanionSpark; x: number; y: number };
-type Trail = { shape: Shape; key: number; left: number; top: number; scale: number; fading: boolean };
+type Trail = { shape: Shape; key: number; left: number; top: number; scale: number };
 
 function zoomOf(el: HTMLElement | null) {
   return (el?.offsetWidth && el.getBoundingClientRect().width / el.offsetWidth) || 1;
@@ -138,7 +143,7 @@ export function GoldenCompanion({ frogRef, show, home, alwaysPlay = false }: {
           onRename={() => { setRename(true); setStage('rename'); }} />
       )}
       {home && (
-        <MeetCompanion open={stage !== null} rename={rename} onClose={() => {
+        <MeetCompanion open={stage !== null} rename={rename} onNotice={() => frogRef.current?.fireEmote('question')} onClose={() => {
           if (stage === 'meet') {
             markSeen();
             homeRef.current?.onMet();
@@ -162,7 +167,6 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   const fly = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLSpanElement>(null);
   const turn = useRef<HTMLSpanElement>(null);
-  const line = useRef<SVGSVGElement>(null);
   const dusk = useRef<HTMLSpanElement>(null);
   const flight = useRef<CompanionFlight | null>(null);
   const homeRef = useRef(home);
@@ -173,10 +177,11 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   const [flapping, setFlapping] = useState(true);
   const [mood, setMood] = useState<CompanionMood>('happy');
   const [trail, setTrail] = useState<Trail | null>(null);
-  const [pill, setPill] = useState<{ key: number; pick: boolean } | null>(null);
+  const [pill, setPill] = useState<{ key: number; pick: boolean; bottom: number } | null>(null);
   const [errand, setErrand] = useState(false);
   const [waving, setWaving] = useState(false);
   const [lights, setLights] = useState(false);
+  const [glowing, setGlowing] = useState(false);
   const [sparks, setSparks] = useState<Spark[]>([]);
   const [onScreen, setOnScreen] = useState(true);
   const reduceMotion = !!useReducedMotion();
@@ -240,11 +245,20 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     turn.current.style.transform = `rotate(${tilt * now.turn + now.lean + now.roll}deg)`;
     turn.current.style.setProperty('--look', String(-now.turn));
     turn.current.style.setProperty('--look-y', String(now.lookUp));
-    if (now.trailing >= 0) line.current?.style.setProperty('--left', String(1 - now.trailing));
     setFlapping(now.flapping);
     setMood(now.mood);
     setWaving(now.waving);
   }, [size]);
+
+  const coverRoom = useCallback(() => {
+    const room = host.current?.closest('[data-fly-hero]')?.getBoundingClientRect();
+    if (!room || !dusk.current) return;
+    const from = local(0, Math.min(0, room.top));
+    const to = local(document.documentElement.clientWidth, room.bottom + (homeRef.current ? 10 : 56));
+    Object.assign(dusk.current.style, {
+      left: `${from.x}px`, top: `${from.y}px`, width: `${to.x - from.x}px`, height: `${to.y - from.y}px`,
+    });
+  }, [local]);
 
   useEffect(() => {
     if (!size) return;
@@ -267,15 +281,9 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
       emote: (name: FrogEmote) => { frogRef.current?.fireEmote(name); },
       spark: (kind: CompanionSpark, at: Point) => setSparks((list) => [...list.slice(-3), { key: performance.now(), kind, ...at }]),
       lights: (on: boolean) => {
-        const room = host.current?.closest('[data-fly-hero]')?.getBoundingClientRect();
-        if (on && room && dusk.current) {
-          const from = local(0, Math.min(0, room.top));
-          const to = local(document.documentElement.clientWidth, room.bottom + (homeRef.current ? 10 : 56));
-          Object.assign(dusk.current.style, {
-            left: `${from.x}px`, top: `${from.y}px`, width: `${to.x - from.x}px`, height: `${to.y - from.y}px`,
-          });
-        }
+        if (on) coverRoom();
         setLights(on);
+        setGlowing(false);
       },
     };
     flight.current = new CompanionFlight(world);
@@ -287,7 +295,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     settle();
     const timer = window.setInterval(settle, 1500);
     return () => window.clearInterval(timer);
-  }, [size, stage, frogRef, reduceMotion, paint, local]);
+  }, [size, stage, frogRef, reduceMotion, paint, local, coverRoom]);
 
   useEffect(() => {
     if (!live || !size) return;
@@ -304,8 +312,11 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   }, [live, size, paint]);
 
   const openPill = useCallback(() => {
-    setPill({ key: Date.now(), pick: (homeRef.current?.goals?.().length ?? 0) > 1 });
-  }, []);
+    const bar = [...document.querySelectorAll<HTMLElement>('[data-fly-hero-card]')].find((el) => el.offsetWidth);
+    const roomy = stage().floor + PILL_ROOM;
+    const bottom = bar ? Math.min(roomy, local(0, bar.getBoundingClientRect().top).y - PILL_GAP) : roomy;
+    setPill({ key: Date.now(), pick: (homeRef.current?.goals?.().length ?? 0) > 1, bottom });
+  }, [stage, local]);
 
   useEffect(() => {
     if (!pill) return;
@@ -333,23 +344,26 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     path.setAttribute('d', shape.around);
     const length = path.getTotalLength();
     const key = performance.now();
-    setTrail({ shape, key, scale, left: x - 220 * scale, top: base - 211 * scale, fading: false });
+    setTrail({ shape, key, scale, left: x - 220 * scale, top: base - 211 * scale });
+    coverRoom();
     frogRef.current?.fireEmote(shape.emote);
     return now.trick({
       seconds: shape.seconds,
       at: (progress) => {
         const point = path.getPointAtLength(progress * length);
-        return { x: x + (point.x - 220) * scale, y: base + (point.y - 211) * scale };
+        return { x: x + (point.x - 220) * scale, y: base + (point.y - 211) * scale - size * TAIL };
       },
     }, () => {
-      setTrail((shown) => (shown?.key === key ? { ...shown, fading: true } : shown));
+      setGlowing(false);
       after?.();
     });
-  }, [frogRef, stage]);
+  }, [frogRef, stage, size, coverRoom]);
 
   const perform = useCallback((shape: Shape, after?: () => void) => {
     const script = draw(shape, after);
-    if (script) flight.current?.play(script);
+    if (!script) return;
+    flight.current?.play(script);
+    setGlowing(true);
   }, [draw]);
 
   const catching = !!home?.catching;
@@ -361,7 +375,6 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     wasCatching.current = catching;
     if (catching) {
       clearedBefore.current = cleared;
-      setTrail(null);
       setPill(null);
       endErrand();
       homeRef.current?.onMouth(false);
@@ -411,6 +424,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
           now.play(now.hello(newDay ? draw(hi) : null, () => {
             if (missed) homeRef.current?.onSay(`${nameRef.current} missed you.\nMe too!`);
           }));
+          setGlowing(newDay);
         }, 700);
       }, { initialDelayMs: HELLO_DELAY_MS });
     };
@@ -524,7 +538,6 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
       perform(shapes[act.shape], menu);
       return;
     }
-    setTrail(null);
     const now = flight.current;
     now?.play(now.perform(act.stunt, () => menu?.()));
   };
@@ -550,7 +563,6 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
       return;
     }
     setErrand(true);
-    setTrail(null);
     now.play(now.point(cards.map((card) => () => {
       const rect = card.getBoundingClientRect();
       return local(rect.right - Math.min(112, rect.width * 0.3), rect.top + 3);
@@ -564,22 +576,15 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     }));
   };
 
-  const drawn = trail?.shape;
-  const pillTop = stageFloor(size);
 
   return (
     <div ref={host} className="pointer-events-none absolute inset-0">
-      <span ref={dusk} aria-hidden className={styles.dusk} data-on={lights || undefined} />
-      {trail && drawn && (
-        <svg key={trail.key} ref={line} aria-hidden className={styles.trail} data-fading={trail.fading || undefined}
-          width={440 * trail.scale} height={255 * trail.scale} viewBox="0 0 440 255"
-          onTransitionEnd={() => setTrail((shown) => (shown?.key === trail.key ? null : shown))}
-          style={{ left: trail.left, top: trail.top, '--left': 1 } as React.CSSProperties}>
-          {[{ ink: drawn.shadow, width: 13 }, { ink: drawn.ink, width: 6.5 }].map(({ ink, width }) => (
-            <path key={width} d={drawn.around} pathLength="1" strokeDasharray="1" fill="none" stroke={ink} strokeWidth={width}
-              strokeLinecap="butt" strokeLinejoin="round" style={{ strokeDashoffset: 'var(--left)' }} />
-          ))}
-        </svg>
+      <span ref={dusk} aria-hidden className={styles.dusk} data-on={lights ? 'show' : glowing ? 'soft' : undefined} />
+      {trail && (
+        <LightTrail key={trail.key} className={styles.trail} d={trail.shape.around} tint={trail.shape.tint} view={POND}
+          style={{ left: trail.left, top: trail.top + POND.y * trail.scale, width: POND.w * trail.scale }}
+          progress={() => flight.current?.trailing ?? -1}
+          onGone={() => setTrail((shown) => (shown?.key === trail.key ? null : shown))} />
       )}
       <div ref={fly} className={styles.fly} data-lights={lights || undefined} style={{ width: size * DETAIL, height: size * DETAIL, visibility: size ? undefined : 'hidden' }}>
         <span aria-hidden className={styles.glow} />
@@ -600,7 +605,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
           <motion.div
             key="pill"
             className={styles.pill}
-            style={{ top: pillTop, x: '-50%' }}
+            style={{ top: pill.bottom, x: '-50%' }}
             initial={{ opacity: 0, y: reduceMotion ? 0 : -8, scale: reduceMotion ? 1 : 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.14 } }}
@@ -632,9 +637,4 @@ function GoalLight() {
       <path d="M13 1.4v1.6M3.4 5l1.2 1.2M22.6 5l-1.2 1.2" stroke="#402c11" strokeWidth="2.4" />
     </svg>
   );
-}
-
-function stageFloor(size: number) {
-  const width = size / SIZE;
-  return Math.round((ARTBOARD.artBottom / ARTBOARD.width) * width + 5);
 }

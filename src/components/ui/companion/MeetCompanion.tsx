@@ -16,9 +16,12 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { playCelebrate, playPop, playSuccess, playThwip } from '@/lib/catchSounds';
 import type { CompanionMood } from '@/lib/companion/flight';
 import { COMPANION_NAME_MAX } from '@/lib/companion/name';
+import { holdAutoPopups } from '@/lib/popupGate';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
+import { CompanionLure } from './CompanionLure';
 import { Firefly } from './Firefly';
 import { FireflyGlow, FireflyLight } from './FireflyLight';
+import { LightTrail } from './LightTrail';
 import { tricks } from './tricks';
 import styles from './MeetCompanion.module.css';
 
@@ -34,6 +37,7 @@ const HOVER = 9;
 const RUBS = 3;
 const IDEAS = ['Sunny', 'Biscuit', 'Midas', 'Pip'];
 const HEART = tricks[0];
+const POND = { x: 0, y: 0, w: 440, h: 300 };
 const JOLT = [
   { transform: 'none' },
   { transform: 'scale(1.1, .88)', offset: 0.18 },
@@ -43,26 +47,57 @@ const JOLT = [
 ];
 const EASE = [0.3, 0.7, 0.3, 1] as const;
 
+const LURE_FADE_MS = 700;
+const COLUMN = 480;
+
+function lightSpot(width: number, height: number) {
+  const column = Math.min(width, COLUMN);
+  return { x: (width - column) / 2 + (BUDS[0].x / 100) * column, y: ((BUDS[0].y - HOVER) / 100) * height };
+}
+
 const wait = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
 
-export function MeetCompanion({ open, rename, onClose, onNamed }: {
+export function MeetCompanion({ open, rename, onNotice, onClose, onNamed }: {
   open: boolean;
   rename: boolean;
+  onNotice?: () => void;
   onClose: () => void;
   onNamed?: () => void;
 }) {
+  const [lure, setLure] = useState<'flying' | 'landed' | null>(null);
   const [act, setAct] = useState<Act>('chase');
   const reduce = !!useReducedMotion();
   const { inset } = useKeyboardInset(open && act === 'name');
   useEffect(() => {
     if (open) setAct(rename ? 'name' : reduce ? 'friend' : 'chase');
   }, [open, rename, reduce]);
+  const lured = open && !rename && !reduce;
+  useEffect(() => {
+    setLure(lured ? 'flying' : null);
+    if (lured) holdAutoPopups('meet-companion', 8000);
+  }, [lured]);
+  useEffect(() => {
+    if (lure !== 'landed') return;
+    const timer = window.setTimeout(() => setLure(null), LURE_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [lure]);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!open) setReady(false);
+    else if (!lured) setReady(true);
+  }, [open, lured]);
   const dark = act === 'chase' || act === 'bait' || act === 'belly';
   return (
-    <LeapMoment open={open} label={rename ? 'Name your firefly' : 'Meet your firefly'} mood={dark ? 'night' : 'golden'}
-      onClose={onClose} className={styles.world}>
-      <Meeting act={act} setAct={setAct} rename={rename} reduce={reduce} inset={inset} onClose={onClose} onNamed={onNamed} />
-    </LeapMoment>
+    <>
+      {lure && (
+        <CompanionLure onNotice={onNotice} land={lightSpot}
+          onLand={() => { setReady(true); setLure('landed'); }} />
+      )}
+      <LeapMoment open={open && ready} label={rename ? 'Name your firefly' : 'Meet your firefly'} mood={dark ? 'night' : 'golden'}
+        onClose={onClose} className={styles.world}>
+        <Meeting act={act} setAct={setAct} rename={rename} reduce={reduce} inset={inset} onClose={onClose} onNamed={onNamed} />
+      </LeapMoment>
+    </>
   );
 }
 
@@ -81,7 +116,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
   const frog = useRef<FrogHandle>(null);
   const frogBox = useRef<HTMLDivElement>(null);
   const flyRefs = useRef<Record<string, HTMLElement | null>>({});
-  const trail = useRef<SVGPathElement>(null);
+  const traced = useRef(-1);
   const field = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const [box, setBox] = useState({ w: 390, h: 664 });
@@ -91,6 +126,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
   const fledAt = useRef(0);
   const [rubs, setRubs] = useState(0);
   const [mouth, setMouth] = useState(false);
+  const [dressed, setDressed] = useState(false);
   const [mood, setMood] = useState<CompanionMood>('happy');
   const [value, setValue] = useState(rename && named ? name : '');
   const [saving, setSaving] = useState(false);
@@ -99,7 +135,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
 
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const scale = useMotionValue(act === 'chase' ? 0 : 1);
+  const scale = useMotionValue(1);
   const spin = useMotionValue(0);
   const tail1x = useSpring(x, { stiffness: 260, damping: 24 });
   const tail1y = useSpring(y, { stiffness: 260, damping: 24 });
@@ -152,6 +188,11 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
     });
   }, [x, y]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDressed(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const placed = useRef(false);
   useEffect(() => {
     if (placed.current || !scene.current) return;
@@ -166,7 +207,6 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
     }
     x.set((BUDS[0].x / 100) * w);
     y.set(((BUDS[0].y - HOVER) / 100) * h);
-    void animate(scale, 1, { delay: 0.5, type: 'spring', duration: 0.7, bounce: 0.4 });
   }, [act, home.s, home.x, home.y, scale, x, y]);
 
   useEffect(() => {
@@ -304,6 +344,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
     if (act !== 'hello' || drawn.current || inset > 0) return;
     drawn.current = true;
     if (reduce) {
+      traced.current = 1;
       setHeart(true);
       x.set(heartX + 176 * heartScale);
       y.set(heartY - 141 * heartScale);
@@ -314,12 +355,13 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
     void (async () => {
       setHeart(true);
       await wait(320);
-      const path = trail.current;
-      if (!path || !alive.current) return;
+      if (!alive.current) return;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', HEART.around);
       const length = path.getTotalLength();
       const at = (t: number) => {
         const point = path.getPointAtLength(t * length);
-        return { x: heartX + (point.x - 220) * heartScale, y: heartY + (point.y - 211) * heartScale };
+        return { x: heartX + (point.x - 220) * heartScale, y: heartY + (point.y - 211) * heartScale - flySize * 0.46 * 0.2 };
       };
       void animate(scale, 0.46, { duration: 0.5, ease: EASE });
       await goTo(at(0), 0.5, 20);
@@ -331,8 +373,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
           const point = at(t);
           x.set(point.x);
           y.set(point.y);
-          path.style.strokeDashoffset = String(1 - t);
-          path.previousElementSibling?.setAttribute('style', `stroke-dashoffset:${1 - t}`);
+          traced.current = t;
         },
       });
       stop = () => run.stop();
@@ -344,7 +385,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       setMoving(false);
     })();
     return () => stop();
-  }, [act, inset, reduce, goTo, heartScale, heartX, heartY, scale, x, y]);
+  }, [act, inset, reduce, goTo, heartScale, heartX, heartY, flySize, scale, x, y]);
 
   const dark = act === 'chase' || act === 'bait' || act === 'belly';
   const orb = act === 'chase' || act === 'bait';
@@ -373,20 +414,15 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       ))}
 
       <div className={styles.frogSpot}>
-        <div ref={frogBox} className={styles.frogBody}>
-          <Frog ref={frog} width="100%" height="100%" visualOffsetY={0} indices={indices} placeholder
+        <div ref={frogBox} className={styles.frogBody} data-dressed={dressed || undefined}>
+          <Frog ref={frog} width="100%" height="100%" visualOffsetY={0} indices={indices} onDressed={() => setDressed(true)}
             mouthOffset="auto" mouthOpen={mouth || !!tongue.grab} />
         </div>
       </div>
 
       {heart && (
-        <svg aria-hidden className={styles.heart} viewBox="0 0 440 255" width={440 * heartScale} height={255 * heartScale}
-          style={{ left: heartX - 220 * heartScale, top: heartY - 211 * heartScale }}>
-          {[{ ink: HEART.shadow, width: 13 }, { ink: HEART.ink, width: 6.5 }].map(({ ink, width }, i) => (
-            <path key={width} ref={i ? trail : undefined} d={HEART.around} pathLength="1" strokeDasharray="1"
-              strokeDashoffset={reduce ? 0 : 1} fill="none" stroke={ink} strokeWidth={width} strokeLinejoin="round" />
-          ))}
-        </svg>
+        <LightTrail className={styles.heart} d={HEART.around} tint={HEART.tint} view={POND} rest progress={() => traced.current}
+          style={{ left: heartX - 220 * heartScale, top: heartY - 211 * heartScale, width: POND.w * heartScale }} />
       )}
 
       <motion.span aria-hidden className={styles.gloom} data-on={dark || undefined} data-level={act === 'belly' ? 'belly' : lit}

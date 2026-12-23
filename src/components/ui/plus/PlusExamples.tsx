@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import Fly from '@/components/ui/fly';
 import { Firefly } from '@/components/ui/companion/Firefly';
 import { FireflyLight } from '@/components/ui/companion/FireflyLight';
+import { LightTrail } from '@/components/ui/companion/LightTrail';
 import type { tricks } from '@/components/ui/companion/tricks';
 import { byId } from '@/lib/skins/catalog';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
@@ -23,6 +24,7 @@ export function BuddyFly({ size = 66 }: { size?: number }) {
 }
 
 const perch = { x: 374, y: 60 };
+const SKY = { x: 0, y: -48, w: 440, h: 303 };
 
 export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance, mystery }: {
   mystery?: boolean;
@@ -31,17 +33,19 @@ export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance, mystery
   trick?: typeof tricks[number]; playId: number; onPlay: () => void;
 }) {
   const frozen = useReducedMotion();
-  const trail = useRef<SVGPathElement>(null);
+  const traced = useRef(-1);
   const fly = useRef<HTMLButtonElement>(null);
   const wings = useRef<HTMLSpanElement>(null);
   const arrive = useRef(onArrive);
   const away = useRef(!!entrance && !trick);
   useEffect(() => { arrive.current = onArrive; });
   useEffect(() => {
-    const path = trail.current;
     const target = fly.current;
     const art = wings.current;
-    if (!path || !target || !art || !trick || frozen) return;
+    if (!target || !art || !trick || frozen) return;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', trick.path);
+    traced.current = -1;
     let last = perch;
     let facing = 1;
     let tilt = 0;
@@ -62,7 +66,7 @@ export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance, mystery
         duration: trick.seconds, ease: [.22, .06, .54, 1],
         onUpdate(progress) {
           const { x, y } = path.getPointAtLength(progress * length);
-          path.style.strokeDashoffset = String(1 - progress);
+          traced.current = progress;
           move(x, y, progress > .93);
         },
         onComplete() {
@@ -89,11 +93,8 @@ export function GoldenBuddy({ trick, playId, onPlay, onArrive, entrance, mystery
   return (
     <>
       {trick && (
-        <svg key={playId} className={styles.flight} viewBox="0 -48 440 303" aria-hidden
-          style={{ color: trick.shadow, animationDelay: `${trick.seconds + (entrance && playId < 2 ? 1 : 0)}s` }}>
-          <path ref={trail} pathLength="1" strokeDasharray="1" strokeDashoffset={frozen ? 0 : 1}
-            d={trick.path} fill="none" stroke={trick.ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <LightTrail key={playId} className={styles.flight} d={trick.path} tint={trick.tint} view={SKY} rest={!!frozen}
+          progress={() => (frozen ? 1 : traced.current)} />
       )}
       <button type="button" className={styles.buddy} ref={fly} onClick={onPlay} data-away={(entrance && !trick && !frozen) || undefined}
         aria-label={mystery ? 'Ask the little light for a trick' : 'Ask the firefly for a trick'}>

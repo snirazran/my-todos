@@ -1,0 +1,11 @@
+.lure { position: fixed; inset: 0; z-index: 1399; overflow: hidden; touch-action: none; }
+.night {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300vmax;
+  height: 300vmax;
+  margin: -150vmax;
+  background: radial-gradient(circle, transparent 0, rgb(4 10 34 / .12) 60px, rgb(4 10 34 / .78) 170px, rgb(4 10 34 / .97) 300px);
+}
+.light { position: absolute; left: -32px; top: -32px; }
