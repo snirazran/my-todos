@@ -1,0 +1,27 @@
+.plank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: solid transparent;
+  border-width: 4px 12px 5px;
+  border-image: url('/pond/plank.svg') 12 24 14 24 fill / 6px 13px 7px / 0 stretch;
+  color: #3f2409;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 2px rgb(10 34 18 / 38%));
+}
+.small {
+  border-width: 2px 10px 3px;
+  border-image-width: 4px 10px 5px;
+}
+.post {
+  position: absolute;
+  left: 50%;
+  width: 7px;
+  margin-left: -3.5px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #8a5a22, #c08a42 45%, #7a4d1b);
+  box-shadow: 0 0 0 1px #5f3d18;
+}

@@ -66,7 +66,6 @@ export const MEMORY_PROPS = {
     <path d="M-29-11Q-14-18 0-10Q14-18 29-11V14Q14 7 0 15Q-14 7-29 14Z" fill="#fa7b97" {...cut} />
     <path d="M-25-13Q-12-18 0-10V11Q-12 4-25 9ZM25-13Q12-18 0-10V11Q12 4 25 9Z" fill={CREAM} />
     <path d="M0-10V11M-20-7Q-12-10-5-6M-20 0Q-12-3-5 1M20-7Q12-10 5-6M20 0Q12-3 5 1" fill="none" stroke="#cf9f72" strokeWidth="2.2" />
-    <Spark x={-15} y={-23} /><Spark x={2} y={-22} s={1} fill={GOLD} /><Spark x={18} y={-24} s={0.6} />
   </>,
   pads: <>
     {[[-14, 9, 1], [14, 9, 1], [-11, -9, 0.75], [12, -10, 0.75]].map(([x, y, s]) => <g key={`${x}${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
