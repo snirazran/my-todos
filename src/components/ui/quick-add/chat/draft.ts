@@ -7,8 +7,9 @@ import { firstTaskDate } from './useBoardChat';
 export type Draft = {
   art: string;
   title: string;
-  detail?: string;
+  detail: string;
   reminder?: string;
+  hint?: string;
 };
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -50,7 +51,7 @@ export function draftOf(
     if ('think' in found || !found.command || found.command.ask) return null;
     const { changes } = found.command;
     const detail = changes.length === 1 ? changeOf(changes[0].patch, now) : '';
-    return detail ? { art: changes[0].task.title, title: detail, detail: changes[0].task.title } : null;
+    return detail ? { art: changes[0].task.title, title: changes[0].task.title, detail } : null;
   }
   const next = respond([], text, date, facts);
   const { goals, proposal, unsure, needs, clarification } = next[next.length - 1];
@@ -66,8 +67,9 @@ export function draftOf(
   const reminder = goal.time ? reminderKey(goal.reminder) : undefined;
   return {
     art: goal.title,
-    title: whenOf(goal, now),
-    detail: timed ? undefined : 'Add a time, like “at 6pm”',
-    reminder: reminder && (reminder === 'at_time' ? 'Reminder' : reminderLabels[reminder]),
+    title: cap(goal.title),
+    detail: whenOf(goal, now),
+    reminder: reminder && (reminder === 'at_time' ? 'Reminder' : reminderLabels[reminder].replace(' before', '')),
+    hint: timed ? undefined : 'Add a time, like “at 6pm”',
   };
 }

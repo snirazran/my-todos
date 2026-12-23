@@ -1837,9 +1837,11 @@
 }
 .draft > [aria-hidden] { width: 36px; height: 36px; border-radius: 12px; font-size: 20px; }
 .draft .ideaText > * { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
-.draft .ideaText > span { display: block; color: hsl(var(--primary)); font-size: 15px; font-weight: 700; }
-.draft small > svg { display: inline; margin-inline-end: 4px; vertical-align: -2px; }
-@media (max-width: 360px) { .draft .ideaText > span { font-size: 14px; } }
+.draft .ideaText > span { display: block; font-size: 15px; font-weight: 700; }
+.draft .ideaText > small { display: flex; flex-wrap: wrap; column-gap: 8px; height: 1.25em; }
+.draft small > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.draft small > b { color: hsl(var(--primary)); font-weight: 700; }
+.draft small svg { display: inline; margin-inline-end: 4px; vertical-align: -2px; }
 .root[data-inline] .sheet > .ideas {
   flex: 1 1 0;
   margin: -4px -12px 0;

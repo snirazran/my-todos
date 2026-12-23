@@ -2058,9 +2058,12 @@ export default function ChatSheet({
           <div className={s.draft}>
             <GoalArt key={draft.art} text={draft.art} taskRow />
             <span key={draft.title + draft.detail + draft.reminder} className={s.ideaText} role="status">
-              <span>{draft.title}</span>
-              {draft.reminder && <small><Bell size={13} strokeWidth={2.6} aria-hidden />{draft.reminder}</small>}
-              {draft.detail && <small dir="auto">{draft.detail}</small>}
+              <span dir="auto">{draft.title}</span>
+              <small>
+                <b>{draft.detail}</b>
+                {draft.reminder && <span><Bell size={13} strokeWidth={2.6} aria-hidden />{draft.reminder}</span>}
+                {draft.hint && <span>{draft.hint}</span>}
+              </small>
             </span>
           </div>
         ) : (
