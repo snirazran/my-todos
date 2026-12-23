@@ -13,6 +13,7 @@ import {
   HABIT_IDEAS,
   ideasForAreas,
   ideasForMoment,
+  starterGoals,
   momentForHour,
   normalizeIdeaText,
   type HabitIdea,
@@ -163,11 +164,14 @@ export function ideas(
   const moment = momentForHour(now.getHours());
   const taken = new Set(tasks.map((task) => normalizeIdeaText(task.text)));
   const label = (idea: HabitIdea) => idea.emoji + ' ' + idea.text;
-  const picked = ideasForAreas(areaIdeas, moment, dayTurn(now), (idea) =>
-    taken.has(normalizeIdeaText(idea.text)),
-  );
-  const more = ideasForMoment(moment, (idea) => picked.includes(idea));
-  return { picked: picked.map(label), more: more.map(label) };
+  const added = (text: string) => taken.has(normalizeIdeaText(text));
+  const picked = ideasForAreas(areaIdeas, moment, dayTurn(now), (idea) => added(idea.text));
+  const more = ideasForMoment(moment, (idea) => picked.includes(idea) || added(idea.text));
+  return {
+    picked: picked.map(label),
+    starters: starterGoals(areaIdeas, now.getHours(), dayTurn(now), added),
+    more: more.map(label),
+  };
 }
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;

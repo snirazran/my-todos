@@ -127,6 +127,7 @@ export type FocusArea = {
   id: MacroCategoryId;
   emoji: string;
   label: string;
+  short: string;
   ideas: IdeaCategoryId[];
 };
 

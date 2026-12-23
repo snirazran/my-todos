@@ -1106,30 +1106,7 @@
   padding: 10px 16px;
 }
 .root[data-inline] .ideas header { background: hsl(var(--card-raised)); padding: 2px 4px 4px 12px; font-size: 16px; }
-.pickedFor {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 4px 6px;
-  color: var(--pond-eyebrow);
-  font-size: 14px;
-  font-weight: 700;
-}
-.root .pickedFor button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 99px;
-  background: var(--pond-surface-top);
-  box-shadow: none;
-  color: var(--pond-eyebrow);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.pickedFor button > span { font-size: 16px; letter-spacing: .1em; }
 .root[data-inline] .ideas > button { margin: 0; background: none; box-shadow: none; }
-.root[data-inline] .ideas .history { margin-inline-start: auto; font-size:13px; padding-inline:12px; background:none; box-shadow:none; color:var(--pond-eyebrow); }
 .root[data-inline] .error { padding: 14px 16px; }
 .root[data-inline] .turn { padding-bottom: 0; }
 .root[data-inline] .actions {
@@ -1429,78 +1406,10 @@
 }
 
 /* Examples fill the draft, so the user can change any part before sending. */
-.samples {
-  display: grid;
-  grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr);
-  container-type: inline-size;
-  padding: 5px;
-  gap: 5px;
-  color: var(--pond-ink);
-  background: var(--pond-surface-bottom);
-  box-shadow: var(--float);
-  border-radius: 22px;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.samples button {
-  min-height: 48px;
-  padding: 6px 10px 7px 8px;
-  justify-content: flex-start;
-  gap: 8px;
-  border-radius: 17px;
-  background: hsl(var(--card-raised));
-  box-shadow: inset 0 -2px var(--pond-chip-line);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: start;
-}
-.samples button > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-.samples button > svg { flex: none; }
-.samples button > svg:last-child {
-  margin-inline-start: auto;
-  color: var(--pond-eyebrow);
-}
-.samples button:last-child { grid-column: 1 / -1; }
-.samples small {
-  display: block;
-  margin-top: 2px;
-  color: var(--quiet);
-  font-size: 12px;
-  font-weight: 500;
-}
-.ideas .samples { margin-block: 0 8px; box-shadow: none; }
-@media (hover: hover) {
-  .samples button:hover { background: var(--pond-chip-hover); }
-}
-@container (max-width: 430px) {
-  .samples button { gap: 6px; font-size: 13px; padding-inline: 7px; }
-  .samples button > svg:first-child { width: 32px; height: 32px; }
-}
-@container (max-width: 350px) {
-  .samples button > svg:last-child { display: none; }
-}
-@container (max-width: 320px) {
-  .samples button { gap: 5px; padding-inline: 5px; }
-  .samples button > svg:first-child { width: 29px; height: 29px; }
-}
-@media (min-width: 620px) {
-  .samples { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.65fr); }
-  .samples button { font-size: 13px; padding-inline: 7px; }
-  .samples button:last-child { grid-column: auto; }
-  .samples button > svg:last-child { display: none; }
-}
 @media (min-width: 768px) and (min-height: 541px) {
   .root[data-inline] { --dock-bottom: clamp(90px, 15dvh, 176px); }
   .root[data-inline]::before { --list-radius: 32px; }
   .root[data-inline] .sheet { width: min(688px, calc(100% - 96px)); }
-}
-@media (prefers-reduced-motion:no-preference) {
-  .samples { animation: board-reply 180ms var(--ease-out); }
 }
 
 .root {
@@ -1703,36 +1612,88 @@
   .root[data-inline] .ideas { max-height: 34dvh; }
 }
 @media (pointer: coarse) and (max-height: 700px) {
-  .root[data-inline] .ideas { max-height: 30dvh; }
-}
-@media (pointer: coarse) and (max-height: 600px) {
-  .root[data-inline] .ideas { max-height: 24dvh; }
+  .root[data-inline] .ideas { max-height: 38dvh; }
+  .root[data-inline] .ideas ~ .commandBar { display: none; }
+  .root[data-inline] .ideas ~ .composer {
+    border-radius: 24px;
+    border-top: 0;
+    clip-path: none;
+  }
 }
 .root[data-inline] .ideas header {
   top: -12px;
+  gap: 8px;
   margin: -12px 0 0;
-  padding: 10px 0 8px 4px;
+  padding: 10px 0 6px 6px;
 }
-.root[data-inline] .ideas header b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.root[data-inline] .ideas header b {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.ideas header b::first-letter { text-transform: uppercase; }
+@media (max-width: 380px) {
+  .ideas header b > span { display: none; }
+}
+.root[data-inline] .ideas::after {
+  content: '';
+  position: sticky;
+  bottom: -12px;
+  display: block;
+  height: 26px;
+  margin: -14px 0 -12px;
+  background: linear-gradient(transparent, hsl(var(--card-raised)));
+  pointer-events: none;
+}
 .root[data-inline] .ideas header button {
+  flex: none;
   box-shadow: none;
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
-}
-.root[data-inline] .ideas header .history {
-  border-radius: 14px;
+  border-radius: 99px;
   color: hsl(var(--primary));
   background: hsl(var(--primary) / .1);
 }
+.root[data-inline] .ideas header .history {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+}
+.root .topics {
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.topics > span { display: flex; gap: 4px; font-size: 20px; line-height: 1; }
+.topics i { font-style: normal; }
 .root[data-inline] .ideas > button {
+  position: relative;
   gap: 12px;
-  min-height: 60px;
-  padding: 7px 6px 7px 4px;
+  min-height: 58px;
+  padding: 7px 6px;
   border-radius: 16px;
   font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
 }
-.root[data-inline] .ideas > button + button { box-shadow: 0 -1px 0 hsl(var(--border) / .6); }
+.root[data-inline] .ideas > button + button::before {
+  content: '';
+  position: absolute;
+  inset: 0 6px auto 62px;
+  height: 1px;
+  background: hsl(var(--border) / .6);
+}
 .ideaText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ideaText small {
+  display: block;
+  margin-top: 1px;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  font-weight: 500;
+}
 .root[data-inline] .ideas > button > svg {
   flex: none;
   box-sizing: border-box;
@@ -1743,22 +1704,20 @@
   color: hsl(var(--primary));
   background: hsl(var(--primary) / .1);
 }
-.root[data-inline] .samples {
-  gap: 8px;
-  padding: 12px;
-  border-radius: 24px;
-  background: hsl(var(--card-raised));
-}
-.root[data-inline] .ideas .samples { padding: 0; border-radius: 0; box-shadow: none; }
-.root[data-inline] .samples button {
-  min-height: 54px;
-  border-radius: 16px;
-  color: hsl(var(--foreground));
-  background: hsl(var(--muted));
-  box-shadow: none;
+.root[data-inline] .starters::after { display: none; }
+@media (min-width: 620px) {
+  .root[data-inline] .starters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px;
+  }
+  .root[data-inline] .starters > button { gap: 10px; }
+  .root[data-inline] .starters > button::before,
+  .root[data-inline] .starters > button > svg { display: none; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .root[data-inline] :is(.goalRow, .choice, .tiles button, .commandBar button, .samples button):enabled:hover {
+  .root[data-inline] :is(.goalRow, .choice, .tiles button, .commandBar button):enabled:hover {
     background: var(--pond-chip-hover);
   }
 }

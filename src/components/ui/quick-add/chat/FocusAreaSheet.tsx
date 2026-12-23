@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { hapticSelect } from '@/lib/haptics';
 import type { FocusArea } from '@/lib/quests/types';
@@ -59,13 +59,13 @@ export function FocusAreaSheet({ areas, selected, style, onSave, onClose }: {
       }}
     >
       <div data-panel tabIndex={-1} className={s.editor} style={{ maxHeight: 'calc(100% - env(safe-area-inset-top) - 24px)' }}>
-        <div className="flex shrink-0 items-start gap-3 px-5 pb-4 pt-5">
+        <div className="flex shrink-0 items-start gap-3 px-5 pb-2 pt-5 narrow:px-4">
           <div className="min-w-0 flex-1">
-            <h2 id="focus-areas-title" className="text-balance text-[22px] font-black leading-tight tracking-tight">
-              What would make your day easier?
+            <h2 id="focus-areas-title" className="text-balance text-[22px] font-black leading-tight tracking-tight narrow:text-[20px]">
+              What matters to you?
             </h2>
             <p className="mt-1.5 text-balance text-[14px] font-medium leading-snug text-muted-foreground">
-              Your ideas and daily questions follow this.
+              Pick a few. Your ideas and daily questions will match.
             </p>
           </div>
           <button
@@ -77,7 +77,7 @@ export function FocusAreaSheet({ areas, selected, style, onSave, onClose }: {
             <X className="size-5" strokeWidth={2.75} />
           </button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-5 pb-1">
+        <div className="grid min-h-0 grid-cols-2 gap-2.5 overflow-y-auto overscroll-contain px-5 pb-1 pt-2 narrow:gap-2 narrow:px-4">
           {areas.map((area) => {
             const active = picked.includes(area.id);
             return (
@@ -87,15 +87,17 @@ export function FocusAreaSheet({ areas, selected, style, onSave, onClose }: {
                 aria-pressed={active}
                 onClick={() => toggle(area.id)}
                 className={cn(
-                  'flex min-h-[54px] shrink-0 items-center gap-3 rounded-2xl border-2 px-3.5 py-1.5 text-left text-[15px] font-extrabold leading-snug transition-[background-color,border-color,transform] active:scale-[0.98] focus-visible:outline-primary',
+                  'relative flex min-h-[60px] min-w-0 items-center gap-2 rounded-[18px] border-2 px-2.5 py-2 text-left text-[14px] font-bold leading-tight tracking-tight transition-[background-color,border-color,transform] active:scale-[0.97] narrow:gap-1.5 narrow:px-2 narrow:text-[13px] roomy:gap-3 roomy:px-3.5 roomy:text-[15px] focus-visible:outline-primary',
                   active ? 'border-primary bg-primary/10 text-primary' : 'border-border/70 bg-card [@media(hover:hover)]:hover:border-primary/50',
                 )}
               >
-                <span aria-hidden className="text-[24px] leading-none">{area.emoji}</span>
-                <span className="flex-1">{area.label}</span>
-                <span aria-hidden className={cn('grid size-7 shrink-0 place-items-center rounded-full', active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
-                  {active ? <Check className="size-4" strokeWidth={3.5} /> : <Plus className="size-4" />}
-                </span>
+                <span aria-hidden className="text-[24px] leading-none narrow:text-[20px]">{area.emoji}</span>
+                <span className="min-w-0 flex-1 break-words">{area.short}</span>
+                {active && (
+                  <span aria-hidden className="absolute -right-1.5 -top-1.5 grid size-[22px] place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-background">
+                    <Check className="size-3.5" strokeWidth={4} />
+                  </span>
+                )}
               </button>
             );
           })}

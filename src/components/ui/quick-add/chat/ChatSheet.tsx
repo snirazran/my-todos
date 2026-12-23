@@ -1,6 +1,5 @@
 'use client';
 
-import { ExampleIcon } from './ExampleIcon';
 import {
   useCallback,
   useEffect,
@@ -13,7 +12,6 @@ import {
 import {
   ArrowUp,
   History,
-  ArrowDownLeft,
   ChevronDown,
   Check,
   Maximize2,
@@ -316,11 +314,6 @@ type Job = {
   status: string;
 };
 type Stored = { history: Turn[] };
-const EXAMPLES = [
-  { text: 'Buy milk', icon: 'milk' },
-  { text: 'I want to run more', icon: 'run' },
-  { text: 'Dentist tomorrow at 3pm', detail: 'Remind me 15 min before', icon: 'alarm' },
-] as const;
 const ANSWERS: Record<NonNullable<Command['ask']>, string> = {
   which: 'Or say its name…',
   same: 'Yes or no…',
@@ -1439,23 +1432,14 @@ export default function ChatSheet({
       );
     });
   }
-  const samples = (
-    <div className={s.samples} role="group" aria-label="Try an example">
-      {EXAMPLES.map(example => {
-        const { text, icon } = example;
-        const detail = 'detail' in example ? example.detail : '';
-        const draft = detail ? `${text}, ${detail.toLowerCase()}` : text;
-        return (
-          <button key={icon} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => fill(draft)}>
-            <ExampleIcon kind={icon} />
-            <span>{text}{detail && <small>{detail}</small>}</span>
-            <ArrowDownLeft size={15} strokeWidth={2.5} aria-hidden />
-          </button>
-        );
-      })}
-    </div>
-  );
   const shownIdeas = ideas(areaIdeas, chat.tasks);
+  const samples = shownIdeas.starters.map(({ text, detail, say }) => (
+    <button key={text} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => fill(say)}>
+      <GoalArt text={text} taskRow />
+      <span className={s.ideaText}>{text}<small>{detail}</small></span>
+      <Pencil size={16} strokeWidth={2.5} aria-label="Edit first" />
+    </button>
+  ));
   const ideaButton = (idea: string) => (
     <button
       key={idea}
@@ -2017,40 +2001,41 @@ export default function ChatSheet({
             {warning}
           </p>
         )}
-        {showExamples && samples}
+        {showExamples && <div className={s.ideas + ' ' + s.starters} role="group" aria-label="Try an example">{samples}</div>}
         {browse && (
           <div className={s.ideas}>
             <header>
-              <b>Ideas for now</b>
-              {inline && <button type="button" aria-label="Chat history" className={s.history}
-                onClick={() => { setBrowse(false); setExpandedThread(true); }}>
-                <History size={17} /> History
-              </button>}
-              <button onClick={() => setBrowse(false)} aria-label="Back">
-                <X />
-              </button>
-            </header>
-            {chat.focus && chat.focus.areas.length > 0 && (
-              <div className={s.pickedFor}>
-                <span>{focusAreas.length ? 'Picked for you' : 'Make these yours'}</span>
+              <b>{focusAreas.length ? <><span>Picked </span>for you</> : <>Ideas<span> for now</span></>}</b>
+              {chat.focus && chat.focus.areas.length > 0 && (
                 <button
                   type="button"
+                  className={s.topics}
                   aria-haspopup="dialog"
-                  aria-label={focusAreas.length ? 'Change what your ideas are about' : 'Choose what your ideas are about'}
+                  aria-label={focusAreas.length ? 'Change your topics' : 'Choose your topics'}
                   onClick={() => {
                     hapticSelect();
                     setChoosing(true);
                   }}
                 >
-                  {focusAreas.length > 0 && (
-                    <span aria-hidden>{focusAreas.slice(0, 3).map((area) => area.emoji).join('')}</span>
-                  )}
-                  {focusAreas.length ? 'Change' : 'Choose'}
+                  {focusAreas.length > 0
+                    ? <span aria-hidden>{focusAreas.slice(0, 3).map((area) => <i key={area.id}>{area.emoji}</i>)}</span>
+                    : 'Make it yours'}
+                  <ChevronDown size={16} strokeWidth={3} aria-hidden />
                 </button>
-              </div>
-            )}
+              )}
+              {inline ? (
+                <button type="button" aria-label="Chat history" title="Chat history" className={s.history}
+                  onClick={() => { setBrowse(false); setExpandedThread(true); }}>
+                  <History size={19} />
+                </button>
+              ) : (
+                <button onClick={() => setBrowse(false)} aria-label="Back">
+                  <X />
+                </button>
+              )}
+            </header>
             {shownIdeas.picked.map(ideaButton)}
-            {inline && samples}
+            {samples}
             {shownIdeas.more.map(ideaButton)}
           </div>
         )}
@@ -2120,6 +2105,7 @@ export default function ChatSheet({
                 if (!e.target.value.trim()) voiceDraft.current = false;
                 followTyping(e.currentTarget.value);
                 setHasDraft(!!e.target.value.trim());
+                if (inline && e.target.value.trim()) setBrowse(false);
                 const next = preview(e.target.value, defaultDateKey, deviceWeekend());
                 if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
                 if (warning) setWarning('');

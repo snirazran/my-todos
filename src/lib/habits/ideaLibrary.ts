@@ -162,6 +162,7 @@ export const HABIT_IDEAS: HabitIdea[] = [
   ]),
   ...group('move', [
     ['🚶', 'Walk for 10 minutes after a meal', 'day'],
+    ['👟', 'Go for a 20-minute walk', 'day'],
     ['🙆', 'Stretch for two minutes after waking up', 'morning'],
     ['🦵', 'Do 10 squats while the kettle boils', 'morning'],
     ['🪜', 'Take the stairs once today', 'day'],
@@ -331,6 +332,93 @@ export const HABIT_IDEAS: HabitIdea[] = [
   ]),
 ];
 
+const POPULAR = [
+  'Drink a glass of water',
+  'Make your bed',
+  'Take your vitamins or medication',
+  'Pick your top three for today',
+  'Stretch for two minutes after waking up',
+  'Fill your water bottle',
+  'Go for a 20-minute walk',
+  'Do one load of laundry',
+  "Reply to one message you've been putting off",
+  'Focus for 25 minutes, then take a break',
+  'Eat one piece of fruit',
+  'Text a friend just to say hi',
+  'Study for 20 minutes',
+  'Cook one meal at home',
+  'Do a 20-minute workout',
+  'Tidy up for five minutes',
+  'Call someone you love',
+  'Read 10 pages',
+  'Take out the trash',
+  'Spend 15 minutes on a hobby',
+  "Write tomorrow's to-do list before bed",
+  'Put your phone down 30 minutes before bed',
+  'Read a few pages in bed',
+  "Lay out tomorrow's clothes",
+  'Clear the sink before bed',
+  "Name three things you're grateful for",
+  'Get 10 minutes of daylight after waking up',
+  'Spend 10 minutes in nature',
+  'Make a plan to see a friend',
+  'Plan your meals for the week',
+  'Practice a language for five minutes',
+  'Find one new song to love',
+  'Play a game you love',
+  'Put your clothes away',
+  "Write down what's on your mind",
+  'Plan tomorrow before you finish work',
+];
+const popularity = (idea: HabitIdea) => POPULAR.indexOf(idea.text);
+const POPULAR_IDEAS = HABIT_IDEAS.filter((idea) => popularity(idea) >= 0)
+  .sort((a, b) => popularity(a) - popularity(b));
+
+export type StarterGoal = {
+  text: string;
+  detail: string;
+  say: string;
+};
+type StarterRow = [categoryId: IdeaCategoryId, text: string, when: string, detail: string];
+
+const STARTER_ROWS: StarterRow[] = [
+  ['home', 'Buy groceries', '{soon} at 6pm', '{Soon} at 6 PM'],
+  ['move', 'Go to the gym', 'every Monday, Wednesday and Friday', 'Every Mon, Wed and Fri'],
+  ['selfcare', 'Dentist appointment', 'tomorrow at 3pm, remind me 15 min before', 'Tomorrow at 3 PM, with a reminder'],
+  ['people', 'Call Mom', '{soon} at 8pm', '{Soon} at 8 PM'],
+  ['money', 'Pay the bills', 'on the 1st of every month', 'On the 1st of every month'],
+  ['people', 'Dinner with friends', 'on Friday at 8pm, remind me 1 hour before', 'Friday at 8 PM, with a reminder'],
+  ['focus', 'Finish the presentation', 'tomorrow at 10am', 'Tomorrow at 10 AM'],
+  ['learn', 'Spanish class', 'every Tuesday at 7pm', 'Every Tuesday at 7 PM'],
+  ['calm', 'Yoga class', 'every Thursday at 6pm', 'Every Thursday at 6 PM'],
+  ['fun', 'Guitar practice', 'every Sunday at 5pm', 'Every Sunday at 5 PM'],
+  ['food', 'Meal prep', 'every Sunday at 4pm', 'Every Sunday at 4 PM'],
+  ['easy', 'Take vitamins', 'every morning at 8am', 'Every morning at 8'],
+];
+const STARTER_LIMIT = 3;
+const STARTER_MIX = 6;
+
+export function starterGoals(
+  categories: IdeaCategoryId[],
+  hour: number,
+  turn = 0,
+  skip?: (text: string) => boolean,
+): StarterGoal[] {
+  const soon = hour >= 5 && hour < 17 ? 'today' : 'tomorrow';
+  const free = STARTER_ROWS.filter((row) => !(skip && skip(row[1])));
+  const mix = free.slice(0, STARTER_MIX);
+  const turned = mix.map((_, i) => mix[(i + turn) % mix.length]);
+  const mine = free.filter((row) => categories.includes(row[0]));
+  return mine
+    .concat(turned.filter((row) => !mine.includes(row)))
+    .slice(0, STARTER_LIMIT)
+    .map(([, text, when, detail]) => ({
+      text,
+      say: `${text} ${when.replace('{soon}', soon)}`,
+      detail: detail.replace('{Soon}', soon === 'today' ? 'Today' : 'Tomorrow'),
+    }));
+}
+
 const CATEGORY_BY_ID: Record<string, IdeaCategory> = {};
 IDEA_CATEGORIES.forEach((category) => {
   CATEGORY_BY_ID[category.id] = category;
@@ -406,10 +494,14 @@ export function ideasForAreas(
     categories.filter((id, i) => categories.indexOf(id) === i),
   ).map((id) => {
     const pool = ideasForCategory(id).filter(
-      (idea) => !idea.weekly && !(skip && skip(idea)),
+      (idea) => (!idea.weekly || popularity(idea) >= 0) && !(skip && skip(idea)),
     );
     return [moment, 'any' as const, NEXT_BEST[moment]]
-      .flatMap((when) => rotate(pool.filter((idea) => idea.when === when)))
+      .flatMap((when) => {
+        const fitting = pool.filter((idea) => idea.when === when);
+        const popular = fitting.filter((idea) => popularity(idea) >= 0);
+        return rotate(popular).concat(rotate(fitting.filter((idea) => !popular.includes(idea))));
+      })
       .slice(0, PICKED_PER_AREA);
   });
   const out: HabitIdea[] = [];
@@ -430,10 +522,13 @@ export function ideasForMoment(
   const daily = HABIT_IDEAS.filter(
     (idea) => !idea.weekly && !(skip && skip(idea)),
   );
+  const popular = POPULAR_IDEAS.filter(
+    (idea) => idea.when === moment && !(skip && skip(idea)),
+  ).slice(0, NOW_LIMIT);
   const fitting = roundRobin(
-    daily.filter((idea) => idea.when === moment),
+    daily.filter((idea) => idea.when === moment && !popular.includes(idea)),
     NOW_LIMIT,
-    [],
+    popular,
   );
   if (fitting.length >= NOW_LIMIT) return fitting;
   return roundRobin(

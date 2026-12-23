@@ -84,6 +84,7 @@ export function focusAreaView(category: {
   return {
     id: category.id,
     ...starterAreaPresentation(category),
+    short: category.name,
     ideas: defaultAreaIdeasFor(category.name, category.shortLabel),
   };
 }

@@ -423,7 +423,7 @@ const cases: [string[], string][] = [
   [['I keep procrastinating'], 'OFFER {Finish one two-minute task | 12-16}'],
   [["I'm exhausted", 'no', 'ok'], 'ADD {ok | 12-16}'],
   [['give me an idea'], 'OFFER {Drink a glass of water | 12-16}'],
-  [['give me an idea', 'another idea', 'another'], 'OFFER {Fill your water bottle | 12-16}'],
+  [['give me an idea', 'another idea', 'another'], 'OFFER {Take your vitamins or medication | 12-16}'],
   [['I dont know what to do'], 'OFFER {Drink a glass of water | 12-16}'],
 
   [['לקנות חלב'], 'ADD {לקנות חלב | 12-16}'],

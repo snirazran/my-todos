@@ -24,16 +24,16 @@ const TASKS: PreviewTask[] = [
   { id: 'preview-3', text: 'Water plants', completed: true },
 ];
 const AREAS: FocusArea[] = [
-  { id: 'productivity', emoji: '🎯', label: 'Get things done', ideas: ['focus'] },
-  { id: 'mindfulness', emoji: '🧘', label: 'Slow down and be present', ideas: ['calm'] },
-  { id: 'fitness', emoji: '👟', label: 'Be more active', ideas: ['move'] },
-  { id: 'learning', emoji: '📚', label: 'Learn something new', ideas: ['learn'] },
-  { id: 'relationships', emoji: '💞', label: 'Stay close to people I care about', ideas: ['people'] },
-  { id: 'home', emoji: '🏡', label: 'Make my space feel like home', ideas: ['home'] },
-  { id: 'creativity', emoji: '🎨', label: 'Make more of my own stuff', ideas: ['fun'] },
-  { id: 'cooking', emoji: '🍳', label: 'Cook more and eat better', ideas: ['food'] },
-  { id: 'hobbies', emoji: '🎲', label: 'Make room for fun', ideas: ['fun'] },
-  { id: 'habits', emoji: '🌱', label: 'Build habits that stick', ideas: ['easy'] },
+  { id: 'productivity', emoji: '🎯', label: 'Get things done', short: 'Productivity', ideas: ['focus'] },
+  { id: 'mindfulness', emoji: '🧘', label: 'Slow down and be present', short: 'Mindfulness', ideas: ['calm'] },
+  { id: 'fitness', emoji: '👟', label: 'Be more active', short: 'Fitness', ideas: ['move'] },
+  { id: 'learning', emoji: '📚', label: 'Learn something new', short: 'Learning', ideas: ['learn'] },
+  { id: 'relationships', emoji: '💞', label: 'Stay close to people I care about', short: 'Relationships', ideas: ['people'] },
+  { id: 'home', emoji: '🏡', label: 'Make my space feel like home', short: 'Home', ideas: ['home'] },
+  { id: 'creativity', emoji: '🎨', label: 'Make more of my own stuff', short: 'Creativity', ideas: ['fun'] },
+  { id: 'cooking', emoji: '🍳', label: 'Cook more and eat better', short: 'Cooking', ideas: ['food'] },
+  { id: 'hobbies', emoji: '🎲', label: 'Make room for fun', short: 'Hobbies', ideas: ['fun'] },
+  { id: 'habits', emoji: '🌱', label: 'Build habits that stick', short: 'Habits', ideas: ['easy'] },
 ];
 const FRIENDS = [
   { id: 'friend-1', name: 'Joshi Levi', frogName: 'Pip' },
