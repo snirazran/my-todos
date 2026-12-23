@@ -113,11 +113,10 @@
   border-radius: 12px;
   background: #ffffff24;
 }
-.progress i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1f1a5259; }
+.progress i { position: absolute; top: 0; bottom: 0; width: 2px; background: #1f1a5259; }
 .fill {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
   background: linear-gradient(#ffe48d 0 38%, #ffcb4a 38%);
   transition: transform .7s cubic-bezier(.22, 1, .36, 1);
 }
