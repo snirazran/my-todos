@@ -28,7 +28,7 @@ import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
 
-const PLUS_CREST = 'absolute top-[38%] -translate-y-1/2 -rotate-6 [filter:drop-shadow(1px_0_0_#6b4410)_drop-shadow(-1px_0_0_#6b4410)_drop-shadow(0_1px_0_#6b4410)_drop-shadow(0_-1px_0_#6b4410)]';
+const PLUS_CREST = 'absolute top-[38%] -translate-y-1/2 -rotate-6';
 const NO_CATALOG = {};
 const FRIEND_SLOTS = FRIEND_PADS.length;
 
