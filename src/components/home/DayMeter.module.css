@@ -1,0 +1,11 @@
+.pad { fill: #88ce5c; stroke: #224735; stroke-width: 3.5; }
+
+.flower {
+  --bloom-time: 600ms;
+  --bloom-ease: cubic-bezier(.34, 1.7, .5, 1);
+  transform: scale(calc(.86 + .14 * var(--day)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flower { transition: transform var(--bloom-time) var(--bloom-ease); }
+}

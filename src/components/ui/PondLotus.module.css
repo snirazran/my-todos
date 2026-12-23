@@ -1,7 +1,7 @@
 .leftPetal, .rightPetal, .rear { transform-origin: 0 0; }
-[data-open="false"] .rear { transform: scale(.34, .75); opacity: 0; }
-[data-open="false"] .leftPetal { transform: rotate(44deg) scale(.84); }
-[data-open="false"] .rightPetal { transform: rotate(-44deg) scale(.84); }
+.rear { transform: scale(calc(.34 + .66 * var(--open)), calc(.75 + .25 * var(--open))); opacity: min(1, var(--open) * 4); }
+.leftPetal { transform: rotate(calc(44deg * (1 - var(--open)))) scale(calc(.84 + .16 * var(--open))); }
+.rightPetal { transform: rotate(calc(-44deg * (1 - var(--open)))) scale(calc(.84 + .16 * var(--open))); }
 
 @media (prefers-reduced-motion: no-preference) {
   .leftPetal, .rightPetal, .rear {

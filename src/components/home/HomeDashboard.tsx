@@ -61,6 +61,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { DayMeter } from '@/components/home/DayMeter';
 import { StatusDock } from '@/components/home/StatusDock';
 import { getQuestsUrl } from '@/components/ui/QuestsPanel';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
@@ -83,7 +84,6 @@ import { MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { useFirstTaskEntrance } from './useFirstTaskEntrance';
 import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
 import activityStyles from '@/components/home/ActivityCard.module.css';
-import { PondMeter } from '@/components/ui/PondMeter';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -936,9 +936,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 aria-valuetext={`${doneCount} of ${data.length} done`}
                 className="min-w-0 flex-1"
               >
-                <PondMeter fraction={rate / 100} />
+                <DayMeter done={doneCount} total={data.length} />
               </div>
-              <span data-today-count className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[13px] font-bold leading-4 tabular-nums text-primary">
+              <span data-today-count className="min-w-[88px] shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-center text-[13px] font-bold leading-4 tabular-nums text-primary">
                 {dayCleared ? 'All done' : openTaskCount === 1 ? 'One to go!' : `${openTaskCount} left`}
               </span>
             </div>
