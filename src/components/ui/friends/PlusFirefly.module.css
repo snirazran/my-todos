@@ -1,0 +1,19 @@
+.fly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity .35s ease-out;
+  will-change: transform;
+}
+.fly[data-shown] { opacity: 1; }
+.body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 92%;
+}
+.turn {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 63%;
+}

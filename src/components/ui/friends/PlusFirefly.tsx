@@ -1,0 +1,120 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useReducedMotion } from 'framer-motion';
+import type { FrogHandle } from '@/components/ui/frog';
+import { Firefly } from '@/components/ui/companion/Firefly';
+import { CompanionFlight, type CompanionMood, type Stage } from '@/lib/companion/flight';
+import { useRiveIdlePause } from '@/lib/riveIdlePause';
+import styles from './PlusFirefly.module.css';
+
+const ARTBOARD = { width: 128, artWidth: 93, artTop: 66.4, artBottom: 117.75 };
+const BODY_Y = 0.6;
+const EDGE = 0.46;
+const SEAT = 0.07;
+const SURFACE_MS = 500;
+const LATEST_START_MS = 1400;
+
+export function PlusFirefly({ frogRef, width, left, right, roof = 0.6, scale: ratio = 0.38, perch, paused, halo }: {
+  frogRef: RefObject<FrogHandle | null>;
+  width: number;
+  left: number;
+  right: number;
+  roof?: number;
+  scale?: number;
+  perch?: number;
+  paused?: boolean;
+  halo?: boolean;
+}) {
+  const host = useRef<HTMLSpanElement>(null);
+  const fly = useRef<HTMLSpanElement>(null);
+  const body = useRef<HTMLSpanElement>(null);
+  const turn = useRef<HTMLSpanElement>(null);
+  const flight = useRef<CompanionFlight | null>(null);
+  const [started, setStarted] = useState(false);
+  const [flapping, setFlapping] = useState(true);
+  const [mood, setMood] = useState<CompanionMood>('happy');
+  const reduceMotion = !!useReducedMotion();
+  const idle = useRiveIdlePause((s) => s.idle);
+  const size = Math.round(width * ratio);
+  const live = started && !paused && !idle && !reduceMotion;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStarted(true), Math.random() * LATEST_START_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const paint = useCallback(() => {
+    const now = flight.current;
+    if (!now || !fly.current || !body.current || !turn.current) return;
+    const { pos, front, depth, squash, tilt } = now;
+    fly.current.style.zIndex = front ? '10' : '-1';
+    fly.current.style.transform = `translate3d(${pos.x - size / 2}px, ${pos.y - size * BODY_Y}px, 0) scale(${depth})`;
+    body.current.style.transform = `scale(${1 + squash * 0.14}, ${1 - squash * 0.2})`;
+    turn.current.style.transform = `rotate(${tilt * now.turn}deg)`;
+    turn.current.style.setProperty('--look', String(-now.turn));
+    setFlapping(now.flapping);
+    setMood(now.mood);
+  }, [size]);
+
+  useEffect(() => {
+    const scale = width / ARTBOARD.width;
+    const unit = ARTBOARD.artWidth * scale;
+    const half = size * EDGE;
+    const head = perch ?? ARTBOARD.artTop * scale;
+    const stage: Stage = {
+      x: width / 2,
+      head,
+      floor: ARTBOARD.artBottom * scale,
+      unit,
+      left: Math.max(left + half, width / 2 - unit),
+      right: Math.min(right - half, width / 2 + unit),
+      top: head - unit * roof,
+    };
+    let known = { x: NaN, at: 0, y: null as number | null };
+    flight.current = new CompanionFlight({
+      size,
+      stage: () => stage,
+      surface: (x) => {
+        if (perch !== undefined) return perch;
+        const now = performance.now();
+        if (Math.abs(known.x - x) < 1 && now - known.at < SURFACE_MS) return known.y;
+        const rect = host.current?.getBoundingClientRect();
+        const tops = rect ? [-SEAT, 0, SEAT]
+          .map((side) => frogRef.current?.topAt(rect.left + x + side * size))
+          .filter((top): top is number => typeof top === 'number') : [];
+        known = { x, at: now, y: rect && tops.length ? Math.min(...tops) - rect.top : null };
+        return known.y;
+      },
+      calm: () => false,
+      talking: () => false,
+      ready: () => true,
+    });
+    if (reduceMotion) flight.current.settle();
+    paint();
+  }, [frogRef, width, left, right, perch, size, reduceMotion, paint]);
+
+  useEffect(() => {
+    if (!live) return;
+    let last = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      flight.current?.step((now - last) / 1000);
+      last = now;
+      paint();
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [live, paint]);
+
+  return (
+    <span ref={host} aria-hidden className="pointer-events-none absolute inset-0">
+      <span ref={fly} className={styles.fly} data-shown={started || undefined} style={{ width: size, height: size }}>
+        <span ref={body} className={styles.body}>
+          <span ref={turn} className={styles.turn}>
+            <Firefly size={size} mood={mood} flapping={flapping && !reduceMotion} paused={!live} halo={halo} />
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}

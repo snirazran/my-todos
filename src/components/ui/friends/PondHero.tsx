@@ -7,11 +7,11 @@ import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui
 import { PinnedSticker } from './PondSticker';
 import { PondPlank, PondPost } from './PondPlank';
 import { PlusPad } from './PlusPad';
+import { PlusFirefly } from './PlusFirefly';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Headphones, Plus, UserPlus, Users } from 'lucide-react';
-import { Firefly } from '@/components/ui/companion/Firefly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
@@ -28,6 +28,7 @@ import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
 
+const PLUS_CREST = 'absolute top-[38%] -translate-y-1/2 -rotate-6 [filter:drop-shadow(1px_0_0_#6b4410)_drop-shadow(-1px_0_0_#6b4410)_drop-shadow(0_1px_0_#6b4410)_drop-shadow(0_-1px_0_#6b4410)]';
 const NO_CATALOG = {};
 const FRIEND_SLOTS = FRIEND_PADS.length;
 
@@ -89,6 +90,8 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
   const height = Math.round(width * 1.125);
   const name = friend.name || friend.frogName;
   const status = statusLine(friend);
+  const frogRef = React.useRef<FrogHandle | null>(null);
+  const edge = width / 2 - (sceneWidth * pad.x) / 100;
   return (
     <motion.div
       whileTap={reduceMotion ? undefined : { scale: 0.95 }}
@@ -102,7 +105,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
         {reduceMotion ? (
           <FrogSnapshot width={width} height={height} indices={friend.indices} visualOffsetY={0} />
         ) : (
-          <Frog width={width} height={height} indices={friend.indices} visualOffsetY={0} paused={paused} fidget />
+          <Frog ref={frogRef} width={width} height={height} indices={friend.indices} visualOffsetY={0} paused={paused} fidget />
         )}
       </span>
       <button
@@ -111,8 +114,12 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
         aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '') + (friend.premium ? ', Frogress Plus member' : '')}
         className="pointer-events-auto absolute bottom-[4%] left-1/2 h-[54%] min-h-11 w-[72%] min-w-11 -translate-x-1/2 touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        <FriendTag friend={friend} pad={pad} height={height} paused={paused || !!reduceMotion} compact={sceneWidth < 340} />
+        <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 340} />
       </button>
+      {friend.premium && (
+        <PlusFirefly frogRef={frogRef} width={width} paused={paused} halo
+          left={edge} right={edge + sceneWidth} perch={pad.far ? height * 0.38 - 27 : undefined} />
+      )}
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
       {isKeepsakeId(friend.pinnedKeepsakeId) && (
         <span aria-hidden className="absolute bottom-[8%] right-[-2%] z-10" style={{ width: Math.max(26, Math.round(width * .3)) }}>
@@ -123,7 +130,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
   );
 }
 
-function FriendTag({ friend, pad, height, compact, paused }: { friend: FriendSummary; pad: Pad; height: number; compact: boolean; paused: boolean }) {
+function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pad: Pad; height: number; compact: boolean }) {
   const small = !!pad.far;
   const showStatus = !small && !compact;
   const name = friend.name || friend.frogName;
@@ -144,14 +151,17 @@ function FriendTag({ friend, pad, height, compact, paused }: { friend: FriendSum
         !small && (pad.x < 50 ? '-rotate-2' : 'rotate-2'),
       )}
     >
-      <PondPlank gold={friend.premium} className={cn('relative max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]')}>
-        {friend.premium && <span className={cn('absolute -top-[20px] z-10', compact ? '-left-[15px]' : '-left-[19px]')}><Firefly size={26} paused={paused} halo /></span>}
+      <PondPlank gold={friend.premium} className={cn('relative z-[1] max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]',
+        friend.premium && (small || compact ? 'pl-3.5' : 'pl-[18px]'))}>
+        {friend.premium && (
+          <Icon name="frogPlus" className={cn(PLUS_CREST, small || compact ? '-left-[19px] size-[31px]' : '-left-[22px] size-[38px]')} />
+        )}
         <span dir="auto" className="min-w-0 truncate leading-tight">{name}</span>
-        {friend.premium && <Icon name="frogPlus" className={cn('-my-1 shrink-0', small || compact ? 'size-[17px]' : 'size-5')} />}
         {!showStatus && status && mark}
       </PondPlank>
       {status && showStatus && (
-        <PondPlank small className={cn('-mt-1 min-h-[19px] max-w-full text-[11px]', pad.x < 50 ? 'translate-x-1.5 rotate-3' : '-translate-x-1.5 -rotate-3')}>
+        <PondPlank small className={cn('min-h-[19px] max-w-full text-[11px]', pad.x < 50 ? 'rotate-3' : '-rotate-3',
+          friend.premium ? '-mt-0.5 translate-x-3' : pad.x < 50 ? '-mt-1 translate-x-1.5' : '-mt-1 -translate-x-1.5')}>
           {mark}
           <span className="truncate leading-tight">{friend.focusing ? 'Focusing' : friend.tasksToday + ' today'}</span>
         </PondPlank>
@@ -227,6 +237,10 @@ export function PondScene({ indices, premium, paused = false, friends, pinnedKee
                   <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
                     <Frog ref={frogRef} width={myWidth} height={myHeight} indices={indices} visualOffsetY={0} paused={paused || !!reduceMotion} stage fidget />
                   </div>
+                  {premium && (
+                    <PlusFirefly frogRef={frogRef} width={myWidth} scale={0.27} roof={0.3} paused={paused} halo
+                      left={myWidth * -0.04} right={myWidth * 1.04} />
+                  )}
                   <button
                     type="button"
                     aria-label="Say hello with your frog"
