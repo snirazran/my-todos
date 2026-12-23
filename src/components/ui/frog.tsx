@@ -292,7 +292,7 @@ const Frog = memo(
         autoBind: true,
         layout: FROG_LAYOUT,
       },
-      { shouldUseIntersectionObserver: false },
+      { shouldUseIntersectionObserver: false, shouldResizeCanvasToContainer: false },
     );
 
     const resolvedVisualOffsetY =
@@ -315,6 +315,8 @@ const Frog = memo(
         applied = size;
         canvas.width = width;
         canvas.height = height;
+        canvas.style.width = `${el.clientWidth}px`;
+        canvas.style.height = `${el.clientHeight}px`;
         rive.resizeToCanvas();
         rive.drawFrame();
       };
