@@ -371,6 +371,8 @@ function loadThread(key: string): Stored {
   }
 }
 
+const PICK_MS = 360;
+
 export default function ChatSheet({
   chat,
   open,
@@ -438,6 +440,8 @@ export default function ChatSheet({
     preview(initialText, defaultDateKey, deviceWeekend()),
   );
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [picked, setPicked] = useState<{ text: string; ideas: Suggestion[] } | null>(null);
+  const picking = useRef<typeof picked>(null);
   const busy = useRef(false);
   const interpretation = useRef<symbol | null>(null);
   useLayoutEffect(() => {
@@ -559,8 +563,8 @@ export default function ChatSheet({
     recent.invite?.step === 'who' || recent.invite?.step === 'link' || (!recent.batchId && (
       recent.askingAbout || recent.clarification || recent.pending || recent.choices?.length)));
   const continuing = recent && !quiet;
-  const clear = (!!job && !failed) || !!notice || undone;
-  const starting = inline && !clear && !thinking && (browse || !continuing);
+  const clear = (!!job && !failed && !picked) || !!notice || undone;
+  const starting = inline && !clear && !thinking && (browse || !continuing || !!picked);
   const canChange = starting && hasGoals && changing && !hasDraft;
   const showAnswer = !!continuing && !undone && !hasDraft && !recording && !job && !thinking && !browse;
   useLayoutEffect(() => {
@@ -790,6 +794,8 @@ export default function ChatSheet({
   async function commit(action: Job) {
     if (busy.current) return;
     busy.current = true;
+    const pick = action.created && inline ? picking.current : null;
+    setPicked(pick);
     setJob(action);
     setFailed(false);
     setWarning('');
@@ -797,8 +803,12 @@ export default function ChatSheet({
     setBrowse(false);
     let next: Turn[];
     try {
-      next = await action.run();
+      [next] = await Promise.all([
+        action.run(),
+        pick && !reduceMotion() ? new Promise((done) => setTimeout(done, PICK_MS)) : null,
+      ]);
     } catch (error) {
+      setPicked(null);
       if (error instanceof ChatRateLimit) setWarning(error.message);
       if (dialog.current) {
         hapticError();
@@ -813,6 +823,7 @@ export default function ChatSheet({
     persist(next);
     if (action.undo) setUndone(true);
     setJob(null);
+    setPicked(null);
     const saved = next[next.length - 1];
     const changed = action.undo ? undefined : saved?.command;
     if (changed?.done) {
@@ -1418,22 +1429,27 @@ export default function ChatSheet({
       );
     });
   }
-  const shownIdeas = ideas(areaIdeas, chat.tasks);
+  const shownIdeas = picked?.ideas ?? ideas(areaIdeas, chat.tasks);
   const ideaButton = ({ text, emoji, detail, say }: Suggestion) => (
     <button
       key={text}
       type="button"
       aria-label={'Add ' + text}
+      disabled={!!picked}
+      data-picked={picked?.text === text || undefined}
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {
-        hapticSelect();
+        hapticTick();
+        playTick();
+        picking.current = { text, ideas: shownIdeas };
         if (say) send(say, undefined, false, true);
         else send(text, emoji);
+        picking.current = null;
       }}
     >
       <GoalArt text={(emoji ?? '') + ' ' + text} taskRow />
-      <span className={s.ideaText}>{text}<small>{detail ?? dateLabel(defaultDateKey || ymdLocal(new Date()))}</small></span>
-      <Plus size={18} strokeWidth={2.75} />
+      <span className={s.ideaText}>{text}<small data-late="Adding…">{detail ?? dateLabel(defaultDateKey || ymdLocal(new Date()))}</small></span>
+      {picked?.text === text ? <Check size={18} strokeWidth={3.5} /> : <Plus size={18} strokeWidth={2.75} />}
     </button>
   );
   const placeholder = asked
@@ -1928,7 +1944,7 @@ export default function ChatSheet({
               </div>
             );
           })}
-          {job && (
+          {job && !picked && (
             <div className={s.pending}>
               {!inline && history[last]?.text !== job.label && (
                 <div className={s.mine}>

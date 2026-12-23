@@ -993,11 +993,11 @@
     radial-gradient(circle at 45% 43%, white 1px, transparent 1.4px),
     radial-gradient(circle, #192d17 3px, var(--frog-green) 3.5px);
 }
-.root[data-inline] .composer .primary:disabled:not([data-waiting]) {
+.root[data-inline] .sheet:not(:has([data-picked])) .composer .primary:disabled:not([data-waiting]) {
   --frog-green: color-mix(in srgb, #82c953 58%, hsl(var(--card-raised)));
   box-shadow: inset 0 -3px color-mix(in srgb, #509636 45%, var(--frog-green)), 0 2px color-mix(in srgb, #336627 40%, var(--frog-green));
 }
-.root[data-inline] .composer .primary:disabled:not([data-waiting]) svg { opacity: .55; }
+.root[data-inline] .sheet:not(:has([data-picked])) .composer .primary:disabled:not([data-waiting]) svg { opacity: .55; }
 .root[data-inline] .composer .primary::before { left: 1px; }
 .root[data-inline] .composer .primary::after { right: 1px; }
 .root[data-inline] .composer .primary:enabled:active {
@@ -1608,6 +1608,82 @@
   color: hsl(var(--primary));
   background: hsl(var(--primary) / .1);
 }
+.root[data-inline] .ideas > button:enabled:active { transform: scale(.98); background: hsl(var(--primary) / .08); }
+.root[data-inline] .ideas > button:enabled:active > svg { transform: scale(.86); background: hsl(var(--primary) / .24); }
+.root[data-inline] .ideas > button > svg { transition: transform 120ms var(--ease-out), background-color 120ms ease; }
+.root[data-inline] .ideas > button:disabled { opacity: .3; transition: opacity 180ms ease; }
+.root[data-inline] .ideas > button[data-picked] {
+  z-index: 1;
+  opacity: 1;
+  background: hsl(var(--card-raised));
+  box-shadow: var(--pick-shadow);
+}
+.root[data-inline] .ideas > button[data-picked]::before,
+.root[data-inline] .ideas > button[data-picked] + button::before { opacity: 0; }
+.root[data-inline] .ideas > button[data-picked] > svg,
+.liftedIdea > svg {
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+.root[data-inline] .ideas > button[data-picked] small { position: relative; }
+.root[data-inline] .ideas > button[data-picked] small::after {
+  content: attr(data-late);
+  position: absolute;
+  inset: 0;
+  color: hsl(var(--primary));
+  background: hsl(var(--card-raised));
+  opacity: 0;
+  animation: pick-late 150ms 900ms ease-out forwards;
+}
+@keyframes pick-late { to { opacity: 1; } }
+.root, .liftedIdea { --pick-shadow: 0 0 0 1.5px hsl(var(--primary) / .5), 0 3px 0 1.5px hsl(var(--primary) / .22), 0 10px 22px #102d2326; }
+.leavingSheet {
+  position: fixed;
+  z-index: 1398;
+  border-radius: 28px 28px 0 0;
+  background: hsl(var(--board-list));
+  pointer-events: none;
+}
+.liftedIdea {
+  position: fixed;
+  z-index: 1401;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 6px;
+  border-radius: 16px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card-raised));
+  box-shadow: var(--pick-shadow);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.liftedIdea > svg {
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-inline] .ideas > button[data-picked] { animation: pick-row 340ms var(--ease-out); }
+  .root[data-inline] .ideas > button[data-picked] > svg { animation: pick-tick 340ms var(--ease-out); }
+  .root[data-inline] .ideas > button[data-picked] > svg path {
+    stroke-dasharray: 24;
+    animation: pick-draw 200ms 70ms ease-out backwards;
+  }
+  @keyframes pick-row { 0% { transform: scale(.98); } 45% { transform: scale(1.025); } }
+  @keyframes pick-tick {
+    0% { transform: scale(.8); box-shadow: 0 0 0 0 hsl(var(--primary) / .45); }
+    45% { transform: scale(1.22); }
+    100% { box-shadow: 0 0 0 14px hsl(var(--primary) / 0); }
+  }
+  @keyframes pick-draw { from { stroke-dashoffset: 24; } }
+}
 @media (hover: hover) and (pointer: fine) {
   .root[data-inline] :is(.goalRow, .choice, .tiles button, .commandBar button):enabled:hover {
     background: var(--pond-chip-hover);
@@ -1768,8 +1844,8 @@
 .draft small[data-timed] { color: hsl(var(--primary)); font-weight: 700; }
 .root[data-inline] .sheet > .ideas {
   flex: 1 1 0;
-  margin: 0 -12px;
-  padding: 0 12px max(16px, env(safe-area-inset-bottom));
+  margin: -4px -12px 0;
+  padding: 4px 12px max(16px, env(safe-area-inset-bottom));
 }
 .root[data-inline] .sheet > .log {
   flex: 0 1 auto;
