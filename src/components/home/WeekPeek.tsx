@@ -19,8 +19,8 @@ import {
 } from '@/components/board/helpers';
 import { FlyPad } from '@/components/ui/FlyPad';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
-import { SharedGoalArt } from '@/components/ui/buddy/SharedGoalArt';
-import { BuddyLine } from '@/components/ui/BuddyBadge';
+import { GoalArt } from '@/components/ui/buddy/GoalArt';
+import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import {
   HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
@@ -544,7 +544,7 @@ function PeekCardBody({
       data-drag-lift={lift ? '' : undefined}
       data-tilt={lift ? '' : undefined}
       className={cn(
-        'relative flex items-center gap-3 narrow:gap-2 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
+        'relative flex flex-wrap items-center gap-x-3 narrow:gap-x-2 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
         done ? TASK_CARD_SURFACE : OPEN_GOAL_SURFACE,
         groupCount && 'py-3 md:py-3.5',
         selecting && (done ? 'opacity-50' : '[&_[data-fly-pad]]:invisible'),
@@ -559,14 +559,13 @@ function PeekCardBody({
           onClick={onOpen}
         />
       )}
-      <SharedGoalArt taskId={task.id} text={task.text} date={date} isDone={done} />
+      <GoalArt text={task.text} taskRow />
       <span className="pointer-events-none min-w-0 flex-1">
         <span className={done
           ? 'line-clamp-2 break-words text-base font-semibold leading-snug text-muted-foreground line-through decoration-muted-foreground/40'
           : OPEN_GOAL_TITLE}>
           {task.text}
         </span>
-        <BuddyLine className="mt-0.5" taskId={task.id} date={date} isDone={done} />
         <TaskMetaLine
           tags={tags}
           startTime={task.startTime}
@@ -619,6 +618,15 @@ function PeekCardBody({
           <FlyPad paused />
         </span>
       )}
+      <BuddyPond
+        className={cn(
+          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_100%] rounded-b-[18px] md:-ml-4 md:-mr-3',
+          groupCount ? '-mb-3 md:-mb-3.5' : '-mb-[15px]',
+        )}
+        taskId={task.id}
+        date={date}
+        isDone={done}
+      />
     </div>
   );
 }

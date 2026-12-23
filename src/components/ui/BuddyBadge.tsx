@@ -1,8 +1,7 @@
 'use client';
 
 import { Check, Clock } from 'lucide-react';
-import { useBuddyBonusFlies, useBuddyState } from '@/hooks/useBuddyState';
-import { buddyProgress } from '@/lib/buddy/progress';
+import { useBuddyState } from '@/hooks/useBuddyState';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { cn } from '@/lib/utils';
@@ -190,59 +189,6 @@ export function BuddyBadge({
           />
         </span>
       )}
-    </span>
-  );
-}
-
-export function BuddyLine({
-  taskId,
-  date,
-  isDone = false,
-  className,
-}: {
-  taskId: string;
-  date?: string;
-  isDone?: boolean;
-  className?: string;
-}) {
-  const byTaskId = useBuddyState();
-  const bonusFlies = useBuddyBonusFlies();
-  const state = byTaskId[taskId];
-  if (!state) return null;
-
-  const name = (
-    <bdi className="font-bold">
-      {state.partnerName?.trim().split(/\s+/)[0] || 'your buddy'}
-    </bdi>
-  );
-  const progress = buddyProgress(state, date, isDone);
-  const together = !state.oneTime && state.streak > 0;
-
-  const message = {
-    pending: <>Waiting for {name} to join</>,
-    both: <>You both finished · +{bonusFlies} each</>,
-    friend: <>{name} finished · your turn</>,
-    mine: <>Your part is done · With {name}</>,
-    open: together ? (
-      <>With {name} · {state.streak} in a row</>
-    ) : (
-      <>With {name} · +{bonusFlies} each</>
-    ),
-  }[progress];
-
-  return (
-    <span
-      className={cn(
-        'line-clamp-2 min-w-0 break-words text-[13px] font-semibold leading-5',
-        progress === 'pending'
-          ? 'text-amber-700 dark:text-amber-400'
-          : progress === 'friend' || progress === 'both'
-            ? 'text-[#3d7a38] dark:text-emerald-400'
-            : 'text-foreground/70',
-        className,
-      )}
-    >
-      {message}
     </span>
   );
 }

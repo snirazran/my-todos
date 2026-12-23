@@ -12,8 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
-import { BuddyLine } from '@/components/ui/BuddyBadge';
-import { SharedGoalArt } from '@/components/ui/buddy/SharedGoalArt';
+import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import { BOARD_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { StepsStrip } from '@/components/ui/TaskSteps';
 import { checklistPayout } from '@/lib/checklist';
@@ -441,7 +440,7 @@ export default function TaskCard({
         WebkitTapHighlightColor: 'transparent',
       }}
       className={[
-        'group relative flex select-none items-center gap-2.5 bg-card py-3 pl-3.5 pr-2.5 transition-colors duration-150 md:gap-2 md:py-2.5 md:pl-3 md:pr-2',
+        'group relative flex select-none flex-wrap items-center gap-x-2.5 bg-card py-3 pl-3.5 pr-2.5 transition-colors duration-150 md:gap-x-2 md:py-2.5 md:pl-3 md:pr-2',
         floating ? BOARD_CARD_SURFACE : '',
         isDone
           ? isPast
@@ -476,14 +475,6 @@ export default function TaskCard({
         </span>
       )}
 
-      <SharedGoalArt
-        taskId={task.id}
-        text={task.text}
-        date={occurrenceDate}
-        isDone={isDone}
-        soloArt={false}
-      />
-
       <div
         className={`min-w-0 flex-1 transition-opacity duration-200 ${
           isDone ? 'opacity-60 dark:opacity-100' : ''
@@ -505,12 +496,6 @@ export default function TaskCard({
             </span>
           )}
         </span>
-        <BuddyLine
-          className="mt-0.5"
-          taskId={task.id}
-          isDone={isDone}
-          date={occurrenceDate}
-        />
         {steps ? (
           <StepsStrip
             renderMeta={(chip) => renderMeta(chip)}
@@ -572,6 +557,12 @@ export default function TaskCard({
           />
         </button>
       )}
+      <BuddyPond
+        className={`-mb-3 -ml-3.5 -mr-2.5 mt-1 flex-[1_0_100%] md:-mb-2.5 md:-ml-3 md:-mr-2 ${floating ? 'rounded-b-[14px]' : ''}`}
+        taskId={task.id}
+        isDone={isDone}
+        date={occurrenceDate}
+      />
     </div>
   );
 }

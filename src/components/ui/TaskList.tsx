@@ -14,7 +14,7 @@ import { FlyPad } from '@/components/ui/FlyPad';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
-import { SharedGoalArt } from './buddy/SharedGoalArt';
+import { GoalArt } from './buddy/GoalArt';
 import {
   HOME_CARD_RADIUS,
   HOME_CARD_SURFACE,
@@ -115,7 +115,7 @@ import {
 } from '@/components/ui/SectionEditorSheet';
 import { EditTaskDialog } from '@/components/ui/EditTaskDialog';
 import { TimePopup } from '@/components/ui/TimePopup';
-import { BuddyLine } from '@/components/ui/BuddyBadge';
+import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import {
   FocusNudge,
   FOCUS_NUDGE_MINUTES,
@@ -269,6 +269,7 @@ const SWIPE_COMMIT_X = SWIPE_ACTION_WIDTH + 40;
 const SWIPE_SPRING = { type: 'spring' as const, stiffness: 900, damping: 80, mass: 1 };
 const SWIPE_MAX_RELEASE_VELOCITY = 1500;
 const TASK_CARD_GAP = 'pb-2.5';
+const POND_INSET = '-mb-3 -ml-4 -mr-3 mt-1 rounded-b-[18px] narrow:-ml-3 narrow:-mr-2.5 md:-mb-3.5';
 type TodayGroupGrab = (task: Task, x: number, y: number, el: HTMLElement) => void;
 const TodayGroupGrabContext = React.createContext<TodayGroupGrab | null>(null);
 const LIFT_COLLAPSE =
@@ -306,22 +307,14 @@ function TaskDragPreview({
     <div
       data-drag-lift
       data-tilt
-      className={`relative flex h-full w-full items-center gap-3 narrow:gap-2 overflow-hidden ${TASK_PADDING} ${OPEN_GOAL_SURFACE}`}
+      className={`relative flex h-full w-full flex-col justify-center overflow-hidden ${TASK_PADDING} ${OPEN_GOAL_SURFACE}`}
     >
-      <SharedGoalArt
-        taskId={task.id}
-        text={task.text}
-        date={new Intl.DateTimeFormat('en-CA').format(new Date())}
-      />
+      <div className="flex w-full items-center gap-3 narrow:gap-2">
+      <GoalArt text={task.text} taskRow />
       <span className="min-w-0 flex-1">
         <span className={OPEN_GOAL_TITLE}>
           {task.text}
         </span>
-        <BuddyLine
-          className="mt-0.5"
-          taskId={task.id}
-          date={new Intl.DateTimeFormat('en-CA').format(new Date())}
-        />
         <TaskMetaLine
           tags={tags}
           startTime={task.startTime}
@@ -335,6 +328,12 @@ function TaskDragPreview({
         />
       </span>
       <FlyPad paused alwaysPlay />
+      </div>
+      <BuddyPond
+        className={POND_INSET}
+        taskId={task.id}
+        date={new Intl.DateTimeFormat('en-CA').format(new Date())}
+      />
     </div>
     </div>
   );
@@ -1106,12 +1105,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
             </div>
 
             {/* The row opens details. Only the fly toggles completion. */}
-            <SharedGoalArt
-              taskId={task.id}
-              text={task.text}
-              isDone={isDone}
-              date={new Intl.DateTimeFormat('en-CA').format(new Date())}
-            />
+            <GoalArt text={task.text} taskRow />
             <div
               className="relative z-10 min-w-0 flex-1 self-center"
             >
@@ -1126,12 +1120,6 @@ const TaskRowBody = React.memo(function TaskRowBody(
                     {task.text}
                   </span>
                 </span>
-                <BuddyLine
-                  className="mt-0.5"
-                  taskId={task.id}
-                  isDone={isDone}
-                  date={new Intl.DateTimeFormat('en-CA').format(new Date())}
-                />
                 {checklist.length > 0 ? (
                   <StepsStrip
                     taskText={task.text}
@@ -1252,6 +1240,12 @@ const TaskRowBody = React.memo(function TaskRowBody(
               {bulletContent ?? <FlyPad done={isDone} fly={null} />}
             </div>
             </div>
+            <BuddyPond
+              className={POND_INSET}
+              taskId={task.id}
+              isDone={isDone}
+              date={new Intl.DateTimeFormat('en-CA').format(new Date())}
+            />
 
           </motion.div>
         </motion.div>
