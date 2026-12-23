@@ -236,7 +236,7 @@ export function revealBoardGoals(
       const room = dock.top - top - (bottom - rect.top);
       const replyGap = !inChat && replyAboveCard > 0 && replyAboveCard <= room
         ? room - replyAboveCard : gapLimit;
-      const gap = Math.max(12, Math.min(gapLimit, replyGap, room * .36));
+      const gap = Math.max(12, Math.min(created ? 28 : gapLimit, replyGap, room * .36));
       const max = Math.max(0, main.scrollHeight - main.clientHeight);
       const inView = rect.top >= top && bottom + 12 <= dock.top &&
         (destination === -Infinity || destination === main.scrollTop);

@@ -90,6 +90,7 @@ import {
   revertAction,
   settled,
 } from './commandActions';
+import { draftOf, type Draft } from './draft';
 import { CommandBar, CommandCards } from './CommandCards';
 import {
   hapticError,
@@ -436,6 +437,7 @@ export default function ChatSheet({
   const [peek, setPeek] = useState<ReturnType<typeof preview>>(() =>
     preview(initialText, defaultDateKey, deviceWeekend()),
   );
+  const [draft, setDraft] = useState<Draft | null>(null);
   const busy = useRef(false);
   const interpretation = useRef<symbol | null>(null);
   useLayoutEffect(() => {
@@ -641,6 +643,7 @@ export default function ChatSheet({
     setNotice(null);
     setHasDraft(!!initialText.trim());
     setPeek(preview(initialText, defaultDateKey, deviceWeekend()));
+    setDraft(sketch(initialText));
     setAway(false);
     setFull(false);
     setExpandedThread(false);
@@ -655,6 +658,12 @@ export default function ChatSheet({
     setWarning('');
     if (!job && !thinking && stale(history)) setThread({ history: [] });
   }
+  function sketch(value: string) {
+    if (!inline) return null;
+    return draftOf(value, defaultDateKey, {
+      tasks: chat.tasks, weekend: deviceWeekend(), friends: circle?.friends, areaIdeas,
+    }, chat.board && { tasks: boardTasks ?? [], weekend: deviceWeekend(), viewed: defaultDateKey });
+  }
   function fill(value: string) {
     const field = input.current;
     if (!field) return;
@@ -662,6 +671,7 @@ export default function ChatSheet({
     voiceDraft.current = false;
     setHasDraft(!!value.trim());
     setPeek(preview(value, defaultDateKey, deviceWeekend()));
+    setDraft(sketch(value));
     setMenu(false);
     setBrowse(false);
     setWarning('');
@@ -2009,9 +2019,25 @@ export default function ChatSheet({
             )}
           </div>
         )}
-        {starting && hasDraft && !peek && (
-          <p className={s.tip}>Add a day or time, like “tomorrow at 6pm”</p>
-        )}
+        {inline && hasDraft && !asked && !clear && !thinking && (draft ? (
+          <div className={s.draft}>
+            <GoalArt text={draft.art ?? draft.title} taskRow />
+            <span className={s.ideaText}>
+              <span dir="auto">{draft.title}</span>
+              <small role="status" data-timed={draft.timed || undefined}>
+                <span>{draft.detail}</span>
+                {draft.reminder && <span><Bell size={13} strokeWidth={2.6} aria-hidden />{draft.reminder}</span>}
+                {!draft.timed && <i>Try adding “at 6pm”</i>}
+              </small>
+            </span>
+          </div>
+        ) : (
+          <p className={s.tip}>
+            {changing && commandExample(boardTasks ?? [])
+              ? 'Try “' + commandExample(boardTasks ?? []) + '”'
+              : 'Add a day or time, like “tomorrow at 6pm”'}
+          </p>
+        ))}
         {starting && canChange && (
           <div className={s.changes}>
             <CommandBar onPick={(kind, say) => {
@@ -2037,7 +2063,7 @@ export default function ChatSheet({
             {shownIdeas.map(ideaButton)}
           </div>
         )}
-        {peek && (inline ? hasDraft : !browse) && !asked && (
+        {peek && !inline && !browse && !asked && (
           <div className={s.meta + ' ' + s.peek} role="status">
             {(peek.repeat || peek.date) && (
               <span>
@@ -2098,6 +2124,8 @@ export default function ChatSheet({
                 setHasDraft(!!e.target.value.trim());
                 const next = preview(e.target.value, defaultDateKey, deviceWeekend());
                 if (JSON.stringify(next) !== JSON.stringify(peek)) setPeek(next);
+                const read = sketch(e.target.value);
+                if (JSON.stringify(read) !== JSON.stringify(draft)) setDraft(read);
                 if (warning) setWarning('');
               }}
               onKeyDown={(e) => {
