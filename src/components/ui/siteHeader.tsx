@@ -63,7 +63,7 @@ import {
 } from 'framer-motion';
 import { ShieldCheck, Tags } from 'lucide-react';
 import { openPrivacyOptions, privacyOptionsAvailable, subscribeAdConsent } from '@/lib/ads';
-import Fly from '@/components/ui/fly';
+import { ThornHopIcon } from '@/components/fly-game/ThornHopIcon';
 import { FlyCounter } from '@/components/ui/FlyCounter';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { JournalComposer } from '@/components/journal/JournalComposer';
@@ -1616,9 +1616,9 @@ function MainView({
           onClick={onOpenCommunity}
         />
         <MenuRow
-          icon={<Fly size={34} interactive={false} alwaysPlay className="dark:rounded-full dark:bg-[#cfe9bd]" />}
+          icon={<ThornHopIcon />}
           label="Thorn Hop"
-          description="One round a day. Race your friends."
+          description="New course daily. Race your friends."
           onClick={() => window.location.assign('/fly-catch')}
         />
       </MenuSection>
