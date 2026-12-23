@@ -44,6 +44,8 @@ export const CLOSET_TONE: Record<Rarity, string> = {
     'bg-gradient-to-b from-amber-100 via-amber-100 to-[#fee3c4] shadow-[0_6px_16px_-8px_rgba(245,158,11,0.65)] dark:from-amber-500/20 dark:via-amber-500/20 dark:to-orange-500/25',
 };
 
+export const PLAIN_TONE = 'bg-[#f3f6f1] dark:bg-white/[0.07]';
+
 export const BAR_TONE: Record<Rarity, string> = {
   common: 'bg-slate-400',
   uncommon: 'bg-emerald-500',
@@ -154,17 +156,18 @@ export function TileArt({
   children,
 }: {
   rarity: Rarity;
-  tone?: 'shop' | 'closet';
+  tone?: 'shop' | 'closet' | 'plain';
   className?: string;
   children: ReactNode;
 }) {
+  const plain = tone === 'plain';
   return (
     <span
       className={cn(
         'closet-tile relative block aspect-square w-full overflow-hidden rounded-2xl',
-        tone === 'closet' ? CLOSET_TONE[rarity] : cn('ring-1', TILE_TONE[rarity]),
-        (rarity === 'epic' || rarity === 'legendary') && 'closet-foil',
-        rarity === 'legendary' && 'closet-foil-gold',
+        plain ? PLAIN_TONE : tone === 'closet' ? CLOSET_TONE[rarity] : cn('ring-1', TILE_TONE[rarity]),
+        !plain && (rarity === 'epic' || rarity === 'legendary') && 'closet-foil',
+        !plain && rarity === 'legendary' && 'closet-foil-gold',
         className,
       )}
     >
@@ -889,7 +892,7 @@ function ClosetOwnedTile({
     >
       <TileArt
         rarity={rarity}
-        tone="closet"
+        tone="plain"
         className={cn(
           'transition-transform duration-150 group-active:scale-95',
           equipped && 'ring-2 ring-primary',

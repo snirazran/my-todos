@@ -11,7 +11,7 @@ import studioStyles from '@/components/ui/shop/purchase/Studio.module.css';
 import { PlusLockTag } from '@/components/ui/PlusLock';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { FilterBar, type FilterOption } from '@/components/ui/skins/FilterBar';
-import { ShelfHeader } from '@/components/ui/skins/DressingRoom';
+import { PLAIN_TONE, ShelfHeader } from '@/components/ui/skins/DressingRoom';
 
 export const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
 
@@ -128,7 +128,7 @@ export function ShopCard({
       style={index == null ? undefined : { animationDelay: `${Math.min(index, 11) * 35}ms` }}
       className={cn('group flex w-full min-w-0 flex-col text-left outline-none [-webkit-tap-highlight-color:transparent]', index != null && 'shop-tile-rise')}>
       <span
-        className={cn('closet-tile relative block w-full overflow-hidden rounded-2xl bg-[#f3f6f1] dark:bg-white/[0.07] transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
+        className={cn(PLAIN_TONE, 'closet-tile relative block w-full overflow-hidden rounded-2xl transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
           tall ? 'aspect-[4/5]' : 'aspect-[6/7]',
           trying && 'ring-2 ring-primary ring-offset-1 ring-offset-background')}>
         {children}
