@@ -50,7 +50,6 @@ export type FlyVariant = 'default' | 'premium' | 'premiumLarge';
 
 export interface FlyCanvasHandle {
   setPlaying: (playing: boolean) => void;
-  setFlapping: (flapping: boolean) => void;
   redraw: () => void;
   detach: () => void;
 }
@@ -59,7 +58,6 @@ interface Entry {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   playing: boolean;
-  flapping: boolean;
   hasFrame: boolean;
   onFirstFrame?: () => void;
   ignoreInteractionPause: boolean;
@@ -175,20 +173,12 @@ function bindFlyViewModel(master: Master) {
   master.wings?.trigger();
 }
 
-function flapWings(master: Master) {
-  for (const entry of master.entries.values()) {
-    if (!entry.flapping) continue;
-    master.wings?.trigger();
-    return;
-  }
-}
-
 // The wings timeline is a one-shot: the state machine settles back on
 // Wings_idle when it ends, so re-fire the trigger every time that state is
 // re-entered to chain flaps into a continuous flying effect.
 function onStateChange(master: Master, event: { data?: unknown }) {
   if (!Array.isArray(event.data)) return;
-  if (event.data.includes(FLY_WINGS_IDLE_STATE)) flapWings(master);
+  if (event.data.includes(FLY_WINGS_IDLE_STATE)) master.wings?.trigger();
 }
 
 useRiveInteractionPause.subscribe((state) => {
@@ -228,7 +218,7 @@ function syncMasterPlayback(master: Master) {
   if (needed) {
     if (!rive.isPlaying) {
       rive.play();
-      flapWings(master);
+      master.wings?.trigger();
     }
   } else if (rive.isPlaying) {
     rive.pause();
@@ -420,7 +410,6 @@ export function attachFlyCanvas(
     canvas,
     ctx,
     playing: false,
-    flapping: true,
     hasFrame: false,
     onFirstFrame: opts?.onFirstFrame,
     ignoreInteractionPause: opts?.ignoreInteractionPause ?? false,
@@ -442,11 +431,6 @@ export function attachFlyCanvas(
       if (entry.playing === playing) return;
       entry.playing = playing;
       syncMasterPlayback(master);
-    },
-    setFlapping(flapping) {
-      if (entry.flapping === flapping) return;
-      entry.flapping = flapping;
-      if (flapping) flapWings(master);
     },
     redraw() {
       entry.hasFrame = false;

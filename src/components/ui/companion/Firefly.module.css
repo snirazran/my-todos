@@ -1,0 +1,22 @@
+.fly { display: block; overflow: visible; }
+.face, .head, .tail { transition: none; }
+.face { transform: translateX(calc(var(--look, 0) * 9px)); }
+.head { transform: translateX(calc(var(--look, 0) * 3px)); }
+.tail { transform: translateX(calc(var(--look, 0) * -5px)); }
+.wing { transform-origin: 80px 120px; transform: rotate(-38deg) scaleX(.72); transition: transform .16s ease-out; }
+.fly[data-flapping] .wing { animation: flap .13s ease-in-out infinite alternate; }
+@keyframes flap {
+  from { transform: rotate(24deg) scaleY(.94); }
+  to { transform: rotate(-20deg) scaleY(1.02); }
+}
+.eyes { animation: blink 4.6s linear infinite; }
+@keyframes blink {
+  0%, 95%, 100% { transform: none; }
+  97.5% { transform: scaleY(.08); }
+}
+.halo { opacity: .75; transform-origin: 100px 168px; animation: halo 2.6s ease-in-out infinite; }
+@keyframes halo { 50% { opacity: 1; transform: scale(1.12); } }
+.fly[data-paused] :is(.wing, .eyes, .halo) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .fly :is(.wing, .eyes, .halo) { animation: none; }
+}

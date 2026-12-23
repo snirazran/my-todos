@@ -133,7 +133,8 @@ export function PlanPond({ look, sticker, membership }: { look: FrogStampIndices
   );
 }
 
-export function ThanksPond({ look, frog, trick, playId, onPlay }: {
+export function ThanksPond({ look, frog, trick, playId, onPlay, mystery }: {
+  mystery?: boolean;
   look: FrogStampIndices;
   frog: React.RefObject<FrogHandle | null>;
   trick: number | null;
@@ -146,7 +147,7 @@ export function ThanksPond({ look, frog, trick, playId, onPlay }: {
       <div className={styles.actors} data-loop={(trick !== null && tricks[trick].emote === 'dizzy') || undefined}>
         <PlusPad />
         <Pet look={look} frog={frog} frozen={frozen} showFly={false} />
-        <GoldenBuddy trick={trick === null ? undefined : tricks[trick]} playId={playId} onPlay={onPlay} />
+        <GoldenBuddy mystery={mystery} trick={trick === null ? undefined : tricks[trick]} playId={playId} onPlay={onPlay} />
       </div>
     </div>
   );
@@ -250,7 +251,7 @@ export function PlusPlayground({
   ];
   const benefitLabels: Record<Scene, string> = {
     feature: intro ? 'Your Plus gift' : stickers ? 'Animated stickers' : coach ? 'Weekly AI coach' : fromPreview ? 'Your recap' : 'For you',
-    companion: 'Golden fly buddy',
+    companion: 'Golden firefly buddy',
     gifts: 'Two prizes per gift',
     quests: 'Double quest flies',
     rest: 'Streak protection',
@@ -317,7 +318,7 @@ export function PlusPlayground({
   React.useEffect(() => clearTimers, []);
 
   const trick = demo.trick === null ? undefined : tricks[demo.trick];
-  const meetBuddy = ended ? 'Meet the golden buddy' : 'Meet your golden buddy';
+  const meetBuddy = ended ? 'Meet the firefly' : 'Meet your firefly';
   const nextTrick = ((demo.trick ?? -1) + 1) % tricks.length;
   const featureStory: { title: string; text: string } = {
     looks: { title: `Save ${PLUS_PERKS.looks.plus} looks`, text: `Free keeps ${PLUS_PERKS.looks.free}. Tap one to change outfits.` },
@@ -333,7 +334,7 @@ export function PlusPlayground({
     room: { title: `${context.headline} ${context.accent}`, text: context.sub },
   }[moment ?? 'room'];
   const story = {
-    companion: { title: `A golden buddy for ${pet}`, text: 'Only with Plus, at home and in the closet.' },
+    companion: { title: `A golden firefly for ${pet}`, text: 'Only with Plus, at home and in the closet.' },
     gifts: { title: 'Two prizes in every gift', text: 'Free gives one. Plus adds another.' },
     quests: { title: 'Quests pay double', text: 'One daily quest, twice the flies.' },
     rest: { title: 'Keep your streak', text: 'A free Lily Pad covers one day off a month.' },
@@ -637,7 +638,7 @@ export function PlusPlayground({
   const showBoard = showCoach || !!boardId || spins || scene === 'quests' || scene === 'rest' || scene === 'finale' || (scene === 'season' && !!season);
   const showRow = scene === 'quests' || scene === 'gifts' || moment === 'leap' || !!featured;
   const perks: Perk[] = [
-    { id: 'companion', art: <BuddyIcon size={44} />, value: 'Golden fly', label: 'buddy' },
+    { id: 'companion', art: <BuddyIcon size={44} />, value: 'Firefly', label: 'buddy' },
     { id: 'gifts', art: <Icon name="closetGifts" size={40} />, value: '2 prizes', label: 'in every gift' },
     { id: 'quests', art: <Icon name="x2" size={40} />, value: 'Double flies', label: 'on daily quests' },
     { id: 'rest', art: <Icon name="dayOff" size={42} />, value: '1 day off', label: 'every month' },

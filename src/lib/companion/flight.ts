@@ -8,6 +8,7 @@ export type Stage = {
   right: number;
   top: number;
 };
+export type CompanionMood = 'happy' | 'grin' | 'gasp' | 'sleep';
 export type TrickPath = { seconds: number; at: (progress: number) => Point };
 
 type Aim = Point | (() => Point);
@@ -22,7 +23,7 @@ export interface CompanionWorld {
   ready: () => boolean;
 }
 
-const FEET = 0.295;
+const FEET = 0.35;
 const CRUISE = 46;
 const DASH = 210;
 const BUMP = 0.1;
@@ -45,6 +46,7 @@ export class CompanionFlight {
   squash = 0;
   depth = 1;
   trailing = -1;
+  mood: CompanionMood = 'happy';
 
   private vel: Point = { x: 0, y: 0 };
   private goal: Point;
@@ -84,6 +86,7 @@ export class CompanionFlight {
     this.lookAt = null;
     this.trailing = -1;
     this.depth = 1;
+    this.mood = 'happy';
     this.script = script;
   }
 
@@ -219,6 +222,7 @@ export class CompanionFlight {
     let ground = this.goal.y + size * FEET;
     let check = SURFACE_CHECK_S;
     let look = between(1.6, 3.5);
+    if (still && this.world.calm()) this.mood = 'sleep';
     for (let left = seconds; left > 0; left -= this.dt) {
       check -= this.dt;
       look -= this.dt;
@@ -239,6 +243,7 @@ export class CompanionFlight {
   }
 
   private *takeOff(): Script {
+    if (this.mood === 'sleep') this.mood = 'happy';
     const { unit } = this.world.stage();
     this.flapping = true;
     this.squash = -0.6;
@@ -317,6 +322,7 @@ export class CompanionFlight {
   }
 
   private *hide(): Script {
+    this.mood = 'gasp';
     const { x, unit, head } = this.world.stage();
     if (!this.flapping) {
       this.flapping = true;
@@ -342,12 +348,16 @@ export class CompanionFlight {
       this.wobble = 1;
     }
     yield* this.wait(0.25);
+    this.mood = 'grin';
     yield* this.lap(1, 3.4);
+    this.mood = 'happy';
   }
 
   *cheer(): Script {
     if (!this.flapping) yield* this.takeOff();
+    this.mood = 'grin';
     yield* this.lap(1, 3.6);
+    this.mood = 'happy';
   }
 
   *trick(path: TrickPath, done: () => void): Script {
@@ -356,6 +366,7 @@ export class CompanionFlight {
       this.squash = -1;
     }
     this.front = true;
+    this.mood = 'grin';
     this.pull = DASH;
     yield* this.fly(path.at(0), { speed: 4.5, arc: 0.1 });
     yield* this.wait(0.12);
@@ -375,13 +386,16 @@ export class CompanionFlight {
     this.onRail = false;
     done();
     yield* this.hover(1.4);
+    this.mood = 'happy';
   }
 
   *come(to: Point): Script {
     if (!this.flapping) yield* this.takeOff();
     this.front = true;
+    this.mood = 'grin';
     yield* this.fly({ x: to.x, y: to.y - this.world.size * 0.35 }, { speed: 2.8 });
     yield* this.hover(1.8);
+    this.mood = 'happy';
   }
 
   *spook(act: { open: () => void; spare: () => void }): Script {
@@ -392,6 +406,7 @@ export class CompanionFlight {
     yield* this.fly(this.spot(0.46, 0.08), { speed: 0.75, arc: 0.1 });
     this.lookAt = x;
     act.open();
+    this.mood = 'gasp';
     yield* this.wait(0.2);
     this.wobble = 0;
     this.shiver = this.world.size * 0.012;
@@ -410,6 +425,7 @@ export class CompanionFlight {
     this.lookAt = x;
     yield* this.wait(0.8);
     this.lookAt = null;
+    this.mood = 'happy';
     yield* this.land(0.44);
     yield* this.sit(7, true);
   }
