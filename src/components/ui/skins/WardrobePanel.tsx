@@ -1389,7 +1389,7 @@ function WardrobeManagerContent({
         >
           <TileArt
             rarity={card.rarity}
-            tone="closet"
+            tone="plain"
             className="transition-transform duration-150 group-active:scale-95"
           >
             <span className="absolute inset-0 flex -translate-y-[9%] items-end justify-center">

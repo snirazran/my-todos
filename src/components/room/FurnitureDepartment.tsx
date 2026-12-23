@@ -520,7 +520,7 @@ export function FurnitureClosetGrid({
             >
               <TileArt
                 rarity={item.rarity}
-                tone="closet"
+                tone="plain"
                 className={cn(
                   'transition-transform duration-150 group-active:scale-95',
                   placed && 'ring-2 ring-primary',
