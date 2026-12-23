@@ -90,7 +90,6 @@ function heroMetrics(width: number, viewportHeight: number): { height: number; m
   return {
     height,
     metrics: {
-      placement: 'closet',
       wide: false,
       sides: false,
       scale,

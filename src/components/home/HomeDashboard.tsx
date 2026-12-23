@@ -263,7 +263,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   const frogBoxRef = useRef<HTMLDivElement | null>(null);
   const roomConcept = useRoomConcept(roomHint);
-  const room = useRoomMetrics('home');
+  const room = useRoomMetrics();
   useHomeRoomPresence(roomConcept);
   useRoomNight();
   const roomMouthOffset = useMemo(

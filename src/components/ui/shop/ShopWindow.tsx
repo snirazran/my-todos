@@ -716,13 +716,13 @@ export function ShopWindow({
         aria-hidden
         hidden={trying}
         style={backgroundFadeMaskStyle}
-        className="pointer-events-none absolute left-[calc(50%-50vw)] top-0 z-0 h-[calc(372px+env(safe-area-inset-top))] w-screen overflow-hidden md:h-[540px]"
+        className="pointer-events-none absolute left-[calc(50%-50vw)] top-0 z-0 h-[calc(var(--sheet-line)+60px)] w-screen overflow-hidden md:h-[calc(var(--sheet-line)+102px)]"
       >
         <ShopScene />
       </div>
 
       <div className={cn('relative z-[1] shrink-0', trying
-        ? 'h-0 md:h-16' : 'h-[calc(312px+env(safe-area-inset-top))] md:h-[438px]')}>
+        ? 'h-0 md:h-16' : 'h-[var(--sheet-line)]')}>
         {!trying && (
           <>
             <button

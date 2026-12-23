@@ -106,7 +106,6 @@ export function RoomPreview({
     const top = size.height / 2 - centerY * scale;
     const frog = roomFrogBox(scale, top);
     const metrics: RoomMetrics = {
-      placement: 'closet',
       wide: false,
       sides: false,
       scale,
