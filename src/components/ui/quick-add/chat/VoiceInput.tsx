@@ -63,17 +63,26 @@ type Session = {
 // Read the recording locally. Never route the mic to the speakers or open a second stream.
 function followVoice(stream: MediaStream, paint: (level: number) => void) {
   let context: AudioContext | undefined;
+  let source: MediaStreamAudioSourceNode | undefined;
   let frame = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
+    source?.disconnect();
     void context?.close().catch(() => {});
   };
   try {
     context = new AudioContext();
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
-    context.createMediaStreamSource(stream).connect(analyser);
-    if (context.state === 'suspended') void context.resume().catch(() => {});
+    source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+    let woken = -Infinity;
+    const wake = (now: number) => {
+      if (!context || context.state === 'running' || now - woken < 400) return;
+      woken = now;
+      void context.resume().catch(() => {});
+    };
+    wake(performance.now());
     const samples = new Float32Array(analyser.fftSize);
     let level = 0;
     let previous = 0;
@@ -81,6 +90,7 @@ function followVoice(stream: MediaStream, paint: (level: number) => void) {
       frame = requestAnimationFrame(tick);
       if (now - previous < 30) return;
       previous = now;
+      wake(now);
       analyser.getFloatTimeDomainData(samples);
       let energy = 0;
       for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
