@@ -1,3 +1,5 @@
+import type { FrogEmote } from '@/lib/frogEmotes';
+
 export type Point = { x: number; y: number };
 export type Stage = {
   x: number;
@@ -8,9 +10,12 @@ export type Stage = {
   right: number;
   top: number;
 };
-export type CompanionMood = 'happy' | 'grin' | 'gasp' | 'sleep';
+export type CompanionMood = 'happy' | 'grin' | 'gasp' | 'sleep' | 'wink' | 'kiss' | 'dizzy';
+export type CompanionSpark = 'heart' | 'sparks' | 'boom';
+export type StuntName = 'kiss' | 'peekaboo' | 'lights' | 'firework' | 'spin' | 'visit';
 export type TrickPath = { seconds: number; at: (progress: number) => Point };
 
+type Perch = 'left' | 'top' | 'right';
 type Aim = Point | (() => Point);
 type Script = Generator<void, void, void>;
 
@@ -21,9 +26,16 @@ export interface CompanionWorld {
   calm: () => boolean;
   talking: () => boolean;
   ready: () => boolean;
+  free?: () => boolean;
+  gaze?: () => Point | null;
+  emote?: (name: FrogEmote) => void;
+  spark?: (kind: CompanionSpark, at: Point) => void;
+  lights?: (on: boolean) => void;
 }
 
 const FEET = 0.35;
+const SEAT = 0.235;
+const GLASS = 2.3;
 const CRUISE = 46;
 const DASH = 210;
 const BUMP = 0.1;
@@ -44,7 +56,11 @@ export class CompanionFlight {
   turn = 1;
   tilt = 0;
   squash = 0;
+  lean = 0;
+  lookUp = 0;
+  roll = 0;
   depth = 1;
+  waving = false;
   trailing = -1;
   mood: CompanionMood = 'happy';
 
@@ -61,6 +77,9 @@ export class CompanionFlight {
   private clock = Math.random() * 100;
   private dt = 0;
   private frogBusy = false;
+  private near = 1;
+  private slope = 0;
+  private momentAt = this.clock + between(24, 40);
 
   constructor(world: CompanionWorld) {
     this.world = world;
@@ -85,7 +104,10 @@ export class CompanionFlight {
     this.shiver = 0;
     this.lookAt = null;
     this.trailing = -1;
-    this.depth = 1;
+    this.near = 1;
+    this.roll = 0;
+    this.waving = false;
+    this.world.lights?.(false);
     this.mood = 'happy';
     this.script = script;
   }
@@ -93,7 +115,7 @@ export class CompanionFlight {
   settle() {
     const { x, head } = this.world.stage();
     const at = this.world.surface(x) ?? head;
-    this.pos = { x, y: at - this.world.size * FEET };
+    this.pos = { x, y: at - this.world.size * SEAT };
     this.goal = { ...this.pos };
     this.vel = { x: 0, y: 0 };
     this.flapping = false;
@@ -137,9 +159,16 @@ export class CompanionFlight {
     }
 
     const speed = this.vel.x / size;
+    const gaze = this.lookAt === null && Math.abs(speed) < 0.5 && !this.onRail ? this.world.gaze?.() : null;
     if (this.lookAt !== null) this.facing = this.lookAt > this.pos.x ? -1 : 1;
     else if (Math.abs(speed) > 0.7) this.facing = speed > 0 ? -1 : 1;
-    this.turn += (this.facing - this.turn) * Math.min(1, dt * 14);
+    const { unit } = this.world.stage();
+    const heading = gaze ? clamp((this.pos.x - gaze.x) / (unit * 0.7), -1, 1) : this.facing;
+    const height = gaze ? clamp((gaze.y - this.pos.y) / unit, -1, 1) : 0;
+    this.turn += (heading - this.turn) * Math.min(1, dt * 14);
+    this.lookUp += (height - this.lookUp) * Math.min(1, dt * 10);
+    this.depth += (this.near - this.depth) * Math.min(1, dt * 9);
+    this.lean += ((this.flapping ? 0 : this.slope) - this.lean) * Math.min(1, dt * 14);
     const lean = this.flapping ? clamp(this.vel.y / size, -3, 3) * -5 - Math.min(Math.abs(speed), 4) * 2.5 : 0;
     this.tilt += (clamp(lean, -20, 18) - this.tilt) * Math.min(1, dt * 9);
     this.squash *= Math.exp(-dt * 9);
@@ -193,24 +222,40 @@ export class CompanionFlight {
     this.lookAt = null;
   }
 
-  private *land(x: number): Script {
-    const { size } = this.world;
-    const spot = () => {
-      const stage = this.world.stage();
-      return stage.x + x * stage.unit;
-    };
-    const { head, unit } = this.world.stage();
-    let ground = this.world.surface(spot()) ?? head;
-    yield* this.fly(() => ({ x: spot(), y: ground - size * FEET - unit * 0.24 }), { speed: 1.5 });
-    yield* this.wait(0.15);
-    ground = this.world.surface(spot()) ?? ground;
-    this.wobble = 0;
-    yield* this.fly(() => ({ x: spot(), y: ground - size * FEET }), { speed: 0.9, arc: 0 });
-    yield* this.wait(0.12);
-    this.touchDown();
+  private seat(perch: Perch) {
+    const { x, unit } = this.world.stage();
+    if (perch === 'top') return x;
+    const side = perch === 'left' ? -1 : 1;
+    const tops = Array.from({ length: 8 }, (_, i) => x + side * unit * (0.15 + i * 0.025))
+      .map((at) => ({ at, y: this.world.surface(at) }))
+      .filter((top): top is { at: number; y: number } => top.y !== null);
+    if (!tops.length) return x;
+    const peak = Math.min(...tops.map((top) => top.y));
+    const flat = tops.filter((top) => top.y - peak < 1.5);
+    return flat[Math.floor(flat.length / 2)].at;
   }
 
-  private touchDown() {
+  private *land(perch: Perch): Script {
+    const { size } = this.world;
+    const { head, unit } = this.world.stage();
+    const x = this.seat(perch);
+    let ground = this.world.surface(x) ?? head;
+    yield* this.fly(() => ({ x, y: ground - size * FEET - unit * 0.24 }), { speed: 1.5 });
+    yield* this.wait(0.15);
+    ground = this.world.surface(x) ?? ground;
+    this.front = true;
+    this.wobble = 0;
+    yield* this.fly(() => ({ x, y: ground - size * (SEAT + 0.04) }), { speed: 0.9, arc: 0 });
+    yield* this.wait(0.12);
+    const before = this.world.surface(x - unit * 0.07);
+    const after = this.world.surface(x + unit * 0.07);
+    const slope = before === null || after === null ? 0 : Math.atan2(after - before, unit * 0.14) * (180 / Math.PI);
+    this.touchDown(clamp(slope * 0.4, -9, 9));
+    this.goal = { x, y: ground - size * SEAT };
+  }
+
+  private touchDown(slope = 0) {
+    this.slope = slope;
     this.flapping = false;
     this.wobble = 1;
     this.squash = 1;
@@ -219,7 +264,7 @@ export class CompanionFlight {
   private *sit(seconds: number, still = false): Script {
     const { size } = this.world;
     const { unit } = this.world.stage();
-    let ground = this.goal.y + size * FEET;
+    let ground = this.goal.y + size * SEAT;
     let check = SURFACE_CHECK_S;
     let look = between(1.6, 3.5);
     if (still && this.world.calm()) this.mood = 'sleep';
@@ -236,7 +281,7 @@ export class CompanionFlight {
         look = between(2, 5);
         this.facing = this.facing === 1 ? -1 : 1;
       }
-      this.goal.y += (ground - size * FEET - this.goal.y) * Math.min(1, this.dt * 12);
+      this.goal.y += (ground - size * SEAT - this.goal.y) * Math.min(1, this.dt * 12);
       yield;
     }
     yield* this.takeOff();
@@ -264,12 +309,12 @@ export class CompanionFlight {
       const angle = side - direction * turned;
       const near = Math.sin(angle);
       this.front = near > 0;
-      this.depth = 1 + near * 0.1;
+      this.near = 1 + near * 0.1;
       this.goal = { x: stage.x + Math.cos(angle) * wide, y: middle + near * deep };
       yield;
     }
     this.front = true;
-    this.depth = 1;
+    this.near = 1;
     this.pull = CRUISE;
   }
 
@@ -278,11 +323,11 @@ export class CompanionFlight {
     const side = this.pos.x < x ? -1 : 1;
     yield* this.fly(this.spot(side * 0.95, 0.12));
     this.front = false;
-    this.depth = 0.9;
+    this.near = 0.9;
     yield* this.fly(this.spot(-side * 0.95, 0.05), { speed: 1.5, arc: 0.06 });
     yield* this.wait(0.15);
     this.front = true;
-    this.depth = 1;
+    this.near = 1;
   }
 
   private *live(): Script {
@@ -294,7 +339,7 @@ export class CompanionFlight {
     }
     for (let tour = 0; ; tour += 1) {
       if (this.world.calm()) {
-        yield* this.land(oneOf([-0.26, 0.26]));
+        yield* this.land(oneOf(['left', 'right'] as const));
         yield* this.sit(between(40, 80), true);
         continue;
       }
@@ -302,9 +347,14 @@ export class CompanionFlight {
       const side = this.pos.x < x ? -1 : 1;
       yield* this.fly(this.spot(side * between(0.7, 1.05), between(-0.75, 0)), { speed: between(1.1, 1.9) });
       yield* this.hover(between(1.2, 3));
+      if (this.clock > this.momentAt && this.world.free?.()) {
+        yield* this.stunt(oneOf(['visit', 'visit', 'kiss', 'peekaboo'] as const));
+        this.momentAt = this.clock + between(50, 100);
+        continue;
+      }
       const mood = Math.random();
-      if (tour === 0 || mood < 0.42) {
-        yield* this.land(this.world.talking() ? oneOf([-0.44, 0.44]) : oneOf([-0.28, 0, 0.28, -0.44, 0.44]));
+      if ((tour === 0 || mood < 0.5) && !this.world.talking()) {
+        yield* this.land(oneOf(['left', 'top', 'right'] as const));
         yield* this.sit(between(6, 13));
       } else if (mood < 0.66) {
         yield* this.passBehind();
@@ -389,6 +439,175 @@ export class CompanionFlight {
     this.mood = 'happy';
   }
 
+  *stunt(name: StuntName): Script {
+    if (!this.flapping) yield* this.takeOff();
+    if (name === 'kiss') yield* this.kiss();
+    else if (name === 'peekaboo') yield* this.peekaboo();
+    else if (name === 'lights') yield* this.lightShow();
+    else if (name === 'firework') yield* this.firework();
+    else if (name === 'spin') yield* this.spin();
+    else yield* this.visit();
+    this.mood = 'happy';
+  }
+
+  *perform(name: StuntName, done: () => void): Script {
+    yield* this.stunt(name);
+    done();
+  }
+
+  private *kiss(): Script {
+    const { x, unit } = this.world.stage();
+    const side = this.pos.x < x ? -1 : 1;
+    this.front = true;
+    yield* this.fly(this.spot(side * 0.78, 0.02), { speed: 2.4 });
+    this.lookAt = x;
+    yield* this.wait(0.45);
+    this.wobble = 0.2;
+    this.mood = 'kiss';
+    yield* this.fly(this.spot(side * 0.5, 0.17), { speed: 1.5, arc: 0 });
+    this.squash = -0.5;
+    this.world.spark?.('heart', { x: x + side * unit * 0.3, y: this.world.stage().head + unit * 0.12 });
+    this.world.emote?.('loveShy');
+    yield* this.wait(0.32);
+    this.wobble = 1;
+    this.mood = 'grin';
+    yield* this.fly(this.spot(side * 0.86, -0.12), { speed: 1.8 });
+    yield* this.hover(1.3);
+  }
+
+  private *peekaboo(): Script {
+    const side = this.pos.x < this.world.stage().x ? -1 : 1;
+    this.mood = 'grin';
+    yield* this.fly(this.spot(side * 0.95, 0.1), { speed: 3 });
+    this.front = false;
+    this.wobble = 0.15;
+    const hideout = this.spot(0, 0.32);
+    yield* this.fly(hideout, { speed: 2.6, arc: 0 });
+    yield* this.wait(0.45);
+    for (const peek of [-side, side]) {
+      yield* this.fly(this.spot(peek * 0.55, 0.02), { speed: 2.6, arc: 0 });
+      this.lookAt = this.pos.x + peek * 40;
+      yield* this.wait(0.5);
+      this.lookAt = null;
+      yield* this.fly(hideout, { speed: 3, arc: 0 });
+      yield* this.wait(0.3);
+    }
+    this.pull = DASH;
+    this.squash = -1;
+    this.world.emote?.('surprised');
+    yield* this.fly(this.spot(0, -0.5), { speed: 5, arc: 0 });
+    this.front = true;
+    this.waving = true;
+    this.world.spark?.('sparks', { ...this.pos });
+    yield* this.wait(1.3);
+    this.waving = false;
+    this.pull = CRUISE;
+    this.wobble = 1;
+  }
+
+  private *lightShow(): Script {
+    this.front = true;
+    yield* this.fly(this.spot(0, -0.62), { speed: 2.4 });
+    this.mood = 'grin';
+    this.world.lights?.(true);
+    yield* this.wait(0.5);
+    this.world.emote?.('celebrate');
+    this.pull = 120;
+    const { x } = this.world.stage();
+    for (let t = 0; t < 4.6; t += this.dt) {
+      const { unit, head, left, right } = this.world.stage();
+      const wide = Math.min(0.8 * unit, right - x, x - left);
+      this.goal = { x: x + Math.sin(t * 2.73) * wide, y: head - unit * (0.62 - 0.16 * Math.cos(t * 5.46)) };
+      yield;
+    }
+    this.pull = CRUISE;
+    this.world.lights?.(false);
+    yield* this.hover(0.8);
+  }
+
+  private *firework(): Script {
+    const side = this.pos.x < this.world.stage().x ? -1 : 1;
+    this.front = true;
+    yield* this.fly(this.spot(side * 0.85, 0.22), { speed: 2.6 });
+    this.mood = 'gasp';
+    this.wobble = 0;
+    this.goal = { ...this.pos };
+    this.shiver = this.world.size * 0.02;
+    this.squash = 1;
+    yield* this.wait(0.65);
+    this.shiver = 0;
+    this.squash = -1;
+    this.pull = 420;
+    yield* this.fly(this.spot(side * 0.3, -0.95), { speed: 5.5, arc: 0.12 });
+    yield* this.wait(0.1);
+    this.world.spark?.('boom', { ...this.pos });
+    this.world.emote?.('tada');
+    this.mood = 'grin';
+    this.pull = CRUISE;
+    this.wobble = 1;
+    yield* this.wait(1.1);
+    yield* this.fly(this.spot(side * 0.8, -0.2), { speed: 0.8, arc: 0.1 });
+  }
+
+  private *spin(): Script {
+    const side = this.pos.x < this.world.stage().x ? -1 : 1;
+    this.front = true;
+    yield* this.fly(this.spot(side * 0.72, -0.42), { speed: 2.4 });
+    this.mood = 'grin';
+    this.wobble = 0.2;
+    for (let t = 0; t < 1; ) {
+      t = Math.min(1, t + this.dt / 1.7);
+      this.roll = 360 * 5 * glide(t) * side;
+      yield;
+    }
+    this.roll = 0;
+    this.mood = 'dizzy';
+    this.world.emote?.('dizzy');
+    const from = { ...this.goal };
+    const { unit } = this.world.stage();
+    for (let t = 0; t < 2.6; t += this.dt) {
+      const fade = 1 - t / 2.6;
+      this.roll = Math.sin(t * 5) * 20 * fade;
+      this.goal = { x: from.x + Math.sin(t * 2.6) * unit * 0.14, y: from.y + Math.min(1, t / 1.6) * unit * 0.3 };
+      yield;
+    }
+    this.roll = 0;
+    this.wobble = 1;
+  }
+
+  private *visit(): Script {
+    const side = this.pos.x < this.world.stage().x ? -1 : 1;
+    this.front = true;
+    this.mood = 'happy';
+    this.near = GLASS;
+    yield* this.fly(this.spot(side * 0.34, -0.5), { speed: 1.5, arc: 0.25 });
+    this.wobble = 0.35;
+    this.facing = 1;
+    for (let knock = 0; knock < 2; knock += 1) {
+      this.near = GLASS * 1.12;
+      yield* this.wait(0.13);
+      this.near = GLASS;
+      this.squash = 0.5;
+      yield* this.wait(0.17);
+    }
+    this.mood = 'grin';
+    this.waving = true;
+    yield* this.wait(1.7);
+    this.waving = false;
+    this.mood = 'wink';
+    yield* this.wait(0.6);
+    this.mood = 'happy';
+    this.near = 1;
+    this.wobble = 1;
+    yield* this.fly(this.spot(side * 0.9, -0.4), { speed: 1.7 });
+  }
+
+  *hello(first: Script | null, done?: () => void): Script {
+    if (first) yield* first;
+    yield* this.stunt('visit');
+    done?.();
+  }
+
   *come(to: Point): Script {
     if (!this.flapping) yield* this.takeOff();
     this.front = true;
@@ -426,7 +645,7 @@ export class CompanionFlight {
     yield* this.wait(0.8);
     this.lookAt = null;
     this.mood = 'happy';
-    yield* this.land(0.44);
+    yield* this.land('right');
     yield* this.sit(7, true);
   }
 
@@ -444,7 +663,7 @@ export class CompanionFlight {
     }
     const perch = () => {
       const at = stops[last]();
-      return { x: at.x, y: at.y - this.world.size * FEET };
+      return { x: at.x, y: at.y - this.world.size * SEAT };
     };
     this.wobble = 0;
     yield* this.fly(perch, { speed: 1.4, arc: 0 });

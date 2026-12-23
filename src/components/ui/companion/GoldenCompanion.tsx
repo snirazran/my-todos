@@ -5,9 +5,10 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Pencil } from 'lucide-react';
 import type { FrogHandle } from '@/components/ui/frog';
+import type { FrogEmote } from '@/lib/frogEmotes';
 import { useCompanion } from '@/hooks/useCompanion';
 import { playPop } from '@/lib/catchSounds';
-import { CompanionFlight, type CompanionMood, type Point, type Stage } from '@/lib/companion/flight';
+import { CompanionFlight, type CompanionMood, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { hapticImpact, hapticSelect } from '@/lib/haptics';
 import { isScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
@@ -16,8 +17,9 @@ import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
 import { ROOM_DARK_ATTRIBUTE } from '@/lib/room/concept';
 import { WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
+import { CompanionSparkle } from './CompanionSparkle';
 import { Firefly } from './Firefly';
-import { tricks } from './tricks';
+import { hi, shapes, type Shape, type ShapeName } from './tricks';
 import styles from './GoldenCompanion.module.css';
 
 const MeetCompanion = dynamic(
@@ -30,7 +32,17 @@ const SIZE = 0.38;
 const BODY_Y = 0.6;
 const EDGE = 0.46;
 const PILL_MS = 6500;
-const STAR = 3;
+const DETAIL = 2;
+const GAZE_MS = 2600;
+const ROUTINE: Array<{ shape: ShapeName } | { stunt: StuntName }> = [
+  { shape: 'heart' }, { stunt: 'kiss' }, { shape: 'crown' }, { stunt: 'peekaboo' }, { shape: 'flower' }, { stunt: 'firework' },
+  { shape: 'wings' }, { stunt: 'spin' }, { shape: 'star' }, { stunt: 'lights' }, { shape: 'moon' }, { shape: 'loop' },
+];
+const ROUTINE_KEY = 'frogress.companion-act';
+const SEEN_KEY = 'frogress.companion-seen';
+const HELLO_AFTER_MS = 3 * 60_000;
+const MISSED_AFTER_MS = 2 * 86_400_000;
+const HELLO_DELAY_MS = 1500;
 const SPOOK_DAY_KEY = 'frogress.companion-spook';
 const SPOOK_CHECK_MS = 1500;
 const BUSY_TARGETS =
@@ -60,7 +72,28 @@ export type CompanionHome = {
   goals?: () => HTMLElement[];
 };
 
-type Trail = { trick: number; key: number; left: number; top: number; scale: number; fading: boolean };
+type Spark = { key: number; kind: CompanionSpark; x: number; y: number };
+type Trail = { shape: Shape; key: number; left: number; top: number; scale: number; fading: boolean };
+
+function zoomOf(el: HTMLElement | null) {
+  return (el?.offsetWidth && el.getBoundingClientRect().width / el.offsetWidth) || 1;
+}
+
+function readNumber(key: string) {
+  try {
+    return Number(window.localStorage.getItem(key)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeNumber(key: string, value: number) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {}
+}
+
+const markSeen = () => writeNumber(SEEN_KEY, Date.now());
 
 function tookSpookToday() {
   try {
@@ -106,7 +139,10 @@ export function GoldenCompanion({ frogRef, show, home, alwaysPlay = false }: {
       )}
       {home && (
         <MeetCompanion open={stage !== null} rename={rename} onClose={() => {
-          if (stage === 'meet') homeRef.current?.onMet();
+          if (stage === 'meet') {
+            markSeen();
+            homeRef.current?.onMet();
+          }
           setStage(null);
         }} />
       )}
@@ -127,10 +163,11 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   const body = useRef<HTMLSpanElement>(null);
   const turn = useRef<HTMLSpanElement>(null);
   const line = useRef<SVGSVGElement>(null);
+  const dusk = useRef<HTMLSpanElement>(null);
   const flight = useRef<CompanionFlight | null>(null);
   const homeRef = useRef(home);
   const liveRef = useRef(false);
-  const nextTrick = useRef(0);
+  const gaze = useRef<{ at: number; x: number; y: number } | null>(null);
   const glint = useRef<Animation | null>(null);
   const [size, setSize] = useState(0);
   const [flapping, setFlapping] = useState(true);
@@ -138,6 +175,9 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   const [trail, setTrail] = useState<Trail | null>(null);
   const [pill, setPill] = useState<{ key: number; pick: boolean } | null>(null);
   const [errand, setErrand] = useState(false);
+  const [waving, setWaving] = useState(false);
+  const [lights, setLights] = useState(false);
+  const [sparks, setSparks] = useState<Spark[]>([]);
   const [onScreen, setOnScreen] = useState(true);
   const reduceMotion = !!useReducedMotion();
   const sheetPause = useRiveInteractionPause((s) => s.count > 0);
@@ -162,15 +202,16 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
       head: top + ARTBOARD.artTop * scale,
       floor: top + ARTBOARD.artBottom * scale,
       unit: ARTBOARD.artWidth * scale,
-      left: half - (rect?.left ?? 0),
-      right: document.documentElement.clientWidth - (rect?.left ?? 0) - half,
+      left: half - (rect?.left ?? 0) / zoomOf(el),
+      right: (document.documentElement.clientWidth - (rect?.left ?? 0)) / zoomOf(el) - half,
       top: -height,
     };
   }, []);
 
   const local = useCallback((x: number, y: number): Point => {
     const rect = host.current?.getBoundingClientRect();
-    return { x: x - (rect?.left ?? 0), y: y - (rect?.top ?? 0) };
+    const zoom = zoomOf(host.current);
+    return { x: (x - (rect?.left ?? 0)) / zoom, y: (y - (rect?.top ?? 0)) / zoom };
   }, []);
 
   useEffect(() => {
@@ -192,14 +233,17 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     const now = flight.current;
     if (!now || !fly.current || !body.current || !turn.current || !size) return;
     const { pos, front, depth, squash, tilt } = now;
+    const drawn = size * DETAIL;
     fly.current.style.zIndex = front ? '10' : '-1';
-    fly.current.style.transform = `translate3d(${pos.x - size / 2}px, ${pos.y - size * BODY_Y}px, 0) scale(${depth})`;
+    fly.current.style.transform = `translate3d(${pos.x - drawn / 2}px, ${pos.y - drawn * BODY_Y}px, 0) scale(${depth / DETAIL})`;
     body.current.style.transform = `scale(${1 + squash * 0.14}, ${1 - squash * 0.2})`;
-    turn.current.style.transform = `rotate(${tilt * now.turn}deg)`;
+    turn.current.style.transform = `rotate(${tilt * now.turn + now.lean + now.roll}deg)`;
     turn.current.style.setProperty('--look', String(-now.turn));
+    turn.current.style.setProperty('--look-y', String(now.lookUp));
     if (now.trailing >= 0) line.current?.style.setProperty('--left', String(1 - now.trailing));
     setFlapping(now.flapping);
     setMood(now.mood);
+    setWaving(now.waving);
   }, [size]);
 
   useEffect(() => {
@@ -209,14 +253,30 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
       stage,
       surface: (x: number) => {
         const rect = host.current?.getBoundingClientRect();
-        const top = rect && frogRef.current?.topAt(rect.left + x);
-        return rect && typeof top === 'number' ? top - rect.top : null;
+        const zoom = zoomOf(host.current);
+        const top = rect && frogRef.current?.topAt(rect.left + x * zoom);
+        return rect && typeof top === 'number' ? (top - rect.top) / zoom : null;
       },
       calm: () =>
         document.documentElement.hasAttribute(ROOM_DARK_ATTRIBUTE) ||
         (useFrogodoroStore.getState().timerActive && useFrogodoroStore.getState().isRunning),
       talking: () => !!host.current?.parentElement?.querySelector('.frog-bubble'),
       ready: () => homeRef.current?.ready !== false,
+      free: () => !isScreenBusy() && !useFrogodoroStore.getState().timerActive,
+      gaze: () => (gaze.current && performance.now() - gaze.current.at < GAZE_MS ? gaze.current : null),
+      emote: (name: FrogEmote) => { frogRef.current?.fireEmote(name); },
+      spark: (kind: CompanionSpark, at: Point) => setSparks((list) => [...list.slice(-3), { key: performance.now(), kind, ...at }]),
+      lights: (on: boolean) => {
+        const room = host.current?.closest('[data-fly-hero]')?.getBoundingClientRect();
+        if (on && room && dusk.current) {
+          const from = local(0, Math.min(0, room.top));
+          const to = local(document.documentElement.clientWidth, room.bottom + (homeRef.current ? 10 : 56));
+          Object.assign(dusk.current.style, {
+            left: `${from.x}px`, top: `${from.y}px`, width: `${to.x - from.x}px`, height: `${to.y - from.y}px`,
+          });
+        }
+        setLights(on);
+      },
     };
     flight.current = new CompanionFlight(world);
     if (!reduceMotion) return;
@@ -227,7 +287,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     settle();
     const timer = window.setInterval(settle, 1500);
     return () => window.clearInterval(timer);
-  }, [size, stage, frogRef, reduceMotion, paint]);
+  }, [size, stage, frogRef, reduceMotion, paint, local]);
 
   useEffect(() => {
     if (!live || !size) return;
@@ -259,20 +319,24 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     setErrand(false);
   }, []);
 
-  const perform = useCallback((index: number, after?: () => void) => {
+  const draw = useCallback((shape: Shape, after?: () => void) => {
     const now = flight.current;
-    if (!now) return;
-    const trick = tricks[index];
-    const { x, floor, unit } = stage();
+    if (!now) return null;
+    const { x, head, floor, unit } = stage();
     const scale = unit * 0.0061;
-    const base = floor - unit * 0.08;
+    const rect = host.current?.getBoundingClientRect();
+    const zoom = zoomOf(host.current);
+    const top = shape.onHead && rect ? frogRef.current?.topAt(rect.left + x * zoom) : null;
+    const lift = rect && typeof top === 'number' ? Math.min(0, (top - rect.top) / zoom - head) : 0;
+    const base = floor - unit * 0.08 + lift;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', trick.around);
+    path.setAttribute('d', shape.around);
     const length = path.getTotalLength();
     const key = performance.now();
-    setTrail({ trick: index, key, scale, left: x - 220 * scale, top: base - 211 * scale, fading: false });
-    now.play(now.trick({
-      seconds: trick.seconds,
+    setTrail({ shape, key, scale, left: x - 220 * scale, top: base - 211 * scale, fading: false });
+    frogRef.current?.fireEmote(shape.emote);
+    return now.trick({
+      seconds: shape.seconds,
       at: (progress) => {
         const point = path.getPointAtLength(progress * length);
         return { x: x + (point.x - 220) * scale, y: base + (point.y - 211) * scale };
@@ -280,9 +344,13 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     }, () => {
       setTrail((shown) => (shown?.key === key ? { ...shown, fading: true } : shown));
       after?.();
-    }));
-    frogRef.current?.fireEmote(trick.emote);
+    });
   }, [frogRef, stage]);
+
+  const perform = useCallback((shape: Shape, after?: () => void) => {
+    const script = draw(shape, after);
+    if (script) flight.current?.play(script);
+  }, [draw]);
 
   const catching = !!home?.catching;
   const cleared = !!home?.cleared;
@@ -303,7 +371,7 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     const timer = window.setInterval(() => {
       if (!liveRef.current || host.current?.parentElement?.querySelector('.frog-bubble')) return;
       window.clearInterval(timer);
-      perform(STAR);
+      perform(shapes.star);
     }, 900);
     return () => window.clearInterval(timer);
   }, [catching, cleared, endErrand, perform, reduceMotion]);
@@ -318,6 +386,65 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
   }, [home]);
 
   const ready = !!home?.ready;
+  const nameRef = useRef(name);
+  useEffect(() => { nameRef.current = name; });
+  useEffect(() => {
+    if (!ready || reduceMotion || !size) return;
+    let stop = () => {};
+    let poll = 0;
+    const greetUser = () => {
+      const seen = readNumber(SEEN_KEY);
+      if (Date.now() - seen < HELLO_AFTER_MS) return;
+      stop();
+      stop = whenScreenIsFree(() => {
+        window.clearInterval(poll);
+        poll = window.setInterval(() => {
+          const now = flight.current;
+          const act = homeRef.current;
+          if (!now || !act || act.catching || !liveRef.current || isScreenBusy()) return;
+          if (useFrogodoroStore.getState().timerActive) return;
+          if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
+          window.clearInterval(poll);
+          markSeen();
+          const newDay = new Date(seen).toDateString() !== new Date().toDateString();
+          const missed = !!seen && Date.now() - seen > MISSED_AFTER_MS;
+          now.play(now.hello(newDay ? draw(hi) : null, () => {
+            if (missed) homeRef.current?.onSay(`${nameRef.current} missed you.\nMe too!`);
+          }));
+        }, 700);
+      }, { initialDelayMs: HELLO_DELAY_MS });
+    };
+    const seenChange = () => {
+      if (!document.hidden) {
+        greetUser();
+        return;
+      }
+      stop();
+      window.clearInterval(poll);
+      if (Date.now() - readNumber(SEEN_KEY) < HELLO_AFTER_MS) markSeen();
+    };
+    greetUser();
+    document.addEventListener('visibilitychange', seenChange);
+    return () => {
+      stop();
+      window.clearInterval(poll);
+      document.removeEventListener('visibilitychange', seenChange);
+    };
+  }, [ready, reduceMotion, size, draw]);
+
+  useEffect(() => {
+    if (!live) return;
+    const look = (event: PointerEvent) => {
+      gaze.current = { at: performance.now(), ...local(event.clientX, event.clientY) };
+    };
+    document.addEventListener('pointermove', look, { passive: true });
+    document.addEventListener('pointerdown', look, { passive: true });
+    return () => {
+      document.removeEventListener('pointermove', look);
+      document.removeEventListener('pointerdown', look);
+    };
+  }, [live, local]);
+
   useEffect(() => {
     if (!ready || !live) return;
     const since = Date.now();
@@ -380,19 +507,26 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
 
   const greet = () => {
     if (catching) return;
-    const index = nextTrick.current % tricks.length;
-    nextTrick.current += 1;
+    const turnNo = readNumber(ROUTINE_KEY) % ROUTINE.length;
+    const act = ROUTINE[turnNo];
+    writeNumber(ROUTINE_KEY, turnNo + 1);
     hapticSelect();
-    playPop(index + 2);
+    playPop((turnNo % 4) + 2);
     endErrand();
     const menu = home ? openPill : undefined;
     setPill(null);
-    if (!reduceMotion) {
-      perform(index, menu);
+    if (reduceMotion) {
+      frogRef.current?.fireEmote('shape' in act ? shapes[act.shape].emote : 'loveShy');
+      menu?.();
       return;
     }
-    frogRef.current?.fireEmote(tricks[index].emote);
-    menu?.();
+    if ('shape' in act) {
+      perform(shapes[act.shape], menu);
+      return;
+    }
+    setTrail(null);
+    const now = flight.current;
+    now?.play(now.perform(act.stunt, () => menu?.()));
   };
 
   const pickGoal = () => {
@@ -430,11 +564,12 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
     }));
   };
 
-  const drawn = trail && tricks[trail.trick];
+  const drawn = trail?.shape;
   const pillTop = stageFloor(size);
 
   return (
     <div ref={host} className="pointer-events-none absolute inset-0">
+      <span ref={dusk} aria-hidden className={styles.dusk} data-on={lights || undefined} />
       {trail && drawn && (
         <svg key={trail.key} ref={line} aria-hidden className={styles.trail} data-fading={trail.fading || undefined}
           width={440 * trail.scale} height={255 * trail.scale} viewBox="0 0 440 255"
@@ -446,15 +581,20 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
           ))}
         </svg>
       )}
-      <div ref={fly} className={styles.fly} style={{ width: size, height: size, visibility: size ? undefined : 'hidden' }}>
+      <div ref={fly} className={styles.fly} data-lights={lights || undefined} style={{ width: size * DETAIL, height: size * DETAIL, visibility: size ? undefined : 'hidden' }}>
         <span aria-hidden className={styles.glow} />
+        <span aria-hidden className={styles.beams} />
         <span ref={body} className={styles.body}>
           <span ref={turn} className={styles.turn}>
-            {size > 0 && <Firefly size={size} mood={mood} flapping={flapping && !reduceMotion} paused={!live} />}
+            {size > 0 && <Firefly size={size * DETAIL} mood={mood} waving={waving} flapping={flapping && !reduceMotion} paused={!live} />}
           </span>
         </span>
         <button type="button" className={styles.touch} onClick={greet} aria-label={`${name}, your firefly. Ask for a trick`} />
       </div>
+      {sparks.map((spark) => (
+        <CompanionSparkle key={spark.key} kind={spark.kind} x={spark.x} y={spark.y} unit={size}
+          onDone={() => setSparks((list) => list.filter((one) => one.key !== spark.key))} />
+      ))}
       <AnimatePresence>
         {pill && home && (
           <motion.div
@@ -469,15 +609,28 @@ function Companion({ frogRef, home, alwaysPlay, name, named, onRename }: {
             <button type="button" className={styles.name} onClick={() => { hapticSelect(); setPill(null); onRename(); }}
               aria-label={named ? `Rename ${name}` : 'Name your firefly'}>
               <span>{named ? name : 'Name your firefly'}</span>
-              <Pencil size={15} strokeWidth={2.75} aria-hidden />
+              <Pencil size={14} strokeWidth={3} aria-hidden />
             </button>
             {pill.pick && (
-              <button type="button" className={styles.ask} onClick={pickGoal}>Pick my next goal</button>
+              <button type="button" className={styles.ask} onClick={pickGoal}>
+                <GoalLight />
+                Find my next goal
+              </button>
             )}
           </motion.div>
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function GoalLight() {
+  return (
+    <svg aria-hidden width="26" height="26" viewBox="0 0 26 26" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="13" cy="14" r="8.5" fill="#fffbe0" stroke="#402c11" strokeWidth="2.4" />
+      <path d="M9.3 14.2l2.7 2.8 5-5.8" stroke="#3f8a35" strokeWidth="3" />
+      <path d="M13 1.4v1.6M3.4 5l1.2 1.2M22.6 5l-1.2 1.2" stroke="#402c11" strokeWidth="2.4" />
+    </svg>
   );
 }
 

@@ -18,7 +18,7 @@ import type { CompanionMood } from '@/lib/companion/flight';
 import { COMPANION_NAME_MAX } from '@/lib/companion/name';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { Firefly } from './Firefly';
-import { FireflyLight } from './FireflyLight';
+import { FireflyGlow, FireflyLight } from './FireflyLight';
 import { tricks } from './tricks';
 import styles from './MeetCompanion.module.css';
 
@@ -34,6 +34,13 @@ const HOVER = 9;
 const RUBS = 3;
 const IDEAS = ['Sunny', 'Biscuit', 'Midas', 'Pip'];
 const HEART = tricks[0];
+const JOLT = [
+  { transform: 'none' },
+  { transform: 'scale(1.1, .88)', offset: 0.18 },
+  { transform: 'scale(.94, 1.08)', offset: 0.42 },
+  { transform: 'scale(1.03, .97)', offset: 0.68 },
+  { transform: 'none' },
+];
 const EASE = [0.3, 0.7, 0.3, 1] as const;
 
 const wait = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
@@ -80,6 +87,8 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
   const [box, setBox] = useState({ w: 390, h: 664 });
   const [lit, setLit] = useState(0);
   const [moving, setMoving] = useState(false);
+  const [queued, setQueued] = useState(false);
+  const fledAt = useRef(0);
   const [rubs, setRubs] = useState(0);
   const [mouth, setMouth] = useState(false);
   const [mood, setMood] = useState<CompanionMood>('happy');
@@ -173,6 +182,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
     const step = lit;
     setMoving(true);
     setLit(step + 1);
+    fledAt.current = performance.now();
     hapticImpact();
     playPop(step * 2);
     if (step + 1 < BUDS.length) {
@@ -192,14 +202,27 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
         if (!alive.current) return;
         setAct('belly');
         setMoving(false);
+        void animate(x, box.w / 2, { duration: 0.3, ease: 'easeOut' });
+        void animate(y, padY - frogSize * 0.3, { duration: 0.3, ease: 'easeOut' });
       },
     });
   };
+
+  const tapLight = () => {
+    if (!moving) void chase();
+    else if (performance.now() - fledAt.current > 250) setQueued(true);
+  };
+  useEffect(() => {
+    if (!queued || moving) return;
+    setQueued(false);
+    void chase();
+  });
 
   const rub = async () => {
     if (act !== 'belly' || moving) return;
     const next = rubs + 1;
     setRubs(next);
+    frogBox.current?.animate(JOLT, { duration: 520, easing: 'cubic-bezier(.3, .7, .4, 1)' });
     playPop(2 + next * 2);
     if (next < RUBS) {
       hapticImpact();
@@ -338,9 +361,10 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       {act === 'name' && <MomentTitle id="name" title={rename ? 'A new name?' : 'What’s your firefly’s name?'} />}
       {act === 'hello' && <MomentTitle id="hello" title={`${value.trim()} & ${frogName}`} body="Best friends, starting today." />}
 
+      <span className={styles.pad}><LeapLily wake /></span>
       {BUDS.map((bud, i) => (
         <span key={i} aria-hidden className={styles.bud} data-lit={lit > i || !dark || undefined}
-          style={{ left: `${bud.x}%`, top: `${bud.y}%`, width: `${bud.size}%` }}>
+          data-low={bud.y > 60 || undefined} style={{ left: `${bud.x}%`, top: `${bud.y}%`, width: `${bud.size}%` }}>
           <svg viewBox="-60 -66 120 92" strokeLinecap="round" strokeLinejoin="round">
             <ellipse cy="10" rx="54" ry="12" fill="#88ce5c" stroke="#224735" strokeWidth="3.5" />
             <PondLotus open={lit > i || !dark} />
@@ -348,10 +372,8 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
         </span>
       ))}
 
-      <span className={styles.pad}><LeapLily wake /></span>
-      <div className={styles.frogSpot} data-rub={act === 'belly' ? rubs : undefined}>
-        <div key={act === 'belly' ? rubs : 'still'} ref={frogBox} className={styles.frogBody}
-          data-jolt={(act === 'belly' && rubs > 0) || undefined}>
+      <div className={styles.frogSpot}>
+        <div ref={frogBox} className={styles.frogBody}>
           <Frog ref={frog} width="100%" height="100%" visualOffsetY={0} indices={indices} placeholder
             mouthOffset="auto" mouthOpen={mouth || !!tongue.grab} />
         </div>
@@ -368,7 +390,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       )}
 
       <motion.span aria-hidden className={styles.gloom} data-on={dark || undefined} data-level={act === 'belly' ? 'belly' : lit}
-        style={act === 'belly' ? { x: box.w / 2, y: padY - frogSize * 0.3 } : { x, y }} />
+        style={{ x, y }} />
       {BUDS.map((bud, i) => (
         <span key={i} aria-hidden className={styles.lamp} data-on={(dark && lit > i) || undefined}
           style={{ left: `${bud.x}%`, top: `${bud.y - 3}%` }} />
@@ -379,18 +401,18 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
 
       {orb && (
         <>
-          {lit > 0 && [[tail3x, tail3y, 7], [tail2x, tail2y, 11], [tail1x, tail1y, 16]].map(([tx, ty, s], i) => (
+          {lit > 0 && !tongue.grab && [[tail3x, tail3y, 7], [tail2x, tail2y, 11], [tail1x, tail1y, 16]].map(([tx, ty, s], i) => (
             <motion.span key={i} aria-hidden className={styles.spark}
               style={{ x: tx, y: ty, width: s as number, height: s as number }} />
           ))}
-          <motion.button type="button" className={styles.orb} style={{ x, y, scale }} aria-label="Tap the light"
-            data-gone={!!tongue.grab || undefined} disabled={act !== 'chase'} onClick={() => void chase()}>
+          <motion.span aria-hidden className={styles.orb} style={{ x, y, scale }} data-gone={!!tongue.grab || undefined}>
             <span ref={(el) => { flyRefs.current.light = el; }} className={styles.orbArt}><FireflyLight /></span>
-          </motion.button>
+          </motion.span>
         </>
       )}
+      {act === 'chase' && <button key="chase" type="button" className={styles.anywhere} aria-label="Tap the light" onClick={tapLight} />}
       {act === 'belly' && (
-        <button type="button" className={styles.tummy} aria-label={`Tap ${frogName}’s belly`} onClick={() => void rub()} />
+        <button key="tummy" type="button" className={styles.anywhere} aria-label={`Tap ${frogName}’s belly`} onClick={() => void rub()} />
       )}
       {act === 'friend' && !reduce && <span aria-hidden className={styles.flash} />}
 
@@ -404,7 +426,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       )}
 
       {tongue.grab && createPortal(
-        <div className="relative z-[1450]"><CatchOverlay catchState={tongue} prey={<FireflyLight />} flySize={64} /></div>, document.body)}
+        <div className="relative z-[1450]"><CatchOverlay catchState={tongue} prey={<FireflyGlow />} /></div>, document.body)}
 
       {(act === 'chase' || act === 'belly') && (
         <span aria-hidden className={styles.pips}>

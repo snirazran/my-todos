@@ -36,15 +36,17 @@ export function CatchOverlay({ catchState, flySize = 40, mirror = false, prey }:
       <g ref={worldGroupEl}>
         <g ref={tipGroupEl} style={{ visibility: 'hidden' }}>
           <circle r={10} fill="transparent" />
-          <foreignObject
-            transform={mirror ? 'scale(-1 1)' : undefined}
-            x={-flySize / 2}
-            y={-flySize / 2}
-            width={flySize}
-            height={flySize}
-          >
-            {prey ?? <Fly size={flySize} interactive={false} alwaysPlay />}
-          </foreignObject>
+          {prey ?? (
+            <foreignObject
+              transform={mirror ? 'scale(-1 1)' : undefined}
+              x={-flySize / 2}
+              y={-flySize / 2}
+              width={flySize}
+              height={flySize}
+            >
+              <Fly size={flySize} interactive={false} alwaysPlay />
+            </foreignObject>
+          )}
         </g>
         <path
           ref={tonguePathEl}

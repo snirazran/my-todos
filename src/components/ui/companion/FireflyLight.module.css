@@ -1,34 +1,13 @@
-.light { position: relative; display: block; width: 64px; height: 64px; }
-.light::before {
-  content: '';
-  position: absolute;
-  inset: -46px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 236 130 / .8), rgb(255 206 80 / .32) 42%, transparent);
-  animation: breathe 1.7s ease-in-out infinite;
-}
-.light b {
-  position: absolute;
-  inset: 20px;
-  border-radius: 50%;
-  background: #fffbd2;
-  box-shadow: 0 0 14px 6px #ffe45c;
-}
-.light i {
-  position: absolute;
-  left: 30px;
-  top: 6px;
-  width: 30px;
-  height: 19px;
-  border-radius: 70% 60% 60% 20%;
-  background: rgb(255 246 190 / .5);
-  transform-origin: 0 100%;
-  animation: beat .11s ease-in-out infinite alternate;
-}
-.light i + i { left: 4px; border-radius: 60% 70% 20% 60%; transform-origin: 100% 100%; animation-name: beatLeft; }
-@keyframes beat { from { transform: rotate(-34deg); } to { transform: rotate(6deg); } }
-@keyframes beatLeft { from { transform: rotate(34deg); } to { transform: rotate(-6deg); } }
+.box { position: relative; display: block; width: 64px; height: 64px; }
+.box svg { position: absolute; left: -64px; top: -64px; width: 192px; height: 192px; max-width: none; pointer-events: none; }
+.halo { animation: breathe 1.7s ease-in-out infinite; }
+.left, .right { fill: rgb(255 246 190 / .5); }
+.right { animation: beat .11s ease-in-out infinite alternate; }
+.left { animation: beatLeft .11s ease-in-out infinite alternate; }
+.light .halo, .light .left, .light .right { transform-box: view-box; transform-origin: 0 0; }
+@keyframes beat { from { transform: rotate(-24deg); } to { transform: rotate(14deg); } }
+@keyframes beatLeft { from { transform: rotate(24deg); } to { transform: rotate(-14deg); } }
 @keyframes breathe { 50% { transform: scale(1.16); opacity: .82; } }
 @media (prefers-reduced-motion: reduce) {
-  .light::before, .light i { animation: none; }
+  .halo, .left, .right { animation: none; }
 }
