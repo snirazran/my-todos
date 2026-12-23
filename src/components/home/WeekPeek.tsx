@@ -20,6 +20,7 @@ import {
 import { FlyPad } from '@/components/ui/FlyPad';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
+import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import {
   HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
@@ -517,6 +518,7 @@ type PeekFly = {
 
 function PeekCardBody({
   task,
+  date,
   onOpen,
   tags,
   lift,
@@ -525,6 +527,7 @@ function PeekCardBody({
   fly,
 }: {
   task: Task;
+  date?: string;
   tags: TaskMetaTag[];
   lift?: boolean;
   groupCount?: number;
@@ -541,7 +544,7 @@ function PeekCardBody({
       data-drag-lift={lift ? '' : undefined}
       data-tilt={lift ? '' : undefined}
       className={cn(
-        'relative flex items-center gap-3 narrow:gap-2 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
+        'relative flex flex-wrap items-center gap-x-3 narrow:gap-x-2 py-[15px] pl-3.5 pr-2.5 md:pl-4 md:pr-3',
         done ? TASK_CARD_SURFACE : OPEN_GOAL_SURFACE,
         groupCount && 'py-3 md:py-3.5',
         selecting && (done ? 'opacity-50' : '[&_[data-fly-pad]]:invisible'),
@@ -615,12 +618,22 @@ function PeekCardBody({
           <FlyPad paused />
         </span>
       )}
+      <BuddyPond
+        className={cn(
+          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_calc(100%+1.5rem)] rounded-b-[18px] md:-ml-4 md:-mr-3 md:basis-[calc(100%+1.75rem)]',
+          groupCount ? '-mb-3 md:-mb-3.5' : '-mb-[15px]',
+        )}
+        taskId={task.id}
+        date={date}
+        isDone={done}
+      />
     </div>
   );
 }
 
 function PeekTaskCard({
   task,
+  date,
   onOpen,
   tags,
   shift,
@@ -633,6 +646,7 @@ function PeekTaskCard({
   fly,
 }: {
   task: Task;
+  date: string;
   tags: TaskMetaTag[];
   shift: number;
   onOpen?: () => void;
@@ -672,7 +686,7 @@ function PeekTaskCard({
       }}
     >
       <div className={cn('relative min-h-0 pb-3', collapsed && 'overflow-hidden')}>
-      <PeekCardBody task={task} tags={tags} onToggle={onToggle} fly={fly}
+      <PeekCardBody task={task} date={date} tags={tags} onToggle={onToggle} fly={fly}
         onOpen={onOpen && (() => { if (!grabbedRef.current) onOpen(); })} />
       <SelectRowOverlay
         task={task}
@@ -722,6 +736,7 @@ export function DayDragGhost() {
         ) : null}
         <PeekCardBody
           task={session.task}
+          date={session.from}
           tags={session.tags}
           lift
           groupCount={session.group ? session.group.length + 1 : undefined}
@@ -1011,6 +1026,7 @@ export function DayPeek({
               <PeekTaskCard
                 key={task.id}
                 task={task}
+                date={date}
                 // Keep the pressed button mounted so the browser continues
                 // delivering touch moves to this list after a long press.
                 onOpen={!sel?.active ? () => {

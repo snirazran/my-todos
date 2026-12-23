@@ -12,7 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
-import { BuddyLine } from '@/components/ui/BuddyBadge';
+import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import { BOARD_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { StepsStrip } from '@/components/ui/TaskSteps';
 import { checklistPayout } from '@/lib/checklist';
@@ -440,7 +440,7 @@ export default function TaskCard({
         WebkitTapHighlightColor: 'transparent',
       }}
       className={[
-        'group relative flex select-none items-center gap-2.5 bg-card py-3 pl-3.5 pr-2.5 transition-colors duration-150 md:gap-2 md:py-2.5 md:pl-3 md:pr-2',
+        'group relative flex select-none flex-wrap items-center gap-x-2.5 bg-card py-3 pl-3.5 pr-2.5 transition-colors duration-150 md:gap-x-2 md:py-2.5 md:pl-3 md:pr-2',
         floating ? BOARD_CARD_SURFACE : '',
         isDone
           ? isPast
@@ -518,12 +518,6 @@ export default function TaskCard({
         ) : (
           renderMeta()
         )}
-        <BuddyLine
-          className="mt-0.5"
-          taskId={task.id}
-          isDone={isDone}
-          date={occurrenceDate}
-        />
       </div>
 
       {showDoToday && (
@@ -563,6 +557,12 @@ export default function TaskCard({
           />
         </button>
       )}
+      <BuddyPond
+        className={`-mb-3 -ml-3.5 -mr-2.5 flex-[1_0_calc(100%+1.5rem)] md:-mb-2.5 md:-ml-3 md:-mr-2 md:basis-[calc(100%+1.25rem)] ${showFly ? 'mt-1' : 'mt-4'} ${floating ? 'rounded-b-[14px]' : ''}`}
+        taskId={task.id}
+        isDone={isDone}
+        date={occurrenceDate}
+      />
     </div>
   );
 }
