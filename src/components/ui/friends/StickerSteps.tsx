@@ -148,10 +148,10 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
         <MomentCopy title={done?.title ?? 'Where should it go?'}>
           <p className={momentLine}>{done?.line ?? 'Drag your sticker, or tap a place.'}</p>
         </MomentCopy>
-        <div className="absolute inset-x-0 bottom-[var(--foot)] top-[calc(var(--copy)-3dvh)] z-20 flex flex-col items-center justify-center">
+        <div className="absolute inset-x-0 bottom-[var(--foot)] top-[calc(var(--copy)-3cqh)] z-20 flex flex-col items-center justify-center">
           <motion.div initial={false} animate={{ height: done ? 0 : 'auto' }} transition={{ duration: reduce ? 0 : 0.34, ease: [0.32, 0.72, 0, 1] }} className="relative z-30">
             <motion.div layoutId={reduce ? undefined : 'moment-sticker'} transition={{ type: 'spring', duration: 0.55, bounce: 0.25 }}
-              className="mb-[2.4dvh] size-[min(38vw,17dvh,150px)]">
+              className="mb-[2.4cqh] size-[min(38cqw,17cqh,150px)]">
               <motion.div ref={hero} drag={!anywhere && !busy} dragSnapToOrigin dragElastic={1} dragMomentum={false} whileDrag={{ scale: 1.08, rotate: -6 }}
                 onDragStart={() => { hapticTick(); playTick(); }}
                 onDrag={event => {

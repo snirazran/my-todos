@@ -5,11 +5,11 @@
   outline: none;
   user-select: none;
 }
-.moment { position: absolute !important; inset: 0; --line: .37; --throne: min(384px, 100vw, 45dvh); }
+.moment { position: absolute !important; inset: 0; container-type: size; --line: .37; --throne: min(384px, 100cqw, 45cqh); }
 .moment.joining { --line: .27; }
 .moment.climbing { --line: .33; }
 .moment.gifting { --line: .29; }
-.moment.pitching { --line: .385; --throne: min(340px, 90vw, 40dvh); }
+.moment.pitching { --line: .385; --throne: min(340px, 90cqw, 40cqh); }
 .column {
   position: absolute;
   inset: 0;
@@ -36,7 +36,7 @@
 .heading {
   position: absolute;
   z-index: 3;
-  inset: calc(env(safe-area-inset-top) + clamp(48px, 8dvh, 80px)) 0 auto;
+  inset: calc(env(safe-area-inset-top) + clamp(48px, 8cqh, 80px)) 0 auto;
   display: grid;
   padding-inline: 28px;
   text-align: center;
@@ -44,7 +44,7 @@
 }
 .heading > div { grid-area: 1 / 1; }
 .heading h2 {
-  font-size: clamp(27px, 8.4vw, 36px);
+  font-size: clamp(27px, 8.4cqw, 36px);
   font-weight: 700;
   line-height: 1.14;
   letter-spacing: -.022em;
@@ -61,7 +61,7 @@
 }
 .count {
   display: block;
-  font-size: clamp(76px, 24vw, 104px);
+  font-size: clamp(76px, 24cqw, 104px);
   line-height: .92;
   letter-spacing: -.04em;
   font-variant-numeric: tabular-nums;
@@ -70,7 +70,7 @@
 .stage {
   position: absolute;
   z-index: 2;
-  inset: calc(var(--horizon) + clamp(34px, 8.5dvh, 84px)) 0 auto;
+  inset: calc(var(--horizon) + clamp(34px, 8.5cqh, 84px)) 0 auto;
   height: 0;
 }
 .padDip { animation: pad-dip 760ms cubic-bezier(.3, .7, .4, 1); }
@@ -85,7 +85,7 @@
 .perch .leaf { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .stageThrone { left: 50%; bottom: calc(var(--throne) * -.24); width: var(--throne); translate: -50%; }
 .seat { position: absolute; z-index: 2; left: 28%; bottom: var(--seat); display: block; width: 44%; }
-.faller { translate: 0 -36dvh; opacity: 0; }
+.faller { translate: 0 -36cqh; opacity: 0; }
 .faller[data-fall] { translate: 0 0; opacity: 1; }
 .faller[data-fall='on'] { transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 90ms; }
 .giftBody { display: block; transform-origin: 50% 100%; }
@@ -164,7 +164,7 @@
 .plusTag > * { width: 74%; height: auto; }
 @keyframes float { 50% { transform: translateY(-9px); } }
 @keyframes bob { 50% { transform: rotate(4deg) scale(1.04); } }
-.goalGifts { position: absolute; z-index: 4; inset: calc(var(--horizon) + clamp(122px, 18dvh, 176px)) 14px auto; }
+.goalGifts { position: absolute; z-index: 4; inset: calc(var(--horizon) + clamp(122px, 18cqh, 176px)) 14px auto; }
 .goalGifts > * + * { margin-top: 10px; }
 
 .plusHero { position: absolute; z-index: 4; right: 6%; bottom: 52%; width: 34%; }
@@ -252,8 +252,8 @@
 }
 .rank[data-done] { background: #ffd75e; animation: gift-land 520ms cubic-bezier(.3, .7, .4, 1); }
 .placeRank { left: 80%; bottom: 60%; }
-.placePrize { position: absolute; z-index: 3; inset: calc(var(--horizon) + clamp(104px, 18.5dvh, 176px)) 0 auto; display: grid; justify-items: center; }
-.flyBubble { width: clamp(108px, 18dvh, 150px); }
+.placePrize { position: absolute; z-index: 3; inset: calc(var(--horizon) + clamp(104px, 18.5cqh, 176px)) 0 auto; display: grid; justify-items: center; }
+.flyBubble { width: clamp(108px, 18cqh, 150px); }
 .flyBubble::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgb(240 252 246 / 42%); }
 .flyBubble[data-popped]::before { display: none; }
 .flyBubble > span:first-child { position: absolute; inset: 0; animation: bob 3.2s ease-in-out infinite; }
@@ -267,7 +267,7 @@
 .board {
   position: absolute;
   z-index: 3;
-  inset: calc(var(--horizon) + clamp(100px, 19dvh, 176px)) 16px auto;
+  inset: calc(var(--horizon) + clamp(100px, 19cqh, 176px)) 16px auto;
   border-radius: 24px;
   background: #fff;
   color: #24443a;
@@ -279,11 +279,11 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  margin-top: clamp(12px, 3.6dvh, 38px);
+  margin-top: clamp(12px, 3.6cqh, 38px);
 }
 .plusOffer > strong { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 17px; font-weight: 800; }
 .plusOffer > strong svg { width: 30px; height: 30px; }
-.weekGifts { position: absolute; z-index: 3; inset: calc(var(--horizon) + clamp(2px, 3.4dvh, 34px)) 14px auto; }
+.weekGifts { position: absolute; z-index: 3; inset: calc(var(--horizon) + clamp(2px, 3.4cqh, 34px)) 14px auto; }
 :global(.dark) .board { background: #142d29; color: #e8f4ee; }
 .row {
   position: absolute;
@@ -327,7 +327,7 @@
   100% { transform: scale(1, 1.06); }
 }
 
-.path { position: absolute; z-index: 2; inset: calc(var(--horizon) + 14px) 0 clamp(120px, 19dvh, 170px); }
+.path { position: absolute; z-index: 2; inset: calc(var(--horizon) + 14px) 0 clamp(120px, 19cqh, 170px); }
 .spot { position: absolute; width: 0; height: 0; }
 .pathThrone { left: 0; top: 0; translate: -50% -76%; width: 100%; }
 .hop {
@@ -356,14 +356,14 @@
 .rule > span i { display: block; height: 100%; border-radius: 12px; background: linear-gradient(#ffe27a 45%, #ffc93f 46%); transform-origin: 0 50%; }
 .rule b { position: absolute; right: 0; bottom: -14px; width: 62px; }
 
-@media (max-height: 820px) {
+@media (max-height: 820px), (min-width: 768px) and (min-height: 540px) and (max-height: 852px) {
   .moment:has(.goalGifts > * + *) .league { display: none; }
 }
-@media (max-height: 770px) {
+@media (max-height: 770px), (min-width: 768px) and (min-height: 540px) and (max-height: 802px) {
   .league { display: none; }
 }
-@media (max-height: 700px) {
-  .moment.pitching { --line: .38; --throne: min(250px, 36dvh); }
+@media (max-height: 700px), (min-width: 768px) and (min-height: 540px) and (max-height: 732px) {
+  .moment.pitching { --line: .38; --throne: min(250px, 36cqh); }
   .heading p { margin-top: 6px; font-size: 15.5px; }
   .footer { gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .goalGifts > * + * { margin-top: 5px; }
@@ -373,6 +373,10 @@
   .weeks li span { max-width: 52px; border-radius: 18px; }
   .total { margin-top: 8px; padding-block: 6px; }
   .total p { display: none; }
+}
+@media (min-width: 768px) and (min-height: 540px) and (max-height: 732px) {
+  .heading { top: 58px; }
+  .heading h2 { font-size: 28px; }
 }
 @media (max-height: 600px) {
   .moment.climbing { --throne: 200px; --line: .31; }

@@ -20,8 +20,8 @@ import styles from './Moments.module.css';
 const START = 700;
 const STEP = 300;
 const ROW = 56;
-const ROOMY = '(min-height: 760px)';
-const TINY = '(max-height: 600px)';
+const ROOMY = '(min-height: 792px), (max-width: 767px) and (min-height: 760px)';
+const TINY = '(max-height: 600px), (min-width: 768px) and (max-height: 690px)';
 
 export type Climb = { board: LeapBoardView; from: number };
 

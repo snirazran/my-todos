@@ -7,6 +7,7 @@ import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/seo';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookHeart, Check, HeartPulse, Lock, X } from 'lucide-react';
+import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
@@ -414,25 +415,34 @@ export function FrogPromptSheet({
       {open && block && (
         <motion.div
           key="frog-prompt"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="frog-prompt-question"
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={{ duration: 0.28, ease: EASE }}
-          onAnimationComplete={markEntered}
-          className="fixed inset-0 z-[1300] flex flex-col overflow-hidden bg-[hsl(var(--board-list))] dark:bg-background"
+          onClick={(event) => { if (event.target === event.currentTarget && !saving && !text.trim()) close(); }}
+          className={cn('fixed inset-0 z-[1300]', STAGE_BACKDROP)}
         >
-          <SheetEnteredContext.Provider value={entered}>
-            {isCommunity(kind) ? (
-              <CommunityQuestion question={question} options={options} look={lookReady ? look : undefined}
-                loading={answered && !results} invitation={invitation}
-                picked={picked} onPick={pick} results={results} disabled={answered || saving}
-                shared={shared} onShare={() => void share()} close={roundClose}
-                action={results || answered ? doneButton : submitButton} error={errorLine} />
-            ) : privatePrompt}
-          </SheetEnteredContext.Provider>
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="frog-prompt-question"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
+            transition={{ duration: 0.28, ease: EASE }}
+            onAnimationComplete={markEntered}
+            className={cn(STAGE_WINDOW, 'absolute inset-0 flex flex-col overflow-hidden bg-[hsl(var(--board-list))] dark:bg-background framed:h-[min(46rem,calc(100dvh-2rem))] framed:w-[40rem]')}
+          >
+            <SheetEnteredContext.Provider value={entered}>
+              {isCommunity(kind) ? (
+                <CommunityQuestion question={question} options={options} look={lookReady ? look : undefined}
+                  loading={answered && !results} invitation={invitation}
+                  picked={picked} onPick={pick} results={results} disabled={answered || saving}
+                  shared={shared} onShare={() => void share()} close={roundClose}
+                  action={results || answered ? doneButton : submitButton} error={errorLine} />
+              ) : privatePrompt}
+            </SheetEnteredContext.Provider>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>,
