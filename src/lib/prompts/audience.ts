@@ -35,7 +35,10 @@ export function buildPromptAudience(
   );
   const tags = new Set<string>();
 
-  for (const id of [...(user?.focusProfile?.selectedCategoryIds ?? []), ...list('focusAreas')]) {
+  const areaIds = user?.focusProfile?.completedAt
+    ? user.focusProfile.selectedCategoryIds ?? []
+    : list('focusAreas');
+  for (const id of areaIds) {
     const slug = slugById.get(id);
     if (slug) tags.add(`area:${slug}`);
   }

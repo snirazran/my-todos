@@ -122,56 +122,6 @@ export function SwatchGrid({
   );
 }
 
-export function AreaOption({
-  label,
-  accent,
-  picked,
-  locked = false,
-  badge,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  accent?: string;
-  picked: boolean;
-  locked?: boolean;
-  badge?: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      aria-pressed={picked}
-      className={cn(
-        'inline-flex h-10 min-w-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold transition-[transform,background-color,box-shadow] active:scale-95 disabled:opacity-60',
-        picked
-          ? 'bg-primary/10 text-primary ring-[1.5px] ring-inset ring-primary/45 dark:ring-primary'
-          : 'bg-card text-foreground shadow-[0_1px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_1px_0_0_rgba(0,0,0,0.3)]',
-      )}
-    >
-      {picked ? (
-        <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={3.5} />
-      ) : locked ? (
-        <Lock className="h-3 w-3 shrink-0 text-muted-foreground" strokeWidth={2.75} />
-      ) : accent ? (
-        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-      ) : null}
-      <span className="truncate">{label}</span>
-      {badge && (
-        <span
-          className="rounded-md px-1.5 py-0.5 text-[8.5px] font-black tracking-[0.12em]"
-          style={{ backgroundColor: accent || '#22c55e', color: inkOn(accent || '#22c55e') }}
-        >
-          {badge}
-        </span>
-      )}
-    </button>
-  );
-}
-
 function luminance(hex: string) {
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return 0;

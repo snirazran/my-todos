@@ -100,12 +100,8 @@ const HELP_CATEGORIES: HelpCategory[] = [
         a: 'Quests are daily and seasonal goals — like completing a number of tasks or focusing for a set number of minutes. Finishing objectives earns flies and gift rewards.',
       },
       {
-        q: 'What is an area?',
-        a: 'Quests are grouped into areas of your life, like Home or Productivity & Work. For free, you work on one area at a time.',
-      },
-      {
-        q: 'What happens when I switch areas?',
-        a: 'Switching to a different area resets your current area\'s quest progress for that period. You\'ll always get a confirmation before anything resets.',
+        q: 'How do I change the ideas my frog suggests?',
+        a: 'Tap Add goal, open the ideas and tap Change next to "Picked for you". Choose what would make your day easier, and your ideas and daily questions follow it.',
       },
       {
         q: 'How do I claim rewards?',

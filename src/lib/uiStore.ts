@@ -14,11 +14,6 @@ interface UIState {
   toggleWardrobe: () => void;
   setWardrobeOpen: (open: boolean) => void;
 
-  isQuestOnboardingOpen: boolean;
-  openQuestOnboarding: () => void;
-  closeQuestOnboarding: () => void;
-  setQuestOnboardingOpen: (open: boolean) => void;
-
   isCinematicActive: boolean;
   setIsCinematicActive: (active: boolean) => void;
 
@@ -79,11 +74,6 @@ export const useUIStore = create<UIState>()(
       closeWardrobe: () => set({ isWardrobeOpen: false }),
       toggleWardrobe: () => set((state) => ({ isWardrobeOpen: !state.isWardrobeOpen })),
       setWardrobeOpen: (open: boolean) => set({ isWardrobeOpen: open }),
-
-      isQuestOnboardingOpen: false,
-      openQuestOnboarding: () => set({ isQuestOnboardingOpen: true }),
-      closeQuestOnboarding: () => set({ isQuestOnboardingOpen: false }),
-      setQuestOnboardingOpen: (open: boolean) => set({ isQuestOnboardingOpen: open }),
 
       isCinematicActive: false,
       setIsCinematicActive: (active: boolean) => set({ isCinematicActive: active }),

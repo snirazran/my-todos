@@ -14,6 +14,7 @@ import { todayYmd } from '@/components/board/helpers';
 import { useBoardChat, firstTaskDate } from '@/components/ui/quick-add/chat/useBoardChat';
 import { dateLabel } from '@/components/ui/quick-add/chat/GoalEditor';
 import type { Goal } from '@/components/ui/quick-add/chat/conversation';
+import type { FocusArea } from '@/lib/quests/types';
 import ChatSheet from '@/components/ui/quick-add/chat/ChatSheet';
 
 type PreviewTask = { id: string; text: string; completed: boolean; date?: string; batchId?: string; time?: string };
@@ -21,6 +22,18 @@ const TASKS: PreviewTask[] = [
   { id: 'preview-1', text: 'Buy milk', completed: false },
   { id: 'preview-2', text: 'Call the dentist', completed: false },
   { id: 'preview-3', text: 'Water plants', completed: true },
+];
+const AREAS: FocusArea[] = [
+  { id: 'productivity', emoji: '🎯', label: 'Get things done', short: 'Productivity', ideas: ['focus'] },
+  { id: 'mindfulness', emoji: '🧘', label: 'Slow down and be present', short: 'Mindfulness', ideas: ['calm'] },
+  { id: 'fitness', emoji: '👟', label: 'Be more active', short: 'Fitness', ideas: ['move'] },
+  { id: 'learning', emoji: '📚', label: 'Learn something new', short: 'Learning', ideas: ['learn'] },
+  { id: 'relationships', emoji: '💞', label: 'Stay close to people I care about', short: 'Relationships', ideas: ['people'] },
+  { id: 'home', emoji: '🏡', label: 'Make my space feel like home', short: 'Home', ideas: ['home'] },
+  { id: 'creativity', emoji: '🎨', label: 'Make more of my own stuff', short: 'Creativity', ideas: ['fun'] },
+  { id: 'cooking', emoji: '🍳', label: 'Cook more and eat better', short: 'Cooking', ideas: ['food'] },
+  { id: 'hobbies', emoji: '🎲', label: 'Make room for fun', short: 'Hobbies', ideas: ['fun'] },
+  { id: 'habits', emoji: '🌱', label: 'Build habits that stick', short: 'Habits', ideas: ['easy'] },
 ];
 const FRIENDS = [
   { id: 'friend-1', name: 'Joshi Levi', frogName: 'Pip' },
@@ -35,6 +48,7 @@ const json = (data: unknown) =>
 export default function FrogChatPreview() {
   if (process.env.NODE_ENV === 'production') notFound();
   const [tasks, setTasks] = useState(TASKS);
+  const [areas, setAreas] = useState(['fitness', 'mindfulness', 'relationships']);
   const [day, selectDay] = useState<string | null>(null);
   const frog = useRef<FrogHandle>(null);
   const room = useRoomMetrics();
@@ -151,6 +165,7 @@ export default function FrogChatPreview() {
             tasks,
             board: chatBoard,
             onChange: () => {},
+            focus: { areas: AREAS, selected: areas, save: setAreas },
           }}
         />
       )}

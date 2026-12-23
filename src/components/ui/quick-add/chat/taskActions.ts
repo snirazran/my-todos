@@ -1,3 +1,4 @@
+import type { FocusArea } from '@/lib/quests/types';
 import { reminderKey } from '@/lib/chatReminder';
 import { skipMountFadeFor } from '@/lib/taskEntrance';
 import { randomUUID } from '@/lib/uuid';
@@ -17,6 +18,11 @@ export type ChatContext = {
   tasks: { id: string; text: string; completed: boolean }[];
   onChange: (createdIds?: string[]) => void;
   onCreated?: (tasks: Task[]) => void;
+  focus?: {
+    areas: FocusArea[];
+    selected: string[];
+    save: (ids: string[]) => void;
+  };
 };
 
 export function withTags(turn: Turn, tags: Map<string, SavedTag>): Turn {

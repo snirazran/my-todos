@@ -1,13 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Lock } from 'lucide-react';
-import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { TagsView } from './quick-add/TagsView';
 import { useTagManager } from './quick-add/useTagManager';
 import { PlusUpgradeModal } from './PlusUpgradeModal';
-import type { SavedTag } from './quick-add/types';
 
 interface Props {
   open: boolean;
@@ -17,12 +14,7 @@ interface Props {
   onSave: (taskId: string, newTags: string[]) => Promise<void> | void;
   title?: string;
   description?: string;
-  maxSelectedTags?: number;
   saveLabel?: string;
-  currentFocusCategoryId?: string;
-  tagAssignments?: Record<string, { categoryId: string; categoryName: string }>;
-  focusTagLimitTitle?: string;
-  focusTagLimitDescription?: string;
   /** Offer a one-tap chip to create/select a tag with this name. */
   suggestedTagName?: string;
 }
@@ -35,22 +27,12 @@ export default function TagsPopup({
   onSave,
   title = 'Tags',
   description,
-  maxSelectedTags,
   saveLabel = 'Done',
-  currentFocusCategoryId,
-  tagAssignments,
-  focusTagLimitTitle = 'Tag limit reached',
-  focusTagLimitDescription = 'You can connect only one tag per area.',
   suggestedTagName,
 }: Props) {
   const [mounted, setMounted] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [showPremiumLimit, setShowPremiumLimit] = useState(false);
-  const [showFocusTagLimit, setShowFocusTagLimit] = useState(false);
-  const [pendingTagSwitch, setPendingTagSwitch] = useState<{
-    tag: SavedTag;
-    fromCategoryName: string;
-  } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const tagInputRef = useRef<HTMLInputElement>(null!);
 
@@ -59,8 +41,6 @@ export default function TagsPopup({
     selectedTags,
     setSelectedTags,
     onPremiumLimit: () => setShowPremiumLimit(true),
-    maxSelectedTags,
-    onMaxSelectedTags: () => setShowFocusTagLimit(true),
   });
 
   // Cache last good props so the slide-down exit can still render content
@@ -88,11 +68,11 @@ export default function TagsPopup({
   const initialKey = (initialTags ?? []).join(',');
   useEffect(() => {
     if (!open) return;
-    const initial = (initialTags ?? []).slice(0, maxSelectedTags);
+    const initial = initialTags ?? [];
     setSelectedTags(initial);
     tagManager.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialKey, maxSelectedTags]);
+  }, [open, initialKey]);
 
   const handleDone = async (extraTagId?: string) => {
     // A tag created via the Done button arrives as extraTagId — merge it so the
@@ -108,42 +88,11 @@ export default function TagsPopup({
     }
     setIsSaving(true);
     try {
-      await onSave(activeTaskId, merged.slice(0, maxSelectedTags));
+      await onSave(activeTaskId, merged);
       onClose();
     } finally {
       setIsSaving(false);
     }
-  };
-
-  const handleBlockedTagToggle = (tag: SavedTag) => {
-    const assignment = tagAssignments?.[tag.id];
-    if (
-      !assignment ||
-      !currentFocusCategoryId ||
-      assignment.categoryId === currentFocusCategoryId
-    ) {
-      return false;
-    }
-
-    setPendingTagSwitch({
-      tag,
-      fromCategoryName: assignment.categoryName,
-    });
-    return true;
-  };
-
-  const confirmTagSwitch = () => {
-    if (!pendingTagSwitch) return;
-    const tagId = pendingTagSwitch.tag.id;
-    setSelectedTags((prev) => {
-      if (prev.includes(tagId)) return prev;
-      if (maxSelectedTags !== undefined && prev.length >= maxSelectedTags) {
-        setShowFocusTagLimit(true);
-        return prev;
-      }
-      return [...prev, tagId];
-    });
-    setPendingTagSwitch(null);
   };
 
   if (!mounted) return null;
@@ -181,12 +130,8 @@ export default function TagsPopup({
               onPremiumLimit={() => setShowPremiumLimit(true)}
               onDone={handleDone}
               tagInputRef={tagInputRef}
-              maxSelectedTags={maxSelectedTags}
-              onMaxSelectedTags={() => setShowFocusTagLimit(true)}
-              onBlockedTagToggle={handleBlockedTagToggle}
               doneLabel={isSaving ? 'Saving...' : saveLabel}
               suggestedTagName={displaySuggested}
-              showFocusConnect={!currentFocusCategoryId}
             />
           </div>
         )}
@@ -197,139 +142,6 @@ export default function TagsPopup({
         placement="focus_tag_limit"
         onClose={() => setShowPremiumLimit(false)}
       />
-      <FocusTagLimitDialog
-        open={showFocusTagLimit}
-        title={focusTagLimitTitle}
-        description={focusTagLimitDescription}
-        onClose={() => setShowFocusTagLimit(false)}
-        onUpgrade={() => {
-          setShowFocusTagLimit(false);
-          setShowPremiumLimit(true);
-        }}
-      />
-      <SwitchTagFocusDialog
-        open={!!pendingTagSwitch}
-        tag={pendingTagSwitch?.tag}
-        fromCategoryName={pendingTagSwitch?.fromCategoryName}
-        onClose={() => setPendingTagSwitch(null)}
-        onConfirm={confirmTagSwitch}
-      />
     </>
-  );
-}
-
-function FocusTagLimitDialog({
-  open,
-  title,
-  description,
-  onClose,
-  onUpgrade,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  onClose: () => void;
-  onUpgrade: () => void;
-}) {
-  return (
-    <BaseSheet
-      open={open}
-      onOpenChange={(v) => !v && onClose()}
-      zIndex={1600}
-      className="sm:max-w-[400px] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-3rem)]"
-    >
-      {({ bindScroll }) => (
-        <div
-          ref={bindScroll}
-          className="relative overflow-y-auto overscroll-none px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-1 text-card-foreground sm:px-6 sm:pb-6 sm:pt-3"
-        >
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-500">
-            <Lock className="h-7 w-7" strokeWidth={2.5} />
-          </div>
-          <h3 className="text-center text-xl font-black text-foreground">
-            {title}
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-[20rem] text-center text-[14px] leading-snug text-muted-foreground">
-            {description}
-          </p>
-          <div className="mt-5 flex flex-col gap-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-12 w-full rounded-2xl bg-primary text-[14px] font-black tracking-wide text-primary-foreground transition active:translate-y-[2px]"
-            >
-              Confirm
-            </button>
-            <PlusButton title="More tags with Plus" onClick={onUpgrade} />
-          </div>
-        </div>
-      )}
-    </BaseSheet>
-  );
-}
-
-function SwitchTagFocusDialog({
-  open,
-  tag,
-  fromCategoryName,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean;
-  tag?: SavedTag;
-  fromCategoryName?: string;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  if (!tag) return null;
-
-  return (
-    <BaseSheet
-      open={open}
-      onOpenChange={(v) => !v && onClose()}
-      zIndex={1610}
-      className="sm:max-w-[400px] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-3rem)]"
-    >
-      {({ bindScroll }) => (
-        <div
-          ref={bindScroll}
-          className="relative overflow-y-auto overscroll-none px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-1 text-card-foreground sm:px-6 sm:pb-6 sm:pt-3"
-        >
-          <div
-            className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-sm"
-            style={{ backgroundColor: tag.color }}
-          >
-            <span className="text-xl font-black">#</span>
-          </div>
-          <h3 className="text-center text-xl font-black text-foreground">
-            Switch this tag?
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-[20rem] text-center text-[14px] leading-snug text-muted-foreground">
-            <span className="font-bold text-foreground">{tag.name}</span> is
-            already associated with{' '}
-            <span className="font-bold text-foreground">
-              {fromCategoryName ?? 'another area'}
-            </span>
-            .
-          </p>
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-12 rounded-2xl bg-muted text-[14px] font-black text-foreground transition hover:bg-muted/80"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onConfirm}
-              className="h-12 rounded-2xl bg-primary text-[14px] font-black tracking-wide text-primary-foreground transition active:translate-y-[2px]"
-            >
-              Switch
-            </button>
-          </div>
-        </div>
-      )}
-    </BaseSheet>
   );
 }

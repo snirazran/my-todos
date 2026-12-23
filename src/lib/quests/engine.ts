@@ -1863,14 +1863,13 @@ export { buildRewardCatalog, templateToView };
 export async function saveFocusProfile(args: {
   userId: string;
   selectedCategoryIds: MacroCategoryId[];
-  categoryTagMap: FocusCategoryTagMap[];
+  categoryTagMap?: FocusCategoryTagMap[];
   createSuggestions?: boolean;
   timezone: string;
 }) {
   const {
     userId,
     selectedCategoryIds,
-    categoryTagMap,
     createSuggestions,
     timezone,
   } = args;
@@ -1878,6 +1877,7 @@ export async function saveFocusProfile(args: {
   if (!user) throw new Error('User not found');
 
   const existing = normalizeFocusProfile(user.toObject());
+  const categoryTagMap = args.categoryTagMap ?? existing.categoryTagMap;
   user.focusProfile = {
     ...existing,
     completedAt: existing.completedAt ?? new Date(),

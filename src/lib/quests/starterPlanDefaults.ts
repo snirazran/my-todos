@@ -1,3 +1,4 @@
+import type { IdeaCategoryId } from '@/lib/habits/ideaLibrary';
 import type {
   StarterBarrier,
   StarterBarrierSet,
@@ -793,6 +794,26 @@ export function defaultAreaPresentationFor(
 ): { emoji: string; label: string } | null {
   const key = resolveDefaultKey(labels);
   return key && AREA_PRESENTATION[key] ? AREA_PRESENTATION[key] : null;
+}
+
+const AREA_IDEAS: Record<string, IdeaCategoryId[]> = {
+  productivity: ['focus'],
+  mindfulness: ['calm'],
+  fitness: ['move'],
+  learning: ['learn'],
+  relationships: ['people'],
+  home: ['home'],
+  creativity: ['fun'],
+  cooking: ['food'],
+  hobbies: ['fun'],
+  habits: ['easy'],
+};
+
+export function defaultAreaIdeasFor(
+  ...labels: Array<string | undefined>
+): IdeaCategoryId[] {
+  const key = resolveDefaultKey(labels);
+  return (key && AREA_IDEAS[key]) || [];
 }
 
 export const STARTER_PLAN_DEFAULT_SLUGS = Object.keys(DEFAULTS);
