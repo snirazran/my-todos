@@ -187,7 +187,7 @@ export default function SiteHeader() {
           href="/"
           className="relative inline-flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg shrink-0"
         >
-          <PondWordmark curved className="w-[108px] text-primary transition-opacity group-hover:opacity-90" />
+          <PondWordmark className="w-[108px] text-primary transition-opacity group-hover:opacity-90" />
         </Link>
 
         <CurrencyShop />

@@ -94,5 +94,5 @@ export function FirstPond({ style, scene, progress = 0 }: FirstPondProps) {
 }
 
 export function PondWordmark() {
-  return <Wordmark className={styles.wordmark} pupilsClassName={styles.pupils} curved />;
+  return <Wordmark className={styles.wordmark} />;
 }

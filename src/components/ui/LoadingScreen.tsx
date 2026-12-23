@@ -71,7 +71,7 @@ export function LoadingScreen({
       <div className="relative flex w-full -translate-y-12 items-center justify-center px-4">
         <div className="flex flex-col items-center gap-0">
           {message === 'Frogress' && (
-            <PondWordmark curved className="w-44 text-[#447d3f] dark:text-[#9bd17a]" />
+            <PondWordmark className="w-44 text-[#447d3f] dark:text-[#9bd17a]" />
           )}
           <HomeLoaderIcon />
           <div className="text-center space-y-1">

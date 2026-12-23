@@ -16,7 +16,7 @@ const sections = [
 ];
 
 function Wordmark() {
-  return <a href="#top" aria-label="Frogress home" className={s.logo}><PondWordmark curved /></a>;
+  return <a href="#top" aria-label="Frogress home" className={s.logo}><PondWordmark /></a>;
 }
 
 export async function PublicHomepage() {

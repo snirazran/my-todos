@@ -72,11 +72,7 @@ export function LaunchScreen() {
     >
       <div className="launch-stage absolute left-1/2 top-1/2">
         <LaunchFrog ref={frogRef} winking={phase === 'leaving'} />
-        <PondWordmark
-          curved
-          className="launch-wordmark absolute left-1/2 text-[#16372a] dark:text-[#f8f9e6]"
-          frogClassName="text-[#6cc04a] dark:text-[#91da70]"
-        />
+        <PondWordmark className="launch-wordmark absolute left-1/2 text-[#447d3f] dark:text-[#9bd17a]" />
       </div>
     </div>
   );
