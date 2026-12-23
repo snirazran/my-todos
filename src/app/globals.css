@@ -3747,16 +3747,6 @@ body.dragging {
   .launch-screen[data-leaving] .launch-cheek-right { animation: launch-cheek 640ms 60ms both; }
   .launch-screen[data-leaving] .launch-spark { animation: launch-spark 460ms cubic-bezier(0.23, 1, 0.32, 1) 230ms both; }
   .launch-screen[data-leaving] .launch-spark-late { animation-delay: 300ms; }
-  .launch-screen[data-leaving] [data-right-eye] {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: launch-eye-shut 640ms 60ms both;
-  }
-  .launch-screen[data-leaving] [data-wink] {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: launch-wink 640ms 60ms both;
-  }
 }
 
 @keyframes launch-arrive {
