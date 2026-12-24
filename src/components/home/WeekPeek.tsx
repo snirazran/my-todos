@@ -58,6 +58,7 @@ import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { SelectRowOverlay, useHomeSelection } from '@/components/home/HomeBulk';
 import { HOME_CARD_RADIUS } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
+import doneStyles from './DayDone.module.css';
 
 const PAST_BLOCKS = 6;
 const FUTURE_BLOCKS = 12;
@@ -283,11 +284,13 @@ function PastBlockLoader({
 export function HomeWeekStrip({
   enabled,
   selected,
+  todayCleared,
   onSelect,
   className,
 }: {
   enabled: boolean;
   selected: string;
+  todayCleared?: boolean;
   onSelect: (date: string) => void;
   className?: string;
 }) {
@@ -450,8 +453,11 @@ export function HomeWeekStrip({
             const isToday = date === today;
             const isSelected = date === selected;
             const isPast = date < today;
-            const list = (block === 0 ? currentWeek?.[date] : pastData[date]) ?? [];
-            const allDone = isPast && list.length > 0 && list.every((t) => t.completed);
+            const list = block === 0 ? currentWeek?.[date] : pastData[date];
+            const known = isToday ? todayCleared !== undefined : !!list;
+            const allDone = isToday
+              ? !!todayCleared
+              : isPast && !!list?.length && list.every((t) => t.completed);
             return (
               <button
                 key={date}
@@ -481,14 +487,20 @@ export function HomeWeekStrip({
                     'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
                     !isSelected && !isToday && 'text-muted-foreground',
                   )}>{weekday}</span>
-                  <span className="text-base font-bold leading-none tabular-nums">{day}</span>
-                  {allDone && (
-                    <Check
-                      aria-hidden
-                      strokeWidth={4}
-                      className="absolute -bottom-1 h-3.5 w-3.5 rounded-full border-2 border-[hsl(var(--card-raised))] bg-primary text-primary-foreground"
-                    />
-                  )}
+                  <span
+                    key={`date-${known}`}
+                    data-done={allDone || undefined}
+                    className={cn(
+                      doneStyles.date,
+                      'text-base font-bold leading-none tabular-nums',
+                      allDone && !isSelected && 'text-primary',
+                    )}
+                  >
+                    {day}
+                    {(isPast || isToday) && (
+                      <span aria-hidden className={doneStyles.line}><span className={doneStyles.fill} /></span>
+                    )}
+                  </span>
                 </span>
               </button>
             );

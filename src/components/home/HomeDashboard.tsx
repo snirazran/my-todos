@@ -1125,6 +1125,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               <HomeWeekStrip
                 enabled={!!user}
                 selected={peekDate ?? todayYmd()}
+                todayCleared={isLoading ? undefined : dayCleared}
                 onSelect={(d) => setPeekDate(d === todayYmd() ? null : d)}
                 className="mt-2 px-1 md:mt-0 md:px-4"
               />
