@@ -14,7 +14,7 @@
 .scene { position: relative; flex: 1 1 244px; min-height: 0; container-type: size; pointer-events: none; user-select: none; }
 .throne { left: 50%; bottom: 16px; width: min(420px, 92vw, 130cqh); translate: -50%; }
 .frog { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--seat) + 12% - var(--room-frog, 0px) * .205); width: var(--room-frog, 44%); translate: -50%; }
-.gift { position: absolute; z-index: 2; left: 37%; bottom: 20%; width: 26%; }
+.gift { position: absolute; z-index: 2; left: 40.5%; bottom: 20%; width: 19%; }
 .lock { position: absolute; z-index: 4; left: 39%; bottom: 20%; width: 22%; transform-origin: 50% 90%; filter: drop-shadow(0 4px 0 rgb(10 24 32 / 35%)); }
 .lock svg { display: block; width: 100%; height: auto; }
 .lock[data-shown] { animation: rattle 620ms 260ms ease-out; }

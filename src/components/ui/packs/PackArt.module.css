@@ -16,6 +16,7 @@
   height: 100%;
   max-width: none;
   object-fit: contain;
+  filter: drop-shadow(0 1px 1.5px rgb(58 46 92 / 0.38));
   user-select: none;
   -webkit-user-drag: none;
 }

@@ -6,11 +6,17 @@ import { GiftRevealOverlay, fliesPrize } from '@/components/ui/gift-box/GiftReve
 import { RewardCard } from '@/components/ui/gift-box/RewardCard';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { PackOpening } from '@/components/ui/packs/PackOpening';
-import { byId } from '@/lib/skins/catalog';
+import type { ItemDef } from '@/lib/skins/catalog';
 import type { PackTier } from '@/lib/packs/tiers';
 
 const TIERS: PackTier[] = ['simple', 'fancy', 'amazing'];
-const PRIZES = ['skin_blue', 'hat_headphones', 'hat_pirate', 'hat_santa', 'hat_wizard'].filter((id) => byId[id]);
+const PRIZES: ItemDef[] = [
+  { id: 'chef', name: 'Chef Hat', slot: 'hat', rarity: 'common', riveIndex: 10, icon: '', priceFlies: 0 },
+  { id: 'beret', name: 'Red Beret', slot: 'hat', rarity: 'uncommon', riveIndex: 6, icon: '', priceFlies: 0 },
+  { id: 'blue', name: 'Blue Frog', slot: 'skin', rarity: 'rare', riveIndex: 1, icon: '', priceFlies: 0 },
+  { id: 'viking', name: 'Viking Helmet', slot: 'hat', rarity: 'epic', riveIndex: 3, icon: '', priceFlies: 0 },
+  { id: 'wizard', name: 'Wizard Hat', slot: 'hat', rarity: 'legendary', riveIndex: 2, icon: '', priceFlies: 0 },
+];
 
 type Sample = { tier: PackTier; prize: string };
 
@@ -25,23 +31,23 @@ export default function PacksPreview() {
     setDelay(Number(query.get('delay') ?? 0));
     if (query.get('flies')) setFlies(true);
     const tier = query.get('tier') as PackTier | null;
-    if (tier) setSample({ tier, prize: query.get('prize') ?? 'hat_wizard' });
+    if (tier) setSample({ tier, prize: query.get('prize') ?? 'wizard' });
   }, []);
   const close = () => {
     setSample(null);
     setTorn(false);
   };
-  const prize = sample ? byId[sample.prize] : null;
+  const prize = sample ? PRIZES.find(({ id }) => id === sample.prize) : null;
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center gap-4 p-6">
       {TIERS.map((tier, index) => (
         <div key={tier} className="flex items-center gap-4">
           <PackArt tier={tier} lively delay={index * 400} className="h-28" />
           <div className="flex flex-wrap gap-2">
-            {PRIZES.map((id) => (
+            {PRIZES.map(({ id, name, rarity }) => (
               <button key={id} type="button" className="rounded-xl bg-primary px-3 py-2 text-sm font-black text-primary-foreground"
                 onClick={() => setSample({ tier, prize: id })}>
-                {byId[id].name} ({byId[id].rarity})
+                {name} ({rarity})
               </button>
             ))}
           </div>

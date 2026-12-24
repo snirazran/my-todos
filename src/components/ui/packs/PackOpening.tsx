@@ -398,7 +398,7 @@ export function PackOpening({
       }
 
       const mouth = () => placePackPoint(pose, 0.5, PACK_TEAR);
-      const peekScale = (150 * unit) / home.width;
+      const peekScale = () => (150 * unit) / home.width;
       const cardAt = (rise: number, scale: number) => mouth().y - rise + (home.height * scale) / 2;
 
       if (act === 'wait') {
@@ -447,11 +447,12 @@ export function PackOpening({
         }
         const jitter = a * a * 2.6 * unit;
         const x = mouth().x + Math.sin(clock * 71) * jitter;
-        const y = cardAt(rise, peekScale) + Math.cos(clock * 83) * jitter * 0.7;
+        const small = peekScale();
+        const y = cardAt(rise, small) + Math.cos(clock * 83) * jitter * 0.7;
         const turn = Math.sin(clock * 57) * 1.6 * a * a;
         showCard(false);
-        placeCard(x, y, turn, peekScale, peekScale);
-        launchFrom = { x, y, scale: peekScale, rotate: turn };
+        placeCard(x, y, turn, small, small);
+        launchFrom = { x, y, scale: small, rotate: turn };
         if (act === 'peek' && k >= 1) {
           enter('build');
           playPackBuild(tier);

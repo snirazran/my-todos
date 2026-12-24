@@ -93,7 +93,7 @@ function PrizeArt({
       <PackArt
         tier={packTierForColor(prize.item?.riveIndex)}
         lively={!still}
-        className="mb-1.5 h-[100px]"
+        className="mb-1.5 h-[88px]"
       />
     );
   }
