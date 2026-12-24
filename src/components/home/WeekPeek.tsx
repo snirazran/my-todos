@@ -18,7 +18,6 @@ import {
   type Task,
 } from '@/components/board/helpers';
 import { FlyPad } from '@/components/ui/FlyPad';
-import { PondLotus } from '@/components/ui/PondLotus';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
@@ -59,7 +58,7 @@ import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { SelectRowOverlay, useHomeSelection } from '@/components/home/HomeBulk';
 import { HOME_CARD_RADIUS } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
-import bloomStyles from './DayBloom.module.css';
+import doneStyles from './DayDone.module.css';
 
 const PAST_BLOCKS = 6;
 const FUTURE_BLOCKS = 12;
@@ -492,24 +491,16 @@ export function HomeWeekStrip({
                     key={`date-${known}`}
                     data-done={allDone || undefined}
                     className={cn(
-                      bloomStyles.date,
+                      doneStyles.date,
                       'text-base font-bold leading-none tabular-nums',
                       allDone && !isSelected && 'text-primary',
                     )}
-                  >{day}</span>
-                  {(allDone || isToday || (isSelected && isPast)) && (
-                    <svg
-                      key={`bloom-${known}`}
-                      aria-hidden
-                      data-done={allDone || undefined}
-                      viewBox="-52 -62 104 68"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className={bloomStyles.bloom}
-                    >
-                      <PondLotus open={allDone} />
-                    </svg>
-                  )}
+                  >
+                    {day}
+                    {(isPast || isToday) && (
+                      <span aria-hidden className={doneStyles.line}><span className={doneStyles.fill} /></span>
+                    )}
+                  </span>
                 </span>
               </button>
             );
