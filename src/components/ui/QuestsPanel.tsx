@@ -56,6 +56,8 @@ import {
   enqueueQuestRewardReveal,
   presentRewardHaul,
   useQuestRevealActive,
+  useQuestRevealQueueLength,
+  type FlySource,
   type QuestRewardSummary,
   type RevealCatalog,
 } from './questRewardReveal';
@@ -267,7 +269,7 @@ export function QuestsPanel({
   const { showNotification } = useNotification();
   const queueRewardReveal = (
     summary?: QuestRewardSummary,
-    options: { moment?: RatingMoment; giftsOnly?: boolean; source?: DOMRect } = {},
+    options: { moment?: RatingMoment; giftsOnly?: boolean; source?: FlySource } = {},
   ) =>
     enqueueQuestRewardReveal(summary, {
       catalog: (data?.rewardCatalog ?? {}) as RevealCatalog,
@@ -437,7 +439,11 @@ export function QuestsPanel({
         await refreshQuestData();
         return;
       }
-      queueRewardReveal(payload.rewardSummary, { moment: 'quest_reward', giftsOnly: true });
+      queueRewardReveal(payload.rewardSummary, {
+        moment: 'quest_reward',
+        giftsOnly: true,
+        source: seasonFlyTile(payload.claimedFreeTiers, payload.claimedPlusTiers),
+      });
       const catalog = (data?.rewardCatalog ?? {}) as Record<string, { name?: string; slot?: string }>;
       const added = Array.from(
         new Set<string>([
@@ -672,6 +678,15 @@ export function QuestsPanel({
 }
 
 const SEASON_OPEN_BEAT_MS = 800;
+
+function seasonFlyTile(freeTiers: number[] = [], plusTiers: number[] = []) {
+  const keys = [...freeTiers.map((tier) => `free-${tier}`), ...plusTiers.map((tier) => `plus-${tier}`)];
+  for (const key of keys) {
+    const tile = document.querySelector(`[data-season-flies="${key}"]`);
+    if (tile) return tile;
+  }
+  return null;
+}
 
 function formatSeasonCountdown(endsAt: string) {
   const diffMs = new Date(endsAt).getTime() - Date.now();
@@ -1330,7 +1345,14 @@ function QuestSeasonEventOverlay({
   const reduceMotion = useReducedMotion();
   const palette = useSeasonPalette(seasonCoverSrc(season?.images), season?.palette);
 
-  const focusTier = season ? seasonFocusTier(season) : 1;
+  const nextFocusTier = season ? seasonFocusTier(season) : 1;
+  const [focusTier, setFocusTier] = useState(nextFocusTier);
+  const followedTierRef = useRef(focusTier);
+  const rewardsInFlight = useQuestRevealQueueLength() > 0;
+
+  useEffect(() => {
+    if (!rewardsInFlight) setFocusTier(nextFocusTier);
+  }, [nextFocusTier, rewardsInFlight]);
 
   const scrollToCurrent = () => {
     currentTierRef.current?.scrollIntoView({
@@ -1345,12 +1367,11 @@ function QuestSeasonEventOverlay({
     const scrollArea = scrollAreaRef.current;
     if (!scrollArea) return;
 
-    const current = currentTierRef.current;
     const future = futureTierRowRef.current;
 
     if (focusTier >= season.tierCount) {
       setTimeout(() => {
-        current?.scrollIntoView({
+        currentTierRef.current?.scrollIntoView({
           block: 'center',
           behavior: reduceMotion ? 'auto' : 'smooth',
         });
@@ -1366,9 +1387,8 @@ function QuestSeasonEventOverlay({
     }
 
     const timer = setTimeout(() => {
-      if (!current) return;
       requestAnimationFrame(() => {
-        current.scrollIntoView({
+        currentTierRef.current?.scrollIntoView({
           block: 'center',
           behavior: reduceMotion ? 'auto' : 'smooth',
         });
@@ -1376,7 +1396,18 @@ function QuestSeasonEventOverlay({
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [focusTier, open, reduceMotion, season?.tierCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, reduceMotion, season?.tierCount]);
+
+  useEffect(() => {
+    if (followedTierRef.current === focusTier) return;
+    followedTierRef.current = focusTier;
+    if (!open) return;
+    currentTierRef.current?.scrollIntoView({
+      block: 'center',
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+  }, [focusTier, open, reduceMotion]);
 
   useEffect(() => {
     if (!open) {
@@ -1646,7 +1677,7 @@ function QuestSeasonEventOverlay({
             <div className="relative z-10">
               <div className="pb-36">
                 <div className="text-foreground">
-                  {!paused && <SeasonSetRow season={season} rewardCatalog={rewardCatalog} />}
+                  <SeasonSetRow season={season} rewardCatalog={rewardCatalog} />
                   <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border/50 bg-background px-[max(1.25rem,calc((100%_-_30rem)/2_+_1.25rem))] md:px-5 py-3 [@media(max-width:379px)]:px-3">
                     <div className="flex justify-center">
                       <SeasonLanePill lane="free" />
@@ -1671,14 +1702,6 @@ function QuestSeasonEventOverlay({
                             <div
                               aria-hidden="true"
                               className="mx-auto aspect-square w-[var(--tile)] rounded-[16px] border-2 border-dashed border-border/50"
-                            />
-                          );
-                        }
-                        if (paused) {
-                          return (
-                            <div
-                              aria-hidden="true"
-                              className="mx-auto aspect-square w-[var(--tile)] rounded-[16px] bg-muted/40"
                             />
                           );
                         }
@@ -1774,24 +1797,32 @@ function QuestSeasonEventOverlay({
                             )}
                           </>
                         );
-                        const shell = cn(
-                          'relative mx-auto block aspect-square w-[var(--tile)]',
-                        );
-                        return action ? (
-                          <button
-                            type="button"
-                            onClick={action}
-                            aria-label={label}
+                        return (
+                          <div
+                            role={action ? undefined : 'img'}
+                            aria-label={action ? undefined : label}
+                            data-season-flies={
+                              laneRewards.some((reward) => reward.type === 'FLIES')
+                                ? `${lane}-${entry.tier}`
+                                : undefined
+                            }
                             className={cn(
-                              shell,
-                              'interactive-reward touch-manipulation rounded-[16px] transition-transform duration-150 active:scale-95 [@media(hover:hover)]:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-background',
+                              'relative mx-auto block aspect-square w-[var(--tile)]',
+                              action &&
+                                'transition-transform duration-150 has-[button:active]:scale-95 [@media(hover:hover)]:hover:-translate-y-0.5',
                             )}
                           >
-                            {body}
-                          </button>
-                        ) : (
-                          <div role="img" aria-label={label} className={shell}>
-                            {body}
+                            <div aria-hidden className="contents">
+                              {body}
+                            </div>
+                            {action && (
+                              <button
+                                type="button"
+                                onClick={action}
+                                aria-label={label}
+                                className="absolute inset-0 z-30 touch-manipulation rounded-[16px] after:absolute after:-inset-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+                              />
+                            )}
                           </div>
                         );
                       };
