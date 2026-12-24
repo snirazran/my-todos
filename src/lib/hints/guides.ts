@@ -239,6 +239,20 @@ const GUIDES: Record<string, HintGuide> = {
     beats: [
       { ...OPEN_FOCUS_BEAT, say: 'Open the focus timer' },
       {
+        anchor: 'focus-subject',
+        say: 'Choose what to focus on',
+        advanceOnTap: false,
+        advanceWhenPresent: '[data-hint="focus-areas"]',
+        timeoutMs: 60_000,
+      },
+      {
+        anchor: 'focus-areas',
+        say: 'Your tags are here',
+        advanceOnTap: false,
+        advanceWhenPresent: '[data-hint="focus-subject-tag"]',
+        timeoutMs: 60_000,
+      },
+      {
         anchor: 'focus-subject-tag',
         matchTagIds: true,
         say: 'Focus on {tags}',

@@ -17,8 +17,6 @@ import {
   X,
   Square,
   Check,
-  ChevronDown,
-  ChevronRight,
 } from 'lucide-react';
 import { motion, AnimatePresence, useDragControls, useReducedMotion, PresenceContext } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
@@ -26,7 +24,6 @@ import {
   useFrogodoroStore,
   PomodoroPhase,
   DEFAULT_SETTINGS,
-  FOCUS_PRESETS,
   announceSessionEnded,
   endedSessionDetail,
   isFocusWrapUp,
@@ -63,7 +60,6 @@ import { waterLevel } from '@/components/ui/focus/water';
 import { FocusSubjectCard } from '@/components/ui/FocusSubjectPicker';
 import {
   focusPhaseCatches,
-  focusPhaseMarks,
   fliesCaughtFor,
   deepFocusPledgeLive,
   priorDayFocusSeconds,
@@ -81,10 +77,8 @@ import { markFlyEarn } from '@/lib/flyEarn';
 import type { FocusFlyDaily } from '@/lib/types/UserDoc';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { requestFrogStamp } from '@/lib/frogStampEngine';
-import Fly from '@/components/ui/fly';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import useSWR from 'swr';
-
 
 // Today's catches against the daily cap. A ring reads its remaining distance
 // without a legend, which the old row of identical dots could not.
@@ -212,13 +206,6 @@ const CTA_BREAK =
 const SCENE_BUTTON =
   'bg-card text-foreground shadow-[0_2px_0_hsl(var(--border))] ring-1 ring-inset ring-border/60 motion-safe:transition-[transform,background-color] duration-150 ease-out hover:bg-card active:scale-95';
 
-function formatDuration(seconds: number) {
-  if (seconds < 60) return `${seconds}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return s > 0 ? `${m}m ${s}s` : `${m}m`;
-}
-
 function CountdownText({ frozen }: { frozen: number | null }) {
   const seconds = useFrogodoroStore((s) => frozen ?? s.timeLeft);
   return (
@@ -299,7 +286,6 @@ export default function FrogodoroSheet({
     : 'Pick a subject';
   const [mounted, setMounted] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
-  const reduceMotion = useReducedMotion();
   const [customOpen, setCustomOpen] = useState(false);
   const toggleCustom = () => {
     hapticSelect();
@@ -676,7 +662,6 @@ export default function FrogodoroSheet({
   };
 
   // Derived
-  const phaseHasElapsed = useFrogodoroStore((s) => liveElapsedSeconds(s) > 0);
   const focusedMinutes = useFrogodoroStore((s) =>
     Math.max(1, Math.floor(liveElapsedSeconds(s) / 60)),
   );

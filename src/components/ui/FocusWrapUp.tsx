@@ -513,7 +513,6 @@ export function FocusWrapUp({
     const visibleOthers = showAllOthers ? others : others.slice(0, OTHERS_SHOWN);
     const hiddenOthers = others.length - visibleOthers.length;
     const tasksLoading = !taskData;
-    const showFly = fliesCaught > 0;
     const ready = collected?.level ?? (track && track.readyLevels > 0 ? track.claimedLevel + track.readyLevels : 0);
     const next = track ? nextFocusBadge(track) : null;
     const shownLevel = ready || next?.level || 0;

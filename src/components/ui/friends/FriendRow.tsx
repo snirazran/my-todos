@@ -4,6 +4,7 @@ import { Check, ChevronRight } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { StreakPill } from '@/components/ui/TaskAdornments';
 import { StickerSheet } from './SendGift';
+import { useFocusLeft } from './FocusBubble';
 import { PinnedSticker, PondSticker } from './PondSticker';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { MemoryArt } from '@/components/ui/memories/MemoryArt';
@@ -29,6 +30,7 @@ export function FriendRow({
   const name = entry.name || entry.frogName;
   const tasks = entry.tasksToday ?? 0;
   const streak = entry.streak ?? 0;
+  const focus = useFocusLeft(entry);
 
   return (
     <li className="relative flex min-w-0 items-center gap-2 py-1">
@@ -53,15 +55,15 @@ export function FriendRow({
             {entry.premium && <Icon name="frogPlus" label="Frogress Plus" className="size-4 shrink-0" />}
             <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.5} />
           </span>
-          {(buddyInvites > 0 || entry.focusing || tasks > 0 || streak > 0 || showFrogName) && (
+          {(buddyInvites > 0 || focus.focusing || tasks > 0 || streak > 0 || showFrogName) && (
             <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold">
               {streak > 0 && <StreakPill count={streak} size="sm" />}
               {buddyInvites > 0 ? (
                 <span className="truncate text-amber-700 dark:text-amber-400">Habit invite</span>
-              ) : entry.focusing ? (
+              ) : focus.focusing ? (
                 <>
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#447d3f] motion-safe:animate-pulse" aria-hidden />
-                  <span className="truncate text-[#3d7a38] dark:text-emerald-400">Focusing</span>
+                  <span className="truncate text-[#3d7a38] dark:text-emerald-400">{focus.label}</span>
                 </>
               ) : tasks > 0 ? (
                 <>

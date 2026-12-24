@@ -33,6 +33,7 @@ type Props = {
   bottom: number;
   split?: boolean;
   still?: boolean;
+  inPage?: boolean;
   climb?: Climb | null;
   cheer?: number;
   nextBadge?: { minutes: number; level: number } | null;
@@ -75,7 +76,7 @@ function climbPlan(climb: Climb, mouthToClam: number) {
 }
 
 export function DiveScene(props: Readonly<Props>) {
-  const { mode, minutes, indices, water, top, bottom, split = false, still = false, climb, cheer = 0, nextBadge, onMinutes, onFrogReady } = props;
+  const { mode, minutes, indices, water, top, bottom, split = false, still = false, inPage = false, climb, cheer = 0, nextBadge, onMinutes, onFrogReady } = props;
   const reduced = !!useReducedMotion();
   const { resolvedTheme } = useTheme();
   const look = useMemo(() => waterFor(water, resolvedTheme === 'dark'), [water, resolvedTheme]);
@@ -475,7 +476,7 @@ export function DiveScene(props: Readonly<Props>) {
                 </>
               )}
               <div
-                className="absolute cursor-grab touch-none select-none active:cursor-grabbing"
+                className={`absolute select-none ${inPage ? 'pointer-events-none' : 'cursor-grab touch-none active:cursor-grabbing'}`}
                 style={{ left: ox + 4, width: 196, top: surface + 12, height: H - surface - 12 - (split ? 0 : bottom / u) }}
                 onPointerDown={(event) => {
                   if (event.button) return;
@@ -514,7 +515,7 @@ export function DiveScene(props: Readonly<Props>) {
                     event.preventDefault();
                     onMinutes?.(clamp(Math.round(minutes) + step, 1, MAX_DURATION_MINUTES));
                   }}
-                  className="absolute flex h-[60px] items-center rounded-full border border-border bg-card pr-6 text-foreground shadow-[0_4px_0_hsl(var(--border))] outline-none focus-visible:ring-4 focus-visible:ring-primary/50"
+                  className="pointer-events-auto absolute flex h-[60px] cursor-grab touch-none items-center rounded-full border border-border bg-card pr-6 text-foreground shadow-[0_4px_0_hsl(var(--border))] outline-none focus-visible:ring-4 focus-visible:ring-primary/50"
                   style={{ left: sx - ox - 4 + bend(handleY) - 31, top: handleY - surface - 42, transform: `scale(${scene.drag ? 1.05 : 1})`, transformOrigin: '31px 50%' }}
                 >
                   <span className="ml-[5px] grid size-[50px] place-items-center rounded-full bg-[#3f7d3c] text-white">

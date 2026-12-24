@@ -185,6 +185,7 @@ export function FocusSubjectCard({
                   <button
                     key={id}
                     type="button"
+                    data-hint={id === 'areas' ? 'focus-areas' : undefined}
                     aria-pressed={tab === id}
                     onClick={() => {
                       hapticTick();

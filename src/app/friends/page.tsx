@@ -241,6 +241,7 @@ export default function FriendsPage() {
       <PondScene
         indices={indices}
         premium={friendsData?.me?.premium}
+        focusLevel={friendsData?.me?.focusLevel}
         paused={isAnyPanelOpen}
         friends={rows}
         stickerPin={gifts.data ? gifts.data.friendsPin : friendsData?.me?.stickerPin}

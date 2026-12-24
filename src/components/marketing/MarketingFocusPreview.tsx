@@ -1,16 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
-import { Pause, Play, RotateCcw } from 'lucide-react';
-import { Icon } from '@/components/ui/Icon';
-import { ClockFace, FocusIsland, FocusTrack, formatTime, CTA_BASE, CTA_FOCUS, CTA_QUIET } from '@/components/ui/FocusDisplay';
-import { FlyIcon, FlyPriceChip } from '@/components/ui/FlyAmount';
-import { DurationDial, DurationWheel } from '@/components/ui/DurationDial';
-import { FOCUS_PRESETS } from '@/lib/frogodoroStore';
-import { DEFAULT_BACKGROUND_IMAGES } from '@/lib/backgrounds/constants';
-import { focusPhaseCatches, focusPhaseMarks } from '@/lib/focusFlies';
-import sheet from '@/components/ui/FrogodoroSheet.module.css';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, Waves } from 'lucide-react';
+import { FrogClock } from '@/components/ui/focus/FrogClock';
+import { DiveScene, type Climb } from '@/components/ui/focus/DiveScene';
+import { formatTime, CTA_BASE, CTA_FOCUS, CTA_QUIET } from '@/components/ui/FocusDisplay';
+import { FlyPriceChip } from '@/components/ui/FlyAmount';
+import { DurationWheel } from '@/components/ui/DurationDial';
+import { focusPhaseCatches } from '@/lib/focusFlies';
 import s from './PondHome.module.css';
 
 const previewMs = 15000;
@@ -21,97 +18,99 @@ export function MarketingFocusPreview({ reduced }: { reduced: boolean }) {
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const [custom, setCustom] = useState(false);
-  const [entered, setEntered] = useState(false);
-  const elapsedAtStart = useRef(0);
-  const counter = useRef<HTMLSpanElement>(null);
-  const scroller = useRef<HTMLElement | null>(null);
+  const [seen, setSeen] = useState(false);
+  const [climb, setClimb] = useState<Climb | null>(null);
+  const [landed, setLanded] = useState(false);
+  const clock = useRef({ from: 0, startedAt: 0, running: false });
   const timer = useRef<HTMLDivElement>(null);
 
+  const played = useCallback(() => {
+    const { from, startedAt, running: live } = clock.current;
+    return Math.min(previewMs, live ? from + performance.now() - startedAt : from);
+  }, []);
+  const pause = useCallback(() => {
+    clock.current = { from: played(), startedAt: 0, running: false };
+    setElapsed(clock.current.from);
+    setRunning(false);
+  }, [played]);
+
   useEffect(() => {
-    scroller.current = document.getElementById('main-scroll');
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio >= .28) setEntered(true);
-      if (!entry.isIntersecting) setRunning(false);
-    }, { threshold: [0, .28] });
+      setSeen(entry.isIntersecting);
+      if (!entry.isIntersecting) pause();
+    });
     if (timer.current) observer.observe(timer.current);
     return () => observer.disconnect();
-  }, []);
+  }, [pause]);
+
+  const total = minutes * 60;
+  const { potential } = focusPhaseCatches({
+    sessionFocusSeconds: 0, phaseElapsedSeconds: 0, phaseFullSeconds: total, priorFocusSeconds: 0, onFocusPhase: true,
+  });
 
   useEffect(() => {
     if (!running) return;
-    const start = performance.now() - elapsedAtStart.current;
     const id = window.setInterval(() => {
-      const next = Math.min(previewMs, performance.now() - start);
+      const next = played();
       setElapsed(next);
-      if (next === previewMs) setRunning(false);
+      if (next < previewMs) return;
+      pause();
+      setClimb({ key: String(Date.now()), flies: potential });
     }, 100);
     return () => window.clearInterval(id);
-  }, [running]);
+  }, [running, played, pause, potential]);
 
-  const finished = elapsed === previewMs;
-  const active = elapsed > 0 || running;
-  const total = minutes * 60;
-  const seconds = Math.floor(total * elapsed / previewMs);
-  const left = total - seconds;
-  const phase = {
-    sessionFocusSeconds: seconds, phaseElapsedSeconds: seconds,
-    phaseFullSeconds: total, priorFocusSeconds: 0,
+  const start = () => {
+    setCustom(false);
+    clock.current = { from: clock.current.from, startedAt: performance.now(), running: true };
+    setRunning(true);
   };
-  const { caught, potential, nextCatchIn } = focusPhaseCatches({ ...phase, onFocusPhase: !finished });
+  const reset = () => {
+    clock.current = { from: 0, startedAt: 0, running: false };
+    setElapsed(0);
+    setRunning(false);
+    setClimb(null);
+    setLanded(false);
+  };
+
+  const finished = !!climb;
+  const active = elapsed > 0 || running;
+  const left = total - Math.floor(total * elapsed / previewMs);
 
   return <section className={s.focus} id="focus">
     <div className={s.split} id="features">
       <div className={s.copy}>
         <h2>One task.<br /><em>One focus timer.</em></h2>
-        <p>Set aside a few minutes for a single task. Your frog catches flies as you focus, even if the task takes more than one session.</p>
+        <p>Set aside a few minutes for a single task. Your frog dives while you focus, then comes up and catches flies for the time you put in.</p>
         <p>Try a whole session here in 15 seconds.</p>
       </div>
       <div ref={timer} className={s.timerWrap}>
-        <div className={'pond-panel ' + s.timer} data-entered={entered || reduced}
-          onFocusCapture={() => setEntered(true)}>
-          <Image unoptimized fill alt="" src={DEFAULT_BACKGROUND_IMAGES.mobile} className={s.scenery} />
+        <div className={'pond-panel ' + s.timer} data-dive-stage>
+          <DiveScene mode={finished ? 'break' : active ? 'dive' : 'setup'} minutes={minutes}
+            elapsed={() => played() / previewMs * minutes} indices={frog} water={0} top={84} bottom={100}
+            still={!seen} climb={climb} inPage
+            onMinutes={value => { setCustom(false); setMinutes(value); }} onFineTune={() => setCustom(!custom)}
+            onLanded={() => setLanded(true)} />
           <span className="sr-only" role="status">
-            {finished ? 'Focus complete.' : active && !running ? 'Paused.' : running ? 'Focusing.' : ''}
-            {active && (' Flies caught: ' + caught)}
+            {landed ? `Focus complete. ${potential} flies caught.` : finished ? '' : active && !running ? 'Paused.' : running ? 'Focusing.' : ''}
           </span>
-          <span className={s.currency} ref={counter} aria-label={caught + ' flies caught'}>
-            <FlyIcon textPx={16} />{caught}
-          </span>
-          <div className={sheet.stage}>
-            <div className={sheet.readout + ' ' + s.readout}>
-              <div className={sheet.subject + ' bg-card/95 shadow-sm'}>
-                <Icon name="clock" className="size-6" /> Read 10 pages
-              </div>
-              {custom ? <DurationWheel minutes={minutes} onChange={setMinutes} onDone={() => setCustom(false)} /> :
-                <span role="timer" aria-label={formatTime(left)}><ClockFace seconds={left} /></span>}
-            </div>
-            {(entered || reduced) && <FocusIsland indices={frog} running={running && !reduced}
-              showFlies={!reduced} caught={caught} fliesPotential={potential}
-              preview={!active || reduced} counterRef={counter} scrollContainerRef={scroller}
-              trackMovingTarget allowCameraFollow={false} localClock flapWhenIdle={!active && !reduced} />}
-          </div>
-          <div className={sheet.controls + ' ' + s.timerControls}>
-            {!active ? <DurationDial minutes={minutes} onChange={value => { setCustom(false); setMinutes(value); }}
-              presets={FOCUS_PRESETS} customOpen={custom} onCustom={() => setCustom(!custom)} /> :
-              <div className={s.progress}>
-                <div className={s.line}>
-                  <span>{finished ? 'Focus complete!' : nextCatchIn === null ? 'Keep going!' : 'Next fly in ' + formatTime(nextCatchIn)}</span>
-                  <button className={sheet.secondary} onClick={() => { setRunning(false); setElapsed(0); }}>
-                    <RotateCcw size={15} /> Reset
-                  </button>
-                </div>
-                <FocusTrack percent={elapsed / previewMs} markList={focusPhaseMarks(phase)} reached={caught} onBreak={false} animate={false} />
-              </div>}
-            <button className={CTA_BASE + ' ' + (running ? CTA_QUIET : CTA_FOCUS)} onClick={() => {
-              setCustom(false);
-              if (finished) setElapsed(0);
-              elapsedAtStart.current = finished ? 0 : elapsed;
-              setRunning(!running);
+          {!active ? <div className={s.timerSubject}><FrogClock minutes={minutes} className="size-12" /> Read 10 pages</div> :
+            !finished && <div className={s.timerReadout}>
+              <p>Read 10 pages</p>
+              <span role="timer" aria-label={formatTime(left)}>{formatTime(left)}</span>
+            </div>}
+          {active && <button type="button" aria-label="Start over" className={s.timerReset} onClick={reset}><RotateCcw size={18} strokeWidth={2.75} /></button>}
+          <div className={s.timerControls}>
+            {custom && !active && <div className={s.timerWheel}><DurationWheel minutes={minutes} onChange={setMinutes} onDone={() => setCustom(false)} /></div>}
+            {(!finished || landed) && <button type="button" className={CTA_BASE + ' ' + (running ? CTA_QUIET : CTA_FOCUS)} onClick={() => {
+              if (finished) reset();
+              else if (running) pause();
+              else start();
             }}>
-              {running ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-              {running ? 'Pause' : finished ? 'Replay' : active ? 'Resume' : 'Start focus'}
+              {running ? <Pause size={20} fill="currentColor" /> : finished ? <Waves size={20} strokeWidth={2.75} /> : active && <Play size={20} fill="currentColor" />}
+              {running ? 'Pause' : finished ? 'Dive again' : active ? 'Resume' : 'Dive'}
               {!active && potential > 0 && <span aria-hidden><FlyPriceChip inset amount={'+' + potential} /></span>}
-            </button>
+            </button>}
           </div>
         </div>
       </div>
