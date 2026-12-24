@@ -8,7 +8,7 @@ import { equippedToIndices } from './indices';
 import { buildById, getCachedCatalog } from '@/lib/skins/getCatalog';
 import {
   isKeepsakeId, KEEPSAKES, keepsakeProgress, partyKeepsake, sharedOccurrences, sharedFocusOverlapSeconds,
-  SHARED_FOCUS_MIN_SECONDS, type EarnedKeepsake, type Keepsake, type KeepsakeCounts, type PondRoom,
+  SHARED_FOCUS_MIN_SECONDS, type EarnedKeepsake, type Keepsake, type KeepsakeCounts, type KeepsakeId, type PondRoom,
 } from './social';
 
 const FRESH_MS = 3 * 86_400_000;
@@ -36,7 +36,7 @@ export async function awardBuddyKeepsakes(bond: Pick<TaskBondDoc, 'fromUserId' |
   await PondKeepsakeModel.bulkWrite([fromUserId, toUserId].flatMap((userId) =>
     unlocked.map((item) => ({ updateOne: {
       filter: { userId, keepsakeId: item.id },
-      update: { $setOnInsert: { userId, keepsakeId: item.id, earnedAt: new Date(), partnerId: otherSide(bond, userId) } },
+      update: { $setOnInsert: { userId, keepsakeId: item.id, earnedAt: new Date(), partnerId: otherSide(bond, userId), unseen: true } },
       upsert: true,
     } }))),
   );
@@ -102,7 +102,7 @@ export async function loadKeepsakes(userId: string, today: string, bonds: TaskBo
     item.kind === 'days' ? new Date(friendships.since + item.required * 86_400_000) : new Date();
   if (reached.length) await PondKeepsakeModel.bulkWrite(reached.map((item) => ({ updateOne: {
     filter: { userId, keepsakeId: item.id },
-    update: { $setOnInsert: { userId, keepsakeId: item.id, earnedAt: reachedAt(item), partnerId: counts[item.kind].partnerId } }, upsert: true,
+    update: { $setOnInsert: { userId, keepsakeId: item.id, earnedAt: reachedAt(item), partnerId: counts[item.kind].partnerId, unseen: true } }, upsert: true,
   } })));
   const earned = await PondKeepsakeModel.find({ userId }).sort({ earnedAt: -1 }).lean();
   const names = await partnerNames(earned);
@@ -131,7 +131,7 @@ async function partnerNames(earned: { partnerId?: string }[]) {
 
 export async function earnedKeepsakes(userId: string, freshOnly = false): Promise<EarnedKeepsake[]> {
   const earned = await PondKeepsakeModel.find({
-    userId, ...(freshOnly && { earnedAt: { $gte: new Date(Date.now() - FRESH_MS) } }),
+    userId, ...(freshOnly && { unseen: true, earnedAt: { $gte: new Date(Date.now() - FRESH_MS) } }),
   }).sort({ earnedAt: -1 }).lean();
   const names = await partnerNames(earned);
   return earned.flatMap((item) => isKeepsakeId(item.keepsakeId) ? [{
@@ -140,6 +140,10 @@ export async function earnedKeepsakes(userId: string, freshOnly = false): Promis
     earnedAt: item.earnedAt.toISOString(),
     partnerName: item.partnerId ? names.get(item.partnerId) : undefined,
   }] : []);
+}
+
+export async function markKeepsakesSeen(userId: string, ids: KeepsakeId[]) {
+  await PondKeepsakeModel.updateMany({ userId, keepsakeId: { $in: ids }, unseen: true }, { $set: { unseen: false } });
 }
 
 export async function loadPondRooms(userId: string, friendIds: string[]): Promise<PondRoom[]> {

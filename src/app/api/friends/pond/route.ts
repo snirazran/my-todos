@@ -6,7 +6,7 @@ import TaskBondModel from '@/lib/models/TaskBond';
 import TaskModel from '@/lib/models/Task';
 import UserModel from '@/lib/models/User';
 import PondKeepsakeModel from '@/lib/models/PondKeepsake';
-import { loadKeepsakes, loadPondRooms } from '@/lib/friends/pondServer';
+import { loadKeepsakes, loadPondRooms, markKeepsakesSeen } from '@/lib/friends/pondServer';
 import { sharedOccurrences, isKeepsakeId, type PondData, type PondHabit, type KeepsakeId } from '@/lib/friends/social';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import { equippedToIndices } from '@/lib/friends/indices';
@@ -84,4 +84,18 @@ export async function PUT(req: NextRequest) {
     void notifyFriendsChanged(userId);
     return NextResponse.json({ ok: true, pinnedKeepsakeId: id });
   } catch { return NextResponse.json({ error: 'Could not wear this keepsake. Try again.' }, { status: 500 }); }
+}
+
+export async function PATCH(req: NextRequest) {
+  let userId: string;
+  try { userId = await requireUserId(); } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+  let body: { seen?: unknown } | null;
+  try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+  const seen = Array.isArray(body?.seen) ? body.seen.slice(0, 60).filter(isKeepsakeId) : [];
+  if (!seen.length) return NextResponse.json({ error: 'Choose memories from your collection.' }, { status: 400 });
+  try {
+    await connectMongo();
+    await markKeepsakesSeen(userId, seen);
+    return NextResponse.json({ ok: true });
+  } catch (error) { console.error('Memories could not be marked as seen:', error); return NextResponse.json({ error: 'Could not save this. Try again.' }, { status: 500 }); }
 }
