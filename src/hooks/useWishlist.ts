@@ -8,6 +8,7 @@ import {
   patchInventoryWishlist,
 } from '@/hooks/useInventory';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
+import { playHeart } from '@/lib/catchSounds';
 import {
   resolveWishlistPricing,
   wishlistPinKey,
@@ -118,6 +119,7 @@ export function useWishlist(enabled: boolean = true) {
       setBusy(true);
       setError(null);
       hapticImpact();
+      playHeart();
       try {
         const res = await fetch('/api/skins/wishlist', {
           method: 'PUT',

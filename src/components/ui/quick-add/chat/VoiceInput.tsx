@@ -7,6 +7,7 @@ import { needsKeyboardDictation } from './voiceSupport';
 import useSWR from 'swr';
 import { encodeWave, sampleRate, voiceSeconds } from '@/lib/voiceWave';
 import { hapticSelect } from '@/lib/haptics';
+import { playRecording } from '@/lib/catchSounds';
 import s from './chat.module.css';
 
 type BrowserDictation = {
@@ -189,6 +190,7 @@ function Recorder({ inline, disabled, active, onActive, onText, onError }: Voice
     session.stopMeter?.();
     session.stopMeter = undefined;
     setPhase('reading');
+    playRecording(false);
     session.limit = setTimeout(() => {
       if (session !== current.current) return;
       cancel();
@@ -212,6 +214,7 @@ function Recorder({ inline, disabled, active, onActive, onText, onError }: Voice
     setPhase('starting');
     onActive(true);
     hapticSelect();
+    playRecording(true);
     const fail = (message: string) => {
       if (session !== current.current) return;
       cancel();

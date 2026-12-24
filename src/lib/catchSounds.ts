@@ -19,6 +19,14 @@ const CORE_SOUNDS = [
   'frog-1',
   'frog-2',
   'frog-3',
+  'press',
+  'release',
+  'toggle-on',
+  'toggle-off',
+  'grab',
+  'drop',
+  'delete',
+  'heart',
 ] as const;
 
 const MOMENT_SOUNDS = [
@@ -38,6 +46,11 @@ const MOMENT_SOUNDS = [
   'pack-tear-1',
   'pack-tear-2',
   'pack-tear-3',
+  'pack-tear-4',
+  'pack-tear-5',
+  'pack-tear-6',
+  'pack-tear-7',
+  'pack-tear-8',
   'pack-snap',
   'pack-rise',
   'pack-build-1',
@@ -59,6 +72,8 @@ const MOMENT_SOUNDS = [
   'piece',
   'plus',
   'chime',
+  'rec-on',
+  'rec-off',
 ] as const;
 
 type SampleName = (typeof CORE_SOUNDS)[number] | (typeof MOMENT_SOUNDS)[number] | 'whistle';
@@ -257,6 +272,7 @@ const ringing = new Set<Voice>();
 const lastSceneAt: Partial<Record<SampleName, number>> = {};
 let stage: { name: SampleName; rank: number; start: number; free: number; until: number } | null = null;
 let noteFreeAt = 0;
+let requested = 0;
 let waiting: { name: Reaction; rank: number; asked: number; timer: number } | null = null;
 
 const FAMILIES: Partial<Record<SampleName, string>> = {
@@ -349,6 +365,7 @@ function startSample(
 }
 
 function play(name: SampleName, options: PlayOptions = {}) {
+  requested += 1;
   if (!options.force && !catchSoundsEnabled()) return;
   if (options.scene) {
     const now = performance.now();
@@ -388,6 +405,7 @@ function play(name: SampleName, options: PlayOptions = {}) {
 }
 
 function react(name: Reaction) {
+  requested += 1;
   if (!catchSoundsEnabled()) return;
   const ctx = getCtx();
   if (!ctx) return;
@@ -436,6 +454,7 @@ const rung = (step: number) =>
 
 const WHOOSH_SECONDS = 0.26;
 const QUICK_TONGUE_SECONDS = 0.14;
+const NOTCH_GAP_MS = 38;
 const POP_STEPS = [0, 2, 4, 7, 9, 12, 14, 16];
 
 export type DayProgress = { done: number; total: number };
@@ -587,8 +606,8 @@ export function playPackLand() {
 let lastTear = 0;
 
 export function playPackTear(progress: number) {
-  lastTear = (lastTear % 3) + 1;
-  play(`pack-tear-${lastTear as 1 | 2 | 3}`, {
+  lastTear = (lastTear % LADDER.length) + 1;
+  play(`pack-tear-${lastTear as (typeof LADDER)[number]}`, {
     gain: 0.75 + 0.35 * clamp(progress, 0, 1),
     rate: semitone(5 * clamp(progress, 0, 1)) * vary(0.5),
   });
@@ -619,6 +638,51 @@ export function playTaskAdd() {
 
 export function playTick() {
   play('tick', { rate: vary(1.5) });
+}
+
+let lastNotch = 0;
+
+export function playNotch() {
+  const now = performance.now();
+  if (now - lastNotch < NOTCH_GAP_MS) return;
+  lastNotch = now;
+  play('tick', { gain: 0.8, rate: vary(0.8) });
+}
+
+export function soundRequests() {
+  return requested;
+}
+
+export function playPress() {
+  play('press', { rate: vary(0.6) });
+}
+
+export function playRelease() {
+  play('release', { rate: vary(0.6) });
+}
+
+export function playToggle(on: boolean) {
+  play(on ? 'toggle-on' : 'toggle-off');
+}
+
+export function playGrab() {
+  play('grab', { rate: vary(0.5) });
+}
+
+export function playDrop() {
+  play('drop', { rate: vary(0.5) });
+}
+
+export function playDelete() {
+  play('delete', { rate: vary(0.5) });
+}
+
+export function playHeart() {
+  play('heart');
+}
+
+export function playRecording(on: boolean) {
+  play(on ? 'rec-on' : 'rec-off');
 }
 
 export function playEquip() {

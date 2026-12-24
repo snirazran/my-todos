@@ -2575,13 +2575,14 @@ body.dragging {
   inset: 0;
   background: linear-gradient(
     105deg,
-    transparent 32%,
-    rgba(255, 255, 255, 0.5) 48%,
-    rgba(255, 255, 255, 0.15) 56%,
-    transparent 66%
+    transparent 22%,
+    rgba(255, 255, 255, 0.06) 32%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.06) 68%,
+    transparent 78%
   );
-  transform: translateX(-130%);
-  animation: gift-open-shine 2.8s ease-in-out 0.6s infinite;
+  transform: translateX(-85%);
+  animation: gift-open-shine 5.6s linear 0.9s infinite;
   pointer-events: none;
 }
 
@@ -2617,13 +2618,13 @@ body.dragging {
 }
 
 @keyframes gift-open-shine {
-  0%,
-  55% {
-    transform: translateX(-130%);
+  0% {
+    transform: translateX(-85%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   }
-  85%,
+  27%,
   100% {
-    transform: translateX(130%);
+    transform: translateX(85%);
   }
 }
 

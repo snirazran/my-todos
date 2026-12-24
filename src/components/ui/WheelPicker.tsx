@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hapticTick } from '@/lib/haptics';
+import { playNotch } from '@/lib/catchSounds';
 
 const DECAY_PER_MS = 0.997;
 const FRAME_MS = 16;
@@ -98,6 +99,7 @@ export function WheelPicker({
       if (next === undefined || next === emittedRef.current) return;
       emittedRef.current = next;
       hapticTick();
+      playNotch();
       onChange(next);
     },
     [onChange, valueAt],
