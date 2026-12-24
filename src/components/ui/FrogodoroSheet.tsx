@@ -18,7 +18,7 @@ import {
   Square,
   Check,
 } from 'lucide-react';
-import { motion, AnimatePresence, useDragControls, useReducedMotion, PresenceContext } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls, PresenceContext } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useFrogodoroStore,

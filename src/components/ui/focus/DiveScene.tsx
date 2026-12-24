@@ -296,10 +296,11 @@ export function DiveScene(props: Readonly<Props>) {
   const stops = stopsFor(scene.span);
   const firstLeaf = Math.max(4, Math.ceil((depth - (underY + 60) / DIVE_SCALE) / 4) * 4);
   const leafSpots = setup > 0.5 ? stops.slice(1) : Array.from({ length: 5 }, (_, i) => firstLeaf + i * 4).filter((m) => m <= minutes + 0.5);
-  const leaves: LeafSpot[] = leafSpots.map((m) => ({
-    m, y: y(m), side: (setup > 0.5 ? stops.indexOf(m) % 2 : (m / 4) % 2) ? 1 : -1, s: lerp(0.82, 1, go),
-    on: m <= (setup > 0.5 ? pickMinutes : depth) + 0.2,
-  }));
+  const leaves: LeafSpot[] = leafSpots.map((m) => {
+    const side = (setup > 0.5 ? stops.indexOf(m) % 2 : (m / 4) % 2) ? 1 : -1;
+    const tuck = !split && side > 0 ? 1 - under * 0.52 * (1 - clamp((y(m) - underY + 190) / 60)) : 1;
+    return { m, y: y(m), side, s: lerp(0.82, 1, go) * tuck, on: m <= (setup > 0.5 ? pickMinutes : depth) + 0.2 };
+  });
 
   const setFromPointer = (clientY: number) => {
     const drag = scene.drag;
