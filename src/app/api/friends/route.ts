@@ -29,7 +29,8 @@ import {
   rollPond,
   type PondState,
 } from '@/lib/friends/pond';
-import { loadMilestoneConfig, readMilestoneClaims } from '@/lib/quests/milestonesServer';
+import { activeTracks, loadMilestoneConfig, readMilestoneClaims } from '@/lib/quests/milestonesServer';
+import { shownBadge } from '@/lib/friends/badge';
 import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { breakerHeadroom, fliesGrantedOnDay } from '@/lib/economy/ledger';
 import { resolveEconomyTimezone } from '@/lib/economy/guards';
@@ -75,12 +76,12 @@ export async function GET(req: NextRequest) {
     const [users, me, catalog, waitingGift, freshMemories, milestoneConfig] = await Promise.all([
       UserModel.find({ _id: { $in: friendIds } })
         .select(
-          'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId pondPin milestones',
+          'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId social.pinnedBadgeId pondPin milestones',
         )
         .lean(),
       UserModel.findById(userId)
         .select(
-          'name frogName premiumUntil quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.friendFlyDaily wardrobe.friendFlyTotals wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId pondPin milestones',
+          'name frogName premiumUntil quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.friendFlyDaily wardrobe.friendFlyTotals wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId social.pinnedBadgeId pondPin milestones',
         )
         .lean(),
       getCachedCatalog(),
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
       earnedKeepsakes(userId, true),
       loadMilestoneConfig(),
     ]);
-    const focusTrackId = milestoneConfig.tracks.find((track) => track.metric === 'focus_minutes')?.id;
+    const badgeTracks = activeTracks(milestoneConfig);
     const byId = buildById(catalog);
 
     const backgroundIds = Array.from(
@@ -131,7 +132,7 @@ export async function GET(req: NextRequest) {
       premiumUntil?: Date | string | null;
       pondPin?: StickerPins;
       milestones?: unknown;
-      social?: { pinnedKeepsakeId?: string | null };
+      social?: { pinnedKeepsakeId?: string | null; pinnedBadgeId?: string | null };
       room?: { look?: unknown };
       statistics?: { daily?: { date?: string; dailyTasksCount?: number } };
       wardrobe?: {
@@ -165,7 +166,7 @@ export async function GET(req: NextRequest) {
       return {
         focusing,
         focusEndsAt: focusing ? new Date(timer.endsAt!).toISOString() : null,
-        focusLevel: focusTrackId ? readMilestoneClaims(u)[focusTrackId] ?? 0 : 0,
+        badge: shownBadge(badgeTracks, readMilestoneClaims(u), u.social?.pinnedBadgeId),
         userId: u._id,
         name: u.name ?? '',
         frogName: u.frogName ?? 'Frog',

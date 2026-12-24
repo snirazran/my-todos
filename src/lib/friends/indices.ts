@@ -1,6 +1,7 @@
 import type { ItemDef, Rarity, WardrobeSlot } from '@/lib/skins/catalog';
 import { rarityRank } from '@/lib/skins/catalog';
 import type { RoomLook } from '@/lib/room/catalog';
+import type { ShownBadge } from './badge';
 
 export type FrogIndices = {
   skin: number;
@@ -53,7 +54,7 @@ export type FriendSummary = {
   /** Whether this friend is in a running focus session right now. */
   focusing?: boolean;
   focusEndsAt?: string | null;
-  focusLevel?: number;
+  badge?: ShownBadge | null;
   /** Catalog details of this friend's equipped wardrobe items. */
   equippedItems?: FriendEquippedItem[];
   /** Highest rarity among this friend's equipped items and background. */
