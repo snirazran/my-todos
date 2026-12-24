@@ -953,7 +953,6 @@ export function GlobalTimer() {
                 unsavedElapsed,
                 phaseDuration,
               );
-              useFrogodoroStore.getState().setPhaseElapsed(phaseDuration);
             }
           }
           // Offline: applyRemoteTimer never ran, so own the alarm here.
