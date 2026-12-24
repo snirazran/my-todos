@@ -1,0 +1,63 @@
+.empty { color: #f3f7d2; }
+.empty path {
+  fill: rgb(28 66 24 / 48%);
+  stroke: #f3f7d2;
+  stroke-width: 4.5;
+  stroke-dasharray: 10 7;
+  stroke-linecap: round;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.ring:active { cursor: grabbing; }
+
+.badge {
+  --size: calc(var(--u) * 0.6);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) * -0.5) 0 0 calc(var(--size) * -0.5);
+  border-radius: 28%;
+  will-change: transform;
+}
+
+.locked { filter: grayscale(1) brightness(0.78) contrast(0.86); }
+
+.halo {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: calc(var(--u) * 1.9);
+  height: calc(var(--u) * 1.9);
+  transform: translate(-50%, -50%);
+  transition: color 420ms ease-out, opacity 420ms ease-out;
+}
+.halo::after {
+  content: '';
+  position: absolute;
+  inset: 21%;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 0%, transparent 68%);
+  opacity: 0.75;
+}
+.rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  opacity: 0.42;
+  mask-image: radial-gradient(circle, black 18%, transparent 68%);
+  animation: turn 40s linear infinite;
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .rays { animation: none; }
+  .halo { transition: none; }
+}

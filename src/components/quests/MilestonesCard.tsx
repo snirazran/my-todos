@@ -18,7 +18,7 @@ import { AchievementBadge, badgeGrade } from './AchievementBadge';
 import { QuestDialog } from './QuestDialog';
 import { ACHIEVEMENT_GRID, BADGE_SIZE } from './QuestLayout';
 
-const GUIDES: Record<MilestoneMetric, string> = {
+export const GUIDES: Record<MilestoneMetric, string> = {
   tasks_done: 'complete-task',
   outfits_owned: 'buy-skin',
   trades_made: 'trade-skins',
@@ -33,7 +33,7 @@ type Props = {
   onClaim: (trackId: string, source: DOMRect) => Promise<MilestoneRowView | undefined>;
 };
 
-function levelGoal(row: MilestoneRowView, level: number) {
+export function levelGoal(row: Pick<MilestoneRowView, 'targets' | 'repeatEvery' | 'metric'>, level: number) {
   const { targets, repeatEvery, metric } = row;
   const target = targets[level - 1] ??
     targets[targets.length - 1] + (level - targets.length) * repeatEvery;
