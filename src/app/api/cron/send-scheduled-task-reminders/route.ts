@@ -6,7 +6,7 @@ import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import TaskModel, { type TaskDoc } from '@/lib/models/Task';
 import { dayCandidateFilter } from '@/lib/taskOccurrence';
-import { taskNote } from '@/lib/notifications/frogVoice';
+import { snoozeNote, taskNote } from '@/lib/notifications/frogVoice';
 import type { NotificationPrefs } from '@/lib/types/UserDoc';
 import { clockFor, MINUTE } from '@/lib/notifications/policy';
 import { cursorUpdate, sendNote } from '@/lib/notifications/send';
@@ -100,11 +100,8 @@ export async function GET(req: NextRequest) {
             if (result.modifiedCount === 1) claimed.push(item);
           }
           if (!claimed.length) continue;
-          const note = taskNote(claimed, +now, timezone, prefs.taskPreviews === true, cursors);
-          if (claimed.length === 1 && claimed[0].snoozed) {
-            note.body = 'Ten minutes, as requested. I kept an eye on the clock.';
-            note.template = 'snooze';
-          }
+          let note = taskNote(claimed, +now, timezone, prefs.taskPreviews !== false, cursors);
+          if (claimed.length === 1 && claimed[0].snoozed) note = snoozeNote(note);
           sent = await sendNote(userId, prefs.fcmTokens, note, {
             type: 'scheduled_task_reminder', path: '/',
             targets: claimed.map(({ task, date, key }) => ({ id: task.id, date, key })),

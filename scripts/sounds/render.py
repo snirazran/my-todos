@@ -147,6 +147,25 @@ def crinkle(dur, count, low, high, vel=1.0, seed=7, lean=1.0):
     return fade(out / np.abs(out).max(), 0.002, dur * 0.3) * vel
 
 
+def whistle(points, dur, vel=1.0, seed=8):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(seed)
+    times, freqs, levels = zip(*points)
+    wobble = np.interp(t, np.linspace(0, dur, 18), rng.normal(0, 0.14, 18))
+    freq = np.exp(np.interp(t, times, np.log(freqs))) * 2 ** (wobble / 12)
+    phase = 2 * np.pi * np.cumsum(freq) / SR
+    shape = filt(np.interp(t, times, levels), 14, 'low')
+    flutter = filt(rng.normal(0, 1, n), 45, 'low')
+    flutter /= np.abs(flutter).max()
+    tone = np.sin(phase) * (0.6 + 0.4 * flutter)
+    breath = filt(rng.normal(0, 1, n), 260, 'low') * np.sin(phase + 0.7)
+    breath /= np.abs(breath).max()
+    hush = filt(filt(rng.normal(0, 1, n), 700, 'high'), 2600, 'low')
+    hush /= np.abs(hush).max()
+    return fade((0.5 * tone + 0.6 * breath) * shape + 0.16 * hush * np.sqrt(np.clip(shape, 0, 1)), 0.02, 0.12) * vel
+
+
 VOWELS = {
     'oo': (330, 700, 2100), 'o': (460, 860, 2200), 'i': (400, 1250, 2300), 'e': (520, 1150, 2300), 'm': (260, 700, 2000),
 }
@@ -299,6 +318,13 @@ class Pond:
 
     def mix(self):
         return Mix(self.ir)
+
+
+def whistle_mix(pond):
+    low, mid, high = pitch('D5'), pitch('G5'), pitch('A5')
+    first = whistle([(0, low, 0), (0.06, low, 0.7), (0.3, mid, 1), (0.42, mid, 0)], 0.46)
+    second = whistle([(0, mid, 0), (0.06, mid, 0.8), (0.22, high, 1), (0.4, mid, 0.8), (0.6, low, 0.55), (0.72, low, 0.1), (0.8, low, 0.32), (0.92, low * 0.94, 0)], 0.95, 0.95, 21)
+    return pond.mix().add(first).add(second, 0.5)
 
 
 def build(pond):
@@ -494,6 +520,8 @@ def build(pond):
     sad = voice([(0, pitch('D4') / 1), (0.3, pitch('D4')), (1, pitch('B3'))], [(0, 'o'), (1, 'oo')], 0.26, vel=0.45)
     put('miss', pond.mix().add(bubble(330, 0.13, -0.35, 0.8)).add(sad, 0.05), 0.12, 0.18, -28)
     put('chime', pond.mix().add(pond.lead(pitch('D5'), 0.9, 0.75)).add(pond.lead(pitch('G5'), 1.3, 0.75), 0.18).add(pond.glow(pitch('G4'), 0.9, 0.3), 0.18).add(pond.lead(pitch('B5'), 1.0, 0.34), 0.36), 0.5, 0.38, -24.5)
+
+    put('whistle', whistle_mix(pond), 0.35, 0.3, -27)
 
     for i, (low, high, length) in enumerate([('D4', 'G4', 0.32), ('G4', 'E4', 0.3), ('E4', 'A4', 0.36)]):
         put(f'frog-{i + 1}', pond.mix().add(pond.call(low, high, length)).add(bubble(pitch(high) / 2, 0.1, 0.3, 0.25), length * 0.42), 0.15, 0.18, -26)

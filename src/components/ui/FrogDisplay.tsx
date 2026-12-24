@@ -20,12 +20,14 @@ import {
   type FrogSpeechContext,
 } from '@/lib/frogSpeech';
 import { useScreenBusy } from '@/lib/popupGate';
+import { isLaunchDone, onLaunchDone } from '@/lib/launchGate';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import {
   takePushGreeting,
   usePushGreeting,
 } from '@/lib/notifications/pushGreeting';
 import { cn } from '@/lib/utils';
+import { differenceInCalendarDays } from 'date-fns';
 import { prefetchQuests } from './QuestsPanel';
 import { useLeapView } from '@/components/leap/useLeapView';
 import {
@@ -163,6 +165,7 @@ export function FrogDisplay({
     stickerPin?: StickerPin;
     name?: string | null;
     frogName?: string | null;
+    createdAt?: string;
   }>(!isGuest ? '/api/user' : null, bootstrapFetcher, {
     revalidateOnFocus: false,
   });
@@ -189,6 +192,7 @@ export function FrogDisplay({
           : null,
       frogName: frogName && frogName.length <= 12 ? frogName : null,
       fly: companionName,
+      daysHere: profile?.createdAt ? differenceInCalendarDays(new Date(), new Date(profile.createdAt)) + 1 : 0,
       ...(leapView?.enabled
         ? {
             leapLeft:
@@ -207,26 +211,26 @@ export function FrogDisplay({
     null,
   );
 
+  const [launched, setLaunched] = React.useState(isLaunchDone);
+  React.useEffect(() => onLaunchDone(() => setLaunched(true)), []);
   React.useEffect(() => {
-    if (!pendingGreeting || !speechEnabled || fixedSpeech || paused) return;
+    if (!pendingGreeting || !speechEnabled || fixedSpeech || paused || !launched) return;
     const confirmed = !!pendingGreeting.nextCount && streakView?.checkedInToday &&
       streakView.lastDayKey === pendingGreeting.day && streakView.count === pendingGreeting.nextCount;
     const show = () => {
       const greeting = takePushGreeting();
       if (!greeting) return;
-      const text = confirmed ? greeting.nextCount === 8
-        ? 'Eight! That’s both hands. Tomorrow I start on toes.'
-        : `${greeting.nextCount} days together. My tally’s getting quite long.` : greeting.text;
+      const reply = confirmed ? greeting.reply : undefined;
       const at = Date.now();
-      setCue({ text, at });
+      setCue({ text: reply?.text ?? greeting.text, at });
       setGreetingAt(at);
-      frogRef.current?.fireEmote(confirmed ? 'celebrate' : greeting.emote);
+      frogRef.current?.fireEmote(reply?.emote ?? greeting.emote);
     };
     const delay = pendingGreeting.nextCount && !confirmed
       ? Math.max(0, pendingGreeting.at + 5000 - Date.now()) : 250;
     const timer = window.setTimeout(show, delay);
     return () => window.clearTimeout(timer);
-  }, [pendingGreeting, speechEnabled, fixedSpeech, paused, frogRef, streakView?.count, streakView?.checkedInToday, streakView?.lastDayKey]);
+  }, [pendingGreeting, speechEnabled, fixedSpeech, paused, launched, frogRef, streakView?.count, streakView?.checkedInToday, streakView?.lastDayKey]);
 
   const { seenIntros, backgroundRefundFlies, markIntroSeen, isLoading: loadingIntros } = useIntros(speechEnabled);
   const screenBusy = useScreenBusy();

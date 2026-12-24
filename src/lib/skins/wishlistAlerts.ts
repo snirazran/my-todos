@@ -5,7 +5,7 @@ import { isPremiumActive, shopDay } from '@/lib/skins/dailyDeal';
 import { loadShopRotation } from '@/lib/skins/shopRotationServer';
 import { ensureShopSalesConfig } from '@/lib/models/ShopSalesConfig';
 import { sendOptional } from '@/lib/notifications/optional';
-import { clockFor, inEvening } from '@/lib/notifications/policy';
+import { clockFor, DAILY_NOTES, inEvening, notesToday } from '@/lib/notifications/policy';
 import type { NotificationPrefs } from '@/lib/types/UserDoc';
 import { readWishlistPins } from '@/lib/skins/wishlist';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
@@ -90,7 +90,7 @@ export async function runWishlistDealAlerts(): Promise<{
 
   for (const user of users) {
     const clock = clockFor(user.notificationPrefs);
-    if (!inEvening(user.notificationPrefs, clock) || clock.day === user.notificationPrefs.lastOptionalDay) continue;
+    if (!inEvening(user.notificationPrefs, clock) || notesToday(user.notificationPrefs, clock.day) >= DAILY_NOTES) continue;
     const tz = clock.timezone;
 
     const today = shopDay(new Date(), tz, config).dayKey;

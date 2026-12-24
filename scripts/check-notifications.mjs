@@ -59,8 +59,9 @@ globalThis.fakeUsers = {
       delete prefs.socialQueue;
       return before.socialQueue?.length ? { notificationPrefs: before } : null;
     }
-    if (prefs.lease || (filter['notificationPrefs.lastOptionalDay'] &&
-        filter['notificationPrefs.lastOptionalDay'].$ne === prefs.lastOptionalDay)) return null;
+    const full = filter.$nor?.[0];
+    if (prefs.lease || (full && full['notificationPrefs.lastOptionalDay'] === prefs.lastOptionalDay &&
+        !(prefs.optionalCount < full['notificationPrefs.optionalCount'].$not.$lt))) return null;
     prefs.lease = update.$set['notificationPrefs.lease'];
     return { notificationPrefs: { ...prefs } };
   } }),
@@ -75,7 +76,6 @@ globalThis.fakeUsers = {
       const [key, nested] = k.replace('notificationPrefs.', '').split('.');
       prefs[key] = nested ? { ...prefs[key], [nested]: v } : v;
     }
-    if (update.$inc) prefs.reminderIgnoredCount++;
     const waiting = update.$push?.['notificationPrefs.socialQueue'];
     if (waiting) prefs.socialQueue = [...prefs.socialQueue ?? [], ...waiting.$each];
     else if (update.$push) prefs.snoozes = [update.$push['notificationPrefs.snoozes']];
@@ -111,30 +111,32 @@ globalThis.fakeMessaging = {
   },
 };
 
-const { canInterrupt, clockFor, eveningTime, freshTrip, inEvening, routinePaused, HOUR, MINUTE } = await import('@/lib/notifications/policy');
+const { canInterrupt, clockFor, eveningTime, freshTrip, inEvening, notesToday, paceAllows, HOUR, MINUTE } = await import('@/lib/notifications/policy');
 const { candidateDates, dueGroups, occurrences } = await import('@/lib/notifications/schedule');
-const { taskNote, timerPhaseEndMessage, streakNote, companionNote, trainNote } = await import('@/lib/notifications/frogVoice');
+const voice = await import('@/lib/notifications/frogVoice');
+const { taskNote, timerPhaseEndMessage, streakNote, trainNote, helloNote } = voice;
+const { daysAway, usualMinute } = await import('@/lib/notifications/hello');
 const { storyEpisodeAt, TRAIN_STORY } = await import('@/lib/adventure/story');
-const { publicPreferences, preferenceChange } = await import('@/lib/notifications/preferences');
+const { frogIsQuiet, publicPreferences, preferenceChange } = await import('@/lib/notifications/preferences');
 const { sendBuddyPush } = await import('@/lib/buddy/push');
 const { sendOptional } = await import('@/lib/notifications/optional');
 const { POST: open } = await import('@/app/api/notifications/open/route');
 const { GET: scheduled } = await import('@/app/api/cron/send-scheduled-task-reminders/route');
 const { GET: optional } = await import('@/app/api/cron/send-reminders/route');
-const { onArrival, takePushGreeting } = await import('@/lib/notifications/pushGreeting');
+const { onArrival, takePushGreeting, usePushGreeting } = await import('@/lib/notifications/pushGreeting');
 const day = '2026-12-20';
 const now = Date.parse(day + 'T18:00:00Z');
 const alarm = { id: 't1', userId: 'me', date: day, type: 'regular', startTime: '18:10', reminder: '10m', text: 'Private task' };
 function reset() {
   globalThis.extra = {};
   globalThis.coverageChecks = 0;
-  globalThis.streak = { lastDayKey: day, count: 1, protectedDayKeys: [], notif: { saverIgnoredCount: 0 } };
+  globalThis.streak = { lastDayKey: day, evaluatedDayKey: day, count: 1, protectedDayKeys: [], shieldedDayKeys: [], notif: { saverIgnoredCount: 0 } };
   globalThis.habits = [];
   globalThis.played = false;
   globalThis.leap = null;
   globalThis.fakeUid = 'me';
   globalThis.events = [];
-  prefs = { timezone: 'UTC', enabled: true, fcmTokens: ['one', 'bad'], reminderIgnoredCount: 0 };
+  prefs = { timezone: 'UTC', enabled: true, fcmTokens: ['one', 'bad'] };
   tasks = [];
   messages = [];
   tickets = new Map();
@@ -175,12 +177,9 @@ test('automatic timing counts distinct recent days and respects an explicit choi
   assert(inEvening({ ...prefs, eveningMinutes: 1080 }, time(now)));
   assert(!inEvening({ ...prefs, eveningMinutes: 1080 }, time(now + 30 * MINUTE)));
   assert.equal(eveningTime({ ...prefs, quietFrom: 19 }, day), 1110);
-  assert(routinePaused({ reminderIgnoredCount: 2, lastRoutineAt: new Date(now - 71 * HOUR) }, now));
-  assert(!routinePaused({ reminderIgnoredCount: 2, lastRoutineAt: new Date(now - 72 * HOUR) }, now));
-  assert(routinePaused({ reminderIgnoredCount: 3 }, now));
-  assert(!publicPreferences(prefs, now).taskPreviews);
-  assert(!publicPreferences(prefs, now).savedDeals);
-  assert(!('fcmTokens' in publicPreferences(prefs, now)));
+  assert(publicPreferences(prefs).taskPreviews);
+  assert(!publicPreferences(prefs).savedDeals);
+  assert(!('fcmTokens' in publicPreferences(prefs)));
   for (const key of ['fcmTokens', '__proto__', 'enabled', '$set']) assert.equal(preferenceChange(key, true), null);
   assert.equal(preferenceChange('eveningMinutes', 2), null);
 });
@@ -196,7 +195,8 @@ test('advances, follow-ups, exact grouping, completion and suppressed weekly occ
   const groups = dueGroups(occurrences(list, candidateDates(new Date(midnight), 'UTC'), 'UTC'), midnight);
   assert.deepEqual(groups.map(g => g.map(o => o.task.id)), [['t1', 'prev']]);
   assert.equal(dueGroups(groups[0], midnight + 11 * MINUTE).length, 0);
-  assert.equal(taskNote(groups[0], midnight, 'UTC', true).title, '2 reminders for now');
+  assert.equal(taskNote(groups[0], midnight, 'UTC', true).title, 'Private task + Private task');
+  assert.equal(taskNote(groups[0], midnight, 'UTC', false).title, '2 reminders for now');
   assert.match(taskNote(groups[0].slice(1), midnight, 'UTC', false).body, /11:30 pm/);
   assert.equal(candidateDates(new Date(midnight - MINUTE), 'UTC')[1], day);
   const ny = occurrences([alarm], [day], 'America/New_York')[0];
@@ -212,28 +212,36 @@ test('voice stays private, rotates, and uses the real episode and timer phase', 
   assert.equal(timerPhaseEndMessage('focus', true).type, 'break_started');
   assert(!timerPhaseEndMessage('focus', false).body.includes('has started'));
   assert.equal(timerPhaseEndMessage('break', true).type, 'break_complete');
-  assert.match(streakNote('Cookie', 7, [], false).body, /8 days/);
-  assert.match(streakNote('', 7, [], true).body, /Lily Pad/);
-  assert.match(streakNote('', 0, [5], false).body, /day 6/);
-  assert.notEqual(companionNote('', 'train').body, companionNote('', 'train', { train: 1 }).body);
+  const evening = (extra, preview = true) => streakNote('Cookie', { login: 0, covered: false, ...extra }, preview).body;
+  const habit = { text: 'Stretch', count: 5 };
+  assert.match(evening({ login: 7 }), /8 days/);
+  assert.match(evening({ login: 7, covered: true }), /Lily Pad/);
+  assert.match(evening({ habit }), /“Stretch” hits day 6/);
+  assert(!evening({ habit }, false).includes('Stretch'));
+  assert.match(evening({ habit, near: { kind: 'gift', text: 'Stretch' } }), /weekly gift/);
+  assert(!evening({ login: 7, near: { kind: 'gift', text: 'Stretch' } }, false).includes('Stretch'));
+  assert.notEqual(helloNote('', 'Walk').body, helloNote('', 'Walk', { hello_task: 1 }).body);
+  assert(!helloNote('').body.includes('“'));
   for (const episode of TRAIN_STORY) {
-    const push = trainNote('Cookie', episode, 0);
+    const push = trainNote('Cookie', episode);
     assert.equal(push.title, 'Cookie');
     assert(!push.body.includes('🐸'));
     assert(episode.choices.every(choice => choice.label && choice.reaction));
   }
-  assert.match(trainNote('', storyEpisodeAt(0), 0).body, /heron/);
-  assert.match(trainNote('', storyEpisodeAt(3), 30).body, /30 minutes/);
+  assert.match(trainNote('', storyEpisodeAt(0)).body, /heron/);
   onArrival({ type: 'scheduled_task_reminder', at: now, items: [{ done: true }] });
   assert.match(takePushGreeting().text, /Already done/);
+  assert.equal(takePushGreeting(), null);
+  onArrival({ type: 'come_back', at: now, reply: { text: 'Ready?', ask: 'whistle' } });
+  assert.equal(usePushGreeting.getState().ask.kind, 'whistle');
   assert.equal(takePushGreeting(), null);
 });
 
 test('shared claim, collision suppression, fail-all retry and partial acceptance', async t => {
   reset();
   t.mock.timers.enable({ apis: ['Date'], now });
-  const request = { userId: 'me', category: 'progressNotes', day, note: companionNote('Cookie', 'train'),
-    destination: { type: 'train_ready', path: '/' } };
+  const request = { userId: 'me', category: 'dailyHello', day, note: helloNote('Cookie', 'Walk'),
+    destination: { type: 'daily_hello', path: '/' } };
   tasks = [{ ...alarm }];
   assert.equal(await sendOptional(request), false);
   tasks = [];
@@ -241,14 +249,13 @@ test('shared claim, collision suppression, fail-all retry and partial acceptance
   assert.equal(await sendOptional(request), false);
   assert.equal(prefs.lease, undefined);
   assert.equal(prefs.lastOptionalDay, undefined);
-  assert.equal(prefs.reminderIgnoredCount, 0);
   assert.equal(tickets.size, 0);
   reject = false;
   const results = await Promise.all([sendOptional(request), sendOptional({ ...request, category: 'trainStories' })]);
   assert.equal(results.filter(Boolean).length, 1);
   assert.equal(await sendOptional(request), false);
   assert.equal(prefs.lastOptionalDay, day);
-  assert.equal(prefs.reminderIgnoredCount, 1);
+  assert.equal(notesToday(prefs, day), 1);
   assert.equal(messages.length, 1);
   assert.equal(events.length, 1);
 });
@@ -266,8 +273,7 @@ test('requested reminders bypass the cap, retry, group, and resolve privately af
   await Promise.all([cron(), cron()]);
   await cron();
   assert.equal(messages.length, 1);
-  assert.equal(messages[0].notification.title, '2 reminders for now');
-  assert(!JSON.stringify(messages).includes(alarm.text));
+  assert.equal(messages[0].notification.title, 'Private task + Private task');
   const { visit } = messages[0].data;
   globalThis.fakeUid = 'someone-else';
   assert.equal((await tap({ visit })).status, 404);
@@ -278,7 +284,7 @@ test('requested reminders bypass the cap, retry, group, and resolve privately af
   assert((await (await tap({ visit, snooze: 't2' })).json()).snoozed);
   assert.equal(events.filter(e => e.name === 'notification_opened').length, 1);
   assert(!JSON.stringify(events).includes(alarm.text));
-  assert.equal(events[0].properties.variant, 'warm_wry_v1');
+  assert.equal(events[0].properties.variant, 'small_friend_v1');
   t.mock.timers.tick(10 * MINUTE);
   await cron();
   assert.equal(messages.length, 2);
@@ -312,7 +318,7 @@ test('a story reserves only the matching unanswered trip, then expires', async t
   await sweep();
   assert.equal(messages.length, 1);
   assert.equal(messages[0].data.type, 'adventure_back');
-  assert.match(messages[0].notification.body, /snail/);
+  assert.match(messages[0].notification.body, /snail.*How do I wait nicely\?/);
   const destination = () => tap(messages[0].data).then(response => response.json());
   assert.equal((await destination()).episode, 'train-02');
   extra.adventure.talk = { choice: 'a' };
@@ -326,26 +332,14 @@ test('a story reserves only the matching unanswered trip, then expires', async t
   assert.equal(messages.length, 1);
 });
 
-test('an open task alone is silent, a reachable train or gift gets a note, only unplayed games qualify', async t => {
+test('an open task alone is silent in the evening, only unplayed games qualify', async t => {
   reset();
   t.mock.timers.enable({ apis: ['Date'], now });
   prefs.eveningMinutes = 1080;
   tasks = [{ ...alarm, startTime: undefined, reminder: undefined }];
-  await sweep();
-  assert.equal(messages.length, 0);
   extra.adventureCharge = { day, taskIds: ['x','y'] };
   await sweep();
-  assert.equal(messages[0].data.type, 'train_ready');
-  reset();
-  prefs.eveningMinutes = 1080;
-  tasks = [{ ...alarm, startTime: undefined, reminder: undefined }];
-  globalThis.leap = { todayKey: day, weekDoc: {}, ledger: { openToday: 1, hops: 4, hopKeys: ['solo:t1|' + day] },
-    targets: [{ id: 'leap', available: true, target: 5 }] };
-  await sweep();
   assert.equal(messages.length, 0);
-  globalThis.leap.ledger.hopKeys = [];
-  await sweep();
-  assert.equal(messages[0].data.type, 'leap_reminder');
   reset();
   t.mock.timers.setTime(now - 6 * HOUR);
   await sweep();
@@ -357,6 +351,210 @@ test('an open task alone is silent, a reachable train or gift gets a note, only 
   globalThis.played = false;
   await sweep();
   assert.equal(messages[0].data.type, 'fly_catch');
+});
+
+const ago = days => new Date(now - days * 24 * HOUR).toISOString().slice(0, 10);
+const oldAccount = new Date('2026-09-01T15:20:00Z');
+const task = { ...alarm, startTime: undefined, reminder: undefined, text: 'Take a walk', order: 2 };
+function away(days, count = 0) {
+  Object.assign(streak, { evaluatedDayKey: ago(days), lastDayKey: ago(days), count });
+  extra.createdAt = oldAccount;
+}
+
+test('the usual hour comes from the first tick of recent days', () => {
+  const tick = (d, time) => ({ completedAtByDate: { [d]: `${d}T${time}:00Z` } });
+  const clock = time(now);
+  assert.equal(usualMinute([tick('2026-12-18', '07:40'), tick('2026-12-19', '08:10')], clock), null);
+  assert.equal(usualMinute([tick('2026-12-17', '02:00'), tick('2026-12-17', '07:50'), tick('2026-12-17', '19:00'),
+    tick('2026-12-18', '07:40'), tick('2026-12-19', '08:10'), tick('2026-10-01', '22:00')], clock), 450);
+  assert.equal(daysAway({ lastActiveAt: new Date(now - 26 * HOUR) }, '2026-12-10', clock), 1);
+  assert.equal(daysAway({}, '', clock), null);
+});
+
+test('a morning person hears from the frog before nine, a daily visitor does not', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T07:00:00Z') });
+  away(1);
+  tasks = [{ ...task, id: 'late', text: 'Second', order: 5 }, { ...task, completedAtByDate: {
+    a: '2026-12-17T07:40Z', b: '2026-12-18T07:35Z', c: '2026-12-19T07:50Z' } }];
+  await sweep();
+  assert.equal(messages.length, 0);
+  assert.deepEqual(prefs.hello, { day, learned: true, minute: 450 });
+  t.mock.timers.setTime(Date.parse(day + 'T07:30:00Z'));
+  await sweep();
+  await sweep();
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].data.type, 'daily_hello');
+  assert.match(messages[0].notification.body, /“Take a walk”/);
+  assert(!JSON.stringify(events).includes('Take a walk'));
+  const landing = await (await tap(messages[0].data)).json();
+  assert.equal(landing.items[0].text, 'Take a walk');
+  assert(landing.reply.text);
+  assert.equal(prefs.helloSent.ignored, 0);
+
+  reset();
+  away(0);
+  prefs.hello = { day, learned: true, minute: 450 };
+  tasks = [{ ...task }];
+  await sweep();
+  assert.equal(messages.length, 0);
+});
+
+test('hello uses the hour someone joined, and rests after three without a visit', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T14:30:00Z') });
+  away(1);
+  await sweep();
+  assert.equal(messages.length, 0);
+  t.mock.timers.setTime(Date.parse(day + 'T15:00:00Z'));
+  prefs.helloSent = { day: ago(1), ignored: 3, at: new Date(now - 24 * HOUR) };
+  await sweep();
+  assert.equal(messages.length, 0);
+  prefs.helloSent.day = ago(3);
+  await sweep();
+  assert.equal(messages.length, 1);
+  assert(!messages[0].notification.body.includes('“'));
+});
+
+test('the come-back series goes out on days 3, 7, 14 and 30 and then stays silent', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T15:00:00Z') });
+  const heard = [];
+  for (let days = 1; days <= 45; days++) {
+    reset();
+    away(days);
+    await sweep();
+    if (messages[0]?.data.type === 'come_back') heard.push(days);
+    else assert.equal(messages.length, days < 3 ? 1 : 0, `day ${days}`);
+  }
+  assert.deepEqual(heard, [3, 7, 14, 30]);
+  reset();
+  away(3);
+  await sweep();
+  const landing = await (await tap(messages[0].data)).json();
+  assert.equal(landing.reply.ask, 'whistle');
+});
+
+test('the first week follows sign-up, and day three needs a second visit', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T15:30:00Z') });
+  const on = async (age, gone, more = {}) => {
+    reset();
+    away(gone);
+    extra.createdAt = new Date(now - (age - 1) * 24 * HOUR - 2.5 * HOUR);
+    Object.assign(extra, more);
+    await sweep();
+    return messages[0]?.data.type === 'first_week' ? messages[0].notification.body : null;
+  };
+  assert.match(await on(2, 1), /First day at your place/);
+  assert.match(await on(3, 1), /Two days makes it a thing/);
+  assert.equal(await on(3, 2), null);
+  assert.match(await on(4, 1), /Three tasks gets me a seat/);
+  assert.equal(await on(4, 1, { adventure: { day: ago(2), startedAt: new Date(now - 50 * HOUR), talk: {} } }), null);
+  assert.equal(await on(5, 1), null);
+  assert.match(await on(6, 1), /very small party/);
+  assert.match(await on(7, 1), /party day/);
+  assert.equal(await on(8, 1), null);
+});
+
+test('a saved streak is told once, and a streak at risk keeps the evening for itself', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T15:00:00Z') });
+  away(2, 12);
+  streak.lastDayKey = ago(1);
+  streak.shieldedDayKeys = [ago(1)];
+  prefs.eveningMinutes = 1200;
+  await sweep();
+  assert.equal(messages[0].data.type, 'streak_saved');
+  assert.match(messages[0].notification.body, /Still day 12/);
+  t.mock.timers.setTime(Date.parse(day + 'T20:00:00Z'));
+  await sweep();
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].data.type, 'streak_saver');
+  assert.equal(notesToday(prefs, day), 2);
+
+  reset();
+  t.mock.timers.setTime(Date.parse(day + 'T17:00:00Z'));
+  away(1, 6);
+  extra.createdAt = new Date('2026-09-01T17:10:00Z');
+  await sweep();
+  assert.equal(messages.length, 0);
+  t.mock.timers.setTime(Date.parse(day + 'T20:00:00Z'));
+  await sweep();
+  assert.equal(messages[0].data.type, 'streak_saver');
+});
+
+test('a waiting gift is mentioned to daily visitors too, once per new box, and opens that box', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  prefs.eveningMinutes = 1080;
+  away(0);
+  extra.wardrobe = { inventory: { gift_box_1: 1, hat_wizard: 1 } };
+  await sweep();
+  assert.equal(messages[0].data.type, 'gift_waiting');
+  assert.equal((await (await tap(messages[0].data)).json()).gift, 'gift_box_1');
+  extra.wardrobe = { inventory: { gift_box_1: 0 } };
+  assert.equal((await (await tap(messages[0].data)).json()).type, 'updated');
+  prefs.lastOptionalDay = ago(1);
+  prefs.lastNotifiedAt = new Date(now - 24 * HOUR);
+  await sweep();
+  assert.equal(prefs.giftNote.boxes, 0);
+  prefs.giftNote = { day: ago(8), boxes: 1 };
+  extra.wardrobe = { inventory: { gift_box_1: 1 } };
+  await sweep();
+  assert.equal(messages.length, 1);
+  extra.wardrobe = { inventory: { gift_box_1: 2 } };
+  extra.quests = { leap: { pendingJoin: { giftIds: ['gift_box_1'] } } };
+  await sweep();
+  assert.equal(messages.length, 1);
+  extra.quests = {};
+  await sweep();
+  assert.equal(messages.length, 2);
+});
+
+test('the chosen pace limits what the frog writes', async t => {
+  reset();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T15:00:00Z') });
+  const last = { lastNotifiedAt: new Date(now - 3 * 24 * HOUR) };
+  assert(paceAllows(last, now, false));
+  assert(!paceAllows({ ...last, pace: 'weekly' }, now, true));
+  assert(paceAllows({ pace: 'weekly' }, now, false));
+  assert(paceAllows({ ...last, pace: 'news' }, now, true));
+  assert(!paceAllows({ ...last, pace: 'news' }, now, false));
+  assert(!paceAllows({ pace: 'off' }, now, true));
+  for (const pace of ['news', 'off']) {
+    reset();
+    away(1);
+    prefs.pace = pace;
+    extra.wardrobe = { inventory: { gift_box_1: 1 } };
+    await sweep();
+    assert.equal(messages[0]?.data.type, pace === 'news' ? 'gift_waiting' : undefined);
+  }
+  assert.deepEqual(preferenceChange('pace', 'weekly'), { 'notificationPrefs.pace': 'weekly' });
+  assert.equal(preferenceChange('pace', 'constructor'), null);
+  assert(frogIsQuiet(publicPreferences({ streaks: false, progressNotes: false, weeklyRecap: false, trainStories: false })));
+  assert(!frogIsQuiet(publicPreferences({})));
+  assert.equal(Object.keys(preferenceChange('frogNotes', true)).length, 6);
+});
+
+test('every note fits a lock screen and none counts absence or scolds', () => {
+  const name = 'Cookie';
+  const long = 'Call the insurance company about the kitchen leak';
+  const all = [];
+  for (let i = 0; i < 8; i++) {
+    const at = Object.fromEntries(['hello', 'hello_task', 'habit', 'visit', 'pad', 'pad_saved', 'gift_waiting', 'game', 'alarm'].map(k => [k, i]));
+    all.push(helloNote(name, null, at), helloNote(name, 'Take a walk', at), voice.padSavedNote(name, 12, at), voice.giftNote(name, at),
+      voice.gameNote(name, at), streakNote(name, { login: 6, covered: false }, true, at), streakNote(name, { login: 6, covered: true }, true, at),
+      streakNote(name, { login: 0, habit: { text: 'Take a walk', count: 5 }, covered: false }, true, at));
+  }
+  for (const d of [2, 3, 4, 6, 7]) all.push(voice.firstWeekNote(name, d, true));
+  for (const d of [3, 7, 14, 30]) all.push(voice.comeBackNote(name, d));
+  all.push(...TRAIN_STORY.map(e => trainNote(name, e)));
+  for (const { title, body, reply } of all) {
+    assert.equal(title, name);
+    assert(body.length <= 100, `${body.length}: ${body}`);
+    assert(!/miss you|missed you|days (since|without)|disappoint|forgot (me|us)|!!/i.test(body), body);
+    if (reply) for (const line of reply.text.split('\n')) assert(line.length <= 40, line);
+  }
+  assert(helloNote(name, long).body.length <= 125);
 });
 
 test('gifts and invites name the friend, rotate, respect their switch and open the right item', async t => {

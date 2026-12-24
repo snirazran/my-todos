@@ -202,6 +202,13 @@ export function useHomeAdventure({
     setTalkOpen({ episode: current.talk.episode, card: current.card, startedAt: current.startedAt, home: captureHomeFrame() });
   }, [arrival, ready, talkWaiting, talkOpen, startedAt, status?.talk]);
 
+  const giftArrival = arrival?.type === 'gift_waiting' ? arrival.gift : undefined;
+  useEffect(() => {
+    if (!giftArrival || !ready) return;
+    usePushGreeting.setState({ arrival: null });
+    setOpeningGift(giftArrival);
+  }, [giftArrival, ready]);
+
   const answerTalk = useCallback(async (choice: StoryChoice) => {
     if (!talkOpen) return null;
     try {
@@ -301,6 +308,7 @@ export function useHomeAdventure({
     deck,
     popup,
     talkBubble,
+    settledIn: ready && away && !leaving && departure === null,
     onFrogTap: talkWaiting && !talkOpen ? tapFrog : undefined,
     speechCue,
     carriageVisible: mode !== null && journeyShown && carriage,
