@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } fro
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { useTheme } from 'next-themes';
-import Frog from '@/components/ui/frog';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
 import Fly from '@/components/ui/fly';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { AchievementBadge } from '@/components/quests/AchievementBadge';
@@ -34,6 +34,7 @@ type Props = {
   split?: boolean;
   still?: boolean;
   climb?: Climb | null;
+  cheer?: number;
   nextBadge?: { minutes: number; level: number } | null;
   onMinutes?: (minutes: number) => void;
   onFineTune?: () => void;
@@ -74,7 +75,7 @@ function climbPlan(climb: Climb, mouthToClam: number) {
 }
 
 export function DiveScene(props: Readonly<Props>) {
-  const { mode, minutes, indices, water, top, bottom, split = false, still = false, climb, nextBadge, onMinutes, onFrogReady } = props;
+  const { mode, minutes, indices, water, top, bottom, split = false, still = false, climb, cheer = 0, nextBadge, onMinutes, onFrogReady } = props;
   const reduced = !!useReducedMotion();
   const { resolvedTheme } = useTheme();
   const look = useMemo(() => waterFor(water, resolvedTheme === 'dark'), [water, resolvedTheme]);
@@ -129,6 +130,13 @@ export function DiveScene(props: Readonly<Props>) {
       scene.stage = { kind: 'climb', at: scene.now, from: scene.depth, climb: { key: 'home', flies: 0 } };
     }
   }
+
+  if (climb?.instant && scene.stage.climb?.key === climb.key) scene.stage.climb = climb;
+
+  const frogRef = useRef<FrogHandle>(null);
+  useEffect(() => {
+    if (cheer) frogRef.current?.fireEmote('celebrate');
+  }, [cheer]);
 
   useEffect(() => {
     if (still) return;
@@ -270,7 +278,8 @@ export function DiveScene(props: Readonly<Props>) {
     if (live.current.mode !== 'break') scene.stage = { kind: 'rest', at: scene.now, from: 0 };
   }, [landed, scene]);
 
-  const white = look.night ? 1 : clamp((depth - (underY - 130) / DIVE_SCALE - 16.2) / 0.5);
+  const overSky = y(0) > 150;
+  const white = overSky ? Number(resolvedTheme === 'dark') : look.night ? 1 : clamp((depth - (underY - 130) / DIVE_SCALE - 16.2) / 0.5);
   const inkStep = Math.round(white * 10);
   useEffect(() => {
     root.current?.parentElement?.style.setProperty('--dive-ink', `color-mix(in srgb, #fff ${inkStep * 10}%, #14432f)`);
@@ -329,7 +338,7 @@ export function DiveScene(props: Readonly<Props>) {
   };
 
   const frog = useMemo(() => (
-    <Frog width={FROG_W} height={FROG_H} indices={indices ?? PLAIN} visualOffsetY={0} ignoreIdlePause pokeable={false}
+    <Frog ref={frogRef} width={FROG_W} height={FROG_H} indices={indices ?? PLAIN} visualOffsetY={0} ignoreIdlePause pokeable={false}
       mouthOpen={mouthOpen} oversample={Math.max(1, u)} arrive={mode === 'setup' ? 'hop' : undefined}
       placeholder={!indices || (!indices.skin && !indices.hat && !indices.body && !indices.hand_item)} onDressed={onFrogReady} />
     // eslint-disable-next-line react-hooks/exhaustive-deps

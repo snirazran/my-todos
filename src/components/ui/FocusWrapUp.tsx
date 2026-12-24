@@ -4,23 +4,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import useSWR, { mutate as mutateCache } from 'swr';
 import { format } from 'date-fns';
-import {
-  AnimatePresence,
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from 'framer-motion';
-import { Check, ChevronsUpDown, Coffee, Play, Plus, X, Zap } from 'lucide-react';
-import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { PondBackdrop } from '@/components/ui/PondBackdrop';
-import { SheetEnteredContext } from '@/lib/sheetEntered';
-import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Check, ChevronsUpDown, Coffee, Plus, Waves, X, Zap } from 'lucide-react';
+import { AchievementBadge, badgeGrade } from '@/components/quests/AchievementBadge';
+import { DiveScene, type Climb } from '@/components/ui/focus/DiveScene';
+import { badgeEarnedIn, focusTrackKey, nextFocusBadge, pickFocusTrack, useFocusTrack } from '@/components/ui/focus/useFocusTrack';
+import { waterLevel } from '@/components/ui/focus/water';
 import { FlyPad } from '@/components/ui/FlyPad';
 import { FlyIcon } from '@/components/ui/FlyAmount';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { useInventory } from '@/hooks/useInventory';
+import { mutateInventoryCaches, useInventory } from '@/hooks/useInventory';
+import { markFlyEarn } from '@/lib/flyEarn';
+import { MILESTONE_METRICS } from '@/lib/quests/milestones';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
@@ -29,7 +24,6 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { BREAK_PRESETS, FOCUS_PRESETS, useFrogodoroStore } from '@/lib/frogodoroStore';
 import { fliesCaughtFor, priorDayFocusSeconds } from '@/lib/focusFlies';
 import { subjectHeadline, type FocusSubjectKind } from '@/lib/focusSubject';
-import { openingBeat, pickWrapUpLine } from '@/lib/focusWrapUpVoice';
 import { cn } from '@/lib/utils';
 
 export type PendingReview = {
@@ -61,15 +55,11 @@ export type WrapUpScene = {
 type ReviewTask = { id: string; text: string; completed: boolean; tags?: string[] };
 
 const Z_INDEX = 10060;
-const WIDE_QUERY = '(min-width: 1024px)';
+const SPLIT_QUERY = '(min-width: 560px) and (max-height: 560px)';
+const SETTLE_WAIT_MS = 1500;
 const CLOSE_SHIELD_MS = 450;
 const OTHERS_SHOWN = 4;
-const BREAK_IDEA_DELAY_MS = 6500;
-const CHEER_MS = 2600;
-const LONG_FOCUS_SECONDS = 45 * 60;
-const EXPAND_EASE = [0.32, 0.72, 0, 1] as const;
 const SOFT_EASE = [0.22, 1, 0.36, 1] as const;
-const POP = { type: 'spring', stiffness: 420, damping: 22 } as const;
 
 function focusAmount(seconds: number) {
   if (seconds < 60) {
@@ -82,50 +72,6 @@ function focusAmount(seconds: number) {
 
 function nextPreset(presets: number[], current: number) {
   return presets.find((preset) => preset > current) ?? presets[0];
-}
-
-function clipFrom(origin: WrapUpOrigin) {
-  return `inset(${origin.top}px ${origin.right}px ${origin.bottom}px ${origin.left}px round 28px)`;
-}
-
-function CountUp({ value, run }: { value: number; run: boolean }) {
-  const count = useMotionValue(run ? 0 : value);
-  const shown = useTransform(count, (v) => Math.round(v).toString());
-  useEffect(() => {
-    if (!run) {
-      count.set(value);
-      return;
-    }
-    const controls = animate(count, value, {
-      duration: Math.min(1.1, 0.45 + value / 90),
-      delay: 0.25,
-      ease: SOFT_EASE,
-    });
-    return () => controls.stop();
-  }, [count, value, run]);
-  return <motion.span>{shown}</motion.span>;
-}
-
-function Ripples() {
-  return (
-    <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 h-0 w-0">
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          key={i}
-          className="absolute rounded-[50%] border-[3px] border-white/60"
-          style={{ width: 240, height: 48, left: -120, top: -24 }}
-          initial={{ scale: 0.2, opacity: 0 }}
-          animate={{ scale: [0.2, 1.3], opacity: [0, 0.9, 0] }}
-          transition={{
-            delay: 0.55 + i * 0.17,
-            duration: 1.15,
-            ease: 'easeOut',
-            opacity: { delay: 0.55 + i * 0.17, duration: 1.15, times: [0, 0.18, 1] },
-          }}
-        />
-      ))}
-    </div>
-  );
 }
 
 const BURST_COLORS = ['bg-white', 'bg-amber-300', 'bg-white', 'bg-sky-200'];
@@ -300,25 +246,24 @@ export function FocusWrapUp({
   onOutcome: (outcome: ReviewOutcome) => void;
 }>) {
   const reduceMotion = !!useReducedMotion();
-  const wide = useMediaQuery(WIDE_QUERY);
-  const compact = useMediaQuery('(max-height: 740px)');
+  const split = useMediaQuery(SPLIT_QUERY);
   const [mounted, setMounted] = useState(false);
   const [breakMinutes, setBreakMinutes] = useState(5);
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [finishedIds, setFinishedIds] = useState<Set<string>>(new Set());
   const [othersOpen, setOthersOpen] = useState(false);
   const [showAllOthers, setShowAllOthers] = useState(false);
-  const [entered, setEntered] = useState(false);
-  const [frogDressed, setFrogDressed] = useState(false);
-  const [cheering, setCheering] = useState(false);
-  const [openingLine, setOpeningLine] = useState('');
-  const [line, setLine] = useState('');
+  const [cheer, setCheer] = useState(0);
+  const [climb, setClimb] = useState<Climb | null>(null);
+  const [landed, setLanded] = useState(false);
+  const [cardHeight, setCardHeight] = useState(330);
+  const [collecting, setCollecting] = useState(false);
+  const [collected, setCollected] = useState<{ level: number; flies: number } | null>(null);
   const [shielded, setShielded] = useState(false);
   const finishedRef = useRef(false);
   const acknowledgedRef = useRef(false);
-  const interactedRef = useRef(false);
-  const frogRef = useRef<FrogHandle>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const shieldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const visible = open && !!review && !!scene;
@@ -332,32 +277,22 @@ export function FocusWrapUp({
   );
 
   useRegisterOpenSheet(visible);
-  const { indices: wardrobeIndices } = useWardrobeIndices(visible);
-  const frogIndices = useMemo(() => ({ ...wardrobeIndices, mood: 0 }), [wardrobeIndices]);
+  const { indices: frogIndices } = useWardrobeIndices(visible);
+  const { track } = useFocusTrack(visible);
 
   useEffect(() => {
     if (!visible || !review || !scene) return;
     finishedRef.current = false;
     acknowledgedRef.current = false;
-    interactedRef.current = false;
     setFinishedIds(new Set());
     setOthersOpen(false);
     setShowAllOthers(false);
-    setEntered(false);
-    setFrogDressed(false);
-    setCheering(false);
-    setLine('');
-    setOpeningLine(
-      pickWrapUpLine(
-        openingBeat(review.focusSeconds, scene.later),
-        review.subjectKind === 'task' ? review.subjectLabel : null,
-      ),
-    );
+    setClimb(null);
+    setLanded(false);
+    setCollected(null);
     const settings = useFrogodoroStore.getState().settings;
     setBreakMinutes(Math.max(1, Math.round(settings.breakDuration)) || 5);
     setFocusMinutes(Math.max(1, Math.round(settings.focusDuration)) || 25);
-    const t = window.setTimeout(() => setEntered(true), reduceMotion ? 200 : 650);
-    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, review?.id]);
 
@@ -370,13 +305,6 @@ export function FocusWrapUp({
       document.body.style.overflow = '';
     };
   }, [visible]);
-
-  useEffect(() => {
-    if (!frogDressed) return;
-    setCheering(true);
-    const t = window.setTimeout(() => setCheering(false), CHEER_MS);
-    return () => window.clearTimeout(t);
-  }, [frogDressed]);
 
   const timezone = useMemo(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -399,6 +327,77 @@ export function FocusWrapUp({
     );
   }, [inventory, sessionFocusSeconds]);
 
+  const sessionMinutes = (review?.focusSeconds ?? 0) / 60;
+  const play = !!scene && !scene.later && scene.origin !== null && !reduceMotion;
+  const [fresh, setFresh] = useState<{ id: string; badge: number | null } | null>(null);
+  useEffect(() => {
+    if (!visible || !review) return;
+    let stale = false;
+    const load = async () => {
+      try {
+        const res = await fetch(focusTrackKey());
+        const data = await res.json();
+        if (stale || !res.ok) return null;
+        const row = pickFocusTrack(data?.achievements);
+        void mutateCache(focusTrackKey(), data, { revalidate: false });
+        return row ? badgeEarnedIn(row, review.focusSeconds / 60)?.level ?? null : null;
+      } catch {
+        return null;
+      }
+    };
+    void load().then((badge) => {
+      if (!stale) setFresh({ id: review.id, badge });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [visible, review]);
+
+  const settledRef = useRef({ flies: 0, badge: null as number | null });
+  settledRef.current = { flies: fliesCaught, badge: fresh?.id === review?.id ? fresh?.badge ?? null : null };
+  const settledReady = visible && (!play || (!!inventory && fresh?.id === review?.id));
+  useEffect(() => {
+    if (!visible || !review || climb) return;
+    const go = () => setClimb({ key: review.id, ...settledRef.current, instant: !play });
+    const t = window.setTimeout(go, settledReady ? (play ? 500 : 0) : SETTLE_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [visible, review, climb, settledReady, play]);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const measure = () => setCardHeight(card.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [visible, mounted]);
+
+  const collect = async () => {
+    if (!track || collecting) return;
+    setCollecting(true);
+    hapticSelect();
+    try {
+      const res = await fetch('/api/quests/milestones/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trackId: track.trackId, timezone }),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error);
+      hapticSuccess();
+      setCollected({ level: track.claimedLevel + track.readyLevels, flies: payload.rewardSummary?.fliesGranted ?? 0 });
+      setCheer((n) => n + 1);
+      markFlyEarn();
+      mutateInventoryCaches();
+      void mutateCache((key) => typeof key === 'string' && key.startsWith('/api/quests'));
+    } catch {
+      void mutateCache(focusTrackKey());
+    } finally {
+      setCollecting(false);
+    }
+  };
+
   const { subjectTask, others } = useMemo(() => {
     if (!review) return { subjectTask: null, others: [] as ReviewTask[] };
     const pending = (taskData?.tasks ?? []).filter(
@@ -417,17 +416,6 @@ export function FocusWrapUp({
   }, [taskData?.tasks, review, finishedIds]);
 
   const breakFirst = (review?.breakSeconds ?? 0) <= 0;
-  const breakIdeaAllowed = visible && breakFirst && !scene?.nextLocked;
-
-  useEffect(() => {
-    if (!frogDressed || !breakIdeaAllowed) return;
-    const t = window.setTimeout(() => {
-      if (interactedRef.current) return;
-      setLine(pickWrapUpLine('breakIdea', null));
-    }, BREAK_IDEA_DELAY_MS);
-    return () => window.clearTimeout(t);
-  }, [frogDressed, breakIdeaAllowed]);
-
   const raiseShield = () => {
     if (shieldTimerRef.current) clearTimeout(shieldTimerRef.current);
     setShielded(true);
@@ -444,7 +432,6 @@ export function FocusWrapUp({
   }, [onAcknowledge]);
 
   const toggleFinished = (task: ReviewTask, isSubject: boolean) => {
-    interactedRef.current = true;
     const nowDone = !finishedIds.has(task.id);
     const next = new Set(finishedIds);
     if (nowDone) next.add(task.id);
@@ -453,15 +440,9 @@ export function FocusWrapUp({
     if (nowDone) {
       hapticSuccess();
       playTaskDone();
-      frogRef.current?.fireEmote(isSubject ? 'celebrate' : 'hop');
-      setLine(
-        isSubject
-          ? pickWrapUpLine('subjectDone', task.text)
-          : pickWrapUpLine('otherDone', null),
-      );
+      setCheer((n) => n + 1);
     } else {
       hapticTick();
-      if (next.size === 0) setLine('');
     }
   };
 
@@ -527,23 +508,17 @@ export function FocusWrapUp({
     if (!review || !scene) return null;
     const amount = focusAmount(review.focusSeconds);
     const headline = subjectHeadline(review.subjectKind, review.subjectLabel);
-    const subtitle = review.subjectKind === 'open' ? 'of focus' : `on ${headline}`;
-    const frogWidth = !wide && compact ? 168 : 200;
-    const frogHeight = Math.round(frogWidth * 1.125);
-    const spokenLine = line || openingLine;
+    const subtitle = review.subjectKind === 'open' ? 'Time well spent' : `on ${headline}`;
     const checkedOthers = others.filter((t) => finishedIds.has(t.id)).length;
     const visibleOthers = showAllOthers ? others : others.slice(0, OTHERS_SHOWN);
     const hiddenOthers = others.length - visibleOthers.length;
     const tasksLoading = !taskData;
     const showFly = fliesCaught > 0;
-    const rise = (delay: number) =>
-      reduceMotion
-        ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.2 } }
-        : {
-            initial: { opacity: 0, y: 12 },
-            animate: { opacity: 1, y: 0 },
-            transition: { delay, duration: 0.42, ease: SOFT_EASE },
-          };
+    const ready = collected?.level ?? (track && track.readyLevels > 0 ? track.claimedLevel + track.readyLevels : 0);
+    const next = track ? nextFocusBadge(track) : null;
+    const shownLevel = ready || next?.level || 0;
+    const previous = next ? Math.max(0, next.target - next.minutes) : 0;
+    const pill = 'inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[14px] font-black';
 
     const breakButton = (
       <NextButton
@@ -553,7 +528,6 @@ export function FocusWrapUp({
         label="Take a break"
         minutes={breakMinutes}
         onCycle={() => {
-          interactedRef.current = true;
           hapticTick();
           setBreakMinutes((m) => nextPreset(BREAK_PRESETS, m));
         }}
@@ -564,11 +538,10 @@ export function FocusWrapUp({
       <NextButton
         tone="focus"
         primary={!breakFirst}
-        icon={<Play className="h-[18px] w-[18px] shrink-0 fill-current" aria-hidden="true" />}
-        label="Keep going"
+        icon={<Waves className="h-5 w-5 shrink-0" strokeWidth={2.75} aria-hidden="true" />}
+        label="Dive again"
         minutes={focusMinutes}
         onCycle={() => {
-          interactedRef.current = true;
           hapticTick();
           setFocusMinutes((m) => nextPreset(FOCUS_PRESETS, m));
         }}
@@ -601,146 +574,56 @@ export function FocusWrapUp({
       </div>
     );
 
-    const closeButton = (
-      <button
-        type="button"
-        onClick={() => finish({ kind: 'done' })}
-        aria-label="Close"
-        className={cn(
-          'grid place-items-center rounded-full bg-card/95 text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.16)] ring-1 ring-black/5 transition-[background-color,transform] hover:bg-card active:scale-95',
-          wide ? 'h-11 w-11' : 'h-10 w-10',
-        )}
-      >
-        <X className="h-5 w-5" strokeWidth={2.75} />
-      </button>
-    );
-
-    const heroPills = (
-      <>
-        {showFly && (
-          <motion.span
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={reduceMotion ? { duration: 0.2 } : { ...POP, delay: 0.8 }}
-            className="flex h-8 items-center gap-1.5 rounded-full bg-card/95 pl-2.5 pr-3 text-[13px] font-black text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.16)] ring-1 ring-black/5"
-          >
-            <FlyIcon textPx={14} />+{fliesCaught} {fliesCaught === 1 ? 'fly' : 'flies'} caught
-          </motion.span>
-        )}
-        {scene.bonusFly && (
-          <motion.span
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={reduceMotion ? { duration: 0.2 } : { ...POP, delay: 0.92 }}
-            className="flex h-8 items-center gap-1.5 rounded-full bg-amber-300 pl-2.5 pr-3 text-[13px] font-black text-amber-950"
-          >
-            <Zap className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-            +1 fly · Deep focus
-          </motion.span>
-        )}
-      </>
-    );
-
-    const heroStats = (
-      <>
-        <motion.h2
-          id="focus-wrapup-title"
-          aria-label={`${amount.value} ${amount.spoken} ${subtitle}`}
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={reduceMotion ? { duration: 0.2 } : { ...POP, delay: 0.18 }}
-          className={cn(
-            'flex items-baseline',
-            wide ? 'origin-left gap-3' : 'justify-center gap-2',
-          )}
-        >
-          <span
-            className={cn(
-              'font-black leading-none tracking-tighter text-white [text-shadow:0_2px_0_rgba(15,23,42,0.28),0_6px_18px_rgba(15,23,42,0.45)] tabular-nums',
-              wide ? 'text-[136px]' : compact ? 'text-[60px]' : 'text-[84px]',
-            )}
-          >
-            <CountUp value={amount.value} run={!reduceMotion} />
+    const summary = (
+      <div className="mb-4 flex items-center gap-4">
+        {shownLevel > 0 && (
+          <span className="relative shrink-0">
+            <AchievementBadge metric="focus_minutes" level={shownLevel} className={cn('size-[84px]', !ready && 'opacity-55 grayscale-[.55]')} />
           </span>
-          <span
-            className={cn(
-              'font-black leading-none tracking-tight text-white [text-shadow:0_2px_0_rgba(15,23,42,0.28),0_4px_12px_rgba(15,23,42,0.45)]',
-              wide ? 'text-[40px]' : compact ? 'text-[22px]' : 'text-[28px]',
-            )}
-          >
-            {amount.unit}
-          </span>
-        </motion.h2>
-        <motion.p
-          {...rise(0.3)}
-          className={cn(
-            'font-black text-white [text-shadow:0_1px_0_rgba(15,23,42,0.3),0_2px_8px_rgba(15,23,42,0.5)]',
-            wide
-              ? 'mt-1 line-clamp-2 max-w-[26rem] text-[22px] leading-snug'
-              : compact
-                ? 'mt-1.5 max-w-[19rem] truncate text-[15px]'
-                : 'mt-2.5 max-w-[19rem] truncate text-[15px]',
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 id="focus-wrapup-title" className="text-[23px] font-black leading-tight">
+            {ready ? `${badgeGrade(ready).name} badge` : `${amount.value} ${amount.spoken}`}
+          </h2>
+          <p dir="auto" className="truncate text-start text-[15px] font-bold text-muted-foreground">
+            {ready ? `${amount.value} ${amount.spoken} ${review.subjectKind === 'open' ? 'of focus' : subtitle}` : subtitle}
+          </p>
+          {ready ? (
+            collected ? (
+              <p role="status" className="mt-2 flex items-center gap-1.5 text-[15px] font-black text-primary">
+                <Check className="size-4" strokeWidth={4} aria-hidden /> Collected{collected.flies > 0 ? `, +${collected.flies} ${collected.flies === 1 ? 'fly' : 'flies'}` : ''}
+              </p>
+            ) : (
+              <button type="button" onClick={() => void collect()} disabled={collecting}
+                className="mt-2 min-h-11 rounded-2xl bg-amber-300 px-4 text-[15px] font-black text-amber-950 shadow-[0_3px_0_#b97f16] transition-transform active:translate-y-[3px] active:shadow-none disabled:opacity-60">
+                {track && track.readyLevels > 1 ? `Collect ${track.readyLevels} badges` : 'Collect badge'}
+              </button>
+            )
+          ) : next && (
+            <>
+              <span aria-hidden className="mt-2 block h-2.5 overflow-hidden rounded-full bg-muted">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(4, (previous / next.target) * 100))}%` }} />
+              </span>
+              <p className="mt-1 text-[14px] font-extrabold text-primary">{MILESTONE_METRICS.focus_minutes.label(next.minutes).replace('Focus for ', '')} to the next badge</p>
+            </>
           )}
-          aria-hidden="true"
-        >
-          {subtitle}
-        </motion.p>
-
-        {wide && (showFly || scene.bonusFly) && (
-          <div className="mt-6 flex flex-wrap items-center gap-2">{heroPills}</div>
-        )}
-      </>
-    );
-
-    const frogStage = (
-      <div
-        className="pointer-events-none relative z-20"
-        style={{
-          width: frogWidth,
-          height: frogHeight,
-          marginTop: wide ? 0 : -Math.round(frogHeight * 0.22),
-          marginBottom: -10,
-        }}
-      >
-        {frogDressed && spokenLine && (
-          <FrogSpeechBubble
-            rate={0}
-            done={0}
-            total={0}
-            fixedMessage={spokenLine}
-            className={frogWidth === 168 ? '!top-[105px]' : '!top-[125px]'}
-          />
-        )}
-        {!reduceMotion && <Burst />}
-        <SheetEnteredContext.Provider value={entered}>
-          <div className="absolute inset-0">
-            <Frog
-              ref={frogRef}
-              width={frogWidth}
-              height={frogHeight}
-              indices={frogIndices}
-              emote={cheering ? 'love' : null}
-              greet={(review?.focusSeconds ?? 0) >= LONG_FOCUS_SECONDS ? 'tada' : 'celebrate'}
-              ignoreIdlePause
-              arrive="drop"
-              onArrived={() => setFrogDressed(true)}
-            />
-          </div>
-        </SheetEnteredContext.Provider>
+          {(fliesCaught > 0 || scene.bonusFly) && (
+            <p className="mt-2 flex flex-wrap gap-1.5">
+              {fliesCaught > 0 && <span className={cn(pill, 'bg-primary/15')}><FlyIcon textPx={14} />+{fliesCaught} {fliesCaught === 1 ? 'fly' : 'flies'}</span>}
+              {scene.bonusFly && <span className={cn(pill, 'bg-amber-300 text-amber-950')}><Zap className="size-3.5 fill-current" aria-hidden />+1 deep focus</span>}
+            </p>
+          )}
+        </div>
       </div>
     );
 
     const panelBody = (
       <>
         {(tasksLoading || subjectTask || others.length > 0) && (
-          <motion.section
-            {...rise(0.4)}
-            aria-labelledby="focus-wrapup-tasks"
-            className={!wide && compact ? 'mb-3' : 'mb-5'}
-          >
+          <section aria-labelledby="focus-wrapup-tasks" className="mb-4">
             <h3
               id="focus-wrapup-tasks"
-              className="mb-3 px-0.5 text-[19px] font-black tracking-[-0.01em] text-foreground"
+              className="mb-2 px-0.5 text-[16px] font-black text-foreground"
             >
               {subjectTask || (tasksLoading && review.subjectKind === 'task')
                 ? 'Did you finish?'
@@ -798,10 +681,10 @@ export function FocusWrapUp({
             ) : (
               othersList
             )}
-          </motion.section>
+          </section>
         )}
 
-        <motion.div {...rise(0.5)} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           {scene.nextLocked ? (
             <button
               type="button"
@@ -829,97 +712,63 @@ export function FocusWrapUp({
                 onClick={() => finish({ kind: 'done' })}
                 className={cn(
                   'w-full rounded-2xl text-[15px] font-black text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground',
-                  !wide && compact ? 'h-9' : 'h-11',
+                  'h-11',
                 )}
               >
                 I&apos;m done for now
               </button>
             </>
           )}
-        </motion.div>
+        </div>
       </>
     );
 
-    if (wide) {
-      return (
-        <div className="relative flex min-h-full px-12 py-12">
-          <PondBackdrop className="absolute inset-0 -z-10 [&_img]:object-[50%_70%]" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/45 via-black/20 to-black/10"
-          />
-          <div className="relative m-auto grid w-full max-w-[64rem] grid-cols-[1.1fr_1fr] items-center gap-16">
-            <div className="flex min-w-0 flex-col items-start text-left">{heroStats}</div>
-            <div className="flex w-full max-w-[26rem] flex-col items-center justify-self-center">
-              <div className="relative flex w-full justify-center">
-                {!reduceMotion && <Ripples />}
-                {frogStage}
-              </div>
-              <motion.div
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0.2 }
-                    : { type: 'spring', stiffness: 300, damping: 30, delay: 0.2 }
-                }
-                className="relative z-10 w-full rounded-[32px] bg-background px-7 pb-6 pt-7 text-foreground shadow-[0_28px_60px_-24px_rgba(10,40,16,0.6)]"
-              >
-                {panelBody}
-              </motion.div>
-            </div>
-          </div>
-          <div className="absolute right-6 top-6 z-30">{closeButton}</div>
-        </div>
-      );
-    }
-
     return (
-      <div className="flex min-h-full flex-col">
-        <div className="relative flex flex-1 flex-col items-center px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-          <PondBackdrop className="absolute inset-x-0 -bottom-10 top-0 -z-10 [&_img]:object-[50%_82%]" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[62%] bg-gradient-to-b from-black/40 via-black/15 to-transparent"
+      <>
+        <div className="absolute inset-0" onPointerDown={() => climb && !landed && setClimb({ ...climb, instant: true })}>
+          <DiveScene
+            mode={climb ? 'break' : 'dive'}
+            minutes={Math.max(0.1, sessionMinutes)}
+            elapsed={() => sessionMinutes}
+            indices={frogIndices}
+            water={waterLevel(track?.progress ?? 0)}
+            top={0}
+            bottom={split ? 24 : cardHeight + 24}
+            split={split}
+            climb={climb}
+            cheer={cheer}
+            onLanded={() => setLanded(true)}
           />
-          <div className="absolute right-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30">
-            {closeButton}
-          </div>
-          {(showFly || scene.bonusFly) && (
-            <div className="absolute left-4 top-[calc(env(safe-area-inset-top)+1rem)] z-30 flex flex-col items-start gap-1.5">
-              {heroPills}
-            </div>
-          )}
-          <div className="flex w-full flex-1 flex-col items-center justify-center pb-2 pt-1 text-center">
-            {heroStats}
-          </div>
-          {!reduceMotion && <Ripples />}
-          {frogStage}
         </div>
-        <div
+        <motion.div
+          ref={cardRef}
+          initial={false}
+          animate={landed ? { y: 0, opacity: 1 } : { y: reduceMotion ? 0 : cardHeight + 60, opacity: reduceMotion ? 0 : 1 }}
+          transition={reduceMotion ? { duration: 0.2 } : { type: 'spring', stiffness: 300, damping: 30 }}
+          inert={!landed}
           className={cn(
-            'relative z-10 rounded-t-[32px] bg-background px-5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-foreground',
-            compact ? 'pt-5' : 'pt-7',
+            'absolute flex flex-col overflow-y-auto overscroll-contain rounded-[28px] bg-popover p-5 text-foreground shadow-[0_5px_0_hsl(var(--border))]',
+            split
+              ? 'bottom-3 left-[max(12px,env(safe-area-inset-left))] max-h-[calc(100%-24px)] w-[min(48%,420px)]'
+              : 'inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] mx-auto max-h-[calc(100%-env(safe-area-inset-top)-230px)] max-w-[440px]',
           )}
         >
-          <div className="mx-auto w-full max-w-[28rem]">{panelBody}</div>
-        </div>
-      </div>
+          {summary}
+          {panelBody}
+        </motion.div>
+        {landed && (
+          <button
+            type="button"
+            onClick={() => finish({ kind: 'done' })}
+            aria-label="Close"
+            className="absolute right-[max(0.875rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 grid size-11 place-items-center rounded-full bg-card text-foreground shadow-[0_2px_0_hsl(var(--border))] ring-1 ring-inset ring-border/60 transition-transform active:scale-95"
+          >
+            <X className="h-5 w-5" strokeWidth={2.75} />
+          </button>
+        )}
+      </>
     );
   })();
-
-  const defaultOrigin = (): WrapUpOrigin => {
-    if (typeof window === 'undefined') return { top: 0, right: 0, bottom: 0, left: 0 };
-    const { innerWidth: w, innerHeight: h } = window;
-    if (!wide) return { top: Math.round(h * 0.45), right: 12, bottom: 16, left: 12 };
-    const side = Math.max(24, Math.round((w - 440) / 2));
-    const edge = Math.max(24, Math.round(h * 0.16));
-    return { top: edge, right: side, bottom: edge, left: side };
-  };
-  const origin: WrapUpOrigin = scene?.origin ?? defaultOrigin();
-  const fadeIn =
-    !!reduceMotion ||
-    origin.top + origin.right + origin.bottom + origin.left === 0;
 
   return createPortal(
     <>
@@ -934,19 +783,11 @@ export function FocusWrapUp({
             tabIndex={-1}
             onPointerDownCapture={acknowledge}
             onKeyDownCapture={acknowledge}
-            initial={fadeIn ? { opacity: 0 } : { clipPath: clipFrom(origin) }}
-            animate={
-              fadeIn
-                ? { opacity: 1 }
-                : { clipPath: 'inset(0px 0px 0px 0px round 0px)' }
-            }
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.22, ease: 'easeOut' } }}
-            transition={
-              fadeIn
-                ? { duration: reduceMotion ? 0.2 : 0.28, ease: 'easeOut' }
-                : { duration: 0.5, ease: EXPAND_EASE }
-            }
-            className="fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-none bg-background text-white outline-none"
+            transition={{ duration: play ? 0.45 : 0.25, ease: 'easeOut' }}
+            className="fixed inset-0 overflow-hidden outline-none"
             style={{ zIndex: Z_INDEX }}
           >
             {content}
