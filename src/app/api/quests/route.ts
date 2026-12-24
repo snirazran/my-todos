@@ -668,8 +668,8 @@ export async function GET(req: Request) {
           trackables,
           claimablesRewardCatalog,
           ...(view === 'home' && {
-            achievements: milestones?.rows.map(({ trackId, metric, name, claimedLevel, progress, target, readyLevels, complete }) =>
-              ({ trackId, metric, name, claimedLevel, progress, target, readyLevels, complete })
+            achievements: milestones?.rows.map(({ trackId, metric, name, claimedLevel, progress, target, targets, repeatEvery, readyLevels, complete }) =>
+              ({ trackId, metric, name, claimedLevel, progress, target, targets, repeatEvery, readyLevels, complete })
             ) ?? null,
           }),
           activeCount,

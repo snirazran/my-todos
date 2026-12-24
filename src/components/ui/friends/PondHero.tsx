@@ -8,6 +8,9 @@ import { PinnedSticker } from './PondSticker';
 import { PondPlank, PondPost } from './PondPlank';
 import { PlusPad } from './PlusPad';
 import { PlusFirefly } from './PlusFirefly';
+import { FocusBubble, FOCUS_BOB, useFocusLeft } from './FocusBubble';
+import { AchievementBadge } from '@/components/quests/AchievementBadge';
+import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -57,8 +60,8 @@ function usePondSeats(friends: FriendSummary[], slots: number) {
   }, [friends, seatIds]);
 }
 
-function statusLine(friend: FriendSummary) {
-  if (friend.focusing) return 'Focusing';
+function statusLine(friend: FriendSummary, focus: string | null) {
+  if (focus) return focus;
   const done = friend.tasksToday ?? 0;
   if (done > 0) return done + ' done today';
   return null;
@@ -89,7 +92,8 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
   const width = Math.round(sceneWidth * pad.w);
   const height = Math.round(width * 1.125);
   const name = friend.name || friend.frogName;
-  const status = statusLine(friend);
+  const focus = useFocusLeft(friend);
+  const status = statusLine(friend, focus.label);
   const frogRef = React.useRef<FrogHandle | null>(null);
   const edge = width / 2 - (sceneWidth * pad.x) / 100;
   return (
@@ -97,7 +101,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
       whileTap={reduceMotion ? undefined : { scale: 0.95 }}
       transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
       style={{ ...padStyle(pad, width, height), transformOrigin: '50% 90%' }}
-      className="pointer-events-none absolute"
+      className={cn('pointer-events-none absolute', focus.focusing && FOCUS_BOB)}
     >
       <span aria-hidden className="absolute inset-x-[16%] bottom-[1%] h-[9%] rounded-[50%] bg-[#173a12]/30 blur-[3px]" />
       {pad.far && <PondPost bottom={height * 0.3} height={height * 0.32 + 14} />}
@@ -108,13 +112,14 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
           <Frog ref={frogRef} width={width} height={height} indices={friend.indices} visualOffsetY={0} paused={paused} fidget />
         )}
       </span>
+      {focus.focusing && <FocusBubble width={width} />}
       <button
         type="button"
         onClick={() => { hapticTick(); onOpen(friend); }}
-        aria-label={'Visit ' + name + "'s pond" + (status ? ', ' + status.toLowerCase() : '') + (friend.premium ? ', Frogress Plus member' : '')}
-        className="pointer-events-auto absolute bottom-[4%] left-1/2 h-[54%] min-h-11 w-[72%] min-w-11 -translate-x-1/2 touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        aria-label={'Visit ' + name + "'s pond" + (focus.focusing ? ', in focus' : '') + (status ? ', ' + status.toLowerCase() : '') + (friend.premium ? ', Frogress Plus member' : '')}
+        className="pointer-events-auto absolute bottom-[4%] left-1/2 z-20 h-[54%] min-h-11 w-[72%] min-w-11 -translate-x-1/2 touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
-        <FriendTag friend={friend} pad={pad} height={height} compact={sceneWidth < 340} />
+        <FriendTag friend={friend} focus={focus.label} pad={pad} height={height} compact={sceneWidth < 340} />
       </button>
       {friend.premium && (
         <PlusFirefly who={friend.userId} frogRef={frogRef} width={width} paused={paused} halo
@@ -130,12 +135,13 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
   );
 }
 
-function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pad: Pad; height: number; compact: boolean }) {
+function FriendTag({ friend, focus, pad, height, compact }: { friend: FriendSummary; focus: string | null; pad: Pad; height: number; compact: boolean }) {
   const small = !!pad.far;
   const showStatus = !small && !compact;
   const name = friend.name || friend.frogName;
-  const status = statusLine(friend);
-  const mark = friend.focusing
+  const status = statusLine(friend, focus);
+  const badge = compact ? 0 : friend.focusLevel ?? 0;
+  const mark = focus
     ? <Headphones className="size-3 shrink-0" strokeWidth={3} />
     : <Check className="size-3 shrink-0" strokeWidth={4} />;
   return (
@@ -152,18 +158,22 @@ function FriendTag({ friend, pad, height, compact }: { friend: FriendSummary; pa
       )}
     >
       <PondPlank gold={friend.premium} className={cn('relative z-[1] max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]',
-        friend.premium && (small || compact ? 'pl-3.5' : 'pl-[18px]'))}>
+        friend.premium && (small || compact ? 'pl-3.5' : 'pl-[18px]'), badge > 0 && (small ? 'pr-[15px]' : 'pr-[22px]'))}>
         {friend.premium && (
           <Icon name="frogPlus" className={cn(PLUS_CREST, small || compact ? '-left-[19px] size-[31px]' : '-left-[22px] size-[38px]')} />
         )}
         <span dir="auto" className="min-w-0 truncate leading-tight">{name}</span>
         {!showStatus && status && mark}
+        {badge > 0 && (
+          <AchievementBadge metric="focus_minutes" level={badge} className={cn('!absolute z-10 -translate-y-1/2 rotate-6',
+            small ? 'top-1/2 size-[27px]' : 'top-[34%] size-[33px]', pad.x > 50 ? (small ? '-right-[11px]' : '-right-[14px]') : (small ? '-right-4' : '-right-5'))} />
+        )}
       </PondPlank>
       {status && showStatus && (
         <PondPlank small className={cn('min-h-[19px] max-w-full text-[11px]', pad.x < 50 ? 'rotate-3' : '-rotate-3',
           friend.premium ? '-mt-0.5 translate-x-3' : pad.x < 50 ? '-mt-1 translate-x-1.5' : '-mt-1 -translate-x-1.5')}>
           {mark}
-          <span className="truncate leading-tight">{friend.focusing ? 'Focusing' : friend.tasksToday + ' today'}</span>
+          <span className="truncate leading-tight">{focus ?? friend.tasksToday + ' today'}</span>
         </PondPlank>
       )}
     </span>
@@ -191,11 +201,12 @@ function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number
   );
 }
 
-export function PondScene({ indices, premium, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
+export function PondScene({ indices, premium, focusLevel = 0, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
   stickerPin?: FriendSummary['stickerPin'];
   onManageStickers?: () => void;
   indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
   premium?: boolean;
+  focusLevel?: number;
   paused?: boolean;
   friends: FriendSummary[];
   pinnedKeepsakeId?: string | null;
@@ -212,6 +223,7 @@ export function PondScene({ indices, premium, paused = false, friends, pinnedKee
   const emptyPads = FRIEND_PADS.slice(seated.length);
   const myWidth = Math.round(sceneWidth * MY_PAD.w);
   const myHeight = Math.round(myWidth * 1.125);
+  const focusing = useFrogodoroStore((state) => state.timerActive && state.isRunning && state.phase === 'focus');
   // The friend status above the sticker takes a fixed height even on narrow screens.
   const stickerSize = Math.min(64, Math.round(myWidth * .28), Math.max(44, Math.round(myWidth * .5) - 40));
 
@@ -233,7 +245,7 @@ export function PondScene({ indices, premium, paused = false, friends, pinnedKee
               <SignOnPad key={pad.x + ':' + pad.y} pad={pad} sceneWidth={sceneWidth} onInvite={onInvite} />
             ))}
             <div className="pointer-events-none absolute" style={padStyle(MY_PAD, myWidth, myHeight)}>
-                <div data-fly-hero className="relative" style={{ width: myWidth, height: myHeight }}>
+                <div data-fly-hero className={cn('relative', focusing && FOCUS_BOB)} style={{ width: myWidth, height: myHeight }}>
                   <span aria-hidden className="absolute inset-x-[18%] bottom-[1%] h-[8%] rounded-[50%] bg-[#173a12]/30 blur-[4px]" />
                   <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
                     <Frog ref={frogRef} width={myWidth} height={myHeight} indices={indices} visualOffsetY={0} paused={paused || !!reduceMotion} stage fidget />
@@ -241,6 +253,12 @@ export function PondScene({ indices, premium, paused = false, friends, pinnedKee
                   {premium && (
                     <PlusFirefly who="me" frogRef={frogRef} width={myWidth} scale={0.27} roof={0.3} paused={paused} halo
                       left={myWidth * -0.04} right={myWidth * 1.04} />
+                  )}
+                  {focusing && <FocusBubble width={myWidth} fit={0.46} />}
+                  {focusLevel > 0 && (
+                    <span aria-hidden className="absolute bottom-[-6%] left-[13%] z-10" style={{ width: Math.min(57, Math.round(sceneWidth * 0.146)) }}>
+                      <AchievementBadge metric="focus_minutes" level={focusLevel} className="aspect-square w-full" />
+                    </span>
                   )}
                   <button
                     type="button"

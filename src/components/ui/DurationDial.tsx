@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { WheelPicker } from '@/components/ui/WheelPicker';
 import { MAX_DURATION_MINUTES } from '@/lib/frogodoroStore';
-import { hapticSelect } from '@/lib/haptics';
 import styles from './FrogodoroSheet.module.css';
 
 const MINUTES = Array.from({ length: MAX_DURATION_MINUTES }, (_, i) => i + 1);
@@ -61,47 +60,3 @@ export function DurationWheel({
     </div>
   );
 }
-
-export function DurationDial({
-  minutes,
-  onChange,
-  presets,
-  customOpen,
-  onCustom,
-}: DurationProps & {
-  presets: readonly number[];
-  customOpen: boolean;
-  onCustom: () => void;
-}) {
-  return (
-    <div className={styles.presets} role="group" aria-label="Focus duration">
-      {presets.map((preset) => (
-        <button
-          key={preset}
-          type="button"
-          onClick={() => {
-            hapticSelect();
-            onChange(preset);
-          }}
-          aria-pressed={minutes === preset && !customOpen}
-          aria-label={`${preset} minutes`}
-        >
-          <span>{preset}</span>
-          <span className="text-xs font-bold">min</span>
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={onCustom}
-        aria-pressed={customOpen || !presets.includes(minutes)}
-        aria-expanded={customOpen}
-        aria-label="Custom length"
-      >
-        <SlidersHorizontal size={19} strokeWidth={2.75} />
-        <span className="text-xs font-bold">Custom</span>
-      </button>
-    </div>
-  );
-}
-
-export default DurationDial;

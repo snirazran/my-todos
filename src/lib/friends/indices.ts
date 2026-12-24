@@ -52,6 +52,8 @@ export type FriendSummary = {
   premium?: boolean;
   /** Whether this friend is in a running focus session right now. */
   focusing?: boolean;
+  focusEndsAt?: string | null;
+  focusLevel?: number;
   /** Catalog details of this friend's equipped wardrobe items. */
   equippedItems?: FriendEquippedItem[];
   /** Highest rarity among this friend's equipped items and background. */

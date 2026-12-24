@@ -1,0 +1,50 @@
+.root {
+  --clock: 104px;
+  position: relative;
+}
+
+.header { padding-left: calc(var(--clock) - 2px); }
+
+.clock {
+  position: absolute;
+  left: 4px;
+  top: calc(74px - var(--clock));
+  width: var(--clock);
+  height: var(--clock);
+  pointer-events: none;
+}
+
+.clock > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+}
+
+@media (max-width: 359px), (max-height: 700px) {
+  .root { --clock: 90px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrive { animation: arrive 1500ms 120ms cubic-bezier(0.3, 0.8, 0.4, 1) both; }
+  .hop { animation: hop 420ms cubic-bezier(0.3, 0.8, 0.4, 1); }
+}
+
+@keyframes arrive {
+  0% { transform: translateY(50px) scale(0); }
+  32% { transform: translateY(-6px) scale(1.08); }
+  42% { transform: rotate(9deg); }
+  50% { transform: rotate(-9deg); }
+  58% { transform: rotate(8deg); }
+  66% { transform: rotate(-7deg); }
+  75% { transform: rotate(5deg); }
+  85% { transform: rotate(-3deg); }
+  100% { transform: none; }
+}
+
+@keyframes hop {
+  0% { transform: none; }
+  45% { transform: translateY(-16px) scaleY(1.06); }
+  80% { transform: scale(1.04, 0.95); }
+  100% { transform: none; }
+}

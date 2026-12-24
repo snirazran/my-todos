@@ -618,6 +618,7 @@ export const useFrogodoroStore = create<FrogodoroState>()(
 
           const phaseDuration = getPhaseDuration(state.phase, state.settings);
           const elapsed = elapsedOverride !== undefined ? elapsedOverride : phaseDuration;
+          const uncounted = Math.max(0, elapsed - state.phaseElapsed);
 
           const focusFull = getPhaseDuration('focus', state.settings);
           const breakFull = getPhaseDuration('break', state.settings);
@@ -647,7 +648,7 @@ export const useFrogodoroStore = create<FrogodoroState>()(
               lastFocusElapsed: elapsed,
               sessionStats: {
                 ...state.sessionStats,
-                focusTime: state.sessionStats.focusTime + elapsed,
+                focusTime: state.sessionStats.focusTime + uncounted,
               },
               pendingSync: state.pendingSync + 1,
             };
@@ -672,7 +673,7 @@ export const useFrogodoroStore = create<FrogodoroState>()(
             lastBreakElapsed: elapsed,
             sessionStats: {
               ...state.sessionStats,
-              breakTime: state.sessionStats.breakTime + elapsed,
+              breakTime: state.sessionStats.breakTime + uncounted,
             },
             pendingSync: state.pendingSync + 1,
           };

@@ -782,7 +782,8 @@ export function PlusPlayground({
           )}
         </div>
       </section>
-      <nav aria-label="Explore Plus" className={styles.switcher}>
+      <nav aria-label="Explore Plus" className={styles.switcher}
+        data-tabs={options.length >= 5 ? Math.min(options.length, 6) : undefined}>
         {options.map(({ id, icon, label }) => (
           <button key={id} type="button" aria-pressed={id === scene} onClick={() => select(id)}>
             {id === scene && <motion.span layoutId={frozen ? undefined : 'selected-plus-scene'}

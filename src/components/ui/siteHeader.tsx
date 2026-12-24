@@ -602,16 +602,22 @@ const dismissSpring = (velocity: number) =>
     restSpeed: 20,
   }) as const;
 
+type SwipeDirection = 'left' | 'right';
+
 const swipeDragProps = {
   dragDirectionLock: true,
   dragConstraints: { left: 0, right: 0 },
-  dragElastic: { left: 0, right: 1 },
   dragMomentum: false,
   dragTransition: { bounceStiffness: 520, bounceDamping: 46 },
   style: { touchAction: 'pan-y' as const },
 } as const;
 
-function useSwipeAxisLock(enabled: boolean) {
+const swipeElastic = {
+  left: { left: 1, right: 0 },
+  right: { left: 0, right: 1 },
+} as const;
+
+function useSwipeAxisLock(enabled: boolean, direction: SwipeDirection) {
   const detach = useRef<(() => void) | null>(null);
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
@@ -639,7 +645,8 @@ function useSwipeAxisLock(enabled: boolean) {
       const dy = e.touches[0].clientY - startY;
       if (axis === null) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_AXIS_SLOP) return;
-        axis = dx > 0 && Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        const towardDismiss = direction === 'left' ? dx < 0 : dx > 0;
+        axis = towardDismiss && Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       }
       if (axis === 'x' && e.cancelable) e.preventDefault();
     };
@@ -658,14 +665,17 @@ function useSwipeAxisLock(enabled: boolean) {
       el.removeEventListener('touchend', onEnd);
       el.removeEventListener('touchcancel', onEnd);
     };
-  }, []);
+  }, [direction]);
 }
 
-const shouldDismissSwipe = (offsetX: number, velocityX: number) => {
-  if (offsetX < SWIPE_MIN_DISTANCE) return false;
+const shouldDismissSwipe = (offsetX: number, velocityX: number, direction: SwipeDirection) => {
+  const sign = direction === 'left' ? -1 : 1;
+  const distance = offsetX * sign;
+  const speed = velocityX * sign;
+  if (distance < SWIPE_MIN_DISTANCE) return false;
   const width = typeof window !== 'undefined' ? window.innerWidth : 390;
-  const projected = offsetX + velocityX * SWIPE_PROJECTION;
-  return projected > width * SWIPE_DISMISS_RATIO || velocityX > SWIPE_FLING_VELOCITY;
+  const projected = distance + speed * SWIPE_PROJECTION;
+  return projected > width * SWIPE_DISMISS_RATIO || speed > SWIPE_FLING_VELOCITY;
 };
 
 function MobileSheet({
@@ -753,6 +763,11 @@ function MobileSheet({
 
   const sheetControls = useAnimationControls();
   const subviewControls = useAnimationControls();
+  const sheetX = useMotionValue(typeof window !== 'undefined' ? -window.innerWidth : -390);
+  const sheetScrimOpacity = useTransform(
+    sheetX,
+    (x) => Math.min(1, Math.max(0, 1 + x / (window.innerWidth || 1))) * 0.4,
+  );
   const subviewX = useMotionValue(typeof window !== 'undefined' ? window.innerWidth : 390);
   const pushProgress = (x: number) => {
     const width = window.innerWidth || 1;
@@ -766,8 +781,8 @@ function MobileSheet({
     setView('main');
     subviewX.set(window.innerWidth);
   }, [isOpen, subviewX]);
-  const sheetSwipeRef = useSwipeAxisLock(isMobile && view === 'main');
-  const subviewSwipeRef = useSwipeAxisLock(isMobile);
+  const sheetSwipeRef = useSwipeAxisLock(isMobile && view === 'main', 'left');
+  const subviewSwipeRef = useSwipeAxisLock(isMobile, 'right');
   useEffect(() => {
     if (isOpen && isMobile) sheetControls.start({ x: 0, transition: sheetTransition });
   }, [isOpen, isMobile, sheetControls]);
@@ -1241,19 +1256,27 @@ function MobileSheet({
   return createPortal(
     <AnimatePresence>
       {isOpen && (
+        <div key="settings-mobile">
         <motion.div
-          initial={{ x: '100%' }}
+          aria-hidden
+          className="pointer-events-none fixed inset-0 z-[1339] bg-black"
+          style={{ opacity: sheetScrimOpacity }}
+        />
+        <motion.div
+          initial={{ x: -window.innerWidth }}
           animate={sheetControls}
-          exit={{ x: '100%' }}
+          exit={{ x: -window.innerWidth }}
           transition={sheetTransition}
           ref={sheetSwipeRef}
           drag={isMobile && view === 'main' ? 'x' : false}
           {...swipeDragProps}
+          dragElastic={swipeElastic.left}
+          style={{ ...swipeDragProps.style, x: sheetX }}
           onDragEnd={(_e, info) => {
-            if (shouldDismissSwipe(info.offset.x, info.velocity.x)) {
+            if (shouldDismissSwipe(info.offset.x, info.velocity.x, 'left')) {
               sheetControls
                 .start({
-                  x: window.innerWidth,
+                  x: -window.innerWidth,
                   transition: dismissSpring(info.velocity.x),
                 })
                 .then(onClose);
@@ -1293,9 +1316,10 @@ function MobileSheet({
           ref={subviewSwipeRef}
           drag={isMobile ? 'x' : false}
           {...swipeDragProps}
+          dragElastic={swipeElastic.right}
           style={{ ...swipeDragProps.style, x: subviewX }}
           onDragEnd={(_e, info) => {
-            if (shouldDismissSwipe(info.offset.x, info.velocity.x)) {
+            if (shouldDismissSwipe(info.offset.x, info.velocity.x, 'right')) {
               const target = view === 'contact' ? contactBack : 'main';
               if (target === 'main') {
                 subviewControls
@@ -1323,6 +1347,7 @@ function MobileSheet({
 
           {overlayExtras}
         </motion.div>
+        </div>
       )}
     </AnimatePresence>,
     document.body,

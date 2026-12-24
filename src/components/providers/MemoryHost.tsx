@@ -7,7 +7,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { FriendSummary } from '@/lib/friends/indices';
-import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
+import { markMemoriesSeen, useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 import type { EarnedKeepsake } from '@/lib/friends/social';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { holdAutoPopups, useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
@@ -49,12 +49,22 @@ function NewMemory({ uid }: { uid: string }) {
   const latest = useRef({ next, fresh });
   latest.current = { next, fresh };
   const nextId = next?.id;
+  const unsaved = fresh.filter(({ id }) => seen.includes(id)).map(({ id }) => id).join();
+
+  useEffect(() => {
+    if (unsaved) void markMemoriesSeen(unsaved.split(','));
+  }, [unsaved]);
 
   useEffect(() => {
     if (shown || !nextId) return;
     return whenScreenIsFree(() => {
       const { next: item, fresh: batch } = latest.current;
       if (!item) return;
+      const stored = readSeen(uid);
+      if (stored.includes(item.id)) {
+        setSeen((current) => Array.from(new Set([...stored, ...current])));
+        return;
+      }
       holdAutoPopups(MEMORY_HOLD);
       setShown({ item, more: batch.filter(({ id }) => !seenRef.current.includes(id)).length - 1 });
       setSeen((current) => {
