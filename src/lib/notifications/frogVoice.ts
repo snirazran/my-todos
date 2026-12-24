@@ -74,7 +74,7 @@ export function firstWeekNote(name: string, day: number, morning: boolean): Note
 
 export function comeBackNote(name: string, away: number): Note | null {
   if (away === 3) return single(name, 'come_back_3',
-    ['I learned to whistle. It’s mostly air. Want to hear it?', 'Okay. Ready?\nI’ve been practicing on a duck.'], 'whistle');
+    ['I learned to whistle. It’s mostly air. Want to hear it?', 'Okay. Ready?\nI practiced on a duck.'], 'whistle');
   if (away === 7) return single(name, 'come_back_7',
     ['One glass of water counts. I asked around.', 'One glass of water.\nI’ll count it. Twice if you like.'], 'water');
   if (away === 14) return single(name, 'come_back_14',

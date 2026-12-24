@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { FrogAsk, type AskOption } from './FrogAsk';
-import type { FrogHandle } from '@/components/ui/frog';
 import { useIntros } from '@/hooks/useIntros';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
@@ -16,7 +15,7 @@ import { getZonedYMD } from '@/lib/utils';
 
 const PREFERENCES = '/api/notifications/preferences';
 const WATER = 'Drink a glass of water';
-const WHISTLE_MS = 1500;
+const WHISTLE_MS = 1900;
 
 const PACE_REPLIES: Record<Pace, string> = {
   daily: 'Same as always, then.\nI’ll sharpen my pencil.',
@@ -38,10 +37,9 @@ async function savePreference(key: string, value: unknown) {
   if (!response.ok) throw new Error('Request failed');
 }
 
-export function useFrogAsk({ enabled, riding, frogRef, tasks, refresh }: {
+export function useFrogAsk({ enabled, riding, tasks, refresh }: {
   enabled: boolean;
   riding: boolean;
-  frogRef: React.RefObject<FrogHandle | null>;
   tasks: { text: string }[];
   refresh: () => unknown;
 }) {
@@ -82,7 +80,7 @@ export function useFrogAsk({ enabled, riding, frogRef, tasks, refresh }: {
       whistle: [{ label: 'Let’s hear it', onPick: () => {
         finish();
         playWhistle();
-        frogRef.current?.fireEmote('hop');
+        greet('*fweeee… pfff*', 'surprised');
         window.setTimeout(() => greet('*takes a bow*\nMostly air, like I said.', 'loveShy'), WHISTLE_MS);
       } }],
       water: [

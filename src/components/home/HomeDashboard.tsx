@@ -904,7 +904,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   );
 
   const frogAsk = useFrogAsk({
-    enabled: !!user, riding: adventure.settledIn, frogRef, tasks: data, refresh: mutateToday,
+    enabled: !!user, riding: adventure.settledIn, tasks: data, refresh: mutateToday,
   });
   const [frogDressed, setFrogDressed] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
@@ -1101,7 +1101,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
           <GalaPuzzle key={user.uid} puzzle={questsData.puzzle} shortcut={{
             owner: user.uid,
             origin: puzzleLaunch,
-            paused: isLoadingScreenVisible || isAnyPanelOpen || taskCinematic || !frogDressed,
+            paused: isLoadingScreenVisible || isAnyPanelOpen || taskCinematic || !frogDressed || !!frogAsk,
           }} />
         </MobileHeaderActions>
       )}

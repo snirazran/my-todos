@@ -45,10 +45,9 @@ const MOMENT_SOUNDS = [
   'piece',
   'plus',
   'chime',
-  'whistle',
 ] as const;
 
-type SampleName = (typeof CORE_SOUNDS)[number] | (typeof MOMENT_SOUNDS)[number];
+type SampleName = (typeof CORE_SOUNDS)[number] | (typeof MOMENT_SOUNDS)[number] | 'whistle';
 
 interface Sample {
   buffer: AudioBuffer;
