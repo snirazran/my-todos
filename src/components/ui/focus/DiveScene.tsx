@@ -282,7 +282,7 @@ export function DiveScene(props: Readonly<Props>) {
   const overSky = y(0) > 150;
   const white = overSky ? Number(resolvedTheme === 'dark') : look.night ? 1 : clamp((depth - (underY - 130) / DIVE_SCALE - 16.2) / 0.5);
   const inkStep = Math.round(white * 10);
-  const lowInkStep = Math.round((look.night ? 1 : clamp((H - 20 - y(17)) / 40)) * 10);
+  const lowInkStep = Math.round((look.night ? 1 : Math.max(clamp((H - 20 - y(17)) / 40), clamp((H - 40 - clamY) / 20))) * 10);
   useEffect(() => {
     const target = root.current?.closest<HTMLElement>('[data-dive-stage]')?.style;
     target?.setProperty('--dive-ink', inkAt(inkStep));

@@ -137,6 +137,7 @@ export function FocusReviewGate() {
   }, [openLapsedFocus]);
 
   const acknowledge = useCallback(() => {
+    ringOpenRef.current = false;
     const store = useFrogodoroStore.getState();
     if (!isFocusWrapUp(store) && !lapsedFocusDetail()) return;
     store.setAwaitingDone(false);
