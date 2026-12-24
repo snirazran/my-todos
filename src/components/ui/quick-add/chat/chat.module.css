@@ -1205,12 +1205,6 @@
 .root[data-inline] .option:not([data-picked]) { background: hsl(var(--card-raised)); }
 .root[data-inline] .pending [role=status] { text-align: center; padding: 6px; color: var(--pond-eyebrow); font-weight: 600; }
 .root[data-inline] .log:has(.pending) { align-self: center; padding: 4px 13px; }
-.root[data-inline] .log:has(.addingGoal, .thinking) {
-  padding: 0;
-  border-radius: 20px;
-  background: hsl(var(--card-raised));
-  box-shadow: 0 2px var(--pond-chip-line), var(--float);
-}
 .root .pending :is(.addingGoal, .thinking)[role=status] {
   display: flex;
   align-items: center;
@@ -1283,7 +1277,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .root[data-inline] .actions { animation: board-reply 180ms var(--ease-out); }
-  .root[data-inline] :is(.draft, .draft > *) { animation: draft-settle 220ms var(--ease-out); }
+  .root[data-inline] :is(.draft, .draft > *, .draft small) { animation: draft-settle 220ms var(--ease-out); }
   @keyframes draft-settle { from { opacity: 0; } }
   @keyframes board-reply { from { opacity: .3; transform: translateY(5px); } }
 }
@@ -1841,6 +1835,10 @@
 .draft .ideaText > small { display: flex; flex-wrap: wrap; column-gap: 8px; height: 1.25em; }
 .draft small > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .draft small > b { color: hsl(var(--primary)); font-weight: 700; }
+.draft .bubbles { overflow: visible; }
+.draft .bubbles i { width: 5px; height: 5px; background: hsl(var(--primary)); }
+.root[data-inline] :is(.ideas, .changes) { transition: opacity 200ms ease; }
+.root[data-inline] :is(.ideas, .changes)[inert] { opacity: .35; }
 .draft small svg { display: inline; margin-inline-end: 4px; vertical-align: -2px; }
 .root[data-inline] .sheet > .ideas {
   flex: 1 1 0;

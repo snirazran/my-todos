@@ -374,6 +374,7 @@ function loadThread(key: string): Stored {
 
 const PICK_MS = 360;
 const TYPING_PAUSE_MS = 900;
+const SLOW_SAVE_MS = 1200;
 
 export default function ChatSheet({
   chat,
@@ -570,7 +571,17 @@ export default function ChatSheet({
       recent.askingAbout || recent.clarification || recent.pending || recent.choices?.length)));
   const continuing = recent && !quiet;
   const clear = (!!job && !failed && !picked) || !!notice || undone;
-  const starting = inline && !clear && !thinking && (browse || !continuing || !!picked);
+  const adding = inline && !!job?.created && !failed && !picked;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!adding) return;
+    const timer = window.setTimeout(() => setSlow(true), SLOW_SAVE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [adding]);
+  const starting = inline && !clear && (browse || !continuing || !!picked);
   const canChange = starting && hasGoals && changing && !hasDraft;
   const showAnswer = !!continuing && !undone && !hasDraft && !recording && !job && !thinking && !browse;
   useLayoutEffect(() => {
@@ -589,6 +600,8 @@ export default function ChatSheet({
     const example = commandExample(boardTasks ?? []);
     const reply = recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
       : undone ? 'Poof. Undone.'
+      : thinking ? (cramped ? '' : 'Hmm, let me think…')
+      : adding ? (slow ? 'One sec, adding it…' : '')
       : continuing ? boardReply(recent)
       : cramped ? ''
       : hasDraft ? (touch ? 'Tap the arrow when you’re ready.' : 'Press Enter when you’re ready.')
@@ -596,7 +609,7 @@ export default function ChatSheet({
       : 'What’s next? Type it, say it or tap an idea.';
     speaker(reply);
     return () => speaker(null);
-  }, [speaker, continuing, recent, undone, recording, inline, open, canChange, hasDraft, cramped, touch, quiet, notice, job, boardTasks]);
+  }, [speaker, continuing, recent, undone, recording, inline, open, canChange, hasDraft, cramped, touch, quiet, notice, job, thinking, adding, slow, boardTasks]);
 
   // A confirmed creation hands off to the board immediately. Keep a new
   // draft or an unanswered prompt intact if it arrived during the request.
@@ -1448,6 +1461,9 @@ export default function ChatSheet({
       );
     });
   }
+  const row: Draft | null = thinking
+    ? sketch(thinking) ?? { art: thinking, title: thinking.charAt(0).toUpperCase() + thinking.slice(1), detail: '' }
+    : draft;
   const shownIdeas = picked?.ideas ?? ideas(areaIdeas, chat.tasks);
   const ideaButton = ({ text, emoji, detail, say }: Suggestion) => (
     <button
@@ -1710,10 +1726,10 @@ export default function ChatSheet({
           </>
         )}
         </>}
-        {inline && <div className={s.sr} role="status">{showAnswer ? boardReply(recent) : undone ? 'Undone' : ''}</div>}
+        {inline && <div className={s.sr} role="status">{showAnswer ? boardReply(recent) : undone ? 'Undone' : adding ? job?.status : ''}</div>}
         <div
           inert={!!menu || browse || recording || !!thinking}
-          hidden={browse || (inline && !showAnswer && !job && !thinking)}
+          hidden={browse || (inline && !showAnswer && (!job || adding))}
           ref={log}
           role="log"
           aria-label="Goal conversation"
@@ -1963,7 +1979,7 @@ export default function ChatSheet({
               </div>
             );
           })}
-          {job && !picked && (
+          {job && !picked && !adding && (
             <div className={s.pending}>
               {!inline && history[last]?.text !== job.label && (
                 <div className={s.mine}>
@@ -1982,11 +1998,11 @@ export default function ChatSheet({
               )}
             </div>
           )}
-          {thinking && !job && (
+          {thinking && !job && !inline && (
             <div className={s.pending}>
-              {!inline && <div className={s.mine}>
+              <div className={s.mine}>
                 <span dir="auto">{thinking}</span>
-              </div>}
+              </div>
               <div role="status" className={s.thinking}>
                 <span aria-hidden className={s.curiousFrog}><AppIcon name="home" className="size-7" /></span>
                 Thinking
@@ -2018,7 +2034,7 @@ export default function ChatSheet({
             {warning}
           </p>
         )}
-        {starting && !hasDraft && (
+        {starting && !hasDraft && !thinking && (
           <div className={s.startBar}>
             {hasGoals ? (
               <div className={s.modes} role="group" aria-label="What do you want to do?">
@@ -2054,16 +2070,23 @@ export default function ChatSheet({
             )}
           </div>
         )}
-        {inline && hasDraft && !asked && !clear && !thinking && (draft ? (
+        {inline && !clear && (thinking || (hasDraft && !asked)) && (row ? (
           <div className={s.draft}>
-            <GoalArt key={draft.art} text={draft.art} taskRow />
-            <span key={draft.title + draft.detail + draft.reminder} className={s.ideaText} role="status">
-              <span dir="auto">{draft.title}</span>
-              <small>
-                <b>{draft.detail}</b>
-                {draft.reminder && <span><Bell size={13} strokeWidth={2.6} aria-hidden />{draft.reminder}</span>}
-                {draft.hint && <span>{draft.hint}</span>}
-              </small>
+            <GoalArt key={row.art} text={row.art} taskRow />
+            <span key={row.title} className={s.ideaText} role="status">
+              <span dir="auto">{row.title}</span>
+              {thinking ? (
+                <small key="thinking">
+                  <b>Thinking</b>
+                  <span className={s.bubbles} aria-hidden><i /><i /><i /></span>
+                </small>
+              ) : (
+                <small key={row.detail + row.reminder}>
+                  <b>{row.detail}</b>
+                  {row.reminder && <span><Bell size={13} strokeWidth={2.6} aria-hidden />{row.reminder}</span>}
+                  {row.hint && <span>{row.hint}</span>}
+                </small>
+              )}
             </span>
           </div>
         ) : (
@@ -2074,7 +2097,7 @@ export default function ChatSheet({
           </p>
         ))}
         {starting && canChange && (
-          <div className={s.changes}>
+          <div className={s.changes} inert={!!thinking}>
             <CommandBar onPick={(kind, say) => {
               setBrowse(false);
               const start = (tasks: BoardTask[]) => respondTo(startCommand(kind, tasks, defaultDateKey), say);
@@ -2085,7 +2108,7 @@ export default function ChatSheet({
           </div>
         )}
         {starting && !canChange && (
-          <div className={s.ideas}>{shownIdeas.map(ideaButton)}</div>
+          <div className={s.ideas} inert={!!thinking}>{shownIdeas.map(ideaButton)}</div>
         )}
         {!inline && browse && (
           <div className={s.ideas}>
@@ -2129,7 +2152,7 @@ export default function ChatSheet({
               <X size={19} />
             </button>
           )}
-          {!recording && (!inline || (!hasDraft && !starting && !clear)) && <button
+          {!recording && (!inline || (!hasDraft && !starting && !clear && !thinking)) && <button
             type="button"
             aria-label="Ideas"
             title="Ideas"
