@@ -20,7 +20,7 @@ export async function sendNote(userId: string, tokens: string[], note: Note, des
   try {
     const messaging = getAdminMessaging();
     await NotificationVisit.create({
-      _id: id, userId, properties, destination, expiresAt: new Date(Date.now() + 48 * HOUR),
+      _id: id, userId, properties, destination, reply: note.reply, expiresAt: new Date(Date.now() + 48 * HOUR),
     });
     const invalid: string[] = [];
     const results = await Promise.all(Array.from(new Set(tokens)).map(async token => {

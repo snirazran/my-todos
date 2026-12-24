@@ -31,7 +31,8 @@ export async function POST(req: NextRequest) {
     $set: {
       'notificationPrefs.timezone': timezone,
       'notificationPrefs.lastActiveAt': now,
-      'notificationPrefs.reminderIgnoredCount': 0,
+      ...(prefs.helloSent?.ignored && elapsed(+now, prefs.helloSent.at) < 3 * HOUR &&
+        { 'notificationPrefs.helloSent.ignored': 0 }),
       ...(sample && { 'notificationPrefs.eveningActivity': [...history.slice(-13), { day, minute }] }),
     },
   });

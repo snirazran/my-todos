@@ -48,19 +48,32 @@ export function eveningTime(prefs: Partial<NotificationPrefs>, day: string) {
   return Math.min(cutoff, values.length < 3 ? 1200 : Math.max(1020, Math.round(median / 30) * 30 - 30));
 }
 
-export function inEvening(prefs: Partial<NotificationPrefs>, clock: Clock, latest = 1230) {
-  const start = Math.min(latest, eveningTime(prefs, clock.day));
+export function inEvening(prefs: Partial<NotificationPrefs>, clock: Clock) {
+  const start = eveningTime(prefs, clock.day);
   return clock.minute >= start && clock.minute < start + 30;
 }
 
-export function routinePaused(prefs: Partial<NotificationPrefs>, now: number) {
-  const count = prefs.reminderIgnoredCount ?? 0;
-  return count >= 3 || (count === 2 && elapsed(now, prefs.lastRoutineAt ?? prefs.lastNotifiedAt) < 72 * HOUR);
+export const DAILY_NOTES = 2;
+
+export function notesToday(prefs: Partial<NotificationPrefs>, day: string) {
+  return prefs.lastOptionalDay === day ? prefs.optionalCount ?? DAILY_NOTES : 0;
+}
+
+export type Pace = 'daily' | 'weekly' | 'news' | 'off';
+
+export function paceAllows(prefs: Partial<NotificationPrefs>, now: number, news: boolean) {
+  const { pace = 'daily' } = prefs;
+  if (pace === 'weekly') return elapsed(now, prefs.lastNotifiedAt) >= 6.5 * 24 * HOUR;
+  return pace === 'daily' || (pace === 'news' && news);
+}
+
+export function opensAt(prefs: Partial<NotificationPrefs>) {
+  return prefs.hello?.learned ? Math.min(540, prefs.hello.minute) : 540;
 }
 
 type Timer = { status?: string; endsAt?: string | null; finished?: boolean };
-export function inQuietHours(prefs: Partial<NotificationPrefs>, { minute }: Clock) {
-  return minute < 9 * 60 || minute >= (prefs.quietFrom ?? 21) * 60;
+export function inQuietHours(prefs: Partial<NotificationPrefs>, { minute }: Clock, opens = 540) {
+  return minute < opens || minute >= (prefs.quietFrom ?? 21) * 60;
 }
 
 export function isFocusing(now: number, timer?: Timer | null) {
@@ -70,9 +83,10 @@ export function isFocusing(now: number, timer?: Timer | null) {
 export function canInterrupt(prefs: NotificationPrefs, clock: Clock, timer?: Timer | null) {
   const { now } = clock;
   return prefs.enabled === true && !!prefs.fcmTokens?.length &&
-    !inQuietHours(prefs, clock) && !isFocusing(now, timer) &&
+    !inQuietHours(prefs, clock, opensAt(prefs)) && !isFocusing(now, timer) &&
     elapsed(now, prefs.lastActiveAt) >= 30 * MINUTE &&
     elapsed(now, prefs.lastScheduledAt) > 30 * MINUTE &&
+    elapsed(now, prefs.lastSocialAt) >= 30 * MINUTE &&
     elapsed(now, prefs.lastBuddyAt) >= 4 * HOUR &&
     elapsed(now, prefs.lastNotifiedAt) >= 4 * HOUR;
 }

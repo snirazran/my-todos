@@ -23,7 +23,9 @@ function mustWait(prefs: NotificationPrefs, timer: Recipient['activeFrogodoroTim
 async function deliver(userId: string, prefs: NotificationPrefs, { type, path, mail, from }: SocialPush) {
   const note = socialNote(type, from, prefs.copyCursor);
   const sent = await sendNote(userId, prefs.fcmTokens ?? [], note, { type, path, mail }, 'social', 12 * HOUR);
-  if (sent && note.bucket) await UserModel.updateOne({ _id: userId }, { $set: cursorUpdate(note) });
+  if (sent) await UserModel.updateOne({ _id: userId }, {
+    $set: { 'notificationPrefs.lastSocialAt': new Date(), ...cursorUpdate(note) },
+  });
   return sent;
 }
 
@@ -77,6 +79,8 @@ export async function flushSocialQueue(userId: string, user: Recipient) {
   const ready = candidates.filter((_, i) => checks[i]);
   if (!ready.length) return false;
   if (ready.length === 1) return deliver(userId, prefs, ready[0]);
-  return sendNote(userId, prefs.fcmTokens ?? [], pondMailNote(ready.length),
+  const sent = await sendNote(userId, prefs.fcmTokens ?? [], pondMailNote(ready.length),
     { type: 'pond_mail', path: '/' }, 'social', 12 * HOUR);
+  if (sent) await UserModel.updateOne({ _id: userId }, { $set: { 'notificationPrefs.lastSocialAt': now } });
+  return sent;
 }

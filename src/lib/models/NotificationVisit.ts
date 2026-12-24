@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Model } from 'mongoose';
+import type { Reply } from '@/lib/notifications/frogVoice';
 
 export type Destination = {
   type: string;
@@ -9,12 +10,14 @@ export type Destination = {
   trip?: number;
   nextCount?: number;
   mail?: string;
+  gift?: string;
 };
 
 type Visit = {
   _id: string;
   userId: string;
   destination: Destination;
+  reply?: Reply;
   properties: Record<string, string>;
   openedAt?: Date;
   actionAt?: Date;
@@ -26,6 +29,7 @@ const schema = new Schema<Visit>({
   _id: String,
   userId: { type: String, required: true },
   destination: Schema.Types.Mixed,
+  reply: Schema.Types.Mixed,
   properties: Schema.Types.Mixed,
   openedAt: Date,
   actionAt: Date,

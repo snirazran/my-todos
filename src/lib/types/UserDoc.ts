@@ -11,6 +11,7 @@ import type { FlyPrize } from '@/lib/flyPrize';
 import type { SavedLook } from '@/lib/skins/looks';
 import type { FocusProfile } from '@/lib/quests/types';
 import type { SocialKind } from '@/lib/notifications/frogVoice';
+import type { Pace } from '@/lib/notifications/policy';
 import type { FrogTraits } from '@/lib/frogTraits';
 import type { RoomLook } from '@/lib/room/catalog';
 import type {
@@ -378,6 +379,12 @@ export type ActiveFrogodoroTimer = {
 };
 
 export type NotificationPrefs = {
+  pace?: Pace;
+  dailyHello?: boolean;
+  giftsWaiting?: boolean;
+  hello?: { day: string; minute: number; learned: boolean };
+  helloSent?: { day: string; ignored: number; at: Date };
+  giftNote?: { day: string; boxes: number };
   streaks?: boolean;
   trainStories?: boolean;
   progressNotes?: boolean;
@@ -390,6 +397,7 @@ export type NotificationPrefs = {
   friendGifts?: boolean;
   socialQueue?: { type: SocialKind; path: string; mail?: string; from?: string; at: Date }[];
   lastStickerAt?: Date;
+  lastSocialAt?: Date;
   taskPreviews?: boolean;
   snoozes?: { id: string; date: string; key: string; due: Date }[];
   eveningMinutes?: number | null;
@@ -399,7 +407,7 @@ export type NotificationPrefs = {
   lastActiveAt?: Date;
   lastScheduledAt?: Date;
   lastOptionalDay?: string;
-  lastRoutineAt?: Date;
+  optionalCount?: number;
   lastBuddyAt?: Date;
   fcmTokens: string[]; // Device FCM tokens (one per device)
   androidFcmTokens?: string[]; // Subset of fcmTokens that are Android
@@ -408,7 +416,6 @@ export type NotificationPrefs = {
   enabled: boolean; // User opt-in for push notifications
   activityHours: number[]; // Rolling log of active hours (last 50)
   lastNotifiedAt?: Date; // Prevent duplicate sends
-  reminderIgnoredCount?: number; // Consecutive routine reminders sent with no app activity; mutes nudges at threshold
   lastTaskNudgeDay?: string;
   flyCatch?: boolean;
   lastFlyCatchDay?: string;

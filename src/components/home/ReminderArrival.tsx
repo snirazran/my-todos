@@ -39,11 +39,9 @@ function ReminderList({ arrival, tasks, onDate, onDone, refresh }: Props & { arr
   const { items = [], type, visit } = arrival;
   const today = getZonedYMD(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   const alarm = type === 'scheduled_task_reminder';
-  const reached = (type === 'train_ready' || type === 'leap_reminder') &&
-    items.some(item => tasks.some(t => t.id === item.id && t.completed));
-  const heading = reached ? 'Your tasks' : alarm ? (items.length === 1 ? 'Your reminder' : 'Your reminders')
-    : type === 'buddy_completed' ? 'Shared tasks' : type === 'streak_saver' ? 'Today’s habits'
-    : type === 'train_ready' ? 'One task to board the train' : 'One task to earn the gift';
+  const heading = alarm ? (items.length === 1 ? 'Your reminder' : 'Your reminders')
+    : type === 'buddy_completed' ? 'Shared tasks' : type === 'daily_hello' ? 'First up'
+    : items.length === 1 ? 'Tonight’s one thing' : 'Today’s habits';
 
   async function act(id: string, snooze: boolean) {
     setBusy(id);
