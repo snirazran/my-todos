@@ -335,10 +335,10 @@
 .switcher button[aria-pressed="true"] { color: hsl(var(--primary)); }
 .selection { position: absolute; inset: 0; border-radius: inherit; background: var(--chosen); z-index: -1; }
 
-.switcher:has(button:nth-child(5)) { padding-inline: 10px; gap: 2px; }
-.switcher:has(button:nth-child(5)) button { font-size: 12px; }
-.switcher:has(button:nth-child(6)) { padding-inline: 6px; gap: 0; }
-.switcher:has(button:nth-child(6)) button { font-size: 11.5px; letter-spacing: -.015em; }
+.switcher[data-tabs] { padding-inline: 10px; gap: 2px; }
+.switcher[data-tabs] button { font-size: 12px; }
+.switcher[data-tabs="6"] { padding-inline: 6px; gap: 0; }
+.switcher[data-tabs="6"] button { font-size: 11.5px; letter-spacing: -.015em; }
 .fullLabel { display: none; }
 @media (min-width: 820px) and (min-height: 620px) {
   .planPond {
@@ -373,7 +373,7 @@
   .story { padding: 28px 30px 0; }
   .story p { max-width: 394px; font-size: 16px; }
   .controls { padding-bottom: 34px; }
-  .switcher, .switcher:has(button:nth-child(5)) {
+  .switcher, .switcher[data-tabs] {
     grid-area: 2 / 2;
     margin: 0;
     padding: 8px 16px;
@@ -384,7 +384,7 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .switcher button, .switcher:has(button:nth-child(5)) button {
+  .switcher button, .switcher[data-tabs] button {
     display: flex;
     flex: 1 0 52px;
     max-height: 70px;

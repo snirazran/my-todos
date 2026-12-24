@@ -165,6 +165,9 @@ const sortTasks = (ts: Task[]) => {
   });
 };
 
+const NO_TAGS: { id: string; name: string; color: string }[] = [];
+const NO_SECTIONS: TaskSection[] = [];
+
 export function useTaskData({
   includeBacklog = true,
 }: UseTaskDataOptions = {}) {
@@ -1668,9 +1671,9 @@ export function useTaskData({
     revalidateOnFocus: false,
   });
 
-  const tags = tagsData?.tags || [];
+  const tags = tagsData?.tags ?? NO_TAGS;
 
-  const sections = todayData?.sections ?? [];
+  const sections = todayData?.sections ?? NO_SECTIONS;
 
   return {
     tasks,
