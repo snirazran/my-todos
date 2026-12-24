@@ -1,0 +1,23 @@
+.date { transform: translateY(0); }
+.date[data-done] { transform: translateY(-3px); }
+
+.bloom {
+  --bloom-time: 600ms;
+  --bloom-ease: cubic-bezier(.34, 1.7, .5, 1);
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 20px;
+  height: 13px;
+  margin-left: -10px;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 50% 91%;
+}
+.bloom:not([data-done]) { opacity: 0; transform: translateY(4px) scale(.4); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .date { transition: transform 320ms cubic-bezier(.22, .76, .18, 1); }
+  .bloom { transition: transform 420ms var(--bloom-ease), opacity 120ms ease-out; }
+  .bloom g { transition-duration: var(--bloom-time), 140ms; }
+}

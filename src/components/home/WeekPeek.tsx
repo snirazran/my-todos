@@ -18,6 +18,7 @@ import {
   type Task,
 } from '@/components/board/helpers';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { PondLotus } from '@/components/ui/PondLotus';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
@@ -58,6 +59,7 @@ import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { SelectRowOverlay, useHomeSelection } from '@/components/home/HomeBulk';
 import { HOME_CARD_RADIUS } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
+import bloomStyles from './DayBloom.module.css';
 
 const PAST_BLOCKS = 6;
 const FUTURE_BLOCKS = 12;
@@ -283,11 +285,13 @@ function PastBlockLoader({
 export function HomeWeekStrip({
   enabled,
   selected,
+  todayCleared,
   onSelect,
   className,
 }: {
   enabled: boolean;
   selected: string;
+  todayCleared?: boolean;
   onSelect: (date: string) => void;
   className?: string;
 }) {
@@ -450,8 +454,11 @@ export function HomeWeekStrip({
             const isToday = date === today;
             const isSelected = date === selected;
             const isPast = date < today;
-            const list = (block === 0 ? currentWeek?.[date] : pastData[date]) ?? [];
-            const allDone = isPast && list.length > 0 && list.every((t) => t.completed);
+            const list = block === 0 ? currentWeek?.[date] : pastData[date];
+            const known = isToday ? todayCleared !== undefined : !!list;
+            const allDone = isToday
+              ? !!todayCleared
+              : isPast && !!list?.length && list.every((t) => t.completed);
             return (
               <button
                 key={date}
@@ -481,13 +488,27 @@ export function HomeWeekStrip({
                     'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
                     !isSelected && !isToday && 'text-muted-foreground',
                   )}>{weekday}</span>
-                  <span className="text-base font-bold leading-none tabular-nums">{day}</span>
-                  {allDone && (
-                    <Check
+                  <span
+                    key={`date-${known}`}
+                    data-done={allDone || undefined}
+                    className={cn(
+                      bloomStyles.date,
+                      'text-base font-bold leading-none tabular-nums',
+                      allDone && !isSelected && 'text-primary',
+                    )}
+                  >{day}</span>
+                  {(allDone || isToday || (isSelected && isPast)) && (
+                    <svg
+                      key={`bloom-${known}`}
                       aria-hidden
-                      strokeWidth={4}
-                      className="absolute -bottom-1 h-3.5 w-3.5 rounded-full border-2 border-[hsl(var(--card-raised))] bg-primary text-primary-foreground"
-                    />
+                      data-done={allDone || undefined}
+                      viewBox="-52 -62 104 68"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={bloomStyles.bloom}
+                    >
+                      <PondLotus open={allDone} />
+                    </svg>
                   )}
                 </span>
               </button>
