@@ -33,7 +33,7 @@ export async function recordTaskTime(userId: string, timezone: string) {
   const cutoff = new Date(+now - 2 * HOUR);
   try {
     await UserModel.updateOne({ _id: userId, 'notificationPrefs.enabled': true }, {
-      $set: { 'notificationPrefs.lastActiveAt': now, 'notificationPrefs.reminderIgnoredCount': 0 },
+      $set: { 'notificationPrefs.lastActiveAt': now },
     });
     if (minute < 1020 || minute >= 1320) return;
     await UserModel.updateOne({

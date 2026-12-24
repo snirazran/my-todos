@@ -93,6 +93,7 @@ import {
 } from '@/hooks/useRoom';
 import { RoomLampButton, RoomScene } from '@/components/room/RoomScene';
 import { useStyleMoment } from '@/components/home/useStyleMoment';
+import { useFrogAsk } from '@/components/home/useFrogAsk';
 import { useHomeAdventure } from '@/components/adventure/useHomeAdventure';
 import { swayRoom } from '@/lib/room/roomStore';
 import { TRAIN_FROG_ART_BOTTOM, withFrogArtBottom } from '@/lib/room/geometry';
@@ -902,6 +903,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     [adventure.carriageVisible, room],
   );
 
+  const frogAsk = useFrogAsk({
+    enabled: !!user, riding: adventure.settledIn, frogRef, tasks: data, refresh: mutateToday,
+  });
   const [frogDressed, setFrogDressed] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
   const markFrogDressed = useCallback(() => setFrogDressed(true), []);
@@ -911,6 +915,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       frogDressed &&
       !adventure.carriageVisible &&
       !adventure.talkBubble &&
+      !frogAsk &&
       chatSpeech === null &&
       !grab &&
       !cinematic,
@@ -1138,7 +1143,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               speechCue={speechCue}
               fixedSpeech={chatSpeech}
               showSpeechBubble={chatSpeech !== ''}
-              speechOverride={chatSpeech !== null ? null : (adventure.talkBubble ?? styleMoment.bubble)}
+              speechOverride={chatSpeech !== null ? null : (adventure.talkBubble ?? frogAsk ?? styleMoment.bubble)}
               onFrogTap={chatSpeech !== null ? undefined : adventure.onFrogTap}
               onFrogDressed={markFrogDressed}
               homeReady={frogDressed}

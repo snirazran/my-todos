@@ -1,3 +1,5 @@
+import { WEEK_PARTY_LINE } from '@/lib/notifications/frogVoice';
+
 export type FrogSpeechEvent = 'welcome' | 'tap' | 'catch';
 
 export const FLIES_RESCALED_LINE =
@@ -25,13 +27,14 @@ export type FrogFacts = {
   leapLeague: string | null;
   leapWeekStart: boolean;
   fly: string | null;
+  daysHere: number;
 };
 
 export type FrogSpeechContext = Pick<
   FrogFacts,
   'hungerPercent' | 'streak' | 'name' | 'frogName'
 > &
-  Partial<Pick<FrogFacts, 'fly' | 'leapLeft' | 'leapNext' | 'leapLeague' | 'leapWeekStart'>>;
+  Partial<Pick<FrogFacts, 'fly' | 'daysHere' | 'leapLeft' | 'leapNext' | 'leapLeague' | 'leapWeekStart'>>;
 
 export function makeFacts(partial: Partial<FrogFacts>): FrogFacts {
   const now = new Date();
@@ -52,6 +55,7 @@ export function makeFacts(partial: Partial<FrogFacts>): FrogFacts {
     leapLeague: null,
     leapWeekStart: false,
     fly: null,
+    daysHere: 0,
     ...partial,
   };
 }
@@ -69,6 +73,11 @@ const isEvening = (f: FrogFacts) => f.hour >= 17 && f.hour < 22;
 const isLateNight = (f: FrogFacts) => f.hour >= 22 || f.hour < 5;
 
 const WELCOME_RULES: Rule[] = [
+  {
+    tier: 7,
+    when: (f) => f.isFirstVisitToday && f.daysHere === 7,
+    lines: [WEEK_PARTY_LINE],
+  },
   {
     tier: 6,
     when: (f) => f.readyQuests > 0,

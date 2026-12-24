@@ -48,10 +48,12 @@ test('weekly notification follows local morning and opt-outs, repeats are suppre
   assert.ok(!recapDue({}, mon, 0));
   assert.ok(!recapDue({}, {...mon, minute: 720}, 1));
   assert.ok(!recapDue({}, {...mon, minute: 539}, 1));
+  assert.ok(recapDue({hello: {day: mon.day, minute: 450, learned: true}}, {...mon, minute: 450}, 1));
+  assert.ok(!recapDue({hello: {day: mon.day, minute: 450, learned: false}}, {...mon, minute: 450}, 1));
   for (const pref of [{weeklyRecap:false}, {progressNotes:false}, {lastRecapDay:mon.day}, {lastOptionalDay:mon.day}]) {
     assert.equal(recapDue(pref, mon, 1), false);
   }
-  assert.equal(publicPreferences({progressNotes:false}, 0).weeklyRecap, false);
+  assert.equal(publicPreferences({progressNotes:false}).weeklyRecap, false);
   assert.deepEqual(preferenceChange('weeklyRecap', true), {'notificationPrefs.weeklyRecap':true});
 });
 

@@ -60,7 +60,7 @@ async function enableNotifications(report: ReportPermission) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ fcmToken: token, timezone, platform: Capacitor.getPlatform(), companion: true }),
+        body: JSON.stringify({ fcmToken: token, timezone, platform: Capacitor.getPlatform() }),
       });
     }
     return;
@@ -72,7 +72,7 @@ async function enableNotifications(report: ReportPermission) {
   }
   const before = webPushPermission();
   try {
-    await enableWebPush(true);
+    await enableWebPush();
   } finally {
     report(permissionStatus(webPushPermission()), before === 'default' ? 'prompted' : 'already_set');
   }
@@ -129,11 +129,11 @@ export default function NotificationStep({ selections, onNext, saving, direction
               <p className="truncate text-[15px] font-black text-foreground">{frogName}</p>
               <span className="text-xs font-semibold text-muted-foreground">now</span>
             </div>
-            <p className="text-[15px] text-foreground/90">Let’s pick one small thing for today. I’m rooting for you!</p>
+            <p className="text-[15px] text-foreground/90">What’s our one thing today? Small counts. I’m small.</p>
           </div>
         </motion.div>
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          Get the reminders you set and up to one daily note about streaks, trips or goals. Change this anytime in Settings.
+          Get the reminders you set, and a note or two a day from {frogName}. Change this anytime in Settings.
         </p>
       </motion.div>
 

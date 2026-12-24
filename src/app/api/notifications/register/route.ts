@@ -55,19 +55,10 @@ export async function POST(req: NextRequest) {
     },
   );
 
-  // Granting permission for an alarm alone doesn't subscribe a new account to notes.
   await UserModel.updateOne({
     _id: uid, 'notificationPrefs.enabled': { $exists: false },
-    'notificationPrefs.streaks': { $exists: false },
-    'notificationPrefs.progressNotes': { $exists: false },
-    'notificationPrefs.trainStories': { $exists: false },
-  }, { $set: {
-    'notificationPrefs.streaks': body.companion === true,
-    'notificationPrefs.progressNotes': body.companion === true,
-    'notificationPrefs.weeklyRecap': body.companion === true,
-    'notificationPrefs.trainStories': body.companion === true,
-    'notificationPrefs.buddyUpdates': false,
-  } });
+    'notificationPrefs.buddyUpdates': { $exists: false },
+  }, { $set: { 'notificationPrefs.buddyUpdates': false } });
   const baseSet = {
     'notificationPrefs.enabled': true,
     'notificationPrefs.timezone': timezone || 'UTC',

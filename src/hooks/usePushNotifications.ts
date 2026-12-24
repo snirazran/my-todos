@@ -110,8 +110,8 @@ export function usePushNotifications(userId: string | null | undefined) {
         if (typeof data?.path === 'string') path = data.path;
         if (path === '/') {
           const type = data?.type ?? 'updated';
-          if (type === 'adventure_back' || type === 'train_ready') refreshAdventure();
-          if (type === 'streak_saver') revalidateStreak();
+          if (type === 'adventure_back') refreshAdventure();
+          if (type.startsWith('streak_')) revalidateStreak();
           onArrival({ ...data, visit, type, at: Date.now() });
         }
       } else {
@@ -139,7 +139,7 @@ export function usePushNotifications(userId: string | null | undefined) {
   }, [userId, pending, router]);
 
   useEffect(() => {
-    usePushGreeting.setState({ greeting: null, arrival: null, detail: null });
+    usePushGreeting.setState({ greeting: null, arrival: null, detail: null, ask: null });
     if (!userId || !Capacitor.isNativePlatform()) return;
     let stopped = false;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';

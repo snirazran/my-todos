@@ -45,6 +45,7 @@ const MOMENT_SOUNDS = [
   'piece',
   'plus',
   'chime',
+  'whistle',
 ] as const;
 
 type SampleName = (typeof CORE_SOUNDS)[number] | (typeof MOMENT_SOUNDS)[number];
@@ -542,6 +543,15 @@ export function playStoryOpen() {
 
 export function playPuzzlePiece() {
   play('piece');
+}
+
+export function primeWhistle() {
+  const ctx = getCtx();
+  if (ctx) void loadSample(ctx, 'whistle');
+}
+
+export function playWhistle() {
+  play('whistle', { scene: true });
 }
 
 export function playFrogVoice(turn = 0) {
