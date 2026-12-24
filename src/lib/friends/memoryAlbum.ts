@@ -20,3 +20,14 @@ export async function wearMemory(id: KeepsakeId | null) {
   );
   mutateFriendsCaches();
 }
+
+export async function markMemoriesSeen(seen: string[]) {
+  try {
+    await fetch('/api/friends/pond', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seen }),
+      keepalive: true,
+    });
+  } catch {}
+}
