@@ -231,7 +231,7 @@ export function DiveScene(props: Readonly<Props>) {
   const sx = ox + lerp(60, 53, under);
   const frogScale = lerp(0.86, 1, go);
   const bob = Math.sin(t * 1.6) * 3.5 * under;
-  const splashAt = climbing ? plan.top + 0.1 : stage.kind === 'launch' ? 1.4 : Infinity;
+  const splashAt = climbing ? plan.top + 0.1 : stage.kind === 'launch' ? 1.4 : 1e9;
   const feet = frogY + bob + (climbing ? Math.sin(seg(s, plan.top + 0.15, plan.top + 0.65) * Math.PI) * 5 : 0);
   const puff = climbing ? 1 - seg(s, plan.top, plan.top + 0.12) : stage.kind === 'launch' ? seg(s, 0.3, 0.9) : Number(stage.kind === 'under');
   const mouth = { x: cx + 1, y: feet - FROG_H * 0.228 * frogScale };
@@ -243,7 +243,7 @@ export function DiveScene(props: Readonly<Props>) {
   const flies = climbing ? plan.flies.map((at, i) => ({
     at,
     x: ox + FLY_SPOTS[i][0] + Math.sin(t * 1.9 + i * 2) * 8,
-    y: surface + FLY_SPOTS[i][1] + Math.cos(t * 2.3 + i) * 6,
+    y: surface + FLY_SPOTS[i][1] * Math.min(1, (surface - 40) / 204) + Math.cos(t * 2.3 + i) * 6,
   })) : [];
   const licks = [...(badgeLevel ? [{ ...pearl, at: plan.lick, badge: true }] : []), ...flies.map((fly) => ({ ...fly, badge: false }))]
     .map((l) => ({ ...l, end: l.at + lickLength(mouth, l) }));
@@ -281,9 +281,12 @@ export function DiveScene(props: Readonly<Props>) {
   const overSky = y(0) > 150;
   const white = overSky ? Number(resolvedTheme === 'dark') : look.night ? 1 : clamp((depth - (underY - 130) / DIVE_SCALE - 16.2) / 0.5);
   const inkStep = Math.round(white * 10);
+  const lowInkStep = Math.round((look.night ? 1 : clamp((H - 20 - y(17)) / 40)) * 10);
   useEffect(() => {
-    root.current?.parentElement?.style.setProperty('--dive-ink', `color-mix(in srgb, #fff ${inkStep * 10}%, #14432f)`);
-  }, [inkStep]);
+    const target = root.current?.closest<HTMLElement>('[data-dive-stage]')?.style;
+    target?.setProperty('--dive-ink', inkAt(inkStep));
+    target?.setProperty('--dive-ink-low', inkAt(lowInkStep));
+  }, [inkStep, lowInkStep]);
 
   const pickMinutes = mode === 'setup' ? scene.pick : minutes;
   const shown = snapDisplay(scene.drag ? snapMinutes(pickMinutes) : minutes);
@@ -457,8 +460,8 @@ export function DiveScene(props: Readonly<Props>) {
           {setup > 0 && (
             <div className="absolute inset-0" style={{ opacity: setup }}>
               {stops.map((m) => (
-                <span key={m} aria-hidden className={`absolute text-[17px] font-extrabold tabular-nums ${m > 12 || look.night ? 'text-white' : ''}`}
-                  style={{ left: ox + 112, top: y(m) - 22, opacity: clamp((Math.abs(pickMinutes - m) * k - 32) / 10) }}>{m}</span>
+                <span key={m} aria-hidden className={`absolute text-[17px] font-extrabold tabular-nums ${m > 17 || look.night ? 'text-white' : ''}`}
+                  style={{ left: ox + 112, top: y(m) - 22, opacity: Math.min(clamp((Math.abs(pickMinutes - m) * k - 32) / 10), clamp((m * k - 24) / 8)) }}>{m}</span>
               ))}
               {badgeOnStem && (
                 <>
@@ -467,7 +470,7 @@ export function DiveScene(props: Readonly<Props>) {
                     <span style={{ transform: `scale(${minutes >= badgeOnStem.minutes ? 1.08 : 1})` }} className="motion-safe:transition-transform motion-safe:duration-200">
                       <AchievementBadge metric="focus_minutes" level={badgeOnStem.level} className="size-[72px]" />
                     </span>
-                    <span className={`mt-0.5 whitespace-nowrap text-[14px] font-extrabold ${badgeOnStem.minutes > 12 || look.night ? 'text-white' : ''}`}>{badgeOnStem.minutes} min badge</span>
+                    <span className={`mt-0.5 whitespace-nowrap text-[14px] font-extrabold ${badgeOnStem.minutes > 14 || look.night ? 'text-white' : ''}`}>{badgeOnStem.minutes} min badge</span>
                   </span>
                 </>
               )}
@@ -532,6 +535,8 @@ export function DiveScene(props: Readonly<Props>) {
     </div>
   );
 }
+
+const inkAt = (step: number) => `color-mix(in srgb, #fff ${step * 10}%, #14432f)`;
 
 function snapDisplay(minutes: number) {
   return Math.max(1, Math.round(minutes));

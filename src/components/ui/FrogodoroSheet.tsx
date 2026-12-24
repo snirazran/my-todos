@@ -1242,8 +1242,9 @@ export default function FrogodoroSheet({
                       <PresenceContext.Provider value={null}>
                       <div
                         ref={stageRef}
+                        data-dive-stage
                         data-paused={(timerActive && !isRunning) || undefined}
-                        className={`relative isolate flex min-h-0 flex-1 flex-col ${styles.stage}`}
+                        className={`pond-panel relative isolate flex min-h-0 flex-1 flex-col ${styles.stage}`}
                       >
                         <div className="absolute inset-0 -z-10">
                           <SheetEnteredContext.Provider value={entered}>
@@ -1418,7 +1419,7 @@ export default function FrogodoroSheet({
                                   open={subjectsOpen}
                                   openHeight={layout.card}
                                   title={subjectChipLabel}
-                                  note={focusedToday > 0 ? `${formatDuration(focusedToday)} today` : undefined}
+                                  note={focusedToday >= 60 ? `${Math.floor(focusedToday / 60)} min today` : undefined}
                                   minutes={settings.focusDuration}
                                   currentSubjectId={task?.id}
                                   onOpenChange={(next) => {

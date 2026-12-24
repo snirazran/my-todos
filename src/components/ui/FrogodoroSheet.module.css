@@ -1,4 +1,7 @@
-.stage { --dive-ink: #14432f; }
+.stage {
+  --dive-ink: #14432f;
+  --dive-ink-low: #14432f;
+}
 
 .card {
   position: absolute;
@@ -94,6 +97,7 @@
   display: flex;
   align-items: flex-end;
   gap: 26px;
+  color: var(--dive-ink-low);
   transform: translateX(-50%);
 }
 
