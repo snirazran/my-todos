@@ -1,10 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  memo,
+  startTransition,
+  useCallback,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import useSWR, { useSWRConfig } from 'swr';
 import { Check, CalendarDays } from 'lucide-react';
-import { animate, motion, useMotionValue } from 'framer-motion';
+import { animate } from 'framer-motion';
+import { useLatestCallback } from '@/hooks/useLatestCallback';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { createPageGlide } from './pageGlide';
 import { useDaySwipe } from './useDaySwipe';
 import { PeekTaskSheet } from '@/components/home/PeekTaskSheet';
 import { EditScopeDialog } from '@/components/board/EditScopeDialog';
@@ -58,8 +73,10 @@ import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import { SelectRowOverlay, useHomeSelection } from '@/components/home/HomeBulk';
 import { HOME_CARD_RADIUS } from '@/components/ui/taskSurfaces';
 import { cn } from '@/lib/utils';
+import doneStyles from './DayDone.module.css';
 
 const PAST_BLOCKS = 6;
+const DIM_SPAN = 14;
 const FUTURE_BLOCKS = 12;
 
 function useBlock(today: string, block: number, enabled: boolean) {
@@ -99,7 +116,10 @@ function useRangeRefresh(enabled: boolean) {
 const SETTLE = { type: 'spring' as const, stiffness: 540, damping: 46, restDelta: 0.5, restSpeed: 8 };
 const FLICK_SPEED = 320;
 type Neighbour = string | null | undefined;
-type Side = { date: string | null; dir: 1 | -1 };
+type Side = { date: string | null; dir: 1 | -1 | 0 };
+const WARM_DELAY_MS = 160;
+const FIRST_WARM_DELAY_MS = 1800;
+const PageLiveContext = createContext(true);
 
 export function stripNeighbour(from: string | null, dir: 1 | -1): Neighbour {
   const today = todayYmd();
@@ -115,6 +135,16 @@ function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+const DayPage = memo(function DayPage({
+  day,
+  renderDay,
+}: {
+  day: string;
+  renderDay: (date: string) => React.ReactNode;
+}) {
+  return renderDay(day);
+});
+
 export function DaySlider({
   target,
   todayContent,
@@ -129,70 +159,113 @@ export function DaySlider({
   children?: React.ReactNode;
 }) {
   const [shown, setShown] = useState(target);
-  const [side, setSide] = useState<Side | null>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const previousHeight = useRef(0);
-  const x = useMotionValue(0);
+  const [live, setLive] = useState(target);
+  const [sides, setSides] = useState<Side[]>([]);
+  const dayDrag = useDayDrag();
+  const keepWarm = useMediaQuery('(pointer: coarse)') && !!onNavigate;
+  const frame = useRef<HTMLDivElement>(null);
+  const shownRef = useRef(target);
+  const issued = useRef(0);
+  const [settledNav, setSettledNav] = useState(0);
+  const seenNav = useRef(0);
+  const arrival = useRef<{ from: number; velocity: number; height: number } | null>(null);
   const drag = useRef({ origin: 0, width: 0, dir: 0, next: undefined as Neighbour });
-  const releaseVelocity = useRef(0);
+  const warmTimer = useRef(0);
 
-  const settle = useCallback((velocity: number) => {
-    if (prefersReducedMotion()) {
-      x.jump(0);
-      setSide(null);
-      return;
-    }
-    animate(x, 0, {
-      ...SETTLE,
-      velocity: Math.max(-2400, Math.min(2400, velocity)),
-      onComplete: () => setSide(null),
+  const warm = useLatestCallback(() => {
+    if (glide.moving) return;
+    const center = shownRef.current;
+    const wanted = !keepWarm || dayDrag?.store.get().session
+      ? []
+      : ([-1, 1] as const).flatMap((dir) => {
+          const date = stripNeighbour(center, dir);
+          return date === undefined ? [] : [{ date, dir }];
+        });
+    startTransition(() => {
+      setLive(center);
+      setSides((prev) =>
+        prev.length === wanted.length &&
+        wanted.every((w) => prev.some((p) => p.date === w.date && p.dir === w.dir))
+          ? prev
+          : wanted,
+      );
     });
-  }, [x]);
+  });
+  const warmLater = useLatestCallback((delay: number) => {
+    window.clearTimeout(warmTimer.current);
+    warmTimer.current = window.setTimeout(warm, delay);
+  });
+  const [glide] = useState(() => createPageGlide(() => warmLater(WARM_DELAY_MS)));
 
-  // Shift the origin by one page before paint. The preview becomes the
-  // current page in place, including when a new swipe catches a moving page.
-  useLayoutEffect(() => {
-    const el = track.current;
-    if (target === shown || !el) return;
+  useEffect(() => {
+    if (keepWarm) warmLater(FIRST_WARM_DELAY_MS);
+    return () => window.clearTimeout(warmTimer.current);
+  }, [keepWarm, warmLater]);
+
+  const show = useLatestCallback((next: string | null, velocity: number) => {
+    const el = frame.current;
+    const from = shownRef.current;
+    if (!el || next === from) return;
     const today = todayYmd();
-    const dir = cmpYmd(target ?? today, shown ?? today) > 0 ? 1 : -1;
-    const width = el.clientWidth;
-    previousHeight.current = el.getBoundingClientRect().height;
-    const shift = x.get();
-    const start = dir * shift > 0 ? 0 : shift;
-    x.jump(start + dir * width);
-    setSide({ date: shown, dir: dir === 1 ? -1 : 1 });
-    setShown(target);
-    settle(releaseVelocity.current);
-    releaseVelocity.current = 0;
-  }, [target, shown, settle, x]);
+    const dir = cmpYmd(next ?? today, from ?? today) > 0 ? 1 : -1;
+    const x = glide.begin();
+    arrival.current = {
+      from: (dir * x > 0 ? 0 : x) + dir * el.clientWidth,
+      velocity,
+      height: el.getBoundingClientRect().height,
+    };
+    shownRef.current = next;
+    setShown(next);
+    setSides((prev) => [
+      { date: from, dir: dir === 1 ? -1 : 1 },
+      ...prev
+        .filter((side) => side.date !== next && side.date !== from)
+        .map((side) => ({ ...side, dir: 0 as const })),
+    ]);
+  });
 
   useLayoutEffect(() => {
-    const el = track.current;
-    const from = previousHeight.current;
-    previousHeight.current = 0;
-    if (!el || !from || prefersReducedMotion()) return;
+    const ours = settledNav !== seenNav.current;
+    seenNav.current = settledNav;
+    if ((ours && settledNav < issued.current) || target === shownRef.current) return;
+    show(target, 0);
+    setLive(target);
+  }, [target, settledNav, show]);
+
+  useLayoutEffect(() => {
+    const el = frame.current;
+    const next = arrival.current;
+    arrival.current = null;
+    if (!el || !next) return;
+    const reduced = prefersReducedMotion();
+    glide.set(next.from);
+    glide.settle(Math.max(-2400, Math.min(2400, next.velocity)), reduced);
     const to = el.offsetHeight;
-    if (Math.abs(from - to) < 2) return;
-    const resize = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+    if (reduced || Math.abs(next.height - to) < 2) return;
+    const resize = el.animate([{ height: `${next.height}px` }, { height: `${to}px` }], {
       duration: 280, easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
     });
     return () => resize.cancel();
-  }, [shown]);
+  }, [shown, glide]);
 
   const step = (dir: 1 | -1, velocity = 0) => {
-    const next = stripNeighbour(shown, dir);
+    const next = stripNeighbour(shownRef.current, dir);
     if (next === undefined || !onNavigate) return;
-    releaseVelocity.current = velocity;
     hapticSelect();
-    onNavigate(next);
+    show(next, velocity);
+    const nav = ++issued.current;
+    startTransition(() => {
+      setSettledNav(nav);
+      setLive(next);
+      onNavigate(next);
+    });
   };
 
   const swipe = useDaySwipe({
     enabled: !!onNavigate,
     onLock() {
-      x.stop();
-      drag.current = { origin: x.get(), width: track.current?.clientWidth || 1, dir: 0, next: undefined };
+      window.clearTimeout(warmTimer.current);
+      drag.current = { origin: glide.begin(), width: frame.current?.clientWidth || 1, dir: 0, next: undefined };
     },
     onMove(dx) {
       const g = drag.current;
@@ -200,23 +273,29 @@ export function DaySlider({
       const dir = offset < 0 ? 1 : -1;
       if (dir !== g.dir) {
         g.dir = dir;
-        g.next = stripNeighbour(shown, dir);
-        setSide(g.next === undefined ? null : { date: g.next, dir });
+        const next = stripNeighbour(shownRef.current, dir);
+        g.next = next;
+        if (next !== undefined)
+          setSides((prev) =>
+            prev.some((side) => side.date === next && side.dir === dir)
+              ? prev
+              : [...prev.filter((side) => side.date !== next && side.dir !== dir), { date: next, dir }],
+          );
       }
-      x.set(g.next === undefined
+      glide.set(g.next === undefined
         ? offset * 0.25 / (1 + Math.abs(offset) / 400)
         : Math.min(g.width, Math.max(-g.width, offset)));
     },
     onRelease(dx, velocity, cancelled) {
       const distance = Math.abs(dx);
-      const flick = distance >= 20 && Math.abs(velocity) >= FLICK_SPEED && dx * velocity > 0;
-      const far = distance >= Math.min(88, drag.current.width * 0.22);
+      const flick = distance >= 12 && Math.abs(velocity) >= FLICK_SPEED && dx * velocity > 0;
+      const far = distance >= Math.min(80, drag.current.width * 0.2);
       const reversing = dx * velocity < 0 && Math.abs(velocity) > 400;
       const dir = dx < 0 ? 1 : -1;
-      if (!cancelled && !reversing && (far || flick) && stripNeighbour(shown, dir) !== undefined) {
+      if (!cancelled && !reversing && (far || flick) && stripNeighbour(shownRef.current, dir) !== undefined) {
         step(dir, velocity);
       } else {
-        settle(cancelled ? 0 : velocity);
+        glide.settle(cancelled ? 0 : Math.max(-2400, Math.min(2400, velocity)), prefersReducedMotion());
       }
     },
     onStep: step,
@@ -224,32 +303,40 @@ export function DaySlider({
 
   // Keep Today mounted for its local state. Key other pages by date so
   // settling a swipe doesn't remount the list that was under the finger.
-  const pages = [null, shown, side?.date].filter(
-    (day, i, all): day is string | null => day !== undefined && all.indexOf(day) === i,
-  );
+  const today = todayYmd();
+  const pages = [null, shown, ...sides.map((side) => side.date)]
+    .filter((day, i, all) => all.indexOf(day) === i)
+    .sort((a, b) => cmpYmd(a ?? today, b ?? today));
   return (
     <div
       {...swipe}
       className="relative -mx-1.5 px-1.5 pb-16 pt-2 md:mx-0 md:min-h-[360px] md:px-0 md:pb-4 md:pt-5"
       style={onNavigate ? { touchAction: 'pan-y pinch-zoom' } : undefined}
     >
-      <div className={cn(side && 'overflow-x-clip')}>
-        <motion.div ref={track} className="relative" style={{ x }}>
-          {pages.map((day) => (
-            <div
-              key={day ?? 'today'}
-              data-board-day={day ?? 'today'}
-              inert={day !== shown}
-              aria-hidden={day !== shown || undefined}
-              className={day === shown ? undefined : day === side?.date
-                ? 'pointer-events-none absolute inset-x-0 top-0'
-                : 'hidden'}
-              style={day === side?.date ? { transform: `translateX(${side.dir * 100}%)` } : undefined}
-            >
-              {day === null ? todayContent : renderDay(day)}
-            </div>
-          ))}
-        </motion.div>
+      <div ref={frame} className="group/days data-[moving]:overflow-x-clip">
+        <div ref={glide.attach} className="relative">
+          {pages.map((day) => {
+            const side = day === shown ? undefined : sides.find((s) => s.date === day);
+            return (
+              <div
+                key={day ?? 'today'}
+                data-board-day={day ?? 'today'}
+                inert={day !== live}
+                aria-hidden={day !== live || undefined}
+                className={cn(
+                  day !== shown && !side && 'hidden',
+                  side && 'absolute inset-0 overflow-hidden opacity-0',
+                  side?.dir && 'group-data-[moving]/days:bottom-auto group-data-[moving]/days:overflow-visible group-data-[moving]/days:opacity-100',
+                )}
+                style={side ? { transform: `translateX(${(side.dir || 1) * 100}%)` } : undefined}
+              >
+                <PageLiveContext.Provider value={day === live}>
+                  {day === null ? todayContent : <DayPage day={day} renderDay={renderDay} />}
+                </PageLiveContext.Provider>
+              </div>
+            );
+          })}
+        </div>
       </div>
       {children}
     </div>
@@ -280,14 +367,80 @@ function PastBlockLoader({
   return null;
 }
 
+const DayTile = memo(function DayTile({
+  date, block, day, weekday, label, isToday, isSelected, isPast, known, allDone, dimmed, hovered, onSelect,
+}: {
+  date: string;
+  block: number;
+  day: number;
+  weekday: string;
+  label: string;
+  isToday: boolean;
+  isSelected: boolean;
+  isPast: boolean;
+  known: boolean;
+  allDone: boolean;
+  dimmed: boolean;
+  hovered: boolean;
+  onSelect: (date: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-date={date}
+      data-block={block}
+      aria-current={isToday ? 'date' : undefined}
+      aria-pressed={isSelected}
+      aria-label={`${label}${isToday ? ', today' : ''}${allDone ? ', all done' : ''}`}
+      tabIndex={isSelected ? 0 : -1}
+      onClick={() => onSelect(date)}
+      className={cn(
+        'group relative flex h-[46px] shrink-0 basis-[calc(100%/var(--visible))] cursor-inherit justify-center rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
+        dimmed && 'opacity-40',
+      )}
+    >
+      <span className={cn(
+        'relative flex h-full w-[calc(100%-4px)] max-w-[68px] flex-col items-center justify-center gap-1.5 rounded-[14px] motion-safe:transition-[background-color,color,transform] motion-safe:duration-150 group-active:scale-95',
+        isSelected
+          ? 'bg-primary text-primary-foreground'
+          : 'group-active:bg-primary/10 [@media(hover:hover)]:group-hover:bg-primary/10',
+        !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35 dark:ring-primary',
+        !isSelected && !isToday && (isPast ? 'text-muted-foreground' : 'text-foreground'),
+        hovered && 'scale-105 bg-primary/20 ring-2 ring-primary',
+      )}>
+        <span className={cn(
+          'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
+          !isSelected && !isToday && 'text-muted-foreground',
+        )}>{weekday}</span>
+        <span
+          key={`date-${known}`}
+          data-done={allDone || undefined}
+          className={cn(
+            doneStyles.date,
+            'text-base font-bold leading-none tabular-nums',
+            allDone && !isSelected && 'text-primary',
+          )}
+        >
+          {day}
+          {(isPast || isToday) && (
+            <span aria-hidden className={doneStyles.line}><span className={doneStyles.fill} /></span>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+});
+
 export function HomeWeekStrip({
   enabled,
   selected,
+  todayCleared,
   onSelect,
   className,
 }: {
   enabled: boolean;
   selected: string;
+  todayCleared?: boolean;
   onSelect: (date: string) => void;
   className?: string;
 }) {
@@ -298,7 +451,7 @@ export function HomeWeekStrip({
   const { byDate: currentWeek } = useBlock(today, 0, enabled);
   const dayDrag = useDayDrag();
   const dragHover = useDayDragValue((s) => s.hover);
-  const dragging = useDayDragValue((s) => !!s.session);
+  const dragging = useDeferredValue(useDayDragValue((s) => !!s.session));
 
   const dates = useMemo(() => {
     const first = -PAST_BLOCKS * 7 - HALF_WEEK;
@@ -337,11 +490,11 @@ export function HomeWeekStrip({
     });
   }, []);
 
-  const select = (date?: string) => {
+  const select = useLatestCallback((date?: string) => {
     if (!date || date === selected) return;
     hapticSelect();
     onSelect(date);
-  };
+  });
   const swipe = useDaySwipe({
     enabled,
     mouse: true,
@@ -446,51 +599,28 @@ export function HomeWeekStrip({
           }}
         >
           <div aria-hidden className="shrink-0 basis-[calc(50%-50%/var(--visible))]" />
-          {dates.map(({ date, block, day, weekday, label }) => {
-            const isToday = date === today;
-            const isSelected = date === selected;
+          {dates.map((item, i) => {
+            const { date, block } = item;
             const isPast = date < today;
-            const list = (block === 0 ? currentWeek?.[date] : pastData[date]) ?? [];
-            const allDone = isPast && list.length > 0 && list.every((t) => t.completed);
+            const isToday = date === today;
+            const list = block === 0 ? currentWeek?.[date] : pastData[date];
+            const known = isToday ? todayCleared !== undefined : !!list;
+            const allDone = isToday
+              ? !!todayCleared
+              : isPast && !!list?.length && list.every((t) => t.completed);
             return (
-              <button
+              <DayTile
                 key={date}
-                type="button"
-                data-date={date}
-                data-block={block}
-                aria-current={isToday ? 'date' : undefined}
-                aria-pressed={isSelected}
-                aria-label={`${label}${isToday ? ', today' : ''}${allDone ? ', all done' : ''}`}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => select(date)}
-                className={cn(
-                  'group relative flex h-[46px] shrink-0 basis-[calc(100%/var(--visible))] cursor-inherit justify-center rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
-                  dragging && isPast && 'opacity-40',
-                )}
-              >
-                <span className={cn(
-                  'relative flex h-full w-[calc(100%-4px)] max-w-[68px] flex-col items-center justify-center gap-1.5 rounded-[14px] motion-safe:transition-[background-color,color,transform] motion-safe:duration-150 group-active:scale-95',
-                  isSelected
-                    ? 'bg-primary text-primary-foreground'
-                    : 'group-active:bg-primary/10 [@media(hover:hover)]:group-hover:bg-primary/10',
-                  !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35 dark:ring-primary',
-                  !isSelected && !isToday && (isPast ? 'text-muted-foreground' : 'text-foreground'),
-                  dragHover === date && 'scale-105 bg-primary/20 ring-2 ring-primary',
-                )}>
-                  <span className={cn(
-                    'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
-                    !isSelected && !isToday && 'text-muted-foreground',
-                  )}>{weekday}</span>
-                  <span className="text-base font-bold leading-none tabular-nums">{day}</span>
-                  {allDone && (
-                    <Check
-                      aria-hidden
-                      strokeWidth={4}
-                      className="absolute -bottom-1 h-3.5 w-3.5 rounded-full border-2 border-[hsl(var(--card-raised))] bg-primary text-primary-foreground"
-                    />
-                  )}
-                </span>
-              </button>
+                {...item}
+                isToday={isToday}
+                isSelected={date === selected}
+                isPast={isPast}
+                known={known}
+                allDone={allDone}
+                dimmed={dragging && isPast && i >= index - DIM_SPAN}
+                hovered={dragHover === date}
+                onSelect={select}
+              />
             );
           })}
           <div aria-hidden className="shrink-0 basis-[calc(50%-50%/var(--visible))]" />
@@ -516,7 +646,7 @@ type PeekFly = {
   onCatch: () => void;
 };
 
-function PeekCardBody({
+const PeekCardBody = memo(function PeekCardBody({
   task,
   date,
   onOpen,
@@ -629,7 +759,7 @@ function PeekCardBody({
       />
     </div>
   );
-}
+});
 
 function PeekTaskCard({
   task,
@@ -643,7 +773,8 @@ function PeekTaskCard({
   onGroupGrab,
   collapsed,
   onToggle,
-  fly,
+  registerFly,
+  onCatch,
 }: {
   task: Task;
   date: string;
@@ -656,9 +787,23 @@ function PeekTaskCard({
   onGroupGrab?: GrabHandler;
   collapsed?: boolean;
   onToggle?: () => void;
-  fly?: PeekFly;
+  registerFly?: (key: string, el: HTMLElement | null) => void;
+  onCatch?: () => void;
 }) {
   const grabbedRef = useRef(false);
+  const open = useLatestCallback(() => {
+    if (!grabbedRef.current) onOpen?.();
+  });
+  const toggle = useLatestCallback(() => onToggle?.());
+  const catchFly = useLatestCallback(() => onCatch?.());
+  const cardFly = useMemo(
+    () =>
+      registerFly && {
+        ref: (el: HTMLElement | null) => registerFly(peekFlyKey(date, task.id), el),
+        onCatch: catchFly,
+      },
+    [registerFly, date, task.id, catchFly],
+  );
   return (
     <li
       data-peek-row
@@ -686,8 +831,8 @@ function PeekTaskCard({
       }}
     >
       <div className={cn('relative min-h-0 pb-3', collapsed && 'overflow-hidden')}>
-      <PeekCardBody task={task} date={date} tags={tags} onToggle={onToggle} fly={fly}
-        onOpen={onOpen && (() => { if (!grabbedRef.current) onOpen(); })} />
+      <PeekCardBody task={task} date={date} tags={tags} onToggle={onToggle && toggle} fly={onCatch && cardFly}
+        onOpen={onOpen && open} />
       <SelectRowOverlay
         task={task}
         radius={HOME_CARD_RADIUS}
@@ -775,7 +920,8 @@ export function DayPeek({
   const today = todayYmd();
   const { byDate, payableDays, loaded } = useBlock(today, blockOf(today, date), true);
   const dayDrag = useDayDrag();
-  const session = useDayDragValue((s) => s.session);
+  const live = useContext(PageLiveContext);
+  const session = useDayDragValue((s) => (live ? s.session : null));
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const section = sectionRef.current;
@@ -928,6 +1074,16 @@ export function DayPeek({
   const hiddenByFilters = allItems.length - list.length;
   const open = list.filter((t) => !t.completed).length;
   const tagById = useMemo(() => new Map((tags ?? []).map((t) => [t.id, t])), [tags]);
+  const tagsByTask = useMemo(
+    () =>
+      new Map(
+        list.map((task) => [
+          task.id,
+          (task.tags ?? []).map((id) => tagById.get(id)).filter((t): t is TaskMetaTag => !!t),
+        ]),
+      ),
+    [list, tagById],
+  );
   const dayName = isTomorrow ? 'Tomorrow' : date === addDays(today, -1) ? 'Yesterday' : weekdayLong(date);
   const summary =
     !loaded || list.length === 0
@@ -1019,9 +1175,7 @@ export function DayPeek({
           style={{ paddingBottom: !isSourceDay && !landed && targetIndex !== null ? gap : undefined }}
         >
           {list.map((task, i) => {
-            const cardTags = (task.tags ?? [])
-              .map((id) => tagById.get(id))
-              .filter((t): t is TaskMetaTag => !!t);
+            const cardTags = tagsByTask.get(task.id) ?? [];
             return (
               <PeekTaskCard
                 key={task.id}
@@ -1063,14 +1217,12 @@ export function DayPeek({
                 }
                 moving={!!session && !landed}
                 onToggle={isPast && !session ? () => void togglePast(task) : undefined}
-                fly={
+                registerFly={registerFly}
+                onCatch={
                   paysFlies && !session && catchFly && registerFly
-                    ? {
-                        ref: (el) => registerFly(peekFlyKey(date, task.id), el),
-                        onCatch: () => {
-                          if (pendingRef.current.has(task.id)) return;
-                          catchFly(peekFlyKey(date, task.id), () => togglePast(task, true));
-                        },
+                    ? () => {
+                        if (pendingRef.current.has(task.id)) return;
+                        catchFly(peekFlyKey(date, task.id), () => togglePast(task, true));
                       }
                     : undefined
                 }

@@ -84,6 +84,7 @@ import { TodayFlyCatch } from '@/components/fly-game/DailyFlyLink';
 import activityStyles from '@/components/home/ActivityCard.module.css';
 import { useFlyOfferHeight } from '@/components/ui/questRewardReveal';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
+import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
   useHomeRoomPresence,
@@ -137,6 +138,7 @@ const demoTasks: Task[] = [
   { id: 'g5', text: 'Eat a healthy meal', completed: true, order: 6 },
 ];
 
+type ListTask = Parameters<NonNullable<React.ComponentProps<typeof TaskList>['renderBullet']>>[0];
 const HOME_FILTER_BASE = { showCompleted: false };
 
 export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean }) {
@@ -814,6 +816,76 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
 
   const peekTasks = useDayTasks(user ? peekDate : null);
 
+  const catchFly = useLatestCallback((key: string, persist: () => Promise<void>) => {
+    void catchPeekFly(key, persist);
+  });
+  const backToToday = useCallback(() => setPeekDate(null), []);
+  const openFilters = useCallback(() => setFilterSheetOpen(true), []);
+  const addOnDay = useCallback((day: string) => {
+    setQuickText('');
+    setQuickSectionId(null);
+    setQuickDate(day);
+    setShowQuickAdd(true);
+  }, []);
+  const duplicateFromDay = useLatestCallback(duplicateTask);
+  const renderDay = useCallback(
+    (d: string) => (
+      <DayPeek
+        date={d}
+        onDuplicate={duplicateFromDay}
+        tags={tags}
+        onBackToToday={backToToday}
+        onAdd={addOnDay}
+        filters={filters}
+        onClearFilters={clearLensFilters}
+        registerFly={registerPeekFly}
+        catchFly={catchFly}
+        actions={
+          <>
+            <SelectDayTasksButton date={d} />
+            <FilterTriggerButton
+              compact
+              size="md"
+              onClick={openFilters}
+              activeCount={lensFilterCount}
+              open={filterSheetOpen}
+            />
+          </>
+        }
+      />
+    ),
+    [
+      addOnDay, backToToday, catchFly, clearLensFilters, duplicateFromDay,
+      filterSheetOpen, filters, lensFilterCount, openFilters, registerPeekFly, tags,
+    ],
+  );
+  const registerTodayFly = useCallback((id: string, el: HTMLElement | null) => {
+    flyRefs.current[id] = el;
+  }, []);
+  const renderTaskFly = useCallback(
+    (task: ListTask, isVisuallyDone: boolean, isPaused: boolean) => {
+      const done = !!task.completed || isVisuallyDone;
+      return (
+        <FlyPad
+          done={done}
+          paused={isPaused}
+          flyRef={(el) => registerTodayFly(task.id, el)}
+          value={
+            task.flyWorth ??
+            taskFlyWorthNow({
+              checklist: task.checklist,
+              streak: (task.streak ?? 0) + (task.completed ? 0 : 1),
+            })
+          }
+          data-hint={done ? undefined : 'task-fly'}
+          data-tag-ids={task.tags?.join(',') || undefined}
+          data-habit={task.type === 'weekly' ? 'true' : undefined}
+        />
+      );
+    },
+    [registerTodayFly],
+  );
+
   const { indices } = useWardrobeIndices(!!user);
 
   const frogIndices = indices;
@@ -1125,6 +1197,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
               <HomeWeekStrip
                 enabled={!!user}
                 selected={peekDate ?? todayYmd()}
+                todayCleared={isLoading ? undefined : dayCleared}
                 onSelect={(d) => setPeekDate(d === todayYmd() ? null : d)}
                 className="mt-2 px-1 md:mt-0 md:px-4"
               />
@@ -1146,39 +1219,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 <DaySlider
                   target={user ? peekDate : null}
                   onNavigate={user ? setPeekDate : undefined}
-                  renderDay={(d) => (
-                    <DayPeek
-                      date={d}
-                      onDuplicate={duplicateTask}
-                      tags={tags || []}
-                      onBackToToday={() => setPeekDate(null)}
-                      onAdd={(day) => {
-                        setQuickText('');
-                        setQuickSectionId(null);
-                        setQuickDate(day);
-                        setShowQuickAdd(true);
-                      }}
-                      filters={filters}
-                      onClearFilters={clearLensFilters}
-                      registerFly={registerPeekFly}
-                      catchFly={(key, persist) => void catchPeekFly(key, persist)}
-                      actions={
-                        <>
-                        <SelectTasksButton
-                          size="md"
-                          disabled={!peekTasks.some((t) => !t.completed)}
-                        />
-                        <FilterTriggerButton
-                          compact
-                          size="md"
-                          onClick={() => setFilterSheetOpen(true)}
-                          activeCount={lensFilterCount}
-                          open={filterSheetOpen}
-                        />
-                        </>
-                      }
-                    />
-                  )}
+                  renderDay={renderDay}
                   todayContent={
                 <TaskList
                   tasks={data}
@@ -1191,29 +1232,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                   toggle={handleToggle}
                   showConfetti={rate === 100}
                   visuallyCompleted={visuallyDone}
-                  renderBullet={(task, isVisuallyDone, isPaused) => {
-                    const done = !!task.completed || isVisuallyDone;
-                    return (
-                      <FlyPad
-                        done={done}
-                        paused={isPaused}
-                        flyRef={(el) => {
-                          flyRefs.current[task.id] = el;
-                        }}
-                        value={
-                          task.flyWorth ??
-                          taskFlyWorthNow({
-                            checklist: task.checklist,
-                            streak:
-                              (task.streak ?? 0) + (task.completed ? 0 : 1),
-                          })
-                        }
-                        data-hint={done ? undefined : 'task-fly'}
-                        data-tag-ids={task.tags?.join(',') || undefined}
-                        data-habit={task.type === 'weekly' ? 'true' : undefined}
-                      />
-                    );
-                  }}
+                  renderBullet={renderTaskFly}
                   onAddRequested={(prefill, _index, opts) => {
                     if (!user) {
                       router.push('/login');
@@ -1722,6 +1741,11 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     </HomeBulkProvider>
     </DayDragProvider>
   );
+}
+
+function SelectDayTasksButton({ date }: { date: string }) {
+  const tasks = useDayTasks(date);
+  return <SelectTasksButton size="md" disabled={!tasks.some((t) => !t.completed)} />;
 }
 
 function HomeActivities({ children }: { children: React.ReactNode }) {

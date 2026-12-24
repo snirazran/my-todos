@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { FriendFocusScene } from '@/components/ui/FriendFocusScene';
 import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { RoomScene } from '@/components/room/RoomScene';
+import { FocusBubble, FOCUS_BOB, useFocusLeft } from './FocusBubble';
 import { PinnedSticker } from './PondSticker';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
@@ -24,12 +24,11 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
   onReady: () => void;
 }) {
   const friendRef = useRef<FrogHandle | null>(null);
-  const boxRef = useRef<HTMLDivElement | null>(null);
   const myRef = useRef<FrogHandle | null>(null);
-  const [mouthOpen, setMouthOpen] = useState(false);
   const [landed, setLanded] = useState(false);
   const [visited, setVisited] = useState(false);
   const reduceMotion = useReducedMotion();
+  const { focusing } = useFocusLeft(entry);
   const { metrics, guest } = room;
   const safeTop = roomSafeTop(metrics);
 
@@ -48,10 +47,6 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
         <RoomScene metrics={metrics} centerX={room.centerX} look={entry.roomLook ?? DEFAULT_ROOM_LOOK} safeTop
           active={entered && !covered} className="absolute inset-0" />
       </div>
-      {landed && !reduceMotion && (
-        <FriendFocusScene frogRef={friendRef} frogBoxRef={boxRef}
-          active={entered && !covered && !!entry.focusing} onGrabActive={setMouthOpen} />
-      )}
       {myIndices && (
         <div className="pointer-events-none absolute z-[6]" style={{
           left: guest.left, top: `calc(${safeTop} + ${guest.top}px)`,
@@ -69,7 +64,7 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
           )}
         </div>
       )}
-      <div ref={boxRef} className="pointer-events-none absolute z-[5]" style={{
+      <div className={cn('pointer-events-none absolute z-[5]', focusing && landed && FOCUS_BOB)} style={{
         left: room.frogLeft, top: `calc(${safeTop} + ${metrics.frogTop}px)`,
         width: metrics.frogWidth, height: metrics.frogHeight,
       }}>
@@ -77,9 +72,10 @@ export function FriendRoom({ entry, room, myIndices, entered, covered, onReady }
           <FrogSnapshot width={metrics.frogWidth} height={metrics.frogHeight} visualOffsetY={0} indices={entry.indices} />
         ) : entered && (
           <Frog ref={friendRef} width={metrics.frogWidth} height={metrics.frogHeight} visualOffsetY={0}
-            indices={entry.indices} mouthOpen={mouthOpen} paused={covered} onDressed={onReady}
+            indices={entry.indices} paused={covered} onDressed={onReady}
             mouthOffset="auto" arrive="drop" onArrived={() => setLanded(true)} />
         )}
+        {focusing && (landed || reduceMotion) && <FocusBubble width={metrics.frogWidth} fit={0.5} />}
         {landed && !reduceMotion && <GoldenCompanion frogRef={friendRef} show={!!entry.premium} who={entry.userId} alwaysPlay />}
         <PinnedSticker pin={entry.stickerPin} size={62} />
       </div>

@@ -338,74 +338,69 @@
 .tabs button { min-height: 44px; border-radius: 13px; font-weight: 600; }
 .tabs [aria-pressed=true] { background: var(--tint); color: var(--leaf); padding-inline: 10px; }
 .timer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  --dive-ink: #14432f;
   isolation: isolate;
   position: relative;
   justify-self: center;
   width: min(100%, 410px);
   height: clamp(570px, 72svh, 660px);
-  padding: 40px 13px 14px;
   overflow: hidden;
   border-radius: 36px;
-  color: var(--pond-ink);
   box-shadow: 0 18px 36px -16px #12302855;
 }
-.timer .scenery { object-fit: cover; object-position: 50% 72%; z-index: -2; }
-.timer::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 50%, #08322852); z-index: -1; }
-.currency {
+.timerSubject {
   position: absolute;
-  left: 14px;
-  top: 14px;
+  top: 18px;
+  left: 50%;
   display: flex;
+  width: max-content;
+  min-height: 58px;
   align-items: center;
-  padding: 0 13px;
+  gap: 8px;
+  padding: 4px 20px 4px 8px;
   border-radius: 24px;
-  min-height: 40px;
-  font-weight: 700;
-  background: var(--surface);
-  box-shadow: 0 3px 9px #092d1e2e;
+  background: white;
+  box-shadow: 0 4px 0 #dfe5dc;
+  color: #14432f;
+  font-size: 18px;
+  font-weight: 800;
+  transform: translateX(-50%);
 }
-.timerControls { display: grid; gap: 17px; }
-.progress { display: grid; font-size: 13px; font-weight: 700; }
-.progress button { flex: none; padding-inline: 6px; }
+.timerReadout {
+  position: absolute;
+  inset: 34px 60px auto;
+  color: var(--dive-ink);
+  font-weight: 700;
+  text-align: center;
+}
+.timerReadout p { margin: 0; font-size: 17px; }
+.timerReadout span { font-size: 64px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1.1; }
+.timerReset {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: white;
+  color: #14432f;
+}
+.timerControls { position: absolute; inset: auto 16px 22px; }
+.timerWheel { position: absolute; bottom: calc(100% + 14px); left: 50%; z-index: 5; transform: translateX(-50%); }
 .ladder button { display: grid; justify-items: center; align-content: end; gap: 10px; width: 100%; border-radius: 20px; }
 .ladder button[aria-pressed=false] { opacity: .82; }
 .ladder button:hover { transform: translateY(-4px); opacity: 1; }
 .ladder button[aria-pressed=true] img { filter: drop-shadow(0 0 14px #ffdc6970); }
 .week { overflow: clip; max-width: 420px; margin-inline: auto; color: white; }
 .week p { font-size: 15px; margin-bottom: 0; min-height: 3.3em; }
-@keyframes afterCatch { from { visibility: hidden; } to { visibility: visible; } }
-@keyframes openPond {
-  from { clip-path: circle(12% at 50% 57%); }
-  to { clip-path: circle(80% at 50% 57%); }
-}
-@keyframes clockIn {
-  from { transform: translateY(74px) scale(.65); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@keyframes controlsIn {
-  from { transform: translateY(115%); }
-  to { transform: none; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .timer :global(.frog-bubble) { animation: afterCatch 1.05s step-end; }
-  .timer[data-entered=false] { clip-path: circle(12% at 50% 57%); }
-  .timer[data-entered=true] { animation: openPond .88s cubic-bezier(.32,.05,.16,1) both; }
-  .timer[data-entered=true] .readout { animation: clockIn .56s .31s cubic-bezier(.18,.9,.25,1.1) backwards; }
-  .timer[data-entered=true] .timerControls { animation: controlsIn .53s .53s cubic-bezier(.17,.9,.31,1) backwards; }
-  .timer[data-entered=true] .currency { animation: pop .38s .61s backwards; }
-}
 @media (max-width: 740px) {
-  .timer { height: clamp(525px, 74svh, 620px); padding: 44px 10px 10px; }
+  .timer { height: clamp(525px, 74svh, 620px); }
   .week { font-size: 14px; }
   .tabs button[aria-pressed=true] { padding-inline: 6px; }
 }
 @media (max-width: 380px) {
-  .timer .timerControls { padding-inline: 8px; }
-  .timer .timerControls button { font-size: 15px; }
-  .timer .timerControls button > span:last-child { font-size: 11px; }
   .week p { font-size: 14px; }
 }
 

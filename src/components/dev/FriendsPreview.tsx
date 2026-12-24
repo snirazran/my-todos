@@ -25,10 +25,10 @@ import { KEEPSAKES, partyKeepsake, type Keepsake, type PondData } from '@/lib/fr
 
 const indices = { skin: 0, hat: 6, body: 1, hand_item: 0 };
 const FRIENDS: FriendSummary[] = [
-  { userId: 'maya', name: 'Maya', frogName: 'Pebble', indices: { skin: 1, hat: 3, body: 3, hand_item: 0 }, fliesToday: 12, tasksToday: 3, focusing: true, pinnedKeepsakeId: 'quiet-company', streak: 12, premium: true },
-  { userId: 'noam', name: 'Noam', frogName: 'Beans', indices: { skin: 2, hat: 4, body: 0, hand_item: 3 }, fliesToday: 8, tasksToday: 2, pinnedKeepsakeId: 'seven-together', streak: 4 },
-  { userId: 'alex', name: 'Alex with a very long display name', frogName: 'Sprout', indices: { skin: 0, hat: 1, body: 0, hand_item: 1 }, fliesToday: 0, tasksToday: 0 },
-  { userId: 'leo', name: 'Leo', frogName: 'Puddle', indices: { skin: 1, hat: 0, body: 1, hand_item: 0 }, fliesToday: 4, tasksToday: 1, streak: 1, premium: true },
+  { userId: 'maya', name: 'Maya', frogName: 'Pebble', indices: { skin: 1, hat: 3, body: 3, hand_item: 0 }, fliesToday: 12, tasksToday: 3, focusing: true, focusEndsAt: new Date(Date.now() + 17.5 * 60_000).toISOString(), focusLevel: 21, pinnedKeepsakeId: 'quiet-company', streak: 12, premium: true },
+  { userId: 'noam', name: 'Noam', frogName: 'Beans', indices: { skin: 2, hat: 4, body: 0, hand_item: 3 }, fliesToday: 8, tasksToday: 2, focusLevel: 6, pinnedKeepsakeId: 'seven-together', streak: 4 },
+  { userId: 'alex', name: 'Alex with a very long display name', frogName: 'Sprout', indices: { skin: 0, hat: 1, body: 0, hand_item: 1 }, fliesToday: 0, tasksToday: 0, focusLevel: 3 },
+  { userId: 'leo', name: 'Leo', frogName: 'Puddle', indices: { skin: 1, hat: 0, body: 1, hand_item: 0 }, fliesToday: 4, tasksToday: 1, focusLevel: 9, streak: 1, premium: true },
 ];
 const GIFTS = ['skin_blue', 'body_sailor_scarf', 'hat_pirate', 'skin_rainbow'].map(id => { const item = CATALOG.find(item => item.id === id)!; return { id, name: item.name, itemId: id, item }; });
 const PREVIEW_CONFIG = { headline: 'Share Frogress, get rewards!', subheading: 'Invite a friend to gift them an outfit and earn rewards for yourself!', shareTitle: 'Join my pond', shareMessage: 'A welcome gift for you', giftOptions: GIFTS, rewards: ['hat_sailor', 'hat_pirate', 'skin_rainbow'].map((id, index) => { const item = CATALOG.find(item => item.id === id)!; return { tier: index + 1, label: (index + 1) + ['st', 'nd', 'rd'][index] + ' friend', item, itemId: id, rewards: [{ type: 'ITEM', itemId: id }] }; }) };
@@ -184,7 +184,7 @@ export function FriendsPreview() {
       {unwrap && <OpenGift gift={{ id: 'preview-' + unwrap, createdAt: Date.now(), from: 'Maya',
         sticker: unwrap === 'sticker' ? STICKERS[3] : undefined }} onClose={() => setUnwrap(undefined)} />}
       <div className="fixed inset-0 z-0 overflow-y-auto">
-        <PondScene indices={indices} premium={plusMe} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || album || !!memory || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} keepsakes={keepsakes} onOpenMemories={() => setAlbum(true)} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
+        <PondScene indices={indices} premium={plusMe} focusLevel={4} friends={friends} stickerPin={busy ? sticker : undefined} onManageStickers={() => setView('stickers')} paused={!!view || buddyPicker || !!buddy || roomOpen || album || !!memory || !!detail || inviteOpen || goalOpen} pinnedKeepsakeId={pinned} keepsakes={keepsakes} onOpenMemories={() => setAlbum(true)} onOpenFriend={setDetail} onInvite={() => setInviteOpen(true)}>
           <PondHeader count={friends.length} alerts={alerts} onOpen={() => setView(busy ? 'inbox' : 'friends')} />
           <div data-fly-sheet className={POND_OVERLAY_BOTTOM}>
             <PondFriendActions onAdd={() => setInviteOpen(true)} onBuddy={() => setGoalOpen(true)} />

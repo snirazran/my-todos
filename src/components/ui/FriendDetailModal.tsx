@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusLeft } from '@/components/ui/friends/FocusBubble';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { MoreVertical, X, UserMinus, Check, ChevronRight, Loader2, Clock } from 'lucide-react';
@@ -294,8 +295,9 @@ function FriendTopBar({ entry, name, compact, onClose, onRemove }: {
 
 function FriendFacts({ entry, viewerPremium, pieces }: { entry: FriendSummary; viewerPremium?: boolean; pieces: number }) {
   const chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full bg-card px-2.5 text-[14px] font-bold text-foreground shadow-[0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08)]';
+  const focus = useFocusLeft(entry);
   const streak = entry.streak ?? 0;
-  if (!entry.focusing && !streak && !entry.fliesToday && !pieces && !entry.premium) return null;
+  if (!focus.focusing && !streak && !entry.fliesToday && !pieces && !entry.premium) return null;
   const plus = 'inline-flex min-h-8 items-center gap-1 rounded-full bg-[#f5c84c] px-2.5 text-[14px] font-black text-[#3a2700] shadow-[inset_0_-2px_0_rgba(168,122,14,0.55)]';
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -305,9 +307,9 @@ function FriendFacts({ entry, viewerPremium, pieces }: { entry: FriendSummary; v
           Plus member<ChevronRight className="-mr-1 size-4" strokeWidth={3} aria-hidden />
         </button>
       ) : <span className={plus}>Plus member</span>)}
-      {entry.focusing && (
+      {focus.focusing && (
         <span className={cn(chip, 'font-black text-primary')}>
-          <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />Focusing now
+          <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />{focus.label === 'Focusing' ? 'Focusing now' : `In focus, ${focus.label}`}
         </span>
       )}
       {streak > 0 && <span className={chip}><StreakFlame className="text-orange-500 dark:text-orange-400" />{streak} day streak</span>}

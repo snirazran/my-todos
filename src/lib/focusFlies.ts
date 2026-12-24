@@ -4,7 +4,6 @@ export const FOCUS_FLY_DAILY_CAP = 5;
 export const DEEP_FOCUS_MIN_SECONDS = 15 * 60;
 export const DEEP_FOCUS_BONUS_FLIES = 1;
 export const DEEP_FOCUS_DAILY_CAP = 1;
-export const SCENE_FLY_MAX = 3;
 
 // The deep-focus pledge is "live" while an unbroken focus phase long enough
 // to qualify is selected/running — every surface uses this to show/hide the
@@ -177,15 +176,6 @@ export function focusPhaseCatches({
   };
 }
 
-export function focusPhaseMarks(input: PhaseInput): number[] {
-  const schedule = phaseSchedule(input);
-  const marks: number[] = [];
-  for (let index = 1; index <= schedule.owed; index += 1) {
-    marks.push(Math.min(1, markSecond(schedule, index) / schedule.full));
-  }
-  return marks;
-}
-
 // Focused seconds banked EARLIER today, outside the running session — the
 // baseline a session's catch count counts up from. Stays stable as the session
 // grows (both totals grow together), so the count never ticks backwards.
@@ -195,16 +185,4 @@ export function priorDayFocusSeconds(
 ): number {
   if (!daily) return 0;
   return Math.max(0, (daily.focusSeconds ?? 0) - Math.max(0, sessionFocusSeconds));
-}
-
-// The ambient swarm every surface renders for a focus session: exactly the
-// flies this session can still catch, capped at SCENE_FLY_MAX so a long
-// session doesn't crowd the card. A session that earns nothing shows nothing,
-// and each catch removes one unless there are more still owed. Both the timer
-// sheet and the home hero derive their count from here so they always agree.
-export function sceneFlyCount(fliesRemaining: number, max = SCENE_FLY_MAX): number {
-  return Math.max(
-    0,
-    Math.min(Math.min(SCENE_FLY_MAX, max), Math.floor(fliesRemaining)),
-  );
 }

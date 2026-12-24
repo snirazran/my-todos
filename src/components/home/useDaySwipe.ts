@@ -8,10 +8,20 @@ type Gesture = {
   x: number;
   y: number;
   lastX: number;
-  lastTime: number;
-  velocity: number;
+  trail: { x: number; t: number }[];
   locked: boolean;
 };
+
+const LOCK_PX = 8;
+const TRAIL_MS = 90;
+
+function trailVelocity(trail: Gesture['trail'], now: number) {
+  const recent = trail.filter((p) => now - p.t <= TRAIL_MS);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (!first || last.t - first.t < 8) return 0;
+  return ((last.x - first.x) * 1000) / (last.t - first.t);
+}
 
 function blocked(target: EventTarget | null, root: HTMLElement) {
   // Events from sheets portalled into document.body also reach React parents.
@@ -71,8 +81,7 @@ export function useDaySwipe({
     gesture.current = null;
     if (!g.locked) return;
     const cancelled = e.type !== 'pointerup' || !!dayDrag?.store.get().session;
-    const velocity = e.timeStamp - g.lastTime > 80 ? 0 : g.velocity;
-    onRelease(g.lastX - g.x, velocity, cancelled);
+    onRelease(g.lastX - g.x, trailVelocity(g.trail, e.timeStamp), cancelled);
   };
 
   return {
@@ -83,30 +92,30 @@ export function useDaySwipe({
       if (!enabled || (!mouse && e.pointerType === 'mouse') || blocked(e.target, e.currentTarget)) return;
       gesture.current = {
         id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX,
-        lastTime: e.timeStamp, velocity: 0, locked: false,
+        trail: [{ x: e.clientX, t: e.timeStamp }], locked: false,
       };
     },
     onPointerMoveCapture(e: PointerEvent<HTMLDivElement>) {
       const g = gesture.current;
       if (!g || g.id !== e.pointerId) return;
-      const dx = e.clientX - g.x;
       if (!g.locked) {
+        const dx = e.clientX - g.x;
         const dy = e.clientY - g.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < LOCK_PX) return;
         if (Math.abs(dx) <= Math.abs(dy) || dayDrag?.store.get().session) {
           gesture.current = null;
           return;
         }
         g.locked = true;
+        g.x += Math.sign(dx) * LOCK_PX;
         suppressClick.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
         onLock();
       }
-      const dt = e.timeStamp - g.lastTime;
-      if (dt > 0) g.velocity = 0.75 * (e.clientX - g.lastX) * 1000 / dt + 0.25 * g.velocity;
-      g.lastTime = e.timeStamp;
+      g.trail.push({ x: e.clientX, t: e.timeStamp });
+      while (e.timeStamp - g.trail[0].t > TRAIL_MS) g.trail.shift();
       g.lastX = e.clientX;
-      onMove(dx);
+      onMove(e.clientX - g.x);
     },
     onPointerUpCapture: finish,
     onPointerCancelCapture: finish,
