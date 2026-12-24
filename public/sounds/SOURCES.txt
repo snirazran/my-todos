@@ -1,13 +1,15 @@
-All source recordings used in this folder are public domain (Creative Commons CC0 1.0). No attribution is required.
+Every file in this folder was generated for Frogress in Higgsfield, then cut, tuned to G major,
+layered and leveled by scripts/sounds/build.py. No third-party samples are used.
 
-Every file is composed for Frogress by scripts/sounds/render.py.
-  Instruments: VCSL by Versilian Studios (CC0)  https://github.com/sgossner/VCSL
-    Marimba, Grand Piano (Kawai), Vibraphone (soft mallets), Ocarina, Slit Drum, Shaker
-  Frog voice, water drops, tones, thumps, splashes, foil and air: synthesized by the script
+Models
+  mirelo_text_to_sfx_2: taps, pops, thumps, foil, whooshes, the tongue
+  elevenlabs_music_v2_5: task notes, runs and the longer melodies
 
-To rebuild:
-  git clone --depth 1 https://github.com/sgossner/VCSL
-  pip install numpy scipy soundfile
-  python scripts/sounds/render.py --samples VCSL --tone wood
-  Other tone: felt (soft piano leads instead of marimba)
-  --bright 0 is muted, 1 is the brightest. The app uses the default.
+To rebuild
+  pip install numpy scipy
+  ffmpeg with the rubberband filter must be installed
+  python3 scripts/sounds/build.py --masters <folder with the Higgsfield recordings>
+  --only pack- writes just the files whose names start with pack-
+
+The original recordings are not in the repository. They are in the project's files,
+under app-sounds/higgsfield/masters.

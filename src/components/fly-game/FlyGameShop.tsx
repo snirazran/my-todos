@@ -14,6 +14,7 @@ import {
 } from '@/hooks/useInventory';
 import { mutateBackgrounds, useBackgrounds, type BackgroundItem } from '@/hooks/useBackgrounds';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
+import { playPurchaseFanfare } from '@/lib/catchSounds';
 import { isTradeOnlyRarity } from '@/lib/skins/catalog';
 import type { ItemDef } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
@@ -101,6 +102,7 @@ export function FlyGameShop({ open, onClose }: { open: boolean; onClose: () => v
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Purchase failed');
       hapticImpact();
+      playPurchaseFanfare(0);
       showNotice(`${entry.name} unlocked!`);
       refreshCurrencyAndCloset();
     } catch (error) {

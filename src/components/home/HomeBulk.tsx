@@ -27,6 +27,7 @@ import { monthlyRepeatLabel } from '@/components/ui/quick-add/utils';
 import type { RepeatMode, RepeatRule } from '@/components/ui/quick-add/utils';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
+import { playDelete } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
 
 type BulkTask = {
@@ -212,6 +213,7 @@ export function HomeBulkProvider({
       const remaining: string[] = result.remainingIds;
       const applied = count - remaining.length;
       const message = applied ? resultLabel(change, applied) : '';
+      if (applied && change.op === 'delete') playDelete();
       if (remaining.length) {
         setPicked(remaining);
         const reason = result.blockedRepeats

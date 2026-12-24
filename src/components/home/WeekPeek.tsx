@@ -66,7 +66,7 @@ import {
   type GrabHandler,
 } from '@/components/home/DayDrag';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
-import { playTaskDone } from '@/lib/catchSounds';
+import { playDelete, playTaskDone } from '@/lib/catchSounds';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
@@ -728,6 +728,7 @@ const PeekCardBody = memo(function PeekCardBody({
         <button
           type="button"
           data-arrival-slot
+          data-tap-sound={done ? 'undo' : 'off'}
           aria-pressed={done}
           aria-label={done ? `Mark “${task.text}” not done` : `Mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
@@ -1037,6 +1038,7 @@ export function DayPeek({
         }),
       });
       if (!res.ok || !(await res.json()).ok) throw new Error();
+      if (!editing) playDelete();
       void mutate(blockKey(today, blockOf(today, date)), (cur?: RangeResponse) => {
         if (!cur?.byDate?.[date]) return cur;
         const items = cur.byDate[date];

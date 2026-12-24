@@ -51,6 +51,7 @@ import { isContainerTaskId } from '@/lib/focusSubject';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { Icon } from '@/components/ui/Icon';
 import { hapticSelect } from '@/lib/haptics';
+import { playDelete } from '@/lib/catchSounds';
 import {
   QuickFilterSheet,
   FilterTriggerButton,
@@ -1254,6 +1255,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                       router.push('/login');
                       return;
                     }
+                    playDelete();
                     deleteTask(id);
                   }}
                   onDeleteFromWeek={(taskId) => {
@@ -1262,6 +1264,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                       return;
                     }
                     // Delete the whole repeat series (group or weekly).
+                    playDelete();
                     deleteTaskSeries(taskId);
                   }}
                   onDoLater={(id) => {
