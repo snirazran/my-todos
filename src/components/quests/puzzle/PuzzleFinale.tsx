@@ -36,7 +36,7 @@ export function PuzzleFinale({ title, children }: { title: string; children: Rea
       <div className={styles.finaleFrog}>
         <span aria-hidden className={styles.rays} />
         <div>
-          <Frog width="100%" height="100%" visualOffsetY={0} indices={GALA.look} arrive="rise" greet="tada"
+          <Frog width="100%" height="100%" visualOffsetY={0} indices={GALA.look} arrive="rise" greet="flip"
             placeholder={<span aria-hidden className={styles.finaleStill} style={{ backgroundImage: `url(${GALA.frog})` }} />} />
         </div>
       </div>

@@ -61,7 +61,7 @@ export function ClimbMoment({ view, climb, open, onClose }: {
     playLeapLand();
     hapticCelebrate();
     burstConfetti();
-    if (!reduce) frog.current?.fireEmote(rank <= 3 ? 'tada' : 'celebrate');
+    if (!reduce) frog.current?.fireEmote(rank === 1 ? 'flip' : rank <= 3 ? 'tada' : 'celebrate');
   });
 
   const places = from - rank;

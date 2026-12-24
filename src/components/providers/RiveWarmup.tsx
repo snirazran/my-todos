@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { FROG_RIVE_ASSET_URL } from '@/lib/frogRiveUrl';
 import {
   FLY_RIVE_ASSET_URL,
   MERCHANT_RIVE_ASSET_URL,
@@ -23,7 +24,7 @@ export function RiveWarmup() {
 
     let cancelled = false;
     let id: number | undefined;
-    void preloadRiveAsset('/frog_idle.riv').then(() => {
+    void preloadRiveAsset(FROG_RIVE_ASSET_URL).then(() => {
       if (cancelled) return;
       id = idle(() => {
         preloadRiveAsset('/idle_gift.riv');

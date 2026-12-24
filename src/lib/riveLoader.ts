@@ -1,4 +1,5 @@
 import { EventType, RiveFile, RuntimeLoader } from '@rive-app/react-canvas-lite';
+import { FROG_RIVE_ASSET_URL } from './frogRiveUrl';
 import { RIVE_WASM_VERSION } from './riveWasmVersion';
 
 if (typeof window !== 'undefined') {
@@ -93,7 +94,7 @@ let frogFileLoad: Promise<RiveFile | null> | null = null;
 export const preloadFrogFile = (): Promise<RiveFile | null> => {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (frogFile) return Promise.resolve(frogFile);
-  frogFileLoad ??= preloadRiveAsset('/frog_idle.riv')
+  frogFileLoad ??= preloadRiveAsset(FROG_RIVE_ASSET_URL)
     .then((url) => {
       const file = new RiveFile({ src: url });
       return file.init().then(() => {

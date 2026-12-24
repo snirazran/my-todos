@@ -144,7 +144,7 @@ export function ThanksPond({ look, frog, trick, playId, onPlay, mystery }: {
   const frozen = !!useReducedMotion();
   return (
     <div className={styles.thanksPond}>
-      <div className={styles.actors} data-loop={(trick !== null && tricks[trick].emote === 'dizzy') || undefined}>
+      <div className={styles.actors} data-loop={(trick !== null && tricks[trick].emote === 'flip') || undefined}>
         <PlusPad />
         <Pet look={look} frog={frog} frozen={frozen} showFly={false} />
         <GoldenBuddy mystery={mystery} trick={trick === null ? undefined : tricks[trick]} playId={playId} onPlay={onPlay} />
@@ -707,7 +707,7 @@ export function PlusPlayground({
                 night={night} onNightChange={setNight} />
             ) : (
               <>
-                <div className={styles.actors} ref={pond} data-loop={(scene === 'companion' && trick?.emote === 'dizzy') || undefined}>
+                <div className={styles.actors} ref={pond} data-loop={(scene === 'companion' && trick?.emote === 'flip') || undefined}>
                   <PlusPad />
                   {next && showPreview && !wearable ? (
                     <div className={styles.bonusPreview}>
