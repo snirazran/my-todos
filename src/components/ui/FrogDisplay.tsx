@@ -20,6 +20,7 @@ import {
   type FrogSpeechContext,
 } from '@/lib/frogSpeech';
 import { useScreenBusy } from '@/lib/popupGate';
+import { isLaunchDone, onLaunchDone } from '@/lib/launchGate';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import {
   takePushGreeting,
@@ -210,8 +211,10 @@ export function FrogDisplay({
     null,
   );
 
+  const [launched, setLaunched] = React.useState(isLaunchDone);
+  React.useEffect(() => onLaunchDone(() => setLaunched(true)), []);
   React.useEffect(() => {
-    if (!pendingGreeting || !speechEnabled || fixedSpeech || paused) return;
+    if (!pendingGreeting || !speechEnabled || fixedSpeech || paused || !launched) return;
     const confirmed = !!pendingGreeting.nextCount && streakView?.checkedInToday &&
       streakView.lastDayKey === pendingGreeting.day && streakView.count === pendingGreeting.nextCount;
     const show = () => {
@@ -227,7 +230,7 @@ export function FrogDisplay({
       ? Math.max(0, pendingGreeting.at + 5000 - Date.now()) : 250;
     const timer = window.setTimeout(show, delay);
     return () => window.clearTimeout(timer);
-  }, [pendingGreeting, speechEnabled, fixedSpeech, paused, frogRef, streakView?.count, streakView?.checkedInToday, streakView?.lastDayKey]);
+  }, [pendingGreeting, speechEnabled, fixedSpeech, paused, launched, frogRef, streakView?.count, streakView?.checkedInToday, streakView?.lastDayKey]);
 
   const { seenIntros, backgroundRefundFlies, markIntroSeen, isLoading: loadingIntros } = useIntros(speechEnabled);
   const screenBusy = useScreenBusy();
