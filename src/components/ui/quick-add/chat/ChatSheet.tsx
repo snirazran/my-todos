@@ -374,6 +374,7 @@ function loadThread(key: string): Stored {
 
 const PICK_MS = 360;
 const TYPING_PAUSE_MS = 900;
+const SLOW_SAVE_MS = 1200;
 
 export default function ChatSheet({
   chat,
@@ -570,6 +571,16 @@ export default function ChatSheet({
       recent.askingAbout || recent.clarification || recent.pending || recent.choices?.length)));
   const continuing = recent && !quiet;
   const clear = (!!job && !failed && !picked) || !!notice || undone;
+  const adding = inline && !!job?.created && !failed && !picked;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!adding) return;
+    const timer = window.setTimeout(() => setSlow(true), SLOW_SAVE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [adding]);
   const starting = inline && !clear && (browse || !continuing || !!picked);
   const canChange = starting && hasGoals && changing && !hasDraft;
   const showAnswer = !!continuing && !undone && !hasDraft && !recording && !job && !thinking && !browse;
@@ -590,6 +601,7 @@ export default function ChatSheet({
     const reply = recording ? (example ? 'I’m listening… Try “' + example + '”.' : 'I’m listening…')
       : undone ? 'Poof. Undone.'
       : thinking ? (cramped ? '' : 'Hmm, let me think…')
+      : adding ? (slow ? 'One sec, adding it…' : '')
       : continuing ? boardReply(recent)
       : cramped ? ''
       : hasDraft ? (touch ? 'Tap the arrow when you’re ready.' : 'Press Enter when you’re ready.')
@@ -597,7 +609,7 @@ export default function ChatSheet({
       : 'What’s next? Type it, say it or tap an idea.';
     speaker(reply);
     return () => speaker(null);
-  }, [speaker, continuing, recent, undone, recording, inline, open, canChange, hasDraft, cramped, touch, quiet, notice, job, thinking, boardTasks]);
+  }, [speaker, continuing, recent, undone, recording, inline, open, canChange, hasDraft, cramped, touch, quiet, notice, job, thinking, adding, slow, boardTasks]);
 
   // A confirmed creation hands off to the board immediately. Keep a new
   // draft or an unanswered prompt intact if it arrived during the request.
@@ -1714,10 +1726,10 @@ export default function ChatSheet({
           </>
         )}
         </>}
-        {inline && <div className={s.sr} role="status">{showAnswer ? boardReply(recent) : undone ? 'Undone' : ''}</div>}
+        {inline && <div className={s.sr} role="status">{showAnswer ? boardReply(recent) : undone ? 'Undone' : adding ? job?.status : ''}</div>}
         <div
           inert={!!menu || browse || recording || !!thinking}
-          hidden={browse || (inline && !showAnswer && !job)}
+          hidden={browse || (inline && !showAnswer && (!job || adding))}
           ref={log}
           role="log"
           aria-label="Goal conversation"
@@ -1967,7 +1979,7 @@ export default function ChatSheet({
               </div>
             );
           })}
-          {job && !picked && (
+          {job && !picked && !adding && (
             <div className={s.pending}>
               {!inline && history[last]?.text !== job.label && (
                 <div className={s.mine}>

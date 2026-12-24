@@ -1205,12 +1205,6 @@
 .root[data-inline] .option:not([data-picked]) { background: hsl(var(--card-raised)); }
 .root[data-inline] .pending [role=status] { text-align: center; padding: 6px; color: var(--pond-eyebrow); font-weight: 600; }
 .root[data-inline] .log:has(.pending) { align-self: center; padding: 4px 13px; }
-.root[data-inline] .log:has(.addingGoal) {
-  padding: 0;
-  border-radius: 20px;
-  background: hsl(var(--card-raised));
-  box-shadow: 0 2px var(--pond-chip-line), var(--float);
-}
 .root .pending :is(.addingGoal, .thinking)[role=status] {
   display: flex;
   align-items: center;
