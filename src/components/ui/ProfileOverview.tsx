@@ -52,7 +52,7 @@ function Achievements({ rows, onOpenQuests }: { rows: ProfileAchievement[]; onOp
                 onClick={() => setSelection(row.trackId)}
                 className="flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-2 text-center hover:bg-primary/5 focus-visible:outline-primary aria-pressed:bg-primary/10 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/40">
                 <span className="relative block w-full max-w-[72px]">
-                  <AchievementBadge metric={row.metric} level={level || 1}
+                  <AchievementBadge metric={row.metric} level={level || 1} fit
                     className={cn('aspect-square w-full', locked && 'opacity-50 grayscale')} />
                   {locked && <Lock aria-hidden className="absolute bottom-0 left-1/2 size-5 -translate-x-1/2 rounded-full bg-muted p-1" />}
                   {row.readyLevels > 0 && <span className="absolute right-0.5 top-1 size-3 rounded-full bg-amber-400 ring-2 ring-card" />}

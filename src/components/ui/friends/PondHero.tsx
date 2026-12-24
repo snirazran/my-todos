@@ -169,7 +169,7 @@ function FriendTag({ friend, focus, pad, height, compact }: { friend: FriendSumm
           <span className="flex shrink-0 items-center gap-0.5 tabular-nums">{mark}{!focus && friend.tasksToday}</span>
         )}
         {badge && (
-          <AchievementBadge metric={badge.metric} level={badge.level} className={cn('!absolute z-10 -translate-y-1/2 rotate-6',
+          <AchievementBadge metric={badge.metric} level={badge.level} fit className={cn('!absolute z-10 -translate-y-1/2 rotate-6',
             small ? 'top-1/2 size-[27px]' : 'top-[34%] size-[33px]', pad.x > 50 ? (small ? '-right-[11px]' : '-right-[14px]') : (small ? '-right-4' : '-right-5'))} />
         )}
       </PondPlank>

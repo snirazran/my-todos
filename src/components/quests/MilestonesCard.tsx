@@ -77,7 +77,7 @@ function BadgeCollection({ row, rewardCatalog, isPremium, claimingTrackId, onCla
   return (
     <div className="text-center">
       <div
-        className="px-5 pb-4 pt-5"
+        className="px-5 pb-4 pt-9"
         style={{ background: `radial-gradient(ellipse at 50% 10%, ${grade.face}55, transparent 75%)` }}
       >
         <AchievementBadge metric={row.metric} level={level} className="mx-auto size-32" />
@@ -107,7 +107,7 @@ function BadgeCollection({ row, rewardCatalog, isPremium, claimingTrackId, onCla
                 aria-label={`Level ${n}, ${badgeGrade(n).name}, ${collected ? 'collected' : row.claimable ? 'ready' : 'locked'}`}
                 className={cn('min-w-0 max-w-16 flex-1 rounded-xl p-1', n === level && 'bg-primary/10 ring-2 ring-primary')}
                 onClick={() => setSelected(n)}>
-                <AchievementBadge metric={row.metric} level={n} className="aspect-square w-full" />
+                <AchievementBadge metric={row.metric} level={n} fit className="aspect-square w-full" />
               </button>
             );
           })}
@@ -192,7 +192,7 @@ export function MilestonesCard({ rows, ...props }: Props) {
               className={cn(QUEST_CARD_CLASS, 'flex flex-col text-center', row.claimable && 'ring-2 ring-amber-400')}
               style={{ backgroundImage: `radial-gradient(ellipse at 50% 0%, ${grade.face}${level ? '42' : '14'}, transparent 70%)` }}>
               <button type="button" aria-haspopup="dialog" onClick={() => setActive(row.trackId)}
-                className="flex flex-1 flex-col items-center px-3 pb-3.5 pt-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                className="flex flex-1 flex-col items-center px-3 pb-3.5 pt-6 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
                 <span className={cn('relative', justEarned && 'motion-safe:animate-in motion-safe:zoom-in-75 duration-300')}>
                   <AchievementBadge metric={row.metric} level={level || 1}
                     className={cn(BADGE_SIZE, !level && 'opacity-60 grayscale')} />
