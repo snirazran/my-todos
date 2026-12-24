@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { prizeFor } from '@/lib/plus/rewards';
 import { prizeName } from '@/lib/plusPaywall';
+import { packSrc, packTierForColor } from '@/lib/packs/tiers';
 import type { BonusReward, BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { giftRiveIndexFor } from '../leapGifts';
@@ -52,7 +53,7 @@ export function giftSrc(view: LeapView, rewards: BonusRewards) {
   if (!boxes.length) return null;
   const best = Math.max(...boxes.map((reward) =>
     giftRiveIndexFor(view.rewardCatalog, 'itemId' in reward ? reward.itemId : undefined)));
-  return `/leap/gift-${Math.min(2, Math.max(0, best))}.webp`;
+  return packSrc(packTierForColor(best));
 }
 
 export function GiftImage({ view, rewards, className }: {
@@ -60,7 +61,7 @@ export function GiftImage({ view, rewards, className }: {
   rewards: BonusRewards;
   className?: string;
 }) {
-  const src = giftSrc(view, rewards) ?? '/leap/gift-0.webp';
+  const src = giftSrc(view, rewards) ?? packSrc('simple');
   /* eslint-disable-next-line @next/next/no-img-element */
   return <img src={src} alt="" draggable={false} className={className} />;
 }

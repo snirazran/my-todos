@@ -274,7 +274,7 @@ function SlotMark({
         <Fly size={tiny ? 24 : 48} interactive={false} oversample={1.5} paused={!!reduceMotion} alwaysPlay />
       ) : slot.kind === 'gift' || slot.kind === 'giftGhost' ? (
         <motion.img
-          src="/gift1.webp"
+          src="/packs/pack-simple.webp"
           alt=""
           draggable={false}
           initial={false}
@@ -284,7 +284,7 @@ function SlotMark({
               : { scale: slot.won && !landing ? 1.2 : 1, rotate: 0 }
           }
           transition={{ duration: 0.6, ease: STAGE_EASE, delay: slot.fresh ? 0.3 : 0 }}
-          className={cn('w-[74%]', slot.kind === 'giftGhost' && 'opacity-35')}
+          className={cn('absolute h-[74%] w-auto drop-shadow-[0_1px_1.5px_rgba(58,46,92,0.45)]', slot.kind === 'giftGhost' && 'opacity-60')}
         />
       ) : slot.kind === 'hole' ? (
         <Icon

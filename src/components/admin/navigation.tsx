@@ -77,7 +77,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/modifiers?view=shop', label: 'Shop', icon: appIcon('store'), keywords: 'price plus discount sale refresh wishlist daily gift חנות מתנה יומית' },
       { href: '/admin/cosmetics', label: 'Cosmetics', icon: <Paintbrush />, keywords: 'outfit skins items wardrobe hats clothes closet בגדים פריטים' },
       { href: '/admin/backgrounds', label: 'Backgrounds', icon: appIcon('closetBackgrounds'), keywords: 'scenes wallpapers רקעים' },
-      { href: '/admin/gifts', label: 'Gifts', icon: appIcon('closetGifts'), keywords: 'drop rates luck pity duplicates boxes מתנות סיכויים' },
+      { href: '/admin/gifts', label: 'Gifts', icon: appIcon('closetPacks'), keywords: 'drop rates luck pity duplicates boxes מתנות סיכויים' },
       { href: '/admin/modifiers?view=trade', label: 'Trade-ups', icon: appIcon('trade'), keywords: 'wishlist rarity golden duplicates החלפות שדרוג' },
     ],
   },

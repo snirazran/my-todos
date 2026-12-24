@@ -142,11 +142,11 @@ export function CrossPlatformGiftBanner() {
             <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/20" />
             <div className="flex items-center gap-3 py-2.5 pl-3 pr-2">
               <motion.img
-                src="/gift1.webp"
+                src="/packs/pack-simple.webp"
                 alt=""
-                width={42}
-                height={40}
-                className="h-10 w-[42px] shrink-0 drop-shadow-[0_5px_6px_rgba(52,99,31,0.22)]"
+                width={32}
+                height={48}
+                className="ml-1.5 h-12 w-auto shrink-0 drop-shadow-[0_5px_6px_rgba(52,99,31,0.22)]"
                 animate={
                   reduceMotion
                     ? undefined

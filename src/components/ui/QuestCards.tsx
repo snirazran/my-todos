@@ -32,7 +32,8 @@ import Frog from './frog';
 import { FrogSnapshot } from './FrogSnapshot';
 import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
 import { Icon } from './Icon';
-import { GiftRive } from './gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { ItemCard } from './skins/ItemCard';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
@@ -224,20 +225,11 @@ export function BareRewardIcon({
   if (item?.slot === 'container') {
     return (
       <span className="inline-flex items-center gap-1">
-        <span
-          className={cn(
-            '-my-1.5 shrink-0',
-            compact ? 'h-8 w-8 -translate-y-[5px]' : 'h-11 w-11 -translate-y-[8px]',
-            iconClassName,
-          )}
-        >
-          <GiftRive
-            className="h-full w-full"
-            color={item.riveIndex}
-            paused={false}
-            animation="box_shake"
-          />
-        </span>
+        <PackArt
+          tier={packTierForColor(item.riveIndex)}
+          lively
+          className={cn('-my-1.5', compact ? 'h-7' : 'h-9', iconClassName)}
+        />
         <span
           className={cn(
             'text-[13px] font-black tabular-nums text-foreground',
@@ -968,7 +960,6 @@ export function SweepRewardTile({
   flySize,
   flyOversample,
   frogClassName,
-  giftAnimation,
   hideBadge,
   still,
 }: {
@@ -980,7 +971,6 @@ export function SweepRewardTile({
   flySize?: number;
   flyOversample?: number;
   frogClassName?: string;
-  giftAnimation?: string;
   hideBadge?: boolean;
   still?: boolean;
 }) {
@@ -1007,7 +997,6 @@ export function SweepRewardTile({
         flySize={flySize}
         flyOversample={flyOversample}
         frogClassName={frogPreviewClass}
-        giftAnimation={giftAnimation}
         className={className}
       />
     );
@@ -1178,7 +1167,6 @@ export function MoveToWebCard({
             paused={paused}
             hideBadge={moveToWeb.reward.type !== 'FLIES'}
             flySize={22}
-            giftAnimation="box_shake"
             className="h-11 w-11 rounded-xl min-[400px]:h-12 min-[400px]:w-12"
           />
         </button>
@@ -1615,7 +1603,6 @@ export const RewardTile = memo(function RewardTile({
   hydrateDelayMs = 0,
   paused = false,
   hideBadge = false,
-  giftAnimation,
   frogClassName,
   flySize,
   flyOversample,
@@ -1633,8 +1620,6 @@ export const RewardTile = memo(function RewardTile({
   hydrateDelayMs?: number;
   paused?: boolean;
   hideBadge?: boolean;
-  /** Optional gift-box animation override (e.g. 'box_shake'). */
-  giftAnimation?: string;
   /** Optional class override for the frog cosmetic preview (e.g. a translate). */
   frogClassName?: string;
   /** Optional size override for the fly reward icon. */
@@ -1728,19 +1713,11 @@ export const RewardTile = memo(function RewardTile({
         </div>
       ) : item?.slot === 'container' && hasHydrated ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <div
-            className={cn(
-              compact
-                ? 'h-[118%] w-[118%] drop-shadow-lg'
-                : 'h-[124%] w-[124%]',
-              // The box sits low inside its own rive frame, so every tile gets
-              // the same lift. Applying it only to the animated tile is what
-              // made a stack's lead gift float above its neighbours.
-              '-translate-y-[13%]',
-            )}
-          >
-            <GiftRive className="w-full h-full" color={item.riveIndex} paused={false} animation={giftAnimation} />
-          </div>
+          <PackArt
+            tier={packTierForColor(item.riveIndex)}
+            lively={!still}
+            className={cn('h-[92%]', compact && 'drop-shadow-lg')}
+          />
         </div>
       ) : item && hasItemArt(item) ? (
         <div className={cn('absolute z-10', compact ? 'inset-[10%]' : 'inset-[8%]')}>

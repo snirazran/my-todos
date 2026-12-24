@@ -52,7 +52,6 @@ export function LeapRewardTiles({
             hydrateDelayMs={120}
             className={tileClass}
             flySize={size === 'sm' ? 24 : 30}
-            giftAnimation={reward.type === 'BOX' && index === 0 ? 'box_shake' : undefined}
           />
         </span>
       ))}

@@ -10,7 +10,7 @@ import styles from './PlusComparison.module.css';
 type Comparison = { label: string; icon: IconName; free: string; plus: string };
 
 const rows: Comparison[] = [
-  { label: 'Each gift', icon: 'closetGifts', free: `${perks.gifts.free} prize`, plus: `${perks.gifts.plus} prizes` },
+  { label: 'Each gift', icon: 'closetPacks', free: `${perks.gifts.free} prize`, plus: `${perks.gifts.plus} prizes` },
   { label: 'Daily quests', icon: 'quests', free: `${perks.flies.free} flies`, plus: `${perks.flies.plus} flies` },
   { label: 'Weekly Leap goal', icon: 'leap', free: `${perks.league.free} gift`, plus: `${perks.league.plus} gifts` },
   { label: 'Lily Pad storage', icon: 'dayOff', free: '2 pads', plus: '3 pads' },

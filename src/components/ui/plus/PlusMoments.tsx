@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import type { Sticker } from '@/lib/friends/gifts';
+import { packSrc, packTierForColor } from '@/lib/packs/tiers';
 import { prizeName } from '@/lib/plusPaywall';
 import type { Prize } from '@/lib/plus/rewards';
 import { SAVED_LOOKS_FREE, SAVED_LOOKS_PLUS } from '@/lib/skins/looks';
@@ -284,7 +285,7 @@ export function LeapGifts({ prizes, phase, onBeat, onDone }: {
             <span className={styles.bubbleArt}>
               {prize.item?.slot === 'container'
                 /* eslint-disable-next-line @next/next/no-img-element */
-                ? <img src={`/leap/gift-${Math.min(2, Math.max(0, prize.item.riveIndex))}.webp`} alt="" draggable={false} />
+                ? <img src={packSrc(packTierForColor(prize.item.riveIndex))} alt="" draggable={false} />
                 : <PrizeArt live prize={prize} className="size-full" />}
             </span>
             <span className={styles.bubbleSkin} />

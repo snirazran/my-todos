@@ -6,7 +6,8 @@ import { useReducedMotion } from 'framer-motion';
 import Fly from '@/components/ui/fly';
 import { Icon } from '@/components/ui/Icon';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import type { Prize } from '@/lib/plus/rewards';
 import { cn } from '@/lib/utils';
 
@@ -46,8 +47,8 @@ export function PrizeArt({ prize, className, live }: { prize: Prize; className: 
       ) : reward.type === 'SHIELD' ? (
         <Icon name="lilyPad" className="size-full" />
       ) : item?.slot === 'container' ? (
-        <span className="absolute -inset-[10%] -translate-y-[13%]">
-          <GiftRive color={item.riveIndex} className="size-full" paused />
+        <span className="absolute inset-0 flex items-center justify-center">
+          <PackArt tier={packTierForColor(item.riveIndex)} lively={live} className="h-full" />
         </span>
       ) : item?.slot === 'background' && item.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -55,7 +56,7 @@ export function PrizeArt({ prize, className, live }: { prize: Prize; className: 
       ) : item && item.slot !== 'background' ? (
         <ItemArt item={item} frogScale="100%" />
       ) : (
-        <Icon name={reward.type === 'ITEM' ? 'wardrobe' : 'closetGifts'} className="size-full" />
+        <Icon name={reward.type === 'ITEM' ? 'wardrobe' : 'closetPacks'} className="size-full" />
       )}
     </span>
   );

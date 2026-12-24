@@ -18,7 +18,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import {
   RewardTile,
   type QuestRewardCatalogItem,
@@ -1191,10 +1192,8 @@ function GiftPreview({
         className,
       )}
     >
-      <div className="absolute inset-0 flex items-end justify-center">
-        <div className="h-[110%] w-[110%] -translate-y-1 drop-shadow-xl">
-          <GiftRive color={color} />
-        </div>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <PackArt tier={packTierForColor(color)} className="h-[86%] drop-shadow-xl" />
       </div>
     </div>
   );

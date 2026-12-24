@@ -170,7 +170,7 @@ test('personalized copy keeps purchases separate from access and preview separat
 
 test('Plus leads with the relevant benefit and distinguishes earned prizes from future tiers', () => {
   for (const [placement, icon] of [
-    ['first_gift', 'closetGifts'], ['wardrobe_looks', 'closetSaved'], ['streak_rescue', 'lilyPad'],
+    ['first_gift', 'closetPacks'], ['wardrobe_looks', 'closetSaved'], ['streak_rescue', 'lilyPad'],
     ['shop_plus_sale', 'discount'], ['leap_leagues', 'leap'], ['quick_add_tag_limit', 'planner'],
   ]) {
     const { benefits } = getPlusContext(placement, 'Pip');

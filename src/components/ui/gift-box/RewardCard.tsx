@@ -11,7 +11,7 @@ import { Check, Loader2, Dices, Gift, Play } from 'lucide-react';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
-import Frog from '@/components/ui/frog';
+import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { takePlusOfferAfterAd } from '@/lib/ads';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { afterAdPlacement } from '@/lib/plusPaywall';
@@ -42,7 +42,10 @@ import {
 import { requestFrogStamp } from '@/lib/frogStampEngine';
 import { cn } from '@/lib/utils';
 import { RARITY_CONFIG } from './constants';
-import { GiftRive } from './GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import type { PackCard } from '@/components/ui/packs/PackOpening';
+import packStyles from '@/components/ui/packs/PackOpening.module.css';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { mutateRoomState, placeFurnitureById, useRoomCounts } from '@/hooks/useFurniture';
 import { furnitureMatchesLook } from '@/lib/room/furniture';
 import { useRoomStore } from '@/lib/room/roomStore';
@@ -81,7 +84,18 @@ type RewardCardProps = {
   paused?: boolean;
   flyCollectAmount?: number;
   offerEquip?: boolean;
+  claimLabel?: string;
+  pack?: PackCard;
 };
+
+const bright = (classes: string) => classes.replace(/\s*dark:\S+/g, '');
+
+const BRIGHT_CONFIG = Object.fromEntries(
+  Object.entries(RARITY_CONFIG).map(([rarity, look]) => [
+    rarity,
+    Object.fromEntries(Object.entries(look).map(([key, value]) => [key, key === 'label' ? value : bright(value)])),
+  ]),
+) as typeof RARITY_CONFIG;
 
 const GLOW_COLORS = {
   common: 'bg-slate-400',
@@ -482,7 +496,7 @@ export function PlusOfferButton({
 export type BonusPart = { kind: 'gift' | 'flies'; amount: number };
 
 const BONUS_PART_ICON: Record<BonusPart['kind'], string> = {
-  gift: '/gift1.webp',
+  gift: '/packs/pack-simple.webp',
   flies: '/widgets/Fly.svg',
 };
 
@@ -797,13 +811,18 @@ export const RewardCard = ({
   paused = false,
   flyCollectAmount,
   offerEquip = false,
+  claimLabel,
+  pack,
 }: RewardCardProps) => {
-  const [showContent, setShowContent] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const showContent = pack ? pack.ready : flipped;
+  const showArt = !!pack || flipped;
   const [localClaiming, setLocalClaiming] = useState(false);
   const [launched, setLaunched] = useState(false);
   const [claimChoice, setClaimChoice] = useState<'wear' | 'keep' | null>(null);
   const [held, setHeld] = useState(false);
   const artRef = useRef<HTMLDivElement | null>(null);
+  const frogRef = useRef<FrogHandle | null>(null);
   const stampRef = useRef<HTMLCanvasElement | null>(null);
   const releaseHoldRef = useRef<(() => void) | null>(null);
   const collectsFlies = !!flyCollectAmount && flyCollectAmount > 0;
@@ -827,9 +846,18 @@ export const RewardCard = ({
       : inventoryData?.wardrobe?.equipped?.[prize.slot] === prize.id;
   const showEquip = equippable && (!alreadyWearing || claimChoice === 'wear');
   const holdForBonus = held || (bonusAfterChoice && !!bonus && showEquip);
-  const config = RARITY_CONFIG[prize.rarity];
+  const config = pack ? BRIGHT_CONFIG[prize.rarity] : RARITY_CONFIG[prize.rarity];
   const glowColor = GLOW_COLORS[prize.rarity];
   const isSpare = !quantity && !!spareCount && spareCount > 1;
+
+  const tone = (...classes: Parameters<typeof cn>) => (pack ? bright(cn(...classes)) : cn(...classes));
+  const packLanded = !!pack?.landed;
+
+  useEffect(() => {
+    if (!packLanded) return;
+    const timer = window.setTimeout(() => frogRef.current?.fireEmote(rarityEmote(prize.rarity)), 380);
+    return () => window.clearTimeout(timer);
+  }, [packLanded, prize.rarity]);
 
   useEffect(() => {
     setHeld(false);
@@ -844,7 +872,7 @@ export const RewardCard = ({
   }, [claiming]);
 
   useEffect(() => {
-    if (!showContent || !itemFlight || prize.kind === 'background' || prize.kind === 'furniture') return;
+    if (!showArt || !itemFlight || prize.kind === 'background' || prize.kind === 'furniture') return;
     const canvas = document.createElement('canvas');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(120 * dpr);
@@ -856,7 +884,7 @@ export const RewardCard = ({
       body: prize.slot === 'body' ? prize.riveIndex : 0,
       hand_item: prize.slot === 'hand_item' ? prize.riveIndex : 0,
     });
-  }, [showContent, itemFlight, prize.kind, prize.slot, prize.riveIndex]);
+  }, [showArt, itemFlight, prize.kind, prize.slot, prize.riveIndex]);
 
   useEffect(() => {
     if (!collectsFlies) return;
@@ -1047,9 +1075,9 @@ export const RewardCard = ({
       key="card"
       className="relative flex flex-col items-center w-full"
       variants={cardVariants}
-      initial="hidden"
+      initial={pack ? false : 'hidden'}
       animate="visible"
-      onAnimationComplete={() => setShowContent(true)}
+      onAnimationComplete={() => setFlipped(true)}
     >
       {/* Premium Multiplier Banner — positioned above card without affecting layout */}
       <AnimatePresence>
@@ -1066,9 +1094,12 @@ export const RewardCard = ({
       </AnimatePresence>
 
       {/* 3D Card Container */}
+      <div ref={pack?.slotRef}>
       <div
+        ref={pack?.cardRef}
         className={cn(
-          'relative flex flex-col items-center p-1 rounded-[32px] bg-gradient-to-br shadow-2xl transition-all duration-500',
+          'relative flex flex-col items-center p-1 rounded-[32px] bg-gradient-to-br shadow-2xl',
+          pack ? 'will-change-transform' : 'transition-all duration-500',
           config.border,
           config.glow
         )}
@@ -1120,7 +1151,7 @@ export const RewardCard = ({
               {/* === LAYER 1: CINEMATIC EFFECTS (Centered) === */}
               <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
                 <AnimatePresence>
-                  {!showContent && (
+                  {!showArt && (
                     <CardRays key="rays" rarity={prize.rarity} />
                   )}
                 </AnimatePresence>
@@ -1134,9 +1165,9 @@ export const RewardCard = ({
                   launched && 'opacity-0',
                 )}
               >
-                {showContent && (
+                {showArt && (
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    initial={pack ? false : { opacity: 0, scale: 0.9, y: 20 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     transition={{
                       type: 'spring',
@@ -1166,9 +1197,11 @@ export const RewardCard = ({
                         className="h-[82%] w-[82%] object-contain drop-shadow-[0_8px_14px_rgba(15,23,42,0.28)]"
                       />
                     ) : prize.slot === 'container' ? (
-                      <div className="h-[120%] w-auto aspect-[282/381] mb-2">
-                        <GiftRive className="w-full h-full" color={prize.riveIndex} paused={false} />
-                      </div>
+                      <PackArt
+                        tier={packTierForColor(prize.riveIndex)}
+                        lively
+                        className="my-auto h-[86%]"
+                      />
                     ) : (
                       <Frog
                         className="object-contain -translate-y-16"
@@ -1182,8 +1215,9 @@ export const RewardCard = ({
                         width={300}
                         height={300}
                         paused={paused}
-                        arrive="pop"
-                        greet={rarityEmote(prize.rarity)}
+                        arrive={pack ? undefined : 'pop'}
+                        greet={pack ? undefined : rarityEmote(prize.rarity)}
+                        ref={frogRef}
                       />
                     )}
                   </motion.div>
@@ -1194,19 +1228,22 @@ export const RewardCard = ({
 
           {/* Footer Info */}
           <motion.div
-            initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+            initial={pack ? false : { opacity: 0, y: 10, filter: 'blur(4px)' }}
             animate={
-              showContent
+              showArt
                 ? { opacity: 1, y: 0, filter: 'blur(0px)' }
                 : { opacity: 0, y: 10, filter: 'blur(4px)' }
             }
             transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
-            className="flex min-h-24 flex-col items-center justify-center p-4 short-screen:min-h-0 short-screen:p-3 border-t bg-white/50 dark:bg-black/20 backdrop-blur-sm border-black/5 dark:border-white/5"
+            className={tone(
+              'flex min-h-24 flex-col items-center justify-center p-4 short-screen:min-h-0 short-screen:p-3 border-t bg-white/50 dark:bg-black/20 border-black/5 dark:border-white/5',
+              !pack && 'backdrop-blur-sm',
+            )}
           >
-            <h3 className="mb-1.5 text-balance text-2xl font-black leading-[1.12] tracking-tight text-center text-slate-800 dark:text-white short-screen:text-xl">
+            <h3 className={tone('mb-1.5 text-balance text-2xl font-black leading-[1.12] tracking-tight text-center text-slate-800 dark:text-white short-screen:text-xl')}>
               {prize.name}
             </h3>
-            <p className="text-sm font-bold capitalize text-slate-500 dark:text-slate-400">
+            <p className={tone('text-sm font-bold capitalize text-slate-500 dark:text-slate-400')}>
               {slotLabel ??
                 (prize.kind === 'furniture'
                   ? 'Furniture'
@@ -1215,22 +1252,25 @@ export const RewardCard = ({
                     : prize.slot.replace('_', ' '))}
             </p>
             {isSpare && (
-              <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <p className={tone('mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400')}>
                 Counts toward trade-ups
               </p>
             )}
           </motion.div>
         </div>
       </div>
+      </div>
 
       {/* Claim Button - Simplified animation for better performance */}
       <div
         className={cn(
-          'mt-10 flex w-full max-w-[280px] flex-col gap-3 transition-all duration-500 short-screen:mt-7',
-          showContent
+          'mt-10 flex w-full max-w-[280px] flex-col gap-3 short-screen:mt-7',
+          pack ? packStyles.actions : 'transition-all duration-500',
+          !pack && (showContent
             ? 'opacity-100 translate-y-0'
-            : 'opacity-0 translate-y-4 pointer-events-none',
+            : 'opacity-0 translate-y-4 pointer-events-none'),
         )}
+        data-ready={(pack && showContent) || undefined}
       >
         {showDoubleUpsell && (
           <PlusOfferButton
@@ -1367,7 +1407,10 @@ export const RewardCard = ({
                       : 'Open Now'
                     : rewardAmount
                       ? `Claim ${rewardAmount}`
-                      : 'Claim Reward'}
+                      : claimLabel ??
+                        (pack
+                          ? collectsFlies ? 'Collect' : 'Keep it'
+                          : 'Claim Reward')}
                 </span>
               </>
             )}

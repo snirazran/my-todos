@@ -10,7 +10,8 @@ import { FireflyLight } from '@/components/ui/companion/FireflyLight';
 import { LightTrail } from '@/components/ui/companion/LightTrail';
 import type { tricks } from '@/components/ui/companion/tricks';
 import { byId } from '@/lib/skins/catalog';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { ScenePack } from '@/components/ui/packs/ScenePack';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { LilyPadArt } from './PondArt';
 import { FlyingItem, PrizeName, useBeats, type Phase } from './PlusMoments';
@@ -136,8 +137,8 @@ export function GiftExample({ choice, phase, complete, onLid }: {
       {!(frozen && complete) && <span className={styles.gift} data-kick={phase === 'hat' || phase === 'bonus' ? phase : undefined} aria-hidden>
         <LilyPadArt />
         <span className={styles.box}>
-          <GiftRive key={choice} color={byId.gift_box_legendary.riveIndex} paused={frozen} className="size-full"
-            onOpenStart={onLid} triggerOpen={phase !== 'idle'} />
+          <ScenePack key={choice} tier={packTierForColor(byId.gift_box_legendary.riveIndex)} paused={frozen}
+            className={styles.pack} open={phase !== 'idle'} onOpened={onLid} />
         </span>
       </span>}
       {!frozen && (phase === 'hat' || phase === 'first') && (

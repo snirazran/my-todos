@@ -34,7 +34,8 @@ import Frog from '@/components/ui/frog';
 import { Icon as AppIcon } from '@/components/ui/Icon';
 import { useIntros } from '@/hooks/useIntros';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { GiftOddsButton } from './ItemCard';
 import { PurchaseSheet, type LookOffer, type LookPiece, type PurchaseNeighbor, type PurchaseTarget } from './PurchaseSheet';
 import { ShopWindow, type SellerOffer } from '@/components/ui/shop/ShopWindow';
@@ -1392,14 +1393,12 @@ function WardrobeManagerContent({
             tone="plain"
             className="transition-transform duration-150 group-active:scale-95"
           >
-            <span className="absolute inset-0 flex -translate-y-[9%] items-end justify-center">
-              <span className="block h-[112%] w-[112%] shrink-0">
-                <GiftRive
-                  color={card.item.riveIndex}
-                  animation="box_shake"
-                  paused={isDragging}
-                />
-              </span>
+            <span className="absolute inset-0 flex items-center justify-center">
+              <PackArt
+                tier={packTierForColor(card.item.riveIndex)}
+                lively={!isDragging}
+                className="h-[88%]"
+              />
             </span>
             {count > 1 && (
               <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
@@ -1701,7 +1700,7 @@ function WardrobeManagerContent({
                             ? []
                             : [{ id: 'background', label: 'Backgrounds', icon: <AppIcon name="closetBackgrounds" /> }]),
                           ...(activeTab === 'inventory'
-                            ? [{ id: 'container', label: 'Gifts', icon: <AppIcon name="closetGifts" /> }]
+                            ? [{ id: 'container', label: 'Gifts', icon: <AppIcon name="closetPacks" /> }]
                             : []),
                           ...(activeTab === 'inventory' && embedded
                             ? [{ id: 'album', label: 'Album', icon: <AppIcon name="closetAlbum" /> }]
@@ -1785,7 +1784,7 @@ function WardrobeManagerContent({
                   ) : activeFilter === 'container' ? (
                     ownedGiftCards.length === 0 ? (
                       <ClosetEmptyPrompt
-                        icon={<AppIcon name="closetGifts" className="h-12 w-12" />}
+                        icon={<AppIcon name="closetPacks" className="h-12 w-12" />}
                         line="Finish quests and keep your streak to earn gifts!"
                         action={{ label: 'See quests', onClick: () => router.push('/quests') }}
                       />

@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useAnimate, useReducedMotion } from 'framer-motion';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { TICKETS_PER_GIFT } from '@/lib/adventure/adventure';
-import { playBoxPop, playCelebrate, playFlyLand } from '@/lib/catchSounds';
+import { playCelebrate, playFlyLand, playPackLand } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticImpact, hapticSelect } from '@/lib/haptics';
-import { preloadGiftFile } from '@/lib/riveLoader';
+import { warmPacks } from '@/lib/packs/packRenderer';
+import { PACK_RATIO, PACK_TEAR } from '@/lib/packs/tiers';
 import { cn } from '@/lib/utils';
 import { MiniTicket } from './TicketCard';
 
@@ -20,30 +21,26 @@ const APEX = 0.6;
 const UPRIGHT = 359.5;
 const SPARKS = 14;
 
-const BOX_UNITS = 900;
-const BOX_UNITS_H = 861;
-const BOX_MIDDLE = 447;
-const LID_CLIP = 'polygon(0 0, 100% 0, 100% 47%, 87.8% 50.2%, 60.8% 60.7%, 11.6% 52.3%, 0 50%)';
-const BODY_CLIP = 'polygon(0 50%, 11.6% 52.3%, 60.8% 60.7%, 87.8% 50.2%, 100% 47%, 100% 100%, 0 100%)';
 const SPARK_PATH = 'M12 0c1.2 7.4 4.6 10.8 12 12-7.4 1.2-10.8 4.6-12 12-1.2-7.4-4.6-10.8-12-12C7.4 10.8 10.8 7.4 12 0Z';
 
 type Phase = 'wait' | 'toss' | 'ready';
 
 const layoutFor = (width: number, height: number) => {
-  const box = Math.max(144, Math.min(216, height * 0.26));
-  const unit = box / BOX_UNITS;
-  const boxTop = height * 0.47 - (BOX_UNITS_H * unit) / 2;
+  const box = Math.max(128, Math.min(184, height * 0.205));
+  const tall = box * PACK_RATIO;
+  const boxTop = height * 0.47 - tall / 2;
+  const mouthY = boxTop + tall * PACK_TEAR;
   const x = width / 2;
-  const ticketScale = Math.min(0.72, (262 * unit) / TICKET_H);
+  const ticketScale = (box * 0.52) / TICKET_W;
   return {
     box,
     boxTop,
     x,
-    boxLeft: x - BOX_MIDDLE * unit,
-    mouthY: boxTop + 440 * unit,
-    floorY: boxTop + 535 * unit + (TICKET_H * ticketScale) / 2,
+    boxLeft: x - box / 2,
+    mouthY,
+    floorY: mouthY + 12 + (TICKET_H * ticketScale) / 2,
     ticketScale,
-    fanY: boxTop + BOX_UNITS_H * unit + 62,
+    fanY: boxTop + tall + 62,
     gap: Math.min(FAN_X, (x - TICKET_W) / 2),
   };
 };
@@ -98,7 +95,7 @@ export function TicketTrade({
   const waiting = phase === 'wait';
 
   useEffect(() => {
-    void preloadGiftFile();
+    warmPacks();
   }, []);
 
   useEffect(() => {
@@ -112,7 +109,7 @@ export function TicketTrade({
     if (reduceMotion) return;
     void animate(
       '[data-trade-lid]',
-      { x: place.box * 0.34, y: -place.box * 0.36, rotate: 17 },
+      { x: place.box * 0.3, y: -place.box * 0.5, rotate: 19 },
       { type: 'spring', duration: 0.7, bounce: 0.35, delay: 0.42 },
     );
   }, [animate, place, reduceMotion]);
@@ -133,9 +130,14 @@ export function TicketTrade({
       { x: [null, 0, 0], y: [null, -place.box * 0.42, 0], rotate: [null, 0, 0] },
       { duration: 0.38, times: [0, 0.55, 1], ease: ['easeOut', 'easeIn'] },
     );
-    playBoxPop();
+    playPackLand();
     hapticImpact();
     setPhase('ready');
+    void animate(
+      '[data-trade-seam]',
+      { opacity: [0, 1, 0], scaleX: [0.1, 1, 1] },
+      { duration: 0.6, times: [0, 0.45, 1], ease: 'easeOut' },
+    );
     void animate(
       '[data-trade-squash]',
       { scaleX: [1, 1.2, 0.92, 1.04, 1], scaleY: [1, 0.76, 1.14, 0.97, 1] },
@@ -162,8 +164,8 @@ export function TicketTrade({
     left: place.boxLeft,
     top: place.boxTop,
     width: place.box,
-    height: (place.box * BOX_UNITS_H) / BOX_UNITS,
-    transformOrigin: '49.7% 96%',
+    height: place.box * PACK_RATIO,
+    transformOrigin: '50% 100%',
   };
   const arrive = {
     initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: -140 },
@@ -214,16 +216,12 @@ export function TicketTrade({
       </div>
 
       <motion.div {...arrive} aria-hidden className="absolute z-[1]" style={boxStyle}>
-        <svg
-          data-trade-part
-          viewBox={`0 0 ${BOX_UNITS} ${BOX_UNITS_H}`}
-          className={cn('h-full w-full overflow-visible', ready && 'invisible')}
-          style={{ transformOrigin: boxStyle.transformOrigin }}
-        >
-          <path d="M107 452 347 362 787 434 547 526Z" fill="#0b4a17" stroke="#0e5d17" strokeWidth="12" strokeLinejoin="round" />
-          <path d="M113 452 347 366 347 492Z" fill="#1b7a2a" />
-          <path d="M347 366 781 434 547 522 347 490Z" fill="#0d5519" />
-        </svg>
+        <div data-trade-part className={cn('relative h-full w-full', ready && 'invisible')} style={{ transformOrigin: boxStyle.transformOrigin }}>
+          <span
+            className="absolute inset-x-[1.5%] rounded-[50%] bg-[linear-gradient(180deg,#dfe5f2,#8d97b3)] shadow-[inset_0_-6px_10px_rgba(20,30,60,0.55)]"
+            style={{ top: `${PACK_TEAR * 100}%`, height: place.box * 0.15, marginTop: -place.box * 0.075 }}
+          />
+        </div>
       </motion.div>
 
       {!reduceMotion && Array.from({ length: TICKETS_PER_GIFT }, (_, i) => {
@@ -303,20 +301,25 @@ export function TicketTrade({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               data-trade-part
-              src="/gift1.webp"
+              src="/packs/pack-simple-body.webp"
               alt=""
               draggable={false}
-              className="absolute inset-0 h-full w-full max-w-none"
-              style={{ clipPath: BODY_CLIP, transformOrigin: boxStyle.transformOrigin }}
+              className="absolute inset-x-0 bottom-0 w-full max-w-none"
+              style={{ height: `${(1 - PACK_TEAR) * 100}%`, transformOrigin: '50% 100%' }}
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               data-trade-lid
-              src="/gift1.webp"
+              src="/packs/pack-simple-strip.webp"
               alt=""
               draggable={false}
-              className="absolute inset-0 h-full w-full max-w-none"
-              style={{ clipPath: LID_CLIP, transformOrigin: '50% 40%' }}
+              className="absolute inset-x-0 top-0 w-full max-w-none"
+              style={{ height: `${PACK_TEAR * 100 + 0.2}%`, transformOrigin: '50% 100%' }}
+            />
+            <span
+              data-trade-seam
+              className="absolute inset-x-0 h-1 -translate-y-1/2 rounded-full bg-white opacity-0 shadow-[0_0_14px_4px_rgba(255,240,190,0.9)]"
+              style={{ top: `${PACK_TEAR * 100}%` }}
             />
           </div>
         </div>

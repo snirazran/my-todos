@@ -15,6 +15,7 @@
 .gift { position: absolute; z-index: 3; right: -1.5%; top: 65%; width: 35%; aspect-ratio: 1.2; }
 .gift > svg { position: absolute; inset: auto 0 0; width: 100%; overflow: visible; }
 .box { position: absolute; left: -26%; bottom: 1%; width: 152%; aspect-ratio: 1; display: grid; place-items: center; pointer-events: none; }
+.pack { width: 37%; align-self: end; margin-bottom: 9%; }
 .names { display: flex; align-items: flex-start; justify-content: center; min-height: 34px; margin-top: clamp(14px, 4cqh, 32px); }
 .haul {
   position: relative;

@@ -3,7 +3,8 @@ import React from 'react';
 import useSWR from 'swr';
 import { ChevronRight } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
 import { POND_BANNER } from './PondStage';
@@ -22,9 +23,7 @@ function RewardArt({ item, paused }: { item?: RewardItem | null; paused: boolean
         <ItemArt item={item} frogScale="118%" />
       ) : (
         <span className="absolute inset-0 flex items-center justify-center drop-shadow-[1px_3px_0.5px_rgba(28,30,70,0.22)]">
-          <span className="h-[156%] w-[156%] shrink-0 -translate-y-[22%]">
-            <GiftRive className="h-full w-full" color={item?.riveIndex ?? 0} paused={paused} />
-          </span>
+          <PackArt tier={packTierForColor(item?.riveIndex)} lively={!paused} className="h-[108%]" />
         </span>
       )}
     </span>

@@ -757,6 +757,13 @@ function handleGiftBoxClosed() {
   }));
 }
 
+function handleGiftBoxDismissed() {
+  const current = revealStore.getState().giftOpening;
+  if (!current) return;
+  revealStore.setState({ giftOpening: null });
+  handleClaim(current.instance > 0 ? { ...current.entry, flyBundle: undefined } : current.entry);
+}
+
 const OFFER_MS = 8000;
 const OFFER_ENTER_DELAY_MS = 650;
 
@@ -1015,6 +1022,7 @@ export function QuestRewardRevealHost() {
           key={`${giftOpening.entry.key}-${giftOpening.instance}`}
           giftBoxId={giftOpening.entry.item.id}
           onClose={handleGiftBoxClosed}
+          onDismiss={handleGiftBoxDismissed}
           bundle={
             giftOpening.instance === 0 && giftOpening.entry.flyBundle
               ? {

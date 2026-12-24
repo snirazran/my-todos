@@ -79,12 +79,12 @@ const EMPTY_NOUN: Record<ClosetSlot, string> = {
   background: 'background',
 };
 
-type Source = { label: string; icon: 'store' | 'closetGifts' | 'trade' };
+type Source = { label: string; icon: 'store' | 'closetPacks' | 'trade' };
 
 const SHOP_SOURCE: Source = { label: 'Shop', icon: 'store' };
 const SPECIAL_SOURCE: Source = { label: 'Special collection', icon: 'store' };
-const GIFT_SOURCE: Source = { label: 'Gifts', icon: 'closetGifts' };
-const SEASON_SOURCE: Source = { label: 'Season', icon: 'closetGifts' };
+const GIFT_SOURCE: Source = { label: 'Gifts', icon: 'closetPacks' };
+const SEASON_SOURCE: Source = { label: 'Season', icon: 'closetPacks' };
 const TRADE_SOURCE: Source = { label: 'Trade Up', icon: 'trade' };
 
 function entrySources(entry: ClosetEntry, everydayIds?: ReadonlySet<string>): Source[] {

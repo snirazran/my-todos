@@ -11,9 +11,10 @@ import type { SweepReward, SweepRollEntry } from '@/lib/models/QuestStreakConfig
 import { rarityRank, type Rarity } from '@/lib/skins/catalog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { playPurchaseFanfare, playTick } from '@/lib/catchSounds';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -142,99 +143,6 @@ function tileFor(reward: SweepReward, catalog: RevealCatalog): RollTile {
   };
 }
 
-const GiftStampContext = React.createContext<Record<number, string>>({});
-
-const STAMP_DELAY_MS = 650;
-const STAMP_TIMEOUT_MS = 2500;
-
-const GIFT_FRAME_PX = 146;
-const GIFT_BOX_CENTER = 0.715;
-const GIFT_FRAME_STYLE: React.CSSProperties = {
-  width: GIFT_FRAME_PX,
-  height: GIFT_FRAME_PX,
-  transform: `translateY(${-Math.round((GIFT_BOX_CENTER - 0.5) * GIFT_FRAME_PX)}px)`,
-};
-
-function hasInk(canvas: HTMLCanvasElement) {
-  const probe = document.createElement('canvas');
-  probe.width = 32;
-  probe.height = 32;
-  const ctx = probe.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return false;
-  ctx.drawImage(canvas, 0, 0, 32, 32);
-  const data = ctx.getImageData(0, 0, 32, 32).data;
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] > 24) return true;
-  }
-  return false;
-}
-
-function GiftStamp({ color, onStamp }: { color: number; onStamp: (color: number, url: string) => void }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    let attempts = 0;
-    let timer = 0;
-    const capture = () => {
-      if (document.visibilityState !== 'visible') {
-        timer = window.setTimeout(capture, 300);
-        return;
-      }
-      const canvas = ref.current?.querySelector('canvas');
-      if (canvas instanceof HTMLCanvasElement && canvas.width > 0) {
-        try {
-          if (hasInk(canvas)) {
-            onStamp(color, canvas.toDataURL('image/png'));
-            return;
-          }
-        } catch {}
-      }
-      attempts += 1;
-      if (attempts < 12) timer = window.setTimeout(capture, 150);
-    };
-    timer = window.setTimeout(capture, STAMP_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [color, onStamp]);
-  return (
-    <div ref={ref} style={{ width: GIFT_FRAME_PX, height: GIFT_FRAME_PX }}>
-      <GiftRive color={color} className="h-full w-full" />
-    </div>
-  );
-}
-
-function useGiftStamps(colors: number[]) {
-  const [stamps, setStamps] = useState<Record<number, string>>({});
-  const [timedOut, setTimedOut] = useState(false);
-  const wanted = useMemo(() => Array.from(new Set(colors)).sort(), [colors]);
-  useEffect(() => {
-    let timer = 0;
-    const arm = () => {
-      window.clearTimeout(timer);
-      if (document.visibilityState === 'visible') {
-        timer = window.setTimeout(() => setTimedOut(true), STAMP_TIMEOUT_MS);
-      }
-    };
-    arm();
-    document.addEventListener('visibilitychange', arm);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', arm);
-    };
-  }, []);
-  const onStamp = React.useCallback((color: number, url: string) => {
-    setStamps((current) => (current[color] ? current : { ...current, [color]: url }));
-  }, []);
-  const pending = wanted.filter((color) => !stamps[color]);
-  const ready = pending.length === 0 || timedOut;
-  const nodes = ready ? null : (
-    <div aria-hidden className="pointer-events-none absolute left-0 top-0 flex opacity-0">
-      {pending.map((color) => (
-        <GiftStamp key={color} color={color} onStamp={onStamp} />
-      ))}
-    </div>
-  );
-  return { stamps, ready, nodes };
-}
-
 const TILE_W = 88;
 const TILE_GAP = 10;
 const STRIDE = TILE_W + TILE_GAP;
@@ -265,55 +173,13 @@ function buildStrip(table: SweepRollEntry[], winner: SweepReward, catalog: Revea
   return { tiles, odds };
 }
 
-function GiftStill({ color }: { color: number }) {
-  const stamps = React.useContext(GiftStampContext);
-  const stamp = stamps[color];
-  return stamp ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={stamp} alt="" draggable={false} className="max-w-none shrink-0 object-contain" style={GIFT_FRAME_STYLE} />
-  ) : (
-    <span className="block shrink-0" style={GIFT_FRAME_STYLE} />
-  );
-}
-
-const LIVE_GIFT_HANDOFF_MS = 350;
-
-function GiftArt({ color, live }: { color: number; live: boolean }) {
-  const [liveShown, setLiveShown] = useState(false);
-  useEffect(() => {
-    if (!live) {
-      setLiveShown(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setLiveShown(true), LIVE_GIFT_HANDOFF_MS);
-    return () => window.clearTimeout(timer);
-  }, [live]);
-  return (
-    <span className="relative block shrink-0" style={{ width: GIFT_FRAME_PX, height: GIFT_FRAME_PX }}>
-      <span
-        className="absolute inset-0 flex items-center justify-center"
-        style={{ visibility: liveShown ? 'hidden' : 'visible' }}
-      >
-        <GiftStill color={color} />
-      </span>
-      {live && (
-        <span className="absolute inset-0 flex items-center justify-center">
-          <span className="block shrink-0" style={GIFT_FRAME_STYLE}>
-            <GiftRive color={color} className="h-full w-full" />
-          </span>
-        </span>
-      )}
-    </span>
-  );
-}
-
 function TileArtView({ tile, live }: { tile: RollTile; live?: boolean }) {
   if (tile.art === 'fly') {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src="/widgets/Fly.svg" alt="" draggable={false} className="h-12 w-12" />;
   }
   if (tile.art === 'gift') {
-    return <GiftArt color={tile.giftColor ?? 0} live={!!live} />;
+    return <PackArt tier={packTierForColor(tile.giftColor)} lively={live} className="h-[74px]" />;
   }
   if (tile.art === 'lily') {
     // eslint-disable-next-line @next/next/no-img-element
@@ -428,15 +294,6 @@ function RewardRollOverlay({
     [roll.id],
   );
 
-  const giftColors = useMemo(
-    () =>
-      [...tiles, ...megaTiles]
-        .filter((tile) => tile.art === 'gift')
-        .map((tile) => tile.giftColor ?? 0),
-    [tiles, megaTiles],
-  );
-  const { stamps, ready: stampsReady, nodes: stampNodes } = useGiftStamps(giftColors);
-
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const flapperRef = useRef<HTMLSpanElement | null>(null);
@@ -460,7 +317,7 @@ function RewardRollOverlay({
 
   useEffect(() => {
     const strip = stripRef.current;
-    if (!strip || width <= 0 || !stampsReady) return;
+    if (!strip || width <= 0) return;
     if (reduceMotion || typeof strip.animate !== 'function') {
       strip.style.transform = `translate3d(${targetX}px, 0, 0)`;
       setPhase('landed');
@@ -520,7 +377,7 @@ function RewardRollOverlay({
       animation.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roll.id, width, stampsReady]);
+  }, [roll.id, width]);
 
   useEffect(() => {
     if (phase !== 'landed') return;
@@ -577,8 +434,6 @@ function RewardRollOverlay({
         <div className="absolute inset-0 bg-[radial-gradient(circle,transparent_35%,rgba(2,6,23,0.85)_100%)]" />
       </div>
 
-      {stampNodes}
-      <GiftStampContext.Provider value={stamps}>
       <div className="relative z-10 flex w-full max-w-[420px] flex-col items-center">
         <span
           className={cn(
@@ -629,8 +484,6 @@ function RewardRollOverlay({
             style={{
               gap: TILE_GAP,
               transform: `translate3d(${startX}px, 0, 0)`,
-              opacity: stampsReady ? 1 : 0,
-              transition: 'opacity 220ms ease-out',
             }}
           >
             {tiles.map((tile, index) => (
@@ -738,7 +591,6 @@ function RewardRollOverlay({
             )}
         </div>
       </div>
-      </GiftStampContext.Provider>
     </motion.div>
   );
 }

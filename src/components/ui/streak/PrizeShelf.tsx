@@ -5,7 +5,8 @@ import { useReducedMotion } from 'framer-motion';
 import { Lock } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import { Icon } from '@/components/ui/Icon';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { cn } from '@/lib/utils';
@@ -89,13 +90,10 @@ function PrizeArt({
   }
   if (prize.kind === 'gift') {
     return (
-      <GiftRive
-        width={140}
-        height={140}
-        color={prize.item?.riveIndex ?? 0}
-        ambient="jump"
-        paused={still}
-        className="-mx-4 -mb-1.5 shrink-0"
+      <PackArt
+        tier={packTierForColor(prize.item?.riveIndex)}
+        lively={!still}
+        className="mb-1.5 h-[88px]"
       />
     );
   }
