@@ -221,7 +221,7 @@ function AchievementsSkeleton() {
       <QuestSectionHeaderSkeleton />
       <div className={ACHIEVEMENT_GRID}>
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className={cn(QUEST_CARD_SKELETON, 'flex flex-col items-center px-3 pb-3.5 pt-3')}>
+          <div key={index} className={cn(QUEST_CARD_SKELETON, 'flex flex-col items-center px-3 pb-3.5 pt-6')}>
             <Skeleton className={cn(BADGE_SIZE, '[clip-path:polygon(50%_4%,92%_18%,87%_64%,73%_82%,50%_96%,27%_82%,13%_64%,8%_18%)]')} />
             <Skeleton className="mt-1.5 h-3.5 w-2/3 rounded-full" />
             <Skeleton className="mt-1.5 h-3 w-1/2 rounded-full" />

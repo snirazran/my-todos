@@ -37,6 +37,13 @@ const HIGH = [
   { name: 'Legend', light: '#fffdf2', face: ['#ff9fb6', '#ffd75e', '#68d6a5'], rim: '#a5620d' },
 ];
 
+const FIT: Record<number, string> = {
+  1: 'translateY(2%) scale(.9)',
+  2: 'translateY(4%) scale(.9)',
+  4: 'translateY(4%) scale(.86)',
+  5: 'translateY(9%) scale(.82)',
+};
+
 export function badgeGrade(level: number) {
   const index = Math.max(0, level - 1);
   if (index < GRADES.length) {
@@ -91,30 +98,32 @@ function Behind({ tier }: { tier: number }) {
   );
 }
 
-export function AchievementBadge({ metric, level, className }: { metric: MilestoneMetric; level: number; className: string }) {
+export function AchievementBadge({ metric, level, className, fit = false }: { metric: MilestoneMetric; level: number; className: string; fit?: boolean }) {
   const id = useId().replace(/:/g, '');
   const { light, face: enamel, rim, tier, stars } = badgeGrade(level);
   const face = tier >= 0 ? HIGH[tier].face : [light, enamel, rim];
   const top = stars === 1 ? [[50, 5, 1.15, 0]] : stars === 2 ? [[37, 8, 1, -9], [63, 8, 1, 9]] : stars === 3 ? [[27, 12, 0.95, -14], [73, 12, 0.95, 14], [50, 4, 1.15, 0]] : [];
   return (
     <span aria-hidden className={`relative block shrink-0 drop-shadow-[0_3px_1px_rgba(29,47,33,0.13)] ${className}`}>
-      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible">
-        <defs><linearGradient id={id} x1={tier === 5 ? '0' : '0.2'} x2={tier === 5 ? '1' : '0.4'} y2="1"><stop stopColor={face[0]} /><stop offset=".48" stopColor={face[1]} /><stop offset="1" stopColor={face[2]} /></linearGradient></defs>
-        {(tier >= 0 || level >= 4) && <Behind tier={tier} />}
-        {[false, true].map((flip) => <path key={String(flip)} transform={flip ? 'translate(100 0) scale(-1 1)' : undefined} d="M26 60 4 85l15-1 3 12 22-24" fill={face[1]} stroke={rim} strokeWidth="3" strokeLinejoin="round" />)}
-        <path d={SHIELD} transform="translate(0 3)" fill={rim} stroke={rim} strokeWidth="4" />
-        <path d={SHIELD} fill={`url(#${id})`} stroke={rim} strokeWidth="3" />
-        <path d={SHIELD} transform="translate(7 6) scale(.86)" fill={light} stroke={rim} strokeWidth="2" />
-        {tier === 4 && <g fill="#fff">{[[24, 30, 1.6], [77, 29, 1.2], [30, 58, 1.2], [73, 56, 1.8], [21, 44, 1], [80, 43, 1]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}</g>}
-        {tier === 4 && <g transform="rotate(-18 50 48)" fill="none" strokeLinecap="round"><path d="M-12 48A62 19 0 0 0 8 62M112 48A62 19 0 0 1 92 62" stroke="#281a63" strokeWidth="9" /><path d="M-12 48A62 19 0 0 0 8 62M112 48A62 19 0 0 1 92 62" stroke="#ffcf5c" strokeWidth="4.6" /></g>}
-        <path d="M21 25 49 15 79 25" fill="none" stroke="white" strokeOpacity={tier === 4 ? 0.35 : 0.8} strokeWidth="3" strokeLinecap="round" />
-        {tier < 0 && level >= 8 && <path d="m36 4 8 5 6-8 6 8 8-5-3 11H39Z" fill="#ffdc58" stroke="#a76313" strokeWidth="2" strokeLinejoin="round" />}
-        {tier === 5 && <g stroke="#a5620d" strokeWidth="2.2" strokeLinejoin="round"><path d="M28-6 40 3 50-14 60 3 72-6 68 14Q50 19 32 14Z" fill="#ffd13f" /><circle cx="50" cy="8" r="3.4" fill="#ff7c93" /><circle cx="28" cy="-7" r="2.6" fill="#8fe6ff" /><circle cx="50" cy="-15" r="3" fill="#ff7c93" /><circle cx="72" cy="-7" r="2.6" fill="#8fe6ff" /></g>}
-        <rect x="28" y="67" width="44" height="26" rx="11" fill={rim} stroke={tier === 4 ? '#d9c8ff' : light} strokeWidth="2" />
-        <text x="50" y="86" fontSize={level >= 100 ? 13 : 17} fontWeight="900" fill="white" textAnchor="middle">{level}</text>
-        {top.map(([x, y, s, r]) => <path key={x} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} d={STAR} fill="#ffd544" stroke="#9c5a10" strokeWidth={2 / s} strokeLinejoin="round" />)}
-      </svg>
-      <Icon name={EMBLEM[metric]} className="absolute left-[26%] top-[19%] size-[48%]" />
+      <span className="absolute inset-0" style={fit ? { transform: FIT[tier] } : undefined}>
+        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible">
+          <defs><linearGradient id={id} x1={tier === 5 ? '0' : '0.2'} x2={tier === 5 ? '1' : '0.4'} y2="1"><stop stopColor={face[0]} /><stop offset=".48" stopColor={face[1]} /><stop offset="1" stopColor={face[2]} /></linearGradient></defs>
+          {(tier >= 0 || level >= 4) && <Behind tier={tier} />}
+          {[false, true].map((flip) => <path key={String(flip)} transform={flip ? 'translate(100 0) scale(-1 1)' : undefined} d="M26 60 4 85l15-1 3 12 22-24" fill={face[1]} stroke={rim} strokeWidth="3" strokeLinejoin="round" />)}
+          <path d={SHIELD} transform="translate(0 3)" fill={rim} stroke={rim} strokeWidth="4" />
+          <path d={SHIELD} fill={`url(#${id})`} stroke={rim} strokeWidth="3" />
+          <path d={SHIELD} transform="translate(7 6) scale(.86)" fill={light} stroke={rim} strokeWidth="2" />
+          {tier === 4 && <g fill="#fff">{[[24, 30, 1.6], [77, 29, 1.2], [30, 58, 1.2], [73, 56, 1.8], [21, 44, 1], [80, 43, 1]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}</g>}
+          {tier === 4 && <g transform="rotate(-18 50 48)" fill="none" strokeLinecap="round"><path d="M-12 48A62 19 0 0 0 8 62M112 48A62 19 0 0 1 92 62" stroke="#281a63" strokeWidth="9" /><path d="M-12 48A62 19 0 0 0 8 62M112 48A62 19 0 0 1 92 62" stroke="#ffcf5c" strokeWidth="4.6" /></g>}
+          <path d="M21 25 49 15 79 25" fill="none" stroke="white" strokeOpacity={tier === 4 ? 0.35 : 0.8} strokeWidth="3" strokeLinecap="round" />
+          {tier < 0 && level >= 8 && <path d="m36 4 8 5 6-8 6 8 8-5-3 11H39Z" fill="#ffdc58" stroke="#a76313" strokeWidth="2" strokeLinejoin="round" />}
+          {tier === 5 && <g stroke="#a5620d" strokeWidth="2.2" strokeLinejoin="round"><path d="M28-6 40 3 50-14 60 3 72-6 68 14Q50 19 32 14Z" fill="#ffd13f" /><circle cx="50" cy="8" r="3.4" fill="#ff7c93" /><circle cx="28" cy="-7" r="2.6" fill="#8fe6ff" /><circle cx="50" cy="-15" r="3" fill="#ff7c93" /><circle cx="72" cy="-7" r="2.6" fill="#8fe6ff" /></g>}
+          <rect x="28" y="67" width="44" height="26" rx="11" fill={rim} stroke={tier === 4 ? '#d9c8ff' : light} strokeWidth="2" />
+          <text x="50" y="86" fontSize={level >= 100 ? 13 : 17} fontWeight="900" fill="white" textAnchor="middle">{level}</text>
+          {top.map(([x, y, s, r]) => <path key={x} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} d={STAR} fill="#ffd544" stroke="#9c5a10" strokeWidth={2 / s} strokeLinejoin="round" />)}
+        </svg>
+        <Icon name={EMBLEM[metric]} className="absolute left-[26%] top-[19%] size-[48%]" />
+      </span>
     </span>
   );
 }

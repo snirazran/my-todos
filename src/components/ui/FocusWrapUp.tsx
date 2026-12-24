@@ -577,7 +577,7 @@ export function FocusWrapUp({
       <div className="mb-4 flex items-center gap-4">
         {shownLevel > 0 && (
           <span className="relative shrink-0">
-            <AchievementBadge metric="focus_minutes" level={shownLevel} className={cn('size-[84px]', !ready && 'opacity-55 grayscale-[.55]')} />
+            <AchievementBadge metric="focus_minutes" level={shownLevel} fit className={cn('size-[84px]', !ready && 'opacity-55 grayscale-[.55]')} />
           </span>
         )}
         <div className="min-w-0 flex-1">
