@@ -28,6 +28,7 @@ import { useRiveAsset } from '@/hooks/useRiveAsset';
 import { useSharedFrogFile } from '@/hooks/useSharedFrogFile';
 import { useSheetEntered } from '@/lib/sheetEntered';
 import { useRiveVisibility } from '@/hooks/useRiveVisibility';
+import { FROG_RIVE_ASSET_URL } from '@/lib/frogRiveUrl';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { hapticTick } from '@/lib/haptics';
@@ -103,6 +104,7 @@ const EMOTE_BINDINGS = {
   questionRepeat: 'emoteQuestionRepeat',
 } as const;
 
+const UNNAMED_EMOTE_STATE = '';
 const EMOTE_YIELD_AT = 0.7;
 const PENDING_EMOTE_TTL_MS = 6000;
 const PENDING_EMOTE_DELAY_MS = 320;
@@ -252,7 +254,7 @@ const Frog = memo(
     ref,
   ) {
     const wrapperRef = useRef<HTMLDivElement | null>(null);
-    const riveUrl = useRiveAsset('/frog_idle.riv');
+    const riveUrl = useRiveAsset(FROG_RIVE_ASSET_URL);
     const sheetEntered = useSheetEntered();
     const [live, setLive] = React.useState(sheetEntered);
     useEffect(() => {
@@ -706,6 +708,11 @@ const Frog = memo(
       providedSlots.every((slot) => slotReady[slot]);
 
     /* ---- controlled per-slot indices -> data bindings + legacy inputs ---- */
+    const bodyIndex = indices?.body ?? 0;
+    useEffect(() => {
+      setBoundSlotIndex('body', bodyIndex);
+    }, [bodyIndex, setBoundSlotIndex]);
+
     useEffect(() => {
       if (!indices) return;
       if (typeof indices.skin === 'number')
@@ -714,8 +721,6 @@ const Frog = memo(
         setBoundSlotIndex('mood', indices.mood);
       if (typeof indices.hat === 'number')
         setBoundSlotIndex('hat', indices.hat);
-      if (typeof indices.body === 'number')
-        setBoundSlotIndex('body', indices.body);
       if (typeof indices.hand_item === 'number')
         setBoundSlotIndex('hand_item', indices.hand_item);
     }, [indices, setBoundSlotIndex]);
@@ -837,7 +842,10 @@ const Frog = memo(
             bodyBusy = true;
           } else if (state === 'emote_idle' && bodyBusy) {
             bodyBusy = false;
-          } else if (state.indexOf('emote_') === 0) {
+          } else if (
+            state === UNNAMED_EMOTE_STATE ||
+            state.indexOf('emote_') === 0
+          ) {
             emoteState = state;
           }
         }
@@ -856,7 +864,8 @@ const Frog = memo(
       return () => rive.off(EventType.StateChange, onStateChange);
     }, [rive]);
 
-    const requestEmote = (name: FrogEmote, mode: EmoteMode = 'queue') => {
+    const requestEmote = (wanted: FrogEmote, mode: EmoteMode = 'queue') => {
+      const name = reduceMotion && wanted === 'flip' ? 'tada' : wanted;
       const now = performance.now();
       if (!canAnimate()) {
         if (mode !== 'queue') return false;

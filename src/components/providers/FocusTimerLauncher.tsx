@@ -11,6 +11,7 @@ import {
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { OPEN_FOCUS_ID, OPEN_FOCUS_LABEL } from '@/lib/focusSubject';
+import { FROG_RIVE_ASSET_URL } from '@/lib/frogRiveUrl';
 import {
   FLY_RIVE_ASSET_URL,
   preloadRiveAsset,
@@ -36,7 +37,7 @@ export function FocusTimerLauncher() {
   useEffect(() => {
     if (!launcherOpen) return;
     warmRiveRuntime();
-    void preloadRiveAsset('/frog_idle.riv');
+    void preloadRiveAsset(FROG_RIVE_ASSET_URL);
     void preloadRiveAsset(FLY_RIVE_ASSET_URL);
     closeLauncher();
 

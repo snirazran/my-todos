@@ -79,7 +79,7 @@ export function HopPrize({ prize, onClose }: { prize: FlyPrizeClaim; onClose: ()
     const timer = setTimeout(() => {
       playLeapLand();
       hapticCelebrate();
-      void frog.current?.fireEmote(rank <= 3 ? 'tada' : 'celebrate');
+      void frog.current?.fireEmote(rank === 1 ? 'flip' : rank <= 3 ? 'tada' : 'celebrate');
     }, ARRIVE_MS);
     return () => {
       clearTimeout(timer);

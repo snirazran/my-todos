@@ -17,6 +17,7 @@ import { ImageWarmup } from '@/components/providers/ImageWarmup';
 import { CampaignHost } from '@/components/campaigns/CampaignHost';
 import { PremiumModalHost } from '@/components/providers/PremiumModalHost';
 import { StatusTapScroll } from '@/components/providers/StatusTapScroll';
+import { FROG_RIVE_ASSET_URL } from '@/lib/frogRiveUrl';
 import { RIVE_WASM_VERSION } from '@/lib/riveWasmVersion';
 import { MainScroll } from '@/components/providers/MainScroll';
 import { FlyCatchOverlay } from '@/components/fly-game/FlyCatchOverlay';
@@ -212,7 +213,7 @@ export default function RootLayout({
         />
         <link
           rel="preload"
-          href="/frog_idle.riv"
+          href={FROG_RIVE_ASSET_URL}
           as="fetch"
           crossOrigin="anonymous"
         />

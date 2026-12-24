@@ -20,7 +20,7 @@ export const tricks = [
     around: 'M396 70C396-40 285-62 220 14C155-62 44-40 44 70C44 170 130 240 220 290C310 240 396 170 396 70Z',
   },
   {
-    title: 'Loop the loop!', emote: 'dizzy', seconds: 1.95,
+    title: 'Loop the loop!', emote: 'flip', seconds: 1.95,
     icon: <Loop size={22} color="#087d88" strokeWidth={2.6} aria-hidden />,
     tint: ['#23cfc4', '#7f9cff'],
     path: 'M374 60 C412 -8 337 -73 220 27 C103 127 28 62 66 -6 C90 -49 153 -30 220 27 C287 84 350 103 374 60Z',

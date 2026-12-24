@@ -14,6 +14,8 @@ export const FROG_EMOTES = [
   'surprised',
   'dizzy',
   'sweat',
+  'jump',
+  'flip',
 ] as const;
 
 export type FrogEmote = (typeof FROG_EMOTES)[number];
@@ -31,6 +33,8 @@ export const EMOTE_MS: Record<FrogEmote, number> = {
   surprised: 1820,
   dizzy: 3280,
   sweat: 2550,
+  jump: 1580,
+  flip: 1820,
 };
 
 const EMOTE_WEIGHT: Record<FrogEmote, number> = {
@@ -42,9 +46,11 @@ const EMOTE_WEIGHT: Record<FrogEmote, number> = {
   loveHeartbeat: 2,
   sweat: 2,
   dizzy: 2,
+  jump: 2,
   celebrate: 3,
   tada: 3,
   loveBurst: 3,
+  flip: 3,
 };
 
 export const outranks = (next: FrogEmote, current: FrogEmote) =>
@@ -85,9 +91,9 @@ const MOMENT_POOLS: Record<FrogMoment, readonly FrogEmote[]> = {
   taskAdded: ['hop', 'love', 'loveShy'],
   equip: ['loveShy', 'love', 'hop'],
   tryOn: ['loveShy', 'hop', 'love'],
-  greet: ['hop', 'love', 'hop', 'love', 'loveHeartbeat'],
-  welcomeBack: ['loveBurst', 'celebrate'],
-  cheer: ['celebrate', 'hop'],
+  greet: ['jump', 'love', 'hop', 'love', 'loveHeartbeat'],
+  welcomeBack: ['jump', 'loveBurst'],
+  cheer: ['celebrate', 'jump'],
   milestone: ['tada', 'loveBurst'],
   sent: ['loveHeartbeat', 'love'],
   pick: ['hop', 'love', 'loveShy'],
@@ -97,8 +103,8 @@ const MOMENT_POOLS: Record<FrogMoment, readonly FrogEmote[]> = {
   pokeResigned: ['dizzy', 'sweat'],
   fidget: ['hop', 'love', 'loveShy', 'question', 'hop', 'love'],
   fidgetHungry: ['question', 'sweat', 'question'],
-  taskDone: ['hop', 'love', 'hop', 'loveShy', 'celebrate'],
-  dayCleared: ['tada', 'celebrate'],
+  taskDone: ['hop', 'love', 'jump', 'loveShy', 'celebrate'],
+  dayCleared: ['flip'],
 };
 
 const lastPick: Partial<Record<FrogMoment, FrogEmote>> = {};
@@ -144,7 +150,7 @@ const PURCHASE_EMOTES: Record<Rarity, readonly [FrogEmote, FrogEmote]> = {
   uncommon: ['celebrate', 'love'],
   rare: ['tada', 'love'],
   epic: ['tada', 'loveBurst'],
-  legendary: ['celebrate', 'loveBurst'],
+  legendary: ['flip', 'loveBurst'],
 };
 
 export const purchaseEmotes = (rarity: Rarity, completesLook: boolean): readonly [FrogEmote, FrogEmote] =>

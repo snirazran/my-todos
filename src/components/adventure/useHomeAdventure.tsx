@@ -166,7 +166,7 @@ export function useHomeAdventure({
     if (lastReturn.current === startedAt) return;
     lastReturn.current = startedAt;
     playTrainReturn();
-    if (!reduceMotion) frogRef.current?.fireEmote('hop');
+    if (!reduceMotion) frogRef.current?.fireEmote('jump');
   }, [returning, startedAt, markReturnSeen, reduceMotion, frogRef]);
 
   useEffect(() => {

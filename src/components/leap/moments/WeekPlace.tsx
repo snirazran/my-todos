@@ -54,7 +54,7 @@ export function useWeekPlace({ active, place, frog, onCollected }: {
     playLeapLand();
     hapticCelebrate();
     burstConfetti();
-    if (!reduce) frog.current?.fireEmote(rank <= 3 ? 'tada' : 'celebrate');
+    if (!reduce) frog.current?.fireEmote(rank === 1 ? 'flip' : rank <= 3 ? 'tada' : 'celebrate');
   });
   const collected = useRef(onCollected);
   collected.current = onCollected;

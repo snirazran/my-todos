@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { ChevronRight, X } from 'lucide-react';
 import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
+import { EMOTE_MS } from '@/lib/frogEmotes';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { SkipAdsLink } from '@/components/ui/gift-box/RewardCard';
 import { Icon } from '@/components/ui/Icon';
@@ -370,7 +371,7 @@ export function StreakFlow({
     if (!readyToPop || popped) return;
     setPopped(true);
     setCount(view.count);
-    frogRef.current?.fireEmote(bigDay ? 'tada' : 'celebrate');
+    frogRef.current?.fireEmote(kept ? 'flip' : bigDay ? 'tada' : 'celebrate');
     if (bigDay) {
       confetti({
         particleCount: 90,
@@ -386,7 +387,14 @@ export function StreakFlow({
       playStreak();
     }
     hapticCelebrate();
-  }, [readyToPop, popped, bigDay, view.count]);
+  }, [readyToPop, popped, kept, bigDay, view.count]);
+
+  const [flipped, setFlipped] = useState(!kept);
+  useEffect(() => {
+    if (!popped || flipped) return;
+    const timer = window.setTimeout(() => setFlipped(true), EMOTE_MS.flip);
+    return () => window.clearTimeout(timer);
+  }, [popped, flipped]);
 
   const claimId = kept?.rewardSummary.doubleClaimId;
   const [flies, setFlies] = useState(kept?.rewardSummary.fliesGranted ?? 0);
@@ -804,7 +812,7 @@ export function StreakFlow({
             width={frogSize.width}
             height={frogSize.height}
             indices={indices}
-            emote={step === 'reveal' || step === 'home' ? 'love' : null}
+            emote={(step === 'reveal' && flipped) || step === 'home' ? 'love' : null}
             arrive={entry === 'reveal' ? 'drop' : 'rise'}
             onArrived={() => setLanded(true)}
           />
