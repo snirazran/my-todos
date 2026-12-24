@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { revealSweepClaim } from '@/components/ui/RewardRoll';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -1014,7 +1014,7 @@ function useNearViewport(
 
 function useBoxWidth(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!enabled || !el) return;
     const read = () => setWidth(Math.round(el.clientWidth));
