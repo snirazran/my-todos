@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { hapticHeavy, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playPuzzlePiece, playSuccess, playThwip } from '@/lib/catchSounds';
 import type { Drop } from '@/lib/quests/puzzle';
+import { DropStamp } from './DropStamp';
 import { PieceBack, PieceFront, PieceShape } from './PuzzlePiece';
 import styles from './Puzzle.module.css';
 
@@ -126,9 +127,7 @@ export function PieceDrop({ drop, phase, setPhase, scene, dock, findSlot, onLand
   return (
     <div className={styles.dropLayer} data-phase={phase}>
       <div aria-hidden className={styles.stamp} data-duplicate={drop.duplicate || undefined}>
-        {(phase === 'shown') && (drop.duplicate ? 'DOUBLE' : 'NEW').split('').map((letter, i) => (
-          <b key={i} style={{ animationDelay: `${i * 70}ms` }}>{letter}</b>
-        ))}
+        {phase === 'shown' && <DropStamp word={drop.duplicate ? 'DOUBLE' : 'NEW'} />}
       </div>
       <span aria-hidden className={styles.shadow} />
       <motion.button ref={body} type="button" aria-label={label} className={styles.drop}

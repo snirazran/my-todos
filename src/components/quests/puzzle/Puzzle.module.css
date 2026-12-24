@@ -232,18 +232,13 @@
   justify-content: center;
   rotate: -4deg;
 }
-.stamp b {
-  position: relative;
-  display: block;
-  margin-inline: 1px;
-  color: #fff;
-  font-size: 60px;
-  line-height: 1;
-  font-weight: 900;
-  font-style: italic;
-  text-shadow: 6.5px 0.0px 0 #f0a81c, 6.0px 2.5px 0 #f0a81c, 4.6px 4.6px 0 #f0a81c, 2.5px 6.0px 0 #f0a81c, 0.0px 6.5px 0 #f0a81c, -2.5px 6.0px 0 #f0a81c, -4.6px 4.6px 0 #f0a81c, -6.0px 2.5px 0 #f0a81c, -6.5px 0.0px 0 #f0a81c, -6.0px -2.5px 0 #f0a81c, -4.6px -4.6px 0 #f0a81c, -2.5px -6.0px 0 #f0a81c, -0.0px -6.5px 0 #f0a81c, 2.5px -6.0px 0 #f0a81c, 4.6px -4.6px 0 #f0a81c, 6.0px -2.5px 0 #f0a81c, 6.5px 6.0px 0 #b06f0c, 6.0px 8.5px 0 #b06f0c, 4.6px 10.6px 0 #b06f0c, 2.5px 12.0px 0 #b06f0c, 0.0px 12.5px 0 #b06f0c, -2.5px 12.0px 0 #b06f0c, -4.6px 10.6px 0 #b06f0c, -6.0px 8.5px 0 #b06f0c, -6.5px 6.0px 0 #b06f0c;
-}
-.stamp[data-duplicate] b { font-size: 46px; text-shadow: 6.0px 0.0px 0 #4f9e36, 5.5px 2.3px 0 #4f9e36, 4.2px 4.2px 0 #4f9e36, 2.3px 5.5px 0 #4f9e36, 0.0px 6.0px 0 #4f9e36, -2.3px 5.5px 0 #4f9e36, -4.2px 4.2px 0 #4f9e36, -5.5px 2.3px 0 #4f9e36, -6.0px 0.0px 0 #4f9e36, -5.5px -2.3px 0 #4f9e36, -4.2px -4.2px 0 #4f9e36, -2.3px -5.5px 0 #4f9e36, -0.0px -6.0px 0 #4f9e36, 2.3px -5.5px 0 #4f9e36, 4.2px -4.2px 0 #4f9e36, 5.5px -2.3px 0 #4f9e36, 6.0px 5.0px 0 #1d571b, 5.5px 7.3px 0 #1d571b, 4.2px 9.2px 0 #1d571b, 2.3px 10.5px 0 #1d571b, 0.0px 11.0px 0 #1d571b, -2.3px 10.5px 0 #1d571b, -4.2px 9.2px 0 #1d571b, -5.5px 7.3px 0 #1d571b, -6.0px 5.0px 0 #1d571b; }
+.stamp svg { overflow: visible; }
+.stamp path { transform-box: fill-box; transform-origin: center; }
+.lip { fill: #b06f0c; stroke: #b06f0c; stroke-width: 15; stroke-linejoin: round; transform: translateY(6px); }
+.rim { fill: #f0a81c; stroke: #f0a81c; stroke-width: 15; stroke-linejoin: round; }
+.ink { fill: #fff; }
+.stamp[data-duplicate] .lip { fill: #1d571b; stroke: #1d571b; transform: translateY(5px); }
+.stamp[data-duplicate] .rim { fill: #4f9e36; stroke: #4f9e36; }
 .glitter { position: absolute; left: 0; top: 0; pointer-events: none; }
 .glitter i { position: absolute; background: #ffe28c; }
 .glitter i:nth-child(even) { background: #c6f09a; }
@@ -371,7 +366,7 @@
   .dropLayer[data-phase=wrapped] .shadow { animation: arrive .55s ease-out; }
   .ribbon ellipse { animation: orbit 1s cubic-bezier(.2, .6, .4, 1) both; }
   .gleam svg { animation: gleam .5s ease-out both; }
-  .stamp b { animation: stamp .42s cubic-bezier(.34, 1.7, .5, 1) both; }
+  .stamp path { animation: stamp .42s cubic-bezier(.34, 1.7, .5, 1) both; }
   .glitter i { animation: glitter 1.3s ease-out infinite both; }
 
   .introTitle > * { animation: rise .45s cubic-bezier(.22, 1, .36, 1) both; }
