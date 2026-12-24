@@ -1,25 +1,19 @@
 'use client';
-import { AchievementBadge, badgeGrade } from '@/components/quests/AchievementBadge';
+import { GradeBadge, gradeAt } from './GradeBadge';
 
-const STAR = 'M12 1.8l3 6.4 7 .9-5.1 4.8 1.3 7L12 17.500l-6.200 3.400 1.300-7L2 9.100l7-.9Z';
-
-function Stars({ n }: { n: number }) {
-  return (
-    <span className="absolute inset-x-0 -top-[26px] flex justify-center">
-      {Array.from({ length: n }, (_, i) => <svg key={i} viewBox="0 0 24 24" className="size-8" style={{ marginTop: n === 3 && i === 1 ? -5 : 0 }}><path d={STAR} fill="#ffd13f" stroke="#a76313" strokeWidth="2" strokeLinejoin="round" /></svg>)}
-    </span>
-  );
-}
+const TRACKS = [['Task Master', 'tasks_done'], ['Collector', 'outfits_owned'], ['Trader', 'trades_made'], ['Deep Focus', 'focus_minutes']] as const;
+const LEVELS = [12, 13, 14, 15, 18, 21, 24, 27, 40];
 
 export function Badges() {
   return (
-    <div id="badges" className="flex w-[860px] flex-col gap-4 bg-white p-6 text-[#14322a]">
-      {[false, true].map((fresh) => (
-        <div key={String(fresh)} className="flex justify-between">
-          {[11, 12, 13, 14, 15].map((level) => (
-            <span key={level} className="flex w-[150px] flex-col items-center gap-2 pt-8">
-              <span className="relative"><AchievementBadge metric="focus_minutes" level={fresh ? Math.min(12, level) : level} className="size-[118px]" />{fresh && level > 12 && <><Stars n={level - 12} /><span className="absolute bottom-[16px] left-1/2 grid h-[21px] w-[42px] -translate-x-1/2 place-items-center rounded-full bg-[#456fb7] text-[20px] font-extrabold text-white">{level}</span></>}</span>
-              <span className="text-[18px] font-black">{fresh && level > 12 ? `Diamond ${level - 11}` : badgeGrade(level).name}</span>
+    <div id="badges" className="w-[1500px] bg-white px-8 pb-8 pt-10 text-[#14322a]">
+      {TRACKS.map(([name, metric], row) => (
+        <div key={metric} className="flex items-end gap-9 pb-11">
+          <span className="w-[140px] pb-9 text-[21px] font-black">{name}</span>
+          {LEVELS.map((level) => (
+            <span key={level} className="relative flex w-[104px] flex-col items-center">
+              {row === 0 && <span className="mb-6 text-[17px] font-black">{gradeAt(level).name}</span>}
+              <GradeBadge metric={metric} level={level} className="size-[104px]" />
             </span>
           ))}
         </div>

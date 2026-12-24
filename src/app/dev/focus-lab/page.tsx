@@ -4,6 +4,7 @@ import FrogodoroSheet from '@/components/ui/FrogodoroSheet';
 import { Dive } from './Dive';
 import { Dive2 } from './Dive2';
 import { PondCheck } from './PondCheck';
+import { Dive4 } from './Dive4';
 import { Dive3 } from './Dive3';
 import { Picker } from './Picker';
 import { Badges } from './Badges';
@@ -22,5 +23,5 @@ export default function Page() {
   if (!q) return null;
   const view = q.get('view');
   if (view === 'now') return <FrogodoroSheet open onOpenChange={() => {}} onSubjectChange={() => {}} task={{ id: 't1', text: 'Write the essay', completed: false }} />;
-  return <div className="fixed inset-0 z-[99999] bg-white">{view === 'dive3' ? <Dive3 t={t} zone={Number(q.get('zone') ?? 0)} /> : view === 'badges' ? <Badges /> : view === 'pick' ? <div className="h-full bg-[#7ba79b] pt-14"><Picker tab={q.has('areas') ? 'areas' : 'goals'} chosen={q.get('on') ?? ''} /></div> : view === 'pond' ? <PondCheck q={q} /> : view === 'dive2' ? <Dive2 t={t} badge={!q.has('plain')} /> : view === 'hunt' ? <Hunt step={t} /> : view === 'work' ? <Workshop step={t} /> : <Dive t={t} />}</div>;
+  return <div className="fixed inset-0 z-[99999] bg-white">{view === 'dive4' ? <Dive4 t={t} zone={Number(q.get('zone') ?? 0)} /> : view === 'dive3' ? <Dive3 t={t} zone={Number(q.get('zone') ?? 0)} /> : view === 'badges' ? <Badges /> : view === 'pick' ? <div className="h-full bg-[#7ba79b] pt-14"><Picker tab={q.has('areas') ? 'areas' : 'goals'} chosen={q.get('on') ?? ''} /></div> : view === 'pond' ? <PondCheck q={q} t={t} /> : view === 'dive2' ? <Dive2 t={t} badge={!q.has('plain')} /> : view === 'hunt' ? <Hunt step={t} /> : view === 'work' ? <Workshop step={t} /> : <Dive t={t} />}</div>;
 }
