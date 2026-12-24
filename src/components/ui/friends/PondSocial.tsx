@@ -4,7 +4,8 @@ import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, Loader2 } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { FlyPad } from '@/components/ui/FlyPad';
 import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { StreakPill } from '@/components/ui/TaskAdornments';
@@ -227,9 +228,7 @@ function DuoGiftRow({ reward, progress, paused }: { reward: PondData['weekReward
         className="relative h-11 w-11 shrink-0 overflow-visible rounded-xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-100 to-amber-50 dark:border-amber-500/50 dark:from-amber-900 dark:to-amber-950"
       >
         <span className="absolute inset-0 flex items-center justify-center">
-          <span className="h-[124%] w-[124%] -translate-y-[13%]">
-            <GiftRive className="h-full w-full" color={reward.giftRiveIndex ?? 1} paused={paused} />
-          </span>
+          <PackArt tier={packTierForColor(reward.giftRiveIndex ?? 1)} lively={!paused} className="h-[112%]" />
         </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">

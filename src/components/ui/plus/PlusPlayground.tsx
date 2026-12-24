@@ -26,7 +26,7 @@ import {
 } from './PlusMoments';
 import { LilyPadArt } from './PondArt';
 import {
-  playBoxPop, playBoxShake, playComboChime, playEquip, playFlyLand, playPop, playQuestReady, playSuccess, playTaskDone, playThwip, playTick,
+  playBoxPop, playComboChime, playEquip, playFlyLand, playPackSnap, playPop, playQuestReady, playSuccess, playTaskDone, playThwip, playTick,
 } from '@/lib/catchSounds';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
@@ -92,7 +92,7 @@ export const EMPTY_DEMO: DemoState = { scene: null, trick: null, gift: null, que
 
 const scenes: Array<{ id: Scene; label: string; icon: IconName | 'buddy' }> = [
   { id: 'companion', label: 'Buddy', icon: 'buddy' },
-  { id: 'gifts', label: 'Gifts', icon: 'closetGifts' },
+  { id: 'gifts', label: 'Gifts', icon: 'closetPacks' },
   { id: 'quests', label: 'Quests', icon: 'quests' },
   { id: 'rest', label: 'Days off', icon: 'dayOff' },
 ];
@@ -437,7 +437,7 @@ export function PlusPlayground({
   };
   const launchHat = () => {
     setGiftPhase('hat');
-    playBoxPop();
+    playPop(1);
     receive(() => {
       setGiftPhase('first');
       hapticSelect();
@@ -447,17 +447,16 @@ export function PlusPlayground({
   const lidOpened = () => {
     if (giftPhase !== 'opening') return;
     clearTimeout(reveal.current);
-    reveal.current = setTimeout(launchHat, 420);
+    reveal.current = setTimeout(launchHat, 200);
   };
   const openGift = () => {
     if (opening || pair) return;
     if (frozen) {
-      playBoxPop();
+      playPackSnap();
       return finish({ gift: sample });
     }
     hapticSelect();
     setGiftPhase('opening');
-    playBoxShake();
     reveal.current = setTimeout(launchHat, 1200);
   };
   const reset = () => {
@@ -639,7 +638,7 @@ export function PlusPlayground({
   const showRow = scene === 'quests' || scene === 'gifts' || moment === 'leap' || !!featured;
   const perks: Perk[] = [
     { id: 'companion', art: <BuddyIcon size={44} />, value: 'Firefly', label: 'buddy' },
-    { id: 'gifts', art: <Icon name="closetGifts" size={40} />, value: '2 prizes', label: 'in every gift' },
+    { id: 'gifts', art: <Icon name="closetPacks" size={40} />, value: '2 prizes', label: 'in every gift' },
     { id: 'quests', art: <Icon name="x2" size={40} />, value: 'Double flies', label: 'on daily quests' },
     { id: 'rest', art: <Icon name="dayOff" size={42} />, value: '1 day off', label: 'every month' },
   ];

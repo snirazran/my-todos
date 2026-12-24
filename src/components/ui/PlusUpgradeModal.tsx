@@ -616,7 +616,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     <ul className={styles.promise} aria-label="Included with either plan">
       <li><BuddyIcon size={29} />Golden firefly buddy</li>
       <li><Icon name="seasonPass" size={29} />Season rewards</li>
-      <li><Icon name="closetGifts" size={29} />2 prizes per gift</li>
+      <li><Icon name="closetPacks" size={29} />2 prizes per gift</li>
       <li><Icon name="quests" size={29} />2× quest flies</li>
     </ul>
   );

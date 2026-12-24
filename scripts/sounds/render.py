@@ -134,6 +134,19 @@ def air(dur, low, high, peak=0.4, vel=1.0, seed=5):
     return x / np.abs(x).max() * env * vel
 
 
+def crinkle(dur, count, low, high, vel=1.0, seed=7, lean=1.0):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    out = np.zeros(n)
+    for _ in range(count):
+        length = int(rng.uniform(0.004, 0.013) * SR)
+        start = int(rng.beta(lean, 1.6) * max(1, n - length))
+        grain = rng.normal(0, 1, length) * np.exp(-np.linspace(0, 5, length))
+        out[start:start + length] += grain * rng.uniform(0.35, 1)
+    out = filt(filt(out, low, 'high'), high * (1 + 0.5 * BRIGHT), 'low')
+    return fade(out / np.abs(out).max(), 0.002, dur * 0.3) * vel
+
+
 VOWELS = {
     'oo': (330, 700, 2100), 'o': (460, 860, 2200), 'i': (400, 1250, 2300), 'e': (520, 1150, 2300), 'm': (260, 700, 2000),
 }
@@ -389,6 +402,50 @@ def build(pond):
     put('box-shake', shake, 0.08, 0.12, -28)
     put('box-open', pond.mix().add(bubble(280, 0.14, 1.2, 1)).add(b.hit('log', 0.2, 0.35, 0.95, 1100)).add(pond.ripple(['G4', 'D5', 'G5'], 0.07, 0.7), 0.05), 0.3, 0.32, -25, True)
 
+    foil = crinkle(0.2, 22, 700, 2500, 0.55, 21, 0.7)
+    put('pack-land', pond.mix().add(pond.thump(0.9)).add(foil, 0.012).add(pond.drop(pitch('G3'), 0.22, 0.45)), 0.08, 0.1, -27)
+
+    for i, name in enumerate(['G4', 'A4', 'B4']):
+        grain = crinkle(0.075, 12, 260, 900, 0.5, 31 + i, 0.8)
+        put(f'pack-tear-{i + 1}', pond.mix().add(grain).add(bubble(pitch(name), 0.06, 0.35, 0.8)), 0.03, 0.05, -32)
+
+    snap = pond.mix().add(crinkle(0.05, 9, 500, 1900, 0.6, 41, 0.5)).add(pond.thump(0.65), 0.006).add(air(0.34, 320, 1500, 0.22, 0.28), 0.02)
+    snap.add(pond.drop(pitch('D5'), 0.2, 0.7), 0.01).add(pond.drop(pitch('G5'), 0.34, 0.6), 0.068)
+    put('pack-snap', snap, 0.14, 0.16, -26, True)
+
+    rise = pond.mix().add(glide(pitch('G3'), pitch('D4'), 0.4, 0.46, 0.2)).add(air(0.44, 300, 1500, 0.72, 0.16))
+    run(rise, ['G4', 'A4', 'D5'], 0.05, 0.13, 0.34, 0.5, 0.05, pond.glow)
+    put('pack-rise', rise, 0.18, 0.3, -28.5, True)
+
+    climbs = [(0.3, ['A4', 'B4', 'C5']), (0.55, ['G4', 'A4', 'B4', 'C5', 'D5']), (0.9, ['D4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5'])]
+    for i, (length, names) in enumerate(climbs):
+        m = pond.mix().add(air(length + 0.04, 260, 1700, 0.9, 0.12 + 0.05 * i))
+        m.add(pond.pad(['D3', 'A3', 'C4'][:i + 1], length + 0.12, 0.42) * np.linspace(0.25, 1, int((length + 0.12) * SR)))
+        for j, name in enumerate(names):
+            at = length * (1 - (1 - j / len(names)) ** 1.35)
+            m.add(pond.drop(pitch(name), 0.2, 0.34 + 0.4 * j / len(names)), at, 1, 0.3 * (-1) ** j)
+            m.add(b.hit('log', 0.08, 0.16 + 0.2 * j / len(names), 1.0 + 0.05 * j, 1000), at)
+        put(f'pack-build-{i + 1}', m, 0.08, 0.2, -28 + 0.8 * i, True)
+
+    hit = 0.32
+    for tier in range(5):
+        m = pond.mix().add(air(0.4, 280, 1500, 0.7, 0.3)).add(glide(pitch('D4'), pitch('D5'), 0.28, 0.33, 0.24))
+        m.add(pond.thump(0.75 + 0.08 * tier), hit).add(pond.bass(pitch('G3'), 0.9 + 0.12 * tier, 0.5 + 0.05 * tier), hit)
+        names = [['G4', 'D5'], ['G4', 'B4', 'D5'], ['G4', 'B4', 'D5', 'G5'], ['G4', 'B4', 'D5', 'G5'], ['D4', 'G4', 'B4', 'D5', 'G5']][tier]
+        end = run(m, names, hit, 0.062, 0.72, 0.9 + 0.12 * tier, 0.03)
+        if tier >= 1:
+            m.add(pond.bloom(['G4', 'B4', 'D5'][:1 + tier], 0.7 + 0.2 * tier, 0.6 + 0.08 * tier), end)
+        if tier >= 3:
+            m.add(pond.lead(pitch('B5'), 1.3, 0.45), end + 0.04).add(pond.call('D4', 'G4', 0.34, 0.4), end + 0.3)
+        if tier == 4:
+            m.add(pond.bass(pitch('C4'), 0.6, 0.4), end + 0.34).add(pond.bass(pitch('G3'), 1.3, 0.5), end + 0.68).add(pond.thump(0.6), end + 0.68)
+            top = run(m, ['C5', 'E5', 'G5'], end + 0.34, 0.11, 0.6, 0.8) + 0.12
+            m.add(pond.lead(pitch('D5'), 1.6, 0.5), top).add(pond.lead(pitch('B5'), 1.7, 0.7), top).add(pond.lead(pitch('G4'), 1.6, 0.45), top)
+            m.add(pond.bloom(['D4', 'G4', 'B4'], 1.5, 0.85), top - 0.03).add(pond.call('G4', 'B4', 0.32, 0.38), top + 0.42, 1, 0.3)
+            end = top
+        shimmer(m, end + 0.2, [[], ['D5'], ['D5', 'B5'], ['D5', 'G5', 'B5', 'G5'], ['D5', 'G5', 'B5', 'D6', 'B5', 'D6']][tier], 0.16)
+        put(f'pack-reveal-{tier + 1}', m, 0.4 + 0.12 * tier, 0.34 + 0.02 * tier, -26 + 0.6 * tier, True)
+
     def toot(names, dur, vel):
         return sum(b.note('ocarina', pitch(name), dur, 0.3, ([0, 0.07, dur * 0.8, dur], [-0.8, 0, 0, -0.7]), 2.2, 0.04) for name in names) * vel
 
@@ -473,11 +530,14 @@ def main():
     parser.add_argument('--bright', type=float, default=BRIGHT)
     parser.add_argument('--key', type=int, default=KEY)
     parser.add_argument('--out', default='public/sounds')
+    parser.add_argument('--only', default='', help='write only the sounds whose name starts with this')
     args = parser.parse_args()
     globals().update(BRIGHT=args.bright, KEY=args.key)
     target = Path(args.out)
     target.mkdir(parents=True, exist_ok=True)
     for name, (channels, level, stereo) in build(Pond(Bank(args.samples), args.tone)).items():
+        if not name.startswith(args.only):
+            continue
         write(target / f'{name}.mp3', master(channels, level), stereo)
 
 

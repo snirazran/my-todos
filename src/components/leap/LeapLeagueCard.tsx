@@ -12,7 +12,7 @@ import { LEAP_PLACE_DAILY_CAP, LEAP_PLACE_LAST } from '@/lib/leap/place';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { preloadGiftFile } from '@/lib/riveLoader';
+import { warmPacks } from '@/lib/packs/packRenderer';
 import { ROOM_FROG, ROOM_FROG_STYLE, SHEET_LINE, SHEET_LINE_STYLE } from '@/components/room/RoomPoster';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -343,7 +343,7 @@ export function LeapLeaguePage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void preloadGiftFile();
+      warmPacks();
     }, 600);
     return () => window.clearTimeout(timer);
   }, []);

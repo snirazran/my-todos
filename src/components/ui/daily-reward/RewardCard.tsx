@@ -111,7 +111,6 @@ export function SingleRewardCard({
   compact,
   hideSingleQuantity = false,
   itemPreviewPosition = 'default',
-  giftAnimation,
   rewards,
   rewardCatalog,
 }: {
@@ -142,8 +141,6 @@ export function SingleRewardCard({
   hideSingleQuantity?: boolean;
   /** Position cosmetic frogs inside constrained preview cards. */
   itemPreviewPosition?: 'default' | 'raised' | 'lowered';
-  /** Optional gift-box animation override (e.g. 'box_shake'). */
-  giftAnimation?: string;
   /** Full reward list for this lane. When it holds more than one, the preview
    *  becomes the fanned tile stack instead of the single large preview. */
   rewards?: QuestReward[];
@@ -199,7 +196,6 @@ export function SingleRewardCard({
               paused={pausePreview}
               flySize={22}
               hydrateDelayMs={150 + i * 100}
-              giftAnimation={i === 0 ? giftAnimation : undefined}
               className="h-12 w-12 rounded-xl ring-2 ring-card"
             />
           </div>
@@ -306,7 +302,6 @@ export function SingleRewardCard({
           previewDelayMs={previewDelayMs}
           previewRootMargin={previewRootMargin}
           previewUnmountDelayMs={previewUnmountDelayMs}
-          giftAnimation={giftAnimation}
           previewClassName={cn(
             // The fan positions its own tiles; the single-preview scale/offset
             // would skew the stack.

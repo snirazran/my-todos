@@ -34,6 +34,20 @@ const MOMENT_SOUNDS = [
   'leap',
   'box-shake',
   'box-open',
+  'pack-land',
+  'pack-tear-1',
+  'pack-tear-2',
+  'pack-tear-3',
+  'pack-snap',
+  'pack-rise',
+  'pack-build-1',
+  'pack-build-2',
+  'pack-build-3',
+  'pack-reveal-1',
+  'pack-reveal-2',
+  'pack-reveal-3',
+  'pack-reveal-4',
+  'pack-reveal-5',
   'depart',
   'return',
   'story',
@@ -555,6 +569,39 @@ export function playBoxShake() {
 
 export function playBoxPop() {
   play('box-open');
+}
+
+export function playPackLand() {
+  play('pack-land', { rate: vary(0.3) });
+}
+
+let lastTear = 0;
+
+export function playPackTear(progress: number) {
+  lastTear = (lastTear % 3) + 1;
+  play(`pack-tear-${lastTear as 1 | 2 | 3}`, {
+    gain: 0.75 + 0.35 * clamp(progress, 0, 1),
+    rate: semitone(5 * clamp(progress, 0, 1)) * vary(0.5),
+  });
+}
+
+export function playPackSnap() {
+  play('pack-snap');
+}
+
+export function playPackRise() {
+  play('pack-rise');
+}
+
+export function playPackBuild(tier: 'simple' | 'fancy' | 'amazing') {
+  const level = { simple: 1, fancy: 2, amazing: 3 } as const;
+  play(`pack-build-${level[tier]}`);
+}
+
+const REVEAL_LEVEL = { common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5 } as const;
+
+export function playPackReveal(rarity: keyof typeof REVEAL_LEVEL) {
+  play(`pack-reveal-${REVEAL_LEVEL[rarity]}`, { scene: true });
 }
 
 export function playTaskAdd() {

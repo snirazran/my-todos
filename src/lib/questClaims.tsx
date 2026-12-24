@@ -252,7 +252,6 @@ export function QuestRewardTileBadge({
               frogClassName="-translate-y-[18%]"
               flySize={small ? 28 : 30}
               flyOversample={1.25}
-              giftAnimation={i === 0 ? 'box_shake' : undefined}
               lightTone={light}
             />
             {hasRewardQuantityBadge(item) && (

@@ -7,9 +7,11 @@ import Fly from '@/components/ui/fly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import type { FrogIndices } from '@/lib/friends/indices';
 import type { FrogEmote } from '@/lib/frogEmotes';
+import { packTierForColor } from '@/lib/packs/tiers';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 import styles from './Invite.module.css';
@@ -84,10 +86,8 @@ function Actor({ side, indices, delay, label, value, live, children, frogRef }: 
 
 export function BoxArt({ item, paused = false }: { item: Pick<InviteItem, 'riveIndex'>; paused?: boolean }) {
   return (
-    <span className="relative block size-full">
-      <span className="absolute -left-[8%] -top-[54%] w-[116%]" style={{ aspectRatio: '282 / 381' }}>
-        <GiftRive className="size-full" color={item.riveIndex} paused={paused} />
-      </span>
+    <span className="flex size-full items-center justify-center">
+      <PackArt tier={packTierForColor(item.riveIndex)} lively={!paused} className="h-full" />
     </span>
   );
 }

@@ -50,7 +50,8 @@ import {
   type DailySweepInfo,
   type MoveToWebInfo,
 } from './QuestCards';
-import { GiftRive } from './gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { useInventory } from '@/hooks/useInventory';
 import {
   enqueueQuestRewardReveal,
@@ -1089,16 +1090,11 @@ function SeasonRewardPreview({
           />
         ) : null}
         {isGift ? (
-          <div className="relative z-10 h-[136%] w-[136%] -translate-y-[21%]">
-            {nearViewport && (
-              <GiftRive
-                className="h-full w-full"
-                color={item.riveIndex}
-                paused={paused}
-                oversample={oversample}
-              />
-            )}
-          </div>
+          <PackArt
+            tier={packTierForColor(item.riveIndex)}
+            lively={nearViewport && !paused}
+            className="z-10 h-[90%]"
+          />
         ) : reward.type === 'FLIES' ? (
           box > 0 && (
             <div className="relative z-10">

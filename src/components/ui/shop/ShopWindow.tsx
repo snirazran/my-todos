@@ -64,7 +64,7 @@ const CLOTHES_CATEGORIES = [
   { id: 'hat', label: 'Hats', icon: <Icon name="closetHats" /> },
   { id: 'body', label: 'Outfits', icon: <Icon name="closetBody" /> },
   { id: 'hand_item', label: 'Held items', icon: <Icon name="closetHeld" /> },
-  { id: 'container', label: 'Gifts', icon: <Icon name="closetGifts" /> },
+  { id: 'container', label: 'Gifts', icon: <Icon name="closetPacks" /> },
   { id: 'bg', label: 'Backgrounds', icon: <Icon name="closetBackgrounds" /> },
 ];
 

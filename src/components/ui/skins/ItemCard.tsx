@@ -14,7 +14,8 @@ import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
 
 /* ---------------- Visual Helpers ---------------- */
@@ -113,7 +114,6 @@ function ItemCardComponent({
   previewUnmountDelayMs = 2400,
   previewClassName,
   previewTopLeftBadge,
-  giftAnimation,
   centerFrogPreview = false,
   compact = false,
 }: {
@@ -140,8 +140,6 @@ function ItemCardComponent({
   previewUnmountDelayMs?: number;
   previewClassName?: string;
   previewTopLeftBadge?: React.ReactNode;
-  /** Optional gift-box animation override (e.g. 'box_shake'). */
-  giftAnimation?: string;
   centerFrogPreview?: boolean;
   compact?: boolean;
 }) {
@@ -324,15 +322,11 @@ function ItemCardComponent({
           ) : customPreview ? (
             customPreview
           ) : item.slot === 'container' ? (
-            <div
-              className={cn(
-                'w-[110%] h-[110%] -translate-y-1 drop-shadow-xl',
-                giftAnimation && '-translate-y-2.5',
-                previewClassName,
-              )}
-            >
-              <GiftRive color={item.riveIndex} paused={pausePreview} animation={giftAnimation} />
-            </div>
+            <PackArt
+              tier={packTierForColor(item.riveIndex)}
+              lively={!pausePreview}
+              className={cn('h-[88%] self-center drop-shadow-xl', previewClassName)}
+            />
           ) : hasItemArt(item) ? (
             <span className={cn('relative block self-center', centerFrog ? 'h-[80%] w-[80%]' : 'h-[84%] w-[84%]')}>
               <ItemArt item={item} />

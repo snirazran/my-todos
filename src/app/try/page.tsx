@@ -43,7 +43,7 @@ import { FlyCounter } from '@/components/ui/FlyCounter';
 import { useFrogTongue, TONGUE_STROKE } from '@/hooks/useFrogTongue';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { useAuth } from '@/components/auth/AuthContext';
-import { GiftRive } from '@/components/ui/gift-box/GiftBox';
+import { PackArt } from '@/components/ui/packs/PackArt';
 import {
   FUNNEL_GIFT_PENDING_KEY,
   mutateFlyCaches,
@@ -64,7 +64,7 @@ import {
 } from '@/lib/onboardingDraft';
 import { DEFAULT_BACKGROUND_IMAGES } from '@/hooks/useBackgrounds';
 import { cn, getZonedToday } from '@/lib/utils';
-import { GiftMoment } from './GiftMoment';
+import { GiftRevealOverlay } from '@/components/ui/gift-box/GiftRevealOverlay';
 import { trackRegistration } from '@/lib/adpixels/client';
 
 const FLY_PX = 40;
@@ -865,9 +865,7 @@ export default function TryPage() {
                   </div>
 
                   <div className="flex items-center gap-3 border-t border-dashed border-amber-300/70 bg-amber-50 px-4 py-3 dark:bg-amber-950/20">
-                    <div className="-my-3 aspect-[282/381] h-[72px] w-auto shrink-0">
-                      <GiftRive className="h-full w-full" color={0} />
-                    </div>
+                    <PackArt tier="simple" lively className="-my-1 h-[60px]" />
                     <p className="text-left text-[13px] font-bold leading-snug text-amber-900 dark:text-amber-200">
                       Another gift is waiting in the app. Unwrap it the first
                       time you sign in there.
@@ -903,7 +901,14 @@ export default function TryPage() {
       </div>
 
       {giftOpen && (
-        <GiftMoment prize={prize} onWear={handleGiftClaim} />
+        <GiftRevealOverlay
+          eyebrow="For finishing your first task"
+          headline="A gift for you!"
+          prize={prize}
+          claiming={false}
+          claimLabel="Put it on"
+          onClaim={handleGiftClaim}
+        />
       )}
 
       {grab && (

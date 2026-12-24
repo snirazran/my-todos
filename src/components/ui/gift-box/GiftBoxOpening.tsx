@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { ItemDef, byId } from '@/lib/skins/catalog';
-import { cn } from '@/lib/utils';
 import {
   creditRewardedAd,
   rewardedAdsAvailable,
@@ -18,17 +17,16 @@ import {
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
-import { RARITY_CONFIG } from './constants';
-import { RotatingRays } from './RotatingRays';
-import { GiftBox, GiftRive } from './GiftBox';
-import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
-import { playBoxShake, playCelebrate } from '@/lib/catchSounds';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { PackOpening } from '@/components/ui/packs/PackOpening';
+import { packTierForColor } from '@/lib/packs/tiers';
+import { useRegisterOpenSheet } from '@/lib/sheetStore';
+import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
 import { BonusHeroButton, type BonusPart, FlyGlyph, RewardCard, SkipAdsLink } from './RewardCard';
 import { afterAdPlacement, skipAdsPlacement } from '@/lib/plusPaywall';
 import { queueFirstGiftPaywall } from '@/lib/plus/firstGiftPaywall';
 import { queuePlusPaywall } from '@/lib/plus/queuedPaywall';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
-import { pickFunnySentence } from './funnySentences';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { mutateRoomState } from '@/hooks/useFurniture';
 
@@ -40,6 +38,14 @@ type PrizeMeta = {
   tierBumped: boolean;
 };
 
+type Prize = ItemDef & { kind?: 'item' | 'background'; imageUrl?: string };
+
+type Round = {
+  id: number;
+  bonus: null | 'plus' | 'ad';
+  waiting: { prize: Prize; meta: PrizeMeta | null } | null;
+};
+
 export type GiftFlyBundle = {
   flies: number;
   claimId: string;
@@ -48,12 +54,14 @@ export type GiftFlyBundle = {
 
 export default function GiftBoxOpening({
   onClose,
+  onDismiss,
   onWin,
   giftBoxId = 'gift_box_1',
   paused = false,
   bundle,
 }: {
   onClose: () => void;
+  onDismiss?: () => void;
   onWin?: (item: ItemDef) => void;
   giftBoxId?: string;
   paused?: boolean;
@@ -61,17 +69,16 @@ export default function GiftBoxOpening({
 }) {
   const { user } = useAuth();
   useAutoPopupHold('gift-opening', true);
+  useRegisterOpenSheet(true);
   const router = useRouter();
-  const [phase, setPhase] = useState<'idle' | 'shaking' | 'revealed'>('idle');
-  const [prize, setPrize] = useState<(ItemDef & { kind?: 'item' | 'background'; imageUrl?: string }) | null>(null);
+  const [round, setRound] = useState<Round>({ id: 0, bonus: null, waiting: null });
+  const [ripped, setRipped] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const [prize, setPrize] = useState<Prize | null>(null);
   const [prizeMeta, setPrizeMeta] = useState<PrizeMeta | null>(null);
-  const [claiming, setClaiming] = useState(false);
-  const [bonusPrize, setBonusPrize] = useState<(ItemDef & { kind?: 'item' | 'background'; imageUrl?: string }) | null>(null);
+  const [bonusPrize, setBonusPrize] = useState<Prize | null>(null);
   const [bonusPrizeMeta, setBonusPrizeMeta] = useState<PrizeMeta | null>(null);
   const [doubleClaimId, setDoubleClaimId] = useState<string | null>(null);
-  const [isBonusReveal, setIsBonusReveal] = useState(false);
-  const [bonusFromPlus, setBonusFromPlus] = useState(false);
-  const [revealCount, setRevealCount] = useState(0);
   const [adBusy, setAdBusy] = useState(false);
   const [adError, setAdError] = useState<string | null>(null);
   const [bundleUsed, setBundleUsed] = useState(false);
@@ -82,105 +89,65 @@ export default function GiftBoxOpening({
     setPlusPlacement(next);
     setShowPlusOffer(true);
   };
-  const [loadingText, setLoadingText] = useState(
-    () => pickFunnySentence(),
-  );
   const [mounted, setMounted] = useState(false);
   const [showGuestPrompt, setShowGuestPrompt] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    const { acquire, release } = useRiveInteractionPause.getState();
+    acquire();
+    return release;
   }, []);
 
   const giftToPlus = usePlusInsteadOfAd('gift_double');
   const giftAds = rewardedAdsAvailable() && !giftToPlus;
-  useRewardedAdPreload('gift_double', phase !== 'idle' && !giftToPlus);
+  useRewardedAdPreload('gift_double', ripped && !giftToPlus);
 
-  useEffect(() => {
-    if (phase === 'shaking') {
-      hapticImpact();
-      playBoxShake();
-      const rattle = window.setInterval(() => hapticTick(), 180);
-      return () => window.clearInterval(rattle);
-    }
-    if (phase === 'revealed') {
-      hapticCelebrate();
-      playCelebrate();
-    }
-  }, [phase]);
+  const show = (next: Prize, meta: PrizeMeta | null) => {
+    setPrize(next);
+    setPrizeMeta(meta);
+    onWin?.(next);
+  };
 
-  // Handle opening logic
-  const handleOpen = async () => {
-    if (phase !== 'idle') return;
+  const startRound = (bonus: 'plus' | 'ad', next: Prize, meta: PrizeMeta | null) => {
+    setPrize(null);
+    setPrizeMeta(null);
+    setRipped(false);
+    setRound((current) => ({ id: current.id + 1, bonus, waiting: { prize: next, meta } }));
+  };
+
+  const handleRip = async () => {
     setOpenError(null);
-    setPhase('shaking');
-
-    // Cycle funny sentences
-    const interval = setInterval(() => {
-      setLoadingText((previous) => pickFunnySentence(previous));
-    }, 2000);
-
+    setRipped(true);
+    if (round.waiting) {
+      show(round.waiting.prize, round.waiting.meta);
+      return;
+    }
+    if (!user) {
+      show(byId['hat_wizard'] || byId['skin_teal'], null);
+      return;
+    }
     try {
-      // 1. Minimum animation time promise
-      const animationPromise = new Promise((resolve) =>
-        setTimeout(resolve, 1500),
-      );
-
-      // GUEST MODE: Skip API
-      if (!user) {
-        await animationPromise;
-        // Guest always wins Wizard Hat
-        const guestPrize = byId['hat_wizard'] || byId['skin_teal'];
-        setPrize(guestPrize);
-        if (onWin) onWin(guestPrize);
-        setPhase('revealed');
-        return;
-      }
-
-      // 2. API call promise
-      const apiPromise = fetch('/api/skins/open-gift', {
+      const res = await fetch('/api/skins/open-gift', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ giftBoxId }),
-      }).then(async (res) => {
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new Error(
-            (body as { error?: string } | null)?.error ??
-              `Failed to open gift (${res.status})`,
-          );
-        }
-        return res.json();
       });
-
-      // Wait for both
-      const [_, data] = await Promise.all([animationPromise, apiPromise]);
-
-      if (data.prize) {
-        if (data.prize.kind === 'furniture' || data.bonusPrize?.kind === 'furniture') {
-          void mutateRoomState();
-        }
-        setPrize(data.prize);
-        setPrizeMeta(data.prizeMeta ?? null);
-        setBonusPrize(data.bonusPrize ?? null);
-        setBonusPrizeMeta(data.bonusPrizeMeta ?? null);
-        setDoubleClaimId(data.doubleClaimId ?? null);
-        setRevealCount(1);
-        if (onWin) onWin(data.prize); // Notify parent immediately or on claim?
-        setPhase('revealed');
-      } else {
-        throw new Error('No prize returned');
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error ?? `Failed to open gift (${res.status})`);
+      if (!data?.prize) throw new Error('No prize returned');
+      if (data.prize.kind === 'furniture' || data.bonusPrize?.kind === 'furniture') {
+        void mutateRoomState();
       }
+      setBonusPrize(data.bonusPrize ?? null);
+      setBonusPrizeMeta(data.bonusPrizeMeta ?? null);
+      setDoubleClaimId(data.doubleClaimId ?? null);
+      show(data.prize, data.prizeMeta ?? null);
     } catch (err) {
       console.error(err);
-      // Vanishing on failure reads as a dead button and loses the reason;
-      // the box stays put with the server's own message and can be retried.
-      setOpenError(
-        err instanceof Error ? err.message : 'Could not open this gift',
-      );
-      setPhase('idle');
-    } finally {
-      clearInterval(interval);
+      setOpenError(err instanceof Error ? err.message : 'Could not open this gift');
+      setRipped(false);
+      setFailures((count) => count + 1);
     }
   };
 
@@ -189,22 +156,12 @@ export default function GiftBoxOpening({
       setShowGuestPrompt(true);
       return;
     }
-    // Premium bonus: reveal the second roll before closing.
     if (bonusPrize) {
-      const next = bonusPrize;
-      const nextMeta = bonusPrizeMeta;
       setBonusPrize(null);
       setBonusPrizeMeta(null);
-      setBonusFromPlus(true);
-      setIsBonusReveal(true);
-      setRevealCount((c) => c + 1);
-      setPrize(next);
-      setPrizeMeta(nextMeta);
-      if (onWin) onWin(next);
+      startRound('plus', bonusPrize, bonusPrizeMeta);
       return;
     }
-    // Prize is already in inventory from the open-gift API call
-    // Just close the modal
     queueFirstGiftPaywall();
     onClose();
   };
@@ -243,29 +200,19 @@ export default function GiftBoxOpening({
         return;
       }
       const claimId = doubleClaimId;
-      setDoubleClaimId(null);
-      if (flies) setBundleUsed(true);
-      setPhase('shaking');
-      const animationPromise = new Promise((resolve) =>
-        setTimeout(resolve, 1500),
-      );
-      const apiPromise = fetch('/api/skins/open-gift/double', {
+      const data = await fetch('/api/skins/open-gift/double', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ claimId, flyClaimId: flies?.claimId }),
       }).then((res) => res.json());
-      const [, data] = await Promise.all([animationPromise, apiPromise]);
+      setDoubleClaimId(null);
+      if (flies) setBundleUsed(true);
       if (data?.prize?.kind === 'furniture') void mutateRoomState();
       if (flies && data.flies?.fliesGranted) {
         flies.onDoubled(data.flies.fliesGranted, data.flies.flyBalanceAfter, source);
       }
       if (data.granted && data.prize) {
-        setBonusFromPlus(viaPlus);
-        setIsBonusReveal(true);
-        setRevealCount((c) => c + 1);
-        setPrize(data.prize);
-        setPrizeMeta(data.prizeMeta ?? null);
-        if (onWin) onWin(data.prize);
+        startRound(viaPlus ? 'plus' : 'ad', data.prize, data.prizeMeta ?? null);
         if (!viaPlus && takePlusOfferAfterAd()) queuePlusPaywall(afterAdPlacement('gift_double'));
       } else {
         if (!viaPlus) creditRewardedAd('gift_double');
@@ -275,24 +222,14 @@ export default function GiftBoxOpening({
             : 'Could not open another gift — it was already claimed.',
         );
       }
-      setPhase('revealed');
     } catch (err) {
       console.error(err);
       if (!viaPlus) creditRewardedAd('gift_double');
-      setPhase('revealed');
       setAdError('Could not open another gift — try again.');
     } finally {
       setAdBusy(false);
     }
   };
-
-  const autoOpenedRef = useRef(false);
-  useLayoutEffect(() => {
-    if (!mounted || autoOpenedRef.current) return;
-    autoOpenedRef.current = true;
-    void handleOpen();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted]);
 
   const bonusParts: BonusPart[] = [
     ...(doubleClaimId ? [{ kind: 'gift' as const, amount: 1 }] : []),
@@ -300,186 +237,141 @@ export default function GiftBoxOpening({
   ];
 
   const giftDef = byId[giftBoxId];
-  const giftColor = giftDef?.riveIndex ?? 0;
-  const config = prize ? RARITY_CONFIG[prize.rarity] : RARITY_CONFIG.common;
+  const tier = packTierForColor(giftDef?.riveIndex);
+
+  const bonusTag = round.bonus === 'plus' ? (
+    <PlusBonusTag>bonus gift</PlusBonusTag>
+  ) : round.bonus === 'ad' ? (
+    <span className="inline-flex items-center rounded-full bg-amber-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]">
+      Bonus gift!
+    </span>
+  ) : null;
 
   if (!mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden pointer-events-auto">
-      {/* Background Backdrop */}
+    <div className="fixed inset-0 z-[9999] overflow-hidden pointer-events-auto">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={phase === 'idle' ? handleOpen : undefined}
-        className="absolute inset-0 bg-slate-950/90 backdrop-blur-sm"
+        className="absolute inset-0 bg-[linear-gradient(180deg,#151c2e_0%,#0f1524_52%,#0a0f1a_100%)]"
       />
 
-      {/* Dynamic God Rays for Reveal */}
       <AnimatePresence>
-        {phase === 'revealed' && prize && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-0 flex items-center justify-center"
-          >
-            <RotatingRays colorClass={config.rays} />
-            <div
-              className={cn(
-                'absolute inset-0 bg-radial-gradient from-transparent to-slate-950/80',
-              )}
-            />
-          </motion.div>
-        )}
+        <motion.div
+          key={round.id}
+          initial={false}
+          exit={{ opacity: 0, transition: { duration: 0.18 } }}
+          className="absolute inset-0"
+        >
+          <PackOpening
+            tier={tier}
+            rarity={prize?.rarity ?? null}
+            failures={failures}
+            onRip={() => void handleRip()}
+            packLabel={giftDef?.name ?? 'gift'}
+            header={bonusTag}
+            renderCard={(pack) => prize && (
+              <div className="flex size-full items-center justify-center">
+                <div className="relative flex w-full max-w-md flex-col items-center p-6">
+                  {(bonusTag || prizeMeta?.fromWishlist) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={pack.ready ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
+                      className="mb-3 flex flex-col items-center gap-2"
+                    >
+                      {bonusTag}
+                      {prizeMeta?.fromWishlist && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]">
+                          ⭐ Off your wishlist
+                        </span>
+                      )}
+                    </motion.div>
+                  )}
+                  <RewardCard
+                    prize={prize}
+                    pack={pack}
+                    claiming={false}
+                    onClaim={handleClaim}
+                    paused={paused}
+                    offerEquip={!!user}
+                    bonusAfterChoice
+                    spareCount={prizeMeta?.duplicate ? prizeMeta.owned : undefined}
+                    bonus={
+                      user && (doubleClaimId || flies)
+                        ? [
+                            <BonusHeroButton
+                              key="hero"
+                              mode={giftAds ? 'ad' : 'plus'}
+                              visual={
+                                doubleClaimId ? (
+                                  <PackArt tier={tier} lively className="mx-auto h-full" />
+                                ) : (
+                                  <span className="flex h-full w-full items-end justify-center pb-1.5">
+                                    <FlyGlyph />
+                                  </span>
+                                )
+                              }
+                              title={
+                                flies
+                                  ? doubleClaimId
+                                    ? 'Double it all'
+                                    : 'Double your flies'
+                                  : 'Open another gift'
+                              }
+                              parts={flies ? bonusParts : undefined}
+                              busy={adBusy}
+                              busyLabel={giftAds ? 'Loading ad...' : 'Opening...'}
+                              onClick={(event) => {
+                                const source = event.currentTarget.getBoundingClientRect();
+                                if (giftAds) void handleDouble(false, source);
+                                else openPlusOffer('gift_double');
+                              }}
+                            />,
+                            giftAds ? (
+                              <SkipAdsLink
+                                key="plus"
+                                label="2× rewards with Plus"
+                                placement="gift_double"
+                                disabled={adBusy}
+                                onClick={() => openPlusOffer(skipAdsPlacement('gift_double'))}
+                              />
+                            ) : null,
+                            adError ? (
+                              <p key="error" className="mb-1 text-center text-xs font-bold text-red-300">
+                                {adError}
+                              </p>
+                            ) : null,
+                          ]
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          />
+        </motion.div>
       </AnimatePresence>
 
-      {/* Close Button - Only for signed in users */}
-      {phase === 'idle' && user && (
+      {!ripped && user && (
         <button
-          onClick={onClose}
+          type="button"
+          onClick={round.waiting ? onClose : (onDismiss ?? onClose)}
           aria-label="Close"
-          className="absolute z-50 p-3 transition-all rounded-full top-[calc(env(safe-area-inset-top)+0.75rem)] right-[calc(env(safe-area-inset-right)+0.75rem)] md:top-8 md:right-8 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md ring-1 ring-white/20"
+          className="absolute z-50 rounded-full bg-white/15 p-3 text-white ring-1 ring-white/20 transition-colors hover:bg-white/25 right-[calc(env(safe-area-inset-right)+0.75rem)] top-[calc(env(safe-area-inset-top)+0.75rem)] md:right-8 md:top-8"
         >
-          <X className="w-6 h-6" />
+          <X className="h-6 w-6" />
         </button>
       )}
 
-      {/* Main Content */}
-      <div
-        className={cn(
-          'relative z-10 flex flex-col items-center justify-center w-full max-w-md p-6 transition-transform duration-500',
-          phase !== 'revealed' && '-translate-y-20',
-        )}
-      >
-        <AnimatePresence mode="wait">
-          {/* --- GIFT PHASE --- */}
-          {phase !== 'revealed' && (
-            <GiftBox
-              key="gift"
-              phase={phase}
-              onOpen={handleOpen}
-              loadingText={loadingText}
-              color={giftColor}
-              name={giftDef?.name}
-              rarity={giftDef?.rarity}
-            />
-          )}
-
-          {/* --- REVEAL PHASE --- */}
-          {phase === 'revealed' && prize && (
-            <motion.div
-              key={`card-${revealCount}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex w-full flex-col items-center"
-            >
-              {isBonusReveal && bonusFromPlus && (
-                <motion.span
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 }}
-                  className="mb-3 inline-flex"
-                >
-                  <PlusBonusTag>bonus gift</PlusBonusTag>
-                </motion.span>
-              )}
-              {isBonusReveal && !bonusFromPlus && (
-                <motion.span
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 }}
-                  className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]"
-                >
-                  🎁 Bonus gift!
-                </motion.span>
-              )}
-              {prizeMeta?.fromWishlist && (
-                <motion.span
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 }}
-                  className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]"
-                >
-                  ⭐ Off your wishlist
-                </motion.span>
-              )}
-              <RewardCard
-                prize={prize}
-                claiming={claiming}
-                onClaim={handleClaim}
-                paused={paused}
-                offerEquip={!!user}
-                bonusAfterChoice
-                spareCount={prizeMeta?.duplicate ? prizeMeta.owned : undefined}
-                bonus={
-                  user && (doubleClaimId || flies)
-                    ? [
-                        <BonusHeroButton
-                          key="hero"
-                          mode={giftAds ? 'ad' : 'plus'}
-                          visual={
-                            doubleClaimId ? (
-                              <GiftRive color={giftColor} className="h-full w-full" />
-                            ) : (
-                              <span className="flex h-full w-full items-end justify-center pb-1.5">
-                                <FlyGlyph />
-                              </span>
-                            )
-                          }
-                          title={
-                            flies
-                              ? doubleClaimId
-                                ? 'Double it all'
-                                : 'Double your flies'
-                              : 'Open another gift'
-                          }
-                          parts={flies ? bonusParts : undefined}
-                          busy={adBusy}
-                          busyLabel={giftAds ? 'Loading ad...' : 'Opening...'}
-                          onClick={(event) => {
-                            const source = event.currentTarget.getBoundingClientRect();
-                            if (giftAds) void handleDouble(false, source);
-                            else openPlusOffer('gift_double');
-                          }}
-                        />,
-                        giftAds ? (
-                          <SkipAdsLink
-                            key="plus"
-                            label="2× rewards with Plus"
-                            placement="gift_double"
-                            disabled={adBusy}
-                            onClick={() => openPlusOffer(skipAdsPlacement('gift_double'))}
-                          />
-                        ) : null,
-                        adError ? (
-                          <p key="error" className="mb-1 text-center text-xs font-bold text-red-300">
-                            {adError}
-                          </p>
-                        ) : null,
-                      ]
-                    : undefined
-                }
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {openError && phase === 'idle' && (
-          <div className="mt-4 flex flex-col items-center gap-2 text-center">
-            <p className="text-[13px] font-bold text-red-300">{openError}</p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full px-3 py-1 text-[12px] font-bold text-white/70 transition-colors hover:text-white"
-            >
-              Close
-            </button>
-          </div>
-        )}
-      </div>
+      {openError && !ripped && (
+        <p
+          role="alert"
+          className="pointer-events-none absolute inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+2rem)] z-50 text-center text-[14px] font-bold text-red-300"
+        >
+          {openError}
+        </p>
+      )}
 
       <PlusUpgradeModal
         open={showPlusOffer}
