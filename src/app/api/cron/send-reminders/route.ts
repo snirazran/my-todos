@@ -4,21 +4,26 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import TaskModel, { type TaskDoc } from '@/lib/models/Task';
-import { dayCandidateFilter, occursOnDate, isCompletedOnDate } from '@/lib/taskOccurrence';
+import { occursOnDate, isCompletedOnDate } from '@/lib/taskOccurrence';
 import type { UserDoc } from '@/lib/types/UserDoc';
 import { runWishlistDealAlerts } from '@/lib/skins/wishlistAlerts';
 import { riskFor, runLoginStreakSweep } from '@/lib/streak/sweep';
 import { loadLoginStreakConfig, readLoginStreakState, SAVER_MUTE_THRESHOLD } from '@/lib/streak/loginStreak';
 import { roomConceptFor } from '@/lib/room/conceptServer';
-import { adventureBoostMinutes, buildAdventureStatus } from '@/lib/adventure/adventure';
+import { buildAdventureStatus } from '@/lib/adventure/adventure';
 import { storyEpisodeAt } from '@/lib/adventure/story';
 import { flyDay } from '@/lib/flyChallenge';
 import FlyGameRun from '@/lib/models/FlyGameRun';
 import { dailyRunId } from '@/lib/flyChallengeServer';
-import { buddyNote, companionNote, recapNote, trainNote } from '@/lib/notifications/frogVoice';
+import { buddyNote, gameNote, recapNote, trainNote } from '@/lib/notifications/frogVoice';
 import { weeklyArt } from '@/lib/insights/rotation';
-import { canInterrupt, clockFor, freshTrip, HOUR, inEvening, routinePaused } from '@/lib/notifications/policy';
-import { boardingTasks, giftTasks, readyTasks } from '@/lib/notifications/goals';
+import {
+  canInterrupt, clockFor, DAILY_NOTES, elapsed, eveningTime, freshTrip, HOUR, inEvening, notesToday, paceAllows,
+} from '@/lib/notifications/policy';
+import {
+  daysAway, giftSuggestion, helloSuggestions, inHello, LAST_NOTE_DAY, learnHello, waitingBoxes,
+} from '@/lib/notifications/hello';
+import { publicPreferences } from '@/lib/notifications/preferences';
 import { sendOptional } from '@/lib/notifications/optional';
 import { flushSocialQueue } from '@/lib/buddy/push';
 import { recapDue } from '@/lib/notifications/recap';
@@ -28,11 +33,19 @@ import { normalizeWeekStart } from '@/lib/weekStart';
 const CRON_SECRET = process.env.CRON_SECRET;
 
 async function chooseNote(user: UserDoc, config: Awaited<ReturnType<typeof loadLoginStreakConfig>>) {
-  const { notificationPrefs: prefs, frogName = '', adventure: record } = user;
+  const { notificationPrefs: saved, frogName = '', adventure: record } = user;
   const userId = String(user._id);
-  if (!prefs) return;
-  const clock = clockFor(prefs);
+  if (!saved) return;
+  const clock = clockFor(saved);
   const { day, timezone, now, minute } = clock;
+  const state = readLoginStreakState(user);
+  const away = daysAway(saved, state.evaluatedDayKey, clock);
+  const boxes = waitingBoxes(user).length;
+  if (saved.giftNote && boxes < saved.giftNote.boxes) {
+    await UserModel.updateOne({ _id: userId }, { $set: { 'notificationPrefs.giftNote.boxes': boxes } });
+  }
+  const prefs = away && away <= LAST_NOTE_DAY
+    ? { ...saved, hello: await learnHello(userId, saved, user.createdAt, clock) } : saved;
   if (!canInterrupt(prefs, clock, user.activeFrogodoroTimer)) return;
   const startsOn = normalizeWeekStart(user.weekStartsOn);
   if (recapDue(prefs, clock, startsOn)) {
@@ -55,18 +68,22 @@ async function chooseNote(user: UserDoc, config: Awaited<ReturnType<typeof loadL
     }
   }
   const room = roomConceptFor(user.email);
+  const wants = publicPreferences(prefs);
+  const sentToday = notesToday(prefs, day);
   const status = buildAdventureStatus({
     record, charge: user.adventureCharge, flyDaily: user.wardrobe?.flyDaily,
     today: day, timezone, now,
   });
-  const story = room && prefs.trainStories !== false && record && !record.talk &&
+  const story = room && wants.trainStories && paceAllows(prefs, now, false) && record && !record.talk &&
     !record.backPushed && !record.returnSeen && status.endsAt && freshTrip(status.endsAt, clock);
-  const goal = prefs.progressNotes !== false && inEvening(prefs, clock, prefs.eveningMinutes == null ? 1170 : 1230) && !routinePaused(prefs, now);
-  const queue = prefs.buddyQueue?.filter(item => item.date === day && now - +new Date(item.at) < 2 * HOUR);
-  if (prefs.lastOptionalDay !== day && (story || goal || queue?.length)) {
-    const state = readLoginStreakState(user);
-    if (config.isActive && prefs.streaks !== false && state.lastDayKey &&
-        state.notif.saverIgnoredCount < SAVER_MUTE_THRESHOLD && state.notif.lastSaverSentDayKey !== day) {
+  const hello = !sentToday && !!away && inHello(prefs, clock) && elapsed(now, prefs.lastSocialAt) >= 4 * HOUR;
+  const gift = !sentToday && away !== null && away <= 2 && inEvening(prefs, clock) ? giftSuggestion(user, clock) : null;
+  const queue = minute < 540 ? [] : prefs.buddyQueue?.filter(item => item.date === day && now - +new Date(item.at) < 2 * HOUR);
+  if (sentToday < DAILY_NOTES && (story || hello || gift || queue?.length)) {
+    const untilEveningEnds = eveningTime(prefs, day) + 30 - minute;
+    if (untilEveningEnds > 0 && untilEveningEnds < 270 && config.isActive && wants.streaks && state.lastDayKey &&
+        paceAllows(prefs, now, false) && state.notif.saverIgnoredCount < SAVER_MUTE_THRESHOLD &&
+        state.notif.lastSaverSentDayKey !== day) {
       const { login, habits } = await riskFor(userId, state, day, timezone, config.saverMinStreak);
       if (login || habits.length) return;
     }
@@ -74,7 +91,7 @@ async function chooseNote(user: UserDoc, config: Awaited<ReturnType<typeof loadL
       const episode = storyEpisodeAt(user.adventureBook?.story?.next ?? 0);
       const sent = await sendOptional({
         userId, day, category: 'trainStories',
-        note: trainNote(frogName, episode, adventureBoostMinutes(record)),
+        note: trainNote(frogName, episode),
         destination: { type: 'adventure_back', path: '/', episode: episode.id, trip: status.startedAt },
         ttl: status.endsAt + 2 * HOUR - now,
         filter: {
@@ -89,23 +106,14 @@ async function chooseNote(user: UserDoc, config: Awaited<ReturnType<typeof loadL
       }
       return;
     }
-    if (goal) {
-      const tasks = await TaskModel.find(dayCandidateFilter(userId, day)).lean<TaskDoc[]>();
-      const open = readyTasks(tasks, clock);
-      const train = room ? boardingTasks(status, open) : [];
-      const boarding = train.length > 0;
-      const eligible = boarding ? train : await giftTasks(userId, clock, open);
-      if (!eligible.length) return;
-      const type = boarding ? 'train_ready' : 'leap_reminder';
-      const sent = await sendOptional({
-        userId, day, category: 'progressNotes',
-        note: companionNote(frogName, boarding ? 'train' : 'gift', prefs.copyCursor),
-        destination: { type, path: '/', day, targets: eligible.map(t => ({ id: t.id, date: day })) },
-      });
-      if (sent) return type;
+    const list = hello ? await helloSuggestions({ ...user, notificationPrefs: prefs }, clock, away, state, room) : gift ? [gift] : [];
+    const pick = list.find(item => wants[item.category] && paceAllows(prefs, now, !!item.news));
+    if (pick) {
+      const sent = await sendOptional({ userId, day, ttl: 3 * HOUR, ...pick });
+      return sent ? pick.destination.type : undefined;
     }
   }
-  if (prefs.buddyUpdates !== false && prefs.lastOptionalDay !== day && queue?.length) {
+  if (wants.buddyUpdates && sentToday < DAILY_NOTES && queue?.length) {
     const tasks = await TaskModel.find({ userId, id: { $in: queue.map(item => item.id) },
       deletedAt: { $exists: false }, bondId: { $exists: true } }).lean<TaskDoc[]>();
     const current = tasks.filter(t => occursOnDate(t, day, timezone));
@@ -128,7 +136,7 @@ async function chooseNote(user: UserDoc, config: Awaited<ReturnType<typeof loadL
     const game = flyDay(now);
     if (prefs.lastFlyCatchDay === game.day || await FlyGameRun.exists({ _id: dailyRunId(game.day, userId) })) return;
     const sent = await sendOptional({
-      userId, day, category: 'flyCatch', note: companionNote(frogName, 'game', prefs.copyCursor),
+      userId, day, category: 'flyCatch', note: gameNote(frogName, prefs.copyCursor),
       destination: { type: 'fly_catch', path: `/fly-catch?from=reminder&day=${game.day}` },
       filter: { 'notificationPrefs.lastFlyCatchDay': { $ne: game.day } },
       writes: { 'notificationPrefs.lastFlyCatchDay': game.day },
@@ -156,7 +164,7 @@ export async function GET(req: NextRequest) {
   const users = await UserModel.find({
     'notificationPrefs.enabled': true,
     'notificationPrefs.fcmTokens.0': { $exists: true },
-  }).select('_id email weekStartsOn notificationPrefs frogName adventure adventureBook adventureCharge wardrobe.flyDaily quests.loginStreak activeFrogodoroTimer')
+  }).select('_id email createdAt weekStartsOn notificationPrefs frogName adventure adventureBook adventureCharge wardrobe.flyDaily wardrobe.inventory quests.loginStreak quests.leap.pendingJoin activeFrogodoroTimer')
     .lean<UserDoc[]>();
   const counts: Record<string, number> = {};
   let failed = 0;

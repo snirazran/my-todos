@@ -16,6 +16,7 @@ const INTRO_KEYS = new Set([
   'fliesRescale',
   'backgroundsRefund',
   'companion',
+  'trainNotes',
 ]);
 
 export async function GET() {

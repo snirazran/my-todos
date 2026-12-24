@@ -16,7 +16,7 @@ async function preferences(req?: NextRequest) {
     await UserModel.updateOne({ _id: userId }, { $set: changes });
   }
   const user = await UserModel.findById(userId).select('notificationPrefs').lean<{ notificationPrefs?: NotificationPrefs }>();
-  return NextResponse.json(publicPreferences(user?.notificationPrefs ?? {}, Date.now()), {
+  return NextResponse.json(publicPreferences(user?.notificationPrefs ?? {}), {
     headers: { 'Cache-Control': 'private, no-store' },
   });
 }

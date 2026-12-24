@@ -14,15 +14,23 @@ import {
 import { getAdminMessaging } from '@/lib/firebaseAdmin';
 import type { NotificationPrefs } from '@/lib/types/UserDoc';
 
-import { companionNote, frogTitle, streakNote, trainNote } from '@/lib/notifications/frogVoice';
+import {
+  comeBackNote, firstWeekNote, gameNote, giftNote, helloNote, padSavedNote, streakNote, trainNote, type Note,
+} from '@/lib/notifications/frogVoice';
 import { storyEpisodeAt } from '@/lib/adventure/story';
 
-const NOTIFICATION_TEMPLATES = [
-  { id: 'streak', label: 'Streak · day eight', template: () => streakNote('', 7, [], false).body },
-  { id: 'story', label: 'Train story', template: () => trainNote('', storyEpisodeAt(0), 0).body },
-  { id: 'train', label: 'Ready to board', template: () => companionNote('', 'train').body },
-  { id: 'gift', label: 'Weekly gift', template: () => companionNote('', 'gift').body },
-  { id: 'game', label: 'Thorn Hop', template: () => companionNote('', 'game').body },
+const TASK = 'Take a walk';
+const NOTIFICATION_TEMPLATES: { id: string; label: string; template: (frogName: string) => Note }[] = [
+  { id: 'hello', label: 'Daily hello, with a task', template: name => helloNote(name, TASK) },
+  { id: 'hello_open', label: 'Daily hello, empty day', template: name => helloNote(name) },
+  { id: 'streak', label: 'Evening streak', template: name => streakNote(name, { login: 6, covered: false }, true) },
+  { id: 'habit', label: 'Evening habit', template: name => streakNote(name, { login: 0, habit: { text: TASK, count: 5 }, covered: false }, true) },
+  { id: 'pad', label: 'Lily Pad saved the streak', template: name => padSavedNote(name, 12) },
+  { id: 'gift', label: 'Gift waiting', template: name => giftNote(name) },
+  { id: 'story', label: 'Train story', template: name => trainNote(name, storyEpisodeAt(1)) },
+  ...[2, 3, 4, 6, 7].map(day => ({ id: `week_${day}`, label: `First week, day ${day}`, template: (name: string) => firstWeekNote(name, day, true)! })),
+  ...[3, 7, 14, 30].map(away => ({ id: `back_${away}`, label: `Away for ${away} days`, template: (name: string) => comeBackNote(name, away)! })),
+  { id: 'game', label: 'Thorn Hop', template: name => gameNote(name) },
 ];
 
 function getTodayInTz(tz: string): string {
@@ -74,7 +82,7 @@ export async function GET() {
   const templates = NOTIFICATION_TEMPLATES.map((t) => ({
     id: t.id,
     label: t.label,
-    preview: t.template(),
+    preview: t.template(user?.frogName ?? '').body,
   }));
 
   return NextResponse.json({
@@ -123,7 +131,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid template' }, { status: 400 });
   }
 
-  const messageBody = template.template();
+  const { title, body: messageBody } = template.template(user?.frogName ?? '');
   const messaging = getAdminMessaging();
   let sentCount = 0;
   const errors: string[] = [];
@@ -133,7 +141,7 @@ export async function POST(req: NextRequest) {
       await messaging.send({
         token,
         notification: {
-          title: frogTitle(user?.frogName),
+          title,
           body: messageBody,
         },
         data: { type: 'test_notification' },
@@ -148,7 +156,7 @@ export async function POST(req: NextRequest) {
         apns: {
           payload: {
             aps: {
-              alert: { title: frogTitle(user?.frogName), body: messageBody },
+              alert: { title, body: messageBody },
               sound: 'default',
             },
           },

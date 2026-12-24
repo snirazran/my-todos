@@ -31,6 +31,7 @@ const VOICE_VARIANT: Record<string, string> = {
   unknown: 'Old style (hook in the title)',
   frog_sender_v1: 'Frog talks (his name in the title)',
   warm_wry_v1: 'Warm and wry',
+  small_friend_v1: 'Small friend with its own life',
 };
 
 function voiceTable(sendRows: CountRow[], openRows: CountRow[]): StatRow[] {

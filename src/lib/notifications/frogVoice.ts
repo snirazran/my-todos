@@ -1,57 +1,147 @@
 import type { StoryEpisode } from '@/lib/adventure/story';
+import type { FrogEmote } from '@/lib/frogEmotes';
 import type { RecapArt } from '@/lib/insights/rotation';
 
-export const PUSH_VOICE_VARIANT = 'warm_wry_v1';
+export const PUSH_VOICE_VARIANT = 'small_friend_v1';
 
 export type CopyCursors = Record<string, number>;
 export type Copy = { title: string; body: string };
-export type Note = Copy & { template: string; cursor?: number; bucket?: string };
+export type FrogAskKind = 'whistle' | 'water' | 'pace';
+export type Reply = { text: string; emote?: FrogEmote; ask?: FrogAskKind };
+export type Note = Copy & { template: string; cursor?: number; bucket?: string; reply?: Reply };
+type Line = [body: string, reply?: string, emote?: FrogEmote];
+
+export const WEEK_PARTY_LINE = '*blows out the cracker*\nHappy one week!';
 
 export function frogTitle(name?: string | null) {
   return name?.trim() || 'Your frog';
 }
 
-function rotate(title: string, bucket: string, lines: string[], cursors?: CopyCursors): Note {
+function clip(text: string, max: number) {
+  const chars = Array.from(text.replace(/\s+/g, ' ').trim());
+  return chars.length > max ? chars.slice(0, max - 1).join('').trimEnd() + '…' : chars.join('');
+}
+
+const quoted = (text: string) => `“${clip(text, 42)}”`;
+
+function rotate(title: string, bucket: string, lines: Line[], cursors?: CopyCursors): Note {
   const index = (cursors?.[bucket] ?? 0) % lines.length;
-  return { title, body: lines[index], template: `${bucket}_${index}`, bucket, cursor: index + 1 };
+  const [body, text, emote] = lines[index];
+  return { title, body, template: `${bucket}_${index}`, bucket, cursor: index + 1, ...(text && { reply: { text, emote } }) };
 }
 
-export function streakNote(name: string, login: number, habits: number[], covered: boolean, cursors?: CopyCursors) {
+function single(name: string, template: string, [body, text, emote]: Line, ask?: FrogAskKind): Note {
+  return { title: frogTitle(name), body, template, reply: { text: text ?? '', emote, ask } };
+}
+
+export function helloNote(name: string, task?: string | null, cursors?: CopyCursors) {
   const title = frogTitle(name);
-  if (habits.length) {
-    const todo = habits.length === 1
-      ? `One habit is on day ${habits[0]}. Finish it before midnight for day ${habits[0] + 1}.`
-      : `Finish ${habits.length} habits before midnight to keep their streaks going.`;
-    return { title, template: 'habit', body: login ? `${todo} A hello counts for our check-in.` : todo };
-  }
-  if (covered) return rotate(title, 'pad', [
-    'Say hi before midnight to keep our streak going and save a Lily Pad.',
-    'A visit tonight saves a Lily Pad. They’re excellent seats.',
+  if (!task) return rotate(title, 'hello', [
+    ['What’s our one thing today? Small counts. I’m small.', 'Small thing?\nI measured. We both qualify.', 'hop'],
+    ['I’m all ears. I had to look up where mine are. What’s first?', 'Found them. Behind the eyes.\nGo ahead.', 'surprised'],
+    ['I made a plan for us. Step one is asking you.', 'Step two is also asking you.\nI didn’t get very far.', 'question'],
+    ['I saved you the dry half of the lily pad. Pick something tiny with me?', '*scoots over*\nDry half’s yours.', 'love'],
+    ['I did one whole stretch. I’m taking ideas for a second thing.', 'That stretch took a lot out of me.\nYou pick.', 'sweat'],
   ], cursors);
-  const next = login + 1;
-  return rotate(title, 'visit', [
-    `Say hi before midnight and it’s ${next} days together. I’ve been counting.`,
-    `A visit before midnight makes it ${next} days. I keep a very small tally.`,
-    `Pop in before midnight for day ${next}. I saved you a seat.`,
+  const t = quoted(task);
+  return rotate(title, 'hello_task', [
+    [`${t} is up first. I’ve stretched one leg. Meet me there?`, 'Leg one is ready.\nLeg two is on its way.', 'hop'],
+    [`I could eat. ${t} smells like a fly to me.`, '*sniffs*\nYep. There’s a fly in that one.', 'question'],
+    [`I practiced ${t} without you. I was terrible. Show me?`, 'I’m taking notes.\nI forgot a pencil.', 'love'],
+    [`I put ${t} at the top of my list. It’s the whole list.`, 'Here’s my list.\nStill just the one.', 'hop'],
+    [`I told a beetle about ${t}. He’d love to see it in person.`, 'The beetle says hi.\nHe’s shy, so I do the talking.', 'loveShy'],
+    [`${t} and I had a staring contest. I blinked. Your turn?`, 'Rematch.\nI brought backup.', 'surprised'],
   ], cursors);
 }
 
-const trainLines: Record<string, string> = {
-  'train-01': 'A heron took my window seat. I’ve been very clear with my eyes.',
-  'train-02': 'A snail checked my ticket. The beetle behind me sighed eleven times.',
-  'train-03': 'A suitcase hummed under my seat. I hummed back.',
+export function firstWeekNote(name: string, day: number, morning: boolean): Note | null {
+  if (day === 2) return single(name, 'first_week_2', [
+    `First ${morning ? 'morning' : 'day'} at your place. I’ve sat on everything. What’s our one thing today?`,
+    'I’ve ranked all the seats.\nNext to you is first.', 'love']);
+  if (day === 3) return single(name, 'first_week_3', [
+    'Two days makes it a thing. We have a thing now.',
+    'We have a thing!\nI’ve told everyone. Both of them.', 'celebrate']);
+  if (day === 4) return single(name, 'first_week_4', [
+    'There’s a train at the pond. Three tasks gets me a seat.',
+    'Three tasks and I’m aboard.\nI’ve packed one biscuit.', 'hop']);
+  if (day === 6) return single(name, 'first_week_6', [
+    'Tomorrow we’re a whole week old. I’m planning a very small party.',
+    'The guest list is done.\nIt’s you.', 'loveShy']);
+  if (day === 7) return single(name, 'first_week_7', [
+    'It’s party day. We’re one week old. The cake is a cracker.', WEEK_PARTY_LINE, 'tada']);
+  return null;
+}
+
+export function comeBackNote(name: string, away: number): Note | null {
+  if (away === 3) return single(name, 'come_back_3',
+    ['I learned to whistle. It’s mostly air. Want to hear it?', 'Okay. Ready?\nI practiced on a duck.'], 'whistle');
+  if (away === 7) return single(name, 'come_back_7',
+    ['One glass of water counts. I asked around.', 'One glass of water.\nI’ll count it. Twice if you like.'], 'water');
+  if (away === 14) return single(name, 'come_back_14',
+    ['I can write less. Weekly, only big news, or not at all?', 'How often should I write?\nI won’t take it personally.'], 'pace');
+  if (away === 30) return single(name, 'come_back_30',
+    ['I’ll keep quiet for now. Your seat on the lily pad stays yours.', 'There you are!\nSame seat. Still dry.', 'loveBurst']);
+  return null;
+}
+
+export function padSavedNote(name: string, count: number, cursors?: CopyCursors) {
+  return rotate(frogTitle(name), 'pad_saved', [
+    [`You were out yesterday, so I sat on a Lily Pad for us. Still day ${count}.`, 'The pad held.\nOnly my bottom got wet.', 'love'],
+    [`A Lily Pad covered yesterday. We’re still on day ${count}. I guarded it all night. Mostly.`, 'Safe and sound.\nI napped on it a little.', 'loveShy'],
+  ], cursors);
+}
+
+export function giftNote(name: string, cursors?: CopyCursors) {
+  return rotate(frogTitle(name), 'gift_waiting', [
+    ['There’s a box here with your name on it. I’ve only sniffed it.'],
+    ['Your gift is still wrapped. I’ve been sitting next to it, very casually.'],
+    ['There’s a gift for us by the door. I’m being very brave about the ribbon.'],
+  ], cursors);
+}
+
+type Streak = {
+  login: number;
+  habit?: { text: string; count: number };
+  covered: boolean;
+  near?: { kind: 'train' | 'gift'; text: string };
 };
 
-export function trainNote(name: string, episode: StoryEpisode, minutes: number): Note {
-  const line = trainLines[episode.id];
-  if (!line && minutes > 0) return {
-    title: frogTitle(name), template: 'train_boost',
-    body: `You got me home ${minutes} minutes early. Want the train news?`,
-  };
-  return {
-    title: frogTitle(name), template: episode.id,
-    body: line ?? `I’m back from the train. ${episode.teaser}`,
-  };
+export function streakNote(name: string, { login, habit, covered, near }: Streak, preview: boolean, cursors?: CopyCursors) {
+  const title = frogTitle(name);
+  const next = login + 1;
+  if (habit) {
+    const day = habit.count + 1;
+    const task = preview ? quoted(habit.text) : 'a habit';
+    const Task = preview ? task : 'A habit';
+    if (near?.kind === 'gift') return rotate(title, 'habit_gift', [
+      [`Day ${day} of ${task} also earns our weekly gift. I call holding the ribbon.`, 'I’ve got the ribbon.\nIt’s mostly got me.', 'hop'],
+    ], cursors);
+    if (near?.kind === 'train') return rotate(title, 'habit_train', [
+      [`Day ${day} of ${task} puts me on the train. I packed two biscuits.`, 'Ticket, biscuit, other biscuit.\nI’m ready.', 'hop'],
+    ], cursors);
+    return rotate(title, 'habit', [
+      [`${Task} hits day ${day} tonight. I drew it a candle. It’s a cattail.`, 'Here’s the candle.\nPlease don’t light it.', 'love'],
+      [`Day ${day} of ${task} is still open. I’m holding the door. With my foot.`, 'You’re here!\nI can have my foot back.', 'celebrate'],
+      [`I cheered for day ${day} of ${task} a bit early. Help me look right?`, 'I’ll cheer again.\nOn time, this time.', 'love'],
+    ], cursors);
+  }
+  if (near) return rotate(title, 'visit_gift', [
+    [`Tonight makes ${next} days, and ${preview ? quoted(near.text) : 'one task'} earns our weekly gift. I call the ribbon.`,
+      `Day ${next}! I’ve got the ribbon.\nIt’s mostly got me.`, 'celebrate'],
+  ], cursors);
+  if (covered) return rotate(title, 'pad', [
+    [`Day ${next} is one hello away, and we keep our Lily Pad. It’s my good chair.`, `Day ${next}, and the chair stays.\n*sits*`, 'celebrate'],
+    [`Stop by tonight and our Lily Pad stays dry. So do I. Day ${next}!`, `Day ${next}!\nEverybody’s dry.`, 'celebrate'],
+  ], cursors);
+  return rotate(title, 'visit', [
+    [`Tonight makes ${next} days. I made us a crown. It’s a bottle cap. Come see.`, `*puts on the bottle cap*\n${next} days. It fits one of us.`, 'celebrate'],
+    [`Day ${next} is one hello away. I’ve practiced my half.`, `Hello!\nThat was my half. Day ${next}!`, 'celebrate'],
+    [`I’m carving day ${next} into a log. I could use an audience.`, `Day ${next}. All carved.\nIt looks like a worm.`, 'celebrate'],
+  ], cursors);
+}
+
+export function trainNote(name: string, episode: StoryEpisode): Note {
+  return { title: frogTitle(name), template: episode.id, body: `${episode.story} ${episode.question}` };
 }
 
 const recapLines: Record<RecapArt['name'], string> = {
@@ -88,34 +178,40 @@ export function recapNote(name: string, cover: RecapArt): Note {
   return { title: frogTitle(name), body: recapLines[cover.name], template: 'recap_' + cover.name };
 }
 
-const notes = {
-  train: ['One more task and I’m on the train. Think I’ll get the window seat?',
-    'One more task gets me on the train. I packed two biscuits for the journey.'],
-  gift: ['One more task unlocks our weekly gift. I’ve picked a spot for the ribbon.',
-    'One more task earns the weekly gift. I can handle the unwrapping.'],
-  game: ['Today’s Thorn Hop is ready. I’ve been practicing on the furniture.',
-    'Today’s Thorn Hop is ready. My legs and I have a plan.'],
-};
-
-export function companionNote(name: string, kind: keyof typeof notes, cursors?: CopyCursors) {
-  return rotate(frogTitle(name), kind, notes[kind], cursors);
+export function gameNote(name: string, cursors?: CopyCursors) {
+  return rotate(frogTitle(name), 'game', [
+    ['Today’s Thorn Hop is ready. I’ve been practicing on the furniture.'],
+    ['Today’s Thorn Hop is ready. My legs and I have a plan.'],
+  ], cursors);
 }
 
 export function taskNote(tasks: { text: string; start: number; offset: number }[], now: number, timezone: string, preview: boolean, cursors?: CopyCursors): Note {
-  if (tasks.length > 1) return {
-    title: `${tasks.length} reminders for now`, body: 'I put them together. Tap to see the list.', template: 'group',
-  };
+  if (tasks.length > 1) {
+    const [first, second] = tasks.map(task => clip(task.text, 32));
+    const title = !preview || !first ? `${tasks.length} reminders for now`
+      : tasks.length === 2 && second ? `${first} + ${second}` : `${first} + ${tasks.length - 1} more`;
+    return { title, body: 'I put them together. One at a time is plenty.', template: 'group' };
+  }
   const { text, start, offset } = tasks[0];
-  const title = (preview && Array.from(text.trim()).slice(0, 90).join('')) || 'Task reminder';
+  const title = (preview && clip(text, 90)) || 'Task reminder';
   const time = new Intl.DateTimeFormat('en-US', {
     timeZone: timezone, hour: 'numeric', minute: '2-digit',
   }).format(start).replace(':00', '').toLowerCase();
   const left = Math.ceil((start - now) / 60000);
-  if (offset < 0) return { title, body: `Checking in about your ${time} task. How did it go?`, template: 'followup' };
+  if (offset < 0) return { title, body: `You had this at ${time}. How did it go? I’ll believe anything.`, template: 'followup' };
   const line = left > 0
     ? `Starts at ${time}, in ${left} minute${left === 1 ? '' : 's'}.`
     : `You planned this for ${time}.`;
-  return rotate(title, 'alarm', [line, `${line} I checked twice.`, `${line} Right here with you.`], cursors);
+  return rotate(title, 'alarm', [
+    [`${line} I’ll be brave if you will.`, 'Being brave now.\nI’m holding your sleeve.', 'love'],
+    [`${line} I checked twice.`, 'Found it.\nI’ll sit with you for this one.', 'love'],
+    [`${line} I’ve stretched. Both legs.`, 'Stretched and ready.\nYou do the doing.', 'hop'],
+  ], cursors);
+}
+
+export function snoozeNote(note: Note): Note {
+  const { title } = note;
+  return { title, body: 'Ten minutes, as requested. I watched the clock. It watched back.', template: 'snooze' };
 }
 
 export function buddyNote(both: boolean): Note {
@@ -156,7 +252,7 @@ export function socialNote(kind: SocialKind, from?: string | null, cursors?: Cop
   const name = Array.from(from?.replace(/\s+/g, ' ').trim() || 'a friend').slice(0, 40).join('');
   const { title, lines } = socialLines[kind];
   const options = lines(name).map(line => line[0].toUpperCase() + line.slice(1));
-  return options.length > 1 ? rotate(title(name), kind, options, cursors)
+  return options.length > 1 ? rotate(title(name), kind, options.map(body => [body]), cursors)
     : { title: title(name), body: options[0], template: kind };
 }
 

@@ -15,7 +15,8 @@ export type IntroKey =
   | 'tryOn'
   | 'fliesRescale'
   | 'backgroundsRefund'
-  | 'companion';
+  | 'companion'
+  | 'trainNotes';
 
 type IntrosResponse = {
   seenIntros?: Partial<Record<IntroKey, boolean>>;

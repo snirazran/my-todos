@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, Play } from 'lucide-react';
-import { switches, type publicPreferences } from '@/lib/notifications/preferences';
+import { paces, switches, type PublicPreferences } from '@/lib/notifications/preferences';
+import type { Pace } from '@/lib/notifications/policy';
 import { cn } from '@/lib/utils';
 import { Icon } from './Icon';
 import { TrainMarker } from './PondMeter';
@@ -11,7 +12,7 @@ import { HOME_CARD_SURFACE } from './taskSurfaces';
 import Fly from './fly';
 import { PondSticker } from './friends/PondSticker';
 
-type Preferences = ReturnType<typeof publicPreferences>;
+type Preferences = PublicPreferences;
 type Preference = keyof Preferences;
 type SaveStatus = 'saving' | 'failed';
 const url = '/api/notifications/preferences';
@@ -19,12 +20,12 @@ const time = (minutes: number) => new Intl.DateTimeFormat(undefined, {
   hour: 'numeric', minute: '2-digit',
 }).format(new Date(2026, 0, 1, 0, minutes));
 
-function TimeRow({ icon, label, value, children, onChange, saving }: {
+function SelectRow({ icon, label, value, children, onChange, saving }: {
   icon: ReactNode;
   label: string;
-  value: number;
+  value: number | string;
   children: ReactNode;
-  onChange: (value: number) => void;
+  onChange: (value: string) => void;
   saving: boolean;
 }) {
   return (
@@ -35,7 +36,7 @@ function TimeRow({ icon, label, value, children, onChange, saving }: {
         <select
           value={value}
           disabled={saving}
-          onChange={event => onChange(Number(event.target.value))}
+          onChange={event => onChange(event.target.value)}
           className="min-h-11 min-w-[112px] cursor-pointer appearance-none rounded-xl bg-primary/10 pl-2.5 pr-7 text-center text-[13px] font-bold tabular-nums text-[#386c34] transition-colors hover:bg-primary/15 focus-visible:outline-primary disabled:opacity-70 dark:text-primary [&>option]:bg-card [&>option]:text-foreground"
         >
           {children}
@@ -96,12 +97,12 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
     if (!prefs || status[key] === 'saving') return;
     const previous = prefs[key];
     setStatus(current => ({ ...current, [key]: 'saving' }));
-    if (key !== 'paused') setPrefs(current => current && { ...current, [key]: value });
+    setPrefs(current => current && { ...current, [key]: value });
     try {
       const response = await fetch(url, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(key === 'paused' ? { key: 'resume', value: true } : { key, value }),
+        body: JSON.stringify({ key, value }),
       });
       if (!response.ok) throw new Error();
       const saved: Preferences = await response.json();
@@ -133,61 +134,61 @@ export function NotificationPreferences({ frogName }: { frogName: string }) {
     </div>
   );
 
+  const chatty = prefs.pace === 'daily' || prefs.pace === 'weekly';
   const lastReminder = prefs.quietFrom * 60 - 30;
   return (
     <>
-      <MenuSection title={`Notes from ${frogName}`} hint="Up to one a day">
-        {toggle('streaks', <SettingsIcon name="streak" />)}
-        {toggle('trainStories', <TrainMarker />)}
-        {toggle('progressNotes', <Icon name="closetGifts" className="size-10" />)}
-        {toggle('weeklyRecap', <Play aria-hidden className="size-6 fill-current text-primary" />)}
-        {toggle('savedDeals', <Icon name="store" className="size-10" />)}
-        {prefs.paused && (
-          <div className="p-3">
-            <button
-              type="button"
-              disabled={status.paused === 'saving'}
-              onClick={() => void save('paused', false)}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-[#386c34] hover:bg-primary/15 focus-visible:outline-primary disabled:opacity-70 dark:text-primary"
-            >
-              <Play aria-hidden className="size-4 shrink-0 fill-current" />
-              Resume paused goal reminders
-            </button>
-            {error('paused')}
-          </div>
-        )}
+      <MenuSection title={`Notes from ${frogName}`} hint={paces[prefs.pace].hint}>
+        <div>
+          <SelectRow
+            icon={<SettingsIcon name="bell" />}
+            label="How often"
+            value={prefs.pace}
+            onChange={pace => void save('pace', pace as Pace)}
+            saving={status.pace === 'saving'}
+          >
+            {(Object.keys(paces) as Pace[]).map(pace => <option key={pace} value={pace}>{paces[pace].label}</option>)}
+          </SelectRow>
+          {error('pace')}
+        </div>
+        {chatty && toggle('dailyHello', <Icon name="chat" className="size-10" />)}
+        {prefs.pace !== 'off' && toggle('streaks', <SettingsIcon name="streak" />)}
+        {chatty && toggle('trainStories', <TrainMarker />)}
+        {prefs.pace !== 'off' && toggle('giftsWaiting', <Icon name="closetGifts" className="size-10" />)}
+        {prefs.pace !== 'off' && toggle('weeklyRecap', <Play aria-hidden className="size-6 fill-current text-primary" />)}
+        {chatty && toggle('savedDeals', <Icon name="store" className="size-10" />)}
       </MenuSection>
 
       <MenuSection title="Reminders">
         <div>
-          <TimeRow
+          <SelectRow
             icon={<SettingsIcon name="moon" />}
             label="Quiet from"
             value={prefs.quietFrom}
-            onChange={hour => void save('quietFrom', hour)}
+            onChange={hour => void save('quietFrom', Number(hour))}
             saving={status.quietFrom === 'saving'}
           >
             {[19, 20, 21].map(hour => <option key={hour} value={hour}>{time(hour * 60)}</option>)}
-          </TimeRow>
+          </SelectRow>
           {error('quietFrom')}
         </div>
         <div>
-          <TimeRow
+          <SelectRow
             icon={<Icon name="clock" className="size-10" />}
             label="Evening reminders"
             value={Math.min(prefs.eveningMinutes ?? -1, lastReminder)}
-            onChange={minutes => void save('eveningMinutes', minutes === -1 ? null : minutes)}
+            onChange={minutes => void save('eveningMinutes', minutes === '-1' ? null : Number(minutes))}
             saving={status.eveningMinutes === 'saving'}
           >
             <option value={-1}>Automatic</option>
             {Array.from({ length: (prefs.quietFrom - 17) * 2 }, (_, i) => 1020 + i * 30).map(min =>
               <option key={min} value={min}>{time(min)}</option>)}
-          </TimeRow>
+          </SelectRow>
           {error('eveningMinutes')}
         </div>
         {toggle('taskPreviews', <SettingsIcon name="eye" />)}
         <p className="px-4 py-3 text-[12.5px] font-semibold leading-snug text-muted-foreground">
-          Quiet hours end at {time(540)}. Alarms and timers keep their own times.
+          Quiet hours end at {time(540)}, or earlier if that’s when you usually start. Alarms and timers keep their own times.
         </p>
       </MenuSection>
 
