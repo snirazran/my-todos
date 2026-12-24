@@ -6,6 +6,7 @@ import TaskBondModel from '@/lib/models/TaskBond';
 import TaskModel from '@/lib/models/Task';
 import UserModel from '@/lib/models/User';
 import PondKeepsakeModel from '@/lib/models/PondKeepsake';
+import { activeTracks, loadMilestoneConfig, readMilestoneClaims } from '@/lib/quests/milestonesServer';
 import { loadKeepsakes, loadPondRooms, markKeepsakesSeen } from '@/lib/friends/pondServer';
 import { sharedOccurrences, isKeepsakeId, type PondData, type PondHabit, type KeepsakeId } from '@/lib/friends/social';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
@@ -69,12 +70,28 @@ export async function GET(req: NextRequest) {
   } catch (error) { console.error('Pond could not load:', error); return NextResponse.json({ error: 'Your pond could not load. Try again.' }, { status: 500 }); }
 }
 
+async function pinBadge(userId: string, id: unknown) {
+  if (id !== null && typeof id !== 'string') return NextResponse.json({ error: 'Choose a badge from your collection.' }, { status: 400 });
+  try {
+    await connectMongo();
+    if (id !== null) {
+      const [config, me] = await Promise.all([loadMilestoneConfig(), UserModel.findById(userId).select('milestones').lean()]);
+      const earned = activeTracks(config).some((track) => track.id === id) && (readMilestoneClaims(me)[id] ?? 0) > 0;
+      if (!earned) return NextResponse.json({ error: 'Collect this badge first.' }, { status: 403 });
+    }
+    await UserModel.updateOne({ _id: userId }, { $set: { 'social.pinnedBadgeId': id } });
+    void notifyFriendsChanged(userId);
+    return NextResponse.json({ ok: true, pinnedBadgeId: id });
+  } catch (error) { console.error('Badge could not be shown:', error); return NextResponse.json({ error: 'Could not show this badge. Try again.' }, { status: 500 }); }
+}
+
 export async function PUT(req: NextRequest) {
   let userId: string;
   try { userId = await requireUserId(); } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
-  let body: { keepsakeId?: unknown };
+  let body: { keepsakeId?: unknown; badgeId?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Choose a keepsake from your collection.' }, { status: 400 });
+  if ('badgeId' in body) return pinBadge(userId, body.badgeId);
   const id = body.keepsakeId;
   if (id !== null && !isKeepsakeId(id)) return NextResponse.json({ error: 'Choose a keepsake from your collection.' }, { status: 400 });
   try {

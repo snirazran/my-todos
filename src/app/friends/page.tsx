@@ -33,6 +33,7 @@ import { useGiftInbox } from '@/components/ui/friends/GiftKit';
 import { TogetherSection } from '@/components/ui/friends/PondSocial';
 import { MemoryAlbum, type MemoryAction } from '@/components/ui/memories/MemoryAlbum';
 import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
+import { BadgePicker, useBadges } from '@/components/ui/badges/BadgePicker';
 import { FocusRoomSheet } from '@/components/ui/friends/PondSheets';
 import { usePond, pondFetcher } from '@/hooks/usePond';
 import { useTaskData } from '@/hooks/useTaskData';
@@ -95,6 +96,8 @@ export default function FriendsPage() {
   const [buddyInviteOpen, setBuddyInviteOpen] = useState(false);
   const [memory, setMemory] = useState<Keepsake | null>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const { badges } = useBadges(!!user);
   const albumRequested = useMemoryAlbum((state) => state.requested);
   React.useEffect(() => {
     if (!albumRequested) return;
@@ -112,7 +115,7 @@ export default function FriendsPage() {
     inviteOpen ||
     !!removeTarget ||
     !!detailTarget ||
-    !!buddyTarget || buddyInviteOpen || !!memory || albumOpen || roomOpen || !!pondView;
+    !!buddyTarget || buddyInviteOpen || !!memory || albumOpen || badgesOpen || roomOpen || !!pondView;
 
   const claimable = friendsData?.claimable ?? 0;
   const gate = friendsData?.gate;
@@ -241,7 +244,8 @@ export default function FriendsPage() {
       <PondScene
         indices={indices}
         premium={friendsData?.me?.premium}
-        focusLevel={friendsData?.me?.focusLevel}
+        badge={friendsData?.me?.badge}
+        onOpenBadges={badges === undefined || badges?.length ? () => setBadgesOpen(true) : undefined}
         paused={isAnyPanelOpen}
         friends={rows}
         stickerPin={gifts.data ? gifts.data.friendsPin : friendsData?.me?.stickerPin}
@@ -301,6 +305,7 @@ export default function FriendsPage() {
           partner={friends.find((friend) => friend.userId === memory.partnerId)}
           onWorn={() => setAlbumOpen(false)} onAction={startMemory} onClose={() => setMemory(null)} />
       )}
+      {badgesOpen && <BadgePicker badges={badges} shownId={friendsData?.me?.badge?.trackId} onClose={() => setBadgesOpen(false)} />}
       <FocusRoomSheet open={roomOpen} roomId={roomId} room={pond.data?.rooms.find((room) => room.id === roomId)} serverNow={pond.data?.serverNow} busy={pond.busy} error={pond.actionError} onClose={() => setRoomOpen(false)} onAction={async (action, options) => { const id = await pond.roomAction(action, options); if (id && action !== 'leave') setRoomId(id); return id; }} />
 
       <AddFriendsSheet

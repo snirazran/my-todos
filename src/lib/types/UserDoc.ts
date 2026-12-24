@@ -188,6 +188,7 @@ export type UserDoc = {
   friendCode?: string;
   social?: {
     pinnedKeepsakeId?: string | null;
+    pinnedBadgeId?: string | null;
     focusRoomId?: string | null;
     focusRoomEndsAt?: Date | null;
   };

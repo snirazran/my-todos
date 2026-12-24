@@ -213,7 +213,7 @@ export async function computeMilestoneValues(
   return values;
 }
 
-function activeTracks(config: MilestoneConfig) {
+export function activeTracks(config: MilestoneConfig) {
   return config.isActive ? config.tracks.filter((track) => track.isActive) : [];
 }
 
