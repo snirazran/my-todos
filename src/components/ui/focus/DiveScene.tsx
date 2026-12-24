@@ -21,6 +21,7 @@ import { waterFor } from './water';
 
 export type Climb = { key: string; flies: number; badge?: number | null; instant?: boolean };
 
+type Mark = { m: number; side: 1 | -1 | 0; shown: number; live: boolean };
 type Stage = { kind: 'rest' | 'launch' | 'under' | 'climb'; at: number; from: number; climb?: Climb };
 
 type Props = {
@@ -55,10 +56,13 @@ const FLY_SPOTS = [[96, -204], [142, -168], [322, -196], [64, -150], [352, -154]
 const VISIT_SECONDS = 24;
 const PLAIN = { skin: 0, hat: 0, body: 0, hand_item: 0 };
 
-export function stopsFor(span: number) {
+const STOP_GAP = 27;
+
+function stopsFor(span: number, scale: number) {
   if (span <= 50) return [5, 15, 25, 35, 45];
-  if (span <= 95) return [15, 30, 45, 60, 75, 90];
-  return [30, 60, 90, 120, 150, 180];
+  if (span <= 95 && scale * 15 >= STOP_GAP) return [15, 30, 45, 60, 75, 90];
+  if (scale * 30 >= STOP_GAP) return [30, 60, 90, 120, 150, 180];
+  return [60, 120, 180];
 }
 
 export function snapMinutes(value: number) {
@@ -109,6 +113,9 @@ export function DiveScene(props: Readonly<Props>) {
     pick: minutes,
     ledge: 0,
     drag: null as null | { y: number; from: number; grab: number; moved: boolean; onHandle: boolean },
+    floor: 0,
+    unit: 1,
+    marks: new Map<string, Mark>(),
     fired: new Set<string>(),
     lastMode: mode,
     lastClimb: climb?.key,
@@ -159,7 +166,20 @@ export function DiveScene(props: Readonly<Props>) {
         scene.span = lerp(scene.span, span, Math.min(1, dt * 7));
         scene.pick = lerp(scene.pick, p.minutes, Math.min(1, dt * 13));
         if (Math.abs(scene.pick - p.minutes) < 0.02) scene.pick = p.minutes;
+      } else if (drag.moved && scene.span < MAX_DURATION_MINUTES) {
+        const box = root.current?.getBoundingClientRect();
+        const past = box ? (drag.y - box.top) / scene.unit - drag.grab - scene.floor : 0;
+        if (past > 4) {
+          const before = snapMinutes(scene.pick);
+          scene.span = Math.min(MAX_DURATION_MINUTES, scene.span + dt * (9 + clamp(past / 40, 0, 1.6) * 14));
+          scene.pick = scene.span;
+          if (snapMinutes(scene.pick) !== before) hapticSelect();
+        }
       }
+      scene.marks.forEach((mark, key) => {
+        mark.shown = clamp(mark.shown + (mark.live ? dt : -dt) * 6);
+        if (!mark.live && !mark.shown) scene.marks.delete(key);
+      });
       scene.busy = !!drag || scene.stage.kind === 'launch' || scene.stage.kind === 'climb' ||
         Math.abs(goal - scene.zoom) > 0.001 || Math.abs(scene.pick - p.minutes) > 0.02 || Math.abs(scene.span - Math.max(REACH, p.minutes)) > 0.1;
     };
@@ -189,8 +209,10 @@ export function DiveScene(props: Readonly<Props>) {
   const H = h / u;
   const ox = split ? W * 0.7 - 195 : (W - 390) / 2;
   const surface0 = (split ? 24 : top / u) + 160;
-  const floorY = H - (split ? 24 : bottom / u) - 38;
-  const K = Math.min(7.6, Math.max(2.4, (floorY - surface0) / scene.span));
+  const floorY = Math.max(surface0 + 60, H - (split ? 24 : bottom / u) - 42);
+  const K = Math.min(7.6, (floorY - surface0) / scene.span);
+  scene.floor = floorY;
+  scene.unit = u;
 
   const t = reduced ? 1 : scene.now;
   const { stage } = scene;
@@ -293,14 +315,25 @@ export function DiveScene(props: Readonly<Props>) {
   const shown = snapDisplay(scene.drag ? snapMinutes(pickMinutes) : minutes);
   const handleY = y(pickMinutes);
   const bend = (at: number) => Math.sin((at - y(0)) / 62 + t * 0.7) * lerp(3.2, 4.2, under) * clamp((at - y(0)) / 40);
-  const stops = stopsFor(scene.span);
-  const firstLeaf = Math.max(4, Math.ceil((depth - (underY + 60) / DIVE_SCALE) / 4) * 4);
-  const leafSpots = setup > 0.5 ? stops.slice(1) : Array.from({ length: 5 }, (_, i) => firstLeaf + i * 4).filter((m) => m <= minutes + 0.5);
-  const leaves: LeafSpot[] = leafSpots.map((m) => {
-    const side = (setup > 0.5 ? stops.indexOf(m) % 2 : (m / 4) % 2) ? 1 : -1;
-    const tuck = !split && side > 0 ? 1 - under * 0.52 * (1 - clamp((y(m) - underY + 190) / 60)) : 1;
-    return { m, y: y(m), side, s: lerp(0.82, 1, go) * tuck, on: m <= (setup > 0.5 ? pickMinutes : depth) + 0.2 };
+  const stops = stopsFor(scene.span, K);
+  const firstMarks = scene.marks.size === 0;
+  scene.marks.forEach((mark) => { mark.live = false; });
+  stops.forEach((m, i) => {
+    const side = i === 0 ? 0 : i % 2 ? 1 : -1;
+    const mark = scene.marks.get(`${m}:${side}`);
+    if (mark) mark.live = true;
+    else scene.marks.set(`${m}:${side}`, { m, side, shown: Number(firstMarks), live: true });
   });
+  const marks = [...scene.marks.values()];
+  const labels = [...new Set(marks.map(({ m }) => m))].map((m) => ({ m, shown: clamp(marks.reduce((sum, mark) => sum + (mark.m === m ? mark.shown : 0), 0)) }));
+  const firstLeaf = Math.max(4, Math.ceil((depth - (underY + 60) / DIVE_SCALE) / 4) * 4);
+  const leaves: LeafSpot[] = setup > 0.5
+    ? marks.flatMap(({ m, side, shown }) => (side ? [{ m, y: y(m), side, s: 0.82, grow: ease(shown), on: m <= pickMinutes + 0.2 }] : []))
+    : Array.from({ length: 5 }, (_, i) => firstLeaf + i * 4).filter((m) => m <= minutes + 0.5).map((m) => {
+      const side = (m / 4) % 2 ? 1 : -1;
+      const tuck = !split && side > 0 ? 1 - under * 0.52 * (1 - clamp((y(m) - underY + 190) / 60)) : 1;
+      return { m, y: y(m), side, s: lerp(0.82, 1, go) * tuck, on: m <= depth + 0.2 };
+    });
 
   const setFromPointer = (clientY: number) => {
     const drag = scene.drag;
@@ -312,23 +345,6 @@ export function DiveScene(props: Readonly<Props>) {
     scene.pick = clamp((local - surface0) / K, 1, scene.span);
     if (snapMinutes(scene.pick) !== before) hapticSelect();
   };
-
-  useEffect(() => {
-    if (mode !== 'setup' || still) return;
-    const id = window.setInterval(() => {
-      const drag = scene.drag;
-      const box = root.current?.getBoundingClientRect();
-      if (!drag?.moved || !box) return;
-      const local = (drag.y - box.top) / u - drag.grab;
-      if (local > floorY + 4 && scene.span < MAX_DURATION_MINUTES) {
-        const before = snapMinutes(scene.pick);
-        scene.span = Math.min(MAX_DURATION_MINUTES, scene.span + 0.03 * (9 + clamp((local - floorY) / 40, 0, 1.6) * 14));
-        scene.pick = scene.span;
-        if (snapMinutes(scene.pick) !== before) hapticSelect();
-      }
-    }, 30);
-    return () => window.clearInterval(id);
-  }, [mode, still, scene, u, floorY]);
 
   const release = () => {
     const drag = scene.drag;
@@ -374,7 +390,7 @@ export function DiveScene(props: Readonly<Props>) {
     return <path key={i} transform={`translate(${cx + Math.cos(angle) * 118 * out(q)} ${y(0) + 6 + Math.sin(angle) * 86 * out(q) + 110 * q * q}) scale(${1 - q * 0.7})`} d="M0-10Q9 2 0 7Q-9 2 0-10Z" fill="#c4f0ed" stroke="#2f7f86" strokeWidth="2.5" />;
   });
   const badgeOnStem = setup > 0 && nextBadge && nextBadge.minutes <= scene.span + 0.5 ? nextBadge : null;
-  const badgeY = badgeOnStem ? clamp(y(badgeOnStem.minutes), surface + 62, floorY) : 0;
+  const badgeY = badgeOnStem ? clamp(y(badgeOnStem.minutes), surface + 62, Math.max(surface + 62, floorY - 16)) : 0;
   const box = `0 0 ${W} ${H}`;
 
   return (
@@ -461,9 +477,9 @@ export function DiveScene(props: Readonly<Props>) {
 
           {setup > 0 && (
             <div className="absolute inset-0" style={{ opacity: setup }}>
-              {stops.map((m) => (
+              {labels.map(({ m, shown }) => (
                 <span key={m} aria-hidden className={`absolute text-[17px] font-extrabold tabular-nums ${m > 17 || look.night ? 'text-white' : ''}`}
-                  style={{ left: ox + 112, top: y(m) - 22, opacity: Math.min(clamp((Math.abs(pickMinutes - m) * k - 32) / 10), clamp((m * k - 24) / 8)) }}>{m}</span>
+                  style={{ left: ox + 112, top: y(m) - 22, opacity: Math.min(shown, clamp((Math.abs(pickMinutes - m) * k - 32) / 10), clamp((m * k - 24) / 8), clamp((floorY + 38 - y(m)) / 8)) }}>{m}</span>
               ))}
               {badgeOnStem && (
                 <>
