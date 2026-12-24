@@ -1,4 +1,6 @@
+import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useRivePause } from '@/hooks/useRivePause';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import {
   Check,
@@ -202,6 +204,8 @@ const sectionIdFromSortable = (id: string | number) =>
     ? id.slice(SECTION_PREFIX.length)
     : null;
 
+const NO_TAGS: { id: string; name: string; color: string }[] = [];
+
 type ListRow =
   | { kind: 'task'; task: Task }
   | { kind: 'header'; section: TaskListSection; count: number; doneCount: number };
@@ -262,6 +266,22 @@ const pointerMidpointCollision: CollisionDetection = (args) => {
 
   return [{ id: hit.container.id, data: { droppableContainer: hit.container } }];
 };
+
+function reuseCollisions(detect: CollisionDetection): CollisionDetection {
+  let last: ReturnType<CollisionDetection> = [];
+  return (args) => {
+    const next = detect(args);
+    const same =
+      next.length === last.length &&
+      next.every(
+        (hit, i) =>
+          hit.id === last[i].id &&
+          hit.data?.droppableContainer === last[i].data?.droppableContainer,
+      );
+    if (!same) last = next;
+    return last;
+  };
+}
 
 const SWIPE_ACTION_WIDTH = 88;
 const SWIPE_SNAP_THRESHOLD = 32;
@@ -377,7 +397,6 @@ interface SortableTaskItemProps {
   ) => { id: string; name: string; color: string } | undefined;
   isDragDisabled?: boolean;
   isWeekly?: boolean;
-  disableLayout?: boolean;
   onDoLater?: (task: Task) => void;
   onSkipToday?: (task: Task) => void;
   isGuest?: boolean;
@@ -390,7 +409,7 @@ interface SortableTaskItemProps {
   onOpenDetail?: (task: Task) => void;
   onToggleChecklistItem?: (task: Task, itemId: string) => void;
   stepsOpen?: boolean;
-  onToggleSteps?: () => void;
+  onToggleSteps?: (taskId: string) => void;
   paused?: boolean;
   hintPeekPrimary?: boolean;
   isDesktop?: boolean;
@@ -437,6 +456,18 @@ function previewTransform(
   return `translate3d(0, ${Math.round((transform?.y ?? 0) + shift)}px, 0)`;
 }
 
+function shallowSame<T extends object>(a: T, b: T, skip: (key: keyof T) => boolean) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof T)[]);
+  return Array.from(keys).every((key) => skip(key) || Object.is(a[key], b[key]));
+}
+
+function sameRow(a: TaskRowBodyProps, b: TaskRowBodyProps) {
+  return (
+    shallowSame(a, b, (key) => key === 'task') &&
+    (a.task === b.task || shallowSame(a.task, b.task, (key) => key === 'order' || key === 'sectionId'))
+  );
+}
+
 const TaskRowBody = React.memo(function TaskRowBody(
     {
       task,
@@ -451,7 +482,6 @@ const TaskRowBody = React.memo(function TaskRowBody(
       getTagDetails,
       isDragDisabled,
       isWeekly,
-      disableLayout,
       onDoLater,
       onSkipToday,
       isGlowActive,
@@ -1129,7 +1159,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
                     isDone={isDone}
                     onToggleOpen={() => {
                       hapticTick();
-                      onToggleSteps?.();
+                      onToggleSteps?.(task.id);
                     }}
                     onToggleItem={
                       onToggleChecklistItem
@@ -1251,9 +1281,9 @@ const TaskRowBody = React.memo(function TaskRowBody(
         </motion.div>
       </motion.div>
     );
-});
+}, sameRow);
 
-const SortableTaskItem = React.forwardRef<
+const SortableTaskItem = React.memo(React.forwardRef<
   HTMLDivElement,
   SortableTaskItemProps & SlotPreviewProps
 >(function SortableTaskItem(
@@ -1438,7 +1468,7 @@ const SortableTaskItem = React.forwardRef<
       />
     </div>
   );
-});
+}));
 
 let lastSortDragAt = 0;
 const TAP_SLOP_PX = 8;
@@ -1839,15 +1869,15 @@ export default function TaskList({
   onReorderSections?: (orderedIds: string[]) => void;
 }) {
   const router = useRouter(); // Import might be needed if not present
-  const userTags = tags || [];
+  const userTags = tags ?? NO_TAGS;
 
-  const getTagDetails = (tagIdentifier: string) => {
+  const getTagDetails = useCallback((tagIdentifier: string) => {
     // Try to find by ID first
     const byId = userTags.find((t) => t.id === tagIdentifier);
     if (byId) return byId;
     // Fallback: try to find by Name
     return userTags.find((t) => t.name === tagIdentifier);
-  };
+  }, [userTags]);
 
   const vSet = visuallyCompleted ?? new Set<string>();
 
@@ -1870,7 +1900,7 @@ export default function TaskList({
 
   // Checking a step straight from the list persists through the same details
   // endpoint the detail sheet uses, so a passed reward pays out immediately.
-  const toggleChecklistItem = React.useCallback(
+  const toggleChecklistItem = useLatestCallback(
     (task: Task, itemId: string) => {
       if (!onUpdateDetails || !task.checklist) return;
       const next = task.checklist.map((it) =>
@@ -1887,7 +1917,6 @@ export default function TaskList({
       }
       onUpdateDetails(task.id, { checklist: next });
     },
-    [onUpdateDetails],
   );
 
   const [busy, setBusy] = useState(false);
@@ -1977,7 +2006,9 @@ export default function TaskList({
       },
     );
   };
+  const [rowCollision] = useState(() => reuseCollisions(pointerMidpointCollision));
   const [isAnyDragging, setIsAnyDragging] = useState(false);
+  useRivePause(isAnyDragging);
   const [dragActiveId, setDragActiveId] = useState<string | null>(null);
   const [sectionEditor, setSectionEditor] = useState<
     { mode: 'create' } | { mode: 'edit'; sectionId: string } | null
@@ -2064,7 +2095,7 @@ export default function TaskList({
 
   React.useEffect(() => {
     if (isAnyDragging) {
-      document.documentElement.classList.add('dragging');
+      if (!usesSwipeTrays) document.documentElement.classList.add('dragging');
 
       // Lock the scroll aggressively for the current gesture
       const handleTouchMove = (e: TouchEvent) => {
@@ -3079,6 +3110,19 @@ export default function TaskList({
     });
   };
 
+  const toggleRow = useLatestCallback(handleTaskToggle);
+  const openRowMenu = useLatestCallback(openMenu);
+  const doLaterRow = useLatestCallback((t: Task) => {
+    setExitAction({ id: t.id, type: 'later' });
+    setTimeout(() => onDoLater?.(t.id), 0);
+    setTimeout(() => setExitAction(null), 800);
+  });
+  const skipRowToday = useLatestCallback((t: Task) => requestSkipToday(t.id));
+  const startRowTimer = useLatestCallback(
+    (t: Task, opts?: { autoStart?: boolean; minutes?: number }) => onStartTimer?.(t, opts),
+  );
+  const openRowDetail = useCallback((t: Task) => setActionSheetId(t.id), []);
+
   const dragActiveTask = dragActiveId
     ? tasks.find((t) => t.id === dragActiveId) ?? null
     : null;
@@ -3193,9 +3237,7 @@ export default function TaskList({
             <DndContext
               sensors={sensors}
               collisionDetection={
-                draggingSectionId !== null
-                  ? closestCenter
-                  : pointerMidpointCollision
+                draggingSectionId !== null ? closestCenter : rowCollision
               }
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
@@ -3203,7 +3245,7 @@ export default function TaskList({
               onDragEnd={handleDragEnd}
               onDragCancel={handleDragCancel}
               modifiers={dayDrag ? undefined : [restrictToActiveArea]}
-              autoScroll={dayDrag ? { canScroll: () => !dayDrag.overStrip() } : undefined}
+              autoScroll={!dayDrag || draggingSectionId !== null}
               measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
             >
               {/* Single list: finished tasks reorder to the bottom in place,
@@ -3314,43 +3356,26 @@ export default function TaskList({
                           isMenuOpen={isMenuOpen}
                           isExitingLater={isExitingLater}
                           renderBullet={renderBullet}
-                          handleTaskToggle={handleTaskToggle}
-                          onMenuOpen={openMenu}
+                          handleTaskToggle={toggleRow}
+                          onMenuOpen={openRowMenu}
                           getTagDetails={getTagDetails}
                           isDragDisabled={isCompleted}
                           isWeekly={taskKind(task) === 'weekly'}
                           isGlowActive={isCompleted ? false : isGlowActive}
-                          disableLayout={isCompleted ? true : isAnyDragging}
-                          isSortDragging={isAnyDragging}
+                          isSortDragging={isAnyDragging && (isGuest || !usesSwipeTrays)}
                           onDoLater={
-                            !isCompleted && onDoLater
-                              ? (t) => {
-                                  setExitAction({ id: t.id, type: 'later' });
-                                  setTimeout(() => onDoLater(t.id), 0);
-                                  setTimeout(() => setExitAction(null), 800);
-                                }
-                              : undefined
+                            !isCompleted && onDoLater ? doLaterRow : undefined
                           }
-                          onSkipToday={
-                            !isCompleted
-                              ? (t) => {
-                                  requestSkipToday(t.id);
-                                }
-                              : undefined
-                          }
+                          onSkipToday={isCompleted ? undefined : skipRowToday}
                           onStartTimer={
-                            !isCompleted && onStartTimer
-                              ? (t, o) => onStartTimer(t, o)
-                              : undefined
+                            !isCompleted && onStartTimer ? startRowTimer : undefined
                           }
-                          onOpenDetail={
-                            task.isStarter ? undefined : (t) => setActionSheetId(t.id)
-                          }
+                          onOpenDetail={task.isStarter ? undefined : openRowDetail}
                           onToggleChecklistItem={
                             isCompleted ? undefined : toggleChecklistItem
                           }
                           stepsOpen={!isAnyDragging && openSteps.has(task.id)}
-                          onToggleSteps={() => toggleSteps(task.id)}
+                          onToggleSteps={toggleSteps}
                           paused={paused}
                           hintPeekPrimary={isHintPeekPrimary}
                           isGuest={isGuest}

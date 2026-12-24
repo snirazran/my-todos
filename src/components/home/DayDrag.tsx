@@ -27,6 +27,7 @@ import { useNotification } from '@/components/providers/NotificationProvider';
 import type { TaskMetaTag } from '@/components/ui/TaskMeta';
 import { todayTasksKey } from '@/hooks/useTaskData';
 import { useBuddyState } from '@/hooks/useBuddyState';
+import { useRivePause } from '@/hooks/useRivePause';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
 import { captureListFlip, playListFlip } from '@/lib/taskEntrance';
 import {
@@ -85,7 +86,6 @@ type Api = {
   setStrip: (el: HTMLDivElement | null) => void;
   setGhost: (el: HTMLDivElement | null) => void;
   landing: () => { left: number; top: number; tile?: boolean } | null;
-  overStrip: () => boolean;
 };
 
 const EMPTY: DayDragState = { session: null, hover: null, target: null };
@@ -93,6 +93,18 @@ const SPRING_MS = 480;
 const EDGE_PX = 34;
 const EDGE_MS = 520;
 const SETTLE_MS = 190;
+const STRIP_SPEED = 420;
+const SCROLL_SPEED = 1100;
+const SCROLL_TOP_PX = 90;
+const SCROLL_BOTTOM_PX = 140;
+const SCROLL_RAMP_MS = 350;
+
+function scrollStep<K extends string>(rest: Record<K, number>, key: K, distance: number) {
+  const total = rest[key] + distance;
+  const whole = Math.trunc(total);
+  rest[key] = total - whole;
+  return whole;
+}
 
 function createStore(): Store {
   let state = EMPTY;
@@ -121,6 +133,12 @@ function createStore(): Store {
       };
     },
   };
+}
+
+function findSortOverlay() {
+  let el = document.querySelector<HTMLElement>('body > * [data-drag-lift]')?.parentElement ?? null;
+  while (el && el !== document.body && el.style.position !== 'fixed') el = el.parentElement;
+  return el && el !== document.body && el.style.left && el.style.top ? el : null;
 }
 
 const DayDragContext = createContext<Api | null>(null);
@@ -190,6 +208,12 @@ export function DayDragProvider({
   const { cache, mutate } = useSWRConfig();
   const { showNotification } = useNotification();
   const [everDragged, setEverDragged] = useState(false);
+  const dragging = useSyncExternalStore(
+    store.subscribe,
+    () => !!store.get().session,
+    () => false,
+  );
+  useRivePause(dragging);
   const buddy = useBuddyState(everDragged);
   const buddyRef = useRef(buddy);
   buddyRef.current = buddy;
@@ -215,6 +239,11 @@ export function DayDragProvider({
     edgeDir: 0,
     edgeSince: 0,
     raf: 0,
+    lastTick: 0,
+    scrollSince: 0,
+    scrollRest: 0,
+    stripRest: 0,
+    overlay: null as HTMLElement | null,
     strip: null as HTMLDivElement | null,
     ghost: null as HTMLDivElement | null,
     slot: null as { left: number; top: number; tile?: boolean } | null,
@@ -571,6 +600,12 @@ export function DayDragProvider({
 
     if (s.source === 'peek' && r.ghost) {
       r.ghost.style.transform = `translate3d(${px - r.dx}px, ${py - r.dy}px, 0)`;
+    } else if (s.source === 'today' && !releasing) {
+      if (!r.overlay?.isConnected) r.overlay = findSortOverlay();
+      const box = r.overlay?.style;
+      if (box) {
+        box.transform = `translate3d(${px - r.dx - parseFloat(box.left)}px, ${py - r.dy - parseFloat(box.top)}px, 0)`;
+      }
     }
     if (!r.armedX && Math.abs(px - r.gx) > 16) r.armedX = true;
     if (!r.armedY && Math.abs(py - r.gy) > 12) r.armedY = true;
@@ -596,8 +631,8 @@ export function DayDragProvider({
             break;
           }
         }
-        if (px < sr.left + 40) stripV = -7;
-        else if (px > sr.right - 40) stripV = 7;
+        if (px < sr.left + 40) stripV = -STRIP_SPEED;
+        else if (px > sr.right - 40) stripV = STRIP_SPEED;
       }
     }
 
@@ -736,17 +771,29 @@ export function DayDragProvider({
 
     // Once the destination is measured for release, keep it fixed through landing.
     if (releasing) return;
-    let scrollV = 0;
-    if (s.source === 'peek' && r.armedY && !inStrip) {
-      const vh = window.innerHeight;
-      if (py < 90) scrollV = -Math.min(22, Math.ceil((90 - py) / 4));
-      else if (py > vh - 140) scrollV = Math.min(22, Math.ceil((py - (vh - 140)) / 4));
+    const dt = Math.min(0.05, Math.max(0, (now - (r.lastTick || now)) / 1000));
+    r.lastTick = now;
+    if (strip && stripV) strip.scrollLeft += scrollStep(r, 'stripRest', stripV * dt);
+
+    let pull = 0;
+    const nearStrip = inStrip || (s.source === 'today' && !!strip && py <= strip.getBoundingClientRect().bottom + 48);
+    if (r.armedY && !nearStrip) {
+      const floor = window.innerHeight - SCROLL_BOTTOM_PX;
+      if (py < SCROLL_TOP_PX) pull = -Math.min(1, (SCROLL_TOP_PX - py) / SCROLL_TOP_PX);
+      else if (py > floor) pull = Math.min(1, (py - floor) / SCROLL_TOP_PX);
     }
-    if (strip && stripV) strip.scrollLeft += stripV;
-    if (scrollV) {
+    if (!pull) {
+      r.scrollSince = 0;
+      r.scrollRest = 0;
+    } else {
+      if (!r.scrollSince) r.scrollSince = now;
+      const ramp = Math.min(1, (now - r.scrollSince) / SCROLL_RAMP_MS);
+      const step = scrollStep(r, 'scrollRest', pull * ramp * SCROLL_SPEED * dt);
       const main = document.getElementById('main-scroll');
-      if (main && main.scrollHeight > main.clientHeight) main.scrollTop += scrollV;
-      else window.scrollBy(0, scrollV);
+      if (step) {
+        if (main && main.scrollHeight > main.clientHeight) main.scrollTop += step;
+        else window.scrollBy(0, step);
+      }
     }
 
     r.raf = requestAnimationFrame(tickRef.current);
@@ -774,6 +821,9 @@ export function DayDragProvider({
       }
       r.edgeDir = 0;
       r.hoverSince = 0;
+      r.lastTick = 0;
+      r.overlay = null;
+      r.scrollSince = 0;
       if (r.strip) r.strip.style.scrollSnapType = 'none';
       setEverDragged(true);
       store.set({
@@ -971,12 +1021,6 @@ export function DayDragProvider({
         rt.current.strip = el;
       },
       landing: () => rt.current.landing,
-      overStrip: () => {
-        const r = rt.current;
-        if (!store.get().session || !r.strip) return false;
-        const sr = r.strip.getBoundingClientRect();
-        return r.py <= sr.bottom + 48;
-      },
       setGhost: (el) => {
         const r = rt.current;
         r.ghost = el;
