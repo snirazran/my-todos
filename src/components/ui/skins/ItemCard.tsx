@@ -572,7 +572,7 @@ export function GiftOddsButton({
           className,
         )}
       >
-        <span className="grid size-6 place-items-center rounded-full bg-black/45 text-[14px] font-black leading-none text-white transition-transform group-active/odds:scale-90 group-focus-visible/odds:ring-2 group-focus-visible/odds:ring-primary">
+        <span className="grid size-5 place-items-center rounded-full bg-primary/10 text-[12px] font-black leading-none text-primary dark:bg-primary/15 transition-transform group-active/odds:scale-90 group-focus-visible/odds:ring-2 group-focus-visible/odds:ring-primary">
           ?
         </span>
       </button>

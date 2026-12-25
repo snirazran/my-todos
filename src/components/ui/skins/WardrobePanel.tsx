@@ -90,6 +90,7 @@ import {
   ClosetGrid,
   SetCompleteCard,
   TileArt,
+  TileCount,
   TryOnBar,
   YoursCard,
   summarizeCloset,
@@ -1393,25 +1394,21 @@ function WardrobeManagerContent({
             tone="plain"
             className="transition-transform duration-150 group-active:scale-95"
           >
-            <span className="absolute inset-0 flex items-center justify-center">
+            <span className="absolute inset-0 flex items-center justify-end pr-[8%]">
               <PackArt
                 tier={packTierForColor(card.item.riveIndex)}
                 lively={!isDragging}
-                className="h-[88%]"
+                className="h-[84%] w-[57%]"
               />
             </span>
-            {count > 1 && (
-              <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-                ×{count}
-              </span>
-            )}
+            <TileCount count={count} />
           </TileArt>
         </button>
         <GiftOddsButton
           giftId={card.item.id}
           name={card.item.name}
           color={card.item.riveIndex}
-          className="absolute -right-1.5 -top-1.5"
+          className="absolute -bottom-1.5 -left-1.5"
         />
       </div>
     );
