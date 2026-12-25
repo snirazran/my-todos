@@ -731,7 +731,7 @@ function SeasonPassCard({
         <button
           type="button"
           onClick={onOpen}
-          className="h-12 touch-manipulation select-none rounded-[15px] bg-[var(--season-band)] px-6 text-[16px] font-black text-white shadow-[0_4px_0_var(--season-band-lip)] transition-transform duration-100 active:translate-y-[3px] active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className={cn('h-12 touch-manipulation select-none rounded-[15px] bg-[var(--season-band)] px-6 text-[16px] font-black text-white shadow-[0_4px_0_var(--season-band-lip)] transition-transform duration-100 active:translate-y-[3px] active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white', questPage.tempt)}
         >
           View season
         </button>

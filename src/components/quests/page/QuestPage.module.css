@@ -74,8 +74,49 @@
     transform: scale(0.4);
   }
 }
+
+.tempt {
+  animation: quest-tempt 5s 1.4s infinite;
+  transform-origin: 50% 100%;
+}
+.tempt:active,
+.tempt:focus-visible,
+:global(.app-idle) .tempt {
+  animation: none;
+}
+@keyframes quest-tempt {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  2.6% {
+    transform: scale(1.05, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  6.4% {
+    transform: translateY(-7px) rotate(-4deg) scale(0.98, 1.05);
+    animation-timing-function: ease-in-out;
+  }
+  10% {
+    transform: translateY(-5px) rotate(4deg);
+    animation-timing-function: ease-in;
+  }
+  13.2% {
+    transform: rotate(-2.5deg) scale(1.04, 0.94);
+    animation-timing-function: ease-in-out;
+  }
+  16.4% {
+    transform: rotate(1.5deg) scale(0.99, 1.02);
+    animation-timing-function: ease-in-out;
+  }
+  20%,
+  100% {
+    transform: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .pop {
+  .pop,
+  .tempt {
     animation: none;
   }
 }
