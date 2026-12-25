@@ -2072,8 +2072,8 @@ export default function ChatSheet({
         )}
         {inline && !clear && (thinking || (hasDraft && !asked)) && (row ? (
           <div className={s.draft}>
-            <GoalArt key={row.art} text={row.art} taskRow />
-            <span key={row.title} className={s.ideaText} role="status">
+            <GoalArt key={'art-' + row.art} text={row.art} taskRow />
+            <span key={'title-' + row.title} className={s.ideaText} role="status">
               <span dir="auto">{row.title}</span>
               {thinking ? (
                 <small key="thinking">
