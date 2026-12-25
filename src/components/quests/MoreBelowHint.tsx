@@ -65,7 +65,7 @@ export function MoreBelowHint({ waiting, hidden }: { waiting: string; hidden: bo
               'pointer-events-auto inline-flex h-11 touch-manipulation items-center gap-2 rounded-[14px] px-4 text-sm font-black focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:translate-y-0.5',
               ready
                 ? QUEST_CLAIM_STYLE
-                : 'bg-[#e2f5d6] text-[#285c32] shadow-[0_3px_0_#94bd80] hover:bg-[#d6efc6] active:shadow-none',
+                : 'bg-card text-[var(--q-ink)] shadow-[0_3px_0_var(--q-lip),0_6px_16px_rgb(15_35_45/0.18)] active:shadow-none dark:bg-[var(--q-card)]',
             )}
           >
             {ready ? `${count} ${count === 1 ? 'reward' : 'rewards'} below` : 'Achievements'}

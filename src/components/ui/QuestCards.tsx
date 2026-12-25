@@ -3,13 +3,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { QuestDialog } from '@/components/quests/QuestDialog';
 import {
-  ChevronRight,
   Check,
   Copy,
-  Gift,
-  Lock,
-  Monitor,
-  RotateCw,
   Sparkles,
   TriangleAlert,
   Trophy,
@@ -32,15 +27,12 @@ import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
 import { Icon } from './Icon';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { ItemCard } from './skins/ItemCard';
 import { BaseSheet } from '@/components/ui/BaseSheet';
-import { HOME_CARD_SURFACE } from './taskSurfaces';
-import { QuestRewardTileBadge } from '@/lib/questClaims';
 import { openPrizePeek, peekEntries } from '@/components/ui/win/prizePeek';
 import type { BonusReward } from '@/lib/leap/types';
-import { QuestTrack } from './QuestTrack';
-import { guideContextForBlock, guideIdForBlock } from '@/lib/hints/guides';
-import { useUIStore } from '@/lib/uiStore';
+import { QUEST_CARD, QUEST_CARD_READY, QUEST_CLAIM, QUEST_TEXT_BUTTON } from '@/components/quests/page/kit';
+import { QuestHeading } from '@/components/quests/page/QuestHeading';
+import styles from '@/components/quests/page/QuestPage.module.css';
 
 export type QuestRewardCatalogItem = Pick<
   ItemDef,
@@ -89,7 +81,7 @@ export type QuestCardLogicBlock = Pick<
   previewTagLabel?: string;
 };
 
-type QuestCardData = {
+export type QuestCardData = {
   id: string;
   placement: QuestPlacement;
   categoryId?: MacroCategoryDefinition['id'];
@@ -105,15 +97,6 @@ type QuestCardData = {
   claimedObjectiveIds?: string[];
   carriedTiers?: number;
   rerollsLeft?: number;
-};
-
-type BaseCardProps = {
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  isPremium: boolean;
-  claiming?: boolean;
-  claimingObjectiveId?: string | null;
-  onClaimObjective?: (objectiveId: string) => void;
-  paused?: boolean;
 };
 
 const REWARD_TILE_TONE: Record<
@@ -354,7 +337,7 @@ export function questHourCutoffLabel(hour: number): string {
   return `before ${hour - 12}pm`;
 }
 
-function useTimeLeft() {
+export function useTimeLeft() {
   const [label, setLabel] = useState('');
   useEffect(() => {
     function calc() {
@@ -443,10 +426,12 @@ export type DailySweepInfo = {
   megaRewards: SweepRewardInfo[];
 };
 
+export type QuestRowState = 'open' | 'ready' | 'done';
+
 export function dailyRowState(
   block: QuestCardLogicBlock,
   claimed: boolean,
-): QuestPathNodeState {
+): QuestRowState {
   const complete = block.progress >= Math.max(1, block.target);
   if (block.type === 'season_step') {
     if (block.seasonClaimed) return 'done';
@@ -460,21 +445,16 @@ export function dailyRowState(
   return claimed || (complete && !hasRewards) ? 'done' : complete ? 'ready' : 'open';
 }
 
-const DAILY_BUTTON = 'h-11 min-w-20 shrink-0 rounded-[14px] px-3 text-sm font-black focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:translate-y-0.5 disabled:opacity-60';
 export const QUEST_CLAIM_STYLE = 'bg-amber-300 text-amber-950 shadow-[0_3px_0_#cf8419] enabled:hover:bg-amber-200 active:shadow-none';
 export const QUEST_CLAIM_MOTION = 'claim-wobble active:animate-none focus-visible:animate-none disabled:animate-none';
-const DAILY_CLAIM = `${DAILY_BUTTON} ${QUEST_CLAIM_STYLE}`;
 
-function BonusFly({ large = false }: { large?: boolean }) {
+function BonusFly() {
   return (
-    <span aria-hidden className={cn(
-      "block shrink-0 bg-[url('/quest-bonus-fly.svg')] bg-contain bg-center bg-no-repeat",
-      large ? 'size-24' : '-mx-1.5 size-[60px]',
-    )} />
+    <span aria-hidden className="block size-24 shrink-0 bg-[url('/quest-bonus-fly.svg')] bg-contain bg-center bg-no-repeat" />
   );
 }
 
-function dailyBonus(sweep: DailySweepInfo, premium: boolean) {
+export function dailyBonus(sweep: DailySweepInfo, premium: boolean) {
   const multiplier = premium ? 2 : 1;
   const guaranteed = sweep.cleanSweepFlies * multiplier;
   // The server grants the completion amount automatically, then draws once.
@@ -488,389 +468,6 @@ function dailyBonus(sweep: DailySweepInfo, premium: boolean) {
     }));
   const flyOnly = table.every(({ reward }) => reward.type === 'FLIES');
   return { guaranteed, table, flyOnly };
-}
-
-function DailyBonusStrip({
-  done,
-  total,
-  sweep,
-  claiming,
-  onClaim,
-  rewardCatalog,
-  isPremium,
-  paused,
-}: {
-  done: number;
-  total: number;
-  sweep: DailySweepInfo;
-  claiming: boolean;
-  onClaim?: () => void;
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  isPremium: boolean;
-  paused: boolean;
-}) {
-  const [oddsOpen, setOddsOpen] = useState(false);
-  const ready = sweep.claimable && !!onClaim;
-  const resting = sweep.todayComplete && !ready;
-
-  const { flyOnly } = dailyBonus(sweep, isPremium);
-  const title = ready ? 'Bonus ready!' : resting ? 'Bonus collected' : flyOnly ? 'Bonus flies' : 'Daily bonus';
-  const readyDetail = sweep.pendingRolls > 1
-    ? `${sweep.pendingRolls} bonuses waiting`
-    : flyOnly ? 'Claim your extra flies' : 'Claim your reward';
-  const detail = ready ? readyDetail : resting ? 'New quests tomorrow' : 'Finish all daily quests';
-  const claimBonus = ready ? () => {
-    setOddsOpen(false);
-    onClaim?.();
-  } : undefined;
-
-  return (
-    <div className={cn('flex items-center gap-2 px-3', ready ? 'bg-amber-50 dark:bg-amber-400/10' : 'bg-primary/5')}>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => setOddsOpen(true)}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3.5 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary narrow:gap-2.5"
-      >
-        <BonusFly />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[15px] font-bold leading-tight">{title}</span>
-          <span className="text-[13px] font-bold leading-snug text-foreground/75">{detail}</span>
-          {!ready && !resting && total > 0 && (
-            <span className="mt-1"><QuestTrack progress={done} target={total} /></span>
-          )}
-        </span>
-        {!ready && <ChevronRight aria-hidden className="size-5 shrink-0 text-primary/70" strokeWidth={3} />}
-      </button>
-      {ready && (
-        <button
-          type="button"
-          onClick={claimBonus}
-          disabled={claiming}
-          className={cn(DAILY_CLAIM, !claiming && QUEST_CLAIM_MOTION)}
-        >
-          {claiming ? 'Claiming…' : 'Claim'}
-        </button>
-      )}
-      <SweepOddsPopup
-        open={oddsOpen}
-        sweep={sweep}
-        rewardCatalog={rewardCatalog}
-        isPremium={isPremium}
-        onClose={() => setOddsOpen(false)}
-        onClaim={claimBonus}
-        claiming={claiming}
-        paused={paused}
-      />
-    </div>
-  );
-}
-
-function dailyRowLabel(block: QuestCardLogicBlock) {
-  if (block.type === 'season_step') {
-    const tasks = `${block.target} ${block.target === 1 ? 'task' : 'tasks'}`;
-    return block.seasonTier ? `Finish ${tasks} toward Tier ${block.seasonTier}` : `Finish ${tasks} for the season`;
-  }
-  if (block.type === 'prompt') return undefined;
-  const base = formatQuestObjective(block);
-  const match = /^Finish (\d+) tasks?\b/.exec(base);
-  if (!match) return undefined;
-  const count = Number(match[1]);
-  return `Complete ${count} ${count === 1 ? 'goal' : 'goals'}${base.slice(match[0].length)}`;
-}
-
-export function DailyChecklistCard({
-  quests,
-  rewardCatalog,
-  isPremium,
-  claimingObjectiveId,
-  onClaimObjective,
-  sweep,
-  claimingSweep = false,
-  onClaimSweep,
-  paused = false,
-  claimingSeason = false,
-  onClaimSeasonStep,
-  onAnswerPrompt,
-  onOpenSeason,
-}: Omit<BaseCardProps, 'onClaimObjective'> & {
-  quests: Array<QuestCardData & { placement: 'daily' }>;
-  onClaimObjective?: (questId: string, objectiveId: string) => void;
-  sweep?: DailySweepInfo | null;
-  claimingSweep?: boolean;
-  onClaimSweep?: () => void;
-  claimingSeason?: boolean;
-  onClaimSeasonStep?: (seasonId: string, tier: number) => void;
-  onAnswerPrompt?: (questId: string, block: QuestCardLogicBlock) => void;
-  onOpenSeason?: () => void;
-}) {
-  const timeLeft = useTimeLeft();
-  const rows = quests.flatMap((quest) =>
-    quest.logic.map((block) => {
-      const claimed = (quest.claimedObjectiveIds ?? []).includes(block.id);
-      return { quest, block, claimed, state: dailyRowState(block, claimed) };
-    }),
-  );
-  // Keep the configured order within each group, including quests with multiple goals.
-  const priority = { ready: 0, open: 1, done: 2, locked: 3 };
-  rows.sort((a, b) => priority[a.state] - priority[b.state]);
-  const total = rows.length;
-  const done = rows.filter((row) => row.state !== 'open').length;
-  const openCount = total - done;
-
-  const claimRow = ({ quest, block }: (typeof rows)[number]) => {
-    if (block.type !== 'season_step') return onClaimObjective && (() => onClaimObjective(quest.id, block.id));
-    const { seasonId, seasonTier } = block;
-    return onClaimSeasonStep && seasonId && seasonTier ? () => onClaimSeasonStep(seasonId, seasonTier) : undefined;
-  };
-
-  const openRewards = (row: (typeof rows)[number], rewards: QuestReward[], from: Element) => {
-    const { block, state } = row;
-    const claim = claimRow(row);
-    const tier = block.type === 'season_step' ? block.seasonTier : undefined;
-    const goal = tier ? `Reach Tier\u00a0${tier} of the season` : dailyRowLabel(block) ?? (block.type === 'prompt' ? 'Answer today’s question' : formatQuestObjective(block));
-    openPrizePeek({
-      from,
-      entries: peekEntries(rewards, rewardCatalog, (_, word) => {
-        if (state === 'done' && block.type === 'season_step' && !block.seasonClaimed) {
-          return { status: 'win', how: `Today’s step is done. Reach Tier\u00a0${tier} to win ${word}` };
-        }
-        if (state === 'done') return { status: 'won', how: tier ? `You collected ${word} at Tier\u00a0${tier}` : `You finished this quest and got ${word}` };
-        if (state === 'ready') return { status: 'ready', how: 'Quest done. Time to collect!', action: claim && { label: 'Claim', run: claim } };
-        return {
-          status: 'win',
-          how: `${goal} to win ${word}`,
-          progress: block.type === 'prompt' ? undefined : { have: block.progress, total: block.target },
-        };
-      }),
-    });
-  };
-
-  return (
-    <div>
-      <QuestSectionHeader
-        title="Daily quests"
-        count={total > 0 ? openCount === 0 ? 'All done' : `${done}/${total} done` : undefined}
-        right={
-          timeLeft ? (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-[13px] font-bold tabular-nums text-foreground/75">
-              <RotateCw aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} />
-              <span className="sr-only">Resets in </span>
-              {timeLeft}
-            </span>
-          ) : null
-        }
-      />
-
-      <div className={cn(QUEST_CARD_CLASS, 'divide-y divide-border/60')}>
-        {rows.map((row) => (
-          <QuestObjectiveRow
-            key={`${row.quest.id}:${row.block.id}`}
-            block={row.block}
-            card
-            grouped
-            label={dailyRowLabel(row.block)}
-            onGo={
-              row.block.type === 'season_step'
-                ? onOpenSeason ?? null
-                : row.block.type === 'prompt'
-                  ? undefined
-                  : null
-            }
-            claimed={row.claimed}
-            claiming={
-              row.block.type === 'season_step'
-                ? claimingSeason
-                : claimingObjectiveId === row.block.id
-            }
-            isPremium={isPremium}
-            rewardCatalog={rewardCatalog}
-            onOpenRewards={(rewards, from) => openRewards(row, rewards, from)}
-            onClaim={claimRow(row)}
-            onAnswer={
-              row.block.type === 'prompt' && onAnswerPrompt
-                ? () => onAnswerPrompt(row.quest.id, row.block)
-                : undefined
-            }
-          />
-        ))}
-        {sweep ? (
-          <DailyBonusStrip
-            done={sweep.objectivesDone ?? done}
-            total={sweep.objectivesTotal ?? total}
-            sweep={sweep}
-            claiming={claimingSweep}
-            onClaim={onClaimSweep}
-            rewardCatalog={rewardCatalog}
-            isPremium={isPremium}
-            paused={paused}
-          />
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-export const QUEST_CARD_CLASS = `overflow-hidden ${HOME_CARD_SURFACE}`;
-
-export const QUEST_ROW_CARD = HOME_CARD_SURFACE;
-
-export function QuestGoButton({
-  onPress,
-  label = 'Show me how',
-  className,
-}: {
-  onPress: () => void;
-  label?: string;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        onPress();
-      }}
-      className={cn(
-        '-mr-1 grid h-11 w-9 shrink-0 touch-manipulation place-items-center rounded-xl text-foreground/30 transition-[transform,color] duration-150 hover:text-foreground/60 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-        className,
-      )}
-    >
-      <ChevronRight className="h-6 w-6" strokeWidth={3} />
-    </button>
-  );
-}
-
-export type QuestPathNodeState = 'open' | 'ready' | 'done' | 'locked';
-
-function QuestPathNode({
-  state,
-  prize = false,
-  icon,
-}: {
-  state: QuestPathNodeState;
-  prize?: boolean;
-  icon?: React.ReactNode;
-}) {
-  const size = prize ? 'h-8 w-8' : 'h-[26px] w-[26px]';
-  if (state === 'done') {
-    return (
-      <span className={cn('grid place-items-center rounded-full bg-[#4f9149] text-white ring-4 ring-background', size)}>
-        <Check className={prize ? 'h-4 w-4' : 'h-3.5 w-3.5'} strokeWidth={3.5} />
-      </span>
-    );
-  }
-  if (state === 'ready') {
-    return (
-      <span className={cn('grid place-items-center rounded-full bg-[var(--season-accent,#f59e0b)] text-white ring-4 ring-background', size)}>
-        {prize ? <Gift className="h-4 w-4" strokeWidth={2.75} /> : <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
-      </span>
-    );
-  }
-  if (state === 'locked') {
-    return (
-      <span className={cn('grid place-items-center rounded-full bg-amber-100 text-amber-600 ring-4 ring-background dark:bg-amber-500/15', size)}>
-        {icon ?? <Lock className="h-3.5 w-3.5" strokeWidth={3} />}
-      </span>
-    );
-  }
-  if (prize) {
-    return (
-      <span className={cn('grid place-items-center rounded-full border-[2.5px] border-[var(--season-fill,rgba(251,191,36,0.7))] bg-[var(--season-tint,#fffbeb)] text-[var(--season-accent,#f59e0b)] ring-4 ring-background dark:bg-[var(--season-soft,rgba(245,158,11,0.1))]', size)}>
-        <Gift className="h-4 w-4" strokeWidth={2.75} />
-      </span>
-    );
-  }
-  return (
-    <span
-      className={cn(
-        'grid place-items-center rounded-full border-[2.5px] border-primary bg-card ring-4 ring-background',
-        size,
-      )}
-    />
-  );
-}
-
-export type QuestPathStop = {
-  key: string;
-  state: QuestPathNodeState;
-  prize?: boolean;
-  icon?: React.ReactNode;
-  content: React.ReactNode;
-};
-
-export function QuestPath({ stops }: { stops: QuestPathStop[] }) {
-  const reached = stops.map((stop) => stop.state === 'done' || stop.state === 'ready');
-  return (
-    <ol className="flex flex-col gap-2 lg:-ml-[38px]">
-      {stops.map((stop, index) => {
-        const first = index === 0;
-        const last = index === stops.length - 1;
-        const topReached = !first && reached[index - 1] && reached[index];
-        const bottomReached = !last && reached[index] && reached[index + 1];
-        return (
-          <li key={stop.key} className="flex items-stretch gap-1.5">
-            <span aria-hidden className="relative flex w-8 shrink-0 flex-col items-center">
-              <span
-                className={cn(
-                  'flex-1',
-                  first
-                    ? 'opacity-0'
-                    : topReached
-                      ? 'w-[3px] bg-[#4f9149]'
-                      : 'w-[2.5px] bg-[linear-gradient(currentColor_6px,transparent_6px)] bg-[length:100%_11px] bg-top text-muted-foreground/30',
-                )}
-              />
-              <span className="relative z-10 py-1">
-                <QuestPathNode state={stop.state} prize={stop.prize} icon={stop.icon} />
-              </span>
-              <span
-                className={cn(
-                  '-mb-2 flex-1',
-                  last
-                    ? 'opacity-0'
-                    : bottomReached
-                      ? 'w-[3px] bg-[#4f9149]'
-                      : 'w-[2.5px] bg-[linear-gradient(currentColor_6px,transparent_6px)] bg-[length:100%_11px] bg-bottom text-muted-foreground/30',
-                )}
-              />
-            </span>
-            <div className="min-w-0 flex-1">{stop.content}</div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-export function QuestSectionHeader({
-  title,
-  count,
-  right,
-  icon,
-}: {
-  title: string;
-  count?: string;
-  right?: React.ReactNode;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-h-9 items-center justify-between gap-2 pb-1.5 pl-3.5 pr-1">
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        {icon && <span className="self-center">{icon}</span>}
-        <span role="heading" aria-level={2} className="truncate text-[20px] font-black tracking-tight text-foreground narrow:text-lg">
-          {title}
-        </span>
-        {count && (
-          <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground/75 narrow:text-xs">
-            {count}
-          </span>
-        )}
-      </span>
-      {right && <span className="flex shrink-0 items-center gap-1.5">{right}</span>}
-    </div>
-  );
 }
 
 const STREAK_PRIZE_RARITY_RANK: Record<string, number> = {
@@ -1030,7 +627,7 @@ function sweepPeekReward(reward: SweepRewardInfo): BonusReward {
   return reward.type === 'RARITY_ITEM' && itemId ? { type: 'ITEM', itemId } : (reward as BonusReward);
 }
 
-function SweepOddsPopup({
+export function SweepOddsPopup({
   open,
   sweep,
   rewardCatalog,
@@ -1057,7 +654,7 @@ function SweepOddsPopup({
   return (
     <QuestDialog open={open} onClose={onClose} title="Daily bonus">
       <div className="flex flex-col items-center bg-[#eff8e9] px-6 pb-5 pt-4 text-center dark:bg-primary/10">
-        <BonusFly large />
+        <BonusFly />
         <h2 className="mt-2 text-[22px] font-black leading-tight">Daily bonus</h2>
         <p className="mt-1.5 max-w-[34ch] text-balance text-sm font-semibold leading-snug text-foreground/80">
           {sweep.todayComplete && !onClaim
@@ -1122,7 +719,7 @@ function SweepOddsPopup({
       {onClaim && (
         <div className="px-5 pb-5">
           <button type="button" disabled={claiming} onClick={onClaim}
-            className={cn(DAILY_CLAIM, 'min-h-12 w-full text-[15px]')}>
+            className={cn(QUEST_CLAIM, 'min-h-12 w-full text-[15px]')}>
             {claiming ? 'Claiming…' : 'Claim bonus'}
           </button>
         </div>
@@ -1167,225 +764,68 @@ export function MoveToWebCard({
   };
 
   return (
-    <div data-reward-waiting={moveToWeb.claimable ? 1 : undefined} className={cn(QUEST_ROW_CARD, 'py-3 pl-3 pr-3')}>
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={(event) => openPrizePeek({
-            from: event.currentTarget,
-            entries: peekEntries([moveToWeb.reward], rewardCatalog, (_, word) => moveToWeb.claimable
-              ? { status: 'ready', how: 'You visited on your computer', action: onClaim && { label: 'Claim', run: onClaim } }
-              : { status: 'win', how: `Log in on your computer once to win ${word}` }),
-          })}
-          aria-label="See quest reward"
-          className="relative flex shrink-0 cursor-pointer items-center py-1"
-        >
-          <RewardTile
-            reward={moveToWeb.reward}
-            rewardCatalog={rewardCatalog}
-            isPremium={isPremium}
-            compact
-            paused={paused}
-            hideBadge={moveToWeb.reward.type !== 'FLIES'}
-            flySize={22}
-            className="h-11 w-11 rounded-xl min-[400px]:h-12 min-[400px]:w-12"
-          />
-        </button>
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold leading-tight text-foreground">
-            {moveToWeb.claimable
-              ? 'Your reward is ready!'
-              : 'Plan your week on the big screen'}
-          </p>
-          <p className="mt-1 text-[12.5px] font-semibold leading-tight text-muted-foreground">
-            {moveToWeb.claimable
-              ? 'Thanks for hopping onto the web'
-              : 'Log in on your computer once to unlock this prize'}
-          </p>
-        </div>
-        {moveToWeb.claimable && onClaim ? (
-          <span
-            className={cn('inline-flex shrink-0', !claiming && 'claim-wobble')}
+    <section aria-label="Frogress on your computer">
+      <QuestHeading title="Special quest" />
+      <div
+        data-reward-waiting={moveToWeb.claimable ? 1 : undefined}
+        className={cn('p-3', moveToWeb.claimable ? QUEST_CARD_READY : QUEST_CARD)}
+      >
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={(event) => openPrizePeek({
+              from: event.currentTarget,
+              entries: peekEntries([moveToWeb.reward], rewardCatalog, (_, word) => moveToWeb.claimable
+                ? { status: 'ready', how: 'You visited on your computer', action: onClaim && { label: 'Claim', run: onClaim } }
+                : { status: 'win', how: `Log in on your computer once to win ${word}` }),
+            })}
+            aria-label="See quest reward"
+            className={cn('grid size-[54px] shrink-0 touch-manipulation place-items-center rounded-[16px] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', styles.burst)}
           >
+            <RewardTile
+              reward={moveToWeb.reward}
+              rewardCatalog={rewardCatalog}
+              isPremium={isPremium}
+              paused={paused}
+              hideBadge={moveToWeb.reward.type !== 'FLIES'}
+              flySize={40}
+              className="size-12 border-0 bg-transparent bg-none shadow-none"
+            />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[16px] font-bold leading-[1.25] text-foreground">
+              {moveToWeb.claimable ? 'Your reward is ready!' : 'Visit on your computer'}
+            </h3>
+            <p className="mt-0.5 text-[14px] font-medium leading-snug text-muted-foreground">
+              {moveToWeb.claimable ? 'Thanks for hopping onto the web' : 'Log in there once to win this prize'}
+            </p>
+          </div>
+          {moveToWeb.claimable && onClaim && (
             <button
               type="button"
               onClick={onClaim}
               disabled={claiming}
-              className={DAILY_CLAIM}
+              className={cn(QUEST_CLAIM, !claiming && QUEST_CLAIM_MOTION)}
             >
-              {claiming ? 'Claiming...' : 'Claim'}
+              {claiming ? 'Claiming' : 'Claim!'}
             </button>
-          </span>
-        ) : (
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-sky-500/10 text-sky-500">
-            <Monitor className="h-5 w-5" strokeWidth={2.5} />
-          </div>
+          )}
+        </div>
+        {!moveToWeb.claimable && (
+          <button
+            type="button"
+            onClick={() => void copyUrl()}
+            aria-label={`Copy ${host}`}
+            className={cn(QUEST_TEXT_BUTTON, 'mt-3 w-full gap-2')}
+          >
+            <span className="min-w-0 truncate">{copied ? 'Link copied' : host}</span>
+            {copied
+              ? <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />
+              : <Copy aria-hidden className="size-4 shrink-0" strokeWidth={2.75} />}
+          </button>
         )}
       </div>
-      {!moveToWeb.claimable && (
-        <button
-          type="button"
-          onClick={() => void copyUrl()}
-          aria-label={`Copy ${host}`}
-          className="mt-2.5 flex w-full items-center gap-2 rounded-xl border border-dashed border-border bg-muted/50 px-3 py-2 text-left transition-colors hover:bg-muted active:scale-[0.99]"
-        >
-          <span className="min-w-0 flex-1 truncate text-[12px] font-black text-foreground">
-            {host}
-          </span>
-          <span
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1 text-[12px] font-black',
-              copied ? 'text-emerald-500' : 'text-muted-foreground',
-            )}
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                Copied
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" strokeWidth={2.75} />
-                Copy
-              </>
-            )}
-          </span>
-        </button>
-      )}
-    </div>
-  );
-}
-
-export function QuestObjectiveRow({
-  block,
-  claimed = false,
-  claiming = false,
-  isPremium,
-  rewardCatalog,
-  onOpenRewards,
-  onClaim,
-  onAnswer,
-  card = false,
-  grouped = false,
-  divider = true,
-  dimmed = false,
-  className,
-  label,
-  onGo,
-}: {
-  label?: string;
-  onGo?: (() => void) | null;
-  block: QuestCardLogicBlock;
-  claimed?: boolean;
-  claiming?: boolean;
-  isPremium: boolean;
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  onOpenRewards?: (rewards: QuestReward[], from: Element) => void;
-  onClaim?: () => void;
-  onAnswer?: () => void;
-  card?: boolean;
-  grouped?: boolean;
-  divider?: boolean;
-  dimmed?: boolean;
-  className?: string;
-}) {
-  const startHintGuide = useUIStore((state) => state.startHintGuide);
-  const isSeason = block.type === 'season_step';
-  const isPrompt = block.type === 'prompt';
-  const shownRewardList = isSeason ? block.seasonRewards ?? [] : block.rewards ?? [];
-  const hasRewards = shownRewardList.length > 0;
-  const rowState = dailyRowState(block, claimed);
-  const claimable = rowState === 'ready';
-  const done = rowState === 'done';
-  const rewards = hasRewards ? sortStreakPrizes(shownRewardList, rewardCatalog) : [];
-  const communityPrompt =
-    block.promptKind === 'poll' || block.promptKind === 'this_or_that';
-  const goAction =
-    !isPrompt && onGo !== null && !done && !claimable && !dimmed && (onGo || !isSeason)
-      ? onGo ?? (() => startHintGuide(guideIdForBlock(block), guideContextForBlock(block)))
-      : null;
-  const savedCheckin = done && block.promptKind === 'checkin' && !!block.promptAnswered;
-  const rowAction = isPrompt ? ((!done || savedCheckin) && !dimmed ? onAnswer ?? null : null) : goAction;
-  const Body = rowAction ? 'button' : 'div';
-  const optionEmojis =
-    isPrompt && !done && block.promptOptions?.length && block.promptOptions.every((option) => option.emoji)
-      ? block.promptOptions.map((option) => option.emoji as string)
-      : null;
-
-  const rewardNames = rewards.map((reward) => rewardLabel(reward, rewardCatalog, isPremium)).join(', ');
-  const title = label ?? formatQuestObjective(block);
-  return (
-    <div
-      data-dock-row
-      className={cn(
-        'flex items-center gap-3 px-3 py-3.5 narrow:gap-2.5',
-        card && !grouped && QUEST_ROW_CARD,
-        !card && divider && 'border-t border-border/60',
-        claimable && 'bg-amber-50/80 dark:bg-amber-400/10',
-        dimmed && 'opacity-55',
-        className,
-      )}
-    >
-      {hasRewards && (
-        <button
-          type="button"
-          disabled={!onOpenRewards}
-          onClick={(event) => onOpenRewards?.(rewards, event.currentTarget)}
-          aria-label={`See rewards for ${title}, ${rewardNames}`}
-          className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <QuestRewardTileBadge rewards={rewards} catalog={rewardCatalog} isPremium={isSeason ? false : isPremium} />
-        </button>
-      )}
-      <Body
-        {...(rowAction ? { type: 'button' as const, onClick: rowAction } : {})}
-        className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <span className="break-words text-[15px] font-bold leading-snug text-foreground">
-          {title}
-        </span>
-        {done || claimable ? (
-          <span className="flex items-center gap-1 text-[13px] font-bold leading-4 text-primary">
-            <Check aria-hidden size={15} strokeWidth={3.5} />
-            {done ? 'Completed' : 'Reward ready'}
-          </span>
-        ) : optionEmojis ? (
-          <span aria-hidden className="flex flex-wrap gap-1 text-base leading-none">
-            {optionEmojis.map((emoji, index) => (
-              <span key={index} className="grid size-6 place-items-center rounded-full bg-muted">{emoji}</span>
-            ))}
-          </span>
-        ) : !isPrompt && (
-          <QuestTrack progress={block.progress} target={block.target} size={card ? 'lg' : 'md'} />
-        )}
-      </Body>
-      {claimable && onClaim ? (
-        <button
-          type="button"
-          onClick={onClaim}
-          aria-label={`Claim reward for ${title}`}
-          disabled={claiming}
-          className={cn(DAILY_CLAIM, !claiming && QUEST_CLAIM_MOTION)}
-        >
-          {claiming ? 'Claiming…' : 'Claim'}
-        </button>
-      ) : isPrompt && !dimmed && onAnswer && (!done || communityPrompt || savedCheckin) ? (
-        <button
-          type="button"
-          onClick={onAnswer}
-          className={cn(DAILY_BUTTON, done ? 'bg-muted text-foreground'
-            : 'border-2 border-[#afd59c] bg-[#e2f5d6] text-[#285c32] shadow-[0_3px_0_#94bd80] hover:bg-[#d6efc6] active:shadow-none')}
-        >
-          {savedCheckin ? 'View' : done ? 'Results' : 'Answer'}
-        </button>
-      ) : goAction ? (
-        <QuestGoButton onPress={goAction} label={isSeason ? 'View rewards' : 'Show me how'} />
-      ) : done && (
-        <span className="mx-[18px] grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-          <Check size={25} strokeWidth={3.5} />
-        </span>
-      )}
-    </div>
+    </section>
   );
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronLeft, ChevronRight, Clock, Puzzle } from 'lucide-react';
+import { ChevronLeft, Clock } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { QuestDialogContent } from './QuestDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,6 +24,8 @@ import { PuzzlePiece, pieceImage } from './puzzle/PuzzlePiece';
 import { PuzzleProgress } from './puzzle/PuzzleBoard';
 import stage from './puzzle/Puzzle.module.css';
 import styles from './GalaPuzzle.module.css';
+import { QuestHeading, QuestTimer } from './page/QuestHeading';
+import { QuestMeter } from './page/QuestMeter';
 import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 
 function Flies({ count, size = 15 }: { count: number; size?: number }) {
@@ -269,15 +271,20 @@ export function GalaPuzzle({ puzzle, shortcut, preview }: {
       {shortcut ? (
         <PuzzleShortcut puzzle={puzzle} {...shortcut} paused={shortcut.paused || open} />
       ) : (
-        <Dialog.Trigger className={styles.entry} data-ready={!!pending || ending}>
-          <span className={styles.thumb} />
-          <span className={styles.label}>
-            <strong>{GALA.title} outfit</strong>
-            <span>{caption}</span>
-          </span>
-          {!!puzzle.daysLeft && <span className={styles.score}><Puzzle size={15} fill="currentColor" />{count}/{GALA.tiles}</span>}
-          <ChevronRight size={19} strokeWidth={3} />
-        </Dialog.Trigger>
+        <section aria-label="Limited event">
+          <QuestHeading title="Limited event"
+            right={!!puzzle.daysLeft && <QuestTimer label={puzzle.daysLeft === 1 ? 'Last day' : `${puzzle.daysLeft} days`} />} />
+          <Dialog.Trigger className={styles.entry}>
+            <span className={styles.thumb} />
+            <span className={styles.label}>
+              <strong>{GALA.title} outfit</strong>
+              {pending || ending || puzzle.complete || !puzzle.daysLeft || !puzzle.started
+                ? <span>{caption}</span>
+                : <QuestMeter tone="deep" progress={count} target={GALA.tiles} unit="pieces" />}
+            </span>
+            <span className={styles.view}>{pending ? 'Reveal' : 'View'}</span>
+          </Dialog.Trigger>
+        </section>
       )}
       {open && <PuzzleFlow initial={puzzle} preview={preview} close={close} prompt={prompt || !!preview} />}
     </Dialog.Root>
