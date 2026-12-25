@@ -93,6 +93,7 @@ export default function MobileNav() {
     pathname === '/welcome' ||
     pathname === '/try' ||
     pathname === '/fly-catch' ||
+    pathname?.startsWith('/vote/') ||
     pathname === '/login' ||
     pathname === '/register' ||
     pathname === '/onboarding' ||
