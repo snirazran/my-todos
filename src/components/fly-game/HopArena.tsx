@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import {
-  playBoxShake, playCatch, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSuccess, playTaskAdd, playTongue, playNotch,
+  playBoxShake, playCatch, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSuccess, playTongue, playNotch,
 } from '@/lib/catchSounds';
 import { fieldSize, placeOf, rankText, type Target } from '@/lib/flyRace';
 import type { FlyRung } from '@/lib/flyChallenge';
@@ -366,7 +366,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
           s.particles.push(...splash(body.x));
           body.vy = Math.min(body.vy, 420);
           body.turn = Math.atan2(Math.sin(body.turn), Math.cos(body.turn));
-          if (live.current.sound) playTaskAdd();
+          if (live.current.sound) playPop();
           hapticImpact();
           frog.current?.fireEmote('dizzy');
         }

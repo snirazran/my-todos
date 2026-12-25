@@ -1,4 +1,5 @@
 import { burstSparksAt, flyIntoSlot, followersOf, listSlide, morphPop, springCurve } from '@/lib/taskEntrance';
+import { TASK_ADD_LEAD_MS } from '@/lib/catchSounds';
 import { reduceMotion } from './useChatSheet';
 import s from './chat.module.css';
 
@@ -155,11 +156,13 @@ function land(
     { transform: 'translate3d(0,0,0) scale(1,1) rotate(0deg)' },
   ], { delay, duration: flight.duration, easing: flight.easing });
   animations.push(landing);
-  const impact = window.setTimeout(() => {
-    onLand?.();
-    if (slot?.isConnected) burstSparksAt(row, slot);
-  }, delay + IMPACT_MS);
-  signal.addEventListener('abort', () => clearTimeout(impact), { once: true });
+  const timers = [
+    window.setTimeout(() => onLand?.(), delay + IMPACT_MS - TASK_ADD_LEAD_MS),
+    window.setTimeout(() => {
+      if (slot?.isConnected) burstSparksAt(row, slot);
+    }, delay + IMPACT_MS),
+  ];
+  signal.addEventListener('abort', () => timers.forEach(clearTimeout), { once: true });
   return landing.finished.then(() => {}, () => {});
 }
 

@@ -98,7 +98,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
-import { playMiss, playTaskAdd } from '@/lib/catchSounds';
+import { playMiss, playTaskAdd, TASK_ADD_LEAD_MS } from '@/lib/catchSounds';
 import { useChatSheet, reduceMotion } from './useChatSheet';
 import { useSteadyKeyboard } from './useSteadyKeyboard';
 import s from './chat.module.css';
@@ -876,7 +876,7 @@ export default function ChatSheet({
       if (confirmed) return;
       confirmed = true;
       playTaskAdd();
-      hapticSuccess();
+      window.setTimeout(hapticSuccess, TASK_ADD_LEAD_MS);
     };
     let landing: Promise<void> | undefined;
     if (dialog.current?.dataset.inline === 'true' && !action.undo) {

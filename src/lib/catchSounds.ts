@@ -248,7 +248,7 @@ const REACTIONS: Record<Reaction, { rank: number; body: number }> = {
   return: { rank: 2, body: 1.5 },
   day: { rank: 3, body: 1.6 },
 };
-const NOTE_BODY_SECONDS = 0.36;
+const NOTE_BODY_SECONDS = 0.45;
 const SINGLE_VOICE = new Set([
   'done',
   'fly',
@@ -489,8 +489,8 @@ export function playFlyLand(step = 0, last = false) {
   play(`fly-${rung(step)}`, { gain: last ? 1.25 : 1, rate: vary(0.05) });
 }
 
-export function playGulp() {
-  play('gulp', { rate: vary(0.3) });
+export function playGulp(soft = false) {
+  play('gulp', { gain: soft ? 0.5 : 1, rate: vary(0.3) });
 }
 
 export function playGolden() {
@@ -499,7 +499,7 @@ export function playGolden() {
 
 export function playTaskDone(progress?: DayProgress | null, combo = 0) {
   const step = progress ? dayProgressStep(progress) : combo;
-  play(`done-${rung(step)}`, { delay: 0.05, rate: vary(0.05) });
+  play(`done-${rung(step)}`, { rate: vary(0.05) });
 }
 
 export function playComboChime(combo: number) {
@@ -624,8 +624,10 @@ export function playPackReveal(rarity: keyof typeof REVEAL_LEVEL) {
   play(`pack-reveal-${REVEAL_LEVEL[rarity]}`, { scene: true });
 }
 
+export const TASK_ADD_LEAD_MS = 90;
+
 export function playTaskAdd() {
-  play('add', { rate: vary(0.4) });
+  play('add', { rate: vary(0.1) });
 }
 
 export function playStep() {
