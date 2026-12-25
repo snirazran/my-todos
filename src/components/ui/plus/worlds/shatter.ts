@@ -9,24 +9,25 @@ export function drawNumber(text: string, font: string) {
   const ink = canvas.getContext('2d')!;
   const face = `900 168px ${font}`;
   ink.font = face;
-  const width = ink.measureText(text).width + 60;
+  const box = ink.measureText(text);
+  const width = box.width + 60;
+  const base = 101 + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2;
   canvas.width = Math.ceil(width * ART);
   canvas.height = Math.ceil(210 * ART);
   ink.scale(ART, ART);
   ink.font = face;
   ink.textAlign = 'center';
-  ink.textBaseline = 'middle';
   ink.lineJoin = 'round';
   ink.strokeStyle = '#6b1f0c';
   ink.lineWidth = 32;
-  ink.strokeText(text, width / 2, 117);
-  ink.strokeText(text, width / 2, 109);
-  const fill = ink.createLinearGradient(0, 44, 0, 176);
+  ink.strokeText(text, width / 2, base + 8);
+  ink.strokeText(text, width / 2, base);
+  const fill = ink.createLinearGradient(0, 36, 0, 168);
   fill.addColorStop(0, '#fffbe0');
   fill.addColorStop(0.42, '#ffd75e');
   fill.addColorStop(1, '#ff7d1a');
   ink.fillStyle = fill;
-  ink.fillText(text, width / 2, 109);
+  ink.fillText(text, width / 2, base);
   return { canvas, width, height: 210 };
 }
 

@@ -76,11 +76,20 @@ export function BonusButton({ extras, onClick }: { extras: Stop[]; onClick: () =
   );
 }
 
-export function PlusPromise({ journey, className }: { journey: Journey; className: string }) {
+export function PlusPromise({ journey, className, disabled, onMore }: {
+  journey: Journey;
+  className: string;
+  disabled?: boolean;
+  onMore: () => void;
+}) {
   return (
     <ul className={className} aria-label="Included with either plan">
       {journey.main.map((stop) => <li key={stop}><StopIcon stop={stop === 'recap' ? 'quests' : stop} size={29} />{STOPS[stop].promise}</li>)}
-      <li><Icon name="frogPlus" size={29} />{journey.extras.length} more bonuses</li>
+      <li>
+        <button type="button" disabled={disabled} onClick={onMore} aria-label={`See ${journey.extras.length} more bonuses`}>
+          <Icon name="frogPlus" size={29} />See {journey.extras.length} more<ChevronRight aria-hidden size={16} strokeWidth={2.75} />
+        </button>
+      </li>
     </ul>
   );
 }

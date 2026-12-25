@@ -12,7 +12,7 @@ import styles from './plus/UpgradeOffer.module.css';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
-import { TRIAL_REMINDER_LEAD_MS } from '@/lib/plusPaywall';
+import { trialReminderAt } from '@/lib/plus/trialDates';
 import {
   APPLE_SUBSCRIPTIONS, PLAY_SUBSCRIPTIONS, formatPlusDate, manageTarget,
   openExternal, plusPhase, storeName, usePlusStatus, type PlusPhase, type PlusStatus,
@@ -56,9 +56,10 @@ function MemberPond() {
 
 function TrialReminder({ end }: { end: string }) {
   const notifications = useNotificationStatus();
-  if (Date.parse(end) - Date.now() <= TRIAL_REMINDER_LEAD_MS) return null;
+  const reminder = trialReminderAt(new Date(end));
+  if (reminder.getTime() <= Date.now()) return null;
   if (notifications.isEnabled) return (
-    <p className="mt-3 text-center text-xs font-semibold text-primary">Trial reminder notifications are on</p>
+    <p className="mt-3 text-center text-xs font-semibold text-primary">We’ll remind you on {formatPlusDate(reminder.toISOString())}</p>
   );
   if (!notifications.canEnable) return null;
   return (

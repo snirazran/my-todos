@@ -26,6 +26,7 @@ const WORLD_NAMES: Record<string, string> = {
   recap: 'Preview recap',
 };
 const DESIGN_NAMES: Record<string, string> = {
+  plus_free_v1: 'Three worlds, "Try Plus free", new plans screen',
   plus_three_v1: 'Three worlds + bonuses (Dec 2026)',
   plus_playground_v3: 'Before the worlds',
 };
@@ -130,7 +131,7 @@ export function paywallWorldTables(sessions: PaywallSession[], status: ReadonlyM
       { key: 'finished', label: 'Watched to the end', format: 'percent' },
       { key: 'replayed', label: 'Played again', format: 'percent' },
       { key: 'seconds', label: 'Median seconds', format: 'decimal' },
-      { key: 'plans', label: 'Went to plans from it', format: 'percent', hint: 'Tapped See Plus plans while in this world. The best sign of what sells.' },
+      { key: 'plans', label: 'Went to plans from it', format: 'percent', hint: 'Tapped the gold button while in this world. The best sign of what sells.' },
       { key: 'closed', label: 'Closed Plus on it', format: 'percent' },
       { key: 'buyers', label: 'Buyers: last world', format: 'integer', hint: 'Buyers who were in this world right before they went to the prices.' },
       { key: 'conversion', label: 'Bought after seeing it', format: 'percent' },

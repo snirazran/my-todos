@@ -24,6 +24,7 @@ const PRICE_Y = 142;
 const FROG_Y = -6;
 const HITS = 3;
 const AUTO = { first: 1.5, next: 0.5 };
+const CUT = { hold: 0.12, slam: 0.42, length: 230 };
 const WEAR = { fly: 0.62, frog: 0.24 };
 const CHAINS = [
   { a: { x: -230, y: -196 }, b: { x: 230, y: 124 } },
@@ -60,7 +61,7 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
     let hit = -9;
     let freed = 0;
     let sliced = 0;
-    let slash: Touch[] = [];
+    let slash = { lean: 0, way: 1, tilt: 0 };
     let worn = still ? -9 : 0;
     let heat = still ? 1 : 0;
     let done = still;
@@ -71,6 +72,7 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
     let time = 0;
     if (still) onDone();
 
+    const priceTilt = (at: number) => 3 * Math.sin(at * 2.4) * RAD;
     const burst = (x: number, y: number, power: number, colors = ['#ffd75e', '#ffffff']) => {
       if (last) sparks.confetti(last.x + x * last.unit, last.y + y * last.unit, colors, last.unit * power);
     };
@@ -95,7 +97,12 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
     const slice = (from: Touch, to: Touch) => {
       if (mode !== 'sale' || sliced || time < 0.5) return;
       sliced = time;
-      slash = [from, to];
+      const run = to.x - from.x;
+      slash = {
+        lean: Math.atan(clamp((to.y - from.y) / (Math.sign(run || 1) * Math.max(40, Math.abs(run))), -0.5, 0.5)),
+        way: Math.sign(run || 1),
+        tilt: priceTilt(time),
+      };
       setHint(null);
       playThwip();
       playPackSnap();
@@ -132,7 +139,7 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
         if (mode === 'locked' && !freed && clock > AUTO.first && clock - hit > (hits ? AUTO.next : 0)) strike();
         if (mode === 'sale' && !sliced && clock > 2) slice({ x: sx(-120), y: sy(PRICE_Y + 34) }, { x: sx(120), y: sy(PRICE_Y - 34) });
         if (!worn) {
-          const ready = mode === 'locked' ? freed && clock - freed > 0.65 : mode === 'sale' ? sliced && clock - sliced > 1.5 : clock > 0.9;
+          const ready = mode === 'locked' ? freed && clock - freed > 0.65 : mode === 'sale' ? sliced && clock - sliced > 1.65 : clock > 0.9;
           if (ready) {
             worn = clock;
             playThwip();
@@ -233,49 +240,51 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
             const w = old.width * 0.62;
             const h = old.height * 0.62;
             if (!sliced) {
-              const wob = 3 * Math.sin(clock * 2.4);
               front.save();
               front.translate(sx(0), sy(PRICE_Y));
-              front.rotate(wob * RAD);
+              front.rotate(priceTilt(clock));
               front.scale(unit * enter, unit * enter);
               front.drawImage(old.canvas, -w / 2, -h / 2, w, h);
               front.restore();
-            } else if (cutAge < 0.9) {
+            } else if (cutAge < 1) {
+              const apart = Math.max(0, cutAge - CUT.hold);
+              const gap = 4 * clamp(cutAge / 0.05) + 60 * apart;
               for (const side of [-1, 1]) {
                 front.save();
-                front.globalAlpha = clamp(1.9 - cutAge * 2.1);
-                front.translate(sx(side * 95 * cutAge), sy(PRICE_Y + side * 14 * Math.min(1, cutAge * 8) - (side < 0 ? 210 : 60) * cutAge + 900 * cutAge * cutAge));
-                front.rotate(side * 1.4 * cutAge);
+                front.globalAlpha = clamp(1.9 - apart * 2.4);
+                front.translate(
+                  sx(side * (70 * apart - gap * Math.sin(slash.lean))),
+                  sy(PRICE_Y + side * gap * Math.cos(slash.lean) - (side < 0 ? 190 : 40) * apart + 900 * apart * apart),
+                );
+                front.rotate(side * 1.3 * apart + slash.lean);
                 front.scale(unit, unit);
                 front.beginPath();
-                const tilt = 26;
-                if (side < 0) for (const [x, y] of [[-w, -h], [w, -h], [w, -tilt], [-w, tilt]]) front.lineTo(x, y);
-                else for (const [x, y] of [[-w, tilt], [w, -tilt], [w, h], [-w, h]]) front.lineTo(x, y);
-                front.closePath();
+                front.rect(-w, side < 0 ? -h : 0, w * 2, h);
                 front.clip();
+                front.rotate(slash.tilt - slash.lean);
                 front.drawImage(old.canvas, -w / 2, -h / 2, w, h);
                 front.restore();
               }
             }
           }
-          if (cutAge >= 0 && cutAge < 0.28 && slash.length) {
-            const [a, b] = slash;
-            const k = cutAge / 0.28;
-            const long = 1.6;
-            const mx = (a.x + b.x) / 2;
-            const my = sy(PRICE_Y);
-            const dx = Math.sign(b.x - a.x || 1) * 150 * unit * long;
-            const dy = clamp((b.y - a.y) / Math.max(40, Math.abs(b.x - a.x)), -0.5, 0.5) * Math.abs(dx);
-            front.globalAlpha = 1 - k;
+          if (cutAge >= 0 && cutAge < 0.34) {
+            const head = CUT.length * (2 * easeOut(cutAge / 0.09) - 1);
+            const tail = CUT.length * (2 * easeOut((cutAge - 0.1) / 0.24) - 1);
+            const thick = 11 * (1 - clamp((cutAge - 0.1) / 0.24));
+            const middle = (head + tail) / 2;
+            front.save();
+            front.translate(sx(0), sy(PRICE_Y));
+            front.rotate(slash.lean);
+            front.scale(unit * slash.way, unit);
             front.fillStyle = '#fff';
             front.beginPath();
-            front.moveTo(mx - dx, my - dy);
-            front.quadraticCurveTo(mx, my - 15 * unit * (1 - k), mx + dx, my + dy);
-            front.quadraticCurveTo(mx, my + 15 * unit * (1 - k), mx - dx, my - dy);
+            front.moveTo(tail, 0);
+            front.quadraticCurveTo(middle, -thick, head, 0);
+            front.quadraticCurveTo(middle, thick, tail, 0);
             front.fill();
-            front.globalAlpha = 1;
+            front.restore();
           }
-          const slam = cutAge - 0.28;
+          const slam = cutAge - CUT.slam;
           if (slam > 0 && slam - dt <= 0) {
             playPop(8);
             hapticImpact();
