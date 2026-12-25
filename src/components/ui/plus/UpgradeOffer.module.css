@@ -46,29 +46,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: #0e6663 url(/plus/water.webp) top center / cover;
+  background: #0b1a2c;
 }
-.sky span {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background: top center / cover;
-  transition: opacity .55s ease-out;
-}
-.sky::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 54%;
-  background: linear-gradient(rgb(0 22 40 / 50%), transparent);
-}
-.sky [data-layer="blue"] { background-image: url(/plus/water-blue.webp); }
-.sky [data-layer="violet"] { background-image: url(/plus/water-violet.webp); }
-.sky [data-layer="sunset"] { background-image: url(/plus/water-sunset.webp); }
-.sky [data-layer="night"] { background-image: url(/plus/water-night.webp); }
-.layout:has([data-water="blue"]) [data-layer="blue"],
-.layout:has([data-water="violet"]) [data-layer="violet"],
-.layout:has([data-water="sunset"]) [data-layer="sunset"],
-.layout:has([data-water="night"]) [data-layer="night"] { opacity: 1; }
 .toolbar {
   position: relative;
   flex: none;
@@ -137,7 +116,9 @@
   overscroll-behavior: none;
   scrollbar-width: thin;
 }
-.layout[data-explore] .scroll { container-type: size; }
+.layout[data-explore] .scroll { container-type: size; overflow: visible; }
+.layout[data-explore] .toolbar { z-index: 3; }
+.layout[data-explore] .dock { margin-top: -1px; }
 .dock {
   position: relative;
   padding: 16px var(--gutter) max(5px, env(safe-area-inset-bottom));
@@ -147,6 +128,7 @@
   color: var(--ink);
   flex: none;
 }
+.dock[data-bonus] { border-radius: 28px 28px 0 0; }
 .dock[data-more] { box-shadow: 0 -6px 14px rgb(16 45 31 / 8%); }
 .dock[data-compare] { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 .dock .action {
@@ -370,7 +352,7 @@
     color: var(--ink);
     z-index: 1;
   }
-  .layout[data-explore] .close { background: hsl(var(--muted)); }
+  .layout[data-explore] .close { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
   .layout[data-explore] .close:hover { background: var(--stroke); }
   .layout[data-explore] .dock .action { font-size: 15px; padding-inline: 8px; gap: 4px; }
   .layout[data-explore] .dock {
@@ -386,15 +368,15 @@
     background: var(--paper);
     padding: 0;
   }
+  .layout[data-explore] .back { display: none; }
   .layout[data-checkout] .toolbar {
-    --logo: initial;
     grid-area: 1 / 1 / 2 / -1;
     padding: 0;
     background: linear-gradient(to right, #0f6b69 var(--overview), var(--paper) var(--overview));
   }
   .layout[data-checkout] .brand { margin-right: calc(100% - var(--overview)); }
   .layout[data-checkout] .toolbar .back { left: 18px; }
-  .layout[data-checkout] .toolbar .close { right: 18px; background: hsl(var(--muted)); }
+  .layout[data-checkout] .toolbar .close { right: 18px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
   .layout[data-checkout] .toolbar .close:hover { background: var(--stroke); }
   .planOverview {
     grid-area: 2 / 1 / -1 / 2;

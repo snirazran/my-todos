@@ -176,6 +176,22 @@ export function TileArt({
   );
 }
 
+export function TileCount({ count, onPicture = false }: { count: number; onPicture?: boolean }) {
+  if (count <= 1) return null;
+  return (
+    <span
+      className={cn(
+        'pointer-events-none absolute text-[13px] font-black tabular-nums text-primary',
+        onPicture
+          ? 'left-1 top-1 rounded-full bg-white/90 px-1.5 leading-[20px] shadow-[0_1px_3px_rgba(15,23,42,0.18)] dark:bg-black/75'
+          : 'left-2 top-1 leading-[20px]',
+      )}
+    >
+      ×{count}
+    </span>
+  );
+}
+
 export { ItemArt, TILE_TONE };
 
 export function BackgroundArt({ bg }: { bg: BackgroundItem }) {
@@ -308,9 +324,7 @@ function ClosetTile({
             <Lock className="h-3 w-3" strokeWidth={3} />
           </span>
         ) : owned && entry.owned > 1 ? (
-          <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-            ×{entry.owned}
-          </span>
+          <TileCount count={entry.owned} onPicture={entry.kind === 'bg'} />
         ) : null}
 
         {equipped ? (
@@ -903,11 +917,7 @@ function ClosetOwnedTile({
         ) : (
           <BackgroundArt bg={entry.bg} />
         )}
-        {entry.owned > 1 && (
-          <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-            ×{entry.owned}
-          </span>
-        )}
+        <TileCount count={entry.owned} onPicture={entry.kind === 'bg'} />
         {equipped ? <WornCheck /> : isNew ? <NewDot /> : null}
         {variants && variants.length > 1 && <VariantDots items={variants} />}
       </TileArt>

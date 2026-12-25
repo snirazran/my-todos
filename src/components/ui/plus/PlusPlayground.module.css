@@ -40,7 +40,7 @@
 .thanksPond .pet { pointer-events: auto; }
 .thanksPond .pet[data-hat] { transform-origin: 50% 78%; scale: .88; }
 .page {
-  overflow: clip;
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -66,9 +66,6 @@
   line-height: 1.14;
   letter-spacing: -.022em;
 }
-.stage { position: relative; overflow-x: clip; flex: none; display: flex; flex-direction: column; }
-.bonusPreview { position: absolute; inset: 1% 30% 38%; display: grid; place-items: center; }
-.bonusPreview .prize { width: 100%; }
 .story p {
   max-width: 21em;
   margin-top: 8px;
@@ -76,15 +73,6 @@
   font-weight: 600;
   line-height: 1.4;
   color: var(--sky-text);
-}
-.scene {
-  position: relative;
-  isolation: isolate;
-  width: 100%;
-  flex: none;
-  height: clamp(144px, min(58cqw, 80cqh - 230px), 350px);
-  margin-top: clamp(38px, min(16cqw, 22cqh - 62px), 96px);
-  margin-bottom: clamp(0px, 100cqh - 74cqw - 310px, 10cqw);
 }
 .actors {
   position: relative;
@@ -115,20 +103,6 @@
 }
 .planSticker { position: absolute; z-index: 2; right: 5%; top: 4%; width: 27%; }
 .planSticker > svg { width: 100%; height: auto; }
-.stickerRow { position: relative; z-index: 2; display: flex; justify-content: center; gap: 12px; margin-top: clamp(4px, 2cqh, 16px); }
-.stickerRow button {
-  display: grid;
-  place-items: center;
-  width: clamp(66px, 21cqw, 84px);
-  aspect-ratio: 1;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 4px 0 rgb(4 34 40 / 34%);
-  transition: transform 120ms ease-out;
-}
-.stickerRow button[aria-pressed="true"] { box-shadow: 0 4px 0 #a87a0e, inset 0 0 0 3px #f5c84c; }
-.stickerRow button:active { transform: scale(.94); }
-.prize { width: clamp(64px, 22cqw, 112px); aspect-ratio: 1; }
 .controls {
   position: relative;
   display: flex;
@@ -231,14 +205,6 @@
 .wardrobe button:active { background: #dcefcf; }
 .wardrobe > span { flex: 1; line-height: 1.3; overflow-wrap: anywhere; }
 .wardrobe small { display: block; font-size: 12px; font-weight: 600; color: #506851; }
-.play[data-preview] .scene {
-  margin-top: clamp(29px, 7cqh, 60px);
-  height: clamp(130px, min(58cqw, 100cqh - 387px), 345px);
-  margin-bottom: 0;
-}
-@media (min-width: 820px) and (min-height: 620px) {
-  .play[data-preview] .scene { height: clamp(206px, 100cqh - 354px, 320px); }
-}
 @container (max-height: 475px) {
   .play[data-preview] .story { padding-inline: 10px; }
   .play[data-preview] .story h2 { font-size: 22px; }
@@ -290,25 +256,6 @@
   .giftIcon > svg:last-child path:nth-child(2) { animation-delay: -.85s; }
   .giftIcon > svg:last-child path:nth-child(3) { animation-delay: -1.55s; }
 }
-.play[data-welcome] .controls { padding-top: 4px; }
-.play[data-welcome] .page > .stage {
-  /* Leave the gift, the title and the button intact when the pond needs to shrink. */
-  flex: 0 1 min(58cqw, 345px);
-  min-height: 96px;
-  margin-top: clamp(18px, 6cqh - 20px, 56px);
-}
-.play[data-welcome] .scene { height: 100%; margin: 0; }
-@container (max-height: 700px) {
-  .play[data-welcome] .tally { margin-top: 14px; }
-  .play[data-welcome] .story { padding-top: 8px; }
-}
-@container (max-height: 600px) {
-  .play[data-welcome] .story { padding-top: 3px; }
-  .play[data-welcome] .tally { margin-top: 9px; padding-block: 2px; }
-}
-@media (min-width: 820px) and (min-height: 620px) {
-  .play[data-welcome] .story { padding-top: 22px; }
-}
 .switcher {
   position: relative;
   display: flex;
@@ -335,11 +282,6 @@
 .switcher button[aria-pressed="true"] { color: hsl(var(--primary)); }
 .selection { position: absolute; inset: 0; border-radius: inherit; background: var(--chosen); z-index: -1; }
 
-.switcher[data-tabs] { padding-inline: 10px; gap: 2px; }
-.switcher[data-tabs] button { font-size: 12px; }
-.switcher[data-tabs="6"] { padding-inline: 6px; gap: 0; }
-.switcher[data-tabs="6"] button { font-size: 11.5px; letter-spacing: -.015em; }
-.fullLabel { display: none; }
 @media (min-width: 820px) and (min-height: 620px) {
   .planPond {
     display: block;
@@ -364,16 +306,11 @@
   }
   .page {
     grid-area: 1 / 1 / -1 / 2;
-    container-type: size;
-    overflow: hidden auto;
-    justify-content: safe flex-end;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
   }
   .story { padding: 28px 30px 0; }
   .story p { max-width: 394px; font-size: 16px; }
   .controls { padding-bottom: 34px; }
-  .switcher, .switcher[data-tabs] {
+  .switcher {
     grid-area: 2 / 2;
     margin: 0;
     padding: 8px 16px;
@@ -384,7 +321,7 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .switcher button, .switcher[data-tabs] button {
+  .switcher button {
     display: flex;
     flex: 1 0 52px;
     max-height: 70px;
@@ -395,6 +332,9 @@
     font-size: 15px;
     text-align: left;
   }
+  .bonusButton { gap: 5px; padding-inline: 8px; font-size: 14.5px; white-space: nowrap; }
+  .bonusIcons { gap: 5px; margin-right: 2px; }
+  .bonusIcons > span { width: 29px; height: 29px; }
   .switcher button:hover { background: hsl(var(--muted)); }
   .switcher button[aria-pressed="true"] { color: hsl(var(--primary)); }
   .switcher button[aria-pressed="true"]::after {
@@ -405,8 +345,6 @@
     border-radius: 50%;
     background: currentColor;
   }
-  .shortLabel { display: none; }
-  .fullLabel { display: inline; }
 }
 @keyframes flutter {
   0%,100% { transform: translate(-1cqw, 1cqw); }
@@ -424,22 +362,13 @@
   .controls { padding-bottom: 24px; }
   .switcher { padding-top: 10px; }
   .switcher button { gap: 1px; min-height: 55px; }
-  .scene {
-    height: clamp(144px, min(58cqw, 80cqh - 194px), 260px);
-    margin-top: clamp(38px, min(16cqw, 22cqh - 53px), 72px);
-  }
 }
 @container (max-height: 465px) {
   .story { padding: 3px 16px 0; }
   .story h2 { font-size: 23px; }
   .story p { font-size: 13.5px; margin-top: 5px; }
-  .scene {
-    height: clamp(144px, min(58cqw, 80cqh - 167px), 200px);
-    margin-top: clamp(38px, min(16cqw, 22cqh - 45px), 54px);
-  }
   .controls { padding-block: 5px 21px; }
   /* Reserve space for the fly's wings at the top and bottom of each trick. */
-  .play[data-scene="companion"] .scene { margin-top: 56px; margin-bottom: 5px; }
   .sampleAction { min-height: 44px; font-size: 14px; }
   .switcher { padding: 6px 6px 0; }
   .switcher button { min-height: 52px; font-size: 12px; }
@@ -447,14 +376,6 @@
 @container (max-width: 365px) {
   .sampleAction { padding-inline: 11px; gap: 5px; font-size: 14px; }
 }
-.play[data-board] .scene {
-  height: clamp(115px, min(48cqw, 70cqh - 262px), 244px);
-  margin-block: clamp(18px, 4.5cqh, 34px) 0;
-}
-.play[data-scene="quests"] .scene { height: clamp(115px, min(52cqw, 78cqh - 282px), 244px); }
-.play[data-board] .story { padding: 16px 12px 0; }
-.play[data-board] .story h2 { font-size: clamp(22px, 7.4cqw, 34px); }
-.play[data-board] .controls { padding-block: 4px 26px; }
 /* The benefits nav gets its own row above checkout, even for a tall demo.
    The wide dialog already puts it in a separate column. */
 @media (width < 820px), (height < 620px) {
@@ -462,39 +383,61 @@
     height: 100%;
     min-height: 0;
   }
-  .play[data-scene] .page {
-    min-height: 0;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    justify-content: safe flex-end;
-  }
-  .play[data-scene] .page > * { flex-shrink: 0; }
+  .play[data-scene] .page { min-height: 0; }
   .switcher { flex: none; z-index: 2; }
   .switcher button { min-width: 0; }
+  .play[data-bonus] .switcher { display: none; }
 }
-@container (max-height: 530px) {
-  .play[data-board] .story p { display: none; }
-  .play[data-board] .scene { margin-top: 19px; }
+.play[data-scene="bonus"] .slot { margin-block: 14px 12px; }
+.bonusButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  padding-inline: 10px;
+  border-radius: 16px;
+  background: var(--chosen);
+  color: hsl(var(--primary));
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.2;
 }
-@container (max-height: 440px) {
-  .play[data-board] .scene { height: 96px; }
-  .play[data-board] .controls { padding-block: 0 20px; }
+.bonusButton:active { filter: brightness(.96); }
+.bonusIcons { display: flex; gap: 6px; margin-right: 4px; }
+.bonusIcons > span {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 2px solid #ffc53d;
+  border-radius: 10px;
+  background: #fff6d8;
+  rotate: -5deg;
 }
-.play[data-moment="room"] .scene {
-  width: calc(100% - 32px);
-  height: clamp(150px, min(80cqw, 100cqh - 290px), 380px);
-  margin: clamp(14px, 4cqh, 30px) auto 0;
-  overflow: hidden;
-  border: 5px solid #fff;
-  border-radius: 26px;
-  box-shadow: 0 5px 0 rgb(4 34 40 / 34%);
+.bonusIcons > span:nth-child(2) { rotate: 4deg; }
+.bonusIcons > span:nth-child(3) { rotate: -3deg; }
+@media (max-width: 350px) {
+  .bonusIcons > span:nth-child(3) { display: none; }
 }
-@container (max-height: 500px) {
-  .play[data-moment="leap"] .scene { margin-top: 24px; margin-bottom: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bonusIcons > span { animation: peek 5.4s ease-out 2.4s infinite; }
+  .bonusIcons > span:nth-child(2) { animation-delay: 2.56s; }
+  .bonusIcons > span:nth-child(3) { animation-delay: 2.72s; }
 }
-.play:not([data-welcome]) .stage { flex: 0 1 auto; min-height: 0; }
-.play:not([data-welcome]) .scene { flex: 0 1 auto; min-height: 92px; }
+@keyframes peek {
+  0%, 9%, 100% { transform: none; }
+  3% { transform: translateY(-6px) scale(1.06, 1.08); }
+  6.5% { transform: translateY(0) scale(1.05, .93); }
+}
 .story, .controls { flex: none; }
-.play[data-row] .scene { margin-bottom: 0; }
-.play:is([data-scene="season"], [data-scene="quests"]) .scene { z-index: 3; }
+.slot { flex: 1 1 0; min-height: 0; pointer-events: none; }
+.play[data-scene] .story { margin: 0; padding: clamp(2px, 1.6cqh, 12px) 14px 0; pointer-events: none; }
+.play[data-scene] .controls { z-index: 8; padding-block: 0 24px; min-height: 0; pointer-events: none; }
+.play[data-scene] .controls > * { pointer-events: auto; }
+.play[data-scene] .story h2 { font-size: clamp(22px, min(7.3cqw, 5.4cqh), 34px); letter-spacing: -.028em; }
+.play[data-scene] .story p { margin-top: 5px; font-size: clamp(14px, 4.1cqw, 17px); }

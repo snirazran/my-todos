@@ -8,10 +8,13 @@ import { GrowingPond } from '@/components/profile/GrowingPond';
 import { MemoryShelf } from '@/components/profile/MemoryShelf';
 import { ProfileHero } from '@/components/profile/ProfileHero';
 import { RareFinds } from '@/components/profile/RareFinds';
+import { Showcase } from '@/components/profile/Showcase';
 import { StickerAlbum } from '@/components/profile/StickerAlbum';
 import { TicketWallet } from '@/components/profile/TicketWallet';
 import { AchievementBadge, badgeGrade } from '@/components/quests/AchievementBadge';
+import { BadgePicker } from '@/components/ui/badges/BadgePicker';
 import { useLoginStreak } from '@/hooks/useLoginStreak';
+import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 import { MILESTONE_METRICS, type MilestoneRowView } from '@/lib/quests/milestones';
 import { characterTitle, type ProfileStory } from '@/lib/profile/profile';
 import { cn } from '@/lib/utils';
@@ -19,7 +22,7 @@ import { HOME_CARD_SURFACE } from './taskSurfaces';
 import type { ProfileData } from './ProfileModal';
 
 export type ProfileAchievement = Pick<MilestoneRowView,
-  'trackId' | 'metric' | 'name' | 'claimedLevel' | 'progress' | 'target' | 'readyLevels' | 'complete'
+  'trackId' | 'metric' | 'name' | 'claimedLevel' | 'progress' | 'target' | 'targets' | 'repeatEvery' | 'readyLevels' | 'complete'
 >;
 
 function focusTime(minutes: number) {
@@ -103,22 +106,27 @@ const storyFetcher = (url: string) =>
     return res.json() as Promise<ProfileStory>;
   });
 
-export type ProfilePlace = 'closet' | 'friends' | 'memories';
+const openMemories = () => useMemoryAlbum.setState({ open: true });
 
-export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpenPlace }: {
+export type ProfilePlace = 'closet' | 'friends';
+
+export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpenPlace, onLeave }: {
   data: ProfileData;
   onRetry: () => void;
   onOpenQuests: () => void;
   onOpenPlus?: () => void;
   onOpenPlace: (place: ProfilePlace) => void;
+  onLeave: () => void;
 }) {
   const { active, view } = useLoginStreak();
+  const [picking, setPicking] = useState(false);
   const { data: story, error, mutate } = useSWR(
     `/api/profile?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`,
     storyFetcher,
     { revalidateOnFocus: false },
   );
   const frogName = data.petName || 'Frog';
+  const shownMemory = story?.memories.find((memory) => memory.id === story.memoryId);
   const tasks = data.achievements?.find(row => row.metric === 'tasks_done')?.progress;
   const minutes = data.achievements?.find(row => row.metric === 'focus_minutes')?.progress;
   const stats = [
@@ -140,6 +148,13 @@ export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpe
         stats={stats}
         onOpenPlus={onOpenPlus}
       />
+      {story && (
+        <Showcase badge={story.badge} onBadge={data.achievements?.length ? () => setPicking(true) : undefined}
+          memory={shownMemory} onMemory={openMemories} />
+      )}
+      {picking && (
+        <BadgePicker badges={data.achievements} shownId={story?.badge?.trackId} onLeave={onLeave} onClose={() => setPicking(false)} />
+      )}
       {story ? (
         <GrowingPond story={story} longestStreak={active ? view?.longestStreak : undefined} />
       ) : error ? (
@@ -161,7 +176,7 @@ export function ProfileOverview({ data, onRetry, onOpenQuests, onOpenPlus, onOpe
       {story && (
         <>
           <TicketWallet tickets={story.tickets} storiesHeard={story.storiesHeard} frogName={frogName} />
-          <MemoryShelf memories={story.memories ?? []} onOpen={() => onOpenPlace('memories')} />
+          <MemoryShelf memories={story.memories ?? []} onOpen={openMemories} />
           <StickerAlbum stickers={story.stickers} onOpenFriends={() => onOpenPlace('friends')} />
           <FrogCharacter traits={story.traits} frogName={frogName} />
           <RareFinds closet={story.closet} onOpenCloset={() => onOpenPlace('closet')} />

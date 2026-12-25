@@ -36,7 +36,6 @@ import { useIntros } from '@/hooks/useIntros';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { GiftOddsButton } from './ItemCard';
 import { PurchaseSheet, type LookOffer, type LookPiece, type PurchaseNeighbor, type PurchaseTarget } from './PurchaseSheet';
 import { ShopWindow, type SellerOffer } from '@/components/ui/shop/ShopWindow';
 import { browseShelf, itemTileKey, planLook, plusRack, type FittingPick } from '@/lib/skins/fittingRoom';
@@ -90,6 +89,7 @@ import {
   ClosetGrid,
   SetCompleteCard,
   TileArt,
+  TileCount,
   TryOnBar,
   YoursCard,
   summarizeCloset,
@@ -1381,39 +1381,28 @@ function WardrobeManagerContent({
     if (card.kind !== 'item') return null;
     const count = data?.wardrobe?.inventory?.[card.item.id] ?? 0;
     return (
-      <div key={card.item.id} className="relative">
-        <button
-          type="button"
-          onClick={() => handleItemAction(card.item)}
-          aria-label={`Open ${card.item.name}`}
-          className="group block w-full"
+      <button
+        key={card.item.id}
+        type="button"
+        onClick={() => handleItemAction(card.item)}
+        aria-label={`Open ${card.item.name}`}
+        className="group block w-full"
+      >
+        <TileArt
+          rarity={card.rarity}
+          tone="plain"
+          className="transition-transform duration-150 group-active:scale-95"
         >
-          <TileArt
-            rarity={card.rarity}
-            tone="plain"
-            className="transition-transform duration-150 group-active:scale-95"
-          >
-            <span className="absolute inset-0 flex items-center justify-center">
-              <PackArt
-                tier={packTierForColor(card.item.riveIndex)}
-                lively={!isDragging}
-                className="h-[88%]"
-              />
-            </span>
-            {count > 1 && (
-              <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-                ×{count}
-              </span>
-            )}
-          </TileArt>
-        </button>
-        <GiftOddsButton
-          giftId={card.item.id}
-          name={card.item.name}
-          color={card.item.riveIndex}
-          className="absolute -right-1.5 -top-1.5"
-        />
-      </div>
+          <span className="absolute inset-0 flex items-end justify-center pb-[5%]">
+            <PackArt
+              tier={packTierForColor(card.item.riveIndex)}
+              lively={!isDragging}
+              className="h-[73%] w-[49.4%]"
+            />
+          </span>
+          <TileCount count={count} />
+        </TileArt>
+      </button>
     );
   };
 

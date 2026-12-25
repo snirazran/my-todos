@@ -40,6 +40,7 @@ export function ProfilePanel({
   onOpenQuests,
   onOpenPlus,
   onOpenPlace,
+  onLeave,
   onSave,
   onCreateAccount,
   onDeleteData,
@@ -49,6 +50,7 @@ export function ProfilePanel({
   onOpenQuests: () => void;
   onOpenPlus?: () => void;
   onOpenPlace: (place: ProfilePlace) => void;
+  onLeave: () => void;
   onSave?: (field: ProfileField, value: string) => void | Promise<void>;
   onCreateAccount?: () => void;
   onDeleteData?: () => void | Promise<void>;
@@ -75,7 +77,7 @@ export function ProfilePanel({
 
   return (
     <div className="space-y-6">
-      <ProfileOverview data={data} onRetry={onRetry} onOpenQuests={onOpenQuests} onOpenPlus={onOpenPlus} onOpenPlace={onOpenPlace} />
+      <ProfileOverview data={data} onRetry={onRetry} onOpenQuests={onOpenQuests} onOpenPlus={onOpenPlus} onOpenPlace={onOpenPlace} onLeave={onLeave} />
       <ProfileSection title="Edit profile" rows={rows} onEdit={setEditing} />
 
       <div className="space-y-3 pt-2 text-center">

@@ -1,0 +1,4 @@
+.seat { position: absolute; left: 0; top: 0; z-index: 2; width: 232px; height: 220px; will-change: transform; }
+.pad { position: absolute; left: 0; bottom: 0; width: 100%; overflow: visible; }
+.frog { position: absolute; left: 50%; bottom: 8px; width: 214px; height: 232px; margin-left: -107px; transform: scale(.8); transform-origin: 50% 84%; }
+.sticker { position: absolute; left: 0; top: 0; z-index: 4; display: block; visibility: hidden; will-change: transform; pointer-events: none; }

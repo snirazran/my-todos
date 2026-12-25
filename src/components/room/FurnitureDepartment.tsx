@@ -9,6 +9,7 @@ import {
   ClosetEmptyPrompt,
   ShelfHeader,
   TileArt,
+  TileCount,
   useShelfGrid,
 } from '@/components/ui/skins/DressingRoom';
 import { FilterBar } from '@/components/ui/skins/FilterBar';
@@ -528,11 +529,7 @@ export function FurnitureClosetGrid({
               >
                 <FurnitureArt item={item} />
                 {placed && <PlacedCheck />}
-                {(counts[item.id] ?? 0) > 1 && (
-                  <span className="absolute bottom-1 left-1 rounded-full bg-card/95 px-1.5 text-[11px] font-black leading-[18px] text-foreground shadow-sm">
-                    ×{counts[item.id]}
-                  </span>
-                )}
+                <TileCount count={counts[item.id] ?? 0} onPicture />
               </TileArt>
             </button>
           );

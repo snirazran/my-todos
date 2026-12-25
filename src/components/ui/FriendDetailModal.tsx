@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { MoreVertical, X, UserMinus, Check, ChevronRight, Loader2, Clock } from 'lucide-react';
 import useSWR from 'swr';
+import { Showcase } from '@/components/profile/Showcase';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { FriendActions } from '@/components/ui/friends/SendGift';
 import { MeetFrog, type Meeting } from '@/components/ui/friends/MeetFrog';
@@ -27,6 +28,7 @@ import { HOME_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { contributionFrom, type FriendSummary } from '@/lib/friends/indices';
+import { isKeepsakeId } from '@/lib/friends/social';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
@@ -198,6 +200,7 @@ function FriendPage({ entry, viewerPremium, meeting, ready, onClose, onRemove, o
                 </div>
                 <FriendFacts entry={entry} viewerPremium={viewerPremium ?? status.data?.isPremium} pieces={story?.pieces ?? 0} league={meeting?.league} />
                 {meeting ? <MeetFrog meeting={meeting} name={name} /> : <FriendActions friend={entry} />}
+                <Showcase badge={entry.badge} memory={isKeepsakeId(entry.pinnedKeepsakeId) ? { id: entry.pinnedKeepsakeId } : null} />
               </div>
 
               {!meeting && <FriendInvites friendId={entry.userId} />}
