@@ -19,9 +19,9 @@
   position: absolute;
   left: 50%;
   top: 40%;
-  width: 150vmax;
-  height: 150vmax;
-  margin: -75vmax 0 0 -75vmax;
+  width: 93vmax;
+  height: 93vmax;
+  margin: -46.5vmax 0 0 -46.5vmax;
   opacity: 0;
 }
 .raysTurn[data-on] {

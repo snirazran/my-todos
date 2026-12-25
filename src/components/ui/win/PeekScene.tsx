@@ -11,7 +11,7 @@ import styles from './PrizePeek.module.css';
 
 const TURN_MS = 46_000;
 const WAVE_AT_MS = 1900;
-const RAYS_FADE: [number, number] = [0.05, 0.62];
+const RAYS_FADE: [number, number] = [0.08, 1];
 
 const SWAP: Variants = {
   out: { opacity: 0 },
