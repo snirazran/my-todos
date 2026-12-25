@@ -43,8 +43,8 @@ export function PlusComparison({ frogName, leaving = false }: { frogName?: strin
         <div>
           <h3>Golden firefly companion</h3>
           <p>{leaving
-            ? `When Plus ends, the golden firefly will stop following ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`
-            : `Only with Plus, a golden firefly lives beside ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`}</p>
+            ? `When Plus ends, the golden firefly will stop following ${frogName?.trim() || 'your frog'}.`
+            : `Only with Plus, a golden firefly follows ${frogName?.trim() || 'your frog'}. Your friends see it too.`}</p>
         </div>
       </div>
       <table className={styles.table}>

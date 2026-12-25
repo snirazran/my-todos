@@ -60,6 +60,8 @@ const EVENT_LABELS: Record<string, string> = {
   item_equipped: 'Equipped an item',
   paywall_viewed: 'Saw the Plus paywall',
   paywall_step_viewed: 'Paywall step',
+  paywall_world_viewed: 'Opened a Plus world',
+  paywall_world_left: 'Left a Plus world',
   paywall_moment_assigned: 'Put in a paywall timing group',
   paywall_prices_failed: 'Paywall prices failed to load',
   paywall_plan_selected: 'Switched Plus plan',
@@ -94,6 +96,10 @@ const EVENT_LABELS: Record<string, string> = {
 
 const PROPERTY_KEYS = [
   'page',
+  'world',
+  'step',
+  'touches',
+  'exit',
   'task_type',
   'quest_category',
   'objective_type',

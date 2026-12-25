@@ -2,6 +2,8 @@ import { StatsEventModel as AnalyticsEventModel } from '@/lib/analytics/statsExc
 import type { StatSection, StatTable } from '@/lib/analytics/catalog';
 import { skipAdsPlacement } from '@/lib/plusPaywall';
 import { groupByProperties, kpi, rate, round, type ReportContext } from './context';
+import { buildPaywallSessions, PAYWALL_SESSION_EVENTS, type PaywallEventRow, type PaywallSession } from './paywallSessions';
+import { median, paywallWorldTables, type BuyerStatus } from './paywallWorlds';
 
 const FINANCE_EVENTS = [
   'subscription_started',
@@ -11,58 +13,13 @@ const FINANCE_EVENTS = [
   'fly_pack_purchase_completed',
 ];
 
-const PAYWALL_SESSION_EVENTS = [
-  'paywall_viewed',
-  'paywall_prices_failed',
-  'paywall_plan_selected',
-  'paywall_cta_tapped',
-  'paywall_account_required',
-  'paywall_restore_result',
-  'paywall_dismissed',
-  'purchase_started',
-  'purchase_completed',
-  'purchase_cancelled',
-  'purchase_failed',
-];
-
 const MOMENT_PLACEMENTS: Record<string, { label: string; placement: string }> = {
   onboarding: { label: 'End of onboarding', placement: 'onboarding' },
   first_gift: { label: 'After first gift', placement: 'first_gift' },
 };
 
 const QUICK_EXIT_SECONDS = 5;
-const PAYMENT_PENDING_CODE = '20';
 const PLANS = ['yearly', 'monthly'];
-
-type PaywallEventRow = {
-  session: string;
-  userId: string;
-  name: string;
-  placement?: string;
-  plan?: string;
-  status?: string;
-  errorCode?: string;
-  seconds?: number;
-  environment?: string;
-};
-
-type PaywallSession = {
-  userId: string;
-  placement: string;
-  sandbox: boolean;
-  viewed: boolean;
-  pricesFailed: boolean;
-  planChanged: boolean;
-  tappedPlan: string | null;
-  accountRequired: boolean;
-  started: boolean;
-  completed: boolean;
-  cancelled: boolean;
-  failed: boolean;
-  pending: boolean;
-  restored: boolean;
-  dismissedSeconds: number | null;
-};
 
 type PaywallOutcome =
   | 'bought'
@@ -95,54 +52,6 @@ function paywallOutcome(session: PaywallSession): PaywallOutcome {
   if (session.pricesFailed && !session.tappedPlan) return 'store_broken';
   if (session.dismissedSeconds === null) return 'no_close';
   return session.dismissedSeconds < QUICK_EXIT_SECONDS ? 'left_fast' : 'looked_left';
-}
-
-function median(values: number[]) {
-  if (!values.length) return null;
-  const sorted = values.slice().sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : round((sorted[middle - 1] + sorted[middle]) / 2, 1);
-}
-
-function buildPaywallSessions(rows: PaywallEventRow[]) {
-  const sessions = new Map<string, PaywallSession>();
-  for (const row of rows) {
-    const session = sessions.get(row.session) ?? {
-      userId: row.userId,
-      placement: 'unknown',
-      sandbox: false,
-      viewed: false,
-      pricesFailed: false,
-      planChanged: false,
-      tappedPlan: null,
-      accountRequired: false,
-      started: false,
-      completed: false,
-      cancelled: false,
-      failed: false,
-      pending: false,
-      restored: false,
-      dismissedSeconds: null,
-    };
-    if (row.placement && session.placement === 'unknown') session.placement = row.placement;
-    if (row.environment === 'SANDBOX') session.sandbox = true;
-    if (row.name === 'paywall_viewed') session.viewed = true;
-    else if (row.name === 'paywall_prices_failed') session.pricesFailed = true;
-    else if (row.name === 'paywall_plan_selected') session.planChanged = true;
-    else if (row.name === 'paywall_cta_tapped') session.tappedPlan = row.plan ?? 'unknown';
-    else if (row.name === 'paywall_account_required') session.accountRequired = true;
-    else if (row.name === 'paywall_restore_result') session.restored = session.restored || row.status === 'restored';
-    else if (row.name === 'paywall_dismissed') session.dismissedSeconds = typeof row.seconds === 'number' ? row.seconds : 0;
-    else if (row.name === 'purchase_started') session.started = true;
-    else if (row.name === 'purchase_completed') session.completed = true;
-    else if (row.name === 'purchase_cancelled') session.cancelled = true;
-    else if (row.name === 'purchase_failed') {
-      if (row.errorCode === PAYMENT_PENDING_CODE) session.pending = true;
-      else session.failed = true;
-    }
-    sessions.set(row.session, session);
-  }
-  return Array.from(sessions.values()).filter((session) => session.viewed && !session.sandbox);
 }
 
 function groupByPlacement(sessions: PaywallSession[]) {
@@ -225,6 +134,15 @@ export async function buildMoney(context: ReportContext): Promise<StatSection> {
             errorCode: '$properties.error_code',
             seconds: '$properties.seconds_elapsed',
             environment: '$properties.environment',
+            at: '$occurredAt',
+            variant: '$properties.variant',
+            step: '$properties.step',
+            world: '$properties.world',
+            source: '$properties.source',
+            exit: '$properties.exit',
+            position: '$properties.position',
+            touches: '$properties.touches',
+            finished: '$properties.finished',
           },
         },
       ]),
@@ -355,6 +273,7 @@ export async function buildMoney(context: ReportContext): Promise<StatSection> {
       { key: 'shown', label: 'Shown', format: 'integer' },
       { key: 'people', label: 'People', format: 'integer' },
       { key: 'prices_failed', label: 'Prices failed', format: 'integer', hint: 'Store prices did not load, so the button was disabled.' },
+      { key: 'plans', label: 'Saw plans', format: 'integer', hint: 'Got past the worlds to the page with the prices.' },
       { key: 'switched', label: 'Switched plan', format: 'integer', hint: 'Changed the preselected plan at least once.' },
       { key: 'tapped', label: 'Tapped button', format: 'integer' },
       { key: 'tap_rate', label: 'Shown → tap', format: 'percent' },
@@ -373,6 +292,7 @@ export async function buildMoney(context: ReportContext): Promise<StatSection> {
         shown: list.length,
         people: new Set(list.map((session) => session.userId)).size,
         prices_failed: count((session) => session.pricesFailed),
+        plans: count((session) => session.sawPlans),
         switched: count((session) => session.planChanged),
         tapped,
         tap_rate: rate(tapped, list.length),
@@ -463,13 +383,13 @@ export async function buildMoney(context: ReportContext): Promise<StatSection> {
     const entry = trialOutcomes.get(row._id);
     const converted = entry?.converted !== null && entry?.converted !== undefined && entry.converted >= startedAt ? entry.converted : null;
     const expiredAt = entry?.expired !== null && entry?.expired !== undefined && entry.expired >= startedAt ? entry.expired : null;
-    const outcome =
+    const outcome: BuyerStatus =
       converted !== null && (expiredAt === null || converted <= expiredAt)
         ? 'paid'
         : expiredAt !== null
           ? 'ended'
           : 'in_trial';
-    return { placement: typeof row.placement === 'string' ? row.placement : 'Not recorded', outcome };
+    return { userId: row._id, placement: typeof row.placement === 'string' ? row.placement : 'Not recorded', outcome };
   });
   const trialGroups = new Map<string, typeof trials>();
   for (const trial of trials) {
@@ -514,6 +434,9 @@ export async function buildMoney(context: ReportContext): Promise<StatSection> {
     }),
     note: 'Trials started in the range, followed to today. The trigger is saved on the store purchase itself, so trials from before October 2026 show as Not recorded. Sandbox is excluded.',
   };
+
+  const buyerStatus = new Map(trials.map(({ userId, outcome }) => [userId, outcome]));
+  const worldTables = paywallWorldTables(paywallSessions, buyerStatus);
 
   const momentTable: StatTable = {
     key: 'money.paywall_moment',
@@ -695,6 +618,7 @@ export async function buildMoney(context: ReportContext): Promise<StatSection> {
         note: 'Sandbox transactions are excluded from every money column.',
       },
       paywallFunnelTable,
+      ...worldTables,
       paywallExitTable,
       paywallPlanTable,
       momentTable,
