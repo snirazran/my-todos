@@ -4,13 +4,13 @@ import { useContext, useEffect, useState, type CSSProperties, type ReactNode } f
 import { LeagueShowcase } from './LeagueShowcase';
 import { LeapLeaguesSheet } from './LeapLeaguesSheet';
 import useSWR from 'swr';
-import {
-  History,
-} from 'lucide-react';
-import type { LeapBoardView } from '@/lib/leap/board';
+import { ChevronRight, History } from 'lucide-react';
+import type { LeapBoardEntry, LeapBoardView } from '@/lib/leap/board';
 import { LEAP_PLACE_DAILY_CAP, LEAP_PLACE_LAST } from '@/lib/leap/place';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { BuddyFrogFace, LeagueFrogFace } from '@/components/ui/BuddyBadge';
+import { FrogVisit } from '@/components/ui/friends/FrogVisit';
+import type { FrogRef } from '@/lib/friends/profile';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { warmPacks } from '@/lib/packs/packRenderer';
 import { ROOM_FROG, ROOM_FROG_STYLE, SHEET_LINE, SHEET_LINE_STYLE } from '@/components/room/RoomPoster';
@@ -73,7 +73,7 @@ function crowdLine(board: LeapBoardView | null | undefined, league: string) {
 }
 
 type BoardItem =
-  | { kind: 'row'; key: string; rank: number; name: string; indices?: LeapBoardView['faces'][number]; hops: number; isMe: boolean }
+  | { kind: 'row'; key: string; rank: number; name: string; indices?: LeapBoardView['faces'][number]; hops: number; isMe: boolean; frog?: FrogRef }
   | { kind: 'gap'; key: string }
   | { kind: 'ghost'; key: string; hops: number };
 
@@ -81,6 +81,11 @@ const PODIUM = 3;
 const WHOLE = 6;
 
 const placeOf = (board: LeapBoardView) => (board.myHops > 0 ? board.myRank : board.top.length + 1);
+
+function frogRef(entry: Partial<LeapBoardEntry>): FrogRef | undefined {
+  const { userId, friend, frogName = 'Frog', indices, isMe } = entry;
+  return userId && !isMe ? { userId, friend, name: frogName, indices } : undefined;
+}
 
 function boardItems(
   board: LeapBoardView,
@@ -100,7 +105,7 @@ function boardItems(
     if (i && entry.rank > rows[i - 1].rank + 1) items.push({ kind: 'gap', key: `gap${entry.rank}` });
     items.push({
       kind: 'row', key: entry.isMe ? 'me' : `r${entry.rank}`, rank: entry.rank, name: entry.frogName,
-      indices: entry.indices, hops: entry.hops, isMe: entry.isMe,
+      indices: entry.indices, hops: entry.hops, isMe: entry.isMe, frog: frogRef(entry),
     });
   });
   if (board.lastWeekHops && whole) {
@@ -111,6 +116,8 @@ function boardItems(
   return items;
 }
 
+const ROW_END = '-ml-1.5 -mr-1 size-4 shrink-0 text-muted-foreground/50';
+
 function LeagueRow({
   rank,
   name,
@@ -118,6 +125,7 @@ function LeagueRow({
   hops,
   isMe,
   goalMet,
+  onOpen,
 }: {
   rank: number;
   name: string;
@@ -125,11 +133,15 @@ function LeagueRow({
   hops: number;
   isMe: boolean;
   goalMet: boolean;
+  onOpen?: () => void;
 }) {
+  const Row = onOpen ? 'button' : 'div';
   return (
-    <div
+    <Row
+      {...(onOpen && { type: 'button', onClick: onOpen, 'aria-label': `Visit ${name}, number ${rank}, ${tasksWord(hops)}` })}
       className={cn(
-        'flex items-center gap-3 px-4 py-1.5',
+        'flex w-full items-center gap-3 px-4 py-1.5 text-left',
+        onOpen && 'touch-manipulation transition-colors [-webkit-tap-highlight-color:transparent] active:bg-primary/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [@media(hover:hover)]:hover:bg-primary/[0.06]',
         isMe && 'bg-primary/[0.09] dark:bg-primary/[0.16]',
       )}
     >
@@ -166,7 +178,8 @@ function LeagueRow({
       >
         {tasksWord(hops)}
       </span>
-    </div>
+      {onOpen ? <ChevronRight aria-hidden className={ROW_END} strokeWidth={3} /> : <span aria-hidden className={ROW_END} />}
+    </Row>
   );
 }
 
@@ -185,6 +198,7 @@ function LastWeekRow({ indices, hops }: { indices?: LeapBoardView['faces'][numbe
       <span className="shrink-0 text-[14px] font-black tabular-nums text-muted-foreground/70">
         {tasksWord(hops)}
       </span>
+      <span aria-hidden className={ROW_END} />
     </div>
   );
 }
@@ -194,6 +208,7 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
   const { indices } = useWardrobeIndices(true);
   const target = leapTarget(view);
   const [all, setAll] = useState(false);
+  const [visit, setVisit] = useState<FrogRef | null>(null);
 
   if (board === undefined) return <StandingsSkeleton />;
 
@@ -221,6 +236,7 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
                   hops={item.hops}
                   isMe={item.isMe}
                   goalMet={target > 0 && item.hops >= target}
+                  onOpen={item.frog && (() => setVisit(item.frog!))}
                 />
               </li>
             ) : item.kind === 'ghost' ? (
@@ -251,6 +267,7 @@ function LeagueStandings({ view, board }: { view: LeapView; board: LeapBoardView
           {crowdLine(board, leagueName(view))}
         </p>
       )}
+      <FrogVisit frog={visit} source="league" onClose={() => setVisit(null)} />
     </section>
   );
 }

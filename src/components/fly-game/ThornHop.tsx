@@ -6,11 +6,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Flame, Pencil, Play, RotateCcw, Share2, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { FlyAmount } from '@/components/ui/FlyAmount';
+import { FrogVisit } from '@/components/ui/friends/FrogVisit';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { playCelebrate, primeCatchSounds, useCatchSoundsEnabled } from '@/lib/catchSounds';
 import { sanitizeFlyGameName } from '@/lib/flyGame';
+import type { FrogRef } from '@/lib/friends/profile';
 import { hapticCelebrate } from '@/lib/haptics';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { containsProfanity } from '@/lib/profanity';
@@ -136,6 +138,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
   const [result, setResult] = useState<HopResult | null>(null);
   const [goals, setGoals] = useState<Target[]>([]);
   const [boardOpen, setBoardOpen] = useState(false);
+  const [visit, setVisit] = useState<FrogRef | null>(null);
   const [ladder, setLadder] = useState<FlyRung[]>([]);
   const [points, setPoints] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -206,9 +209,20 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
     if (window.history.state?.hopScores) window.history.back();
     else setBoardOpen(false);
   };
+  const openVisit = (frog: FrogRef) => {
+    window.history.pushState({ ...window.history.state, hopVisit: true }, '');
+    setVisit(frog);
+  };
+  const closeVisit = () => {
+    if (window.history.state?.hopVisit) window.history.back();
+    else setVisit(null);
+  };
 
   useEffect(() => {
-    const pop = () => { if (!window.history.state?.hopScores) setBoardOpen(false); };
+    const pop = () => {
+      if (!window.history.state?.hopVisit) setVisit(null);
+      if (!window.history.state?.hopScores) setBoardOpen(false);
+    };
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);
@@ -322,7 +336,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
               </button>
             ))}
             {editing && invalidName && <p className="mb-2 text-[13px] font-semibold text-destructive">Choose a friendly name.</p>}
-            <FlyStandings today={today} uid={uid} best={best} indices={indices} login={login} />
+            <FlyStandings today={today} uid={uid} best={best} indices={indices} login={login} onVisit={openVisit} />
             {board && <p className="mt-4 text-center text-[13px] font-semibold text-muted-foreground"><ResetClock board={board} /></p>}
             {board && <FlyReminder board={board} onChange={reminder => void today.mutate({ ...board, reminder }, false)} />}
             {banner.hidden && (
@@ -331,6 +345,7 @@ function Player({ embedded = false, visible = true, onExit }: Props) {
           </div>
         )}
       </BaseSheet>
+      <FrogVisit frog={visit} source="game" onClose={closeVisit} />
     </div>
   );
 }

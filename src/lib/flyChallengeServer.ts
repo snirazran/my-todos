@@ -112,7 +112,9 @@ export async function flyBoard(uid: string | undefined, yesterday: boolean): Pro
   ]);
   const leaders = inTop ? top : top.slice(0, PODIUM);
   const looks = await looksOf([...leaders, ...near].map(row => row.ownerUserId).concat(ladder.map(rung => rung.owner), friendIds, uid ?? []));
+  const profile = (id: string) => uid && id !== uid ? { userId: id, friend: friendIds.includes(id) } : {};
   const player = (row: Run): FlyPlayer => ({
+    ...profile(row.ownerUserId),
     name: row.playerName, score: row.score, rank: place(row.score), me: row.ownerUserId === uid,
     indices: looks.get(row.ownerUserId)?.indices,
   });
@@ -126,7 +128,7 @@ export async function flyBoard(uid: string | undefined, yesterday: boolean): Pro
       passedYou: !!run && row.score > run.score! && Number(row.submittedAt) > Number(run.submittedAt),
     })),
     ...friendIds.filter(id => looks.has(id) && !friendRuns.some(row => row.ownerUserId === id)).map((id): FlyPlayer => ({
-      ...looks.get(id)!, score: null, rank: null, me: false,
+      ...profile(id), ...looks.get(id)!, score: null, rank: null, me: false,
     })),
   ] : null;
   return {

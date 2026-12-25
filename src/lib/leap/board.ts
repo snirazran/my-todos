@@ -3,6 +3,7 @@ import LeapWeekModel from '@/lib/models/LeapWeek';
 import UserModel from '@/lib/models/User';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import { equippedToIndices, type FrogIndices } from '@/lib/friends/indices';
+import { friendIdsOf } from '@/lib/friends/code';
 import { sanitizeFlyGameName } from '@/lib/flyGame';
 import { HOP_KEY_SEPARATOR } from './hopKey';
 import { LEAP_PLACE_DAILY_CAP, LEAP_PLACE_MIN_FROGS, rankedHops } from './place';
@@ -12,6 +13,8 @@ export const LEAP_BOARD_COUNT_FROM = 100;
 const CACHE_MS = 60_000;
 
 export type LeapBoardEntry = {
+  userId?: string;
+  friend?: boolean;
   rank: number;
   frogName: string;
   indices: FrogIndices;
@@ -142,6 +145,7 @@ async function loadNear(args: {
   const [above, below] = await Promise.all([side(true), side(false)]);
   const people = await loadPeople([...above, ...below].map((row) => row.userId));
   const entry = (row: { userId: string; hops: number }, rank: number): LeapBoardEntry => ({
+    userId: row.userId,
     rank,
     frogName: people.get(row.userId)?.frogName ?? 'Frog',
     indices: people.get(row.userId)?.indices ?? { skin: 0, hat: 0, body: 0, hand_item: 0 },
@@ -206,13 +210,18 @@ export async function getLeapBoard(
   const total = Math.max(board.total, myRank);
   const lastWeekHops = lastWeek?.hopKeys?.length ? rankedHops(lastWeek.hopKeys) : (lastWeek?.hops ?? 0);
 
-  const near = options.near
-    ? await loadNear({ userId, weekKey: mine.weekKey, league, myHops, myRank })
-    : undefined;
+  const [near, friendIds] = options.near
+    ? await Promise.all([
+        loadNear({ userId, weekKey: mine.weekKey, league, myHops, myRank }),
+        friendIdsOf(userId),
+      ])
+    : [undefined, []];
+  const friends = new Set(friendIds);
 
   const top = board.top.map((row, index) => {
     const person = board.people.get(row.userId);
     return {
+      ...(row.userId !== userId && { userId: row.userId, friend: friends.has(row.userId) }),
       rank: index + 1,
       frogName: person?.frogName ?? 'Frog',
       indices: person?.indices ?? { skin: 0, hat: 0, body: 0, hand_item: 0 },
@@ -231,6 +240,6 @@ export async function getLeapBoard(
     top,
     faces: top.filter((entry) => !entry.isMe).slice(0, 3).map((entry) => entry.indices),
     placePrizes: board.frogs >= LEAP_PLACE_MIN_FROGS,
-    ...(near ? { near } : {}),
+    ...(near ? { near: near.map((entry) => ({ ...entry, friend: friends.has(entry.userId!) })) } : {}),
   };
 }

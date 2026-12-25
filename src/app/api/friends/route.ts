@@ -9,6 +9,7 @@ import UserModel from '@/lib/models/User';
 import BackgroundModel from '@/lib/models/Background';
 import { friendshipKey } from '@/lib/friends/code';
 import { earnedKeepsakes } from '@/lib/friends/pondServer';
+import { aliveStreak } from '@/lib/friends/profileServer';
 import { activeStickerPin, type StickerPins } from '@/lib/friends/gifts';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
@@ -35,9 +36,6 @@ import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { breakerHeadroom, fliesGrantedOnDay } from '@/lib/economy/ledger';
 import { resolveEconomyTimezone } from '@/lib/economy/guards';
 import { getZonedToday } from '@/lib/utils';
-import { previousDayKey } from '@/lib/quests/streak';
-import { computeGap, readLoginStreakState } from '@/lib/streak/loginStreak';
-import { readShieldState } from '@/lib/shields/engine';
 import type { DailyFlyProgress, FriendFlyDaily } from '@/lib/types/UserDoc';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { backgroundFileUrl } from '@/lib/backgrounds/constants';
@@ -76,12 +74,12 @@ export async function GET(req: NextRequest) {
     const [users, me, catalog, waitingGift, freshMemories, milestoneConfig] = await Promise.all([
       UserModel.find({ _id: { $in: friendIds } })
         .select(
-          'name frogName premiumUntil room.look quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId social.pinnedBadgeId pondPin milestones',
+          'name frogName premiumUntil room.look quests.loginStreak quests.shields wardrobe.equipped wardrobe.flyDaily wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId social.pinnedBadgeId pondPin milestones',
         )
         .lean(),
       UserModel.findById(userId)
         .select(
-          'name frogName premiumUntil quests.loginStreak wardrobe.equipped wardrobe.flyDaily wardrobe.friendFlyDaily wardrobe.friendFlyTotals wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId social.pinnedBadgeId pondPin milestones',
+          'name frogName premiumUntil quests.loginStreak quests.shields wardrobe.equipped wardrobe.flyDaily wardrobe.friendFlyDaily wardrobe.friendFlyTotals wardrobe.backgrounds.equipped statistics.daily activeFrogodoroTimer.status activeFrogodoroTimer.phase activeFrogodoroTimer.endsAt social.pinnedKeepsakeId social.pinnedBadgeId pondPin milestones',
         )
         .lean(),
       getCachedCatalog(),
@@ -108,22 +106,6 @@ export async function GET(req: NextRequest) {
       backgroundDocs.map((b) => [b.id, b.rarity as Rarity]),
     );
     const backgroundPreviewById = new Map(backgroundDocs.map((b) => [b.id, b.imageFiles?.mobile?.storagePath ? backgroundFileUrl(b.id, 'mobile') : b.images?.mobile || null]));
-
-    const aliveStreakOf = (
-      u: unknown,
-    ): { count: number; today: boolean } => {
-      const state = readLoginStreakState(u);
-      const today_ = !!state.lastDayKey && state.lastDayKey === today;
-      if (state.count <= 0 || !state.lastDayKey) return { count: 0, today: false };
-      if (today_ || state.lastDayKey === previousDayKey(today)) {
-        return { count: state.count, today: today_ };
-      }
-      // A held Lily Pad only ever covers one day, so anything longer is dead.
-      return computeGap(state.lastDayKey, today) === 1 &&
-        readShieldState(u).count > 0
-        ? { count: state.count, today: false }
-        : { count: 0, today: false };
-    };
 
     const toSummary = (u: {
       _id: string;
@@ -156,7 +138,7 @@ export async function GET(req: NextRequest) {
       const backgroundRarity = backgroundId
         ? backgroundRarityById.get(backgroundId) ?? null
         : null;
-      const streak = aliveStreakOf(u);
+      const streak = aliveStreak(u, today);
       const timer = u.activeFrogodoroTimer;
       const focusing =
         timer?.status === 'running' &&
