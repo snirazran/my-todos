@@ -241,7 +241,7 @@ export function PondScene({ indices, premium, badge, onOpenBadges, paused = fals
           <>
             {premium && <PlusPad pad={MY_PAD} sceneWidth={sceneWidth} paused={paused} />}
             {seated.map((friend, index) => friend.premium && (
-              <PlusPad key={friend.userId} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} />
+              <PlusPad key={friend.userId} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} lotusSide={friend.stickerPin ? 'right' : 'left'} />
             ))}
             {seated.map((friend, index) => (
               <FriendOnPad key={friend.userId} friend={friend} pad={FRIEND_PADS[index]} sceneWidth={sceneWidth} paused={paused} onOpen={onOpenFriend} />

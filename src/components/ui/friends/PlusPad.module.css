@@ -12,8 +12,29 @@
 }
 .lotus {
   position: absolute;
-  width: 19%;
-  filter: drop-shadow(0 2px 2px rgb(10 34 18 / 35%));
+  width: 18%;
+}
+.lotus::before {
+  content: '';
+  position: absolute;
+  inset: 82% 4% -12%;
+  border-radius: 50%;
+  background: rgb(16 58 40 / 42%);
+  filter: blur(1.5px);
+}
+.flower {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.reflection {
+  position: absolute;
+  top: 90%;
+  left: 0;
+  width: 100%;
+  transform: scaleY(-0.7);
+  transform-origin: 50% 50%;
+  opacity: 0.24;
 }
 .light {
   position: absolute;

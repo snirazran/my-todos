@@ -23,16 +23,21 @@ export function PlusLights({ lift, paused, className }: { lift: number; paused?:
   );
 }
 
-export function PlusPad({ pad, sceneWidth, paused }: { pad: Pad; sceneWidth: number; paused?: boolean }) {
+export function PlusPad({ pad, sceneWidth, paused, lotusSide = 'left' }: { pad: Pad; sceneWidth: number; paused?: boolean; lotusSide?: 'left' | 'right' }) {
   const { x, y, w, h } = pad.leaf;
+  const lotus = pad.lotus ?? { x: -7, y: -9 };
   return (
     <span aria-hidden className={cn('pointer-events-none absolute', paused && styles.still)}
       style={{ left: x + '%', top: y + '%', width: w + '%', height: h + '%' }}>
       <span className={styles.halo} />
+      <span className={styles.lotus} style={{ [lotusSide]: lotus.x + '%', top: lotus.y + '%' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/pond/lotus.webp" alt="" draggable={false} className={styles.reflection} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/pond/lotus.webp" alt="" draggable={false} className={styles.flower} />
+      </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/pond/pad-gold.webp" alt="" draggable={false} className={styles.pad} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/pond/lotus.webp" alt="" draggable={false} className={styles.lotus} style={{ left: '-4%', top: '34%' }} />
       <PlusLights lift={sceneWidth * w * 0.0022} paused={paused} />
     </span>
   );
