@@ -37,7 +37,7 @@ export function PlusNight({ torn }: { torn: boolean }) {
   return (
     <div aria-hidden className={styles.night} data-torn={torn || undefined}>
       <div className={styles.sky}>
-        <SunRays color="#ffcf4d" beams={18} width={10} fade={[0.08, 0.88]} className={styles.rays} />
+        <SunRays color="#ffcf4d" beams={18} width={10} fade={[0.1, 1.11]} className={styles.rays} />
         <span className={styles.warmth} />
         {MOTES.map(({ left, top, size, drift, time, delay }, index) => (
           <i
