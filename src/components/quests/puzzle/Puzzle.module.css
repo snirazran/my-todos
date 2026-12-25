@@ -68,7 +68,7 @@
 .grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
   width: 100%;
   aspect-ratio: 1;
   border-radius: 4.4%;
@@ -256,7 +256,7 @@
 .intro[data-phase=how] .introBoard { width: min(46vw, 190px, 25dvh); }
 .introBoard .grid { background: none; }
 .introBoard .picture { box-shadow: 0 0 0 7px #e3f5c9, 0 9px 0 7px #8dbf62; }
-.flip { position: relative; display: block; aspect-ratio: 1; perspective: 700px; outline: none; -webkit-tap-highlight-color: transparent; }
+.flip { position: relative; display: block; perspective: 700px; outline: none; -webkit-tap-highlight-color: transparent; }
 .flip:disabled { cursor: default; }
 .flip:focus-visible { z-index: 3; }
 .flip:focus-visible::after { content: ''; position: absolute; inset: 6%; border: 3px solid #ffd668; border-radius: 14px; }
