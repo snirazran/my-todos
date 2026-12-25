@@ -52,6 +52,7 @@ const HELLO_DELAY_MS = 900;
 const HELLO_CHECK_MS = 250;
 const HELLO_ROOM_MS = 30_000;
 const SETTLE_BY_MS = 6000;
+const MOVING_SURFACE_MS = 300;
 const SPOOK_DAY_KEY = 'frogress.companion-spook';
 const SPOOK_CHECK_MS = 1500;
 const BUSY_TARGETS =
@@ -86,6 +87,14 @@ type Trail = { shape: Shape; key: number; left: number; top: number; scale: numb
 
 function zoomOf(el: HTMLElement | null) {
   return (el?.offsetWidth && el.getBoundingClientRect().width / el.offsetWidth) || 1;
+}
+
+function coarse(value: number) {
+  return Math.round(value * 20) / 20;
+}
+
+function pageMoving() {
+  return useRiveInteractionPause.getState().count > 0;
 }
 
 function readNumber(key: string) {
@@ -196,9 +205,9 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   const [sparks, setSparks] = useState<Spark[]>([]);
   const [onScreen, setOnScreen] = useState(true);
   const reduceMotion = !!useReducedMotion();
-  const sheetPause = useRiveInteractionPause((s) => s.count > 0);
+  const covered = useRiveInteractionPause((s) => s.covers > 0);
   const idle = useRiveIdlePause((s) => s.idle);
-  const live = placed && !reduceMotion && !idle && (!sheetPause || alwaysPlay) && (onScreen || errand);
+  const live = placed && !reduceMotion && !idle && (!covered || alwaysPlay) && (onScreen || errand);
 
   useEffect(() => {
     homeRef.current = home;
@@ -254,8 +263,8 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     fly.current.style.transform = `translate3d(${pos.x - drawn / 2}px, ${pos.y - drawn * BODY_Y}px, 0) scale(${depth / DETAIL})`;
     body.current.style.transform = `scale(${1 + squash * 0.14}, ${1 - squash * 0.2})`;
     turn.current.style.transform = `rotate(${tilt * now.turn + now.lean + now.roll}deg)`;
-    turn.current.style.setProperty('--look', String(-now.turn));
-    turn.current.style.setProperty('--look-y', String(now.lookUp));
+    turn.current.style.setProperty('--look', String(coarse(-now.turn)));
+    turn.current.style.setProperty('--look-y', String(coarse(now.lookUp)));
     setFlapping(now.flapping);
     setMood(now.mood);
     setWaving(now.waving);
@@ -280,14 +289,18 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
 
   useEffect(() => {
     if (!size) return;
+    let known = { x: NaN, at: 0, y: null as number | null };
     const world = {
       size,
       stage,
       surface: (x: number) => {
+        const now = performance.now();
+        if (pageMoving() && Math.abs(known.x - x) < 1 && now - known.at < MOVING_SURFACE_MS) return known.y;
         const rect = host.current?.getBoundingClientRect();
         const zoom = zoomOf(host.current);
         const top = rect && frogRef.current?.topAt(rect.left + x * zoom);
-        return rect && typeof top === 'number' ? (top - rect.top) / zoom : null;
+        known = { x, at: now, y: rect && typeof top === 'number' ? (top - rect.top) / zoom : null };
+        return known.y;
       },
       calm: () =>
         document.documentElement.hasAttribute(ROOM_DARK_ATTRIBUTE) ||
@@ -434,7 +447,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     flight.current?.startle(catching);
     if (catching || !cleared || clearedBefore.current || reduceMotion) return;
     const timer = window.setInterval(() => {
-      if (!liveRef.current || host.current?.parentElement?.querySelector('.frog-bubble')) return;
+      if (!liveRef.current || pageMoving() || host.current?.parentElement?.querySelector('.frog-bubble')) return;
       window.clearInterval(timer);
       perform(shapes.star);
     }, 900);
@@ -471,7 +484,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
         poll = window.setInterval(() => {
           const now = flight.current;
           const act = homeRef.current;
-          if (!now || !act || act.catching || !liveRef.current || isScreenBusy()) return;
+          if (!now || !act || act.catching || !liveRef.current || pageMoving() || isScreenBusy()) return;
           if (useFrogodoroStore.getState().timerActive) return;
           if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
           window.clearInterval(poll);
@@ -527,7 +540,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
       const now = flight.current;
       const act = homeRef.current;
       if (!now || !act || Date.now() - since < patience || helloDue.current ||
-        performance.now() - helloAt.current < HELLO_ROOM_MS || act.catching || isScreenBusy()) return;
+        performance.now() - helloAt.current < HELLO_ROOM_MS || act.catching || pageMoving() || isScreenBusy()) return;
       if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
       if (useFrogodoroStore.getState().timerActive) return;
       window.clearInterval(timer);

@@ -14,9 +14,9 @@ export function SheetRivePause() {
   const anySheetOpen = useSheetStore((s) => s.count > 0);
   useEffect(() => {
     if (!anySheetOpen) return;
-    const { acquire, release } = useRiveInteractionPause.getState();
-    acquire();
-    return release;
+    const { cover, uncover } = useRiveInteractionPause.getState();
+    cover();
+    return uncover;
   }, [anySheetOpen]);
   return null;
 }

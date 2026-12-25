@@ -106,9 +106,9 @@ export default function GiftBoxOpening({
 
   useEffect(() => {
     setMounted(true);
-    const { acquire, release } = useRiveInteractionPause.getState();
-    acquire();
-    return release;
+    const { cover, uncover } = useRiveInteractionPause.getState();
+    cover();
+    return uncover;
   }, []);
 
   const giftToPlus = usePlusInsteadOfAd('gift_double');
