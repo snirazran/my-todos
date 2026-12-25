@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import styles from './SeasonCover.module.css';
 
 type SeasonImages = QuestSeasonView['images'];
-type CoverSeason = Pick<QuestSeasonView, 'images' | 'startsAt' | 'set' | 'rewardsByTier'>;
+type CoverSeason = Pick<QuestSeasonView, 'images' | 'focus' | 'startsAt' | 'set' | 'rewardsByTier'>;
 
 const SCENES = {
   pond: { phone: '/pond/pond-scene.webp', wide: '/pond/pond-wide.webp', palette: DEFAULT_SEASON_PALETTE },
@@ -57,10 +57,12 @@ export function hasSeasonCover(images?: SeasonImages | null) {
 
 export function SeasonCoverImage({
   images,
+  focus,
   alt,
   className,
 }: {
   images: SeasonImages;
+  focus?: QuestSeasonView['focus'];
   alt: string;
   className?: string;
 }) {
@@ -83,6 +85,7 @@ export function SeasonCoverImage({
         width={1920}
         height={480}
         className={className}
+        style={focus ? { objectPosition: `${focus.x}% ${focus.y}%` } : undefined}
       />
     </picture>
   );
@@ -150,7 +153,7 @@ export function SeasonCover({ season, rewardCatalog, padsAt = '4rem', alt = '', 
   return (
     <div className={cn('absolute inset-0 overflow-hidden', className)}>
       {hasSeasonCover(season.images)
-        ? <SeasonCoverImage images={season.images} alt={alt} className="size-full object-cover" />
+        ? <SeasonCoverImage images={season.images} focus={season.focus} alt={alt} className="size-full object-cover" />
         : <SeasonScene season={season} rewardCatalog={rewardCatalog} padsAt={padsAt} />}
     </div>
   );

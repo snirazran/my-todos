@@ -2,7 +2,7 @@ import { v4 as uuid } from 'uuid';
 import QuestSeasonModel, { type QuestSeasonDoc } from '@/lib/models/QuestSeason';
 import { getCachedCatalog } from '@/lib/skins/getCatalog';
 import { rarityRank, type ItemDef, type WardrobeSlot } from '@/lib/skins/catalog';
-import { isAvailableAt } from '@/lib/skins/availability';
+import { isAvailableAt, isSeasonLocked } from '@/lib/skins/availability';
 import {
   buildSeasonPassLadder,
   normalizeSeasonPassConfig,
@@ -68,7 +68,8 @@ async function recentSeasonItemIds(monthKey: string, excludeSeasonId?: string) {
 function isEligible(item: ItemDef, template: SeasonTemplateView, monthKey: string) {
   return (
     template.skinPool.includes(item.slot) &&
-    isAvailableAt(item, seasonMonthWindow(monthKey).startsAt)
+    isAvailableAt(item, seasonMonthWindow(monthKey).startsAt) &&
+    (item.seasonMonth === monthKey || !isSeasonLocked(item, seasonMonthWindow(monthKey).startsAt))
   );
 }
 
@@ -119,16 +120,22 @@ export async function pickSeasonSkins(args: {
   return result;
 }
 
+function withHero(set: SeasonSet | null, heroItemId?: string | null): SeasonSet | null {
+  if (!set || !heroItemId || set.ids.indexOf(heroItemId) < 0) return set;
+  return { ids: [...set.ids.filter((id) => id !== heroItemId), heroItemId], heroId: heroItemId };
+}
+
 export async function resolveSeasonSet(
   monthKey: string | undefined,
   skinIds: SeasonSkinIds,
+  heroItemId?: string | null,
 ): Promise<SeasonSet | null> {
   const tagged = monthKey
     ? (await getCachedCatalog()).filter(
         (item) => item.slot !== 'container' && item.seasonMonth === monthKey,
       )
     : [];
-  if (tagged.length < 2) return seasonSetFromSkinIds(skinIds);
+  if (tagged.length < 2) return withHero(seasonSetFromSkinIds(skinIds), heroItemId);
   const ordered = [...tagged].sort(
     (a, b) => rarityRank[a.rarity] - rarityRank[b.rarity] || a.id.localeCompare(b.id),
   );
@@ -137,10 +144,8 @@ export async function resolveSeasonSet(
   const showpieces = finalists.filter((item) => FINALE_SLOTS.includes(item.slot));
   const pool = showpieces.length > 0 ? showpieces : finalists;
   const hero = pool[pool.length - 1];
-  return {
-    ids: [...ordered.filter((item) => item.id !== hero.id).map((item) => item.id), hero.id],
-    heroId: hero.id,
-  };
+  const set = { ids: ordered.map((item) => item.id), heroId: hero.id };
+  return withHero(withHero(set, hero.id), heroItemId);
 }
 
 export async function ensureSeasonForMonth(
@@ -194,7 +199,7 @@ export async function refreshUpcomingSeasonSets(now = new Date()) {
   const template = await loadSeasonTemplate();
   for (const season of upcoming) {
     const skinIds = normalizeSeasonSkinIds(season.skinIds);
-    const set = await resolveSeasonSet(season.monthKey, skinIds);
+    const set = await resolveSeasonSet(season.monthKey, skinIds, season.heroItemId);
     const outdated = (season.ladderVersion ?? 1) < SEASON_LADDER_VERSION;
     const changed =
       JSON.stringify(normalizeSeasonSet(season.seasonSet)) !== JSON.stringify(set);
@@ -219,7 +224,12 @@ export function seasonHasStarted(season: Pick<QuestSeasonDoc, 'startsAt'>, now =
 
 export async function restampUpcomingSeason(
   seasonId: string,
-  input: { skinIds?: SeasonSkinIds; template?: SeasonTemplateView; allowLive?: boolean },
+  input: {
+    skinIds?: SeasonSkinIds;
+    heroItemId?: string | null;
+    template?: SeasonTemplateView;
+    allowLive?: boolean;
+  },
 ) {
   const season = await QuestSeasonModel.findOne({ seasonId });
   if (!season) throw new Error('Season not found');
@@ -235,10 +245,12 @@ export async function restampUpcomingSeason(
       ? normalizeSeasonPassConfig(input.template)
       : normalizeSeasonPassConfig(season);
   const skinIds = input.skinIds ?? normalizeSeasonSkinIds(season.skinIds);
-  const set = await resolveSeasonSet(season.monthKey, skinIds);
+  const heroItemId = input.heroItemId !== undefined ? input.heroItemId : season.heroItemId;
+  const set = await resolveSeasonSet(season.monthKey, skinIds, heroItemId);
   season.set({
     ...config,
     skinIds,
+    heroItemId: heroItemId && set?.ids.includes(heroItemId) ? heroItemId : null,
     seasonSet: set,
     ladderVersion: SEASON_LADDER_VERSION,
     tierRewards: buildSeasonPassLadder(config.tierCount, skinIds, set),

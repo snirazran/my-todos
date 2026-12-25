@@ -617,7 +617,7 @@ function QuestSeasonBanner({
   return (
     <section className={SEASON_BANNER}>
       {hasSeasonCover(season.images) ? (
-        <SeasonCoverImage images={season.images} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+        <SeasonCoverImage images={season.images} focus={season.focus} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
       ) : (
         <span className="absolute inset-0 -z-10 bg-[linear-gradient(135deg,#f59e0b_0%,#10b981_55%,#0f766e_100%)]" />
       )}
