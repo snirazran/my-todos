@@ -4,6 +4,7 @@ import { hapticTick } from '@/lib/haptics';
 const HOLD_MS = 550;
 const GLIDE_MS = 1100;
 const GLIDE_MS_PER_ROW = 75;
+const HURRY_RATE = 5;
 const GLIDE_CURVE = [0.6, 0, 0.12, 1] as const;
 const GLIDE_EASE = `cubic-bezier(${GLIDE_CURVE.join(', ')})`;
 
@@ -68,9 +69,15 @@ export function useSeasonTour({ open, still, areaRef, trackRef, homeTier, farTie
     }
 
     const rows = route.current.farTier - route.current.homeTier;
+    const total = GLIDE_MS + rows * GLIDE_MS_PER_ROW;
+    const lifted = `translate3d(0, ${-distance}px, 0)`;
     const glide = track.animate(
-      [{ transform: `translate3d(0, ${-distance}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
-      { duration: GLIDE_MS + rows * GLIDE_MS_PER_ROW, delay: HOLD_MS, easing: GLIDE_EASE, fill: 'backwards' },
+      [
+        { transform: lifted, offset: 0 },
+        { transform: lifted, offset: HOLD_MS / (HOLD_MS + total), easing: GLIDE_EASE },
+        { transform: 'translate3d(0, 0, 0)', offset: 1 },
+      ],
+      { duration: HOLD_MS + total },
     );
     const hops: Animation[] = [];
     const hop = (row: HTMLElement, delay: number, duration: number) =>
@@ -82,13 +89,20 @@ export function useSeasonTour({ open, still, areaRef, trackRef, homeTier, farTie
       });
     hop(far, 90, HOLD_MS);
     const middle = area.getBoundingClientRect().top + area.clientHeight / 2 + distance;
-    const total = GLIDE_MS + rows * GLIDE_MS_PER_ROW;
     track.querySelectorAll<HTMLElement>('[data-tier]').forEach((row) => {
       const box = row.getBoundingClientRect();
       const progress = (middle - (box.top + box.height / 2 + distance)) / distance;
       if (row !== far && progress > 0.04 && progress < 0.92) hop(row, HOLD_MS + timeAtProgress(progress) * total - 140, 380);
     });
+    let moved = false;
+    let frame = 0;
+    const settle = (frames: number) => {
+      if (moved) return;
+      area.scrollTop = rowTop(area, home);
+      if (frames > 0) frame = requestAnimationFrame(() => settle(frames - 1));
+    };
     const land = () => {
+      settle(3);
       home.querySelector('[data-tier-chip]')?.animate(
         [{ scale: 1 }, { scale: 1.22, offset: 0.35 }, { scale: 0.96, offset: 0.7 }, { scale: 1 }],
         { duration: 460, easing: 'ease-out' },
@@ -96,22 +110,27 @@ export function useSeasonTour({ open, still, areaRef, trackRef, homeTier, farTie
       hapticTick();
       setLanded(true);
     };
-    const takeOver = () => {
-      if (glide.playState === 'finished') return;
-      const rest = new DOMMatrix(getComputedStyle(track).transform).m42;
-      glide.cancel();
+    const hurry = () => {
+      if (glide.playState !== 'running') return;
       hops.forEach((animation) => animation.cancel());
-      area.scrollTop -= rest;
-      setLanded(true);
+      glide.currentTime = Math.max(HOLD_MS, Number(glide.currentTime) || 0);
+      glide.updatePlaybackRate(HURRY_RATE);
+    };
+    const markMoved = () => {
+      moved = true;
     };
     glide.onfinish = land;
+    const moves = ['touchmove', 'wheel', 'keydown'] as const;
+    moves.forEach((name) => area.addEventListener(name, markMoved, { passive: true }));
     const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
-    events.forEach((name) => area.addEventListener(name, takeOver, { passive: true, once: true }));
+    events.forEach((name) => area.addEventListener(name, hurry, { passive: true, once: true }));
     return () => {
       glide.onfinish = null;
+      cancelAnimationFrame(frame);
       glide.cancel();
       hops.forEach((animation) => animation.cancel());
-      events.forEach((name) => area.removeEventListener(name, takeOver));
+      moves.forEach((name) => area.removeEventListener(name, markMoved));
+      events.forEach((name) => area.removeEventListener(name, hurry));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, still]);

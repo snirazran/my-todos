@@ -429,7 +429,7 @@ export function SeasonPopup({
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [open, focusTier, season?.tierCount]);
+  }, [open, landed, focusTier, season?.tierCount]);
 
   if (!open || !season || typeof document === 'undefined') return null;
 
@@ -624,7 +624,7 @@ export function SeasonPopup({
       <div className="relative min-h-0 flex-1 [--tile:clamp(4.5rem,22vw,5.5rem)] md:[--tile:6rem]">
         <div
           ref={scrollAreaRef}
-          className="no-scrollbar relative h-full select-none overflow-y-auto overflow-x-hidden overscroll-none"
+          className="no-scrollbar relative h-full select-none overflow-y-auto overflow-x-hidden overscroll-none [overflow-anchor:none]"
         >
           <div className="relative mx-auto w-full max-w-[36rem] pb-20">
             <div className={cn(LANES, 'sticky top-0 z-40 h-11 border-b-2 border-[var(--board-line)] bg-[var(--board)]')}>

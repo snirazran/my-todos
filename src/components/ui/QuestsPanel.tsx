@@ -460,6 +460,7 @@ export function QuestsPanel({
 
                         return (
                           <>
+                          {data.activeSeason && <div aria-hidden className={cn(questPage.statusBar, 'md:hidden')} />}
                           {data.activeSeason && (
                             <QuestSeasonBanner season={data.activeSeason} rewardCatalog={data.rewardCatalog}>
                               <SeasonPassCard
@@ -472,7 +473,6 @@ export function QuestsPanel({
                               />
                             </QuestSeasonBanner>
                           )}
-                          {data.activeSeason && <div aria-hidden className={cn(questPage.statusBar, 'md:hidden')} />}
                           <div
                             className={cn(QUEST_SECTIONS, data.activeSeason && SEASON_SECTIONS)}
                           >
