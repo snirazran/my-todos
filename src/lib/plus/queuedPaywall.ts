@@ -1,4 +1,4 @@
-import { afterItemFlightsLand } from '@/lib/flyFlight';
+import { afterItemFlightsLand } from '@/lib/itemFlight';
 import { holdAutoPopups, releaseAutoPopups, whenScreenIsFree } from '@/lib/popupGate';
 import { useUIStore } from '@/lib/uiStore';
 

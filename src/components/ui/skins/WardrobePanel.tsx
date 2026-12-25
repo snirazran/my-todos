@@ -1410,7 +1410,8 @@ function WardrobeManagerContent({
         <GiftOddsButton
           giftId={card.item.id}
           name={card.item.name}
-          className="absolute right-1 top-1 h-5 w-5"
+          color={card.item.riveIndex}
+          className="absolute -right-1.5 -top-1.5"
         />
       </div>
     );

@@ -197,7 +197,13 @@ export async function POST(req: NextRequest) {
     }
     await clearGiftLuckForPrizes(userId, [reward.rarity]);
 
-    return NextResponse.json({ granted: true, reward });
+    const owned =
+      (reward.kind === 'furniture'
+        ? furnitureCounts((user as any).room)[reward.id]
+        : reward.kind === 'background'
+          ? user.wardrobe.backgrounds.inventory[reward.id]
+          : user.wardrobe.inventory[reward.id]) || 1;
+    return NextResponse.json({ granted: true, reward: { ...reward, owned } });
   } catch (error) {
     console.error('Trade reroll error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

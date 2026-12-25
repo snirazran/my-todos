@@ -74,7 +74,7 @@ function GiftArt({ view, reward, small }: { view: LeapView; reward: BonusReward;
   return <LeapPrizeTile reward={reward} view={view} compact className="!w-full" />;
 }
 
-export function GiftPads({ view, gifts, local, sealed = false, plus = false, small = false, ready = false, busy = false, still = false, onTap }: {
+export function GiftPads({ view, gifts, local, sealed = false, plus = false, small = false, ready = false, busy = false, still = false, onTap, onPeek }: {
   view: LeapView;
   gifts: PadGift[];
   local: number;
@@ -85,6 +85,7 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
   busy?: boolean;
   still?: boolean;
   onTap?: () => void;
+  onPeek?: (reward: BonusReward, from: Element) => void;
 }) {
   const compact = small || gifts.length > 3;
   return (
@@ -98,8 +99,12 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
         const visible = landed || !!from;
         return (
           <li key={i} className={styles.item} data-shown={visible || phase === 1 || undefined}>
-            <button type="button" disabled={!onTap || !ready || busy} aria-label={rewardLabel(view, reward)}
-              onClick={(event) => { event.stopPropagation(); onTap?.(); }}>
+            <button type="button" disabled={!(onTap || onPeek) || !ready || busy} aria-label={rewardLabel(view, reward)}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (onPeek) onPeek(reward, event.currentTarget);
+                else onTap?.();
+              }}>
               {sealed ? <span className={styles.shell} /> : <Perch className={styles.pad} dip={!still && landed && !from}><Splash on={!still && landed && !from} /></Perch>}
               <span className={cn(styles.art, !from && !sealed && styles.falling)} data-phase={phase}
                 data-grow={(changed && phase === 1) || undefined}>

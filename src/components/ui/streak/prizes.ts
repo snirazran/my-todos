@@ -1,5 +1,7 @@
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
+import type { PeekPrize } from '@/components/ui/win/prizePeek';
 import type { QuestReward } from '@/lib/quests/types';
+import type { Rarity } from '@/lib/skins/catalog';
 import type {
   LoginStreakGoalTierView,
   LoginStreakReward,
@@ -14,6 +16,7 @@ export type Prize = {
   name: string;
   note: string;
   count: number;
+  amount?: string;
   item?: QuestRewardCatalogItem;
   minRarity?: string;
 };
@@ -27,6 +30,9 @@ export type ShelfSlot = {
 type Catalog = Record<string, QuestRewardCatalogItem>;
 
 export const MAX_SHELF_SLOTS = 4;
+
+const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const OUTFIT_SAMPLE = 6;
 
 const KIND_ORDER: PrizeKind[] = ['flies', 'gift', 'outfit', 'item', 'shield'];
 
@@ -48,6 +54,7 @@ function fliesPrize(count: number, label = String(count)): Prize {
     name: `${label} ${label === '1' ? 'fly' : 'flies'}`,
     note: 'Spend your flies in the shop.',
     count,
+    amount: label,
   };
 }
 
@@ -190,4 +197,23 @@ export function shelfSlots(
   ]
     .slice(0, MAX_SHELF_SLOTS)
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+}
+
+export function outfitSample(catalog: Catalog, minRarity: string) {
+  const floor = Math.max(0, RARITIES.indexOf(minRarity as Rarity));
+  const items = Object.values(catalog).filter(
+    (item) => item.slot !== 'container' && RARITIES.indexOf(item.rarity) >= floor,
+  );
+  const step = Math.max(1, Math.ceil(items.length / OUTFIT_SAMPLE));
+  return items.filter((_, index) => index % step === 0).slice(0, OUTFIT_SAMPLE);
+}
+
+export function peekOf(prize: Prize, catalog: Catalog): PeekPrize | null {
+  if (prize.kind === 'flies') return { kind: 'flies', amount: prize.amount ?? String(prize.count) };
+  if (prize.kind === 'shield') return { kind: 'lily', amount: prize.count };
+  if (prize.kind === 'outfit') {
+    const minRarity = prize.minRarity ?? 'common';
+    return { kind: 'mystery', rarity: minRarity as Rarity, pool: outfitSample(catalog, minRarity), name: prize.name };
+  }
+  return prize.item ? { kind: 'item', item: prize.item, amount: prize.count } : null;
 }

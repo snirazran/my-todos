@@ -40,12 +40,12 @@ export class PackParticles {
     return this.list.length > 0;
   }
 
-  flakes(x: number, y: number, count: number, tier: PackTier, unit: number) {
+  flakes(x: number, y: number, count: number, tier: PackTier, unit: number, side: 1 | -1 = 1) {
     const colors = PACK_PALETTE[tier];
     for (let i = 0; i < count; i += 1) {
       this.list.push({
         x, y,
-        vx: (Math.random() * 150 - 40) * unit,
+        vx: (Math.random() * 150 - 40) * unit * side,
         vy: (-60 - Math.random() * 190) * unit,
         drag: 1.4,
         gravity: 620 * unit,
@@ -248,4 +248,110 @@ export function drawTear(
   ctx.fillRect(tip.x - 24 * unit, tip.y - 24 * unit, 48 * unit, 48 * unit);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+}
+
+export type Guide = {
+  at: (along: number, above?: number) => { x: number; y: number };
+  tier: PackTier;
+  time: number;
+  unit: number;
+  still?: boolean;
+};
+
+export const GUIDE_SECONDS = 2.5;
+const GUIDE_PRESS = 0.5;
+const GUIDE_GLIDE = 1.25;
+const GUIDE_INK: Record<PackTier, string> = { simple: '72 54 142', fancy: '74 34 140', amazing: '132 66 8' };
+const GUIDE_STARS = [
+  { along: 0.17, above: 0.045, size: 5 },
+  { along: 0.34, above: -0.05, size: 3.6 },
+  { along: 0.5, above: 0.055, size: 4.4 },
+  { along: 0.68, above: -0.04, size: 5.2 },
+  { along: 0.85, above: 0.05, size: 3.8 },
+];
+
+const ease = (k: number) => {
+  const t = Math.min(1, Math.max(0, k));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+
+export function guideReach(time: number) {
+  return ease((time - GUIDE_PRESS) / GUIDE_GLIDE);
+}
+
+function drawSeam(ctx: CanvasRenderingContext2D, at: Guide['at'], from: number, to: number, ink: string, power: number, unit: number, even: boolean) {
+  const steps = 28;
+  for (const [width, alpha, color] of [[7, 0.16, `rgb(${ink})`], [3.4, 0.34, `rgb(${ink})`], [1.7, 0.95, '#fffdf5']] as const) {
+    ctx.strokeStyle = color;
+    for (let i = 0; i < steps; i += 1) {
+      const k = (i + 1) / steps;
+      const a = at(from + ((to - from) * i) / steps);
+      const b = at(from + (to - from) * k);
+      ctx.globalAlpha = alpha * power * (even ? 0.6 : k * k);
+      ctx.lineWidth = width * unit * (even ? 0.8 : 0.3 + 0.7 * k);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+}
+
+export function drawGuide(ctx: CanvasRenderingContext2D, { at, tier, time, unit, still }: Guide) {
+  const leave = Math.min(1, Math.max(0, (GUIDE_SECONDS - time) / 0.55));
+  const power = Math.min(1, Math.max(0, time / 0.35)) * leave;
+  if (power <= 0.01) return;
+  const ink = GUIDE_INK[tier];
+  ctx.save();
+  if (still) {
+    drawSeam(ctx, at, 0, 1, ink, power, unit, true);
+    ctx.restore();
+    return;
+  }
+
+  const head = guideReach(time);
+  const tail = Math.max(0, head - 0.55 * leave);
+  if (head - tail > 0.005) drawSeam(ctx, at, tail, head, ink, power, unit, false);
+
+  for (const { along, above, size } of GUIDE_STARS) {
+    const passed = head - along;
+    const shine = passed > 0 ? Math.sin(Math.min(1, passed / 0.42) * Math.PI) : 0;
+    if (shine <= 0.02) continue;
+    const spot = at(along, above);
+    ctx.globalAlpha = shine * power * 0.5;
+    ctx.fillStyle = `rgb(${ink})`;
+    drawStar(ctx, spot.x, spot.y + 0.8 * unit, size * 1.25 * unit * shine);
+    ctx.globalAlpha = shine * power;
+    ctx.fillStyle = '#ffffff';
+    drawStar(ctx, spot.x, spot.y, size * unit * shine);
+  }
+
+  const tip = at(head);
+  const settle = ease(time / GUIDE_PRESS);
+  const lift = 1 - leave;
+  const reach = 30 * unit;
+  const shade = ctx.createRadialGradient(tip.x, tip.y + 2 * unit, 0, tip.x, tip.y + 2 * unit, reach);
+  shade.addColorStop(0, `rgb(${ink} / 0.42)`);
+  shade.addColorStop(0.45, `rgb(${ink} / 0.24)`);
+  shade.addColorStop(1, `rgb(${ink} / 0)`);
+  ctx.globalAlpha = power * settle;
+  ctx.fillStyle = shade;
+  ctx.fillRect(tip.x - reach, tip.y - reach, reach * 2, reach * 2 + 4 * unit);
+
+  const radius = (13 - 2.5 * settle + 5 * lift) * unit;
+  const touch = ctx.createRadialGradient(tip.x, tip.y - radius * 0.3, 0, tip.x, tip.y, radius);
+  touch.addColorStop(0, 'rgb(255 255 255 / 0.95)');
+  touch.addColorStop(1, 'rgb(255 255 255 / 0.62)');
+  ctx.globalAlpha = power * 0.8;
+  ctx.fillStyle = touch;
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = power * 0.7;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5 * unit;
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, (28 - 12 * settle + 9 * lift) * unit, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }

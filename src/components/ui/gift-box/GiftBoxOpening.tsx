@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
-import { ItemDef, byId } from '@/lib/skins/catalog';
+import { ItemDef, byId, type Rarity } from '@/lib/skins/catalog';
 import {
   creditRewardedAd,
   rewardedAdsAvailable,
@@ -26,9 +26,14 @@ import { BonusHeroButton, type BonusPart, FlyGlyph, RewardCard, SkipAdsLink } fr
 import { afterAdPlacement, skipAdsPlacement } from '@/lib/plusPaywall';
 import { queueFirstGiftPaywall } from '@/lib/plus/firstGiftPaywall';
 import { queuePlusPaywall } from '@/lib/plus/queuedPaywall';
-import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
+import { PLUS_ENTRANCE_S, PlusBonusHeader, PlusNight, PlusScout } from '@/components/ui/win/PlusBonus';
+import { WinTitle } from '@/components/ui/win/WinTitle';
+import type { ItemParcel } from '@/lib/itemFlight';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { mutateRoomState } from '@/hooks/useFurniture';
+import { cn } from '@/lib/utils';
+
+const LEAVE_MS = 260;
 
 /** What the server says about a reveal beyond the prize itself. */
 type PrizeMeta = {
@@ -44,6 +49,7 @@ type Round = {
   id: number;
   bonus: null | 'plus' | 'ad';
   waiting: { prize: Prize; meta: PrizeMeta | null } | null;
+  before: Rarity | null;
 };
 
 export type GiftFlyBundle = {
@@ -71,8 +77,10 @@ export default function GiftBoxOpening({
   useAutoPopupHold('gift-opening', true);
   useRegisterOpenSheet(true);
   const router = useRouter();
-  const [round, setRound] = useState<Round>({ id: 0, bonus: null, waiting: null });
+  const [round, setRound] = useState<Round>({ id: 0, bonus: null, waiting: null, before: null });
+  const carried = useRef<ItemParcel[]>([]);
   const [ripped, setRipped] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [failures, setFailures] = useState(0);
   const [prize, setPrize] = useState<Prize | null>(null);
   const [prizeMeta, setPrizeMeta] = useState<PrizeMeta | null>(null);
@@ -113,7 +121,7 @@ export default function GiftBoxOpening({
     setPrize(null);
     setPrizeMeta(null);
     setRipped(false);
-    setRound((current) => ({ id: current.id + 1, bonus, waiting: { prize: next, meta } }));
+    setRound((current) => ({ id: current.id + 1, bonus, waiting: { prize: next, meta }, before: prize?.rarity ?? null }));
   };
 
   const handleRip = async () => {
@@ -163,7 +171,8 @@ export default function GiftBoxOpening({
       return;
     }
     queueFirstGiftPaywall();
-    onClose();
+    setLeaving(true);
+    window.setTimeout(onClose, LEAVE_MS);
   };
 
   const flies = bundle && !bundleUsed ? bundle : null;
@@ -239,18 +248,22 @@ export default function GiftBoxOpening({
   const giftDef = byId[giftBoxId];
   const tier = packTierForColor(giftDef?.riveIndex);
 
-  const bonusTag = round.bonus === 'plus' ? (
-    <PlusBonusTag>bonus gift</PlusBonusTag>
+  const plusRound = round.bonus === 'plus';
+  const header = plusRound ? (
+    <PlusBonusHeader />
   ) : round.bonus === 'ad' ? (
-    <span className="inline-flex items-center rounded-full bg-amber-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]">
-      Bonus gift!
-    </span>
+    <WinTitle text="One more!" rarity="legendary" shown />
   ) : null;
 
   if (!mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] overflow-hidden pointer-events-auto">
+    <div
+      className={cn(
+        'fixed inset-0 z-[9999] overflow-hidden transition-opacity duration-[260ms] ease-out',
+        leaving ? 'pointer-events-none opacity-0' : 'pointer-events-auto',
+      )}
+    >
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -264,28 +277,28 @@ export default function GiftBoxOpening({
           exit={{ opacity: 0, transition: { duration: 0.18 } }}
           className="absolute inset-0"
         >
+          {plusRound && <PlusNight torn={!!prize} />}
           <PackOpening
+            hold={plusRound ? PLUS_ENTRANCE_S : 0}
+            mascot={plusRound ? (torn) => <PlusScout torn={torn} /> : undefined}
             tier={tier}
             rarity={prize?.rarity ?? null}
             failures={failures}
             onRip={() => void handleRip()}
             packLabel={giftDef?.name ?? 'gift'}
-            header={bonusTag}
+            header={header}
             renderCard={(pack) => prize && (
               <div className="flex size-full items-center justify-center">
                 <div className="relative flex w-full max-w-md flex-col items-center p-6">
-                  {(bonusTag || prizeMeta?.fromWishlist) && (
+                  {prizeMeta?.fromWishlist && (
                     <motion.div
                       initial={{ opacity: 0, y: -10 }}
                       animate={pack.ready ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
-                      className="mb-3 flex flex-col items-center gap-2"
+                      className="mb-2"
                     >
-                      {bonusTag}
-                      {prizeMeta?.fromWishlist && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]">
-                          ⭐ Off your wishlist
-                        </span>
-                      )}
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[13px] font-black tracking-wide text-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]">
+                        ⭐ Off your wishlist
+                      </span>
                     </motion.div>
                   )}
                   <RewardCard
@@ -295,6 +308,10 @@ export default function GiftBoxOpening({
                     onClaim={handleClaim}
                     paused={paused}
                     offerEquip={!!user}
+                    plusBonus={plusRound}
+                    behind={round.before ?? undefined}
+                    carried={carried}
+                    moreToCome={!!bonusPrize}
                     bonusAfterChoice
                     spareCount={prizeMeta?.duplicate ? prizeMeta.owned : undefined}
                     bonus={

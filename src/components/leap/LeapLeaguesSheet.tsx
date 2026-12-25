@@ -7,12 +7,14 @@ import { Check } from 'lucide-react';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
+import { openPrizePeek } from '@/components/ui/win/prizePeek';
 import { playTick } from '@/lib/catchSounds';
 import { leapFocus } from '@/lib/plus/rewards';
-import type { LeapView } from '@/lib/leap/types';
+import type { BonusReward, LeapView } from '@/lib/leap/types';
 import { useUIStore } from '@/lib/uiStore';
 import { LeagueLine } from './LeagueShowcase';
 import { leagueLocked, leagueProgress, leapPlusChestWaiting, tasksWord } from './leapCopy';
+import { leapPeek } from './leapPeek';
 import { GiftPads, padGifts } from './moments/GiftPads';
 import { MomentButton } from './moments/LeapMoment';
 import { useLeapClaim } from './useLeapClaim';
@@ -41,6 +43,15 @@ function LeagueGifts({ view, focus, onClose }: {
   const waiting = current && leapPlusChestWaiting(view);
   const ready = current && chest.landed && (!chest.claimed || (view.isPremium && !!plus.length && !chest.plusClaimed));
   const upgrade = () => useUIStore.getState().setPremiumModalOpen(true, 'leap_leagues', leapFocus(view, index));
+  const open = () => { void claim().then((result) => { if (result) onClose(); }); };
+  const peek = (pick: BonusReward, from: Element) => openPrizePeek({
+    from,
+    pick,
+    entries: [
+      ...leapPeek(view, index, 'free', free.map((gift) => gift.reward), { onOpen: open }),
+      ...leapPeek(view, index, 'plus', plus.map((gift) => gift.reward), { onUpgrade: upgrade, onOpen: open }),
+    ],
+  });
   const left = Math.max(0, league.taskGoal - hops);
   const lead = !current || !chest.landed
     ? current && hops > 0 && left > 0 ? `${left} more ${left === 1 ? 'task' : 'tasks'} to win this week` : `Finish ${tasksWord(league.taskGoal)} a week to win`
@@ -83,12 +94,12 @@ function LeagueGifts({ view, focus, onClose }: {
               {current && chest.claimed && <Check aria-hidden strokeWidth={4} className={styles.check} />}
               {lead}
             </p>
-            <GiftPads view={view} gifts={free} local={free.length * 2} small={free.length > 2} still />
+            <GiftPads view={view} gifts={free} local={free.length * 2} small={free.length > 2} still ready onPeek={peek} />
             {plus.length > 0 && (
               <div className={styles.plus}>
                 <p className={styles.lead}><Icon name="frogPlus" />{!view.isPremium ? 'Plus adds these every week' : current && chest.plusClaimed ? 'Your Plus gift is open too' : 'Plus adds these too'}</p>
                 <GiftPads view={view} gifts={plus} local={plus.length * 2} plus small still
-                  sealed={offer} ready={offer} onTap={offer ? upgrade : undefined} />
+                  sealed={offer} ready onPeek={peek} />
               </div>
             )}
           </motion.div>
@@ -98,7 +109,7 @@ function LeagueGifts({ view, focus, onClose }: {
                 sub={waiting ? 'You already reached the goal' : undefined} disabled={busy} onClick={upgrade} />
             )}
             {ready && (
-              <MomentButton disabled={busy} onClick={() => { void claim().then((result) => { if (result) onClose(); }); }}>
+              <MomentButton disabled={busy} onClick={open}>
                 {busy ? 'Opening…' : view.isPremium && !chest.claimed && plus.length ? 'Open both gifts' : 'Open your gift'}
               </MomentButton>
             )}

@@ -17,6 +17,7 @@ import type { PondData, PondHabit, PondRoom } from '@/lib/friends/social';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { hapticTick } from '@/lib/haptics';
+import { openPrizePeek } from '@/components/ui/win/prizePeek';
 import { cn } from '@/lib/utils';
 
 export const POND_PRIMARY = 'inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-black text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] transition-[transform,opacity,filter] hover:brightness-105 active:scale-[0.97] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
@@ -223,14 +224,25 @@ function RoomRow({ room, now, skew, onOpen }: { room: PondRoom; now: number; ske
 function DuoGiftRow({ reward, progress, paused }: { reward: PondData['weekReward']; progress: number; paused: boolean }) {
   return (
     <div className={cn('flex items-center gap-3 py-3 pl-3 pr-3.5 md:pl-3.5 md:pr-4', POND_ROW)}>
-      <span
-        aria-hidden
-        className="relative h-11 w-11 shrink-0 overflow-visible rounded-xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-100 to-amber-50 dark:border-amber-500/50 dark:from-amber-900 dark:to-amber-950"
+      <button
+        type="button"
+        disabled={!reward.giftId}
+        aria-label={`See ${reward.giftName}`}
+        onClick={(event) => openPrizePeek({
+          from: event.currentTarget,
+          entries: [{
+            prize: { kind: 'item', amount: 1, item: { id: reward.giftId ?? '', name: reward.giftName, slot: 'container', riveIndex: reward.giftRiveIndex ?? 1, rarity: 'rare' } },
+            ...(reward.earned
+              ? { status: 'won', how: 'You earned it with your buddy this week' }
+              : { status: 'win', how: `Finish ${reward.required} habits with one buddy this week to win it`, progress: { have: progress, total: reward.required } }),
+          }],
+        })}
+        className="relative h-11 w-11 shrink-0 overflow-visible rounded-xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-100 to-amber-50 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:border-amber-500/50 dark:from-amber-900 dark:to-amber-950"
       >
         <span className="absolute inset-0 flex items-center justify-center">
           <PackArt tier={packTierForColor(reward.giftRiveIndex ?? 1)} lively={!paused} className="h-[112%]" />
         </span>
-      </span>
+      </button>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-bold leading-tight text-foreground">
           {reward.earned && (

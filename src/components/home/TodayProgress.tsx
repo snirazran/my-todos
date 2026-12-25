@@ -34,6 +34,7 @@ import { countClaimableRewards, questClaimRequest } from '@/lib/quests/claimable
 import { seasonGoal } from '@/lib/quests/seasonGoal';
 import { prizeName } from '@/lib/plusPaywall';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
+import { openPrizePeek, peekEntries, type PeekCatalog, type PeekEntry } from '@/components/ui/win/prizePeek';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
 
@@ -88,15 +89,30 @@ function ProgressButton({ icon, iconTransform, label, value, ready, compact, onC
   );
 }
 
-function QuestPrize(props: ComponentProps<typeof QuestRewardTileBadge>) {
-  const rewards = props.rewards?.length ? props.rewards : [props.reward];
+type PrizeStory = (word: string) => Omit<PeekEntry, 'prize'>;
+
+function QuestPrize({ story, ...props }: ComponentProps<typeof QuestRewardTileBadge> & { story: PrizeStory }) {
+  const rewards = (props.rewards?.length ? props.rewards : [props.reward]).filter(Boolean);
   const prize = rewards[0];
-  if (rewards.length !== 1 || prize?.type !== 'FLIES') return <QuestRewardTileBadge {...props} />;
+  if (!prize) return null;
+  const names = rewards.map((reward) => prizeName({ reward, item: props.catalog[reward.itemId ?? reward.backgroundId ?? ''] })).join(' + ');
   return (
-    <span className="flex w-14 shrink-0 flex-col items-center gap-1 narrow:w-12">
-      <RewardFly />
-      <span className="text-center text-xs font-bold leading-tight tabular-nums">{prizeName({ reward: prize })}</span>
-    </span>
+    <button
+      type="button"
+      aria-label={`See ${names}`}
+      onClick={(event) => openPrizePeek({
+        from: event.currentTarget,
+        entries: peekEntries(rewards, props.catalog as PeekCatalog, (_, word) => story(word)),
+      })}
+      className="shrink-0 rounded-xl motion-safe:transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      {rewards.length !== 1 || prize.type !== 'FLIES' ? <QuestRewardTileBadge {...props} /> : (
+        <span className="flex w-14 flex-col items-center gap-1 narrow:w-12">
+          <RewardFly />
+          <span className="text-center text-xs font-bold leading-tight tabular-nums">{names}</span>
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -376,6 +392,11 @@ export function TodayProgress({ quests, cleared = false }: { quests?: QuestSumma
                         catalog={quests?.claimablesRewardCatalog ?? {}}
                         isPremium={!!quests?.isPremium}
                         small
+                        story={() => ({
+                          status: 'ready',
+                          how: label,
+                          action: claimingId === null && !revealActive ? { label: action, run: () => void claim(item) } : undefined,
+                        })}
                       />
                     )}
                     <div className="min-w-0 flex-[1_1_5rem]">
@@ -419,6 +440,11 @@ export function TodayProgress({ quests, cleared = false }: { quests?: QuestSumma
                           catalog={quests?.claimablesRewardCatalog ?? {}}
                           isPremium={!!quests?.isPremium}
                           small
+                          story={(word) => ({
+                            status: 'win',
+                            how: `${prompt ? 'Answer today’s question' : task.objectiveLabel} to win ${word}`,
+                            progress: prompt ? undefined : { have: task.progress, total: task.target },
+                          })}
                         />
                         {prompt && questId ? (
                           <>

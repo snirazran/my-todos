@@ -121,7 +121,7 @@ export type PondData = {
   rooms: PondRoom[];
   keepsakes: Keepsake[];
   pinnedKeepsakeId: KeepsakeId | null;
-  weekReward: { required: number; giftName: string; giftRiveIndex?: number; progress?: number; enabled: boolean; earned: boolean };
+  weekReward: { required: number; giftId?: string; giftName: string; giftRiveIndex?: number; progress?: number; enabled: boolean; earned: boolean };
 };
 
 /** A bond can contain duplicate completion dates; rewards count shared occurrences once. */

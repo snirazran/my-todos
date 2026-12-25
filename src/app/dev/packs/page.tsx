@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { notFound } from 'next/navigation';
+import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
 import { GiftRevealOverlay, fliesPrize } from '@/components/ui/gift-box/GiftRevealOverlay';
 import { RewardCard } from '@/components/ui/gift-box/RewardCard';
 import { PackArt } from '@/components/ui/packs/PackArt';
@@ -25,11 +26,13 @@ export default function PacksPreview() {
   const [sample, setSample] = useState<Sample | null>(null);
   const [torn, setTorn] = useState(false);
   const [flies, setFlies] = useState(false);
+  const [gift, setGift] = useState<string | null>(null);
   const [delay, setDelay] = useState(0);
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     setDelay(Number(query.get('delay') ?? 0));
     if (query.get('flies')) setFlies(true);
+    setGift(query.get('gift'));
     const tier = query.get('tier') as PackTier | null;
     if (tier) setSample({ tier, prize: query.get('prize') ?? 'wizard' });
   }, []);
@@ -69,6 +72,7 @@ export default function PacksPreview() {
             )} />
         </div>
       )}
+      {gift && <GiftBoxOpening giftBoxId={gift} onClose={() => setGift(null)} />}
       {flies && (
         <GiftRevealOverlay eyebrow="You hopped into the app!" headline="Your gift is here" prize={fliesPrize(50)} fliesAmount={50}
           claiming={false} onClaim={() => setFlies(false)} />

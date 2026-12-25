@@ -10,23 +10,12 @@ import { packTierForColor } from '@/lib/packs/tiers';
 import type { QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { cn } from '@/lib/utils';
-import type { Prize, PrizeKind, ShelfSlot } from './prizes';
+import { outfitSample, type Prize, type ShelfSlot } from './prizes';
 import styles from './PrizeShelf.module.css';
 
-const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-const OUTFIT_SAMPLE = 6;
 const OUTFIT_TURN_MS = 1400;
 
 type Catalog = Record<string, QuestRewardCatalogItem>;
-
-function outfitSample(catalog: Catalog, minRarity: string) {
-  const floor = Math.max(0, RARITIES.indexOf(minRarity));
-  const items = Object.values(catalog).filter(
-    (item) => item.slot !== 'container' && RARITIES.indexOf(item.rarity) >= floor,
-  );
-  const step = Math.max(1, Math.ceil(items.length / OUTFIT_SAMPLE));
-  return items.filter((_, index) => index % step === 0).slice(0, OUTFIT_SAMPLE);
-}
 
 function OutfitArt({ catalog, minRarity }: { catalog: Catalog; minRarity: string }) {
   const reduceMotion = useReducedMotion();
@@ -111,14 +100,12 @@ export function PrizeShelf({
   slots,
   catalog,
   onPick,
-  picked = null,
   moment = 'show',
   className,
 }: {
   slots: ShelfSlot[];
   catalog: Catalog;
-  onPick: (slot: ShelfSlot) => void;
-  picked?: PrizeKind | null;
+  onPick: (slot: ShelfSlot, from: Element) => void;
   moment?: 'show' | 'cheer' | 'won';
   className?: string;
 }) {
@@ -141,7 +128,7 @@ export function PrizeShelf({
             <li key={slot.kind} className="flex min-h-0 min-w-0">
               <button
                 type="button"
-                onClick={() => onPick(slot)}
+                onClick={(event) => onPick(slot, event.currentTarget)}
                 aria-label={
                   locked
                     ? `${slot.prize.name}. Choose ${slot.fromDays} days to add it`
@@ -165,7 +152,7 @@ export function PrizeShelf({
                       <span
                         className={cn(
                           'flex items-end justify-center',
-                          !locked && (moment === 'cheer' || picked === slot.kind) && styles.hop,
+                          !locked && moment === 'cheer' && styles.hop,
                         )}
                       >
                         <PrizeArt prize={slot.prize} catalog={catalog} still={locked || reduceMotion} />

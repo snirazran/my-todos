@@ -112,8 +112,11 @@ export type PackPose = {
   alpha: number;
 };
 
+export type TearSide = 1 | -1;
+
 export type StripPose = {
   tear: number;
+  side?: TearSide;
   flying: null | { x: number; y: number; rotate: number; flip: number; alpha: number };
 };
 
@@ -211,9 +214,11 @@ export function placePackPoint(pose: PackPose, u: number, v: number, lift = 0, d
   return { x: pose.x + x * cos - y * sin, y: pose.y + x * sin + y * cos };
 }
 
-function curl(u: number, tear: number) {
-  const d = Math.max(0, tear - u);
-  return { d, lift: d ** 1.5 * LIFT, drift: d * d * DRIFT };
+export const tearPoint = (tear: number, side: TearSide) => (side > 0 ? tear : 1 - tear);
+
+function curl(u: number, tear: number, side: TearSide = 1) {
+  const d = Math.max(0, tear - tearPoint(u, side));
+  return { d, lift: d ** 1.5 * LIFT, drift: d * d * DRIFT * side };
 }
 
 const FLAT: PackPose = {
@@ -221,10 +226,11 @@ const FLAT: PackPose = {
 };
 
 export function placeStripPoint(pose: PackPose, strip: StripPose, u: number, v: number): Point {
-  const { lift, drift } = curl(u, strip.tear);
+  const side = strip.side ?? 1;
+  const { lift, drift } = curl(u, strip.tear, side);
   const { flying } = strip;
   if (!flying) return placePackPoint(pose, u, v, lift, drift);
-  const middle = { x: 0.06 * strip.tear, y: (PACK_TEAR / 2 - 0.5) * PACK_RATIO - 0.18 * strip.tear };
+  const middle = { x: 0.06 * strip.tear * side, y: (PACK_TEAR / 2 - 0.5) * PACK_RATIO - 0.18 * strip.tear };
   const at = placePackPoint(FLAT, u, v, lift, drift);
   const x = (at.x - middle.x) * pose.width * flying.flip;
   const y = (at.y - middle.y) * pose.width;
@@ -233,8 +239,8 @@ export function placeStripPoint(pose: PackPose, strip: StripPose, u: number, v: 
   return { x: flying.x + x * cos - y * sin, y: flying.y + x * sin + y * cos };
 }
 
-export function stripRest(pose: PackPose, tear: number): Point {
-  return placePackPoint(pose, 0.5 + 0.06 * tear, PACK_TEAR / 2, 0.18 * tear, 0);
+export function stripRest(pose: PackPose, tear: number, side: TearSide = 1): Point {
+  return placePackPoint(pose, 0.5 + 0.06 * tear * side, PACK_TEAR / 2, 0.18 * tear, 0);
 }
 
 function gridIndices(rows: number) {
@@ -276,7 +282,7 @@ function fillStrip(out: Float32Array, pose: PackPose, strip: StripPose) {
       out[i++] = at.y;
       out[i++] = u;
       out[i++] = v;
-      out[i++] = Math.min(1, curl(u, strip.tear).d * 1.15) * UNDERSIDE;
+      out[i++] = Math.min(1, curl(u, strip.tear, strip.side).d * 1.15) * UNDERSIDE;
     }
   }
 }
@@ -437,9 +443,10 @@ function flatPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter {
         ctx.drawImage(art.strip, -pack.width / 2, -stripHeight / 2, pack.width, stripHeight);
         return;
       }
-      ctx.translate(pack.width / 2, -height / 2 + stripHeight);
-      ctx.rotate(0.5 * strip.tear ** 1.3);
-      ctx.drawImage(art.strip, -pack.width, -stripHeight, pack.width, stripHeight);
+      const side = strip.side ?? 1;
+      ctx.translate((side * pack.width) / 2, -height / 2 + stripHeight);
+      ctx.rotate(side * 0.5 * strip.tear ** 1.3);
+      ctx.drawImage(art.strip, side > 0 ? -pack.width : 0, -stripHeight, pack.width, stripHeight);
     },
     dispose() {},
   };
