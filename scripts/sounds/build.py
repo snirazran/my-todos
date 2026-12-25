@@ -195,11 +195,11 @@ def compose(m):
     def swallow(name, start, end, release):
         return Mix().add(m.take(name, start, end, attack=0.002, release=release))
 
-    put('gulp', swallow('swallowA', 0.018, 0.5, 0.35), -30, True)
+    put('alt-gulpa', swallow('swallowA', 0.018, 0.5, 0.35), -30, True)
     put('alt-gulpb', swallow('swallowB', 0.012, 0.5, 0.35), -30, True)
     put('alt-gulpc', swallow('swallowC', 0.012, 0.95, 0.6), -30, True)
     put('alt-gulpd', swallow('swallowD', 0.014, 1.15, 0.4), -30, True)
-    put('alt-gulpe', swallow('glup_00', 0, 0.32, 0.2), -30, True)
+    put('gulp', swallow('glup_00', 0, 0.32, 0.2), -30, True)
     put('alt-gulpf', swallow('yum_00', 8.515, 8.79, 0.05), -30, True)
 
     put('saved', Mix().add(mallet('D5', 0.18), 0, -3).add(mallet('G5', 0.5), 0.075).add(bubble('G5', 0.2), 0.075, -8), -27)
