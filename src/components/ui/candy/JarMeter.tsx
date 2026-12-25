@@ -27,7 +27,7 @@ export function JarMeter({ have, need, waiting, tier = 'simple', className }: {
             : left > 0 ? `${left} more ${left === 1 ? 'candy' : 'candies'} for a pack` : 'Full!'}
         </span>
       </span>
-      <PackArt tier={tier} className="h-[52px] shrink-0 rotate-6" />
+      <PackArt tier={tier} className="h-[52px] w-[35px] shrink-0 rotate-6" />
     </span>
   );
 }

@@ -21,7 +21,7 @@ const { LEAP_LAB_SCENARIOS } = await import('@/lib/leap/labScenarios');
 const catalog = {
   hat: { slot: 'hat', name: 'Crown', riveIndex: 1 },
   scarf: { slot: 'body', name: 'Scarf', riveIndex: 2 },
-  box: { slot: 'container', name: 'Rare Gift', riveIndex: 1 },
+  box: { slot: 'container', name: 'Moonglow Pack', riveIndex: 1 },
 };
 const hat = { type: 'ITEM', itemId: 'hat' };
 const scarf = { type: 'ITEM', itemId: 'scarf' };
@@ -40,7 +40,7 @@ test('two prizes on one reached tier, excluding claimed and future rewards', () 
   const focus = seasonFocus(season, catalog, { tier: 2, reward: box });
   assert.equal(focus.ready, 2);
   assert.equal(focus.reached, true);
-  assert.deepEqual(focus.prizes.map(prizeName), ['Rare Gift', 'Crown']);
+  assert.deepEqual(focus.prizes.map(prizeName), ['Moonglow Pack', 'Crown']);
   assert.equal(copy('season_plus_track', focus).headline, 'Unlock 2 rewards');
   assert.equal(copy('settings_menu', focus).headline, getPlusContext('settings_menu', 'Pip').headline);
 });
@@ -54,7 +54,7 @@ test('season preview pairs the selected tier with its own Free lane and cover', 
   assert.equal(fromPass.track.currentTier, 2);
   assert.deepEqual(fromPass.track.free.map(prizeName), ['20 flies']);
   assert.deepEqual(fromPass.track.plus.map(prizeName), ['Scarf']);
-  assert.deepEqual(nextPreviewPrize(season, catalog, {}).track.plus.map(prizeName), ['Crown', 'Rare Gift']);
+  assert.deepEqual(nextPreviewPrize(season, catalog, {}).track.plus.map(prizeName), ['Crown', 'Moonglow Pack']);
 });
 
 test('browsing follows real progress and keeps each tier’s rewards together', () => {
@@ -75,7 +75,7 @@ test('browsing follows real progress and keeps each tier’s rewards together', 
   assert.deepEqual(next.track.plus.map(prizeName), ['Scarf']);
   const back = seasonPrizeAtTier(initial, 2, 1);
   assert.equal(back.reached, true);
-  assert.equal(prizeName(back), 'Rare Gift');
+  assert.equal(prizeName(back), 'Moonglow Pack');
   assert.deepEqual(back.track.free.map(prizeName), ['20 flies']);
   assert.equal(seasonPrizeAtTier(initial, 4), initial);
   assert.equal(seasonPrizeAtTier(initial, 1), initial);
@@ -85,7 +85,7 @@ test('browsing follows real progress and keeps each tier’s rewards together', 
 test('opening from a season tile keeps its exact prize, even after browsing', () => {
   const focus = seasonFocus(season, catalog, { tier: 2, reward: box });
   const initial = { ...focus.prizes[0], season: focus.name, reached: focus.reached, tier: focus.tier, track: focus.track };
-  assert.equal(prizeName(seasonPrizeAtTier(initial, 2)), 'Rare Gift');
+  assert.equal(prizeName(seasonPrizeAtTier(initial, 2)), 'Moonglow Pack');
   assert.equal(prizeName(seasonPrizeAtTier(initial, 2, 0)), 'Crown');
   assert.equal(prizeName(seasonPrizeAtTier(initial, 3)), 'Scarf');
   const old = { ...initial, track: { free: [], plus: focus.prizes } };
@@ -94,7 +94,7 @@ test('opening from a season tile keeps its exact prize, even after browsing', ()
 
 test('future selection stays first without inflating the ready count', () => {
   const focus = seasonFocus(season, catalog, { tier: 3, reward: { ...scarf } });
-  assert.deepEqual(focus.prizes.map(prizeName), ['Scarf', 'Crown', 'Rare Gift']);
+  assert.deepEqual(focus.prizes.map(prizeName), ['Scarf', 'Crown', 'Moonglow Pack']);
   assert.equal(focus.ready, 2);
   assert.equal(focus.reached, false);
   assert.match(copy('season_plus_track', focus).headline, /Reach tier 3/);
@@ -122,7 +122,7 @@ test('preview skips owned and previously claimed pieces, respects catalog and ti
   assert.equal(nextPreviewPrize({ ...season, claimedPlusTiers: [1, 2] }, catalog, { scarf: 1 }), undefined);
   assert.equal(nextPreviewPrize({ ...season, reachableTier: 2 }, catalog, { hat: 1, box: 1 }), undefined);
   assert.equal(nextPreviewPrize({ ...season, tierCount: 2 }, catalog, { hat: 1, box: 1 }), undefined);
-  assert.equal(nextPreviewPrize(season, catalog, { hat: 1, scarf: 1 }).item.name, 'Rare Gift');
+  assert.equal(nextPreviewPrize(season, catalog, { hat: 1, scarf: 1 }).item.name, 'Moonglow Pack');
 });
 
 test('local midnight is exclusive, daily caps and climb vs claim grace are respected', () => {

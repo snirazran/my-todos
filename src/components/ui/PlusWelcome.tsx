@@ -53,7 +53,7 @@ type Exit = 'season' | 'shop' | 'done' | 'later';
 
 const PERKS = [
   { value: PLUS_PERKS.flies.plus, label: 'quest flies', art: <Icon name="quests" size={40} /> },
-  { value: PLUS_PERKS.gifts.plus, label: 'prizes per gift', art: <Icon name="closetPacks" size={40} /> },
+  { value: PLUS_PERKS.gifts.plus, label: 'prizes per pack', art: <Icon name="closetPacks" size={40} /> },
   { value: PLUS_PERKS.special.plus, label: 'Special picks a day', art: <Icon name="store" size={40} /> },
   { value: PLUS_PERKS.lilyPad.plus, label: 'free Lily Pad a month', art: <Icon name="dayOff" size={40} /> },
 ];

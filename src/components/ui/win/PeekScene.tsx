@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,7 @@ import { WIN_LOOK, winVars } from './winLooks';
 import styles from './PrizePeek.module.css';
 
 const TURN_MS = 46_000;
+const WAVE_AT_MS = 1900;
 const RAYS_FADE: [number, number] = [0.05, 0.62];
 
 const SWAP: Variants = {
@@ -46,13 +47,13 @@ function Wash({ look, on, top, onCovered }: { look: Rarity; on: boolean; top: bo
 export function PeekSky({ look, on }: { look: Rarity; on: boolean }) {
   const [washes, setWashes] = useState([{ id: 0, look }]);
   const last = washes[washes.length - 1];
-  if (last.look !== look) setWashes([...washes, { id: last.id + 1, look }]);
+  const fading = washes.length > 1;
+  if (!fading && last.look !== look) setWashes([last, { id: last.id + 1, look }]);
   useEffect(() => {
-    if (washes.length < 2) return;
-    const newest = washes[washes.length - 1].id;
-    const timer = window.setTimeout(() => setWashes((now) => now.filter(({ id }) => id >= newest)), 700);
+    if (!fading) return;
+    const timer = window.setTimeout(() => setWashes((now) => now.slice(-1)), 700);
     return () => window.clearTimeout(timer);
-  }, [washes]);
+  }, [fading, last.id]);
   return (
     <>
       {washes.map(({ id, look: tone }) => (
@@ -65,7 +66,20 @@ export function PeekSky({ look, on }: { look: Rarity; on: boolean }) {
   );
 }
 
-export function PeekTitle({ calm, ...props }: { calm: boolean; text: string; rarity: Rarity; shown: boolean; lifted: boolean; lift: number }) {
+export function PeekTitle({ calm, wave, ...props }: {
+  calm: boolean;
+  wave: RefObject<number | null>;
+  text: string;
+  rarity: Rarity;
+  shown: boolean;
+  lifted: boolean;
+  lift: number;
+}) {
   const [quiet] = useState(calm);
-  return <WinTitle {...props} calm={quiet} className={styles.title} />;
+  const [offset] = useState(() => (calm && wave.current !== null ? wave.current - performance.now() : undefined));
+  const { shown } = props;
+  useEffect(() => {
+    if (shown && !quiet) wave.current = performance.now() + WAVE_AT_MS;
+  }, [shown, quiet, wave]);
+  return <WinTitle {...props} calm={quiet} wave={offset} className={styles.title} />;
 }

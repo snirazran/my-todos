@@ -12,6 +12,7 @@ export function WinTitle({
   lift,
   titleRef,
   calm,
+  wave,
   className,
 }: {
   text: string;
@@ -21,6 +22,7 @@ export function WinTitle({
   lift?: number;
   titleRef?: Ref<HTMLParagraphElement>;
   calm?: boolean;
+  wave?: number;
   className?: string;
 }) {
   const words = text.split(' ');
@@ -32,7 +34,7 @@ export function WinTitle({
       data-shown={shown || undefined}
       data-lifted={lifted || undefined}
       data-calm={calm || undefined}
-      style={{ ...winVars(rarity), '--letters': Math.max(8, text.length), ...(lift === undefined ? null : { '--title-lift': `${lift}px` }) } as CSSProperties}
+      style={{ ...winVars(rarity), '--letters': Math.max(8, text.length), ...(lift === undefined ? null : { '--title-lift': `${lift}px` }), ...(wave === undefined ? null : { '--wave': `${Math.round(wave)}ms` }) } as CSSProperties}
     >
       <span className="sr-only">{shown ? text : ''}</span>
       <span aria-hidden key={text} className={styles.word}>

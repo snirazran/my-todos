@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, usePresence, useReducedMotion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
 import type { FrogHandle } from '@/components/ui/frog';
+import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
 import { itemArtLarge } from '@/components/ui/skins/ItemArt';
@@ -29,6 +30,7 @@ const FLY_IN_MS = 680;
 const FLY_OUT_MS = 340;
 const LEAVE_MS = 200;
 const SWITCH_MS = 460;
+const MOVE_LIMIT_MS = 700;
 const DRESS_MS = 150;
 const EYE = 'perspective(1200px)';
 const PACK_ART = 'img[src*="/packs/pack-"]';
@@ -129,6 +131,8 @@ function PeekStage({ request }: { request: PeekRequest }) {
   const { entries } = request;
   const [start] = useState(() => Math.max(0, entries.findIndex((entry) => entry.source === request.pick)));
   const [view, setView] = useState({ index: start, turn: 0, sameTitle: true });
+  const [picked, setPicked] = useState(start);
+  const [moving, setMoving] = useState(false);
   const [landed, setLanded] = useState(false);
   const [settled, setSettled] = useState(false);
   const [worn, setWorn] = useState(false);
@@ -148,6 +152,7 @@ function PeekStage({ request }: { request: PeekRequest }) {
   const room = useHatRoom({ worn, dressed, title: head, art });
   const timers = useRef<number[]>([]);
   const way = useRef(1);
+  const wave = useRef<number | null>(null);
   const switchedAt = useRef(-Infinity);
   const closing = useRef(false);
   const packs = useWarmArt(entries);
@@ -308,22 +313,36 @@ function PeekStage({ request }: { request: PeekRequest }) {
 
   useEffect(() => {
     const list = shelf.current;
-    const chosen = list?.children[index] as HTMLElement | undefined;
+    const chosen = list?.children[picked] as HTMLElement | undefined;
     if (!list || !chosen) return;
     const left = chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2;
     list.scrollTo({ left, behavior: still || !landed ? 'auto' : 'smooth' });
-  }, [index]);
+  }, [picked]);
 
-  const show = (next: number) => {
-    if (next === index || !settled || !present) return;
-    way.current = next > index ? 1 : -1;
-    switchedAt.current = performance.now();
+  const pick = (next: number) => {
+    if (next === picked || !present) return;
     hapticSelect();
     playPop();
-    setView({ index: next, turn: turn + 1, sameTitle: titleOf(entries[next]) === title });
+    setPicked(next);
+  };
+
+  useLayoutEffect(() => {
+    if (picked === index || !settled || !present || moving) return;
+    way.current = picked > index ? 1 : -1;
+    switchedAt.current = performance.now();
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current.length = 0;
+    setMoving(true);
+    setView({ index: picked, turn: turn + 1, sameTitle: titleOf(entries[picked]) === title });
     setWorn(false);
     setDressed(false);
-  };
+  }, [picked, index, settled, present, moving]);
+
+  useEffect(() => {
+    if (!moving) return;
+    const timer = window.setTimeout(() => setMoving(false), MOVE_LIMIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [moving]);
 
   const tryOn = () => {
     setView((now) => ({ ...now, sameTitle: false }));
@@ -384,12 +403,12 @@ function PeekStage({ request }: { request: PeekRequest }) {
         <div className={styles.column} data-several={several || undefined}>
           <div ref={head} className={styles.head}>
             <Swap id={`${title}|${look}`} cover={sameTitle}>
-              <PeekTitle calm={turn > 0 && !worn} text={title} rarity={look} shown={landed} lifted={worn} lift={room.lift} />
+              <PeekTitle calm={turn > 0 && !worn} wave={wave} text={title} rarity={look} shown={landed} lifted={worn} lift={room.lift} />
             </Swap>
           </div>
           <div ref={flipper} className={styles.flipper} data-solid>
             <div className={styles.front}>
-              <AnimatePresence initial={false}>
+              <AnimatePresence initial={false} onExitComplete={() => setMoving(false)}>
                 <PeekFront
                   key={turn}
                   entry={entry}
@@ -422,9 +441,9 @@ function PeekStage({ request }: { request: PeekRequest }) {
               <ul ref={shelf} data-solid className={styles.shelf} aria-label="More prizes">
                 {entries.map((other, at) => (
                   <li key={at}>
-                    <button type="button" aria-pressed={at === index} aria-label={`${nameOf(other.prize)}${other.tag ? `, ${other.tag}` : ''}`} onClick={() => show(at)}>
-                      <span className={styles.thumb} data-plus={other.status === 'plus' || undefined}><PrizeThumb prize={other.prize} /></span>
-                      {other.tag && <span className={styles.tag}>{other.tag}</span>}
+                    <button type="button" aria-pressed={at === picked} aria-label={`${nameOf(other.prize)}${other.plus ? ', Plus' : other.tag ? `, ${other.tag}` : ''}`} onClick={() => pick(at)}>
+                      <span className={styles.thumb} data-plus={other.plus || other.status === 'plus' || undefined}><PrizeThumb prize={other.prize} /></span>
+                      {other.plus ? <span className={styles.plusTag}><Icon name="frogPlus" />Plus</span> : other.tag && <span className={styles.tag}>{other.tag}</span>}
                     </button>
                   </li>
                 ))}

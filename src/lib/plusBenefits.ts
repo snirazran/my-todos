@@ -4,7 +4,7 @@ export const BENEFITS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'x2',
     title: 'More for every win',
-    body: 'Double flies from quests, two prizes per gift.',
+    body: 'Double flies from quests, two prizes per pack.',
   },
   {
     icon: 'lilyPad',

@@ -26,6 +26,7 @@ export type PeekEntry = {
   status: PeekStatus;
   how: string;
   tag?: string;
+  plus?: boolean;
   progress?: { have: number; total: number };
   action?: { label: string; run: () => void };
   upgrade?: { title: string; sub?: string; run: () => void };

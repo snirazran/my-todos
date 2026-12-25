@@ -265,7 +265,7 @@ export const CATALOG: Readonly<ItemDef[]> = [
   // --- CONTAINERS ---
   {
     id: 'gift_box_1',
-    name: 'Common Gift',
+    name: 'Dewdrop Pack',
     slot: 'container',
     rarity: 'common',
     riveIndex: 0,
@@ -274,7 +274,7 @@ export const CATALOG: Readonly<ItemDef[]> = [
   },
   {
     id: 'gift_box_rare',
-    name: 'Rare Gift',
+    name: 'Moonglow Pack',
     slot: 'container',
     rarity: 'rare',
     riveIndex: 1,
@@ -283,7 +283,7 @@ export const CATALOG: Readonly<ItemDef[]> = [
   },
   {
     id: 'gift_box_legendary',
-    name: 'Legendary Gift',
+    name: 'Sunburst Pack',
     slot: 'container',
     rarity: 'legendary',
     riveIndex: 2,

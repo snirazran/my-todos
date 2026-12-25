@@ -51,6 +51,7 @@ type Act = 'loading' | 'glide' | 'drop' | 'idle' | 'tear' | 'back' | 'wait' | 'p
 const FADE = 0.12;
 const GLIDE = 0.5;
 const DROP_AT = 0.12;
+const PHONE_REACH = 0.62;
 const FALL = 0.45;
 const HINT_AT = 0.7;
 const COMMIT = 0.12;
@@ -158,6 +159,7 @@ export function PackOpening({
     let height = 0;
     let unit = 1;
     let lean = 0;
+    let nod = 0;
     let tear = 0;
     let side: TearSide = 1;
     let tries = 0;
@@ -287,6 +289,14 @@ export function PackOpening({
       const pose: PackPose = {
         x: middle.x, y: middle.y, width: packWidth, tilt: 0, rotate: 0, scaleX: 1, scaleY: 1, squeeze: 0, crumple: 0, alpha: 1,
       };
+      const follow = (share: number, quick = false) => {
+        const held = tilt.current(clock);
+        const reach = held.phone ? share * PHONE_REACH : share;
+        const ease = 1 - Math.exp(-dt * (quick ? 22 : held.phone ? 14 : 8));
+        lean += (held.x * reach - lean) * ease;
+        nod += ((held.phone ? held.y * reach : 0) - nod) * ease;
+        pose.tilt = lean;
+      };
       let strip: StripPose | null = { tear: 0, flying: null };
       let guiding = 0;
       let packVisible = act !== 'loading';
@@ -344,8 +354,7 @@ export function PackOpening({
             pose.rotate = -4 * RAD * wobble(since, 3.5, 9);
           }
           const settle = clamp(since / 0.7);
-          lean += (tilt.current(clock) * settle - lean) * (1 - Math.exp(-dt * 8));
-          pose.tilt = lean;
+          follow(settle);
           if (t > HINT_AT && !hinted) {
             hinted = true;
             setHint(true);
@@ -368,9 +377,7 @@ export function PackOpening({
           guideAt = clock + GUIDE_AFTER;
         }
         const active = act === 'tear';
-        const goal = active || still || press.id !== -1 ? 0 : tilt.current(clock);
-        lean += (goal - lean) * (1 - Math.exp(-dt * (active ? 22 : 8)));
-        pose.tilt = lean;
+        follow(active || still || press.id !== -1 ? 0 : 1, active);
         if (!still && !active) pose.y += 4 * unit * Math.sin(clock * Math.PI) * clamp(t / 0.6);
 
         if (act === 'idle') {
@@ -648,7 +655,7 @@ export function PackOpening({
         }
       }
       if (painter) {
-        painter.paint({ pack: packVisible ? pose : null, strip, holo: { shine: pose.tilt, strength: config.holo } });
+        painter.paint({ pack: packVisible ? pose : null, strip, holo: { shine: pose.tilt + nod * 0.5, strength: config.holo } });
         if (!packVisible && act === 'reveal') {
           painter.dispose();
           painter = null;

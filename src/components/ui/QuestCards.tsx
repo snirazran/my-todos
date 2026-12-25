@@ -222,7 +222,7 @@ export function BareRewardIcon({
         <PackArt
           tier={packTierForColor(item.riveIndex)}
           lively
-          className={cn('-my-1.5', compact ? 'h-7' : 'h-9', iconClassName)}
+          className={cn('-my-1.5', compact ? 'h-7 w-[19px]' : 'h-9 w-6', iconClassName)}
         />
         <span
           className={cn(

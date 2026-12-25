@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { usePackTilt } from '@/hooks/usePackTilt';
-import { createHoloPainter, loadPackImages, type PackPainter } from '@/lib/packs/packRenderer';
+import { leaveHolo, takeHolo } from '@/lib/packs/holoStage';
+import { loadPackImages, type PackPainter } from '@/lib/packs/packRenderer';
 import { packLargeSrc, PACK_REST, type PackTier } from '@/lib/packs/tiers';
 import styles from './HoloPack.module.css';
 
@@ -28,10 +29,6 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
   useEffect(() => {
     const node = box.current;
     if (!node || still) return;
-    const screen = document.createElement('canvas');
-    screen.className = styles.holo;
-    screen.setAttribute('aria-hidden', 'true');
-    node.append(screen);
     const rest = PACK_REST[tier];
     let painter: PackPainter | null = null;
     let asked = false;
@@ -42,6 +39,7 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
     let finger: number | null = null;
     let lean = 0;
     let speed = 0;
+    let nod = 0;
 
     const draw = () => {
       const width = node.offsetWidth;
@@ -52,20 +50,24 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
           scaleX: 1, scaleY: 1, squeeze: 0, crumple: 0, alpha: 1,
         },
         strip: { tear: 0, flying: null },
-        holo: { shine: rest.shine + lean * 1.1, strength: rest.strength, glare: rest.glare + 0.5 * Math.min(1, Math.abs(lean) * 1.3) },
+        holo: { shine: rest.shine + lean * 1.1 + nod * 0.5, strength: rest.strength, glare: rest.glare + 0.5 * Math.min(1, Math.abs(lean) * 1.3) },
       });
     };
     const paint = (at: number) => {
       const step = Math.min(0.032, last ? (at - last) / 1000 : 0);
       last = at;
       const ease = Math.min(1, (at - started) / 700);
-      const goal = !wanted.current ? 0 : finger ?? sway.current(at / 1000) * SWAY * ease;
-      speed += ((goal - lean) * 130 - speed * 16) * step;
+      const held = sway.current(at / 1000);
+      const goal = !wanted.current ? 0 : finger ?? held.x * SWAY * ease;
+      const byPhone = wanted.current && finger === null && held.phone;
+      speed += ((goal - lean) * (byPhone ? 420 : 130) - speed * (byPhone ? 38 : 16)) * step;
+      nod += ((byPhone ? held.y * SWAY * ease : 0) - nod) * (1 - Math.exp(-step * 12));
       lean += speed * step;
       const over = !wanted.current && Math.abs(lean) < 0.004 && Math.abs(speed) < 0.05;
       if (over) {
         lean = 0;
         speed = 0;
+        nod = 0;
       }
       draw();
       frame = over ? 0 : requestAnimationFrame(paint);
@@ -83,19 +85,20 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
       }
       asked = true;
       const art = await loadPackImages(tier).catch(() => null);
-      if (!alive || !art) return;
-      painter = createHoloPainter(screen, art);
-      if (!painter) return;
+      asked = false;
+      if (!alive || !art || !wanted.current || painter) return;
+      const stage = takeHolo(art, lost);
+      if (!stage) return;
+      painter = stage.painter;
+      stage.canvas.className = styles.holo;
+      node.append(stage.canvas);
       painter.resize(node.offsetWidth * WIDE, node.offsetHeight * TALL);
       draw();
-      screen.style.opacity = '1';
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (alive && painter) node.dataset.drawn = '';
       }));
       run();
     };
-    wake.current = () => void start();
-    if (wanted.current) void start();
 
     const aim = (event: PointerEvent) => {
       const rect = node.getBoundingClientRect();
@@ -111,16 +114,16 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
       cancelAnimationFrame(frame);
       frame = 0;
       painter = null;
-      screen.style.opacity = '0';
       delete node.dataset.drawn;
     };
+    wake.current = () => void start();
+    if (wanted.current) void start();
     const resized = new ResizeObserver(() => {
       if (!painter) return;
       painter.resize(node.offsetWidth * WIDE, node.offsetHeight * TALL);
       draw();
     });
     resized.observe(node);
-    screen.addEventListener('webglcontextlost', lost);
     node.addEventListener('pointerdown', aim);
     node.addEventListener('pointermove', follow);
     node.addEventListener('pointerleave', free);
@@ -131,16 +134,13 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
       wake.current = null;
       cancelAnimationFrame(frame);
       resized.disconnect();
-      screen.removeEventListener('webglcontextlost', lost);
       node.removeEventListener('pointerdown', aim);
       node.removeEventListener('pointermove', follow);
       node.removeEventListener('pointerleave', free);
       window.removeEventListener('pointerup', free);
       window.removeEventListener('pointercancel', free);
-      painter?.dispose();
-      screen.width = 0;
-      screen.height = 0;
-      screen.remove();
+      painter = null;
+      leaveHolo(lost);
       delete node.dataset.drawn;
     };
   }, [tier, still, sway]);

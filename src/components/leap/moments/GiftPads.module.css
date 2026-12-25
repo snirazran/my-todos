@@ -98,6 +98,12 @@
 @keyframes busy { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
 @keyframes rays { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2) rotate(34deg); } }
 @keyframes label { from { opacity: 0; transform: scale(.5); } }
+@media (max-width: 380px) {
+  .row[data-small]:not([data-plus], [data-many]) .label { padding-inline: 8px; font-size: 12.5px; }
+}
+@media (max-width: 350px) {
+  .row[data-small]:not([data-plus], [data-many]) .label { width: min-content; line-height: 1.1; text-align: center; white-space: normal; }
+}
 @media (max-height: 700px) {
   .row { gap: 5px; }
   .label { margin-top: 2px; }

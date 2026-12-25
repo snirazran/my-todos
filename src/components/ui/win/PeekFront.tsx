@@ -3,13 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { usePresence } from 'framer-motion';
 import { Shirt, Undo2 } from 'lucide-react';
-import Fly from '@/components/ui/fly';
 import type { FrogHandle } from '@/components/ui/frog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { Icon } from '@/components/ui/Icon';
 import { useGiftDrops } from '@/hooks/useGiftDrops';
 import { useInventory } from '@/hooks/useInventory';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { FlySwarm } from './FlySwarm';
 import { PackHero, packContents } from './PackHero';
 import { PrizeCard } from './PrizeCard';
 import { PrizeSticker } from './PrizeSticker';
@@ -25,11 +25,6 @@ const MYSTERY_MS = 1300;
 const OUT_MS = 230;
 const IN_MS = 440;
 const FAN_AT_MS = 150;
-const FLIES = [
-  { x: 0, y: 14, size: 124 },
-  { x: -74, y: -34, size: 66 },
-  { x: 72, y: -42, size: 74 },
-];
 
 export type PeekParts = {
   hero: RefObject<HTMLElement | null>;
@@ -75,17 +70,7 @@ function CardArt({ prize, frogRef, dressed, outfit, live, still }: {
   live: boolean;
   still: boolean;
 }) {
-  if (prize.kind === 'flies') {
-    return (
-      <span className="absolute inset-0">
-        {FLIES.slice(0, prize.amount === '1' ? 1 : 3).map(({ x, y, size }) => (
-          <span key={x} className="absolute left-1/2 top-1/2" style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}>
-            <Fly size={size} interactive={false} oversample={1.5} alwaysPlay />
-          </span>
-        ))}
-      </span>
-    );
-  }
+  if (prize.kind === 'flies') return <FlySwarm amount={prize.amount} />;
   if (prize.kind === 'lily') {
     return <span className="absolute inset-0 grid place-items-center pt-2"><Icon name="lilyPad" className={styles.lily} /></span>;
   }
@@ -141,6 +126,7 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
   onOdds: () => void;
 }) {
   const [present, gone] = usePresence();
+  const leave = useRef(gone);
   const [opened] = useState(first);
   const [up, setUp] = useState(false);
   const [calm, setCalm] = useState(false);
@@ -163,7 +149,11 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
   const copies = prize.kind === 'item' ? prize.amount : 1;
   const fresh = !!item && !!closet && owned === 0 && entry.status !== 'won';
   const shown = opened ? landed : up;
-  const playing = (opened ? settled : calm) && !closing;
+  const playing = (opened ? settled : calm) && !closing && present;
+
+  useLayoutEffect(() => {
+    leave.current = gone;
+  });
 
   useLayoutEffect(() => {
     if (opened) return;
@@ -193,7 +183,7 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
     if (present) return;
     const node = layer.current;
     if (still || !node) {
-      const next = window.setTimeout(() => gone?.());
+      const next = window.setTimeout(() => leave.current?.());
       return () => window.clearTimeout(next);
     }
     node.style.pointerEvents = 'none';
@@ -203,10 +193,10 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
       { transform: `translateX(${side * -56}%) rotate(${side * -7}deg) scale(0.86)`, opacity: 0 },
       { duration: OUT_MS, easing: 'cubic-bezier(0.45, 0.05, 0.75, 0.6)', fill: 'forwards' },
     );
-    slide.onfinish = () => gone?.();
-    const safety = window.setTimeout(() => gone?.(), OUT_MS + 200);
+    slide.onfinish = () => leave.current?.();
+    const safety = window.setTimeout(() => leave.current?.(), OUT_MS + 200);
     return () => window.clearTimeout(safety);
-  }, [present, still, gone, way]);
+  }, [present, still, way]);
 
   return (
     <div ref={layer} className={styles.layer} data-pack={pack ? '' : undefined}>

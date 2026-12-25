@@ -282,7 +282,7 @@ function OfferTimeline({
       key: 'today',
       icon: <LockOpenSolid />,
       title: 'Today',
-      body: 'Earn double quest flies and get two prizes per gift.',
+      body: 'Earn double quest flies and get two prizes per pack.',
     },
   ];
   if (hasReminder) {

@@ -55,7 +55,7 @@ export function PreviewStory({ intro, ended, pet, endDate, recap, loading }: {
         ) : (
           <>
             <span><Icon name="quests" size={42} /><span><strong>{PLUS_PERKS.flies.plus}</strong>quest flies</span></span>
-            <span><Icon name="closetPacks" size={42} /><span><strong>{PLUS_PERKS.gifts.plus}</strong>prizes per gift</span></span>
+            <span><Icon name="closetPacks" size={42} /><span><strong>{PLUS_PERKS.gifts.plus}</strong>prizes per pack</span></span>
           </>
         )}
       </div>

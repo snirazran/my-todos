@@ -49,6 +49,8 @@ function Place({ view, board }: { view: LeapView; board: LeapBoardView | null | 
   );
 }
 
+const ROW_PACK = 'h-[72px] w-[49px] narrow:h-[60px] narrow:w-[41px]';
+
 function GiftRow({ onClick, label, view, rewards, plusRewards, children }: {
   onClick: () => void;
   label: string;
@@ -62,9 +64,9 @@ function GiftRow({ onClick, label, view, rewards, plusRewards, children }: {
     <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={label}
       className="flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-offset-4 active:opacity-80">
       <span className="min-w-0 flex-1">{children}</span>
-      <span aria-hidden className="flex shrink-0">
-        <LivePack view={view} rewards={rewards} className={cn('h-[72px] narrow:h-[60px]', pair && '[rotate:-6deg]')} />
-        {pair && <LivePack view={view} rewards={plusRewards} className="-ml-2.5 h-[72px] narrow:h-[60px] [rotate:6deg]" />}
+      <span aria-hidden className={cn('flex shrink-0', pair ? 'w-[88px] narrow:w-[72px]' : 'w-[49px] narrow:w-[41px]')}>
+        <LivePack view={view} rewards={rewards} className={cn(ROW_PACK, pair && '[rotate:-6deg]')} />
+        {pair && <LivePack view={view} rewards={plusRewards} className={cn(ROW_PACK, '-ml-2.5 [rotate:6deg]')} />}
       </span>
       <span aria-hidden className="-ml-1 flex shrink-0 flex-col items-center gap-1">
         {pair && <Icon name="frogPlus" className="size-6" />}
@@ -92,7 +94,7 @@ export function LeapWeekCard({ view, league, board, onGifts }: {
   const ready = state === 'ready' || state === 'plusReady';
   const waiting = leapPlusChestWaiting(view);
   return (
-    <section aria-label="Your week" className="px-3 pb-1 pt-2">
+    <section aria-label="Your week" className="overflow-x-clip px-3 pb-1 pt-2">
       <Place view={view} board={board} />
       <div ref={ref} className="mt-4 flex min-h-14 flex-col justify-center">
         {league !== view.league ? (
