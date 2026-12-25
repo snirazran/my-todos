@@ -39,7 +39,7 @@ export const DEFAULT_SEASON_PALETTE: SeasonPalette = {
 };
 
 export const SEASON_PALETTE_SAMPLE_SIZE = 64;
-export const SEASON_PALETTE_VERSION = 3;
+export const SEASON_PALETTE_VERSION = 4;
 
 const FALLBACK_SEED = argbFromRgb(88, 168, 63);
 const PALETTE_KEYS = Object.keys(DEFAULT_SEASON_PALETTE) as (keyof SeasonPalette)[];
@@ -48,30 +48,49 @@ function rgba(argb: number, alpha: number) {
   return `rgba(${(argb >> 16) & 255},${(argb >> 8) & 255},${argb & 255},${alpha})`;
 }
 
+const DEEP_HUES: [number, number][] = [
+  [0, -8],
+  [30, 14],
+  [60, 46],
+  [85, 63],
+  [105, 76],
+  [125, 132],
+  [360, 352],
+];
+
+function deepHue(hue: number) {
+  const next = DEEP_HUES.findIndex(([at]) => at >= hue);
+  if (next <= 0) return DEEP_HUES[0][1] + 360;
+  const [fromAt, from] = DEEP_HUES[next - 1];
+  const [toAt, to] = DEEP_HUES[next];
+  return (from + ((hue - fromAt) / (toAt - fromAt)) * (to - from) + 360) % 360;
+}
+
 export function paletteFromSeed(seed: number): SeasonPalette {
   const hct = DislikeAnalyzer.fixIfDisliked(Hct.fromInt(seed));
-  const accent = TonalPalette.fromHueAndChroma(
-    hct.hue,
+  const sunny = Math.max(0, 1 - Math.abs(hct.hue - 95) / 25);
+  const light = TonalPalette.fromHueAndChroma(
+    hct.hue - sunny * 9,
     Math.min(Math.max(hct.chroma, 28), 40),
   );
-  const band = TonalPalette.fromHueAndChroma(
-    hct.hue,
-    Math.min(Math.max(hct.chroma, 24), 40),
+  const deep = TonalPalette.fromHueAndChroma(
+    deepHue(hct.hue),
+    Math.min(Math.max(hct.chroma, 28), 44),
   );
-  const accentArgb = accent.tone(45);
+  const accentArgb = deep.tone(45);
   return {
-    band: hexFromArgb(band.tone(25)),
-    bandLip: hexFromArgb(band.tone(15)),
+    band: hexFromArgb(deep.tone(25)),
+    bandLip: hexFromArgb(deep.tone(15)),
     accent: hexFromArgb(accentArgb),
-    accentLip: hexFromArgb(accent.tone(30)),
+    accentLip: hexFromArgb(deep.tone(30)),
     onAccent: '#ffffff',
     soft: rgba(accentArgb, 0.14),
-    softText: hexFromArgb(accent.tone(35)),
-    softTextDark: hexFromArgb(accent.tone(80)),
+    softText: hexFromArgb(deep.tone(35)),
+    softTextDark: hexFromArgb(light.tone(80 + sunny * 6)),
     tint: rgba(accentArgb, 0.08),
-    fill: hexFromArgb(accent.tone(80)),
-    fillStrong: hexFromArgb(accent.tone(72)),
-    onFill: hexFromArgb(accent.tone(15)),
+    fill: hexFromArgb(light.tone(80 + sunny * 6)),
+    fillStrong: hexFromArgb(light.tone(72 + sunny * 6)),
+    onFill: hexFromArgb(deep.tone(15)),
   };
 }
 

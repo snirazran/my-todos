@@ -14,4 +14,4 @@ export const QUEST_TEXT_BUTTON = cn(
 export const QUEST_CLAIM = cn(CHUNKY, 'px-4 bg-[#ffcf4a] text-[#5b3200] shadow-[0_4px_0_#d9922a]');
 
 export const QUEST_CARD = 'rounded-[22px] bg-card shadow-[0_3px_0_var(--q-lip)] dark:bg-[var(--q-card)]';
-export const QUEST_CARD_READY = 'rounded-[22px] bg-[#fff3c9] shadow-[0_3px_0_#dfa73f] dark:bg-[#4d4320] dark:shadow-[inset_0_0_0_2px_#ffcf4a80,0_3px_0_#1d1808]';
+export const QUEST_CARD_READY = 'rounded-[22px] bg-[#fff3c9] shadow-[0_3px_0_#dfa73f] dark:bg-[#523d1d] dark:shadow-[inset_0_0_0_2px_#ffcf4a80,0_3px_0_#1d1808]';

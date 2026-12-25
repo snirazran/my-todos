@@ -1,5 +1,5 @@
 .ground {
-  --q-ground: color-mix(in oklab, var(--season-fill) 54%, #cddcd6);
+  --q-ground: color-mix(in oklab, var(--season-fill) 50%, #dfe3e3);
   --q-ink: color-mix(in oklab, var(--season-band) 88%, black);
   --q-lip: color-mix(in oklab, var(--season-band) 24%, transparent);
   --q-line: rgb(255 255 255 / 0.85);

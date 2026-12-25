@@ -25,7 +25,7 @@ import { QUEST_CARD, QUEST_CARD_READY, QUEST_CLAIM, QUEST_GO, QUEST_TEXT_BUTTON 
 import { QuestHeading, QuestTimer } from './QuestHeading';
 import { QuestIcon, questLook } from './QuestIcon';
 import { QuestMeter } from './QuestMeter';
-import { QuestPrizeChip, QuestPrizeTile } from './QuestReward';
+import { QuestPrizeTile } from './QuestReward';
 import styles from './QuestPage.module.css';
 
 type Catalog = Record<string, QuestRewardCatalogItem>;
@@ -101,10 +101,6 @@ function QuestCard({ block, state, catalog, isPremium, claiming, onRewards, onCl
   const eyebrow = questEyebrow(block);
   const done = state === 'done';
   const ready = state === 'ready';
-  const chip = !season && rewards.length > 0 && (
-    <QuestPrizeChip rewards={rewards} catalog={catalog} isPremium={isPremium} title={title}
-      small={prompt && !done} onOpen={(from) => onRewards(rewards, from)} />
-  );
   return (
     <article
       data-reward-waiting={ready ? 1 : undefined}
@@ -115,26 +111,21 @@ function QuestCard({ block, state, catalog, isPremium, claiming, onRewards, onCl
         : <QuestIcon {...questLook(block)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         {eyebrow && (
-          <span className="mb-0.5 flex items-center justify-between gap-2 text-[12px] font-bold leading-tight text-muted-foreground">
-            {eyebrow}
-            {prompt && !done && chip}
-          </span>
+          <span className="mb-0.5 text-[12px] font-bold leading-tight text-muted-foreground">{eyebrow}</span>
         )}
         <h3 className="break-words text-[16px] font-bold leading-[1.25] text-foreground narrow:text-[15px]">{title}</h3>
         {done ? (
-          <span className="mt-1.5 flex items-center gap-1.5 text-[14px] font-bold leading-5 text-[#357a2c] dark:text-[#9bdc80]">
-            Done{chip && <span aria-hidden className="opacity-50">·</span>}{chip}
-          </span>
+          <span className="mt-1 text-[14px] font-bold leading-5 text-[#357a2c] dark:text-[#9bdc80]">Done</span>
         ) : !prompt && (
-          <span className="mt-2 flex items-center gap-1.5">
+          <span className="mt-2 flex">
             <QuestMeter progress={block.progress} target={block.target}
               unit={block.type === 'focus_minutes' ? 'min' : undefined} />
-            {chip}
           </span>
         )}
       </div>
       {ready && onClaim ? (
         <button type="button" onClick={onClaim} disabled={claiming} aria-label={`Claim reward for ${title}`}
+          data-fly-source={season ? undefined : ''}
           className={cn(QUEST_CLAIM, !claiming && QUEST_CLAIM_MOTION)}>
           {claiming ? 'Claiming' : 'Claim!'}
         </button>
@@ -190,7 +181,7 @@ function BonusCard({ sweep, done, total, catalog, isPremium, claiming, onClaim }
         </span>
       </button>
       {ready && (
-        <button type="button" onClick={claim} disabled={claiming} className={cn(QUEST_CLAIM, !claiming && QUEST_CLAIM_MOTION)}>
+        <button type="button" onClick={claim} disabled={claiming} data-fly-source="" className={cn(QUEST_CLAIM, !claiming && QUEST_CLAIM_MOTION)}>
           {claiming ? 'Claiming' : 'Claim!'}
         </button>
       )}
