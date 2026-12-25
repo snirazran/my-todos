@@ -7,7 +7,8 @@ import { WinPrimary } from '@/components/ui/win/WinButtons';
 import { WinTitle } from '@/components/ui/win/WinTitle';
 import { throwWinConfetti } from '@/components/ui/win/winBurst';
 import { playBoxPop, playBoxShake, playPackRise } from '@/lib/catchSounds';
-import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
+import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
+import { warmPacks } from '@/lib/packs/packRenderer';
 import type { PackTier } from '@/lib/packs/tiers';
 import { CandyJar } from './CandyJar';
 import { CandyStage } from './CandyStage';
@@ -18,7 +19,8 @@ const TAPS = 3;
 const IDLE_TAP_MS = 4500;
 const PACK_AT = 520;
 const READY_AT = 1500;
-const LEAVE_MS = 180;
+const LID_MS = 240;
+const THROW_AT = 90;
 
 const SHAKES: Keyframe[][] = [7, 12, 18].map((turn) => [
   { transform: 'none' },
@@ -30,17 +32,24 @@ const SHAKES: Keyframe[][] = [7, 12, 18].map((turn) => [
   { transform: 'none' },
 ]);
 
-export function JarWin({ tier, need, onDone }: { tier: PackTier; need: number; onDone: () => void }) {
+export function JarWin({ tier, need, onOpen }: {
+  tier: PackTier;
+  need: number;
+  onOpen: (pack: DOMRect, hidePack: () => void) => void;
+}) {
   const still = !!useReducedMotion();
   const [taps, setTaps] = useState(0);
   const [phase, setPhase] = useState<'full' | 'burst' | 'pack' | 'ready'>('full');
-  const [leaving, setLeaving] = useState(false);
+  const [lidUp, setLidUp] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [gone, setGone] = useState(false);
+  const pack = useRef<HTMLSpanElement | null>(null);
   const jar = useRef<HTMLButtonElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const open = useRef<HTMLButtonElement | null>(null);
   const burst = useRef<ReturnType<typeof createCandyBurst> | null>(null);
 
   useEffect(() => {
+    warmPacks();
     if (canvas.current) burst.current = createCandyBurst(canvas.current);
     return () => burst.current?.stop();
   }, []);
@@ -48,7 +57,7 @@ export function JarWin({ tier, need, onDone }: { tier: PackTier; need: number; o
   const mouth = () => {
     const rect = jar.current?.getBoundingClientRect();
     return rect
-      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.24, rect }
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.2, rect }
       : { x: window.innerWidth / 2, y: window.innerHeight / 2, rect: new DOMRect(0, 0, window.innerWidth, 200) };
   };
 
@@ -62,7 +71,9 @@ export function JarWin({ tier, need, onDone }: { tier: PackTier; need: number; o
       hapticImpact();
       if (!still) {
         jar.current?.animate(SHAKES[next - 1], { duration: 460, easing: 'ease-out' });
-        burst.current?.throw(x, y, next * 4, 820);
+        setLidUp(true);
+        window.setTimeout(() => setLidUp(false), LID_MS);
+        window.setTimeout(() => burst.current?.throw(x, y, next * 4, 820), THROW_AT);
       }
       return;
     }
@@ -85,32 +96,32 @@ export function JarWin({ tier, need, onDone }: { tier: PackTier; need: number; o
 
   useEffect(() => {
     if (phase !== 'burst') return;
-    const pack = window.setTimeout(() => {
+    const rise = window.setTimeout(() => {
       setPhase('pack');
       playPackRise();
     }, still ? 0 : PACK_AT);
-    return () => window.clearTimeout(pack);
+    return () => window.clearTimeout(rise);
   }, [phase, still]);
 
   useEffect(() => {
     if (phase !== 'pack') return;
     const ready = window.setTimeout(() => {
       setPhase('ready');
-      open.current?.focus({ preventScroll: true });
     }, still ? 0 : READY_AT - PACK_AT);
     return () => window.clearTimeout(ready);
   }, [phase, still]);
 
   const leave = () => {
     if (phase !== 'ready') return tap();
-    if (leaving) return;
-    setLeaving(true);
-    window.setTimeout(onDone, LEAVE_MS);
+    if (opening) return;
+    setOpening(true);
+    hapticTick();
+    onOpen(pack.current?.getBoundingClientRect() ?? new DOMRect(), () => setGone(true));
   };
   const out = phase !== 'full';
 
   return (
-    <CandyStage label="Your candy jar is full" leaving={leaving} onEscape={leave} data-phase={phase}>
+    <CandyStage label="Your candy jar is full" onEscape={leave} data-phase={phase} data-opening={opening || undefined}>
       <div className={styles.column}>
         <WinTitle
           text={phase === 'full' || phase === 'burst' ? 'Jar full!' : 'You won a pack!'}
@@ -128,16 +139,18 @@ export function JarWin({ tier, need, onDone }: { tier: PackTier; need: number; o
             className={styles.winJar}
             data-taps={taps}
           >
-            <CandyJar have={out ? 0 : need} need={need} pour={false} className={styles.heroJar} />
+            <CandyJar have={out ? 0 : need} need={need} open={lidUp} className={styles.heroJar} />
           </button>
-          <span aria-hidden className={styles.winPack}>
-            <PackArt tier={tier} lively className={styles.winPackArt} />
+          <span aria-hidden className={styles.winPack} data-gone={gone || undefined}>
+            <span ref={pack} className="block">
+              <PackArt tier={tier} lively={!opening} className={styles.winPackArt} />
+            </span>
           </span>
         </div>
         <div className={styles.winFoot}>
           {phase === 'ready' ? (
             <div className={styles.winButton}>
-              <WinPrimary ref={open} look="gold" onClick={leave}>Open my pack</WinPrimary>
+              <WinPrimary look="gold" onClick={leave}>Open my pack</WinPrimary>
             </div>
           ) : !out && (
             <p className={styles.tapHint}>{taps === 0 ? 'Tap the jar!' : taps === 1 ? 'Again!' : 'One more!'}</p>

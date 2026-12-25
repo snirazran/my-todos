@@ -9,9 +9,11 @@ import { CandyDrop } from '@/components/ui/candy/CandyDrop';
 import { CandyJarCard } from '@/components/ui/candy/CandyJarCard';
 import { CandyTime } from '@/components/ui/candy/CandyTime';
 import { JarWin } from '@/components/ui/candy/JarWin';
+import { openWonPack } from '@/components/ui/questRewardReveal';
 import { FlyPad } from '@/components/ui/FlyPad';
 import { useCandy } from '@/lib/bonus/candy';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
+import { CATALOG } from '@/lib/skins/catalog';
 import type { Bonus, StreakStop } from '@/lib/bonus/types';
 
 const early: StreakStop[] = [
@@ -44,6 +46,12 @@ export default function BonusPreview() {
     const have = Number(new URLSearchParams(window.location.search).get('have') ?? 7);
     useCandy.setState({ open: true, held: false, fliesToday: 24, jar: { have, need: 20, waiting: false, giftItemId: 'gift_box_1' } });
   }, []);
+  const openPack = (giftId: string) => (rect: DOMRect, hidePack: () => void) =>
+    openWonPack(giftId, {
+      catalog: Object.fromEntries(CATALOG.map((item) => [item.id, item])),
+      isPremium: false,
+      arrive: { rect, onShown: () => { hidePack(); window.setTimeout(() => setShown(null), 650); } },
+    });
   const bonus = shown ? BONUSES[shown] : undefined;
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-start gap-4 bg-card p-5 pt-32 text-foreground">
@@ -69,10 +77,10 @@ export default function BonusPreview() {
       </div>
       {shown === 'candytime' && <CandyTime tier="simple" celebrate onDone={() => setShown(null)} />}
       {shown === 'candy' && <CandyDrop index={2} from={null} onDone={() => setShown(null)} />}
-      {shown === 'jarwin' && <JarWin tier="simple" need={20} onDone={() => setShown(null)} />}
+      {shown === 'jarwin' && <JarWin tier="simple" need={20} onOpen={openPack('gift_box_1')} />}
       {bonus && shown && (SMALL.includes(shown)
         ? <FloatingTag key={shown} bonus={{ ...bonus, away: false }} onLand={() => {}} onDone={() => setShown(null)} />
-        : <BonusMoment key={shown} bonus={bonus} packTier="fancy" onCollect={() => setShown(null)} />)}
+        : <BonusMoment key={shown} bonus={bonus} packTier="fancy" onCollect={() => setShown(null)} onOpen={openPack(bonus.giftItemId ?? 'gift_box_1')} />)}
     </main>
   );
 }

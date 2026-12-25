@@ -9,6 +9,7 @@ import { FlyGlyph, PlusOfferButton, RewardCard } from './gift-box/RewardCard';
 import { afterAdPlacement } from '@/lib/plusPaywall';
 import { queuePlusPaywall } from '@/lib/plus/queuedPaywall';
 import GiftBoxOpening from './gift-box/GiftBoxOpening';
+import type { PackArrival } from './packs/PackOpening';
 import { RotatingRays } from './gift-box/RotatingRays';
 import { RARITY_CONFIG as GIFT_RARITY_CONFIG } from './gift-box/constants';
 import Fly from './fly';
@@ -99,6 +100,7 @@ type RevealHostState = {
     entry: QuestRewardRevealEntry;
     remaining: number;
     instance: number;
+    arrive?: PackArrival;
   } | null;
   flyGainToast: FlyGainToast | null;
   interlude: boolean;
@@ -365,11 +367,42 @@ export function useQuestRevealActive() {
   return useStore(revealStore, (state) => state.queue.length > 0 || !!state.giftOpening || !!state.haul);
 }
 
-export function openWonPack(giftId: string, options: { catalog: RevealCatalog; isPremium: boolean }) {
-  enqueueQuestRewardReveal({ grantedItemIds: [giftId] }, options);
-  const { queue, giftOpening } = revealStore.getState();
-  if (giftOpening || queue.length !== 1 || queue[0].item.id !== giftId) return;
-  revealStore.setState({ giftOpening: { entry: queue[0], remaining: 1, instance: 0 } });
+export function openWonPack(
+  giftId: string,
+  { catalog, isPremium, arrive, onDone }: {
+    catalog: RevealCatalog;
+    isPremium: boolean;
+    arrive: PackArrival;
+    onDone?: () => void;
+  },
+) {
+  const item = catalog[giftId];
+  const before = revealStore.getState();
+  if (!item || before.giftOpening || before.queue.length > 0) {
+    enqueueQuestRewardReveal({ grantedItemIds: [giftId] }, { catalog, isPremium });
+    arrive.onShown();
+  } else {
+    revealIdCounter += 1;
+    revealStore.setState({
+      giftOpening: {
+        entry: {
+          key: `${giftId}-${revealIdCounter}`,
+          item: item as QuestRewardRevealEntry['item'],
+          isQuestReward: true,
+          grantPremium: isPremium,
+        },
+        remaining: 1,
+        instance: 0,
+        arrive,
+      },
+    });
+  }
+  if (!onDone) return;
+  const unsubscribe = revealStore.subscribe(({ queue, giftOpening }) => {
+    if (queue.length > 0 || giftOpening) return;
+    unsubscribe();
+    onDone();
+  });
 }
 
 export function enqueueQuestRewardReveal(
@@ -681,7 +714,9 @@ function handleClaim(entry?: QuestRewardRevealEntry) {
   ) {
     startInterlude();
   }
-  revealStore.setState((state) => ({ queue: state.queue.slice(1) }));
+  revealStore.setState((state) =>
+    entry && state.queue[0]?.key !== entry.key ? state : { queue: state.queue.slice(1) },
+  );
 }
 
 function handleOpenGift(entry: QuestRewardRevealEntry) {
@@ -1030,6 +1065,7 @@ export function QuestRewardRevealHost() {
         <GiftBoxOpening
           key={`${giftOpening.entry.key}-${giftOpening.instance}`}
           giftBoxId={giftOpening.entry.item.id}
+          arrive={giftOpening.instance === 0 ? giftOpening.arrive : undefined}
           onClose={handleGiftBoxClosed}
           onDismiss={handleGiftBoxDismissed}
           bundle={

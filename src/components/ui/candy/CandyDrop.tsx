@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { landCandy, useCandy, useJarCount } from '@/lib/bonus/candy';
+import { landCandy, liftLid, useCandy, useJarCount } from '@/lib/bonus/candy';
 import { playPop } from '@/lib/catchSounds';
 import { hapticSuccess } from '@/lib/haptics';
 import { Candy } from './Candy';
@@ -14,7 +14,9 @@ const SIZE = 62;
 const FLIGHT_MS = 720;
 const PANEL_WAIT_MS = 320;
 const LINGER_MS = 1700;
-const HOME_LINGER_MS = 500;
+const HOME_LINGER_MS = 700;
+const LID_AT = 260;
+const SHUT_AFTER = 460;
 
 function homeJar() {
   const node = document.querySelector<HTMLElement>('[data-candy-jar]');
@@ -28,21 +30,22 @@ export function CandyDrop({ index, from, onDone }: { index: number; from: DOMRec
   const [home] = useState(homeJar);
   const panelJar = useRef<HTMLSpanElement | null>(null);
   const candy = useRef<HTMLSpanElement | null>(null);
-  const landed = useCandy((state) => state.landed);
+  const lidUp = useCandy((state) => state.lidUp);
   const jar = useJarCount();
-  const start = useRef(landed);
   const act = useRef({ from, onDone });
   act.current.onDone = onDone;
 
   useEffect(() => {
     let flight: Animation | null = null;
     let done = false;
+    const timers: number[] = [];
     const land = () => {
       if (done) return;
       done = true;
       landCandy();
       playPop();
       hapticSuccess();
+      timers.push(window.setTimeout(() => liftLid(false), SHUT_AFTER));
     };
     const fly = () => {
       const node = candy.current;
@@ -52,9 +55,10 @@ export function CandyDrop({ index, from, onDone }: { index: number; from: DOMRec
       const x0 = source ? source.left + source.width / 2 : window.innerWidth / 2;
       const y0 = source ? source.top + source.height / 2 : window.innerHeight * 0.6;
       const x1 = target.left + target.width / 2;
-      const y1 = target.top + target.height * 0.3;
+      const y1 = target.top + target.height * 0.04;
       const peak = Math.min(y0, y1) - 90;
-      const small = Math.max(0.35, (target.width * 0.33) / SIZE);
+      const small = Math.max(0.35, (target.width * 0.342) / SIZE);
+      timers.push(window.setTimeout(() => liftLid(true), LID_AT));
       const frames = Array.from({ length: 13 }, (_, step) => {
         const t = step / 12;
         const y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * (peak * 2 - (y0 + y1) / 2) + t * t * y1;
@@ -68,17 +72,18 @@ export function CandyDrop({ index, from, onDone }: { index: number; from: DOMRec
       flight.onfinish = land;
     };
     const wait = home ? 0 : PANEL_WAIT_MS;
-    const timers = [
+    timers.push(
       window.setTimeout(fly, wait),
       window.setTimeout(() => {
         land();
         act.current.onDone();
       }, wait + FLIGHT_MS + (home ? HOME_LINGER_MS : LINGER_MS)),
-    ];
+    );
     return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
       flight?.cancel();
       land();
+      timers.forEach((timer) => window.clearTimeout(timer));
+      liftLid(false);
     };
   }, [home]);
 
@@ -87,7 +92,7 @@ export function CandyDrop({ index, from, onDone }: { index: number; from: DOMRec
       {!home && (
         <div role="status" className={styles.panel}>
           <span ref={panelJar} className="shrink-0">
-            <CandyJar have={jar.have} need={jar.need} gulp={landed - start.current} className="w-[72px]" />
+            <CandyJar have={jar.have} need={jar.need} open={lidUp} className="w-[72px]" />
           </span>
           <JarMeter {...jar} />
         </div>

@@ -1,7 +1,7 @@
 .jar {
   position: relative;
   display: block;
-  aspect-ratio: 760 / 986;
+  aspect-ratio: 1024 / 1296;
 }
 .layer {
   position: absolute;
@@ -11,43 +11,40 @@
   height: 100%;
   max-width: none;
 }
-.body,
-.lid {
+.pot {
   position: absolute;
   inset: 0;
   transform-origin: 50% 100%;
 }
 .lid {
-  transform-origin: 50% 24%;
+  position: absolute;
+  inset: 0;
+  transform-origin: 74% 34%;
+  transition: transform 190ms cubic-bezier(0.5, 0, 0.85, 0.6);
+}
+.lid[data-open] {
+  transform: translate(25%, -25%) rotate(19deg);
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.3, 1.35);
 }
 .glass {
   position: absolute;
   inset: 0;
-  clip-path: ellipse(46.2% 35.8% at 50% 62.4%);
+  clip-path: polygon(22% -90%, 78% -90%, 77.8% 36.5%, 83.8% 40.6%, 88.8% 45.5%, 92.5% 50.9%, 94.9% 56.8%, 95.9% 62.8%, 95.4% 68.9%, 93.5% 74.9%, 90.2% 80.5%, 85.7% 85.6%, 80.0% 89.9%, 73.4% 93.5%, 66.0% 96.1%, 58.1% 97.8%, 50.0% 98.3%, 41.9% 97.8%, 34.0% 96.1%, 26.6% 93.5%, 20.0% 89.9%, 14.3% 85.6%, 9.8% 80.5%, 6.5% 74.9%, 4.6% 68.9%, 4.1% 62.8%, 5.1% 56.8%, 7.5% 50.9%, 11.2% 45.5%, 16.2% 40.6%, 22.2% 36.5%);
 }
 .spot {
   position: absolute;
   translate: -50% -50%;
-  rotate: var(--turn);
 }
 .spot[data-fresh] {
-  animation: candy-fall 520ms calc(var(--wait) + 60ms) both;
+  animation: candy-fall 560ms var(--wait) both;
 }
 @keyframes candy-fall {
-  0% { transform: rotate(calc(var(--turn) * -1)) translateY(-240%) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-  58% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  76% { transform: rotate(calc(var(--turn) * -1)) translateY(-16%) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
-  100% { transform: none; }
-}
-.lid[data-gulp] {
-  animation: lid-gulp 620ms both;
-}
-@keyframes lid-gulp {
-  0% { transform: translateY(-26%) rotate(-14deg); animation-timing-function: ease-in; }
-  38% { transform: translateY(-20%) rotate(-10deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
-  58% { transform: translateY(2%) scale(1.05, 0.9); animation-timing-function: ease-out; }
-  78% { transform: translateY(-2.5%) scale(0.98, 1.04); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
+  0% { transform: translate(var(--aside), var(--above)); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0.1, 0.9, 0.8); }
+  12% { opacity: 1; }
+  46% { transform: translate(var(--aside), var(--mouth)); animation-timing-function: cubic-bezier(0.3, 0.4, 0.8, 0.8); }
+  76% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  88% { transform: translateY(-11%); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
+  100% { transform: none; opacity: 1; }
 }
 
 .bar {
@@ -273,6 +270,9 @@
 .winJar .heroJar {
   width: min(272px, 35vh);
 }
+.winJar .lid[data-open] {
+  transform: translate(15%, -14%) rotate(13deg);
+}
 .stage[data-phase='full'] .winJar .heroJar {
   transform-origin: 50% 100%;
   animation: jar-wait 1.5s ease-in-out infinite;
@@ -295,7 +295,7 @@
 @keyframes lid-off {
   0% { transform: none; }
   92% { opacity: 1; }
-  100% { transform: translate(120%, -300%) rotate(620deg); opacity: 0; }
+  100% { transform: translate(120%, -260%) rotate(560deg); opacity: 0; }
 }
 .stage:is([data-phase='pack'], [data-phase='ready']) .winJar {
   animation: jar-sink 620ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
@@ -323,6 +323,16 @@
   48% { transform: translateY(-34px) scale(1.14) rotate(9deg); animation-timing-function: ease-in-out; }
   74% { transform: translateY(8px) scale(0.96) rotate(-4deg); animation-timing-function: ease-in-out; }
   100% { transform: none; }
+}
+.stage[data-opening] {
+  pointer-events: none;
+}
+.stage[data-opening] :is(.title, .winFoot) {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.winPack[data-gone] {
+  opacity: 0;
 }
 .winFoot {
   display: grid;
@@ -358,9 +368,11 @@
 @media (prefers-reduced-motion: reduce) {
   .stage *,
   .spot[data-fresh],
-  .lid[data-gulp],
-  .body[data-gulp] {
+  .panel {
     animation: none !important;
+  }
+  .lid {
+    transition: none;
   }
   .rain {
     display: none;
@@ -371,6 +383,5 @@
   }
   .panel {
     transform: translateX(-50%);
-    animation: none;
   }
 }

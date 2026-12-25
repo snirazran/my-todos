@@ -9,12 +9,14 @@ import { hapticCelebrate } from '@/lib/haptics';
 import type { PackTier } from '@/lib/packs/tiers';
 import { useUIStore } from '@/lib/uiStore';
 import { Candy } from './Candy';
-import { CandyJar } from './CandyJar';
+import { CandyJar, FALL_MS, jarSpots, POUR_STEP_MS } from './CandyJar';
 import { CandyStage } from './CandyStage';
 import { JarMeter } from './JarMeter';
 import styles from './Candy.module.css';
 
 const LAND_AT = 420;
+const LIFT_AT = 780;
+const POUR_AT = 1000;
 const LEAVE_MS = 200;
 const RAIN = Array.from({ length: 12 }, (_, index) => ({
   side: index % 2 ? 'right' : 'left',
@@ -26,6 +28,8 @@ const RAIN = Array.from({ length: 12 }, (_, index) => ({
 
 export function CandyTime({ tier, celebrate, onDone }: { tier: PackTier; celebrate: boolean; onDone: () => void }) {
   const [landed, setLanded] = useState(false);
+  const [lidUp, setLidUp] = useState(false);
+  const [poured, setPoured] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const flies = useCandy((state) => state.fliesToday);
   const plus = useCandy((state) => state.morePlusFlies);
@@ -40,6 +44,17 @@ export function CandyTime({ tier, celebrate, onDone }: { tier: PackTier; celebra
     }, LAND_AT);
     return () => window.clearTimeout(timer);
   }, [celebrate]);
+
+  const spots = jarSpots(jar.have, jar.need);
+  useEffect(() => {
+    if (!spots) return;
+    const timers = [
+      window.setTimeout(() => setLidUp(true), LIFT_AT),
+      window.setTimeout(() => setPoured(true), POUR_AT),
+      window.setTimeout(() => setLidUp(false), POUR_AT + (spots - 1) * POUR_STEP_MS + FALL_MS * 0.8),
+    ];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [spots]);
 
   const leave = () => {
     if (leaving) return;
@@ -58,7 +73,7 @@ export function CandyTime({ tier, celebrate, onDone }: { tier: PackTier; celebra
       </span>
       <div className={styles.column}>
         <div className={styles.dropIn}>
-          <CandyJar have={landed ? jar.have : 0} need={jar.need} pour gulp={landed ? 1 : 0} className={styles.heroJar} />
+          <CandyJar have={poured ? jar.have : 0} need={jar.need} pour open={lidUp} className={styles.heroJar} />
         </div>
         <WinTitle text="Candy time!" rarity="legendary" shown={landed} className={styles.title} />
         <p className={styles.detail}>

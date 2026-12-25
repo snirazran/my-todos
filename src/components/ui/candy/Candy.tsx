@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export const CANDY_COLORS = ['pink', 'yellow', 'blue', 'purple', 'orange', 'green'] as const;
+export const CANDY_COLORS = ['red', 'yellow', 'blue', 'purple', 'orange', 'teal'] as const;
 
 export const candySrc = (index: number) => `/candy/${CANDY_COLORS[Math.abs(index) % CANDY_COLORS.length]}.webp`;
 

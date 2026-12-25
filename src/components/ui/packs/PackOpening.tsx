@@ -44,8 +44,12 @@ export type PackCard = {
   ready: boolean;
 };
 
-type Act = 'loading' | 'drop' | 'idle' | 'tear' | 'back' | 'wait' | 'peek' | 'build' | 'launch' | 'reveal';
+export type PackArrival = { rect: DOMRect; onShown: () => void };
 
+type Act = 'loading' | 'glide' | 'drop' | 'idle' | 'tear' | 'back' | 'wait' | 'peek' | 'build' | 'launch' | 'reveal';
+
+const FADE = 0.12;
+const GLIDE = 0.5;
 const DROP_AT = 0.12;
 const FALL = 0.45;
 const HINT_AT = 0.7;
@@ -89,6 +93,7 @@ export function PackOpening({
   header,
   mascot,
   hold = 0,
+  arrive,
   packLabel = 'pack',
   className,
 }: {
@@ -101,6 +106,7 @@ export function PackOpening({
   header?: ReactNode;
   mascot?: (torn: boolean) => ReactNode;
   hold?: number;
+  arrive?: PackArrival;
   packLabel?: string;
   className?: string;
 }) {
@@ -123,8 +129,8 @@ export function PackOpening({
   const [ready, setReady] = useState(false);
 
   const tilt = usePackTilt(root, !torn && !still);
-  const latest = useRef({ rarity, failures, onRip, onRevealed });
-  latest.current = { rarity, failures, onRip, onRevealed };
+  const latest = useRef({ rarity, failures, onRip, onRevealed, arrive });
+  latest.current = { rarity, failures, onRip, onRevealed, arrive };
   const input = useRef({ down: false, id: -1, startX: 0, x: 0, moved: 0, aim: 0, auto: false, side: 1 as TearSide, taps: 0, poke: false, lastX: 0, lastAt: 0, speed: 0 });
   const box = useRef({ left: 0, right: 0 });
 
@@ -167,6 +173,7 @@ export function PackOpening({
     let failuresSeen = 0;
     let hinted = false;
     let landedOnce = false;
+    let arrived = false;
     let readyOnce = false;
     let front = false;
     let shake = 0;
@@ -283,8 +290,27 @@ export function PackOpening({
       let heat = 0;
 
       if (act === 'loading') {
-        if (prepared && clock >= hold) enter('drop');
+        if (prepared && clock >= hold) enter(latest.current.arrive ? 'glide' : 'drop');
         return;
+      }
+
+      if (act === 'glide') {
+        const from = latest.current.arrive?.rect;
+        const k = still ? 1 : smooth((t - FADE) / GLIDE);
+        if (from) {
+          pose.x = lerp(from.left + from.width / 2, middle.x, k);
+          pose.y = lerp(from.top + from.height / 2, middle.y, k);
+          pose.width = lerp(from.width, packWidth, k);
+        }
+        const swell = still ? 0 : Math.sin(Math.PI * k) * 0.05;
+        pose.scaleX = 1 + swell;
+        pose.scaleY = 1 + swell;
+        pose.alpha = clamp(t / FADE);
+        if (t > FADE && !arrived) {
+          arrived = true;
+          latest.current.arrive?.onShown();
+        }
+        if (t > FADE + GLIDE) enter('idle');
       }
 
       if (act === 'drop') {
@@ -591,7 +617,7 @@ export function PackOpening({
         flash.current.style.opacity = (peak * 0.82).toFixed(3);
       }
       if (glow.current) {
-        glow.current.style.opacity = (act === 'reveal' ? 1 - clamp(since / 0.3) : act === 'drop' ? clamp(t / 0.4) : 1).toFixed(3);
+        glow.current.style.opacity = (act === 'reveal' ? 1 - clamp(since / 0.3) : act === 'drop' || act === 'glide' ? clamp(t / 0.4) : 1).toFixed(3);
       }
       if (world.current) {
         const power = act === 'reveal' ? shake * (1 - clamp(since / 0.3)) : 0;

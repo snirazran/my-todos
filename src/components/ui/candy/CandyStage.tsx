@@ -12,7 +12,9 @@ export function CandyStage({ label, leaving, onEscape, children, ...state }: {
   onEscape: () => void;
   children: ReactNode;
   'data-phase'?: string;
+  'data-opening'?: boolean;
 }) {
+  const opening = state['data-opening'];
   const box = useRef<HTMLDivElement | null>(null);
   const escape = useRef(onEscape);
   escape.current = onEscape;
@@ -27,6 +29,7 @@ export function CandyStage({ label, leaving, onEscape, children, ...state }: {
   }, []);
 
   useEffect(() => {
+    if (opening) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -41,7 +44,7 @@ export function CandyStage({ label, leaving, onEscape, children, ...state }: {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+  }, [opening]);
 
   return createPortal(
     <div

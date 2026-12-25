@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
-import { enqueueQuestRewardReveal, openWonPack, presentFlyReward, pressedRect } from '@/components/ui/questRewardReveal';
+import { openWonPack, presentFlyReward, pressedRect } from '@/components/ui/questRewardReveal';
 import { useInventory } from '@/hooks/useInventory';
 import { bonusShown, resetBonuses, useNextBonus, type QueuedBonus } from '@/lib/bonus/store';
 import { isBigBonus } from '@/lib/bonus/types';
@@ -34,6 +34,7 @@ const EDGE = 12;
 const TOP_CLEAR = 96;
 const BOTTOM_CLEAR = 120;
 const POP_FLIES = 5;
+const BACKDROP_MS = 650;
 
 function anchorOf(bonus: QueuedBonus): DOMRect | null {
   if (bonus.kind === 'steps') return pressedRect();
@@ -154,11 +155,24 @@ export function BonusHost() {
   };
 
   const gift = current.giftItemId;
-  const prizes = { catalog, isPremium: !!wallet?.isPremium };
-  const openGift = () => {
-    if (!gift) return;
-    if (current.flies > 0) enqueueQuestRewardReveal({ grantedItemIds: [gift] }, prizes);
-    else openWonPack(gift, prizes);
+  const openGift = (rect: DOMRect, hidePack: () => void) => {
+    const finish = () => {
+      setCurrent(null);
+      winJar(false);
+    };
+    if (!gift) return finish();
+    openWonPack(gift, {
+      catalog,
+      isPremium: !!wallet?.isPremium,
+      arrive: {
+        rect,
+        onShown: () => {
+          hidePack();
+          window.setTimeout(finish, BACKDROP_MS);
+        },
+      },
+      onDone: () => land([]),
+    });
   };
 
   if (current.kind === 'candy') {
@@ -172,11 +186,7 @@ export function BonusHost() {
       <JarWin
         tier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
         need={jarNeed}
-        onDone={() => {
-          setCurrent(null);
-          winJar(false);
-          openGift();
-        }}
+        onOpen={openGift}
       />
     );
   }
@@ -191,9 +201,8 @@ export function BonusHost() {
       onCollect={(spots) => {
         setCurrent(null);
         land(spots);
-        if (!gift) return;
-        window.setTimeout(openGift, current.flies > 0 ? 1100 : 0);
       }}
+      onOpen={openGift}
     />
   );
 }
