@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useReducedMotion } from 'framer-motion';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { WinPrimary } from '@/components/ui/win/WinButtons';
@@ -11,13 +12,14 @@ import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { warmPacks } from '@/lib/packs/packRenderer';
 import type { PackTier } from '@/lib/packs/tiers';
 import { Candy } from './Candy';
-import { CandyJar, FALL_MS } from './CandyJar';
+import { CandyJar, FALL_MS, landingTurn } from './CandyJar';
 import { CandyStage } from './CandyStage';
 import { createCandyBurst } from './candyBurst';
+import { tossHeight } from './toss';
 import styles from './Candy.module.css';
 
-const LIFT_AT = 260;
-const FLY_AT = 160;
+const LIFT_AT = 160;
+const FLY_AT = 340;
 const FLIGHT_MS = 900;
 const FALLEN_AT = FALL_MS * 0.8;
 const FULL_AT = 260;
@@ -96,27 +98,29 @@ export function JarWin({ tier, need, colors, from, onOpen }: {
       const y0 = source ? source.top + source.height / 2 : -size;
       const x1 = target.left + target.width / 2;
       const y1 = target.top + target.height * 0.04;
-      const top = source ? Math.max(size * 0.7, target.top - size * 1.1) : y1;
-      const lift = 2 * top - (y0 + y1) / 2;
+      const turn = landingTurn(need, need);
+      const height = tossHeight(y0, y1, Math.max(size * 0.7, target.top - size * 1.5));
       flight = node.animate(Array.from({ length: 17 }, (_, step) => {
         const t = step / 16;
-        const y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * lift + t * t * y1;
         const scale = t < 0.6 ? 0.5 + (t / 0.6) * 0.9 : 1.4 - ((t - 0.6) / 0.4) * 0.4;
         return {
           width: `${size}px`,
           height: `${size}px`,
           opacity: 1,
-          transform: `translate(${x0 + (x1 - x0) * t - size / 2}px, ${y - size / 2}px) scale(${scale}) rotate(${(t - 1) * 380}deg)`,
+          transform: `translate(${x0 + (x1 - x0) * (1 - (1 - t) ** 2) - size / 2}px, ${height(t) - size / 2}px) scale(${scale}) rotate(${turn + (t - 1) * 380}deg)`,
         };
-      }), { duration: FLIGHT_MS, easing: 'cubic-bezier(0.35, 0.1, 0.65, 1)' });
-      flight.onfinish = land;
+      }), { duration: FLIGHT_MS, fill: 'both' });
+      flight.onfinish = () => {
+        flushSync(land);
+        requestAnimationFrame(() => flight?.cancel());
+      };
     }, FLY_AT);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       if (flight) flight.onfinish = null;
       flight?.cancel();
     };
-  }, [still]);
+  }, [still, need]);
 
   const mouth = () => {
     const rect = jar.current?.getBoundingClientRect();

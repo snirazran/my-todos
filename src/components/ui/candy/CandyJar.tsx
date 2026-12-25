@@ -31,6 +31,8 @@ export function jarSpots(have: number, need: number) {
   return Math.max(1, Math.min(SPOTS.length, Math.floor((have / Math.max(1, need)) * SPOTS.length)));
 }
 
+export const landingTurn = (have: number, need: number) => SPOTS[Math.max(1, jarSpots(have, need)) - 1][2];
+
 export function CandyJar({
   have,
   need,
@@ -74,7 +76,7 @@ export function CandyJar({
             <span
               key={index}
               className={styles.spot}
-              data-fresh={index >= from || undefined}
+              data-fresh={index < from ? undefined : pour ? 'pour' : 'drop'}
               style={{
                 left: `${x}%`,
                 top: `${y}%`,

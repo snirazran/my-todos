@@ -45,6 +45,14 @@ function anchorOf(bonus: QueuedBonus): DOMRect | null {
   return new DOMRect(rect.left, rect.top, rect.width, 20);
 }
 
+function candyAnchor(bonus: QueuedBonus): DOMRect | null {
+  const row = anchorOf(bonus);
+  if (!row || !bonus.taskId) return row;
+  const pad = document.querySelector(`[data-task-id="${CSS.escape(bonus.taskId)}"] [data-completion-target]`);
+  const rect = pad?.getBoundingClientRect();
+  return rect?.width ? rect : new DOMRect(row.right - 64, row.top, 56, 56);
+}
+
 export function FloatingTag({ bonus, onLand, onDone }: { bonus: QueuedBonus; onLand: (spots: DOMRect[]) => void; onDone: () => void }) {
   const box = useRef<HTMLDivElement | null>(null);
   const fly = useRef<HTMLSpanElement | null>(null);
@@ -177,7 +185,7 @@ export function BonusHost() {
 
   if (current.kind === 'candy') {
     return (
-      <CandyDrop key={current.id} index={candyColor(current.taskId ?? current.id)} from={anchorOf(current)} onDone={() => setCurrent(null)} />
+      <CandyDrop key={current.id} index={candyColor(current.taskId ?? current.id)} from={candyAnchor(current)} onDone={() => setCurrent(null)} />
     );
   }
   if (current.kind === 'full') return <CandyTime tier={jarTier} celebrate onDone={closeCandy} />;
@@ -187,7 +195,7 @@ export function BonusHost() {
         tier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
         need={jarNeed}
         colors={current.colors}
-        from={anchorOf(current)}
+        from={candyAnchor(current)}
         onOpen={openGift}
       />
     );

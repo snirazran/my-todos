@@ -19,12 +19,12 @@
 .lid {
   position: absolute;
   inset: 0;
-  transform-origin: 74% 34%;
+  transform-origin: 23% 32%;
   transition: transform 190ms cubic-bezier(0.5, 0, 0.85, 0.6);
 }
 .lid[data-open] {
-  transform: translate(25%, -25%) rotate(19deg);
-  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.3, 1.35);
+  transform: translate(-2%, -3%) rotate(-91deg);
+  transition: transform 300ms cubic-bezier(0.3, 0.7, 0.35, 1.25);
 }
 .glass {
   position: absolute;
@@ -37,6 +37,16 @@
 }
 .spot[data-fresh] {
   animation: candy-fall 560ms var(--wait) both;
+}
+.spot[data-fresh='drop'] {
+  animation: candy-drop 460ms both;
+}
+@keyframes candy-drop {
+  0% { transform: translate(var(--aside), var(--above)); animation-timing-function: linear; }
+  24% { transform: translate(var(--aside), var(--mouth)); animation-timing-function: cubic-bezier(0.4, 0.3, 0.8, 0.8); }
+  60% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  80% { transform: translateY(-11%); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
+  100% { transform: none; }
 }
 @keyframes candy-fall {
   0% { transform: translate(var(--aside), var(--above)); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0.1, 0.9, 0.8); }
@@ -98,7 +108,7 @@
   position: fixed;
   z-index: 1640;
   left: 50%;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(env(safe-area-inset-top) + 40px);
   display: flex;
   width: min(calc(100% - 24px), 380px);
   align-items: center;
@@ -115,12 +125,12 @@
     panel-out 240ms ease-in 2480ms forwards;
 }
 @keyframes panel-in {
-  from { transform: translate(-50%, -130%) scale(0.9); }
+  from { transform: translate(-50%, -170%) scale(0.9); }
   to { transform: translate(-50%, 0); }
 }
 @keyframes panel-out {
   from { transform: translate(-50%, 0); }
-  to { transform: translate(-50%, -140%); }
+  to { transform: translate(-50%, -180%); }
 }
 .flyer {
   position: fixed;
@@ -269,9 +279,6 @@
 }
 .winJar .heroJar {
   width: min(272px, 35vh);
-}
-.winJar .lid[data-open] {
-  transform: translate(15%, -14%) rotate(13deg);
 }
 .stage[data-phase='full'] .winJar .heroJar {
   transform-origin: 50% 100%;
