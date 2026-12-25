@@ -2,7 +2,7 @@
 
 import { createFlySprite, FLY_ART_RATIO } from '@/lib/flySprite';
 import { hapticTick } from '@/lib/haptics';
-import { playTaskAdd, TASK_ADD_LEAD_MS } from '@/lib/catchSounds';
+import { playTaskAdd } from '@/lib/catchSounds';
 
 const FRESH_TTL_MS = 4000;
 const fresh = new Map<string, number>();
@@ -658,7 +658,7 @@ export function playTaskEntrance(
   }
   if (!silentEntrances.has(id)) {
     window.setTimeout(() => hapticTick(), landAt + 60);
-    window.setTimeout(() => playTaskAdd(), landAt + 60 - TASK_ADD_LEAD_MS);
+    window.setTimeout(() => playTaskAdd(), landAt + 60);
   }
 }
 
