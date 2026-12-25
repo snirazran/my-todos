@@ -10,13 +10,8 @@ import { PlanSwitch, PlusAccountPrompt, usePlusPaywall } from '@/components/ui/P
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import type { PlusPriceInfo } from '@/lib/purchases';
-import {
-  formatTrialPeriod,
-  ONBOARDING_PLUS_OFFERING,
-  TRIAL_REMINDER_LEAD_MS,
-  trialEndsAt,
-  type TrialPeriod,
-} from '@/lib/plusPaywall';
+import { formatTrialPeriod, ONBOARDING_PLUS_OFFERING } from '@/lib/plusPaywall';
+import { TRIAL_REMINDER_LEAD_MS, trialDates, type TrialPeriod } from '@/lib/plus/trialDates';
 import { cn } from '@/lib/utils';
 import type { WardrobeSlot } from '@/components/ui/frog';
 import { ONBOARDING_SPLIT_BAR_CLASS, ONBOARDING_SPLIT_STEP_CLASS } from './OnboardingFrogHeader';
@@ -122,15 +117,14 @@ const UNIT = { D: 'day', W: 'week', M: 'month', Y: 'year' } as const;
 
 const shortDate = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-function trialDates(trial: TrialPeriod, start: Date) {
-  const end = trialEndsAt(trial, start);
-  const reminder = new Date(end.getTime() - TRIAL_REMINDER_LEAD_MS);
+function timelineDates(trial: TrialPeriod, start: Date) {
+  const { end, reminder, hasReminder } = trialDates(trial, start);
   const dayCount = (date: Date) => Math.round((date.getTime() - start.getTime()) / DAY_MS);
   const label = (date: Date) => (dayCount(end) <= 31 ? `Day ${dayCount(date)}` : shortDate(date));
   return {
     end,
     reminder,
-    hasReminder: reminder.getTime() - start.getTime() >= 12 * 60 * 60 * 1000,
+    hasReminder,
     label,
   };
 }
@@ -275,7 +269,7 @@ function OfferTimeline({
   remindersOn: boolean;
   action: ReactNode;
 }) {
-  const { end, reminder, hasReminder, label } = trialDates(trial, start);
+  const { end, reminder, hasReminder, label } = timelineDates(trial, start);
   const endTitle = label(end);
   const rows: Array<{ key: string; icon: ReactNode; title: string; body: string; action?: ReactNode }> = [
     {
@@ -424,7 +418,7 @@ export default function PlusStep({ frogName, indices, onDone }: Props) {
   }, [mounted]);
 
   const trial = inDays(selected?.trialPeriod ?? null);
-  const dates = trial ? trialDates(trial, start) : null;
+  const dates = trial ? timelineDates(trial, start) : null;
   const canRemind = notifications.isEnabled || notifications.canEnable;
   const save = savePercent(selected);
   const pages: Page[] = [

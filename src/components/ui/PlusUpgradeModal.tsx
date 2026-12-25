@@ -11,6 +11,7 @@ import { PondWordmark } from './PondWordmark';
 import { Icon } from '@/components/ui/Icon';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import { PlusComparison } from './plus/PlusComparison';
+import { TrialTimeline } from './plus/TrialTimeline';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -33,9 +34,9 @@ import {
   getPlusContext,
   focusedOffer,
   trialDays,
-  type TrialPeriod,
 } from '@/lib/plusPaywall';
 import { onJourney, planJourney } from '@/lib/plus/journey';
+import type { TrialPeriod } from '@/lib/plus/trialDates';
 import type { PlusFocus } from '@/lib/plus/rewards';
 import { BonusButton, EMPTY_DEMO, openBonuses, PlanPond, PlusPlayground, PlusPromise } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -62,6 +63,7 @@ import { cn } from '@/lib/utils';
 import { randomUUID } from '@/lib/uuid';
 import styles from './plus/UpgradeOffer.module.css';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 
 type View = 'offer' | 'compare';
 type Step = 'offer' | 'checkout';
@@ -626,6 +628,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     { revalidateOnFocus: false },
   );
   const [picked, setDemo] = useState(EMPTY_DEMO);
+  const notifications = useNotificationStatus();
   const wideCheckout = useMediaQuery('(min-width: 820px) and (min-height: 620px)');
   const [entered, setEntered] = useState(false);
   const transition = { duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' } as const;
@@ -774,18 +777,21 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                           {!wideCheckout && benefits}
                           {deadline && <p className="mb-2 text-center text-[13px] font-bold text-primary">{deadline}</p>}
                           <OfferPlans discount={yearlyDeal ? discount : 0} plan={plan} onSelect={selectPlan} pricing={pricing} busy={purchasing || pricingLoading} />
-                          {selected && !pricingLoading && (
+                          {selected && !pricingLoading && (selected.trialPeriod ? (
+                            <TrialTimeline trial={selected.trialPeriod} price={`${selected.priceString}/${period}`}
+                              intro={selected.hasIntroPrice} notifications={notifications} />
+                          ) : (
                             <div aria-live="polite" className={styles.billing}>
                               <div>
                                 <span>Today</span>
-                                <b>{freeFor ? `${freeFor} free` : selected.hasIntroPrice ? 'Intro price at checkout' : selected.priceString}</b>
+                                <b>{selected.hasIntroPrice ? 'Intro price at checkout' : selected.priceString}</b>
                               </div>
                               <div>
-                                <span>{freeFor && !selected.hasIntroPrice ? 'After your trial' : 'Renews'}</span>
-                                <b>{freeFor || selected.hasIntroPrice ? `${selected.priceString}/${period}` : plan === 'yearly' ? 'Every year' : 'Every month'}</b>
+                                <span>Renews</span>
+                                <b>{selected.hasIntroPrice ? `${selected.priceString}/${period}` : plan === 'yearly' ? 'Every year' : 'Every month'}</b>
                               </div>
                             </div>
-                          )}
+                          ))}
                         </>
                       )}
                       <button type="button" className={styles.compare} onClick={() => changeView('compare')} disabled={purchasing}>

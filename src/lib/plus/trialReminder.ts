@@ -5,37 +5,19 @@ import {
 } from '@/lib/revenuecat';
 import { sendPlusPush } from '@/lib/plus/push';
 import { TRIAL_ENDING_LEAD_MS, trialEndingAt } from '@/lib/plus/trialEnding';
-import { TRIAL_REMINDER_LEAD_MS, trialReminderPush } from '@/lib/plusPaywall';
+import { dayKeyIn, isQuietHour, trialReminderDue } from '@/lib/plus/trialReminderDue';
+import { trialReminderPush } from '@/lib/plusPaywall';
 import {
   PLUS_PREVIEW_ENDING_LEAD_MS,
   plusPreviewState,
   previewEndPush,
 } from '@/lib/plus/preview';
 
-const QUIET_START_HOUR = 21;
-const QUIET_END_HOUR = 9;
-const LAST_CHANCE_MS = 10 * 60 * 60 * 1000;
-
 type Candidate = {
   _id: string;
   plusSubscription?: PlusSubscriptionSnapshot;
   notificationPrefs?: { timezone?: string };
 };
-
-function hourIn(tz: string) {
-  try {
-    return parseInt(
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: tz,
-        hour: 'numeric',
-        hour12: false,
-      }).format(new Date()),
-      10,
-    );
-  } catch {
-    return new Date().getUTCHours();
-  }
-}
 
 function dateIn(iso: string, tz: string) {
   try {
@@ -49,28 +31,6 @@ function dateIn(iso: string, tz: string) {
   }
 }
 
-function dayKeyIn(date: Date, tz: string) {
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
-function isDue(sub: PlusSubscriptionSnapshot | undefined, now: number) {
-  if (!sub || sub.periodType !== 'trial' || !sub.willRenew || !sub.expiresAt) {
-    return false;
-  }
-  if (sub.trialReminderFor === sub.expiresAt) return false;
-  const left = new Date(sub.expiresAt).getTime() - now;
-  return left > 0 && left <= TRIAL_REMINDER_LEAD_MS;
-}
-
 export async function runPlusTrialReminders() {
   const now = Date.now();
   const candidates = await UserModel.find({
@@ -82,12 +42,8 @@ export async function runPlusTrialReminders() {
 
   let sent = 0;
   for (const user of candidates) {
-    if (!isDue(user.plusSubscription, now)) continue;
     const tz = user.notificationPrefs?.timezone || 'UTC';
-    const hour = hourIn(tz);
-    const quiet = hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
-    const left = new Date(user.plusSubscription!.expiresAt!).getTime() - now;
-    if (quiet && left > LAST_CHANCE_MS) continue;
+    if (!trialReminderDue(user.plusSubscription, now, tz)) continue;
 
     try {
       await syncPremiumFromRevenueCat(user._id);
@@ -98,11 +54,12 @@ export async function runPlusTrialReminders() {
       .select('plusSubscription')
       .lean<{ plusSubscription?: PlusSubscriptionSnapshot } | null>();
     const sub = fresh?.plusSubscription;
-    if (!isDue(sub, now) || !sub?.expiresAt) continue;
+    if (!trialReminderDue(sub, now, tz) || !sub?.expiresAt) continue;
 
     const accepted = await sendPlusPush(user._id, {
       type: 'plus_trial_reminder',
       path: '/?plus=membership',
+      ttl: new Date(sub.expiresAt).getTime() - now,
       ...trialReminderPush(dateIn(sub.expiresAt, tz)),
     });
     if (!accepted) continue;
@@ -133,8 +90,7 @@ export async function runPlusTrialEndingReminders() {
     const due = trialEndingAt(user.plusSubscription, now);
     if (!due || user.plusSubscription?.trialEndingFor === due) continue;
     const tz = user.notificationPrefs?.timezone || 'UTC';
-    const hour = hourIn(tz);
-    if (hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR) continue;
+    if (isQuietHour(new Date(now), tz)) continue;
 
     try {
       await syncPremiumFromRevenueCat(user._id);
@@ -191,8 +147,7 @@ export async function runPlusPreviewEndingReminders() {
     const state = plusPreviewState(user, now);
     if (state.phase !== 'active' || !state.endsAt) continue;
     const tz = user.notificationPrefs?.timezone || 'UTC';
-    const hour = hourIn(tz);
-    if (hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR) continue;
+    if (isQuietHour(new Date(now), tz)) continue;
     const when =
       dayKeyIn(new Date(state.endsAt), tz) === dayKeyIn(new Date(now), tz)
         ? 'today'
