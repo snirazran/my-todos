@@ -1,6 +1,6 @@
 import { WEEK_PARTY_LINE } from '@/lib/notifications/frogVoice';
 
-export type FrogSpeechEvent = 'welcome' | 'tap' | 'catch';
+export type FrogSpeechEvent = 'welcome' | 'tap' | 'catch' | 'candy';
 
 export const FLIES_RESCALED_LINE =
   'Fewer, fatter flies!\nPrices shrank 10× too,\nso you buy the same.';
@@ -316,10 +316,36 @@ const CATCH_RULES: Rule[] = [
   },
 ];
 
+const CANDY_RULES: Rule[] = [
+  {
+    tier: 5,
+    when: (f) => f.total >= 2 && f.done === f.total,
+    lines: [
+      'THE LAST ONE!\n*victory ribbit*',
+      'ALL DONE! I could cry.\nHappy frog tears.',
+      'Day: conquered.\nJar: sweeter.',
+    ],
+  },
+  {
+    tier: 1,
+    lines: [
+      'Straight in the jar!',
+      'Plop!',
+      'Nice shot!',
+      'One more for the jar.',
+      'Look at it fill up!',
+      'I won’t touch it.\nPromise.',
+      'Saving it for later.\nVery grown-up of me.',
+      'Sweet!',
+    ],
+  },
+];
+
 const RULES: Record<FrogSpeechEvent, Rule[]> = {
   welcome: WELCOME_RULES,
   tap: TAP_RULES,
   catch: CATCH_RULES,
+  candy: CANDY_RULES,
 };
 
 const RECENT_KEY = 'frog-speech:recent';

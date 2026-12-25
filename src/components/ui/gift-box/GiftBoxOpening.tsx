@@ -18,7 +18,7 @@ import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { PackArt } from '@/components/ui/packs/PackArt';
-import { PackOpening } from '@/components/ui/packs/PackOpening';
+import { PackOpening, type PackArrival } from '@/components/ui/packs/PackOpening';
 import { packTierForColor } from '@/lib/packs/tiers';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
@@ -65,6 +65,7 @@ export default function GiftBoxOpening({
   giftBoxId = 'gift_box_1',
   paused = false,
   bundle,
+  arrive,
 }: {
   onClose: () => void;
   onDismiss?: () => void;
@@ -72,6 +73,7 @@ export default function GiftBoxOpening({
   giftBoxId?: string;
   paused?: boolean;
   bundle?: GiftFlyBundle;
+  arrive?: PackArrival;
 }) {
   const { user } = useAuth();
   useAutoPopupHold('gift-opening', true);
@@ -267,6 +269,7 @@ export default function GiftBoxOpening({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        transition={arrive ? { duration: 0.6, ease: 'easeInOut' } : undefined}
         className="absolute inset-0 bg-[linear-gradient(180deg,#151c2e_0%,#0f1524_52%,#0a0f1a_100%)]"
       />
 
@@ -280,6 +283,7 @@ export default function GiftBoxOpening({
           {plusRound && <PlusNight torn={!!prize} />}
           <PackOpening
             hold={plusRound ? PLUS_ENTRANCE_S : 0}
+            arrive={round.id === 0 ? arrive : undefined}
             mascot={plusRound ? (torn) => <PlusScout torn={torn} /> : undefined}
             tier={tier}
             rarity={prize?.rarity ?? null}

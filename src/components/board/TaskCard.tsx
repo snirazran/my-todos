@@ -550,6 +550,7 @@ export default function TaskCard({
           }`}
         >
           <FlyPad
+            taskId={task.id}
             size={47}
             done={isDone || grabbing}
             paused={flyPaused}

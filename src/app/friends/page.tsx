@@ -25,6 +25,7 @@ import {
   useInventory,
 } from '@/hooks/useInventory';
 import { presentFlyReward } from '@/components/ui/questRewardReveal';
+import { takeBonuses } from '@/lib/bonus/store';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { POND_OVERLAY_BOTTOM } from '@/components/ui/friends/PondStage';
 import { PondScene, PondHeader, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
@@ -140,6 +141,7 @@ export default function FriendsPage() {
           amount: granted,
           balanceAfter,
         });
+        takeBonuses(data);
         void mutateFriends();
       } else {
         setClaimError(

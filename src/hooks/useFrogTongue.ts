@@ -1138,7 +1138,8 @@ function dressTip(
   flyEl: HTMLElement | null | undefined,
 ) {
   const image = tip?.querySelector('image');
-  const canvas = flyEl?.querySelector('canvas');
+  const candy = flyEl?.querySelector<HTMLImageElement>('img[data-candy]');
+  const canvas = candy ?? flyEl?.querySelector('canvas');
   if (!image || !flyEl || !canvas?.width || !canvas.offsetWidth) return;
   try {
     const slot = flyEl.getBoundingClientRect();
@@ -1147,7 +1148,7 @@ function dressTip(
     const h = canvas.offsetHeight;
     const dx = box.left + box.width / 2 - slot.left - slot.width / 2;
     const dy = box.top + box.height / 2 - slot.top - slot.height / 2;
-    image.setAttribute('href', canvas.toDataURL());
+    image.setAttribute('href', canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : canvas.src);
     image.setAttribute('x', `${dx - w / 2}`);
     image.setAttribute('y', `${dy - h / 2}`);
     image.setAttribute('width', `${w}`);

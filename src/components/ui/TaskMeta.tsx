@@ -10,6 +10,8 @@ import {
   Timer,
 } from 'lucide-react';
 import { formatFocusSpan } from '@/components/ui/TaskAdornments';
+import { BonusChip } from '@/components/ui/bonus/BonusChip';
+import type { StreakBonusAhead } from '@/lib/bonus/types';
 import { cn } from '@/lib/utils';
 
 export type TaskMetaTag = { id: string; name: string; color?: string };
@@ -169,6 +171,7 @@ export function TaskMetaLine({
   fromCalendar = false,
   focusSeconds = 0,
   streak = 0,
+  streakBonus,
   trailing,
   className,
 }: {
@@ -181,6 +184,7 @@ export function TaskMetaLine({
   fromCalendar?: boolean;
   focusSeconds?: number;
   streak?: number;
+  streakBonus?: StreakBonusAhead;
   trailing?: React.ReactNode;
   className?: string;
 }) {
@@ -188,7 +192,7 @@ export function TaskMetaLine({
   const more = (tags?.length ?? 0) - 1;
   const hasTime = !!(startTime || activePhase);
   const streakOnly = !tag && !hasTime && !fromCalendar && !focusSeconds && !trailing;
-  if (streakOnly && streak <= 0) return null;
+  if (streakOnly && streak <= 0 && !streakBonus) return null;
 
   const TimeIcon = fromCalendar ? CalendarDays : Clock;
   const PhaseIcon = activePhase === 'break' ? Coffee : Timer;
@@ -254,6 +258,7 @@ export function TaskMetaLine({
           )}
         </span>
       )}
+      {streakBonus && <BonusChip {...streakBonus} />}
       {focusSeconds > 0 && (
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-primary">
           <Clock aria-label="Time focused" className="size-3.5" strokeWidth={2.25} />

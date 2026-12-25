@@ -120,6 +120,7 @@ const UserSchema = new Schema<UserDoc>(
     journalRewards: { type: Schema.Types.Mixed, default: undefined, select: false },
     countdownGala: { type: Schema.Types.Mixed, default: undefined, select: false },
     taskStreakQueue: { type: [Schema.Types.Mixed], default: undefined },
+    bonusInbox: { type: [Schema.Types.Mixed], default: undefined },
     duoWeekGift: { type: Schema.Types.Mixed, default: undefined },
     dailyQuestReroll: { type: Schema.Types.Mixed, default: undefined },
     giftDoubleClaim: { type: Schema.Types.Mixed, default: undefined },
