@@ -748,9 +748,10 @@ function MobileSheet({
 
 
   const timerSheetOpen = useFrogodoroUiStore((state) => state.openSheets > 0);
+  const memoryAction = useMemoryAlbum((state) => state.action);
   useEffect(() => {
-    if (isOpen && timerSheetOpen) onClose();
-  }, [isOpen, timerSheetOpen, onClose]);
+    if (isOpen && (timerSheetOpen || memoryAction)) onClose();
+  }, [isOpen, timerSheetOpen, memoryAction, onClose]);
 
   useEffect(() => {
     if (!isOpen || isMobile) return;
@@ -943,9 +944,9 @@ function MobileSheet({
         onOpenPlus={() => setPlusOpen(true)}
         onOpenPlace={(place) => {
           router.push(place === 'closet' ? '/wardrobe' : '/friends');
-          if (place === 'memories') useMemoryAlbum.setState({ requested: true });
           onClose();
         }}
+        onLeave={onClose}
         onCreateAccount={() => {
           router.push('/login?upgrade=1');
           onClose();

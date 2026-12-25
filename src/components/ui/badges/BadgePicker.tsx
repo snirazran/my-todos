@@ -4,38 +4,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue, type PanInfo } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import useSWR, { mutate } from 'swr';
 import { AchievementBadge, badgeGrade } from '@/components/quests/AchievementBadge';
 import { GUIDES, levelGoal } from '@/components/quests/MilestonesCard';
 import {
   MomentArt, MomentCopy, MomentFooter, momentLine, momentPrimary, momentQuiet, MomentStage, useMomentStage,
 } from '@/components/ui/friends/MomentStage';
-import { focusTrackKey } from '@/components/ui/focus/useFocusTrack';
-import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
-import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { ShownBadge } from '@/lib/friends/badge';
-import type { FriendSummary } from '@/lib/friends/indices';
 import { launchSticker } from '@/lib/friends/stickerFlight';
 import { hapticTick } from '@/lib/haptics';
+import { patchProfileStory } from '@/lib/profile/cache';
 import { MILESTONE_METRICS, type MilestoneRowView } from '@/lib/quests/milestones';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
-import { badgeFlightId } from './BadgeSpot';
 import styles from './Badges.module.css';
 
 export type BadgeRow = Pick<MilestoneRowView,
   'trackId' | 'name' | 'metric' | 'claimedLevel' | 'readyLevels' | 'progress' | 'target' | 'targets' | 'repeatEvery'
 >;
 
+export const badgeFlightId = (trackId: string) => 'badge:' + trackId;
+
 const SPIN = { type: 'spring', duration: 0.55, bounce: 0.18 } as const;
 const DRAG_STEP = 118;
 
 const wrap = (value: number, count: number) => ((value % count) + count) % count;
-
-export function useBadges(active: boolean) {
-  const { data, error } = useSWR<{ achievements?: BadgeRow[] | null }>(active ? focusTrackKey() : null, bootstrapFetcher, { revalidateOnFocus: false });
-  return { badges: data ? data.achievements ?? null : error ? null : undefined };
-}
 
 async function showBadge(badge: ShownBadge | null) {
   const response = await fetch('/api/friends/pond', {
@@ -45,18 +37,13 @@ async function showBadge(badge: ShownBadge | null) {
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Could not save this. Try again.');
-  await mutate<{ me: FriendSummary | null }>(
-    (key) => typeof key === 'string' && key.startsWith('/api/friends?'),
-    (current) => (current?.me ? { ...current, me: { ...current.me, badge } } : current),
-    { revalidate: false },
-  );
-  mutateFriendsCaches();
+  await patchProfileStory({ badge });
 }
 
 type Props = {
   badges?: BadgeRow[] | null;
   shownId?: string | null;
-  onShown?: (trackId: string | null) => void;
+  onLeave: () => void;
   onClose: () => void;
 };
 
@@ -101,7 +88,7 @@ function RingBadge({ row, index, count, turn, spread, front, onPick }: {
   );
 }
 
-function BadgeRing({ badges, shownId, onShown }: Omit<Props, 'badges'> & { badges: BadgeRow[] }) {
+function BadgeRing({ badges, shownId, onLeave }: Omit<Props, 'badges'> & { badges: BadgeRow[] }) {
   const { close, setBusy } = useMomentStage();
   const reduceMotion = useReducedMotion();
   const router = useRouter();
@@ -185,7 +172,6 @@ function BadgeRing({ badges, shownId, onShown }: Omit<Props, 'badges'> & { badge
     setError('');
     try {
       await showBadge(next && { trackId: next.trackId, name: next.name, metric: next.metric, level: next.claimedLevel });
-      onShown?.(next?.trackId ?? null);
       const art = next && ring.current?.querySelector<HTMLElement>(`[data-badge="${CSS.escape(next.trackId)}"]`);
       if (art && !reduceMotion) {
         launchSticker(badgeFlightId(next.trackId), art.getBoundingClientRect());
@@ -222,10 +208,10 @@ function BadgeRing({ badges, shownId, onShown }: Omit<Props, 'badges'> & { badge
       {owned ? <>
         <button type="button" disabled={saving} className={momentPrimary} onClick={() => { if (shown) close(); else void save(row); }}>
           {saving && <Loader2 size={20} className="animate-spin" aria-hidden />}
-          {shown ? 'Keep this one' : 'Show it on my lily pad'}
+          {shown ? 'Keep this one' : 'Show it on my profile'}
         </button>
         <button type="button" disabled={saving} className={momentQuiet} onClick={() => { if (shown) void save(null); else close(); }}>
-          {shown ? 'Take it off my lily pad' : 'Not now'}
+          {shown ? 'Take it off my profile' : 'Not now'}
         </button>
       </> : <>
         {!row.readyLevels && (
@@ -239,6 +225,7 @@ function BadgeRing({ badges, shownId, onShown }: Omit<Props, 'badges'> & { badge
         <button type="button" className={momentPrimary} onClick={() => {
           hapticTick();
           close();
+          onLeave();
           if (row.readyLevels) router.push('/quests#achievements');
           else startGuide(GUIDES[row.metric]);
         }}>

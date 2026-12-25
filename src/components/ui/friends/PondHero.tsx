@@ -9,8 +9,6 @@ import { PondPlank, PondPost } from './PondPlank';
 import { PlusPad } from './PlusPad';
 import { PlusFirefly } from './PlusFirefly';
 import { FocusBubble, FOCUS_BOB, useFocusLeft } from './FocusBubble';
-import { AchievementBadge } from '@/components/quests/AchievementBadge';
-import { BadgeSpot } from '@/components/ui/badges/BadgeSpot';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import React from 'react';
 import { useRouter } from 'next/navigation';
@@ -25,10 +23,6 @@ import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
 import { GrowPondCard } from './GrowPondCard';
 import { FRIEND_PADS, MY_PAD, pickSeats, readSeen, SIGN_SRC, writeSeen, type Pad } from './pondPads';
 import { PondStage, POND_BANNER } from './PondStage';
-import { isKeepsakeId, type Keepsake } from '@/lib/friends/social';
-import { MemoryArt } from '@/components/ui/memories/MemoryArt';
-import { MemorySpot } from '@/components/ui/memories/MemorySpot';
-import type { ShownBadge } from '@/lib/friends/badge';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
@@ -118,7 +112,7 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
       <button
         type="button"
         onClick={() => { hapticTick(); onOpen(friend); }}
-        aria-label={'Visit ' + name + "'s pond" + (focus.focusing ? ', in focus' : '') + (status ? ', ' + status.toLowerCase() : '') + (friend.badge ? ', ' + friend.badge.name + ' level ' + friend.badge.level : '') + (friend.premium ? ', Frogress Plus member' : '')}
+        aria-label={'Visit ' + name + "'s pond" + (focus.focusing ? ', in focus' : '') + (status ? ', ' + status.toLowerCase() : '') + (friend.premium ? ', Frogress Plus member' : '')}
         className="pointer-events-auto absolute bottom-[4%] left-1/2 z-20 h-[54%] min-h-11 w-[72%] min-w-11 -translate-x-1/2 touch-manipulation rounded-[40%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         <FriendTag friend={friend} focus={focus.label} pad={pad} height={height} compact={sceneWidth < 340} />
@@ -128,11 +122,6 @@ function FriendOnPad({ friend, pad, sceneWidth, paused, onOpen }: {
           left={edge} right={edge + sceneWidth} perch={pad.far ? height * 0.38 - 31 : undefined} />
       )}
       <PinnedSticker pin={friend.stickerPin} size={Math.max(30, Math.round(width * .32))} />
-      {isKeepsakeId(friend.pinnedKeepsakeId) && (
-        <span aria-hidden className="absolute bottom-[8%] right-[-2%] z-10" style={{ width: Math.max(26, Math.round(width * .3)) }}>
-          <MemoryArt id={friend.pinnedKeepsakeId} className="aspect-square w-full" />
-        </span>
-      )}
     </motion.div>
   );
 }
@@ -142,7 +131,6 @@ function FriendTag({ friend, focus, pad, height, compact }: { friend: FriendSumm
   const showStatus = !small && !compact;
   const name = friend.name || friend.frogName;
   const status = statusLine(friend, focus);
-  const badge = compact ? null : friend.badge;
   const mark = focus
     ? <Headphones className="size-3 shrink-0" strokeWidth={3} />
     : <Check className="size-3 shrink-0" strokeWidth={4} />;
@@ -160,17 +148,13 @@ function FriendTag({ friend, focus, pad, height, compact }: { friend: FriendSumm
       )}
     >
       <PondPlank gold={friend.premium} className={cn('relative z-[1] max-w-full', small || compact ? 'min-h-6 text-[12px]' : 'min-h-7 text-[13px]',
-        friend.premium && (small || compact ? 'pl-3.5' : 'pl-[18px]'), badge && (small ? 'pr-[15px]' : 'pr-[22px]'))}>
+        friend.premium && (small || compact ? 'pl-3.5' : 'pl-[18px]'))}>
         {friend.premium && (
           <Icon name="frogPlus" className={cn(PLUS_CREST, small || compact ? '-left-[19px] size-[31px]' : '-left-[22px] size-[38px]')} />
         )}
         <span dir="auto" className="min-w-0 truncate leading-tight">{name}</span>
         {!showStatus && status && (
           <span className="flex shrink-0 items-center gap-0.5 tabular-nums">{mark}{!focus && friend.tasksToday}</span>
-        )}
-        {badge && (
-          <AchievementBadge metric={badge.metric} level={badge.level} fit className={cn('!absolute z-10 -translate-y-1/2 rotate-6',
-            small ? 'top-1/2 size-[27px]' : 'top-[34%] size-[33px]', pad.x > 50 ? (small ? '-right-[11px]' : '-right-[14px]') : (small ? '-right-4' : '-right-5'))} />
         )}
       </PondPlank>
       {status && showStatus && (
@@ -205,18 +189,13 @@ function SignOnPad({ pad, sceneWidth, onInvite }: { pad: Pad; sceneWidth: number
   );
 }
 
-export function PondScene({ indices, premium, badge, onOpenBadges, paused = false, friends, pinnedKeepsakeId, keepsakes, onOpenMemories, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
+export function PondScene({ indices, premium, paused = false, friends, stickerPin, onManageStickers, onOpenFriend, onInvite, children }: {
   stickerPin?: FriendSummary['stickerPin'];
   onManageStickers?: () => void;
   indices: Partial<Record<'skin' | 'hat' | 'body' | 'hand_item' | 'mood', number>>;
   premium?: boolean;
-  badge?: ShownBadge | null;
-  onOpenBadges?: () => void;
   paused?: boolean;
   friends: FriendSummary[];
-  pinnedKeepsakeId?: string | null;
-  keepsakes?: Keepsake[];
-  onOpenMemories?: () => void;
   onOpenFriend: (friend: FriendSummary) => void;
   onInvite: () => void;
   children?: React.ReactNode;
@@ -267,8 +246,6 @@ export function PondScene({ indices, premium, badge, onOpenBadges, paused = fals
                     className="pointer-events-auto absolute bottom-0 left-1/2 h-[72%] w-[64%] -translate-x-1/2 touch-manipulation rounded-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   />
                   <PinnedSticker mine pin={stickerPin} position="pad" size={stickerSize} onManage={onManageStickers} />
-                  {(badge || onOpenBadges) && <BadgeSpot badge={badge} size={Math.min(57, Math.round(sceneWidth * 0.146))} onOpen={onOpenBadges} />}
-                  {keepsakes && <MemorySpot pinnedId={pinnedKeepsakeId} size={stickerSize} onOpen={onOpenMemories} />}
                 </div>
             </div>
           </>
