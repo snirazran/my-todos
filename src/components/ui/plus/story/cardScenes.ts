@@ -363,6 +363,8 @@ export function giftScene(): Scene {
   };
 }
 
+const bounce = (k: number) => Math.sin(Math.PI * clamp(k));
+
 export function perksScene(total: number): Scene {
   const start = (index: number) => 0.4 + index * 0.62;
   let poked = -9;
@@ -398,9 +400,9 @@ export function perksScene(total: number): Scene {
           });
         });
         const slam = now.still ? 1 : easeOut(since / 0.18);
-        const jolt = (now.still ? 0 : 0.09 * swing(since - 0.16, 7, 19)) + (i === who ? 0.08 * swing(clock - poked, 7, 18) : 0);
+        const jolt = 0.07 * bounce(now.still ? 1 : (since - 0.18) / 0.24) + (i === who ? 0.07 * bounce((clock - poked) / 0.26) : 0);
         const size = unit * lerp(1.7, 1, slam) * leaving(now);
-        place(node, stage.x, stage.y + (i - (total - 1) / 2) * 118 * unit, i % 2 ? 1.6 : -1.6, Math.max(0.01, size * (1 + jolt)), Math.max(0.01, size * (1 - jolt)));
+        place(node, stage.x, stage.y + (i - (total - 1) / 2) * 118 * unit, i % 2 ? 1.6 : -1.6, Math.max(0.01, size * (1 - jolt)));
       }
       const end = start(total - 1) + 0.6;
       now.at('full', end, () => now.fx(() => { playSuccess(); hapticCelebrate(); }));

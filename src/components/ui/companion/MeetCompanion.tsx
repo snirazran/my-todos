@@ -23,6 +23,7 @@ import { CompanionLure } from './CompanionLure';
 import { Firefly } from './Firefly';
 import { FireflyGlow, FireflyLight } from './FireflyLight';
 import { LightTrail } from './LightTrail';
+import { RevealLight } from './RevealLight';
 import { tricks } from './tricks';
 import styles from './MeetCompanion.module.css';
 
@@ -111,6 +112,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
   const frogBox = useRef<HTMLDivElement>(null);
   const flyRefs = useRef<Record<string, HTMLElement | null>>({});
   const traced = useRef(-1);
+  const mouthAt = useRef({ x: 0, y: 0 });
   const field = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const [box, setBox] = useState({ w: 390, h: 664 });
@@ -268,19 +270,19 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
     if (!alive.current) return;
     const from = frog.current?.getMouthPoint();
     const rect = scene.current?.getBoundingClientRect();
-    if (from && rect) {
-      x.jump(from.x - rect.left);
-      y.jump(from.y - rect.top);
-    }
+    mouthAt.current = from && rect ? { x: from.x - rect.left, y: from.y - rect.top } : { x: box.w / 2, y: padY - frogSize * 0.4 };
+    x.jump(mouthAt.current.x);
+    y.jump(mouthAt.current.y);
     scale.jump(0.12);
     setMouth(true);
     setMood('grin');
     setAct('friend');
     playThwip({ duration: 0.3, reach: 1 });
-    spin.set(0);
-    void animate(spin, 720, { duration: 0.95, ease: [0.2, 0.7, 0.3, 1] });
-    void animate(scale, home.s, { duration: 0.95, ease: [0.2, 1.3, 0.4, 1] });
-    await goTo({ x: home.x, y: home.y }, 0.8, box.h * 0.12);
+    frogBox.current?.animate(JOLT, { duration: 520, easing: 'cubic-bezier(.3, .7, .4, 1)' });
+    spin.jump(-360);
+    void animate(spin, 0, { duration: 0.85, ease: [0.2, 0.7, 0.3, 1] });
+    void animate(scale, home.s, { duration: 0.85, ease: [0.2, 1.3, 0.4, 1] });
+    await goTo({ x: home.x, y: home.y }, 0.8, box.h * 0.2);
     if (!alive.current) return;
     hapticCelebrate();
     playCelebrate();
@@ -392,7 +394,7 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       {act === 'chase' && <MomentTitle id="chase" title={lit ? 'So quick!' : 'What’s that light?'} body={lit ? 'Catch it again.' : 'Tap it before it gets away.'} />}
       {act === 'bait' && <MomentTitle id="bait" title={`${frogName}, wait...`} />}
       {act === 'belly' && <MomentTitle id="belly" title="Uh oh." body={`${frogName} swallowed it! Tap the belly to get it out.`} />}
-      {act === 'friend' && <MomentTitle id="friend" title="Not food. A friend!" body={`Meet your golden firefly, the only bug ${frogName} will never eat again.`} />}
+      {act === 'friend' && <MomentTitle id="friend" title="Not food. A friend!" body={`Your golden firefly is the one bug ${frogName} won’t eat.`} />}
       {act === 'name' && <MomentTitle id="name" title={rename ? 'A new name?' : 'What’s your firefly’s name?'} />}
       {act === 'hello' && <MomentTitle id="hello" title={`${value.trim()} & ${frogName}`} body="Best friends, starting today." />}
 
@@ -444,7 +446,12 @@ function Meeting({ act, setAct, rename, reduce, inset, onClose, onNamed }: {
       {act === 'belly' && (
         <button key="tummy" type="button" className={styles.anywhere} aria-label={`Tap ${frogName}’s belly`} onClick={() => void rub()} />
       )}
-      {act === 'friend' && !reduce && <span aria-hidden className={styles.flash} />}
+      {!reduce && (act === 'belly' || ((act === 'friend' || act === 'name') && rubs > 0)) && (
+        <RevealLight x={x} y={y} mouth={mouthAt} scene={{
+          phase: act === 'belly' ? 'belly' : act === 'friend' ? 'friend' : 'over', rubs, frog: frogSize, fly: flySize,
+          belly: { x: box.w / 2, y: padY - frogSize * 0.15 },
+        }} />
+      )}
 
       {shownFly && (
         <motion.div className={styles.firefly} style={{ x, y, scale, rotate: spin }}>
