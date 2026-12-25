@@ -18,17 +18,21 @@ export function SeasonLanePill({
 }) {
   if (lane === 'free') {
     return (
-      <span className="inline-flex h-9 items-center rounded-[12px] bg-[#e3efdb] px-4 text-[13px] font-black text-[#2f6b1f] dark:bg-white/[0.07] dark:text-foreground/80">
+      <span className="inline-flex h-8 items-center rounded-[11px] bg-[var(--season-accent)] px-4 text-[15px] font-black text-[var(--season-on-accent)] ring-[3px] ring-white">
         Free
       </span>
     );
   }
-  const className =
-    'inline-flex h-9 items-center gap-1 rounded-[12px] bg-[#fff1c7] pl-1 pr-3.5 text-[13px] font-black text-[#7a5410] dark:bg-amber-400/15 dark:text-amber-200';
+  const className = 'relative isolate inline-flex h-8 items-center px-0 text-[15px] font-black text-[#3a2700]';
   const content = (
     <>
-      <Icon name="frogPlus" className="-my-1 h-8 w-8 shrink-0" />
-      Plus
+      <svg aria-hidden viewBox="0 0 124 32" className="absolute left-1/2 top-0 -z-20 h-8 w-[124px] -translate-x-1/2 overflow-visible" stroke="#fff" strokeWidth="3" strokeLinejoin="round" fill="#dc9a2c">
+        <path d="M34 6H4l8 10-8 10h30zM90 6h30l-8 10 8 10H90z" />
+      </svg>
+      <span className="inline-flex h-8 items-center gap-1 rounded-[11px] bg-[#f5c84c] pl-1.5 pr-3 ring-[3px] ring-white">
+        <Icon name="frogPlus" className="size-7 shrink-0" />
+        Plus
+      </span>
     </>
   );
   return !isPremium && onUpgrade ? (
@@ -36,10 +40,7 @@ export function SeasonLanePill({
       type="button"
       onClick={onUpgrade}
       aria-label="Unlock the Plus reward track"
-      className={cn(
-        className,
-        'touch-manipulation transition-colors hover:bg-[#ffe9a8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
-      )}
+      className={cn(className, 'touch-manipulation transition-transform after:absolute after:-inset-2 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--season-band)]')}
     >
       {content}
     </button>

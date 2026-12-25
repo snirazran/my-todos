@@ -1,0 +1,70 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.scene {
+  --ratio: calc(2089 / 1170);
+  --pad-y: 0.516;
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--pads-at) - (1 - var(--pad-y)) * var(--ratio) * 100cqw);
+  width: 100cqw;
+  height: calc(var(--ratio) * 100cqw);
+}
+
+.frog {
+  --size: 36cqw;
+  position: absolute;
+  top: calc(var(--pad-y) * 100%);
+  left: 22.8%;
+  width: var(--size);
+  aspect-ratio: 128 / 144;
+  transform: translate(-50%, -81.77%);
+}
+
+.frog[data-side='1'] {
+  left: 78.2%;
+  transform: translate(-50%, -81.77%) scaleX(-1);
+}
+
+.snow i {
+  position: absolute;
+  top: -8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  to {
+    transform: translate3d(18px, 300px, 0);
+  }
+}
+
+@media (min-width: 768px) {
+  .scene {
+    --ratio: calc(1344 / 3168);
+    --pad-y: 0.528;
+  }
+
+  .frog {
+    --size: clamp(5.5rem, 10cqw, 9rem);
+    left: 43.6%;
+  }
+
+  .frog[data-side='1'] {
+    left: 56.3%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow i {
+    animation: none;
+    opacity: 0;
+  }
+}
