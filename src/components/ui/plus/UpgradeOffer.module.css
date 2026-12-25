@@ -118,6 +118,7 @@
 }
 .layout[data-explore] .scroll { container-type: size; overflow: visible; }
 .layout[data-explore] .toolbar { z-index: 3; }
+.layout[data-explore] .dock { margin-top: -1px; }
 .dock {
   position: relative;
   padding: 16px var(--gutter) max(5px, env(safe-area-inset-bottom));
@@ -127,6 +128,7 @@
   color: var(--ink);
   flex: none;
 }
+.dock[data-bonus] { border-radius: 28px 28px 0 0; }
 .dock[data-more] { box-shadow: 0 -6px 14px rgb(16 45 31 / 8%); }
 .dock[data-compare] { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 .dock .action {
@@ -366,8 +368,8 @@
     background: var(--paper);
     padding: 0;
   }
+  .layout[data-explore] .back { display: none; }
   .layout[data-checkout] .toolbar {
-    --logo: initial;
     grid-area: 1 / 1 / 2 / -1;
     padding: 0;
     background: linear-gradient(to right, #0f6b69 var(--overview), var(--paper) var(--overview));

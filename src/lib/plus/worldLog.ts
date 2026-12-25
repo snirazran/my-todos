@@ -1,4 +1,6 @@
-export type WorldSource = 'entry' | 'next' | 'tab' | 'replay' | 'reward' | 'back';
+export const BONUS_SHELF = 'bonuses';
+
+export type WorldSource = 'entry' | 'next' | 'tab' | 'replay' | 'reward' | 'back' | 'bonus' | 'button';
 export type WorldExit = 'world' | 'plans' | 'compare' | 'closed';
 export type WorldEvent = 'paywall_world_viewed' | 'paywall_world_left';
 
@@ -32,7 +34,7 @@ export function createWorldLog(send: (name: WorldEvent, properties: Record<strin
       away = false;
       position += 1;
       last = world;
-      seen.add(world);
+      if (world !== BONUS_SHELF) seen.add(world);
       visit = { world, source, position, startedAt: now(), touches: 0, finished: false };
       send('paywall_world_viewed', { world, source, position });
     },

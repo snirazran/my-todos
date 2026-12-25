@@ -51,3 +51,4 @@ export const tagColors = ['#f4727f', '#f79a4d', '#f0bd31', '#8fc93f', '#3fb977',
 export const samplePrizes: Prize[] = [
   { reward: { type: 'BOX', itemId: 'gift_box_legendary', amount: 1 }, item: { ...byId.gift_box_legendary, name: 'Sunburst Pack', slot: 'container' } },
 ];
+export const SAMPLE_SALE: Piece = hat(45);

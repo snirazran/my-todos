@@ -35,9 +35,9 @@ import {
   trialDays,
   type TrialPeriod,
 } from '@/lib/plusPaywall';
+import { onJourney, planJourney } from '@/lib/plus/journey';
 import type { PlusFocus } from '@/lib/plus/rewards';
-import { BuddyIcon } from './plus/PrizeArt';
-import { EMPTY_DEMO, PlanPond, PlusPlayground } from './plus/PlusPlayground';
+import { BonusButton, EMPTY_DEMO, openBonuses, PlanPond, PlusPlayground, PlusPromise } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
@@ -81,7 +81,7 @@ type PaywallSession = {
   worlds: WorldLog;
 };
 
-const PAYWALL_VARIANT = 'plus_worlds_v1';
+const PAYWALL_VARIANT = 'plus_three_v1';
 
 export const APPLE_EULA_URL =
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -625,7 +625,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     fetchPlusPreview,
     { revalidateOnFocus: false },
   );
-  const [demo, setDemo] = useState(EMPTY_DEMO);
+  const [picked, setDemo] = useState(EMPTY_DEMO);
   const wideCheckout = useMediaQuery('(min-width: 820px) and (min-height: 620px)');
   const [entered, setEntered] = useState(false);
   const transition = { duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' } as const;
@@ -641,14 +641,6 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const freeFor = days ? `${days} ${days === 1 ? 'day' : 'days'}` : selected?.trialDuration;
   const cta = freeFor ? `Try ${freeFor} free` : 'Get Frogress Plus';
   const unavailable = pricingFailed && !pricingLoading;
-  const benefits = !unavailable && (
-    <ul className={styles.promise} aria-label="Included with either plan">
-      <li><BuddyIcon size={29} />Golden firefly buddy</li>
-      <li><Icon name="seasonPass" size={29} />Season rewards</li>
-      <li><Icon name="closetPacks" size={29} />2 prizes per pack</li>
-      <li><Icon name="quests" size={29} />2× quest flies</li>
-    </ul>
-  );
   const terms = !selected || pricingLoading ? null : (
     <>
       {freeFor && `${freeFor} free, then `}
@@ -670,7 +662,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const recap = fromPreview && !intro && data?.preview.offer && preview?.phase !== 'closed' ? data : undefined;
   const endsAt = intro ? props.introEndsAt : preview?.endsAt ?? recap?.preview.endsAt;
   const endDate = endsAt ? new Date(endsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
-  const reward = recap?.earned.outfits?.[demo.rewardIndex ?? 0];
+  const reward = recap?.earned.outfits?.[picked.rewardIndex ?? 0];
   const { previewItem } = props;
   const offer = previewItem && previewItem.slot !== 'container' ? { ...previewItem, slot: previewItem.slot } : null;
   const planLook = reward && reward.slot !== 'container' ? { ...look, [reward.slot]: reward.riveIndex } : look;
@@ -680,6 +672,18 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     ended ? getPlusContext('plus_preview_ended', frogName) : baseContext,
     placement, focus, props.previewItem?.name, settings && showSeason ? data?.nextPrize : undefined,
   );
+  const seasonPrize = fromPreview ? undefined : data?.nextPrize;
+  const loadingSeason = !fromPreview && loadingPreview && !seasonPrize;
+  const journey = planJourney({
+    placement, context: paywallContext, focus, hasOffer: !!offer, fromPreview,
+    hasSeason: !fromPreview && (loadingSeason || !!seasonPrize || (focus?.kind === 'season' && !!focus.prizes[0])),
+  });
+  const demo = picked.stop && !onJourney(journey, picked.stop) ? { ...picked, stop: null } : picked;
+  const inBonuses = exploring && !!demo.stop && !journey.main.includes(demo.stop);
+  const leaveBonuses = () => setDemo(demo.stop === 'bonus'
+    ? { ...demo, stop: demo.home ?? null, via: 'back' }
+    : openBonuses(demo, demo.home ?? journey.main[0], 'back'));
+  const benefits = !unavailable && <PlusPromise journey={journey} className={styles.promise} />;
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
@@ -704,9 +708,10 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
               event.preventDefault();
               if (!linking) dismissAccountPrompt();
             } else if (purchasing) event.preventDefault();
-            else if (!exploring) {
+            else if (!exploring || inBonuses) {
               event.preventDefault();
-              goBack();
+              if (inBonuses) leaveBonuses();
+              else goBack();
             } else markClose('escape');
           }}
           onPointerDownOutside={() => markClose('outside')}
@@ -728,9 +733,9 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
               <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
                 {exploring && <div className={styles.sky} aria-hidden />}
                 <header className={styles.toolbar}>
-                  {!exploring && (
+                  {(!exploring || inBonuses) && (
                     <button type="button" aria-label="Back" disabled={purchasing} className={styles.back}
-                      onClick={goBack}>
+                      onClick={inBonuses ? leaveBonuses : goBack}>
                       <ChevronLeft aria-hidden />
                     </button>
                   )}
@@ -786,14 +791,13 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     </section>
                   ) : (
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
-                      offer={offer}
-                      demo={demo} onChange={setDemo} watch={worldWatch} seasonPrize={fromPreview ? undefined : data?.nextPrize}
-                      loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
+                      offer={offer} journey={journey}
+                      demo={demo} onChange={setDemo} watch={worldWatch} seasonPrize={seasonPrize} loadingSeason={loadingSeason}
                       recap={recap} fromPreview={fromPreview} ended={ended} placement={placement}
                       endDate={endDate} loadingRecap={!intro && loadingPreview && !recap} />
                   )}
                 </div>
-                <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined}>
+                <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined} data-bonus={inBonuses || undefined}>
                   {intro ? (
                     <>
                       <PlusGoldButton plusIcon onClick={onClose} className={styles.action}>Let’s go</PlusGoldButton>
@@ -806,11 +810,11 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                           : yearlyDeal ? `See plans · ${discount}% off yearly`
                           : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
                       </PlusGoldButton>
-                      {view !== 'compare' && (
+                      {view !== 'compare' && (inBonuses ? (
                         <button type="button" className={styles.compare} onClick={() => changeView('compare')}>
                           Compare Free and Plus <ChevronRight aria-hidden size={16} />
                         </button>
-                      )}
+                      ) : <BonusButton extras={journey.extras} onClick={() => setDemo(openBonuses(demo, demo.stop ?? journey.main[0], 'button'))} />)}
                     </>
                   ) : (
                     <>

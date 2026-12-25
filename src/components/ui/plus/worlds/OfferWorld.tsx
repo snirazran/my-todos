@@ -127,7 +127,7 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
         const sy = (y: number) => stage.y + y * unit;
         if (!asked && !still && clock > 0.75 && mode !== 'earned') {
           asked = true;
-          setHint(mode === 'sale' ? 'Slice the price!' : 'Tap to break the lock!');
+          setHint(mode === 'sale' ? price ? 'Slice the price!' : `Tap for ${percent}% off!` : 'Tap to break the lock!');
         }
         if (mode === 'locked' && !freed && clock > AUTO.first && clock - hit > (hits ? AUTO.next : 0)) strike();
         if (mode === 'sale' && !sliced && clock > 2) slice({ x: sx(-120), y: sy(PRICE_Y + 34) }, { x: sx(120), y: sy(PRICE_Y - 34) });

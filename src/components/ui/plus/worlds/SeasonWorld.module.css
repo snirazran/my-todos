@@ -36,6 +36,23 @@
 .art { width: 152px; height: 152px; }
 .name { display: grid; min-height: 56px; place-items: center; padding: 2px 8px 4px; color: #1f2937; font-size: 18px; font-weight: 800; line-height: 1.12; text-align: center; overflow-wrap: anywhere; }
 .name span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.card[data-loot] .name { min-height: 62px; font-size: 22px; letter-spacing: -.02em; }
+.card[data-loot] .art { width: 146px; height: 146px; }
+.mine {
+  position: absolute;
+  top: -16px;
+  right: -14px;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  background: #3f9d4c;
+  box-shadow: 0 4px 0 rgb(60 30 0 / 34%);
+  color: #fff;
+  visibility: hidden;
+}
 .tier {
   position: absolute;
   left: 0;

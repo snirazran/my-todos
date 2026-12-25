@@ -11,11 +11,12 @@ import { shapes, type ShapeName } from '@/components/ui/companion/tricks';
 import { PackParticles, drawStar } from '@/components/ui/packs/packFx';
 import { playFlyLand, playGolden, playPop, playSuccess, playThwip } from '@/lib/catchSounds';
 import { CompanionFlight, type CompanionMood, type CompanionProp as PropName, type CompanionSpark, type Point } from '@/lib/companion/flight';
-import type { FrogStampIndices } from '@/lib/frogStampEngine';
+import { drawCachedFrogStamp, warmFrogStamps, type FrogStampIndices } from '@/lib/frogStampEngine';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { LilyPadArt } from '../PondArt';
+import { sampleLooks } from './samples';
 import { World, type Stage, type Touch, type WorldProps } from './World';
-import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, stamp, swing, TAU } from './motion';
+import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, spring, stamp, swing, TAU } from './motion';
 import styles from './FireflyWorld.module.css';
 
 const BUDS = [
@@ -26,6 +27,12 @@ const BUDS = [
   { x: -132, y: 172, size: 80 },
   { x: -154, y: -22, size: 68 },
 ];
+const FRIENDS = [
+  { x: -130, y: 119, look: sampleLooks[8], tilt: -5 },
+  { x: 136, y: 114, look: sampleLooks[4], tilt: 5 },
+];
+const FRIEND = { width: 116, height: 126, after: 0.45, each: 0.32, bubble: 1.7 };
+const HEART = 'M0 12C-10 5-14-1-14-6C-14-11-10-14-6.5-14C-3.5-14-1-12 0-9C1-12 3.5-14 6.5-14C10-14 14-11 14-6C14-1 10 5 0 12Z';
 const SEAT = { y: 38, scale: 1.2 };
 const FROG = { wide: 120 * SEAT.scale, head: SEAT.y - 5 * SEAT.scale, floor: SEAT.y + 61 * SEAT.scale };
 const DRAW = FROG.wide * 0.0061;
@@ -76,6 +83,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
   const veil = useRef<HTMLCanvasElement>(null);
   const frog = useRef<FrogHandle>(null);
   const buds = useRef<Array<HTMLSpanElement | null>>([]);
+  const friends = useRef<Array<HTMLDivElement | null>>([]);
 
   const make = (still: boolean) => {
     const warm = glowOf('#ffe27a');
@@ -107,6 +115,14 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
     let time = 0;
     let last: Stage | null = null;
     let faceKey = '';
+    let cancel = () => {};
+    let friendsAt = still ? -9 : 0;
+    const printed: boolean[] = FRIENDS.map(() => false);
+    const joined: number[] = FRIENDS.map(() => (still ? -9 : 0));
+    const cheered = FRIENDS.map(() => -9);
+    const loved = FRIENDS.map(() => -9);
+    const cheer = (wait = 0) => FRIENDS.forEach((_, index) => { cheered[index] = time + wait + index * 0.14; });
+    let fan = 0;
 
     const world = {
       size: FLY * 0.92,
@@ -133,6 +149,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         if (kind === 'heart') { playPop(4); hapticTick(); }
         if (kind === 'sparks') { playPop(2); hapticImpact(); }
         if (kind === 'boom') {
+          cheer(0.1);
           playGolden();
           hapticCelebrate();
           sparks.confetti(spark.x, spark.y, RAINBOW, last.unit * 1.1);
@@ -170,6 +187,9 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
     const trick = () => {
       const act = SHOW[nextAct % SHOW.length];
       nextAct += 1;
+      fan = (fan + 1) % FRIENDS.length;
+      loved[fan] = time + 0.9;
+      cheered[fan] = time + 0.9;
       restAt = 0;
       setSparkles([]);
       if ('shape' in act) {
@@ -203,6 +223,21 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
       }
     };
     return {
+      resize({ unit }: Stage) {
+        const scale = unit * Math.min(2, window.devicePixelRatio || 1);
+        printed.fill(false);
+        for (const node of friends.current) {
+          const canvas = node?.querySelector('canvas');
+          if (!canvas) continue;
+          canvas.width = Math.round(FRIEND.width * scale);
+          canvas.height = Math.round(FRIEND.height * scale);
+        }
+        cancel();
+        cancel = warmFrogStamps(FRIENDS.map((friend) => friend.look), Math.round(FRIEND.height * scale));
+      },
+      stop() {
+        cancel();
+      },
       down(point: Touch) {
         finger = local(point);
         quiet = 0;
@@ -266,11 +301,13 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
               sparks.confetti(sx(0), sy(FROG.head), ['#ff8fc0', '#ffd75e', '#ffffff'], unit);
               frog.current?.fireEmote('loveBurst');
               setHint('Tap for a trick');
+              friendsAt = clock + FRIEND.after;
               onDone();
             } else {
               const drawing = drawings[drawings.length - 1];
               for (let i = 0; i < POINTS; i += 9) sparks.sparks(sx(drawing.points[i].x), sy(drawing.points[i].y), unit * 1.3);
               frog.current?.fireEmote(traceNext ? 'tada' : 'love');
+              cheer();
             }
           }
         } else if (still) {
@@ -339,6 +376,33 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         });
 
         place(seat.current, sx(0), sy(SEAT.y), 0, unit * SEAT.scale);
+        FRIENDS.forEach((friend, index) => {
+          const node = friends.current[index];
+          if (!node) return;
+          const canvas = node.children[0] as HTMLCanvasElement;
+          const bubble = node.children[1] as HTMLElement;
+          if (!printed[index]) printed[index] = drawCachedFrogStamp(canvas, friend.look);
+          if (!joined[index] && friendsAt && printed[index] && clock > friendsAt + index * FRIEND.each) {
+            joined[index] = clock;
+            loved[index] = clock + 0.35;
+            playPop(index + 2);
+            hapticTick();
+          }
+          const here = !!joined[index] && printed[index];
+          node.style.visibility = here ? 'visible' : 'hidden';
+          if (!here) return;
+          const rise = still ? 1 : spring(clock - joined[index], 6, 11);
+          const hop = clock - cheered[index];
+          const jump = hop > 0 && hop < 0.84 ? Math.abs(Math.sin((hop / 0.42) * Math.PI)) * (hop < 0.42 ? 1 : 0.55) : 0;
+          const land = 0.12 * swing(hop - 0.42, 9, 18);
+          const breath = 0.014 * Math.sin(clock * 2.3 + index * 2);
+          place(node, sx(friend.x * side), sy(friend.y + 84 * (1 - rise) - 26 * jump), 0, unit);
+          canvas.style.transform = `rotate(${(friend.tilt + 3.5 * Math.sin(clock * 1.6 + index * 2.4)).toFixed(2)}deg) scale(${(1 - breath + land - 0.05 * jump).toFixed(4)}, ${(1 + breath - land + 0.07 * jump).toFixed(4)})`;
+          const talk = clock - loved[index];
+          const open = still ? 1 : talk > 0 && talk < FRIEND.bubble ? spring(talk, 9, 15) * clamp((FRIEND.bubble - talk) / 0.16) : 0;
+          bubble.style.visibility = open > 0.01 ? 'inherit' : 'hidden';
+          bubble.style.transform = `rotate(${(index ? 7 : -7) + 4 * Math.sin(clock * 4)}deg) scale(${(Math.max(0.01, open) * (1 + 0.07 * Math.max(0, Math.sin(talk * 9)))).toFixed(3)})`;
+        });
         level += (lights / BUDS.length - level) * follow(3, dt);
         if (done) level += (1 - level) * follow(4, dt);
         stage.light(level * (done ? 1 : 0.55));
@@ -468,6 +532,14 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
           <Frog ref={frog} indices={look} width="100%" height="100%" visualOffsetY={0} placeholder={calm} />
         </div>
       </div>
+      {FRIENDS.map((friend, index) => (
+        <div key={index} ref={(node) => { friends.current[index] = node; }} className={styles.friend} style={{ width: FRIEND.width, height: FRIEND.height }}>
+          <canvas />
+          <span className={styles.bubble} data-right={friend.x > 0 || undefined}>
+            <svg viewBox="-17 -17 34 33"><path d={HEART} fill="#ff5d83" /></svg>
+          </span>
+        </div>
+      ))}
       {BUDS.map((bud, index) => (
         <span key={index} ref={(node) => { buds.current[index] = node; }} className={styles.bud} style={{ width: bud.size }}>
           <svg viewBox="-60 -66 120 92" strokeLinecap="round" strokeLinejoin="round" overflow="visible">

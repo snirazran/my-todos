@@ -37,13 +37,14 @@ const FRONT_SHARPNESS = 2;
 const TAP_SLOP = 9;
 const TIGHT = 0.7;
 
-export function World({ slot, mood, hint, make, children, label }: {
+export function World({ slot, mood, hint, make, children, label, role = 'img' }: {
   slot: RefObject<HTMLDivElement | null>;
   mood: string;
   hint?: string | null;
   make: (still: boolean) => Play;
   children?: ReactNode;
   label: string;
+  role?: 'img' | 'group';
 }) {
   const still = !!useReducedMotion();
   const entered = useContext(SheetEnteredContext);
@@ -164,7 +165,7 @@ export function World({ slot, mood, hint, make, children, label }: {
   }, [touched]);
 
   return (
-    <div ref={root} className={styles.world} data-mood={mood} role="img" aria-label={label}>
+    <div ref={root} className={styles.world} data-mood={mood} role={role} aria-label={label}>
       <span ref={glowRef} className={styles.glow} />
       <canvas ref={backRef} className={styles.canvas} />
       <div ref={castRef} className={styles.cast}>{children}</div>

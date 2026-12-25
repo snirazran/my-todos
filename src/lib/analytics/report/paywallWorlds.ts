@@ -1,4 +1,5 @@
 import type { StatTable } from '@/lib/analytics/catalog';
+import { BONUS_SHELF } from '@/lib/plus/worldLog';
 import type { PaywallSession, WorldVisit } from './paywallSessions';
 
 export type BuyerStatus = 'paid' | 'ended' | 'in_trial';
@@ -9,7 +10,7 @@ const WORLD_NAMES: Record<string, string> = {
   quests: 'Quests',
   days_off: 'Days off',
   season: 'Season',
-  finale: 'Everything in Plus',
+  [BONUS_SHELF]: 'Bonus shelf',
   coach: 'AI Coach',
   stickers: 'Friend stickers',
   leap: 'Leap gifts',
@@ -25,7 +26,7 @@ const WORLD_NAMES: Record<string, string> = {
   recap: 'Preview recap',
 };
 const DESIGN_NAMES: Record<string, string> = {
-  plus_worlds_v1: 'Worlds (Dec 2026)',
+  plus_three_v1: 'Three worlds + bonuses (Dec 2026)',
   plus_playground_v3: 'Before the worlds',
 };
 const STATUS_NAMES: Record<BuyerStatus, string> = { paid: 'Paying after trial', ended: 'Left after trial', in_trial: 'In trial' };
@@ -37,7 +38,8 @@ const share = (part: number, whole: number) => (whole ? round((part / whole) * 1
 const worldName = (world: string) => WORLD_NAMES[world] ?? world.replace(/_/g, ' ');
 const designName = (variant: string) => DESIGN_NAMES[variant] ?? variant;
 const touchesOf = (session: PaywallSession) => session.visits.reduce((sum, visit) => sum + visit.touches, 0);
-const worldsOf = (session: PaywallSession) => new Set(session.visits.map(({ world }) => world)).size;
+const worldsOf = (session: PaywallSession) => new Set(session.visits.flatMap(({ world }) => (world === BONUS_SHELF ? [] : [world]))).size;
+const openedBonuses = (session: PaywallSession) => session.visits.some(({ world }) => world === BONUS_SHELF);
 
 export function median(values: number[]) {
   if (!values.length) return null;
@@ -123,6 +125,7 @@ export function paywallWorldTables(sessions: PaywallSession[], status: ReadonlyM
       { key: 'world', label: 'World' },
       { key: 'shown', label: 'Seen in', format: 'integer', hint: 'Showings of the Plus page where this world was opened at least once.' },
       { key: 'first', label: 'Opened on it', format: 'integer', hint: 'Showings where this was the first world, chosen by the button that opened Plus.' },
+      { key: 'picked', label: 'Picked from the bonuses', format: 'integer', hint: 'Showings where the person chose this world on the bonus shelf.' },
       { key: 'touched', label: 'Touched it', format: 'percent', hint: 'Used a finger in it and did not only watch.' },
       { key: 'finished', label: 'Watched to the end', format: 'percent' },
       { key: 'replayed', label: 'Played again', format: 'percent' },
@@ -138,6 +141,7 @@ export function paywallWorldTables(sessions: PaywallSession[], status: ReadonlyM
         world: worldName(world),
         shown: list.length,
         first: list.filter(({ visits }) => visits[0].position === 1).length,
+        picked: list.filter(({ visits }) => visits.some(({ source }) => source === 'bonus')).length,
         touched: portion((visits) => visits.some(({ touches }) => touches > 0)),
         finished: portion((visits) => visits.some(({ finished }) => finished)),
         replayed: portion((visits) => visits.some(({ source }) => source === 'replay')),
@@ -148,14 +152,16 @@ export function paywallWorldTables(sessions: PaywallSession[], status: ReadonlyM
         conversion: share(list.filter(({ session }) => session.completed).length, list.length),
       };
     }).sort((a, b) => b.shown - a.shown),
-    note: `Compare worlds by Went to plans from it. Bought after seeing it is higher for worlds far down the row, because only curious people get there. ${STARTS}`,
+    note: `Compare worlds by Went to plans from it. Bought after seeing it is higher for worlds far down the row, because only curious people get there. A world that is often picked from the bonuses and often sends people to the plans deserves a place in the main three. ${STARTS}`,
   };
 
   const depths: Array<[string, (session: PaywallSession) => boolean]> = [
-    ['Saw 1 world', (session) => worldsOf(session) === 1],
+    ['Saw 1 world', (session) => worldsOf(session) <= 1],
     ['Saw 2 worlds', (session) => worldsOf(session) === 2],
     ['Saw 3 worlds', (session) => worldsOf(session) === 3],
     ['Saw 4 or more', (session) => worldsOf(session) >= 4],
+    ['Opened the bonuses', openedBonuses],
+    ['Did not open the bonuses', (session) => !openedBonuses(session)],
     ['Only watched', (session) => touchesOf(session) === 0],
     ['Played with a finger', (session) => touchesOf(session) > 0],
   ];
@@ -165,7 +171,7 @@ export function paywallWorldTables(sessions: PaywallSession[], status: ReadonlyM
     question: 'Do people who see more worlds, or touch them, buy more?',
     columns: [{ key: 'group', label: 'People who' }, ...RESULT_COLUMNS],
     rows: tracked.length ? depths.map(([group, test]) => ({ group, ...resultsOf(tracked.filter(test)) })) : [],
-    note: `The first four rows split all showings by worlds seen, the last two split the same showings by touch. ${STARTS}`,
+    note: `The first four rows split all showings by worlds seen, the next two by whether they opened the bonuses, and the last two by touch. ${STARTS}`,
   };
 
   const buyers = tracked

@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { itemArtLarge, itemArtSmall } from '@/components/ui/skins/ItemArt';
 import { Icon } from '@/components/ui/Icon';
+import { PackArt } from '@/components/ui/packs/PackArt';
 import { PrizeCard } from '@/components/ui/win/PrizeCard';
 import { PrizeSticker } from '@/components/ui/win/PrizeSticker';
 import winStyles from '@/components/ui/win/Win.module.css';
@@ -12,7 +13,7 @@ import { hapticCelebrate, hapticHeavy, hapticImpact, hapticSuccess, hapticTick }
 import {
   createPackPainter, loadPackImages, placePackPoint, stripRest, tearPoint, type PackPainter, type PackPose, type StripPose, type TearSide,
 } from '@/lib/packs/packRenderer';
-import { PACK_RATIO, PACK_TEAR, PACK_TIERS, RARITY_LIGHT } from '@/lib/packs/tiers';
+import { PACK_RATIO, PACK_TEAR, PACK_TIERS, RARITY_LIGHT, type PackTier } from '@/lib/packs/tiers';
 import type { Rarity } from '@/lib/skins/catalog';
 import { giftPairs } from './samples';
 import { World, type Stage, type WorldProps } from './World';
@@ -22,7 +23,8 @@ import styles from './PackWorld.module.css';
 
 type Act = 'loading' | 'drop' | 'idle' | 'tear' | 'back' | 'open' | 'first' | 'calm' | 'charge' | 'second' | 'rest';
 
-const TIER = 'amazing';
+const TIERS: PackTier[] = ['amazing', 'fancy', 'simple'];
+const AGAIN = { x: -122, y: 128, width: 84 };
 const SPOTS = [
   { x: -76, y: -78, turn: -8, rarity: 'epic' as Rarity },
   { x: 76, y: 52, turn: 7, rarity: 'legendary' as Rarity },
@@ -34,6 +36,7 @@ const SETTLE = 1.1;
 const STICKER_AFTER = 0.42;
 
 let nextPair = Math.floor(Math.random() * giftPairs.length);
+let nextTier = 0;
 
 function Prize({ item }: { item: { slot: string; riveIndex: number } }) {
   return (
@@ -44,8 +47,12 @@ function Prize({ item }: { item: { slot: string; riveIndex: number } }) {
   );
 }
 
-export function PackWorld({ slot, onDone }: WorldProps) {
+export function PackWorld({ slot, onDone, onAgain }: WorldProps & { onAgain?: () => void }) {
   const [pair] = useState(() => giftPairs[nextPair++ % giftPairs.length]);
+  const [turn] = useState(() => nextTier);
+  const tier = TIERS[turn % TIERS.length];
+  const after = TIERS[(turn + 1) % TIERS.length];
+  const again = useRef<HTMLButtonElement>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [out, setOut] = useState(0);
   const packRef = useRef<HTMLCanvasElement>(null);
@@ -89,7 +96,7 @@ export function PackWorld({ slot, onDone }: WorldProps) {
         painter.resize(stage.width, stage.height);
       }
     };
-    void loadPackImages(TIER).then((art) => {
+    void loadPackImages(tier).then((art) => {
       if (!alive) return;
       painter = createPackPainter(canvas, art);
       if (last) fit(last);
@@ -256,7 +263,7 @@ export function PackWorld({ slot, onDone }: WorldProps) {
           pose.crumple = 0.08 * crinkle + 0.03 * Math.sin(tear * Math.PI);
           line = clamp(tear * 6);
           const tip = placePackPoint(pose, tearPoint(tear, side), PACK_TEAR);
-          if (gain > 0.0005 && Math.random() < gain * 70) particles.flakes(tip.x, tip.y, 1, TIER, unit, side);
+          if (gain > 0.0005 && Math.random() < gain * 70) particles.flakes(tip.x, tip.y, 1, tier, unit, side);
           if (tear - grain > 0.055) {
             grain = tear;
             hapticTick();
@@ -266,7 +273,7 @@ export function PackWorld({ slot, onDone }: WorldProps) {
             tear = 1;
             snapped = clock;
             strip = stripRest(pose, 1, side);
-            particles.flakes(tip.x, tip.y, 18, TIER, unit, side);
+            particles.flakes(tip.x, tip.y, 18, tier, unit, side);
             hapticImpact();
             playPackSnap();
             setHint(null);
@@ -358,7 +365,7 @@ export function PackWorld({ slot, onDone }: WorldProps) {
         } else if (act === 'first' && t > FLIGHT + 0.62) enter('calm');
         else if (act === 'calm' && t > 0.5) {
           enter('charge');
-          playPackBuild(TIER);
+          playPackBuild(tier);
           hapticImpact();
         } else if (act === 'charge' && t > 1.02) {
           throwCard(1, mouth);
@@ -387,12 +394,12 @@ export function PackWorld({ slot, onDone }: WorldProps) {
           });
         }
         shockwave(back, stage.x, stage.y + (landed && !snapped ? tall * 0.42 : 0), 330 * unit, clock - wave, 0.6, gold > 0.5 ? '#fff0b0' : '#e8dcff');
-        painter.paint({ pack: shown ? pose : null, strip: shown ? ribbon : null, holo: { shine: pose.tilt, strength: PACK_TIERS[TIER].holo } });
+        painter.paint({ pack: shown ? pose : null, strip: shown ? ribbon : null, holo: { shine: pose.tilt, strength: PACK_TIERS[tier].holo } });
 
         if (line > 0 && tear > 0.01) {
           drawTear(front, Array.from({ length: 14 }, (_, i) => placePackPoint(pose, tearPoint((tear * i) / 13, side), PACK_TEAR)), line, unit);
         }
-        if (guide) drawGuide(front, { at: (along, above) => placePackPoint(pose, tearPoint(lerp(-0.04, 1.04, along), 1), PACK_TEAR, above), tier: TIER, time: guide, unit });
+        if (guide) drawGuide(front, { at: (along, above) => placePackPoint(pose, tearPoint(lerp(-0.04, 1.04, along), 1), PACK_TEAR, above), tier, time: guide, unit });
         particles.step(front, dt);
         if (act === 'rest' || act === 'second') {
           drawTwinkles(front, {
@@ -415,6 +422,15 @@ export function PackWorld({ slot, onDone }: WorldProps) {
               unit * (lerp(3, 1, hit) + 0.2 * swing(since - 0.14, 7, 20)));
           } else badge.current.style.visibility = 'hidden';
         }
+        if (again.current) {
+          const since = still ? 9 : act === 'rest' ? t - 0.55 : -1;
+          again.current.style.visibility = since > 0 ? 'visible' : 'hidden';
+          if (since > 0) {
+            const rise = spring(since, 5.5, 11);
+            const hop = still ? 0 : Math.max(0, Math.sin(clock * 5.2)) * (Math.sin(clock * 1.3) > 0.2 ? 1 : 0);
+            place(again.current, stage.x + AGAIN.x * unit, stage.y + (AGAIN.y + (1 - rise) * 260 - 11 * hop) * unit, -7 + 5 * Math.sin(clock * 2.1), unit * (1 - 0.03 * hop), unit * (1 + 0.05 * hop));
+          }
+        }
         if (flash.current) {
           const peak = Math.max(...[0, 1].map((index) => (launched[index] > 0 ? 1 - clamp((kick(index) - 0.02) / 0.16) : 0)));
           flash.current.style.opacity = (still ? 0 : peak * 0.72).toFixed(3);
@@ -435,6 +451,12 @@ export function PackWorld({ slot, onDone }: WorldProps) {
           </PrizeCard>
         </div>
       ))}
+      {onAgain && (
+        <button ref={again} type="button" data-free className={styles.again} onClick={() => { nextTier = turn + 1; playPop(3); hapticTick(); onAgain(); }}>
+          <PackArt tier={after} style={{ width: AGAIN.width, height: AGAIN.width * PACK_RATIO }} />
+          <span className={worldStyles.ribbon}>One more!</span>
+        </button>
+      )}
       <span ref={badge} className={worldStyles.badge}><PrizeSticker copies={2} /></span>
       <span ref={flash} className={styles.flash} />
     </World>

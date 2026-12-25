@@ -282,11 +282,6 @@
 .switcher button[aria-pressed="true"] { color: hsl(var(--primary)); }
 .selection { position: absolute; inset: 0; border-radius: inherit; background: var(--chosen); z-index: -1; }
 
-.switcher[data-tabs] { padding-inline: 10px; gap: 2px; }
-.switcher[data-tabs] button { font-size: 12px; }
-.switcher[data-tabs="6"] { padding-inline: 6px; gap: 0; }
-.switcher[data-tabs="6"] button { font-size: 11.5px; letter-spacing: -.015em; }
-.fullLabel { display: none; }
 @media (min-width: 820px) and (min-height: 620px) {
   .planPond {
     display: block;
@@ -315,7 +310,7 @@
   .story { padding: 28px 30px 0; }
   .story p { max-width: 394px; font-size: 16px; }
   .controls { padding-bottom: 34px; }
-  .switcher, .switcher[data-tabs] {
+  .switcher {
     grid-area: 2 / 2;
     margin: 0;
     padding: 8px 16px;
@@ -326,7 +321,7 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .switcher button, .switcher[data-tabs] button {
+  .switcher button {
     display: flex;
     flex: 1 0 52px;
     max-height: 70px;
@@ -337,6 +332,8 @@
     font-size: 15px;
     text-align: left;
   }
+  .bonusButton { gap: 5px; padding-inline: 8px; font-size: 14.5px; white-space: nowrap; }
+  .bonusIcons > span { width: 34px; height: 34px; }
   .switcher button:hover { background: hsl(var(--muted)); }
   .switcher button[aria-pressed="true"] { color: hsl(var(--primary)); }
   .switcher button[aria-pressed="true"]::after {
@@ -347,8 +344,6 @@
     border-radius: 50%;
     background: currentColor;
   }
-  .shortLabel { display: none; }
-  .fullLabel { display: inline; }
 }
 @keyframes flutter {
   0%,100% { transform: translate(-1cqw, 1cqw); }
@@ -390,7 +385,39 @@
   .play[data-scene] .page { min-height: 0; }
   .switcher { flex: none; z-index: 2; }
   .switcher button { min-width: 0; }
+  .play[data-bonus] .switcher { display: none; }
 }
+.play[data-scene="bonus"] .slot { margin-block: 14px 12px; }
+.bonusButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  padding-inline: 10px;
+  border-radius: 16px;
+  background: var(--chosen);
+  color: hsl(var(--primary));
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+}
+.bonusButton:active { filter: brightness(.96); }
+.bonusIcons { display: flex; margin-right: 3px; }
+.bonusIcons > span {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  margin-left: -10px;
+  border: 2px solid var(--chosen);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.bonusIcons > span:first-child { margin-left: 0; }
 .story, .controls { flex: none; }
 .slot { flex: 1 1 0; min-height: 0; pointer-events: none; }
 .play[data-scene] .story { margin: 0; padding: clamp(2px, 1.6cqh, 12px) 14px 0; pointer-events: none; }
