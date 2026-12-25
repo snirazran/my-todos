@@ -1,12 +1,12 @@
 const invitations = [
-  { prompt: 'Who would argue the other side?', button: 'Challenge a friend', reply: 'What’s your pick? Make your case in one sentence.' },
-  { prompt: 'Who could change your mind?', button: 'Start a friendly debate', reply: 'Would you pick the same, or can you change my mind?' },
-  { prompt: 'Would the group chat agree?', button: 'Ask the group', reply: 'Everyone gets one vote. What are you picking and why?' },
-  { prompt: 'Who would back your pick?', button: 'Rally your team', reply: 'Are you on my side? Tell me why or why not.' },
-  { prompt: 'Who always picks the opposite?', button: 'Challenge a friend', reply: 'I bet we picked differently. What’s your answer?' },
-  { prompt: 'Got a friend with strong opinions?', button: 'Send the question', reply: 'Give me your pick and your strongest argument for it.' },
-  { prompt: 'Can you guess your friend’s pick?', button: 'Find out together', reply: 'I think I can guess your pick. Surprise me!' },
-  { prompt: 'Which side is your best friend on?', button: 'Compare picks', reply: 'What would you choose? I want to hear your reasoning.' },
+  { prompt: 'Who would argue the other side?', button: 'Challenge a friend', reply: 'I picked one, and I’m ready to defend it. Which side are you on?' },
+  { prompt: 'Who could change your mind?', button: 'Start a friendly debate', reply: 'I made my pick. Go on, try to change my mind.' },
+  { prompt: 'Would the group chat agree?', button: 'Ask the group', reply: 'One vote each, no switching after. What’s yours?' },
+  { prompt: 'Who would back your pick?', button: 'Rally your team', reply: 'I need someone on my side here. What’s your pick?' },
+  { prompt: 'Who always picks the opposite?', button: 'Challenge a friend', reply: 'I bet you’d pick the opposite of me. Prove me wrong.' },
+  { prompt: 'Got a friend with strong opinions?', button: 'Send the question', reply: 'I know you have an opinion on this one. Let’s hear it.' },
+  { prompt: 'Can you guess your friend’s pick?', button: 'Find out together', reply: 'I think I know what you’ll say. Surprise me.' },
+  { prompt: 'Which side is your best friend on?', button: 'Compare picks', reply: 'I’m not telling you mine until you tell me yours 👀' },
 ];
 
 // Draw once per opening, without repeating the previous invitation.

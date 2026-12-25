@@ -15,6 +15,7 @@ import { hapticCelebrate } from '@/lib/haptics';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { containsProfanity } from '@/lib/profanity';
 import { shareLink } from '@/lib/share';
+import { gameMessage } from '@/lib/shareMessages';
 import { cn } from '@/lib/utils';
 import type { FlyBoard, FlyRung } from '@/lib/flyChallenge';
 import type { HopStats } from '@/lib/thornHop';
@@ -46,11 +47,9 @@ function ShareScore({ score, day }: { score: number; day: string }) {
   const [state, setState] = useState('');
   async function share() {
     const outcome = await shareLink({
-      title: 'Thorn Hop',
-      text: 'Thorn Hop · ' + day + '\nI got ' + score + '. Same thorns for you. Can you beat it?',
+      ...gameMessage(score),
       url: window.location.origin + '/fly-catch?challenge=' + score + '&day=' + day,
       dialogTitle: 'Challenge a friend',
-      copyWithText: true,
     });
     if (outcome === 'shared' || outcome === 'copied') {
       trackAnalyticsEvent('fly_game_shared', { score, method: outcome });

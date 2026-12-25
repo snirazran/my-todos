@@ -13,7 +13,7 @@ import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { hapticSuccess } from '@/lib/haptics';
 import { playSuccess } from '@/lib/catchSounds';
 import { shareLink } from '@/lib/share';
-import { SITE_URL } from '@/lib/seo';
+import { parcelMessage, parcelUrl } from '@/lib/shareMessages';
 import { cn } from '@/lib/utils';
 import type { GiftContents, GiftInbox, GiftNote, Sticker, StickerPlace, ThankYouNote } from '@/lib/friends/gifts';
 import { PondSticker } from './PondSticker';
@@ -185,10 +185,10 @@ export function GiftMoment({ item, note, attachedSticker, wrapped = false, compa
 
 export function ShareGift({ id, code }: { id: string; code: string }) {
   const [status, setStatus] = useState('');
-  const url = `${SITE_URL}/?friend=${encodeURIComponent(code)}#gift=${id}`;
+  const url = parcelUrl(code, id);
   return <>
     <button type="button" className={primary} onClick={async () => {
-      const result = await shareLink({ url, title: 'A gift for you', text: 'I wrapped a little surprise for your frog on Frogress!' });
+      const result = await shareLink({ url, ...parcelMessage() });
       setStatus(result === 'copied' ? 'Link copied!' : result === 'failed' ? url : '');
     }}><Share2 size={18} />Share gift link</button>
     {status && <p role="status" className="mt-3 select-text break-all text-center text-sm font-bold">{status}</p>}

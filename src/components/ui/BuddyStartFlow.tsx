@@ -19,6 +19,7 @@ import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { hapticSelect } from '@/lib/haptics';
 import type { FriendSummary, FrogIndices } from '@/lib/friends/indices';
 import { shareLink, type ShareResult } from '@/lib/share';
+import { goalMessage, inviteUrl } from '@/lib/shareMessages';
 
 type Goal = ExistingGoal | {
   kind: 'quick';
@@ -181,10 +182,10 @@ export function BuddyStartFlow({ open, onClose: dismiss, friends: supplied, sour
           void checkNotifGranted().then(granted => setAskNotif(!granted));
           return;
         }
-        url = window.location.origin + '/?ref=' + encodeURIComponent(data.code);
+        url = inviteUrl(data.code, window.location.origin);
       }
       const result = await shareLink({
-        title: 'Join me on Frogress', text: 'Want to do “' + goal.text + '” together? We can check in with each other on Frogress.',
+        ...goalMessage(goal.text),
         url, dialogTitle: 'Invite a goal buddy',
       });
       setLink(previous => previous && previous.result !== 'dismissed' && previous.result !== 'failed' ? previous : { url, result });

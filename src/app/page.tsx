@@ -5,6 +5,7 @@ import { PublicHomepage } from '@/components/marketing/PublicHomepage';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { LaunchScreen } from '@/components/launch/LaunchScreen';
 import { ROOM_CONCEPT_COOKIE, ROOM_CONCEPT_FOR_EVERYONE } from '@/lib/room/concept';
+import { shareTags, type ShareParams } from '@/lib/shareMetadata';
 import {
   HOMEPAGE_FAQ,
   SITE_DESCRIPTION,
@@ -18,20 +19,27 @@ import {
 
 const SEO = { title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/' };
 
-export const metadata: Metadata = {
-  title: { absolute: SITE_TITLE },
-  description: SITE_DESCRIPTION,
-  alternates: { canonical: '/' },
-  openGraph: openGraphFor(SEO),
-  twitter: twitterFor(SEO),
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<ShareParams>;
+}): Promise<Metadata> {
+  return {
+    title: { absolute: SITE_TITLE },
+    description: SITE_DESCRIPTION,
+    alternates: { canonical: '/' },
+    openGraph: openGraphFor(SEO),
+    twitter: twitterFor(SEO),
+    ...(await shareTags(await searchParams)),
+  };
+}
 
 const NATIVE_WELCOME_REDIRECT = `(function(){try{var c=window.Capacitor;if(c&&(typeof c.isNativePlatform==='function'?c.isNativePlatform():c.isNative)){location.replace('/welcome'+location.search)}}catch(e){}})();`;
 
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<ShareParams>;
 }) {
   const [cookieStore, params] = await Promise.all([cookies(), searchParams]);
   const hasSession = cookieStore.has('token');
