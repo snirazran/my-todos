@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowDown, Gift } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 import { hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { QUEST_CLAIM_STYLE } from '@/components/ui/QuestCards';
@@ -68,7 +68,6 @@ export function MoreBelowHint({ waiting, hidden }: { waiting: string; hidden: bo
                 : 'bg-[#e2f5d6] text-[#285c32] shadow-[0_3px_0_#94bd80] hover:bg-[#d6efc6] active:shadow-none',
             )}
           >
-            {ready && <Gift aria-hidden className="size-4 shrink-0" strokeWidth={2.75} />}
             {ready ? `${count} ${count === 1 ? 'reward' : 'rewards'} below` : 'Achievements'}
             <ArrowDown aria-hidden className="size-4 shrink-0" strokeWidth={3} />
           </motion.button>
