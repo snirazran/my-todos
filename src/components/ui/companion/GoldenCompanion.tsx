@@ -8,7 +8,8 @@ import type { FrogHandle } from '@/components/ui/frog';
 import type { FrogEmote } from '@/lib/frogEmotes';
 import { useCompanion } from '@/hooks/useCompanion';
 import { playPop } from '@/lib/catchSounds';
-import { CompanionFlight, type CompanionMood, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
+import { CompanionFlight, type CompanionMood, type CompanionProp as PropName, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
+import { nextOpening } from '@/lib/companion/openings';
 import { hasArrived, lastSeen, markArrived, markGreeted, owesHello, perchOf, rememberPerch, watchAbsence } from '@/lib/companion/presence';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { hapticImpact, hapticSelect } from '@/lib/haptics';
@@ -18,6 +19,7 @@ import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
 import { ROOM_DARK_ATTRIBUTE } from '@/lib/room/concept';
 import { WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
+import { CompanionProp } from './CompanionProp';
 import { CompanionSparkle } from './CompanionSparkle';
 import { Firefly } from './Firefly';
 import { LightTrail } from './LightTrail';
@@ -46,7 +48,9 @@ const ROUTINE: Array<{ shape: ShapeName } | { stunt: StuntName }> = [
 ];
 const ROUTINE_KEY = 'frogress.companion-act';
 const MISSED_AFTER_MS = 2 * 86_400_000;
-const HELLO_DELAY_MS = 1500;
+const HELLO_DELAY_MS = 900;
+const HELLO_CHECK_MS = 250;
+const HELLO_ROOM_MS = 30_000;
 const SETTLE_BY_MS = 6000;
 const SPOOK_DAY_KEY = 'frogress.companion-spook';
 const SPOOK_CHECK_MS = 1500;
@@ -77,7 +81,7 @@ export type CompanionHome = {
   goals?: () => HTMLElement[];
 };
 
-type Spark = { key: number; kind: CompanionSpark; x: number; y: number };
+type Spark = { key: number; kind: CompanionSpark; x: number; y: number; scale: number; flip: boolean };
 type Trail = { shape: Shape; key: number; left: number; top: number; scale: number };
 
 function zoomOf(el: HTMLElement | null) {
@@ -168,6 +172,10 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   const body = useRef<HTMLSpanElement>(null);
   const turn = useRef<HTMLSpanElement>(null);
   const dusk = useRef<HTMLSpanElement>(null);
+  const glow = useRef<HTMLSpanElement>(null);
+  const sparkNo = useRef(0);
+  const helloDue = useRef(false);
+  const helloAt = useRef(-HELLO_ROOM_MS);
   const flight = useRef<CompanionFlight | null>(null);
   const homeRef = useRef(home);
   const liveRef = useRef(false);
@@ -181,6 +189,8 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   const [pill, setPill] = useState<{ key: number; pick: boolean; bottom: number } | null>(null);
   const [errand, setErrand] = useState(false);
   const [waving, setWaving] = useState(false);
+  const [prop, setProp] = useState<PropName | null>(null);
+  const [flipped, setFlipped] = useState(false);
   const [lights, setLights] = useState(false);
   const [glowing, setGlowing] = useState(false);
   const [sparks, setSparks] = useState<Spark[]>([]);
@@ -249,6 +259,13 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     setFlapping(now.flapping);
     setMood(now.mood);
     setWaving(now.waving);
+    setProp(now.prop);
+    setFlipped(now.flipped);
+    fly.current.style.opacity = now.veil < 1 ? String(now.veil) : '';
+    if (glow.current) {
+      glow.current.style.opacity = now.bright ? String(now.bright) : '';
+      glow.current.toggleAttribute('data-bright', now.bright > 0);
+    }
   }, [size]);
 
   const coverRoom = useCallback(() => {
@@ -280,12 +297,20 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
       free: () => !isScreenBusy() && !useFrogodoroStore.getState().timerActive,
       gaze: () => (gaze.current && performance.now() - gaze.current.at < GAZE_MS ? gaze.current : null),
       emote: (name: FrogEmote) => { frogRef.current?.fireEmote(name); },
-      spark: (kind: CompanionSpark, at: Point) => setSparks((list) => [...list.slice(-3), { key: performance.now(), kind, ...at }]),
+      spark: (kind: CompanionSpark, at: Point) => {
+        const spark = { key: ++sparkNo.current, kind, ...at, scale: flight.current?.depth ?? 1, flip: !!flight.current?.flipped };
+        setSparks((list) => [...list.slice(-3), spark]);
+      },
       lights: (on: boolean) => {
         if (on) coverRoom();
         setLights(on);
         setGlowing(false);
       },
+      dim: (on: boolean) => {
+        if (on) coverRoom();
+        setGlowing(on);
+      },
+      expected: () => helloDue.current,
     };
     const mine = new CompanionFlight(world);
     flight.current = mine;
@@ -438,6 +463,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
         markGreeted();
         return;
       }
+      helloDue.current = true;
       const seen = lastSeen();
       stop();
       stop = whenScreenIsFree(() => {
@@ -450,13 +476,17 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
           if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
           window.clearInterval(poll);
           markGreeted();
+          helloDue.current = false;
+          helloAt.current = performance.now();
           const newDay = new Date(seen).toDateString() !== new Date().toDateString();
           const missed = !!seen && Date.now() - seen > MISSED_AFTER_MS;
-          now.play(now.hello(newDay ? draw(hi) : null, () => {
+          const name = missed ? 'visit' : nextOpening({ away: Date.now() - seen, newDay });
+          const drawn = name === 'hi' ? draw(hi) : null;
+          now.play(now.open(drawn ?? (name as Exclude<typeof name, 'hi'>), () => {
             if (missed) homeRef.current?.onSay(`${nameRef.current} missed you.\nMe too!`);
           }));
-          setGlowing(newDay);
-        }, 700);
+          setGlowing(!!drawn);
+        }, HELLO_CHECK_MS);
       }, { initialDelayMs: HELLO_DELAY_MS });
     };
     const seenChange = () => {
@@ -496,7 +526,8 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     const timer = window.setInterval(() => {
       const now = flight.current;
       const act = homeRef.current;
-      if (!now || !act || Date.now() - since < patience || act.catching || isScreenBusy()) return;
+      if (!now || !act || Date.now() - since < patience || helloDue.current ||
+        performance.now() - helloAt.current < HELLO_ROOM_MS || act.catching || isScreenBusy()) return;
       if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
       if (useFrogodoroStore.getState().timerActive) return;
       window.clearInterval(timer);
@@ -617,17 +648,19 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
           onGone={() => setTrail((shown) => (shown?.key === trail.key ? null : shown))} />
       )}
       <div ref={fly} className={styles.fly} data-placed={placed || undefined} data-lights={lights || undefined} style={{ width: size * DETAIL, height: size * DETAIL }}>
-        <span aria-hidden className={styles.glow} />
+        <span ref={glow} aria-hidden className={styles.glow} />
         <span aria-hidden className={styles.beams} />
         <span ref={body} className={styles.body}>
           <span ref={turn} className={styles.turn}>
-            {size > 0 && <Firefly size={size * DETAIL} mood={mood} waving={waving} flapping={flapping && !reduceMotion} paused={!live} />}
+            {prop === 'puff' && <CompanionProp name="puff" flip={false} />}
+            {size > 0 && <Firefly size={size * DETAIL} mood={mood} waving={waving} holding={prop === 'puff'} flapping={flapping && !reduceMotion} paused={!live} />}
+            {prop === 'plane' && <CompanionProp name="plane" flip={flipped} />}
           </span>
         </span>
         <button type="button" className={styles.touch} onClick={greet} aria-label={`${name}, your firefly. Ask for a trick`} />
       </div>
       {sparks.map((spark) => (
-        <CompanionSparkle key={spark.key} kind={spark.kind} x={spark.x} y={spark.y} unit={size}
+        <CompanionSparkle key={spark.key} kind={spark.kind} x={spark.x} y={spark.y} unit={size} scale={spark.scale} flip={spark.flip}
           onDone={() => setSparks((list) => list.filter((one) => one.key !== spark.key))} />
       ))}
       <AnimatePresence>
