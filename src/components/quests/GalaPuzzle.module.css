@@ -47,10 +47,11 @@
   width: 100%;
   text-align: left;
   gap: 12px;
-  padding: 10px 14px 10px 10px;
-  border-radius: 21px;
-  background: hsl(var(--card));
-  box-shadow: 0 3px 0 #4591451f, 0 0 0 1px #45914515;
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--q-deep, #3d7a41);
+  color: white;
+  box-shadow: 0 3px 0 var(--q-deep-lip, #23502b);
 }
 .flight {
   position: absolute;
@@ -137,10 +138,21 @@
   .notice strong { font-size: 12px; }
   .notice .thumb { display: none; }
 }
-.label { display: grid; flex: 1; font-size: 13px; font-weight: 600; gap: 2px; }
-.label strong { font-size: 16px; font-weight: 850; line-height: 1.25; }
-.label span { opacity: .75; }
-.entry[data-ready=true] .label span { color: var(--violet); opacity: 1; font-weight: 800; }
+.label { display: grid; flex: 1; min-width: 0; font-size: 14px; font-weight: 600; gap: 6px; }
+.label strong { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.view {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 15px;
+  background: white;
+  color: #24421f;
+  font-size: 15px;
+  font-weight: 850;
+  box-shadow: 0 4px 0 #0003;
+}
 .score, .badge {
   display: inline-flex;
   align-items: center;

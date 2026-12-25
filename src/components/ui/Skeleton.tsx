@@ -2,11 +2,13 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import {
   ACHIEVEMENT_GRID, BADGE_SIZE, PondWaveEdge, QUEST_SECTIONS,
-  SEASON_BANNER, SEASON_REWARD_ART, SEASON_REWARD_ROW, SEASON_SECTIONS, SEASON_TITLE,
+  SEASON_BANNER, SEASON_SECTIONS, SEASON_TITLE,
 } from '@/components/quests/QuestLayout';
+import { QUEST_CARD } from '@/components/quests/page/kit';
+import { useLastPaletteVars } from '@/components/quests/page/lastPalette';
+import questPage from '@/components/quests/page/QuestPage.module.css';
 import { POND_BANNER, POND_OVERLAY_BOTTOM, PondStage } from '@/components/ui/friends/PondStage';
 import {
-  HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
   TASK_PADDING,
 } from './taskSurfaces';
@@ -175,13 +177,10 @@ export function HomePageSkeleton({ room = false }: { room?: boolean }) {
   );
 }
 
-const QUEST_CARD_SKELETON = `overflow-hidden ${HOME_CARD_SURFACE}`;
-
-function QuestSectionHeaderSkeleton({ daily = false }: { daily?: boolean }) {
+function QuestHeadingSkeleton({ daily = false }: { daily?: boolean }) {
   return (
-    <div className="flex min-h-9 items-center gap-2 pb-1.5 pl-3.5 pr-1">
-      <Skeleton className={cn('h-[18px] rounded-full', daily ? 'w-28' : 'w-36')} />
-      {daily && <Skeleton className="h-3 w-14 rounded-full" />}
+    <div className="flex min-h-9 items-center gap-2 px-1.5 pb-1">
+      <Skeleton className={cn('h-4 rounded-full', daily ? 'w-28' : 'w-36')} />
       <Skeleton className={cn('ml-auto h-3.5 rounded-full', daily ? 'w-16' : 'w-20')} />
     </div>
   );
@@ -190,26 +189,21 @@ function QuestSectionHeaderSkeleton({ daily = false }: { daily?: boolean }) {
 function DailyQuestsSkeleton() {
   return (
     <div>
-      <QuestSectionHeaderSkeleton daily />
-      <div className={cn(QUEST_CARD_SKELETON, 'divide-y divide-border/60')}>
-        {['w-2/5', 'w-1/2', 'w-3/4'].map((width, index) => (
-          <div key={width} className="flex items-center gap-3 px-3 py-3.5 narrow:gap-2.5">
-            <Skeleton className="size-12 shrink-0 rounded-xl" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Skeleton className={cn('h-3.5 rounded-full', width)} />
-              <Skeleton className={cn('h-3 rounded-full', index === 1 ? 'w-11/12' : 'w-20')} />
+      <QuestHeadingSkeleton daily />
+      <div className="flex flex-col gap-2.5">
+        {['w-2/5', 'w-1/2', 'w-3/5', 'w-3/4'].map((width) => (
+          <div key={width} className="flex items-center gap-2.5 narrow:gap-2">
+            <Skeleton className="size-[26px] shrink-0 rounded-full" />
+            <div className={cn(QUEST_CARD, 'flex min-w-0 flex-1 items-center gap-3 p-3 narrow:gap-2.5 narrow:p-2.5')}>
+              <Skeleton className="size-[54px] shrink-0 rounded-[16px] narrow:size-12" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                <Skeleton className={cn('h-4 rounded-full', width)} />
+                <Skeleton className="h-6 w-full rounded-full" />
+              </div>
+              <Skeleton className="h-11 w-12 shrink-0 rounded-[15px]" />
             </div>
-            {index !== 1 && <Skeleton className="h-11 w-20 shrink-0 rounded-[14px]" />}
           </div>
         ))}
-        <div className="flex items-center gap-3 bg-primary/5 px-3 py-3.5 narrow:gap-2.5">
-          <Skeleton className="size-12 shrink-0 rounded-full" />
-          <div className="flex h-[62px] min-w-0 flex-1 flex-col justify-center gap-2">
-            <Skeleton className="h-3.5 w-2/5 rounded-full" />
-            <Skeleton className="h-3 w-1/2 rounded-full" />
-            <Skeleton className="h-2.5 w-5/6 rounded-full" />
-          </div>
-        </div>
       </div>
     </div>
   );
@@ -218,15 +212,14 @@ function DailyQuestsSkeleton() {
 function AchievementsSkeleton() {
   return (
     <div className="[container-type:inline-size]">
-      <QuestSectionHeaderSkeleton />
+      <QuestHeadingSkeleton />
       <div className={ACHIEVEMENT_GRID}>
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className={cn(QUEST_CARD_SKELETON, 'flex flex-col items-center px-3 pb-3.5 pt-6')}>
+          <div key={index} className={cn(QUEST_CARD, 'flex flex-col items-center px-3 pb-3.5 pt-6')}>
             <Skeleton className={cn(BADGE_SIZE, '[clip-path:polygon(50%_4%,92%_18%,87%_64%,73%_82%,50%_96%,27%_82%,13%_64%,8%_18%)]')} />
             <Skeleton className="mt-1.5 h-3.5 w-2/3 rounded-full" />
             <Skeleton className="mt-1.5 h-3 w-1/2 rounded-full" />
-            <Skeleton className="mt-4 h-3 w-3/5 rounded-full" />
-            <Skeleton className="mt-[7px] h-2 w-full rounded-full" />
+            <Skeleton className="mt-3 h-6 w-full rounded-full" />
           </div>
         ))}
       </div>
@@ -235,26 +228,19 @@ function AchievementsSkeleton() {
 }
 
 export function QuestsPageSkeleton() {
+  const palette = useLastPaletteVars();
   return (
     <SkeletonShell
       label="Loading quests"
-      className="h-full overflow-hidden bg-[hsl(var(--board-list))] dark:bg-background md:h-auto md:min-h-dvh md:overflow-x-clip md:overflow-y-visible [&_.skeleton]:bg-foreground/[0.075] dark:[&_.skeleton]:bg-foreground/10"
+      style={palette}
+      className={cn(questPage.ground, 'h-full overflow-hidden md:h-auto md:min-h-dvh md:overflow-x-clip md:overflow-y-visible [&_.skeleton]:bg-foreground/[0.075] dark:[&_.skeleton]:bg-foreground/10')}
     >
-      <div aria-hidden className={cn(SEASON_BANNER, 'bg-primary/10')}>
+      <div aria-hidden className={cn(SEASON_BANNER, 'bg-foreground/5')}>
         <div className={cn(SEASON_TITLE, 'gap-1.5 md:gap-2')}>
           <Skeleton className="h-[22px] w-40 rounded-full" />
           <Skeleton className="h-6 w-52 rounded-xl md:h-9 md:w-72" />
         </div>
-        <div className="mx-auto w-full max-w-[340px] px-3">
-          <div className={cn(SEASON_REWARD_ROW, 'border-transparent bg-card/80')}>
-            <Skeleton className={SEASON_REWARD_ART} />
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Skeleton className="h-4 w-2/3 rounded-full" />
-              <Skeleton className="h-2.5 w-full rounded-full" />
-            </div>
-            <Skeleton className="size-8 shrink-0 rounded-full" />
-          </div>
-        </div>
+        <Skeleton className="mx-auto h-12 w-40 rounded-[15px]" />
       </div>
       <div className={cn(QUEST_SECTIONS, SEASON_SECTIONS, 'pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12')}>
         <PondWaveEdge />
