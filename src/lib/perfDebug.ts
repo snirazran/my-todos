@@ -21,9 +21,9 @@ export function installPerfDebug() {
     flies(on: boolean) {
       if (on === fliesHeld) return 'already set';
       fliesHeld = on;
-      const { acquire, release } = useRiveInteractionPause.getState();
-      if (on) acquire();
-      else release();
+      const { cover, uncover } = useRiveInteractionPause.getState();
+      if (on) cover();
+      else uncover();
       return `fly/rive interaction pause ${on ? 'held' : 'released'}`;
     },
     idle(on: boolean) {
