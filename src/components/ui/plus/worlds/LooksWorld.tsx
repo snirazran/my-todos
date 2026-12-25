@@ -10,7 +10,7 @@ import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { LilyPadArt } from '../PondArt';
 import { sampleLooks } from './samples';
 import { World, type Stage, type Touch, type WorldProps } from './World';
-import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, stamp, swing, TAU, wobble } from './motion';
+import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, stamp, swing, TAU } from './motion';
 import worldStyles from './World.module.css';
 import styles from './LooksWorld.module.css';
 
@@ -223,8 +223,8 @@ export function LooksWorld({ slot, onDone }: WorldProps) {
         });
         const flash = done ? 0 : Math.max(0, 1 - (clock - changed - FLIP * 0.42) / 0.14) * Number(since > FLIP * 0.42);
         if (flash > 0) stamp(front, spot, sx(0), sy(FROG.y), 520 * unit, undefined, 0.6 * flash);
-        shockwave(front, sx(0), sy(FROG.y), 300 * unit, clock - finished, 0.6, '#fff0b0');
         if (done) {
+          shockwave(front, sx(0), sy(FROG.y), 300 * unit, clock - finished, 0.6, '#fff0b0');
           front.fillStyle = '#ffe9a0';
           for (let i = 0; i < 9; i += 1) {
             const glint = Math.max(0, Math.sin(clock * 2.1 + i * 2.4)) ** 3;
@@ -237,7 +237,7 @@ export function LooksWorld({ slot, onDone }: WorldProps) {
         if (number.current) {
           number.current.style.visibility = have ? 'visible' : 'hidden';
           const at = clock - Math.max(...saved);
-          place(number.current, sx(138), sy(FROG.y - 88), 8 + 10 * wobble(at, 7, 18) * Number(!done), unit * (1 + 0.4 * swing(at, 7, 17) * Number(!done)) * (1 + 0.3 * swing(clock - finished, 5, 14)));
+          place(number.current, sx(138), sy(FROG.y - 88), 8 + 12 * swing(at, 7, 18) * Number(!done), unit * (1 + 0.4 * swing(at, 7, 17) * Number(!done)) * (1 + 0.3 * swing(clock - finished, 5, 14)));
         }
       },
     };

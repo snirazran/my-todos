@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { flashProof } from '@/components/ui/packs/packFx';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import { clamp } from './motion';
 import styles from './World.module.css';
@@ -63,6 +64,8 @@ export function World({ slot, mood, hint, make, children, label, role = 'img' }:
     const back = backRef.current?.getContext('2d');
     const front = frontRef.current?.getContext('2d');
     if (!entered || !base || !room || !back || !front) return;
+    flashProof(back);
+    flashProof(front);
     const actor = maker.current(still);
     play.current = actor;
     let stage: Stage | null = null;

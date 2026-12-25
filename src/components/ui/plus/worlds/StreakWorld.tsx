@@ -7,7 +7,7 @@ import { drawRays, drawStar, PackParticles } from '@/components/ui/packs/packFx'
 import { playEquip, playMiss, playNotch, playPackSnap, playPop, playStreak, playSuccess } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticTick } from '@/lib/haptics';
 import { World, type Stage, type Touch, type WorldProps } from './World';
-import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, spring, stamp, swing, TAU, wobble } from './motion';
+import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, spring, stamp, swing, TAU } from './motion';
 import { drawNumber, shatter, type Shard } from './shatter';
 import styles from './StreakWorld.module.css';
 
@@ -304,7 +304,7 @@ export function StreakWorld({ slot, onDone }: WorldProps) {
               const rest = { x: 0, y: PAD_Y + 6 * Math.sin(clock * 2.6) };
               const rate = follow(9, dt);
               padAt = { x: lerp(padAt.x, rest.x, rate), y: lerp(padAt.y, rest.y, rate) };
-              size = 1 + 0.05 * Math.sin(clock * 5.2) + 0.2 * wobble(clock - RESCUE + 0.3, 5, 12);
+              size = 1 + 0.05 * Math.sin(clock * 5.2) + 0.24 * swing(clock - RESCUE + 0.3, 5, 12);
             } else size = 1.14;
             stamp(front, leaf, sx(padAt.x), sy(padAt.y), 250 * unit * size, undefined, 0.75);
             if (Math.random() < dt * 34) sparks.sparks(sx(padAt.x + (Math.random() - 0.5) * 90), sy(padAt.y + (Math.random() - 0.5) * 50), unit);

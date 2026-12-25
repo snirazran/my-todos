@@ -11,7 +11,7 @@ import { pieceKey, type PreviewPrize, type SeasonPiece, type seasonStops } from 
 import { PrizeArt } from '../PrizeArt';
 import { needsPhoneArt, PhoneArt } from '../PhoneArt';
 import { World, type Stage, type Touch, type WorldProps } from './World';
-import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, spring, stamp, swing, wobble } from './motion';
+import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, spring, stamp, swing } from './motion';
 import styles from './SeasonWorld.module.css';
 
 const MOST = 22;
@@ -273,7 +273,7 @@ export function SeasonWorld({ slot, onDone, pass, season }: WorldProps & { pass:
           const closeness = Math.max(0, Math.cos(angle * RAD));
           const dealt = still ? 1 : spring(clock - 0.05 - far * 0.09, 6, 9);
           const star = index === hero && won ? 1 : 0;
-          const breathe = star ? 0.18 * wobble(win - 0.02, 5, 15) + 0.02 * Math.sin(clock * 2.4) : 0;
+          const breathe = star ? 0.22 * swing(win, 5, 15) + 0.02 * Math.sin(clock * 2.4) : 0;
           const lift = star ? -10 * Math.max(0, 1 - far) * easeOut(win / 0.3) : 0;
           const size = lerp(0.4, 1, closeness ** 1.25) * (1 + 0.13 * Math.max(0, 1 - far) * (won ? 1 : 0.4) + breathe * Math.max(0, 1 - far)) * unit;
           const turned = angle * 0.92 + (1 - flip) * 180;
