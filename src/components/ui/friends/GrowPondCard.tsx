@@ -8,17 +8,16 @@ import { packTierForColor } from '@/lib/packs/tiers';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { POND_PILL, POND_ROW_PRESS } from './PondSocial';
 import { POND_BANNER } from './PondStage';
-import type { Rarity } from '@/lib/skins/catalog';
+import { openInvitePeek } from '@/components/ui/invite/invitePeek';
+import type { InviteItem, RewardTier } from '@/components/ui/invite/inviteTypes';
 import { cn } from '@/lib/utils';
 
-type RewardItem = { id: string; name: string; slot: 'skin' | 'hat' | 'body' | 'hand_item' | 'container'; riveIndex: number; rarity?: Rarity; icon?: string };
-type RewardTier = { tier: number; label: string; item?: RewardItem | null };
 type InviteConfig = { rewards: RewardTier[] };
 const fetcher = async (url: string) => { const response = await fetch(url); if (!response.ok) throw new Error('Could not load gifts'); return response.json(); };
 
-function RewardArt({ item, paused }: { item?: RewardItem | null; paused: boolean }) {
+function RewardArt({ item, paused }: { item?: InviteItem | null; paused: boolean }) {
   return (
-    <span aria-hidden className="relative -mx-1 size-14 shrink-0">
+    <span aria-hidden className="relative block size-14">
       {item && item.slot !== 'container' ? (
         <ItemArt item={item} frogScale="118%" />
       ) : (
@@ -59,14 +58,15 @@ export function GrowPondCard({ onInvite, enabled, emphasize = false, paused = fa
   const prize = next?.item?.name;
   const title = remaining > 1 ? 'Invite ' + remaining + ' friends' : 'Invite a friend';
   return (
-    <button
-      type="button"
-      data-hint="invite-friend"
-      onClick={onInvite}
-      className={cn(POND_BANNER, POND_ROW_PRESS)}
-    >
-      <RewardArt item={next?.item} paused={paused || !!reduceMotion} />
-      <span className="flex min-w-0 flex-1 flex-col">
+    <div className={cn(POND_BANNER, POND_ROW_PRESS, 'relative active:scale-100 has-[>button[data-hint]:active]:scale-[0.985]')}>
+      <button type="button" data-hint="invite-friend" onClick={onInvite} aria-label={title}
+        className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />
+      <button type="button" disabled={!next} aria-label={prize ? `See the ${prize}` : 'See your gift'}
+        onClick={(event) => next && openInvitePeek({ tiers: config?.rewards ?? [], tier: next, joined: claimed, from: event.currentTarget, onInvite })}
+        className="relative -mx-1 shrink-0 rounded-2xl transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <RewardArt item={next?.item} paused={paused || !!reduceMotion} />
+      </button>
+      <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col">
         <span className="text-[15px] font-black leading-tight text-foreground">{title}</span>
         <span className="mt-0.5 line-clamp-2 break-words text-[12.5px] font-semibold leading-tight text-[#456044] dark:text-[#b9d4b4]">
           {prize ? 'Unlock the ' + prize : 'You both get a gift'}
@@ -74,12 +74,12 @@ export function GrowPondCard({ onInvite, enabled, emphasize = false, paused = fa
         {next && status ? <InviteTrack progress={claimed} target={next.tier} /> : null}
       </span>
       {emphasize ? (
-        <span className={cn(POND_PILL, 'bg-primary text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]')}>
+        <span className={cn(POND_PILL, 'pointer-events-none relative bg-primary text-primary-foreground shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)]')}>
           Invite
         </span>
       ) : (
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden />
+        <ChevronRight className="pointer-events-none relative h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden />
       )}
-    </button>
+    </div>
   );
 }

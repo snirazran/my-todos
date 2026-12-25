@@ -249,6 +249,17 @@ export async function POST(req: NextRequest) {
     user.markModified('wardrobe.backgrounds');
     await user.save();
 
+    const roomNow = furnitureCounts((user as any).room);
+    const granted = rewards.map((prize) => ({
+      ...prize,
+      owned:
+        (prize.kind === 'furniture'
+          ? roomNow[prize.id]
+          : prize.kind === 'background'
+            ? user.wardrobe!.backgrounds!.inventory![prize.id]
+            : user.wardrobe!.inventory[prize.id]) || 1,
+    }));
+
     for (const prize of rewards) {
       if (prize.kind === 'furniture') continue;
       await dropFromWishlist(userId, user.wardrobe, prize.id, prize.kind);
@@ -283,9 +294,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      reward,
-      rewards,
-      bonusReward,
+      reward: granted[0],
+      rewards: granted,
+      bonusReward: granted[1] ?? null,
       golden: !!bonusReward,
       rerollClaimId,
     });

@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AnimatePresence } from 'framer-motion';
 import { Check, ZoomIn } from 'lucide-react';
 import { RewardFly } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
-import { SeasonPlusButton, SeasonRewardDialog } from '@/components/ui/QuestsPanel';
+import { seasonPeek } from '@/components/quests/seasonPeek';
+import { SeasonPlusButton } from '@/components/ui/QuestsPanel';
+import { openPrizePeek, usePrizePeek } from '@/components/ui/win/prizePeek';
 import type { QuestReward, SeasonLane } from '@/lib/quests/types';
 import { RewardTile, rewardLabel, type QuestRewardCatalogItem } from '@/components/ui/QuestCards';
 import { seasonFocusTier } from '@/lib/quests/seasonLadder';
@@ -23,17 +22,7 @@ export default function SeasonTierPreview({ season, catalog, disabled, claim }: 
   disabled: boolean;
   claim?: { tier: number; busy: boolean; onClaim: () => void };
 }) {
-  const [preview, setPreview] = useState<{ tier: number; lane: SeasonLane; reward: QuestReward } | null>(null);
-  useEffect(() => {
-    if (!preview) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || useUIStore.getState().isPremiumModalOpen) return;
-      event.stopPropagation();
-      setPreview(null);
-    };
-    window.addEventListener('keydown', close, true);
-    return () => window.removeEventListener('keydown', close, true);
-  }, [preview]);
+  const peeking = usePrizePeek((state) => !!state.request);
   const tier = seasonFocusTier(season);
   const entry = season.rewardsByTier.find((row) => row.tier === tier);
   const claimButton = claim && (
@@ -57,17 +46,23 @@ export default function SeasonTierPreview({ season, catalog, disabled, claim }: 
     : null;
   const waiting = unclaimedPlusPrizes(season);
   const unlocked = waiting.length;
-  const previewClaimed = !!preview && (preview.lane === 'plus' ? claimedPlus.has(preview.tier) : season.claimedFreeTiers.includes(preview.tier));
   const reachable = season.reachableTier ?? (season.ended ? season.tier : season.tierCount);
   const offer = !season.isPremium && (unlocked > 0 || (
     tier <= reachable && entry.premiumRewards.length > 0 && !claimedPlus.has(tier)
   ));
   const inlineUpgrade = offer && unlocked === 1 && waiting[0].tier === tier;
-  const upgrade = () => {
-    const selected = preview ?? (unlocked ? undefined : { tier, reward: entry.premiumRewards[0] });
+  const upgrade = (selected = unlocked ? undefined : { tier, reward: entry.premiumRewards[0] }) => {
     const focus = seasonFocus(season, catalog, selected);
     if (focus) useUIStore.getState().setPremiumModalOpen(true, 'season_plus_track', focus);
   };
+
+  const peek = (lane: SeasonLane, reward: QuestReward, from: Element) => openPrizePeek({
+    from,
+    entries: seasonPeek(season, catalog, { tier, lane, rewards: [reward] }, {
+      onUpgrade: upgrade,
+      onClaim: claim?.tier === tier && !disabled ? claim.onClaim : undefined,
+    }),
+  });
 
   return (
     <section aria-label={`Tier ${tier} rewards`}>
@@ -100,7 +95,7 @@ export default function SeasonTierPreview({ season, catalog, disabled, claim }: 
                       key={index}
                       type="button"
                       disabled={disabled}
-                      onClick={() => setPreview({ tier, lane, reward })}
+                      onClick={(event) => peek(lane, reward, event.currentTarget)}
                       aria-label={`Preview ${rewardLabel(reward, catalog, plus)} (${plus ? 'Plus' : 'Free'})`}
                       className={cn(
                         'group flex items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:ring-current',
@@ -111,7 +106,7 @@ export default function SeasonTierPreview({ season, catalog, disabled, claim }: 
                     >
                       <span className="flex size-full min-w-0 items-center justify-center motion-safe:transition-transform motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95">
                         {reward.type === 'FLIES' ? (
-                          <RewardFly size={single ? 112 : 68} paused={!!preview} className="size-full rounded-full dark:bg-[#c9dfc0]" />
+                          <RewardFly size={single ? 112 : 68} paused={peeking} className="size-full rounded-full dark:bg-[#c9dfc0]" />
                         ) : (
                           <RewardTile
                             reward={reward}
@@ -135,37 +130,14 @@ export default function SeasonTierPreview({ season, catalog, disabled, claim }: 
               {claimed && <span className="flex h-11 items-center justify-center gap-1 text-sm font-bold"><Check aria-hidden size={17} strokeWidth={3} />Claimed</span>}
               {claimLane === lane && claimButton}
               {plus && inlineUpgrade && (
-                <PlusButton shape="small" title="Unlock" onClick={upgrade} disabled={disabled} className="w-full" />
+                <PlusButton shape="small" title="Unlock" onClick={() => upgrade()} disabled={disabled} className="w-full" />
               )}
             </div>
           );
         })}
       </div>
       {claim && !claimLane && <div className="mt-3">{claimButton}</div>}
-      {offer && !inlineUpgrade && <SeasonPlusButton count={unlocked} onUpgrade={upgrade} disabled={disabled} />}
-      {createPortal(
-        <AnimatePresence>
-          {preview && (
-            <SeasonRewardDialog
-              key="season-reward-preview"
-              lane={preview.lane}
-              tier={preview.tier}
-              reached={preview.tier <= season.tier}
-              claimed={previewClaimed}
-              unreachable={preview.tier > reachable}
-              rewards={[preview.reward]}
-              rewardCatalog={catalog}
-              currentTier={season.tier}
-              palette={season.palette ?? null}
-              waiting={preview.lane === 'plus' && offer ? waiting : []}
-              onPreview={({ tier, reward }) => setPreview({ tier, lane: 'plus', reward })}
-              onClose={() => setPreview(null)}
-              onUpgrade={preview.lane === 'plus' && !previewClaimed && offer && preview.tier <= reachable ? upgrade : undefined}
-            />
-          )}
-        </AnimatePresence>,
-        document.body,
-      )}
+      {offer && !inlineUpgrade && <SeasonPlusButton count={unlocked} onUpgrade={() => upgrade()} disabled={disabled} />}
     </section>
   );
 }

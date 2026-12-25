@@ -56,7 +56,8 @@ import {
   weekStartKey,
 } from './PromiseCard';
 import { PrizeShelf } from './PrizeShelf';
-import { shelfSlots, summaryPrizes, tierPrizes, type PrizeKind, type ShelfSlot } from './prizes';
+import { openPrizePeek, prizeWord } from '@/components/ui/win/prizePeek';
+import { peekOf, shelfSlots, summaryPrizes, tierPrizes, type PrizeKind, type ShelfSlot } from './prizes';
 
 export type StreakStep = 'reveal' | 'gifts' | 'commit' | 'made' | 'home';
 export type FrogIndices = Partial<Record<'skin' | 'hat' | 'body' | 'hand_item', number>>;
@@ -331,7 +332,7 @@ export function StreakFlow({
   const [madeView, setMadeView] = useState<LoginStreakView | null>(null);
   const view = madeView ?? liveView;
 
-  const [spotlight, setSpotlight] = useState<{ kind: PrizeKind; tapped: boolean } | null>(null);
+  const [spotlight, setSpotlight] = useState<PrizeKind | null>(null);
 
   const go = (next: StreakStep) => {
     steppedAt.current = Date.now();
@@ -459,7 +460,7 @@ export function StreakFlow({
       .filter((slot) => slot.fromDays === null)
       .filter((slot) => slots.some((shown) => shown.kind === slot.kind && shown.fromDays !== null))
       .pop();
-    setSpotlight(unlocked ? { kind: unlocked.kind, tapped: false } : null);
+    setSpotlight(unlocked?.kind ?? null);
     hapticSelect();
     playPop(Math.max(0, tiers.findIndex((tier) => tier.days === days)));
     frogRef.current?.fireEmote(
@@ -467,14 +468,33 @@ export function StreakFlow({
     );
   };
 
-  const pickPrize = (slot: ShelfSlot) => {
-    if (slot.fromDays !== null) {
-      if (step === 'commit') choose(slot.fromDays);
+  const pickPrize = (slot: ShelfSlot, from: Element) => {
+    if (slot.fromDays !== null && step === 'commit') {
+      choose(slot.fromDays);
       return;
     }
-    setSpotlight({ kind: slot.kind, tapped: true });
-    hapticSelect();
-    playPop(slots.indexOf(slot));
+    const prizes = slots.flatMap((entry) => {
+      const prize = peekOf(entry.prize, rewardCatalog);
+      return prize ? [{ slot: entry, prize }] : [];
+    });
+    openPrizePeek({
+      from,
+      pick: slot,
+      entries: prizes.map(({ slot: source, prize }) => {
+        const { fromDays } = source;
+        const days = fromDays ?? shelfDays;
+        const word = prizeWord(prize);
+        if (step === 'gifts') return { prize, source, status: 'won', how: `You kept your streak for ${days} days` };
+        return {
+          prize,
+          source,
+          status: 'win',
+          tag: fromDays === null ? undefined : `${fromDays} days`,
+          how: `Keep your streak for ${days} days to win ${word}`,
+          progress: goal && fromDays === null && step !== 'commit' ? { have: goal.progress, total: days } : undefined,
+        };
+      }),
+    });
   };
 
   const enterCommit = () => {
@@ -596,7 +616,7 @@ export function StreakFlow({
         : shelfSlots(tiers, shelfDays, rewardCatalog, isPremium);
 
   const spotlightNote = slots.find(
-    (slot) => slot.kind === spotlight?.kind && slot.fromDays === null,
+    (slot) => slot.kind === spotlight && slot.fromDays === null,
   )?.prize.note;
 
   const board = (
@@ -627,7 +647,6 @@ export function StreakFlow({
               catalog={rewardCatalog}
               moment={step === 'gifts' ? 'won' : step === 'made' ? 'cheer' : 'show'}
               onPick={pickPrize}
-              picked={spotlight?.tapped ? spotlight.kind : null}
             />
           </>
         ) : (

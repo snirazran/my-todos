@@ -6,6 +6,7 @@ import {
   useReducedMotion,
   Variants,
 } from 'framer-motion';
+import { preload } from 'react-dom';
 import { mutate as mutateGlobal } from 'swr';
 import { Check, Loader2, Dices, Gift, Play } from 'lucide-react';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
@@ -31,14 +32,12 @@ import {
   useBackgrounds,
 } from '@/hooks/useBackgrounds';
 import { ItemDef, type Rarity } from '@/lib/skins/catalog';
-import { hapticSelect, hapticTick } from '@/lib/haptics';
+import { hapticCelebrate, hapticSelect, hapticTick } from '@/lib/haptics';
+import { playEquip } from '@/lib/catchSounds';
 import { rarityEmote } from '@/lib/frogEmotes';
-import {
-  canFlyToInventory,
-  flyFliesToCounter,
-  flyItemToInventory,
-  holdFlyCounter,
-} from '@/lib/flyFlight';
+import { flyFliesToCounter, holdFlyCounter } from '@/lib/flyFlight';
+import { canFlyToInventory, flyItemToInventory, type ItemParcel } from '@/lib/itemFlight';
+import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import { requestFrogStamp } from '@/lib/frogStampEngine';
 import { cn } from '@/lib/utils';
 import { RARITY_CONFIG } from './constants';
@@ -49,6 +48,16 @@ import { packTierForColor } from '@/lib/packs/tiers';
 import { mutateRoomState, placeFurnitureById, useRoomCounts } from '@/hooks/useFurniture';
 import { furnitureMatchesLook } from '@/lib/room/furniture';
 import { useRoomStore } from '@/lib/room/roomStore';
+import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { CollectionMeter } from '@/components/ui/win/CollectionMeter';
+import { PrizeCard } from '@/components/ui/win/PrizeCard';
+import { PrizeSticker } from '@/components/ui/win/PrizeSticker';
+import { useCollectionProgress } from '@/components/ui/win/useCollectionProgress';
+import { WinPrimary, WinSecondary } from '@/components/ui/win/WinButtons';
+import { WinTitle } from '@/components/ui/win/WinTitle';
+import { PlusBuddy } from '@/components/ui/win/PlusBonus';
+import { throwWinConfetti } from '@/components/ui/win/winBurst';
+import winStyles from '@/components/ui/win/Win.module.css';
 
 type Prize = ItemDef & { kind?: 'item' | 'background' | 'furniture'; imageUrl?: string };
 
@@ -86,24 +95,16 @@ type RewardCardProps = {
   offerEquip?: boolean;
   claimLabel?: string;
   pack?: PackCard;
+  plusBonus?: boolean;
+  behind?: Rarity;
+  carried?: React.RefObject<ItemParcel[]>;
+  moreToCome?: boolean;
 };
 
-const bright = (classes: string) => classes.replace(/\s*dark:\S+/g, '');
-
-const BRIGHT_CONFIG = Object.fromEntries(
-  Object.entries(RARITY_CONFIG).map(([rarity, look]) => [
-    rarity,
-    Object.fromEntries(Object.entries(look).map(([key, value]) => [key, key === 'label' ? value : bright(value)])),
-  ]),
-) as typeof RARITY_CONFIG;
-
-const GLOW_COLORS = {
-  common: 'bg-slate-400',
-  uncommon: 'bg-emerald-400',
-  rare: 'bg-sky-400',
-  epic: 'bg-violet-400',
-  legendary: 'bg-amber-400',
-};
+const BARE = { skin: 0, hat: 0, body: 0, hand_item: 0 };
+const DRESS_MS = 150;
+const WEAR_MS = 1350;
+const NEXT_PARCEL_MS = 170;
 
 const GIFT_BUTTON_PALETTE: Record<
   Rarity,
@@ -813,6 +814,10 @@ export const RewardCard = ({
   offerEquip = false,
   claimLabel,
   pack,
+  plusBonus = false,
+  behind,
+  carried,
+  moreToCome = false,
 }: RewardCardProps) => {
   const [flipped, setFlipped] = useState(false);
   const showContent = pack ? pack.ready : flipped;
@@ -821,16 +826,20 @@ export const RewardCard = ({
   const [launched, setLaunched] = useState(false);
   const [claimChoice, setClaimChoice] = useState<'wear' | 'keep' | null>(null);
   const [held, setHeld] = useState(false);
+  const [worn, setWorn] = useState(false);
+  const [dressed, setDressed] = useState(false);
   const artRef = useRef<HTMLDivElement | null>(null);
   const frogRef = useRef<FrogHandle | null>(null);
   const stampRef = useRef<HTMLCanvasElement | null>(null);
   const releaseHoldRef = useRef<(() => void) | null>(null);
+  const timersRef = useRef<number[]>([]);
   const collectsFlies = !!flyCollectAmount && flyCollectAmount > 0;
   const itemFlight =
     !customPreview && !(flyCollectAmount && flyCollectAmount > 0) && prize.slot !== 'container';
   const isBackgroundPrize = prize.kind === 'background';
   const isFurniturePrize = prize.kind === 'furniture';
   const isImagePrize = isBackgroundPrize || isFurniturePrize;
+  const flightArt = isImagePrize ? prize.imageUrl : ITEM_ART[`${prize.slot}:${prize.riveIndex}`];
   const equippable = offerEquip && itemFlight;
   const { data: inventoryData } = useInventory(equippable && !isImagePrize, true);
   const { data: backgroundsData } = useBackgrounds(equippable && isBackgroundPrize);
@@ -846,12 +855,20 @@ export const RewardCard = ({
       : inventoryData?.wardrobe?.equipped?.[prize.slot] === prize.id;
   const showEquip = equippable && (!alreadyWearing || claimChoice === 'wear');
   const holdForBonus = held || (bonusAfterChoice && !!bonus && showEquip);
-  const config = pack ? BRIGHT_CONFIG[prize.rarity] : RARITY_CONFIG[prize.rarity];
-  const glowColor = GLOW_COLORS[prize.rarity];
+  const config = RARITY_CONFIG[prize.rarity];
   const isSpare = !quantity && !!spareCount && spareCount > 1;
-
-  const tone = (...classes: Parameters<typeof cn>) => (pack ? bright(cn(...classes)) : cn(...classes));
   const packLanded = !!pack?.landed;
+  const { ownedIndices } = useWardrobeIndices(!!pack && equippable && !isImagePrize);
+  const progress = useCollectionProgress(prize, spareCount, !!pack && equippable);
+
+  const later = (run: () => void, delay: number) => {
+    timersRef.current.push(window.setTimeout(run, delay));
+  };
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
 
   useEffect(() => {
     if (!packLanded) return;
@@ -862,6 +879,8 @@ export const RewardCard = ({
   useEffect(() => {
     setHeld(false);
     setClaimChoice(null);
+    setWorn(false);
+    setDressed(false);
   }, [prize]);
 
   useEffect(() => {
@@ -872,7 +891,12 @@ export const RewardCard = ({
   }, [claiming]);
 
   useEffect(() => {
-    if (!showArt || !itemFlight || prize.kind === 'background' || prize.kind === 'furniture') return;
+    if (!showArt || !itemFlight) return;
+    if (flightArt) {
+      preload(flightArt, { as: 'image' });
+      return;
+    }
+    if (isImagePrize) return;
     const canvas = document.createElement('canvas');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(120 * dpr);
@@ -884,7 +908,7 @@ export const RewardCard = ({
       body: prize.slot === 'body' ? prize.riveIndex : 0,
       hand_item: prize.slot === 'hand_item' ? prize.riveIndex : 0,
     });
-  }, [showArt, itemFlight, prize.kind, prize.slot, prize.riveIndex]);
+  }, [showArt, itemFlight, flightArt, isImagePrize, prize.slot, prize.riveIndex]);
 
   useEffect(() => {
     if (!collectsFlies) return;
@@ -894,6 +918,24 @@ export const RewardCard = ({
       window.setTimeout(release, 1500);
     };
   }, [collectsFlies]);
+
+  const packParcel = (): ItemParcel | null => {
+    const visual = document.createElement('div');
+    if (flightArt) {
+      const image = document.createElement('img');
+      image.src = flightArt;
+      image.alt = '';
+      image.style.cssText = `width:100%;height:100%;object-fit:${isBackgroundPrize ? 'cover' : 'contain'};display:block`;
+      visual.appendChild(image);
+    } else if (stampRef.current) {
+      const canvas = stampRef.current;
+      canvas.style.cssText = 'position:absolute;left:0;top:4%;width:100%;height:112.5%;display:block';
+      visual.appendChild(canvas);
+    } else {
+      return null;
+    }
+    return { visual, rarity: prize.rarity, framed: isBackgroundPrize };
+  };
 
   const launchCollect = () => {
     const from = artRef.current?.getBoundingClientRect();
@@ -908,23 +950,19 @@ export const RewardCard = ({
       });
       return;
     }
-    if (!itemFlight || !canFlyToInventory()) return;
-    const visual = document.createElement('div');
-    if ((prize.kind === 'background' || prize.kind === 'furniture') && prize.imageUrl) {
-      const image = document.createElement('img');
-      image.src = prize.imageUrl;
-      image.alt = '';
-      image.style.cssText = `width:100%;height:100%;object-fit:${prize.kind === 'furniture' ? 'contain' : 'cover'};display:block`;
-      visual.appendChild(image);
-    } else if (stampRef.current) {
-      const canvas = stampRef.current;
-      canvas.style.cssText = 'position:absolute;left:0;top:4%;width:100%;height:112.5%;display:block';
-      visual.appendChild(canvas);
-    } else {
-      return;
+    const parcels = carried?.current ?? [];
+    if (!worn && itemFlight) {
+      const parcel = packParcel();
+      if (parcel) parcels.push(parcel);
     }
-    setLaunched(true);
-    flyItemToInventory({ from, visual, rarity: prize.rarity });
+    if (moreToCome) return;
+    if (carried) carried.current = [];
+    if (parcels.length === 0 || !canFlyToInventory()) return;
+    if (!worn) setLaunched(true);
+    parcels.reverse().forEach((parcel, index) => {
+      if (index === 0) flyItemToInventory({ from, ...parcel });
+      else window.setTimeout(() => flyItemToInventory({ from, ...parcel }), index * NEXT_PARCEL_MS);
+    });
   };
 
   const finishClaim = () => {
@@ -951,7 +989,34 @@ export const RewardCard = ({
     finishClaim();
   };
 
+  const showOff = () => {
+    const holds = holdForBonus;
+    setClaimChoice('wear');
+    setWorn(true);
+    hapticSelect();
+    void equipReward(prize);
+    later(() => {
+      setDressed(true);
+      playEquip();
+      hapticCelebrate();
+      const from = artRef.current?.getBoundingClientRect();
+      if (from) throwWinConfetti(prize.rarity, from);
+      frogRef.current?.fireEmote('celebrate');
+    }, DRESS_MS);
+    later(() => {
+      if (holds) setHeld(true);
+      else {
+        launchCollect();
+        onClaim();
+      }
+    }, WEAR_MS);
+  };
+
   const handleClaimClick = (wear = false) => {
+    if (pack && wear && showEquip) {
+      if (!worn) showOff();
+      return;
+    }
     if (holdForBonus && !held) {
       setClaimChoice(wear ? 'wear' : 'keep');
       if (wear) void equipReward(prize);
@@ -1048,7 +1113,20 @@ export const RewardCard = ({
       Done
     </button>
   );
-  const wearFirst = (
+  const wearFirst = pack ? (
+    <div className="flex flex-col gap-3">
+      <WinPrimary look={prize.rarity} disabled={isProcessing || worn || !showContent} onClick={() => handleClaimClick(true)}>
+        {wearLabel}
+      </WinPrimary>
+      <WinSecondary
+        icon={<Icon name="wardrobe" className="size-6" />}
+        disabled={isProcessing || worn || !showContent}
+        onClick={() => handleClaimClick(false)}
+      >
+        Keep in closet
+      </WinSecondary>
+    </div>
+  ) : (
     <>
       <GiftOpenButton
         rarity={prize.rarity}
@@ -1067,6 +1145,72 @@ export const RewardCard = ({
       >
         Keep in closet
       </button>
+    </>
+  );
+
+  const shownSlot =
+    slotLabel ??
+    (isFurniturePrize ? 'Furniture' : isBackgroundPrize ? 'Background' : prize.slot.replace('_', ' '));
+  const wornTitle = isFurniturePrize ? 'Nice spot!' : isBackgroundPrize ? 'New view!' : 'Looking good!';
+  const packTitle = worn
+    ? wornTitle
+    : collectsFlies
+      ? 'Yum!'
+      : prize.rarity === 'common'
+        ? 'Nice find!'
+        : `${config.label}!`;
+
+  const packCard = ({ slotRef, cardRef }: PackCard) => (
+    <>
+      <WinTitle text={packTitle} rarity={prize.rarity} shown={showContent} lifted={worn} className={plusBonus ? 'mb-10 short-screen:mb-8' : 'mb-4 short-screen:mb-3'} />
+      <PrizeCard
+        slotRef={slotRef}
+        cardRef={cardRef}
+        artRef={artRef}
+        rarity={prize.rarity}
+        name={prize.name}
+        live={showContent}
+        behind={behind}
+        buddy={plusBonus ? <PlusBuddy shown={showContent} cheering={worn} /> : null}
+        ribbon={plusBonus ? <PlusBonusTag>bonus</PlusBonusTag> : null}
+        worn={worn}
+        gone={launched}
+        fill={isBackgroundPrize}
+        sticker={itemFlight ? <PrizeSticker copies={isSpare ? spareCount : undefined} /> : null}
+        detail={
+          progress ? (
+            <CollectionMeter progress={progress} shown={showContent} tone="card" />
+          ) : (
+            <p className={cn(winStyles.label, 'first-letter:uppercase')}>{shownSlot}</p>
+          )
+        }
+      >
+        {customPreview ? (
+          customPreview
+        ) : isBackgroundPrize ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={prize.imageUrl} alt="" draggable={false} className="h-full w-full object-cover" />
+        ) : isFurniturePrize ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={prize.imageUrl} alt="" draggable={false} className={winStyles.piece} />
+        ) : prize.slot === 'container' ? (
+          <span className="flex h-full justify-center py-4">
+            <PackArt tier={packTierForColor(prize.riveIndex)} lively className="h-full" />
+          </span>
+        ) : (
+          <div className={winStyles.frog}>
+            <Frog
+              ref={frogRef}
+              indices={{ ...(dressed ? ownedIndices : BARE), [prize.slot]: prize.riveIndex }}
+              width="100%"
+              height="100%"
+              visualOffsetY={0}
+              oversample={worn ? 1.2 : 1}
+              paused={paused}
+            />
+          </div>
+        )}
+      </PrizeCard>
     </>
   );
 
@@ -1093,178 +1237,175 @@ export const RewardCard = ({
         )}
       </AnimatePresence>
 
-      {/* 3D Card Container */}
-      <div ref={pack?.slotRef}>
-      <div
-        ref={pack?.cardRef}
-        className={cn(
-          'relative flex flex-col items-center p-1 rounded-[32px] bg-gradient-to-br shadow-2xl',
-          pack ? 'will-change-transform' : 'transition-all duration-500',
-          config.border,
-          config.glow
-        )}
-      >
+      {pack ? (
+        packCard(pack)
+      ) : (
         <div
           className={cn(
-            'relative flex flex-col w-[280px] md:w-[320px] h-auto rounded-[28px] overflow-hidden border-[4px]',
-            config.bg,
-            config.border
+            'relative flex flex-col items-center p-1 rounded-[32px] bg-gradient-to-br shadow-2xl transition-all duration-500',
+            config.border,
+            config.glow
           )}
         >
-          {/* Top Badge */}
           <div
             className={cn(
-              'absolute top-4 left-0 z-50 px-4 py-1.5 rounded-r-xl text-[13px] font-black shadow-sm border-y border-r',
+              'relative flex flex-col w-[280px] md:w-[320px] h-auto rounded-[28px] overflow-hidden border-[4px]',
               config.bg,
-              config.text,
               config.border
             )}
           >
-            {config.label}
-          </div>
-
-          {/* Main Frog Display */}
-          <div className="flex items-center justify-center flex-1 w-full p-3 mt-4 short-screen:mt-2 short-screen:p-2">
+            {/* Top Badge */}
             <div
               className={cn(
-                'w-full aspect-[1.1/1] md:aspect-[1.2/1] short-screen:aspect-[1.4/1] rounded-[20px] relative overflow-hidden flex items-center justify-center',
-                'bg-gradient-to-b shadow-inner',
-                config.gradient
+                'absolute top-4 left-0 z-50 px-4 py-1.5 rounded-r-xl text-[13px] font-black shadow-sm border-y border-r',
+                config.bg,
+                config.text,
+                config.border
               )}
             >
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white/40 to-transparent opacity-60" />
+              {config.label}
+            </div>
 
-              {/* Quantity Badge */}
-              {quantity && quantity > 1 && (
-                <QuantityBadge
-                  quantity={quantity}
-                  baseQuantity={baseQuantity}
-                  showContent={showContent}
-                />
-              )}
-
-              {/* Spare badge — a second copy is trade-up progress, not a dud */}
-              {isSpare && (
-                <SpareBadge count={spareCount ?? 0} showContent={showContent} />
-              )}
-
-              {/* === LAYER 1: CINEMATIC EFFECTS (Centered) === */}
-              <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-                <AnimatePresence>
-                  {!showArt && (
-                    <CardRays key="rays" rarity={prize.rarity} />
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* === LAYER 2: ACTUAL CONTENT (Bottom Aligned for Gift, Centered for Frog) === */}
+            {/* Main Frog Display */}
+            <div className="flex items-center justify-center flex-1 w-full p-3 mt-4 short-screen:mt-2 short-screen:p-2">
               <div
-                ref={artRef}
                 className={cn(
-                  'absolute inset-0 z-30 flex justify-center pointer-events-none transition-opacity duration-150',
-                  launched && 'opacity-0',
+                  'w-full aspect-[1.1/1] md:aspect-[1.2/1] short-screen:aspect-[1.4/1] rounded-[20px] relative overflow-hidden flex items-center justify-center',
+                  'bg-gradient-to-b shadow-inner',
+                  config.gradient
                 )}
               >
-                {showArt && (
-                  <motion.div
-                    initial={pack ? false : { opacity: 0, scale: 0.9, y: 20 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    transition={{
-                      type: 'spring',
-                      damping: 12,
-                      stiffness: 200,
-                      delay: 0.1,
-                    }}
-                    className={cn(
-                      'relative w-full h-full flex justify-center',
-                      prize.slot === 'container' ? 'items-end' : 'items-center'
-                    )}
-                  >
-                    {customPreview ? (
-                      customPreview
-                    ) : prize.kind === 'background' ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={prize.imageUrl}
-                        alt={prize.name}
-                        className="h-full w-full rounded-[16px] object-cover"
-                      />
-                    ) : prize.kind === 'furniture' ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={prize.imageUrl}
-                        alt={prize.name}
-                        className="h-[82%] w-[82%] object-contain drop-shadow-[0_8px_14px_rgba(15,23,42,0.28)]"
-                      />
-                    ) : prize.slot === 'container' ? (
-                      <PackArt
-                        tier={packTierForColor(prize.riveIndex)}
-                        lively
-                        className="my-auto h-[86%]"
-                      />
-                    ) : (
-                      <Frog
-                        className="object-contain -translate-y-16"
-                        indices={{
-                          skin: prize.slot === 'skin' ? prize.riveIndex : 0,
-                          hat: prize.slot === 'hat' ? prize.riveIndex : 0,
-                          body: prize.slot === 'body' ? prize.riveIndex : 0,
-                          hand_item:
-                            prize.slot === 'hand_item' ? prize.riveIndex : 0,
-                        }}
-                        width={300}
-                        height={300}
-                        paused={paused}
-                        arrive={pack ? undefined : 'pop'}
-                        greet={pack ? undefined : rarityEmote(prize.rarity)}
-                        ref={frogRef}
-                      />
-                    )}
-                  </motion.div>
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white/40 to-transparent opacity-60" />
+
+                {/* Quantity Badge */}
+                {quantity && quantity > 1 && (
+                  <QuantityBadge
+                    quantity={quantity}
+                    baseQuantity={baseQuantity}
+                    showContent={showContent}
+                  />
                 )}
+
+                {/* Spare badge — a second copy is trade-up progress, not a dud */}
+                {isSpare && (
+                  <SpareBadge count={spareCount ?? 0} showContent={showContent} />
+                )}
+
+                {/* === LAYER 1: CINEMATIC EFFECTS (Centered) === */}
+                <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                  <AnimatePresence>
+                    {!flipped && (
+                      <CardRays key="rays" rarity={prize.rarity} />
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* === LAYER 2: ACTUAL CONTENT (Bottom Aligned for Gift, Centered for Frog) === */}
+                <div
+                  ref={artRef}
+                  className={cn(
+                    'absolute inset-0 z-30 flex justify-center pointer-events-none transition-opacity duration-150',
+                    launched && 'opacity-0',
+                  )}
+                >
+                  {flipped && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      transition={{
+                        type: 'spring',
+                        damping: 12,
+                        stiffness: 200,
+                        delay: 0.1,
+                      }}
+                      className={cn(
+                        'relative w-full h-full flex justify-center',
+                        prize.slot === 'container' ? 'items-end' : 'items-center'
+                      )}
+                    >
+                      {customPreview ? (
+                        customPreview
+                      ) : prize.kind === 'background' ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={prize.imageUrl}
+                          alt={prize.name}
+                          className="h-full w-full rounded-[16px] object-cover"
+                        />
+                      ) : prize.kind === 'furniture' ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={prize.imageUrl}
+                          alt={prize.name}
+                          className="h-[82%] w-[82%] object-contain drop-shadow-[0_8px_14px_rgba(15,23,42,0.28)]"
+                        />
+                      ) : prize.slot === 'container' ? (
+                        <PackArt
+                          tier={packTierForColor(prize.riveIndex)}
+                          lively
+                          className="my-auto h-[86%]"
+                        />
+                      ) : (
+                        <Frog
+                          className="object-contain -translate-y-16"
+                          indices={{
+                            skin: prize.slot === 'skin' ? prize.riveIndex : 0,
+                            hat: prize.slot === 'hat' ? prize.riveIndex : 0,
+                            body: prize.slot === 'body' ? prize.riveIndex : 0,
+                            hand_item:
+                              prize.slot === 'hand_item' ? prize.riveIndex : 0,
+                          }}
+                          width={300}
+                          height={300}
+                          paused={paused}
+                          arrive="pop"
+                          greet={rarityEmote(prize.rarity)}
+                          ref={frogRef}
+                        />
+                      )}
+                    </motion.div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Footer Info */}
-          <motion.div
-            initial={pack ? false : { opacity: 0, y: 10, filter: 'blur(4px)' }}
-            animate={
-              showArt
-                ? { opacity: 1, y: 0, filter: 'blur(0px)' }
-                : { opacity: 0, y: 10, filter: 'blur(4px)' }
-            }
-            transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
-            className={tone(
-              'flex min-h-24 flex-col items-center justify-center p-4 short-screen:min-h-0 short-screen:p-3 border-t bg-white/50 dark:bg-black/20 border-black/5 dark:border-white/5',
-              !pack && 'backdrop-blur-sm',
-            )}
-          >
-            <h3 className={tone('mb-1.5 text-balance text-2xl font-black leading-[1.12] tracking-tight text-center text-slate-800 dark:text-white short-screen:text-xl')}>
-              {prize.name}
-            </h3>
-            <p className={tone('text-sm font-bold capitalize text-slate-500 dark:text-slate-400')}>
-              {slotLabel ??
-                (prize.kind === 'furniture'
-                  ? 'Furniture'
-                  : prize.kind === 'background'
-                    ? 'Background'
-                    : prize.slot.replace('_', ' '))}
-            </p>
-            {isSpare && (
-              <p className={tone('mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400')}>
-                Counts toward trade-ups
+            {/* Footer Info */}
+            <motion.div
+              initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+              animate={
+                flipped
+                  ? { opacity: 1, y: 0, filter: 'blur(0px)' }
+                  : { opacity: 0, y: 10, filter: 'blur(4px)' }
+              }
+              transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
+              className="flex min-h-24 flex-col items-center justify-center border-t border-black/5 bg-white/50 p-4 backdrop-blur-sm short-screen:min-h-0 short-screen:p-3 dark:border-white/5 dark:bg-black/20"
+            >
+              <h3 className="mb-1.5 text-balance text-2xl font-black leading-[1.12] tracking-tight text-center text-slate-800 dark:text-white short-screen:text-xl">
+                {prize.name}
+              </h3>
+              <p className="text-sm font-bold capitalize text-slate-500 dark:text-slate-400">
+                {slotLabel ??
+                  (prize.kind === 'furniture'
+                    ? 'Furniture'
+                    : prize.kind === 'background'
+                      ? 'Background'
+                      : prize.slot.replace('_', ' '))}
               </p>
-            )}
-          </motion.div>
+              {isSpare && (
+                <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  Counts toward trade-ups
+                </p>
+              )}
+            </motion.div>
+          </div>
         </div>
-      </div>
-      </div>
+      )}
 
       {/* Claim Button - Simplified animation for better performance */}
       <div
         className={cn(
-          'mt-10 flex w-full max-w-[280px] flex-col gap-3 short-screen:mt-7',
+          'mt-10 flex w-full max-w-[300px] flex-col gap-3 transition-opacity duration-200 short-screen:mt-7',
+          worn && !held && 'pointer-events-none opacity-0',
           pack ? packStyles.actions : 'transition-all duration-500',
           !pack && (showContent
             ? 'opacity-100 translate-y-0'
@@ -1376,6 +1517,16 @@ export const RewardCard = ({
           />
         ) : showEquip ? (
           <div className="flex flex-col gap-1">{wearFirst}</div>
+        ) : pack ? (
+          <WinPrimary
+            look={prize.rarity}
+            busy={isProcessing}
+            busyLabel="Claiming..."
+            disabled={isProcessing || !showContent}
+            onClick={() => handleClaimClick()}
+          >
+            {claimLabel ?? (collectsFlies ? 'Collect' : 'Keep it')}
+          </WinPrimary>
         ) : (
           <button
             onClick={() => handleClaimClick()}
@@ -1407,10 +1558,7 @@ export const RewardCard = ({
                       : 'Open Now'
                     : rewardAmount
                       ? `Claim ${rewardAmount}`
-                      : claimLabel ??
-                        (pack
-                          ? collectsFlies ? 'Collect' : 'Keep it'
-                          : 'Claim Reward')}
+                      : claimLabel ?? 'Claim Reward'}
                 </span>
               </>
             )}

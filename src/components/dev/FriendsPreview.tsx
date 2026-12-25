@@ -113,7 +113,7 @@ export function FriendsPreview() {
     today: TODAY, serverNow: Date.now(), pinnedKeepsakeId: pinned as PondData['pinnedKeepsakeId'], keepsakes,
     habits: state === 'empty' || state === 'quiet' ? [] : [{ bondId: 'read', taskId: 'read', text: 'Read 10 pages', partnerId: 'maya', partnerName: 'Maya', partnerIndices: FRIENDS[0].indices, schedule: 'Every day', dueToday: true, mineDone: done, partnerDone: true, togetherCount: 6, streak: 3, weekProgress: done ? 4 : 3 }, { bondId: 'walk', taskId: 'walk', text: 'Evening walk', partnerId: 'noam', partnerName: 'Noam', partnerIndices: FRIENDS[1].indices, schedule: 'Mon, Wed, Fri', dueToday: true, mineDone: false, partnerDone: false, togetherCount: 2, streak: 0, weekProgress: 1 }],
     rooms: state !== 'active' ? [] : [{ id: 'room', hostId: 'maya', hostName: 'Maya', duration: 25, endsAt, joined, members: [{ userId: 'maya', name: 'Maya', indices: FRIENDS[0].indices, focusing: true, isYou: false }, ...(joined ? [{ userId: 'you', name: 'You', indices, focusing: true, isYou: true }] : [])] }],
-    weekReward: { required: 5, giftName: 'a Rare Gift', giftRiveIndex: 1, enabled: true, earned: false },
+    weekReward: { required: 5, giftId: 'gift_box_2', giftName: 'Rare Gift', giftRiveIndex: 1, enabled: true, earned: false },
   };
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const fallback = {

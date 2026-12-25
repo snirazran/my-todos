@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/QuestCards';
 import { AchievementBadge, badgeGrade } from './AchievementBadge';
 import { QuestDialog } from './QuestDialog';
+import { openPrizePeek, peekEntries } from '@/components/ui/win/prizePeek';
 import { ACHIEVEMENT_GRID, BADGE_SIZE } from './QuestLayout';
 
 export const GUIDES: Record<MilestoneMetric, string> = {
@@ -74,6 +75,18 @@ function BadgeCollection({ row, rewardCatalog, isPremium, claimingTrackId, onCla
   const start = Math.floor((level - 1) / PAGE_SIZE) * PAGE_SIZE + 1;
   const end = Math.min(available, start + PAGE_SIZE - 1);
   const claimLabel = row.readyLevels > 1 ? `Collect ${row.readyLevels} badges` : 'Collect badge';
+  const act = (source: DOMRect) => {
+    onClose();
+    if (row.claimable) void onClaim(row.trackId, source);
+    else startGuide(GUIDES[row.metric]);
+  };
+  const peek = (pick: MilestoneRowView['rewards'][number], from: Element | null) => openPrizePeek({
+    from,
+    pick,
+    entries: peekEntries(row.rewards, rewardCatalog, (_, word) => row.claimable
+      ? { status: 'ready', how: 'You did it. Time to collect!', action: { label: claimLabel, run: () => act((from ?? document.body).getBoundingClientRect()) } }
+      : { status: 'win', how: `${row.label} to win ${word}`, progress: { have: row.progress, total: row.target } }),
+  });
   return (
     <div className="text-center">
       <div
@@ -121,10 +134,11 @@ function BadgeCollection({ row, rewardCatalog, isPremium, claimingTrackId, onCla
             {row.rewards.length > 0 && (
               <div className="mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
                 {row.rewards.map((reward, i) => (
-                  <span key={i} className="flex items-center gap-2 text-[13px] font-bold">
+                  <button key={i} type="button" onClick={(event) => peek(reward, event.currentTarget.firstElementChild)}
+                    className="flex min-h-11 items-center gap-2 rounded-xl text-[13px] font-bold transition-transform active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary">
                     <RewardTile reward={reward} rewardCatalog={rewardCatalog} isPremium={isPremium} compact still hideBadge className="size-10" />
                     {rewardLabel(reward, rewardCatalog, isPremium)}
-                  </span>
+                  </button>
                 ))}
               </div>
             )}
@@ -132,12 +146,7 @@ function BadgeCollection({ row, rewardCatalog, isPremium, claimingTrackId, onCla
               className={cn('min-h-12 w-full rounded-2xl px-4 text-[15px] font-black active:translate-y-0.5 disabled:opacity-60',
                 row.claimable ? QUEST_CLAIM_STYLE : 'bg-[#447d3f] text-white shadow-[0_3px_0_#2c511a]',
                 row.claimable && claimingTrackId === null && QUEST_CLAIM_MOTION)}
-              onClick={(event) => {
-                const source = event.currentTarget.getBoundingClientRect();
-                onClose();
-                if (row.claimable) void onClaim(row.trackId, source);
-                else startGuide(GUIDES[row.metric]);
-              }}>
+              onClick={(event) => act(event.currentTarget.getBoundingClientRect())}>
               {row.claimable ? claimLabel : 'Show me how'}
             </button>
           </>

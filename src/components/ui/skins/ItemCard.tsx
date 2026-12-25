@@ -2,8 +2,7 @@
 
 import React, { memo, useMemo, useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Check, ChevronDown, Info, Loader2, Repeat } from 'lucide-react';
-import { BaseSheet } from '@/components/ui/BaseSheet';
+import { Check, Info, Loader2, Repeat } from 'lucide-react';
 import { FlyAmount } from '@/components/ui/FlyAmount';
 import { cn } from '@/lib/utils';
 import { isTradeOnlyRarity } from '@/lib/skins/catalog';
@@ -16,7 +15,7 @@ import { ItemArt, hasItemArt } from '@/components/ui/skins/ItemArt';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { useRoomConcept } from '@/hooks/useRoomConcept';
+import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
 
 /* ---------------- Visual Helpers ---------------- */
 // (Keep RARITY_CONFIG exactly as you had it - it was good)
@@ -484,7 +483,7 @@ function ItemCardComponent({
 
         {/* Drop Rates Button (Containers only) */}
         {item.slot === 'container' && !hideDropRates && (
-          <DropRatesButton giftId={item.id} name={item.name} />
+          <DropRatesButton giftId={item.id} name={item.name} color={item.riveIndex} />
         )}
       </div>
     </motion.div>
@@ -524,480 +523,60 @@ function PreviewSkeleton({
   );
 }
 
-/* ─── DROP RATES BUTTON + POPUP ─────────────────────── */
-
-const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-
-const RARITY_LABEL: Record<Rarity, string> = {
-  common: 'Common',
-  uncommon: 'Uncommon',
-  rare: 'Rare',
-  epic: 'Epic',
-  legendary: 'Legendary',
-};
-
-// Gradient-tinted tile styling, matching the rarity look of the item cards.
-const RARITY_TILE: Record<Rarity, { gradient: string; border: string; text: string; dot: string }> = {
-  common: {
-    gradient: 'from-slate-100 to-slate-50 dark:from-slate-800/60 dark:to-slate-900/40',
-    border: 'border-slate-300/70 dark:border-slate-700',
-    text: 'text-slate-600 dark:text-slate-300',
-    dot: 'bg-slate-400',
-  },
-  uncommon: {
-    gradient: 'from-emerald-100 to-emerald-50 dark:from-emerald-900/40 dark:to-emerald-950/40',
-    border: 'border-emerald-400/70 dark:border-emerald-600/70',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    dot: 'bg-emerald-500',
-  },
-  rare: {
-    gradient: 'from-sky-100 to-sky-50 dark:from-sky-900/40 dark:to-sky-950/40',
-    border: 'border-sky-400/70 dark:border-sky-600/70',
-    text: 'text-sky-700 dark:text-sky-300',
-    dot: 'bg-sky-500',
-  },
-  epic: {
-    gradient: 'from-violet-100 to-violet-50 dark:from-violet-900/40 dark:to-violet-950/40',
-    border: 'border-violet-400/70 dark:border-violet-600/70',
-    text: 'text-violet-700 dark:text-violet-300',
-    dot: 'bg-violet-500',
-  },
-  legendary: {
-    gradient: 'from-amber-100 to-amber-50 dark:from-amber-900/40 dark:to-amber-950/40',
-    border: 'border-amber-400/70 dark:border-amber-600/70',
-    text: 'text-amber-700 dark:text-amber-300',
-    dot: 'bg-amber-500',
-  },
-};
-
-const formatChance = (pct: number) =>
-  pct >= 10
-    ? `${Math.round(pct)}%`
-    : pct >= 1
-      ? `${Number(pct.toFixed(1))}%`
-      : pct >= 0.01
-        ? `${pct.toFixed(2)}%`
-        : pct > 0
-          ? `${pct.toFixed(4)}%`
-          : '0%';
-
-type GiftDropRate = {
-  itemId: string;
-  chance: number;
-  item?: ItemDef;
-};
-
-type GiftRarityDropRate = {
-  rarity: Rarity;
-  chance: number;
-};
-
-/** The published mechanics behind the table — randomised rewards must disclose
- *  them. The player's own counter is deliberately never shown as a number. */
-type GiftMechanics = {
-  luckPerReveal: number;
-  softPityLuck: number;
-  softPityBonusPoints: number;
-  hardPityLuck: number;
-  epicPityLuck: number;
-  backgroundSharePercent: number;
-  newFirstWeight: number;
-  wishlistRedirectPercent: number;
-  tierBumpEnabled: boolean;
-};
-
-function DropRatesButton({ giftId, name }: { giftId: string; name: string }) {
+function DropRatesButton({ giftId, name, color }: { giftId: string; name: string; color: number }) {
   const [open, setOpen] = useState(false);
-  const closingRef = React.useRef(false);
-
-  const handleClose = () => {
-    setOpen(false);
-    // Block card click for a tick after popup closes
-    closingRef.current = true;
-    setTimeout(() => { closingRef.current = false; }, 100);
-  };
-
-  return (
-    <>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          if (closingRef.current) return;
-          setOpen(true);
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
-        className="mt-1.5 w-full flex items-center justify-center gap-1 text-[10px] font-bold text-muted-foreground hover:text-foreground transition-colors py-1 rounded-lg hover:bg-muted/50"
-      >
-        <Info className="w-3 h-3" />
-        Drop Rates
-      </button>
-
-      <DropRatesPopup open={open} giftId={giftId} name={name} onClose={handleClose} />
-    </>
-  );
-}
-
-/** The same odds sheet as {@link DropRatesButton}, sized for a compact card
- *  that has no room for a labelled row. */
-export function GiftOddsButton({
-  giftId,
-  name,
-  className,
-}: {
-  giftId: string;
-  name: string;
-  className?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const closingRef = useRef(false);
-
-  const handleClose = () => {
-    setOpen(false);
-    closingRef.current = true;
-    setTimeout(() => {
-      closingRef.current = false;
-    }, 300);
-  };
-
   return (
     <>
       <button
         type="button"
-        aria-label={`Drop rates for ${name}`}
-        title="Drop rates"
         onClick={(e) => {
           e.stopPropagation();
-          if (closingRef.current) return;
+          setOpen(true);
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="mt-1.5 flex min-h-8 w-full items-center justify-center gap-1 rounded-lg py-1 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+      >
+        <Info className="h-3.5 w-3.5" />
+        Chances
+      </button>
+      <GiftOddsSheet open={open} giftId={giftId} name={name} color={color} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+export function GiftOddsButton({
+  giftId,
+  name,
+  color,
+  className,
+}: {
+  giftId: string;
+  name: string;
+  color: number;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`See the chances for ${name}`}
+        onClick={(e) => {
+          e.stopPropagation();
           setOpen(true);
         }}
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         className={cn(
-          'flex h-6 w-6 touch-manipulation items-center justify-center rounded-full border border-border/70 bg-background/90 text-[11px] font-black leading-none text-muted-foreground shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground active:scale-95',
+          'group/odds grid size-11 touch-manipulation place-items-center rounded-full outline-none',
           className,
         )}
       >
-        <Info className="h-3.5 w-3.5" strokeWidth={2.75} />
+        <span className="grid size-6 place-items-center rounded-full bg-black/45 text-[14px] font-black leading-none text-white transition-transform group-active/odds:scale-90 group-focus-visible/odds:ring-2 group-focus-visible/odds:ring-primary">
+          ?
+        </span>
       </button>
-
-      <DropRatesPopup
-        open={open}
-        giftId={giftId}
-        name={name}
-        onClose={handleClose}
-      />
+      <GiftOddsSheet open={open} giftId={giftId} name={name} color={color} onClose={() => setOpen(false)} />
     </>
-  );
-}
-
-function DropRatesPopup({
-  open,
-  giftId,
-  name,
-  onClose,
-}: {
-  open: boolean;
-  giftId: string;
-  name: string;
-  onClose: () => void;
-}) {
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [drops, setDrops] = useState<GiftDropRate[]>([]);
-  const [rarityDrops, setRarityDrops] = useState<GiftRarityDropRate[]>([]);
-  const [dropMode, setDropMode] = useState<'item' | 'rarity'>('item');
-  const [mechanics, setMechanics] = useState<GiftMechanics | null>(null);
-  const [loading, setLoading] = useState(true);
-  React.useEffect(() => {
-    if (!open) return;
-    setRulesOpen(false);
-    let cancelled = false;
-    setLoading(true);
-    fetch(`/api/skins/gift-drops?giftId=${encodeURIComponent(giftId)}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled) return;
-        setDrops(data.drops ?? []);
-        setRarityDrops(data.rarityDrops ?? []);
-        setDropMode(data.dropMode === 'rarity' ? 'rarity' : 'item');
-        setMechanics(data.mechanics ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setDrops([]);
-          setRarityDrops([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [giftId, open]);
-
-  // Rarity mode: one row per rarity bucket (no per-item list).
-  const rarityTotal = rarityDrops.reduce((sum, d) => sum + Math.max(0, d.chance), 0);
-  const rarityRows = RARITY_ORDER.map((rarity) => {
-    const weight = rarityDrops.find((d) => d.rarity === rarity)?.chance ?? 0;
-    return { rarity, pct: rarityTotal > 0 ? (weight / rarityTotal) * 100 : 0, weight };
-  })
-    .filter((row) => row.weight > 0)
-    .sort((a, b) => b.pct - a.pct);
-
-  // Item mode: items grouped under their rarity, with a bucket total.
-  const itemTotal = drops.reduce((sum, d) => sum + Math.max(0, d.chance), 0);
-  const itemGroups = RARITY_ORDER.map((rarity) => {
-    const items = drops
-      .filter((d) => (d.item?.rarity ?? 'common') === rarity && d.chance > 0)
-      .sort((a, b) => b.chance - a.chance);
-    const bucket = items.reduce((sum, d) => sum + d.chance, 0);
-    return { rarity, items, pct: itemTotal > 0 ? (bucket / itemTotal) * 100 : 0 };
-  }).filter((group) => group.items.length > 0);
-
-  const isRarityMode = dropMode === 'rarity';
-  const hasContent = isRarityMode ? rarityRows.length > 0 : itemGroups.length > 0;
-
-  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-
-  return (
-    <span
-      className="contents"
-      onClick={stop}
-      onMouseDown={stop}
-      onPointerDown={stop}
-    >
-      <BaseSheet
-        open={open}
-        onOpenChange={(v) => {
-          if (!v) onClose();
-        }}
-        className="max-h-[85dvh] sm:max-w-[400px]"
-        zIndex={1300}
-        closeAriaLabel="Close drop rates"
-      >
-        {({ bindScroll }) => (
-          <div
-            ref={bindScroll}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 sm:px-6 sm:pb-6 sm:pt-6"
-          >
-            <div className="pr-12">
-              <p className="text-[12px] font-black text-muted-foreground">
-                {isRarityMode ? 'Chance for each rarity' : 'Drop rates'}
-              </p>
-              <h3 className="truncate text-xl font-black tracking-tight text-foreground">
-                {name}
-              </h3>
-            </div>
-
-            <div className="mt-4">
-              {loading ? (
-                <div className="space-y-2">
-                  {[0, 1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="h-12 animate-pulse rounded-2xl bg-muted/60"
-                    />
-                  ))}
-                </div>
-              ) : !hasContent ? (
-                <div className="rounded-2xl border border-border/50 bg-muted/30 p-4 text-center text-xs font-bold text-muted-foreground">
-                  No drops configured.
-                </div>
-              ) : isRarityMode ? (
-                <div className="space-y-2">
-                  {rarityRows.map((row, i) => (
-                    <DropRateRow
-                      key={row.rarity}
-                      rarity={row.rarity}
-                      pct={row.pct}
-                      index={i}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {itemGroups.map((group, i) => (
-                    <DropRateRow
-                      key={group.rarity}
-                      rarity={group.rarity}
-                      pct={group.pct}
-                      index={i}
-                    >
-                      {group.items.map((drop) => {
-                        const raw =
-                          itemTotal > 0 ? (drop.chance / itemTotal) * 100 : 0;
-                        return (
-                          <div
-                            key={drop.itemId}
-                            className="flex items-center justify-between gap-2"
-                          >
-                            <span className="truncate text-xs font-bold text-foreground">
-                              {drop.item?.name ?? drop.itemId}
-                            </span>
-                            <span className="shrink-0 text-[11px] font-black tabular-nums text-muted-foreground">
-                              {formatChance(raw)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </DropRateRow>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {!loading && mechanics && (
-              <div className="mt-3">
-                <button
-                  type="button"
-                  onClick={() => setRulesOpen((v) => !v)}
-                  aria-expanded={rulesOpen}
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-black text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-                >
-                  <Info className="h-4 w-4" strokeWidth={2.5} />
-                  How the draw works
-                  <ChevronDown
-                    className={cn(
-                      'h-4 w-4 transition-transform duration-200',
-                      rulesOpen && 'rotate-180',
-                    )}
-                    strokeWidth={2.5}
-                  />
-                </button>
-                <AnimatePresence initial={false}>
-                  {rulesOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <GiftMechanicsNote mechanics={mechanics} />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-          </div>
-        )}
-      </BaseSheet>
-    </span>
-  );
-}
-
-function DropRateRow({
-  rarity,
-  pct,
-  index,
-  children,
-}: {
-  rarity: Rarity;
-  pct: number;
-  index: number;
-  children?: React.ReactNode;
-}) {
-  const tile = RARITY_TILE[rarity];
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        delay: index * 0.04,
-        type: 'spring',
-        stiffness: 400,
-        damping: 28,
-      }}
-      className={cn(
-        'overflow-hidden rounded-2xl border bg-gradient-to-br shadow-sm',
-        tile.border,
-        tile.gradient,
-      )}
-    >
-      <div className="px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', tile.dot)} />
-          <span className={cn('text-sm font-black tracking-wide', tile.text)}>
-            {RARITY_LABEL[rarity]}
-          </span>
-          <span
-            className={cn('ml-auto text-base font-black tabular-nums', tile.text)}
-          >
-            {formatChance(pct)}
-          </span>
-        </div>
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-foreground/[.07]">
-          <motion.div
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: Math.max(0.02, Math.min(1, pct / 100)) }}
-            transition={{
-              delay: 0.1 + index * 0.04,
-              duration: 0.6,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className={cn('h-full w-full origin-left rounded-full', tile.dot)}
-          />
-        </div>
-      </div>
-      {children && (
-        <div className="space-y-0.5 bg-background/55 px-4 py-2 dark:bg-background/30">
-          {children}
-        </div>
-      )}
-    </motion.div>
-  );
-}
-
-/**
- * The rules behind the table, in words. No progress bar and no "37/350" — a
- * numeric pity counter turns a productivity app into a gacha screen.
- */
-function GiftMechanicsNote({
-  mechanics,
-}: Readonly<{ mechanics: GiftMechanics }>) {
-  const roomConcept = useRoomConcept();
-  const rows = [
-    ['Every gift', 'Pays exactly one cosmetic — never an empty box'],
-    [
-      'Luck',
-      `This gift adds ${mechanics.luckPerReveal} Luck per open. Legendary chance climbs by ${mechanics.softPityBonusPoints} points a reveal past ${mechanics.softPityLuck} Luck, and is guaranteed at ${mechanics.hardPityLuck}.`,
-    ],
-    [
-      'Epic floor',
-      `An epic or better is guaranteed at ${mechanics.epicPityLuck} Luck. Winning one resets that counter.`,
-    ],
-    [
-      'New first',
-      `Inside the rolled rarity, items you don't own are ${mechanics.newFirstWeight}× more likely than ones you do.`,
-    ],
-    [
-      'Wishlist',
-      `${mechanics.wishlistRedirectPercent}% of reveals are drawn from your un-owned wishlist at the rolled rarity.`,
-    ],
-    roomConcept
-      ? ['Furniture', 'Room furniture is mixed in with clothes at every rarity.']
-      : [
-          'Backgrounds',
-          `About ${Math.round(mechanics.backgroundSharePercent)}% of each rarity pays a background instead of a wearable.`,
-        ],
-    ['Spares', 'Duplicates stack as ×N and count toward trade-ups.'],
-    ...(mechanics.tierBumpEnabled
-      ? [
-          [
-            'Completed sets',
-            'Once you own every common or uncommon, a drop at that tier upgrades one rarity.',
-          ],
-        ]
-      : []),
-  ];
-  return (
-    <div className="mt-1 space-y-2 rounded-2xl border border-border/50 bg-muted/25 p-3.5">
-      {rows.map(([label, body]) => (
-        <div key={label}>
-          <p className="text-[11px] font-black text-foreground">{label}</p>
-          <p className="text-[11px] leading-snug text-muted-foreground">{body}</p>
-        </div>
-      ))}
-    </div>
   );
 }

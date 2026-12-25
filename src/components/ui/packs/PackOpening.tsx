@@ -25,14 +25,16 @@ import {
   loadPackImages,
   placePackPoint,
   stripRest,
+  tearPoint,
   type PackPainter,
   type PackPose,
   type StripPose,
+  type TearSide,
 } from '@/lib/packs/packRenderer';
 import { PACK_RATIO, PACK_TEAR, PACK_TIERS, RARITY_LIGHT, type PackTier } from '@/lib/packs/tiers';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
-import { drawBeams, drawRays, drawTear, drawTwinkles, PackParticles } from './packFx';
+import { drawBeams, drawGuide, drawRays, drawTear, drawTwinkles, GUIDE_SECONDS, guideReach, PackParticles } from './packFx';
 import styles from './PackOpening.module.css';
 
 export type PackCard = {
@@ -54,6 +56,11 @@ const PEEK = 0.45;
 const LAUNCH = 0.32;
 const BUTTONS_AFTER = 0.75;
 const TEASE_EVERY = 3.4;
+const GUIDE_AFTER = 4.5;
+const GUIDE_AFTER_TRY = 1.3;
+const GUIDE_REST = 2.6;
+const GUIDE_TEAR = 0.2;
+const EASY_AFTER = 2;
 const TAP_SLOP = 8;
 const RAD = Math.PI / 180;
 
@@ -80,6 +87,8 @@ export function PackOpening({
   onRevealed,
   renderCard,
   header,
+  mascot,
+  hold = 0,
   packLabel = 'pack',
   className,
 }: {
@@ -90,6 +99,8 @@ export function PackOpening({
   onRevealed?: () => void;
   renderCard: (card: PackCard) => ReactNode;
   header?: ReactNode;
+  mascot?: (torn: boolean) => ReactNode;
+  hold?: number;
   packLabel?: string;
   className?: string;
 }) {
@@ -114,7 +125,7 @@ export function PackOpening({
   const tilt = usePackTilt(root, !torn && !still);
   const latest = useRef({ rarity, failures, onRip, onRevealed });
   latest.current = { rarity, failures, onRip, onRevealed };
-  const input = useRef({ down: false, id: -1, startX: 0, x: 0, moved: 0, aim: 0, auto: false, taps: 0, poke: false, lastX: 0, lastAt: 0, speed: 0 });
+  const input = useRef({ down: false, id: -1, startX: 0, x: 0, moved: 0, aim: 0, auto: false, side: 1 as TearSide, taps: 0, poke: false, lastX: 0, lastAt: 0, speed: 0 });
   const box = useRef({ left: 0, right: 0 });
 
   useEffect(() => {
@@ -137,6 +148,13 @@ export function PackOpening({
     let unit = 1;
     let lean = 0;
     let tear = 0;
+    let side: TearSide = 1;
+    let tries = 0;
+    let guideAt = 0;
+    let guideSide: TearSide = -1;
+    let guided = false;
+    let guideStart = 0;
+    let guideTear = 0;
     let crinkle = 0;
     let backFrom = 0;
     let teaseAt = 0;
@@ -145,6 +163,7 @@ export function PackOpening({
     let launchAt = 0;
     let revealAt = 0;
     let requested = false;
+    let prepared = false;
     let failuresSeen = 0;
     let hinted = false;
     let landedOnce = false;
@@ -181,6 +200,7 @@ export function PackOpening({
       }
       root.current?.style.setProperty('--pack-foot', `${height * 0.47 + (packWidth * PACK_RATIO) / 2}px`);
       root.current?.style.setProperty('--pack-head', `${top}px`);
+      root.current?.style.setProperty('--pack-half', `${packWidth / 2}px`);
     };
 
     const measureCard = () => {
@@ -230,11 +250,11 @@ export function PackOpening({
     const snap = (pose: PackPose) => {
       snapAt = clock;
       tear = 1;
-      stripStart = stripRest(pose, 1);
+      stripStart = stripRest(pose, 1, side);
       hapticImpact();
       playPackSnap();
-      const corner = placePackPoint(pose, 1, PACK_TEAR);
-      particles.flakes(corner.x, corner.y, 16, tier, unit);
+      const corner = placePackPoint(pose, tearPoint(1, side), PACK_TEAR);
+      particles.flakes(corner.x, corner.y, 16, tier, unit, side);
       request();
       setHint(false);
       input.current.down = false;
@@ -256,12 +276,16 @@ export function PackOpening({
         x: middle.x, y: middle.y, width: packWidth, tilt: 0, rotate: 0, scaleX: 1, scaleY: 1, squeeze: 0, crumple: 0, alpha: 1,
       };
       let strip: StripPose | null = { tear: 0, flying: null };
+      let guiding = 0;
       let packVisible = act !== 'loading';
       let glowLine = 0;
       let beam = 0;
       let heat = 0;
 
-      if (act === 'loading') return;
+      if (act === 'loading') {
+        if (prepared && clock >= hold) enter('drop');
+        return;
+      }
 
       if (act === 'drop') {
         if (still) {
@@ -305,6 +329,13 @@ export function PackOpening({
           hinted = true;
           setHint(true);
         }
+        const touching = press.id !== -1 || press.auto;
+        if (act !== 'idle' || touching) {
+          guideStart = 0;
+          guideAt = clock + (tries || press.taps ? GUIDE_AFTER_TRY : GUIDE_AFTER);
+        } else if (!guideAt) {
+          guideAt = clock + GUIDE_AFTER;
+        }
         const active = act === 'tear';
         const goal = active || still || press.id !== -1 ? 0 : tilt.current(clock);
         lean += (goal - lean) * (1 - Math.exp(-dt * (active ? 22 : 8)));
@@ -312,7 +343,22 @@ export function PackOpening({
         if (!still && !active) pose.y += 4 * unit * Math.sin(clock * Math.PI) * clamp(t / 0.6);
 
         if (act === 'idle') {
+          if (!guideStart && clock >= guideAt && !press.poke && tear < 0.01) {
+            guideStart = clock;
+            guided = true;
+            guideSide = guideSide > 0 ? -1 : 1;
+            side = guideSide;
+          }
+          if (guideStart) {
+            guiding = clock - guideStart;
+            if (guiding >= GUIDE_SECONDS) {
+              guideStart = 0;
+              guiding = 0;
+              guideAt = clock + GUIDE_REST;
+            }
+          }
           if (press.down || press.auto) {
+            if (press.auto) press.side = side;
             hapticTick();
             setHint(false);
             enter('tear');
@@ -320,36 +366,49 @@ export function PackOpening({
             press.poke = false;
             teaseAt = clock;
             hapticTick();
-          } else if (!still && clock - teaseAt > TEASE_EVERY && t > 1.4) {
+            guideAt = Math.min(guideAt, clock + GUIDE_AFTER_TRY);
+          } else if (!still && !guided && clock - teaseAt > TEASE_EVERY && t > 1.4) {
             teaseAt = clock;
           }
           const tease = clock - teaseAt;
           const depth = press.taps > 0 ? 0.3 : 0.13;
+          const pull = guiding && !still ? GUIDE_TEAR * guideReach(guiding * 1.5) * (1 - guideReach(guiding * 1.5 - 1.05)) : 0;
+          guideTear += (pull - guideTear) * (1 - Math.exp(-dt * 14));
           tear = teaseAt && tease < 0.9 ? depth * Math.max(0, Math.sin(Math.min(1, tease / 0.34) * Math.PI * 0.5) * (tease < 0.34 ? 1 : wobble(tease - 0.34, 8, 18))) : 0;
+          tear = Math.max(tear, guideTear);
         }
 
         if (active) {
+          guideTear = 0;
           if (press.auto) press.aim = Math.min(1, press.aim + dt / 0.5);
+          const turning = press.side !== side;
           const before = tear;
-          tear += (press.aim - tear) * (1 - Math.exp(-dt * 30));
+          tear += ((turning ? 0 : press.aim) - tear) * (1 - Math.exp(-dt * (turning ? 45 : 30)));
+          if (turning && tear < 0.02) {
+            side = press.side;
+            tear = 0;
+            grainAt = 0;
+          }
           const gain = Math.max(0, tear - before);
           crinkle += (clamp(gain / Math.max(dt, 0.001) / 2.2) - crinkle) * (1 - Math.exp(-dt * 14));
-          pose.rotate = 3 * RAD * Math.sin(tear * Math.PI);
+          pose.rotate = side * 3 * RAD * Math.sin(tear * Math.PI);
           pose.crumple = still ? 0 : 0.07 * crinkle + 0.03 * Math.sin(tear * Math.PI);
           glowLine = clamp(tear * 6);
-          const tip = placePackPoint(pose, tear, PACK_TEAR);
-          if (gain > 0.0005 && !still && Math.random() < gain * 60) particles.flakes(tip.x, tip.y, 1, tier, unit);
+          const tip = placePackPoint(pose, tearPoint(tear, side), PACK_TEAR);
+          if (gain > 0.0005 && !still && Math.random() < gain * 60) particles.flakes(tip.x, tip.y, 1, tier, unit, side);
           if (tear - grainAt > 0.055) {
             grainAt = tear;
             hapticTick();
             playPackTear(tear);
           } else if (tear < grainAt) grainAt = tear;
           if (tear > COMMIT) request();
-          if (tear >= SNAP || (press.aim >= 0.995 && tear > 0.9)) {
+          if (!turning && (tear >= SNAP || (press.aim >= 0.995 && tear > 0.9))) {
             snap(pose);
           } else if (!press.down && !press.auto) {
-            if (tear > 0.55 && press.speed > 0.5 * packWidth) press.auto = true;
+            const flung = tear > 0.55 && press.speed * side > 0.5 * packWidth;
+            if (!turning && (flung || (tries >= EASY_AFTER && tear > 0.35))) press.auto = true;
             else {
+              tries += 1;
               backFrom = tear;
               crinkle = 0;
               grainAt = 0;
@@ -370,7 +429,7 @@ export function PackOpening({
             enter('idle');
           }
         }
-        strip = { tear, flying: null };
+        strip = { tear, side, flying: null };
       }
 
       if (still && act === 'reveal') packVisible = false;
@@ -380,16 +439,17 @@ export function PackOpening({
         const recoil = wobble(since, 6, 17) * 0.09;
         pose.scaleY = 1 + recoil;
         pose.scaleX = 1 / (1 + recoil);
-        pose.rotate = -3 * RAD * swing(since + 0.02, 5, 14);
+        pose.rotate = side * -3 * RAD * swing(since + 0.02, 5, 14);
         beam = clamp((since - 0.05) / 0.4) * (0.82 + 0.18 * Math.sin(clock * 7));
         glowLine = 1 - clamp(since / 0.35);
         strip = since < 1 && !still
           ? {
               tear: 1,
+              side,
               flying: {
-                x: stripStart.x + 260 * unit * since,
+                x: stripStart.x + side * 260 * unit * since,
                 y: stripStart.y - 350 * unit * since + 375 * unit * since * since,
-                rotate: 200 * RAD * since,
+                rotate: side * 200 * RAD * since,
                 flip: Math.cos(9 * since),
                 alpha: 1 - clamp((since - 0.7) / 0.3),
               },
@@ -407,6 +467,7 @@ export function PackOpening({
           requested = false;
           snapAt = 0;
           tear = 0;
+          guideAt = 0;
           press.auto = false;
           press.aim = 0;
           grainAt = 0;
@@ -566,8 +627,11 @@ export function PackOpening({
       if (fx) {
         fx.clearRect(0, 0, width, height);
         if (glowLine > 0 && tear > 0.01) {
-          const points = Array.from({ length: 14 }, (_, i) => placePackPoint(pose, (tear * i) / 13, PACK_TEAR));
+          const points = Array.from({ length: 14 }, (_, i) => placePackPoint(pose, tearPoint((tear * i) / 13, side), PACK_TEAR));
           drawTear(fx, points, glowLine * (act === 'tear' ? 1 : 0.8), unit);
+        }
+        if (guiding) {
+          drawGuide(fx, { at: (along, above) => placePackPoint(pose, tearPoint(lerp(-0.04, 1.04, along), side), PACK_TEAR, above), tier, time: guiding, unit, still });
         }
         particles.step(fx, dt);
         if (act === 'reveal' && !still && since > 0.6) {
@@ -588,7 +652,7 @@ export function PackOpening({
         if (!alive) return;
       }
       measure();
-      if (act === 'loading') enter('drop');
+      prepared = true;
     };
     const lost = (event: Event) => event.preventDefault();
     const restored = () => void build();
@@ -608,30 +672,33 @@ export function PackOpening({
       packEl.removeEventListener('webglcontextrestored', restored);
       painter?.dispose();
     };
-  }, [tier, still, tilt]);
+  }, [tier, still, tilt, hold]);
 
   const down = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button > 0 || input.current.auto) return;
     const press = input.current;
     event.currentTarget.setPointerCapture(event.pointerId);
     const x = event.clientX - (root.current?.getBoundingClientRect().left ?? 0);
-    Object.assign(press, { id: event.pointerId, startX: Math.max(box.current.left, x), x, moved: 0, aim: 0, lastX: x, lastAt: event.timeStamp, speed: 0 });
+    Object.assign(press, { id: event.pointerId, startX: x, x, moved: 0, aim: 0, lastX: x, lastAt: event.timeStamp, speed: 0 });
   }, []);
 
   const move = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const press = input.current;
     if (press.id !== event.pointerId || press.auto) return;
     const x = event.clientX - (root.current?.getBoundingClientRect().left ?? 0);
-    press.moved = Math.max(press.moved, Math.abs(x - press.lastX), Math.abs(x - press.startX));
+    const travel = x - press.startX;
+    press.moved = Math.max(press.moved, Math.abs(x - press.lastX), Math.abs(travel));
     const { left, right } = box.current;
-    const span = Math.max((right - left) * 0.6, right - press.startX);
+    if (Math.abs(travel) > TAP_SLOP) press.side = travel > 0 ? 1 : -1;
+    const start = press.side > 0 ? Math.max(left, press.startX) : Math.min(right, press.startX);
+    const span = Math.max((right - left) * 0.6, press.side > 0 ? right - start : start - left);
     const elapsed = Math.max(1, event.timeStamp - press.lastAt) / 1000;
     press.speed = press.speed * 0.6 + ((x - press.lastX) / elapsed) * 0.4;
     press.lastX = x;
     press.lastAt = event.timeStamp;
     press.x = x;
     if (press.moved > TAP_SLOP) press.down = true;
-    press.aim = clamp((x - press.startX) / span);
+    press.aim = clamp(((x - start) * press.side) / span);
   }, []);
 
   const up = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
@@ -664,6 +731,7 @@ export function PackOpening({
       </div>
 
       {!torn && header && <div className={styles.header}>{header}</div>}
+      {mascot?.(torn)}
 
       {!landed && (
         <div ref={grip} className={styles.grip} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />

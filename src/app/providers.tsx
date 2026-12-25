@@ -29,6 +29,7 @@ import { AdConsentBanner } from '@/components/ui/AdConsentBanner';
 import { HintCoach } from '@/components/ui/HintCoach';
 import { QuestRewardRevealHost } from '@/components/ui/questRewardReveal';
 import { RewardRollHost } from '@/components/ui/RewardRoll';
+import { PrizePeekHost } from '@/components/ui/win/PrizePeek';
 import { ButtonHaptics } from '@/components/providers/ButtonHaptics';
 import { FlyGameClaimer } from '@/components/providers/FlyGameClaimer';
 import { FocusTimerLauncher } from '@/components/providers/FocusTimerLauncher';
@@ -84,6 +85,7 @@ export default function Providers({ children }: { children: ReactNode }) {
             <HintCoach />
             <QuestRewardRevealHost />
             <RewardRollHost />
+            <PrizePeekHost />
             <WidgetSyncProvider />
             {children}
           </NotificationProvider>

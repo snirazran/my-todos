@@ -5,12 +5,14 @@ import { motion, useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
+import { openPrizePeek } from '@/components/ui/win/prizePeek';
 import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
 import { playLeapLand, playPop, playThwip, playTick } from '@/lib/catchSounds';
-import type { LeapView, LeapWeekResult } from '@/lib/leap/types';
+import type { BonusReward, LeapView, LeapWeekResult } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leagueTitle, tasksWord } from '../leapCopy';
+import { leapPeek } from '../leapPeek';
 import { flowerSeat, LeapThrone } from '../world/LeapThrone';
 import { leapMood } from '../world/LeapWorld';
 import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, useBeats, useOnBeat } from './LeapMoment';
@@ -85,6 +87,14 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
     padsEnd(freeEnd + 260, plus.length) + 380,
   ]);
   const plusLocal = gifts.beat - turns * 2 - 1;
+  const peek = (pick: BonusReward, from: Element) => openPrizePeek({
+    from,
+    pick,
+    entries: [
+      ...leapPeek(view, result.leagueAfter, 'free', free.map((gift) => gift.reward)),
+      ...leapPeek(view, result.leagueAfter, 'plus', plus.map((gift) => gift.reward), { onUpgrade: onPlus }),
+    ],
+  });
   const target = league?.taskGoal;
 
   useEffect(() => {
@@ -160,13 +170,13 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
       {placing && <PlacePrize state={placed} flies={place.flies} stillWrapped={Math.max(0, result.newFlies ?? 0)} />}
       {gifting && (
         <div className={styles.weekGifts}>
-          <GiftPads view={view} gifts={free} local={gifts.beat} />
+          <GiftPads view={view} gifts={free} local={gifts.beat} ready={gifts.done} onPeek={peek} />
           {plus.length > 0 && (
             <motion.div className={styles.plusOffer} initial={false} inert={plusLocal < 0}
               animate={{ opacity: plusLocal >= 0 ? 1 : 0 }} transition={{ duration: reduce ? 0 : 0.24 }}>
               <strong><Icon name="frogPlus" />{view.isPremium ? 'Plus adds these too' : 'Plus adds these every week'}</strong>
               <GiftPads view={view} gifts={plus} local={plusLocal} plus small sealed={!view.isPremium}
-                ready={gifts.done} onTap={view.isPremium ? undefined : onPlus} />
+                ready={gifts.done} onPeek={peek} />
               {!view.isPremium && (
                 <PlusButton title="Get them with Plus" onClick={(event) => { event.stopPropagation(); onPlus(); }} />
               )}

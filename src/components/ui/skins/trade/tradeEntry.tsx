@@ -19,6 +19,7 @@ export type TradeEntry = {
 export type TradePrize = ItemDef & {
   kind?: 'item' | 'background' | 'furniture';
   imageUrl?: string;
+  owned?: number;
 };
 
 export type Box = { left: number; top: number; width: number; height: number };
