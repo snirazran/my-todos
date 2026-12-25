@@ -1018,9 +1018,9 @@ export function QuestRewardRevealHost() {
   useAutoPopupHold('quest-reveal', revealActive);
   useEffect(() => {
     if (!revealActive) return;
-    const { acquire, release } = useRiveInteractionPause.getState();
-    acquire();
-    return release;
+    const { cover, uncover } = useRiveInteractionPause.getState();
+    cover();
+    return uncover;
   }, [revealActive]);
 
   useEffect(() => {
