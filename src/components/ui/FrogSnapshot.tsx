@@ -22,6 +22,7 @@ export function FrogSnapshot({
   visualOffsetY,
   cachedOnly = false,
   oversample = 1,
+  onPainted,
 }: {
   indices?: FrogStampIndices;
   width?: number | string;
@@ -31,10 +32,13 @@ export function FrogSnapshot({
   /** During a sheet transition, use a saved frame and do no Rive work. */
   cachedOnly?: boolean;
   oversample?: number;
+  onPainted?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const indicesRef = useRef(indices);
   indicesRef.current = indices;
+  const onPaintedRef = useRef(onPainted);
+  onPaintedRef.current = onPainted;
   const resolvedVisualOffsetY =
     visualOffsetY ??
     (typeof height === 'number' ? Math.round(height * 0.17) : 0);
@@ -62,8 +66,9 @@ export function FrogSnapshot({
       if (canvas.height !== h) canvas.height = h;
       cancelStamp?.();
       const drawn = drawCachedFrogStamp(canvas, indicesRef.current ?? {});
+      if (drawn) onPaintedRef.current?.();
       if (drawn && frogStampCovers(indicesRef.current ?? {}, w, h)) return;
-      if (!cachedOnly) cancelStamp = requestFrogStamp(canvas, indicesRef.current ?? {});
+      if (!cachedOnly) cancelStamp = requestFrogStamp(canvas, indicesRef.current ?? {}, () => onPaintedRef.current?.());
     };
     applySize();
     const observer = new ResizeObserver(() => applySize());
