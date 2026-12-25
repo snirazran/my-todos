@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { notFound } from 'next/navigation';
 import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
 import { PrizeThumb } from '@/components/ui/win/PrizeThumb';
-import { openPrizePeek, type PeekEntry, type PeekItem } from '@/components/ui/win/prizePeek';
+import { openPrizePeek, peekTile, type PeekEntry, type PeekItem } from '@/components/ui/win/prizePeek';
 
 const wizard: PeekItem = { id: 'wizard', name: 'Wizard Hat', slot: 'hat', rarity: 'legendary', riveIndex: 2 };
 const viking: PeekItem = { id: 'viking', name: 'Viking Helmet', slot: 'hat', rarity: 'epic', riveIndex: 3 };
@@ -23,6 +23,8 @@ const ENTRIES: Record<string, PeekEntry> = {
   mystery: { prize: { kind: 'mystery', rarity: 'epic', pool: [viking, { ...viking, id: 'v2', slot: 'skin', riveIndex: 4 }, { ...viking, id: 'v3', slot: 'body', riveIndex: 5 }] }, status: 'win', how: 'Finish 20 tasks this week to win it', progress: { have: 12, total: 20 } },
 };
 
+const SHELF = Object.entries(ENTRIES).map(([name, entry]) => ({ name, entry: { ...entry, source: entry } }));
+
 export default function PrizesPreview() {
   if (process.env.NODE_ENV === 'production') notFound();
   const [odds, setOdds] = useState(false);
@@ -30,19 +32,18 @@ export default function PrizesPreview() {
     const query = new URLSearchParams(window.location.search);
     if (query.get('odds')) setOdds(true);
   }, []);
-  const names = Object.keys(ENTRIES);
   return (
     <main className="mx-auto grid min-h-[100dvh] max-w-md content-start gap-4 bg-background p-6">
       <div className="grid grid-cols-4 gap-3">
-        {names.map((name) => (
-          <button key={name} type="button" data-peek={name} className="relative aspect-square rounded-2xl border-2 border-[#bcd9a9] bg-[#f3faee]"
-            onClick={(event) => openPrizePeek({ entries: [ENTRIES[name]], from: event.currentTarget })}>
-            <PrizeThumb prize={ENTRIES[name].prize} />
+        {SHELF.map(({ name, entry }) => (
+          <button key={name} ref={peekTile(entry.source)} type="button" data-peek={name} className="relative aspect-square rounded-2xl border-2 border-[#bcd9a9] bg-[#f3faee]"
+            onClick={(event) => openPrizePeek({ entries: [entry], from: event.currentTarget })}>
+            <PrizeThumb prize={entry.prize} />
           </button>
         ))}
       </div>
       <button type="button" data-peek="all" className="h-12 rounded-2xl bg-primary font-black text-primary-foreground"
-        onClick={(event) => openPrizePeek({ entries: names.map((name) => ENTRIES[name]), from: event.currentTarget })}>
+        onClick={(event) => openPrizePeek({ entries: SHELF.map(({ entry }) => entry), from: event.currentTarget })}>
         All of them
       </button>
       <button type="button" data-peek="odds" className="h-12 rounded-2xl bg-primary font-black text-primary-foreground" onClick={() => setOdds(true)}>

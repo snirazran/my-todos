@@ -45,7 +45,7 @@ export default function PacksPreview() {
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center gap-4 p-6">
       {TIERS.map((tier, index) => (
         <div key={tier} className="flex items-center gap-4">
-          <PackArt tier={tier} lively delay={index * 400} className="h-28" />
+          <PackArt tier={tier} lively className="h-28" />
           <div className="flex flex-wrap gap-2">
             {PRIZES.map(({ id, name, rarity }) => (
               <button key={id} type="button" className="rounded-xl bg-primary px-3 py-2 text-sm font-black text-primary-foreground"

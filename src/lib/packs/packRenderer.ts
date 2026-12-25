@@ -120,7 +120,7 @@ export type StripPose = {
   flying: null | { x: number; y: number; rotate: number; flip: number; alpha: number };
 };
 
-export type HoloLook = { shine: number; strength: number };
+export type HoloLook = { shine: number; strength: number; glare?: number };
 
 export type PackScene = {
   pack: PackPose | null;
@@ -393,7 +393,7 @@ function glPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter | nu
       if (!pack) return;
       gl.uniform1f(at.tilt, holo.shine);
       gl.uniform1f(at.holo, holo.strength);
-      gl.uniform1f(at.glare, 1);
+      gl.uniform1f(at.glare, holo.glare ?? 1);
       if (pack.alpha > 0) {
         fillBody(body.data, pack);
         draw(body, 0, PACK_TEAR, 1, Math.min(1, pack.crumple + pack.squeeze * 0.14), pack.alpha);
@@ -452,12 +452,14 @@ function flatPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter {
   };
 }
 
-export function createPackPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter {
-  let painter: PackPainter | null = null;
+export function createHoloPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter | null {
   try {
-    painter = glPainter(canvas, art);
+    return glPainter(canvas, art);
   } catch {
-    painter = null;
+    return null;
   }
-  return painter ?? flatPainter(canvas, art);
+}
+
+export function createPackPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter {
+  return createHoloPainter(canvas, art) ?? flatPainter(canvas, art);
 }

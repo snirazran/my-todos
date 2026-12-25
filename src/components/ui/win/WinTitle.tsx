@@ -11,6 +11,7 @@ export function WinTitle({
   lifted,
   lift,
   titleRef,
+  calm,
   className,
 }: {
   text: string;
@@ -19,6 +20,7 @@ export function WinTitle({
   lifted?: boolean;
   lift?: number;
   titleRef?: Ref<HTMLParagraphElement>;
+  calm?: boolean;
   className?: string;
 }) {
   const words = text.split(' ');
@@ -29,6 +31,7 @@ export function WinTitle({
       className={cn(styles.title, className)}
       data-shown={shown || undefined}
       data-lifted={lifted || undefined}
+      data-calm={calm || undefined}
       style={{ ...winVars(rarity), '--letters': Math.max(8, text.length), ...(lift === undefined ? null : { '--title-lift': `${lift}px` }) } as CSSProperties}
     >
       <span className="sr-only">{shown ? text : ''}</span>

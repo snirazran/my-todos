@@ -497,7 +497,7 @@ export function PlusOfferButton({
 export type BonusPart = { kind: 'gift' | 'flies'; amount: number };
 
 const BONUS_PART_ICON: Record<BonusPart['kind'], string> = {
-  gift: '/packs/pack-simple.webp',
+  gift: '/packs/pack-simple-holo.webp',
   flies: '/widgets/Fly.svg',
 };
 

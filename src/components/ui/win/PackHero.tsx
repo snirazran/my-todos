@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type Ref } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useGiftDrops, type GiftDrop } from '@/hooks/useGiftDrops';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { RARITY_ORDER, type Rarity } from '@/lib/skins/catalog';
+import { RARITY_ORDER } from '@/lib/skins/catalog';
+import { HoloPack } from './HoloPack';
 import type { PeekItem } from './prizePeek';
 import { PieceArt } from './PrizeThumb';
-import { useCardPlay } from './useCardPlay';
+import { useFlip } from './useFlip';
 import { winVars } from './winLooks';
 import styles from './PrizePeek.module.css';
 
@@ -62,28 +63,34 @@ export function packContents(drops: GiftDrop[]) {
 }
 
 function FanCard({ item, turn, reach, order, shown }: { item: PeekItem | undefined; turn: number; reach: number; order: number; shown: boolean }) {
-  const rarity: Rarity = item?.rarity ?? 'common';
+  const [held, face] = useFlip(item);
   return (
     <span
       className={styles.fanCard}
       data-on={shown || undefined}
-      style={{ ...winVars(rarity), '--turn': `${turn}deg`, '--reach': reach, '--order': order } as CSSProperties}
+      style={{ '--turn': `${turn}deg`, '--reach': reach, '--order': order } as CSSProperties}
     >
-      <span key={item?.id ?? 'back'} className={styles.fanFace}>
-        {item ? <span className={styles.fanArt} data-fill={item.kind === 'background' || undefined}><PieceArt item={item} /></span> : <i className={styles.fanBack} />}
+      <span ref={face} className={styles.fanFrame} style={winVars(held?.rarity ?? 'common')}>
+        <span className={styles.fanFace}>
+          {held ? <span className={styles.fanArt} data-fill={held.kind === 'background' || undefined}><PieceArt item={held} /></span> : <i className={styles.fanBack} />}
+        </span>
       </span>
     </span>
   );
 }
 
-export function PackHero({ giftId, color, live }: { giftId: string; color: number; live: boolean }) {
+export function PackHero({ giftId, color, live, open = live, folding = false, heroRef }: {
+  giftId: string;
+  color: number;
+  live: boolean;
+  open?: boolean;
+  folding?: boolean;
+  heroRef?: Ref<HTMLDivElement>;
+}) {
   const still = !!useReducedMotion();
-  const pack = useRef<HTMLDivElement | null>(null);
-  useCardPlay(pack, live && !still);
   const { data } = useGiftDrops(giftId);
   const items = useMemo(() => teaserItems(data?.drops ?? []), [data]);
   const [turn, setTurn] = useState(0);
-  const tier = packTierForColor(color);
 
   useEffect(() => {
     if (!live || still || items.length <= FAN.length) return;
@@ -99,20 +106,14 @@ export function PackHero({ giftId, color, live }: { giftId: string; color: numbe
   });
 
   return (
-    <div className={styles.pack} data-tier={tier}>
+    <div className={styles.pack} data-folding={folding || undefined}>
       <span aria-hidden className={styles.fan}>
         {ORDER.map((place, slot) => (
-          <FanCard key={place} item={shown[slot]} order={slot} shown={live} {...FAN[place]} />
+          <FanCard key={place} item={shown[slot]} order={slot} shown={open && !folding} {...FAN[place]} />
         ))}
       </span>
-      <div ref={pack} className={styles.packBody}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/packs/pack-${tier}-strip.webp`} alt="" draggable={false} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/packs/pack-${tier}-body.webp`} alt="" draggable={false} />
-        <span aria-hidden className={styles.packShine} style={{ '--art': `url(/packs/pack-${tier}.webp)` } as CSSProperties}>
-          <span data-foil="60" />
-        </span>
+      <div ref={heroRef} className={styles.packBody}>
+        <HoloPack tier={packTierForColor(color)} live={live} />
       </div>
     </div>
   );

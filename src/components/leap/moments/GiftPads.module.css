@@ -7,6 +7,9 @@
   list-style: none;
 }
 .row[data-small] { --size: min(88px, calc((100cqw - 60px) / 4), 11cqh); }
+.row[data-still] { --size: min(112px, calc((100cqw - 32px) / 3.1), 13.5cqh); margin-top: 22px; }
+.row[data-still][data-small] { --size: min(104px, calc((100cqw - 32px) / 3.1), 12.5cqh); }
+.row[data-still][data-many] { --size: min(96px, calc((100cqw - 48px) / var(--count)), 11cqh); }
 .row[data-sealed] { --size: min(106px, calc((100cqw - 60px) / 3.3), 13cqh); gap: 16px; }
 .item { position: relative; display: flex; flex-direction: column; align-items: center; min-width: var(--size); }
 .item > button { position: relative; display: block; width: var(--size); aspect-ratio: 1; transition: transform 120ms ease-out; }
@@ -17,12 +20,16 @@
 .pad { transition: opacity 160ms, scale 340ms cubic-bezier(.3, 1.5, .5, 1); }
 .row[data-plus] { --ripple: #ffdf74; }
 .art { position: absolute; z-index: 2; left: 22%; right: 22%; bottom: 17%; display: block; }
+.row[data-still] .art { left: 20%; right: 20%; bottom: 19%; }
+.shadow { position: absolute; z-index: 1; left: 16%; right: 14%; bottom: 12%; height: 14%; border-radius: 50%; background: rgb(16 66 24 / 42%); opacity: 0; }
+.shadow[data-on] { opacity: 1; transition: opacity 160ms ease-out; }
+.row:not([data-sealed]) .item:nth-child(odd) .body [data-pack-art] { rotate: -4deg; }
+.row:not([data-sealed]) .item:nth-child(even) .body [data-pack-art] { rotate: 4deg; }
 .falling { translate: 0 -40cqh; opacity: 0; }
 .falling[data-phase="1"] { translate: 0 0; opacity: 1; transition: translate 420ms cubic-bezier(.5, 0, .9, .5), opacity 90ms; }
 .falling[data-phase="2"] { translate: 0 0; opacity: 1; }
 .art[data-grow] { animation: grow 420ms cubic-bezier(.5, 0, .8, .4) both; }
 .body { display: grid; place-items: center; transform-origin: 50% 100%; }
-.body img { display: block; width: 100%; filter: drop-shadow(0 4px 0 rgb(12 50 23 / 20%)); }
 .fly { display: block; position: relative; width: 100%; aspect-ratio: 1; }
 .fly > span { position: absolute; left: 50%; top: 47%; width: auto; height: auto; translate: -50% -50%; }
 .land { animation: land 520ms cubic-bezier(.3, .7, .4, 1); }
@@ -39,7 +46,6 @@
   animation: rays 1.3s ease-out both;
   pointer-events: none;
 }
-.tag { position: absolute; z-index: 4; right: 2%; top: 4%; width: 34%; height: auto; aspect-ratio: 1; }
 .label {
   position: relative;
   z-index: 3;
@@ -59,8 +65,13 @@
 }
 .label[data-on] { opacity: 1; }
 .label[data-new] { animation: label 420ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.row[data-plus] .label { background: #f5c84c; color: #3a2700; box-shadow: 0 2.5px 0 #a87a0e; }
-.row[data-small] .label, .row[data-sealed] .label { font-size: 13.5px; padding-inline: 9px; }
+.label .tag { position: absolute; left: -11px; top: 50%; width: 31px; height: 31px; translate: 0 -54%; }
+.row[data-plus] .label { padding-left: 23px; background: #f5c84c; color: #3a2700; box-shadow: 0 2.5px 0 #a87a0e; }
+.row[data-small] .label, .row[data-sealed] .label { font-size: 13.5px; padding-right: 9px; }
+.row[data-small]:not([data-plus]) .label { padding-left: 9px; }
+.row[data-many] .item { width: min-content; }
+.row[data-many][data-plus] .label { padding: 4px 9px 5px 17px; font-size: 13px; line-height: 1.15; text-align: center; white-space: normal; }
+.row[data-many] .label .tag { left: -10px; top: 0; width: 25px; height: 25px; translate: 0 -30%; }
 .shell {
   position: absolute;
   z-index: 3;
@@ -74,6 +85,7 @@
   box-shadow: 0 0 22px rgb(255 214 92 / 50%);
 }
 .row[data-sealed] .art { inset: 20%; display: grid; place-items: center; }
+.row[data-sealed] .body [data-pack-art] { width: 74%; }
 .row[data-sealed] .item { opacity: 0; transform: translateY(46px) scale(.4); }
 .row[data-sealed] .item[data-shown] { opacity: 1; transform: none; transition: transform 640ms cubic-bezier(.3, 1.5, .5, 1), opacity 200ms; }
 .row[data-sealed] .item > button { animation: float 4.4s ease-in-out infinite; }
@@ -95,7 +107,7 @@
 @media (max-height: 600px) {
   .row[data-small] { --size: min(66px, 11cqh); }
   .row[data-sealed] { --size: 66px; gap: 8px; }
-  .row[data-small] .label, .row[data-sealed] .label { font-size: 12px; padding-inline: 8px; }
+  .row[data-small] .label, .row[data-sealed] .label { font-size: 12px; padding-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .falling, .falling[data-phase], .item, .pad { transition: none !important; }

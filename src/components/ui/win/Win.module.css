@@ -168,7 +168,6 @@
   height: calc(100% - 18px);
   object-fit: contain;
   object-position: 50% 100%;
-  filter: drop-shadow(0 7px 7px rgb(15 23 42 / 0.2));
 }
 .poof {
   position: absolute;
@@ -367,6 +366,9 @@
     animation:
       letter-in 560ms linear calc(var(--i) * 42ms) backwards,
       letter-wave 5.2s ease-in-out calc(1.9s + var(--i) * 70ms) infinite;
+  }
+  .title[data-shown][data-calm] .letter {
+    animation: letter-wave 5.2s ease-in-out calc(1.2s + var(--i) * 70ms) infinite;
   }
   .burst {
     animation: turn 38s linear infinite;

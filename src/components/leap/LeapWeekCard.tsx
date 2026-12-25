@@ -9,7 +9,7 @@ import { leapFocus } from '@/lib/plus/rewards';
 import type { LeapBoardView } from '@/lib/leap/board';
 import type { BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { GiftImage } from './moments/pieces';
+import { GiftImage, LivePack } from './moments/pieces';
 import { leagueLocked, leagueName, leapChestState, leapLeft, leapPlusChestWaiting, leapTarget, tasksWord, weekdayOf } from './leapCopy';
 import { useLeapClaim } from './useLeapClaim';
 
@@ -49,27 +49,27 @@ function Place({ view, board }: { view: LeapView; board: LeapBoardView | null | 
   );
 }
 
-function GiftPair({ view, rewards, plusRewards }: { view: LeapView; rewards: BonusRewards; plusRewards: BonusRewards }) {
-  return (
-    <span aria-hidden className="flex shrink-0 items-center">
-      <GiftImage view={view} rewards={rewards} className="size-12 object-contain" />
-      {plusRewards.length > 0 && (
-        <span className="relative -ml-1.5">
-          <GiftImage view={view} rewards={plusRewards} className="size-10 object-contain" />
-          <Icon name="frogPlus" className="absolute -right-1.5 -top-1.5 size-[22px]" />
-        </span>
-      )}
-    </span>
-  );
-}
-
-function GiftRow({ onClick, label, gifts, children }: { onClick: () => void; label: string; gifts: ReactNode; children: ReactNode }) {
+function GiftRow({ onClick, label, view, rewards, plusRewards, children }: {
+  onClick: () => void;
+  label: string;
+  view: LeapView;
+  rewards: BonusRewards;
+  plusRewards: BonusRewards;
+  children: ReactNode;
+}) {
+  const pair = plusRewards.length > 0;
   return (
     <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={label}
       className="flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-offset-4 active:opacity-80">
       <span className="min-w-0 flex-1">{children}</span>
-      {gifts}
-      <ChevronRight aria-hidden className="-ml-1.5 size-4 shrink-0 text-muted-foreground/60" strokeWidth={3} />
+      <span aria-hidden className="flex shrink-0">
+        <LivePack view={view} rewards={rewards} className={cn('h-[72px] narrow:h-[60px]', pair && '[rotate:-6deg]')} />
+        {pair && <LivePack view={view} rewards={plusRewards} className="-ml-2.5 h-[72px] narrow:h-[60px] [rotate:6deg]" />}
+      </span>
+      <span aria-hidden className="-ml-1 flex shrink-0 flex-col items-center gap-1">
+        {pair && <Icon name="frogPlus" className="size-6" />}
+        <ChevronRight className="size-4 text-muted-foreground/60" strokeWidth={3} />
+      </span>
     </button>
   );
 }
@@ -97,7 +97,7 @@ export function LeapWeekCard({ view, league, board, onGifts }: {
       <div ref={ref} className="mt-4 flex min-h-14 flex-col justify-center">
         {league !== view.league ? (
           <GiftRow onClick={onGifts} label={`See the gifts in ${entry.label}`}
-            gifts={<GiftPair view={view} rewards={entry.weekRewards} plusRewards={entry.plusWeekRewards} />}>
+            view={view} rewards={entry.weekRewards} plusRewards={entry.plusWeekRewards}>
             <span className="block text-[15.5px] font-bold leading-tight">{entry.label} gifts</span>
             <span className="mt-1 block text-[14px] font-semibold text-muted-foreground">{leagueLocked(view, league) ? 'Unlock the league first' : `Finish ${tasksWord(entry.taskGoal)} a week`}</span>
           </GiftRow>
@@ -120,7 +120,7 @@ export function LeapWeekCard({ view, league, board, onGifts }: {
           </div>
         ) : target > 0 ? (
           <GiftRow onClick={onGifts} label={`${tasksWord(left)} to this week’s gift. See the gifts`}
-            gifts={<GiftPair view={view} rewards={chest.rewards} plusRewards={chest.plusRewards} />}>
+            view={view} rewards={chest.rewards} plusRewards={chest.plusRewards}>
             <span className="block text-[14.5px] font-semibold text-muted-foreground">
               <b className="font-bold text-foreground">{tasksWord(left)}</b> to your gift
             </span>

@@ -1579,7 +1579,7 @@ export const RewardTile = memo(function RewardTile({
         <div className="absolute inset-0 z-10 flex items-center justify-center">
           <PackArt
             tier={packTierForColor(item.riveIndex)}
-            lively={!still}
+            lively
             className={cn('h-[92%]', compact && 'drop-shadow-lg')}
           />
         </div>

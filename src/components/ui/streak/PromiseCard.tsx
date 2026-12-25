@@ -274,7 +274,7 @@ function SlotMark({
         <Fly size={tiny ? 24 : 48} interactive={false} oversample={1.5} paused={!!reduceMotion} alwaysPlay />
       ) : slot.kind === 'gift' || slot.kind === 'giftGhost' ? (
         <motion.img
-          src="/packs/pack-simple.webp"
+          src="/packs/pack-simple-holo.webp"
           alt=""
           draggable={false}
           initial={false}

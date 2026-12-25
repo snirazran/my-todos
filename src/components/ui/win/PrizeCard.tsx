@@ -22,6 +22,7 @@ export function PrizeCard({
   ribbon,
   behind,
   live,
+  playing = live,
   worn,
   grow,
   gone,
@@ -39,6 +40,7 @@ export function PrizeCard({
   ribbon?: ReactNode;
   behind?: Rarity;
   live: boolean;
+  playing?: boolean;
   worn?: boolean;
   grow?: number;
   gone?: boolean;
@@ -47,7 +49,7 @@ export function PrizeCard({
 }) {
   const still = !!useReducedMotion();
   const tiltRef = useRef<HTMLDivElement | null>(null);
-  useCardPlay(tiltRef, live && !still && !worn);
+  useCardPlay(tiltRef, playing && !still && !worn);
   return (
     <div ref={slotRef}>
       <div ref={cardRef} className="relative will-change-transform">

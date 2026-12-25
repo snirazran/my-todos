@@ -72,6 +72,11 @@ const easeOut = (k: number) => 1 - (1 - clamp(k)) ** 3;
 const smooth = (k: number) => clamp(k) ** 2 * (3 - 2 * clamp(k));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
+function dropCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(width * dpr);
@@ -621,6 +626,7 @@ export function PackOpening({
         if (!packVisible && act === 'reveal') {
           painter.dispose();
           painter = null;
+          dropCanvas(packEl);
           packEl.style.display = 'none';
         }
       }
@@ -671,6 +677,7 @@ export function PackOpening({
       packEl.removeEventListener('webglcontextlost', lost);
       packEl.removeEventListener('webglcontextrestored', restored);
       painter?.dispose();
+      [backEl, packEl, fxEl].forEach(dropCanvas);
     };
   }, [tier, still, tilt, hold]);
 

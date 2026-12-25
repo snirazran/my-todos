@@ -6,10 +6,12 @@ import { useCompanion } from '@/hooks/useCompanion';
 import { playGolden } from '@/lib/catchSounds';
 import { hapticCelebrate } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { SunRays } from './SunRays';
 import { WinTitle } from './WinTitle';
 import styles from './PlusBonus.module.css';
 
 export const PLUS_ENTRANCE_S = 0.75;
+const NIGHT_LEAVES_MS = 600;
 
 const MOTES = Array.from({ length: 22 }, (_, i) => ({
   left: (i * 37 + 9) % 100,
@@ -21,14 +23,21 @@ const MOTES = Array.from({ length: 22 }, (_, i) => ({
 }));
 
 export function PlusNight({ torn }: { torn: boolean }) {
+  const [over, setOver] = useState(false);
   useEffect(() => {
     playGolden();
     hapticCelebrate();
   }, []);
+  useEffect(() => {
+    if (!torn) return;
+    const timer = window.setTimeout(() => setOver(true), NIGHT_LEAVES_MS);
+    return () => window.clearTimeout(timer);
+  }, [torn]);
+  if (over) return null;
   return (
     <div aria-hidden className={styles.night} data-torn={torn || undefined}>
       <div className={styles.sky}>
-        <span className={styles.rays} />
+        <SunRays color="#ffcf4d" beams={18} width={10} fade={[0.08, 0.88]} className={styles.rays} />
         <span className={styles.warmth} />
         {MOTES.map(({ left, top, size, drift, time, delay }, index) => (
           <i

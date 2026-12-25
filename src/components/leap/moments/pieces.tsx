@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { prizeFor } from '@/lib/plus/rewards';
 import { prizeName } from '@/lib/plusPaywall';
+import { PackArt } from '@/components/ui/packs/PackArt';
 import { packSrc, packTierForColor } from '@/lib/packs/tiers';
 import type { BonusReward, BonusRewards, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
@@ -48,12 +49,21 @@ export function rewardLabel(view: LeapView, reward: BonusReward) {
   return prizeName(rewardItem(view, reward));
 }
 
-export function giftSrc(view: LeapView, rewards: BonusRewards) {
+function giftTier(view: LeapView, rewards: BonusRewards) {
   const boxes = rewards.filter((reward) => reward.type === 'BOX' && reward.itemId);
-  if (!boxes.length) return null;
+  if (!boxes.length) return 'simple';
   const best = Math.max(...boxes.map((reward) =>
     giftRiveIndexFor(view.rewardCatalog, 'itemId' in reward ? reward.itemId : undefined)));
-  return packSrc(packTierForColor(best));
+  return packTierForColor(best);
+}
+
+export function LivePack({ view, rewards, live = true, className }: {
+  view: LeapView;
+  rewards: BonusRewards;
+  live?: boolean;
+  className?: string;
+}) {
+  return <PackArt tier={giftTier(view, rewards)} lively={live} eager className={className} />;
 }
 
 export function GiftImage({ view, rewards, className }: {
@@ -61,9 +71,8 @@ export function GiftImage({ view, rewards, className }: {
   rewards: BonusRewards;
   className?: string;
 }) {
-  const src = giftSrc(view, rewards) ?? packSrc('simple');
   /* eslint-disable-next-line @next/next/no-img-element */
-  return <img src={src} alt="" draggable={false} className={className} />;
+  return <img src={packSrc(giftTier(view, rewards))} alt="" draggable={false} className={className} />;
 }
 
 export function PlusBubble({ view, rewards, className, onClick, popped = false }: {

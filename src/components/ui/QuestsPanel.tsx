@@ -73,7 +73,7 @@ import { PlusUpgradeModal } from './PlusUpgradeModal';
 import { FrogPromptSheet, type FrogPromptBlock } from '@/components/quests/FrogPromptSheet';
 import { MilestonesCard } from '@/components/quests/MilestonesCard';
 import { seasonPeek, seasonPieceHome, type SeasonPick } from '@/components/quests/seasonPeek';
-import { openPrizePeek } from '@/components/ui/win/prizePeek';
+import { openPrizePeek, peekTile } from '@/components/ui/win/prizePeek';
 import { GalaPuzzle } from '@/components/quests/GalaPuzzle';
 import type { PuzzleView } from '@/lib/quests/puzzle';
 import type { MilestoneBoardView, MilestoneRowView } from '@/lib/quests/milestones';
@@ -992,28 +992,6 @@ function SeasonPassCard({
   );
 }
 
-function useNearViewport(
-  ref: React.RefObject<HTMLElement | null>,
-  enabled: boolean,
-) {
-  const [near, setNear] = useState(!enabled);
-  useEffect(() => {
-    if (!enabled) {
-      setNear(true);
-      return;
-    }
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setNear(entry.isIntersecting),
-      { rootMargin: '240px 0px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, enabled]);
-  return near;
-}
-
 function useBoxWidth(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -1041,6 +1019,7 @@ function SeasonRewardPreview({
   dense = false,
   flyScale = 0.62,
   foil = null,
+  inviting = true,
   className,
 }: {
   reward: QuestReward;
@@ -1055,13 +1034,13 @@ function SeasonRewardPreview({
   dense?: boolean;
   flyScale?: number;
   foil?: Rarity | null;
+  inviting?: boolean;
   className?: string;
 }) {
   const catalogId = reward.itemId ?? reward.backgroundId;
   const item = catalogId ? rewardCatalog[catalogId] : null;
   const isGift = item?.slot === 'container';
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const nearViewport = useNearViewport(frameRef, still && isGift);
   const quantityLabel = getRewardQuantityLabel(reward, isPremium);
   const box = useBoxWidth(frameRef, reward.type === 'FLIES');
 
@@ -1093,7 +1072,7 @@ function SeasonRewardPreview({
         {isGift ? (
           <PackArt
             tier={packTierForColor(item.riveIndex)}
-            lively={nearViewport && !paused}
+            lively={inviting}
             className="z-10 h-[90%]"
           />
         ) : reward.type === 'FLIES' ? (
@@ -1172,6 +1151,7 @@ export function SeasonRewardTile({
   oversample = 1,
   tagRight = false,
   muted = false,
+  inviting,
   flyScale,
 }: {
   reward: QuestReward;
@@ -1179,6 +1159,7 @@ export function SeasonRewardTile({
   lane: 'free' | 'plus';
   flyScale?: number;
   muted?: boolean;
+  inviting?: boolean;
   paused?: boolean;
   compact?: boolean;
   oversample?: number;
@@ -1212,6 +1193,7 @@ export function SeasonRewardTile({
           dense={compact}
           flyScale={flyScale}
           foil={rarity}
+          inviting={inviting}
           oversample={oversample}
           hideQuantityBadge={!compact || reward.type !== 'FLIES'}
           className={cn('h-full w-full', muted && 'saturate-[0.85]')}
@@ -1766,6 +1748,7 @@ function QuestSeasonEventOverlay({
                               paused={paused || !isCurrent}
                               tagRight={extra.length > 0}
                               muted={status === 'LOCKED'}
+                              inviting={status !== 'CLAIMED'}
                             />
                             {extra.length > 0 && (
                               <div className="absolute -left-5 -top-5 z-10 w-[46%] -rotate-[8deg]">
@@ -1775,6 +1758,7 @@ function QuestSeasonEventOverlay({
                                   lane={lane}
                                   paused
                                   compact
+                                  inviting={status !== 'CLAIMED'}
                                   oversample={2}
                                 />
                                 {extra.length > 1 && (
@@ -1807,6 +1791,7 @@ function QuestSeasonEventOverlay({
                         );
                         return (
                           <div
+                            ref={peekTile(...laneRewards)}
                             data-season-flies={
                               laneRewards.some((reward) => reward.type === 'FLIES')
                                 ? `${lane}-${entry.tier}`
