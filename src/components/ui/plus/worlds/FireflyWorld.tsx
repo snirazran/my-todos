@@ -21,10 +21,15 @@ import styles from './FireflyWorld.module.css';
 
 const POND = { src: '/plus/pond-night.webp', width: 393, height: 701.7, middle: 194.9, frog: 347, shore: -92, floor: 150, cast: 228 };
 const LOTUSES = [
-  { x: -134, y: 142, size: 68, near: true },
-  { x: 137, y: 146, size: 72, near: true },
-  { x: -82, y: -54, size: 50 },
-  { x: 90, y: -54, size: 50 },
+  { x: -137, y: 149, size: 60, near: true },
+  { x: 139, y: 153, size: 62, near: true },
+  { x: -58, y: -66, size: 42 },
+  { x: 62, y: -70, size: 40 },
+];
+const PADS = [
+  { x: 0.4, y: 101.4, wide: 117, tall: 38.9, rim: 6 },
+  { x: -105.2, y: 6.4, wide: 68.6, tall: 22.6, rim: 4 },
+  { x: 112.4, y: 6.4, wide: 68.6, tall: 22.6, rim: 4 },
 ];
 const FRIENDS: Array<{ x: number; look: FrogStampIndices }> = [
   { x: -105.3, look: { ...sampleLooks[8], skin: 2 } },
@@ -32,12 +37,12 @@ const FRIENDS: Array<{ x: number; look: FrogStampIndices }> = [
 ];
 const FRIEND = { width: 114, height: 128.3, y: -29.4, head: -36 };
 const SPOTS = [
-  { x: LOTUSES[0].x, y: LOTUSES[0].y - 24, reach: 62 },
-  { x: FRIENDS[0].x, y: FRIEND.head - 6, reach: 54 },
-  { x: LOTUSES[2].x, y: LOTUSES[2].y - 30, reach: 40 },
-  { x: LOTUSES[3].x, y: LOTUSES[3].y - 30, reach: 40 },
-  { x: FRIENDS[1].x, y: FRIEND.head - 6, reach: 54 },
-  { x: LOTUSES[1].x, y: LOTUSES[1].y - 24, reach: 62 },
+  { x: LOTUSES[0].x, size: LOTUSES[0].size, y: LOTUSES[0].y - 24, reach: 62, water: LOTUSES[0].y + 3, ring: 104 },
+  { x: FRIENDS[0].x, size: 0, y: FRIEND.head - 6, reach: 54, water: PADS[1].y + 4, ring: 124 },
+  { x: LOTUSES[2].x, size: LOTUSES[2].size, y: LOTUSES[2].y - 24, reach: 40, water: LOTUSES[2].y + 2, ring: 58 },
+  { x: LOTUSES[3].x, size: LOTUSES[3].size, y: LOTUSES[3].y - 24, reach: 40, water: LOTUSES[3].y + 2, ring: 56 },
+  { x: FRIENDS[1].x, size: 0, y: FRIEND.head - 6, reach: 54, water: PADS[2].y + 4, ring: 124 },
+  { x: LOTUSES[1].x, size: LOTUSES[1].size, y: LOTUSES[1].y - 24, reach: 62, water: LOTUSES[1].y + 3, ring: 110 },
 ];
 const LOTUS_SPOT = [0, 5, 2, 3];
 const FRIEND_SPOT = [1, 4];
@@ -163,6 +168,8 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
     let nest: Point = STAR.to;
     let bow = BOW;
     let bowAt = STAR.to.y;
+    let side = POND.middle;
+    const tuck = ({ x, size }: { x: number; size: number }) => clamp(x, size / 2 + 8 - side, side - size / 2 - 8);
 
     const world = {
       size: FLY * 0.92,
@@ -256,7 +263,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
       setLit(woken.map(Boolean));
       playFlyLand(count - 1);
       hapticImpact();
-      ripples.push({ x: SPOTS[index].x, y: SPOTS[index].y + 30, at: clock, reach: 120 });
+      ripples.push({ x: tuck(SPOTS[index]), y: SPOTS[index].water, at: clock, reach: SPOTS[index].ring });
       const friend = FRIEND_SPOT.indexOf(index);
       if (friend >= 0) {
         cheers.push({ friend, at: clock, emote: 'surprised' });
@@ -272,7 +279,8 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
       resize(room: Stage) {
         const { unit, x, y, width } = view(room);
         const roof = (room.top - y) / unit;
-        heartReach = Math.min(HUG.grow, (width / 2 / unit - 12) / HUG.half, (HUG.tip - roof - 12) / HUG.tall);
+        side = width / 2 / unit;
+        heartReach = Math.min(HUG.grow, (side - 12) / HUG.half, (HUG.tip - roof - 12) / HUG.tall);
         nest = { x: 0, y: Math.max(STAR.to.y, roof + FLY * 0.56) };
         bow = clamp((FROG.head + 70 - roof) / FLY, 1.25, BOW);
         bowAt = Math.max(nest.y, roof + FLY * 0.56 * bow);
@@ -288,7 +296,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         finger = local(point);
         quiet = 0;
         if (!show) steering = true;
-        ripples.push({ x: finger.x, y: finger.y + 34, at: time, reach: 90 });
+        if (finger.y + 34 > POND.shore + 20) ripples.push({ x: finger.x, y: finger.y + 34, at: time, reach: 90 });
       },
       move(point: Touch) {
         const to = local(point);
@@ -371,7 +379,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
             playGolden();
             hapticCelebrate();
             sparks.confetti(sx(pos.x), sy(pos.y), ['#ffd75e', '#fff6da', '#ffb52e'], unit);
-            ripples.push({ x: 0, y: FROG.floor + 6, at: clock, reach: 210 }, { x: 0, y: FROG.floor + 6, at: clock + 0.16, reach: 260 });
+            ripples.push({ x: 0, y: PADS[0].y + 5, at: clock, reach: 210 }, { x: 0, y: PADS[0].y + 5, at: clock + 0.16, reach: 260 });
             frog.current?.fireEmote('surprised');
           }
         } else if (still) {
@@ -385,7 +393,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
           if (finger && steering) goal = finger;
           else if (!show && quiet > AUTO_AFTER) {
             const spot = SPOTS[Math.max(0, woken.findIndex((at) => !at))];
-            goal = { x: spot.x + 16 * Math.sin(clock * 5), y: spot.y - 16 + 14 * Math.cos(clock * 4.2) };
+            goal = { x: tuck(spot) + 16 * Math.sin(clock * 5), y: spot.y - 16 + 14 * Math.cos(clock * 4.2) };
           } else if (show) goal = { x: 12 * Math.sin(clock * 1.9), y: nest.y + 10 * Math.sin(clock * 2.6) };
           else goal = { x: nest.x + 14 * Math.sin((clock - landed) * 2.1), y: (clock - landed < 1.25 ? bowAt : nest.y) + 10 * Math.sin((clock - landed) * 2.7) };
           const pull = finger ? 150 : 40;
@@ -435,7 +443,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         disco += (Number(discoOn && flying) - disco) * follow(5, dt);
         night += (Number(((discoOn || dimmed) && flying) || !!tracing) * 0.62 - night) * follow(5, dt);
         SPOTS.forEach((spot, index) => {
-          if (woken[index] || !landed || clock - landed < 0.5 || Math.hypot(pos.x - spot.x, pos.y + 14 - spot.y) > spot.reach) return;
+          if (woken[index] || !landed || clock - landed < 0.5 || Math.hypot(pos.x - tuck(spot), pos.y + 14 - spot.y) > spot.reach) return;
           wake(index, clock);
         });
         LOTUSES.forEach((lotus, index) => {
@@ -443,30 +451,21 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
           const on = !!woken[LOTUS_SPOT[index]];
           const beat = disco * 0.12 * Math.max(0, Math.sin(clock * 9 + index));
           const jolt = on ? 0.3 * swing(since, 4.6, 13) + beat : 0;
-          place(lotuses.current[index], sx(lotus.x), sy(lotus.y) + (lotus.near ? 3 : 0) * Math.sin(clock * 1.3 + index) * unit, (lotus.near ? 2.5 : 1) * Math.sin(clock * 1.1 + index * 2), unit * (1 + jolt * 0.6), unit * (1 - jolt * 0.4));
+          place(lotuses.current[index], sx(tuck(lotus)), sy(lotus.y) + (lotus.near ? 3 : 0) * Math.sin(clock * 1.3 + index) * unit, (lotus.near ? 2.5 : 1) * Math.sin(clock * 1.1 + index * 2), unit * (1 + jolt * 0.6), unit * (1 - jolt * 0.4));
           if (!on) return;
           const glow = still ? 1 : easeOut(since / 0.5);
-          stamp(back, rose, sx(lotus.x), sy(lotus.y - lotus.size * 0.14), lotus.size * (2 + 0.16 * Math.sin(clock * 2 + index) + 1.1 * disco) * unit, undefined, 0.85 * glow);
-          stamp(back, warm, sx(lotus.x), sy(lotus.y + lotus.size * 0.22), lotus.size * 1.5 * unit, lotus.size * 0.5 * unit, 0.6 * glow);
+          stamp(back, rose, sx(tuck(lotus)), sy(lotus.y - lotus.size * 0.14), lotus.size * (2 + 0.16 * Math.sin(clock * 2 + index) + 1.1 * disco) * unit, undefined, 0.85 * glow);
+          stamp(back, warm, sx(tuck(lotus)), sy(lotus.y + lotus.size * 0.22), lotus.size * 1.5 * unit, lotus.size * 0.5 * unit, 0.6 * glow);
         });
         place(seat.current, sx(0), sy(FROG.y), 0, unit);
         FRIENDS.forEach((friend, index) => place(seats.current[index], sx(friend.x), sy(FRIEND.y), 0, unit));
         level += (lights / SPOTS.length - level) * follow(3, dt);
         if (done) level += (1 - level) * follow(3, dt);
 
-        back.globalAlpha = 1;
-        for (let i = 0; i < 16; i += 1) {
-          const x = ((i * 97 + 13) % 100) / 100 * stage.width;
-          const y = sy(-POND.frog + 14 + ((i * 61 + 7) % 100) * 1.5);
-          back.globalAlpha = 0.75 * Math.max(0, Math.sin(clock * (0.9 + (i % 5) * 0.24) + i * 1.9)) ** 3;
-          back.fillStyle = '#f2f4ff';
-          drawStar(back, x, y, (2.4 + (i % 3) * 1.3) * unit);
-        }
-        back.globalAlpha = 1;
         for (let i = ripples.length - 1; i >= 0; i -= 1) {
           const ripple = ripples[i];
           if (clock - ripple.at > 1.5) { ripples.splice(i, 1); continue; }
-          ring(back, sx(ripple.x), sy(ripple.y), ripple.reach * unit, clock - ripple.at, 1.5, '#ffe9a8', 5 * unit);
+          ring(back, sx(ripple.x), sy(ripple.y), ripple.reach * unit, clock - ripple.at, 1.5, '#ffe9a8', 3.6 * unit);
         }
 
         const light = { x: sx(pos.x), y: sy(pos.y + 18 * depth) };
@@ -482,6 +481,24 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
           back.beginPath();
           back.ellipse(sx(pos.x + 5 * Math.sin(clock * 3.1 + i * 1.3)), sy(y), wide * unit, 2.7 * unit, 0, 0, TAU);
           back.fill();
+        }
+        back.globalAlpha = 1;
+        back.globalCompositeOperation = 'destination-out';
+        for (const pad of PADS) {
+          for (const drop of [0, pad.rim]) {
+            back.beginPath();
+            back.ellipse(sx(pad.x), sy(pad.y + drop), pad.wide * unit, pad.tall * unit, 0, 0, TAU);
+            back.fill();
+          }
+        }
+        back.globalCompositeOperation = 'source-over';
+        back.globalAlpha = 1;
+        for (let i = 0; i < 16; i += 1) {
+          const x = ((i * 97 + 13) % 100) / 100 * stage.width;
+          const y = sy(-POND.frog + 14 + ((i * 61 + 7) % 100) * 1.5);
+          back.globalAlpha = 0.75 * Math.max(0, Math.sin(clock * (0.9 + (i % 5) * 0.24) + i * 1.9)) ** 3;
+          back.fillStyle = '#f2f4ff';
+          drawStar(back, x, y, (2.4 + (i % 3) * 1.3) * unit);
         }
         back.globalAlpha = 1;
         front.globalCompositeOperation = 'lighter';
@@ -581,7 +598,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
           for (let twice = 0; twice < 2; twice += 1) stamp(shade, hole, light.x, light.y, ((landed ? 330 : 150) + 500 * shine) * unit * Math.max(1, depth * 0.7));
           stamp(shade, hole, sx(0), sy(FROG.belly + 20), 400 * unit, 320 * unit, done ? 0.9 : landed ? 0.5 : 0.24);
           SPOTS.forEach((spot, index) => {
-            if (woken[index]) stamp(shade, hole, sx(spot.x), sy(spot.y + 16), (still ? 1 : easeOut((clock - woken[index]) / 0.5)) * 270 * unit, undefined, 0.95);
+            if (woken[index]) stamp(shade, hole, sx(tuck(spot)), sy(spot.y + 16), (still ? 1 : easeOut((clock - woken[index]) / 0.5)) * 270 * unit, undefined, 0.95);
           });
         }
 
@@ -610,7 +627,8 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
       {LOTUSES.map((lotus, index) => (
         <span key={index} ref={(node) => { lotuses.current[index] = node; }} className={styles.lotus} data-near={lotus.near} style={{ width: lotus.size }}>
           <svg viewBox="-60 -66 120 92" strokeLinecap="round" strokeLinejoin="round" overflow="visible">
-            {lotus.near && <ellipse cy="2" rx="42" ry="9" fill="#0a2c52" opacity=".4" />}
+            <ellipse cy="5" rx="44" ry="9" fill="#0a2c52" opacity=".42" />
+            <g transform="translate(0 7) scale(1 -.62)" opacity=".22"><PondLotus open={lit[LOTUS_SPOT[index]]} /></g>
             <PondLotus open={lit[LOTUS_SPOT[index]]} />
           </svg>
         </span>
