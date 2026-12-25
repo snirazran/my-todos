@@ -2,15 +2,11 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useReducedMotion } from 'framer-motion';
 import { mutate } from 'swr';
-import confetti from 'canvas-confetti';
 import { useAuth } from '@/components/auth/AuthContext';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { postPlusPreview, usePlusPreview } from '@/hooks/usePlusPreview';
-import { hapticCelebrate } from '@/lib/haptics';
-import { playPlusWelcome } from '@/lib/catchSounds';
 import {
   holdAutoPopups,
   releaseAutoPopups,
@@ -123,22 +119,7 @@ export function PlusPreviewIntro({
   endsAt: string | null;
   onClose: () => void;
 }) {
-  const reduceMotion = useReducedMotion();
   useAutoPopupHold('plus-preview', open);
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => {
-      hapticCelebrate();
-      playPlusWelcome();
-      if (!reduceMotion) confetti({
-        particleCount: 70, spread: 78, startVelocity: 36,
-        origin: { y: 0.28 }, zIndex: 10020,
-        colors: ['#ffda57', '#fff4b8', '#aadb61', '#ffffff'],
-        disableForReducedMotion: true,
-      });
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [open, reduceMotion]);
 
   return (
     <PlusUpgradeModal open={open} onClose={onClose} placement="plus_preview_intro" frogName={frogName} introEndsAt={endsAt} />

@@ -24,8 +24,18 @@ const WORLD_NAMES: Record<string, string> = {
   trade_reroll: 'Trade reroll',
   room: 'Room',
   recap: 'Preview recap',
+  welcome: 'Gift',
+  recap_open: 'Recap: days',
+  recap_flies: 'Recap: flies',
+  recap_goals: 'Recap: goals',
+  recap_prizes: 'Recap: prizes',
+  recap_look: 'Recap: outfits',
+  recap_favorite: 'Recap: most used',
+  recap_next: 'Recap: next prize',
+  recap_bye: 'Recap: goodbye',
 };
 const DESIGN_NAMES: Record<string, string> = {
+  plus_story_v1: 'Recap and gift stories (Dec 2026)',
   plus_free_v1: 'Three worlds, "Try Plus free", new plans screen',
   plus_three_v1: 'Three worlds + bonuses (Dec 2026)',
   plus_playground_v3: 'Before the worlds',

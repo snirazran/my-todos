@@ -15,6 +15,7 @@ import { consumeAdView, refundAdView } from '@/lib/rewards/adBudget';
 import { isPremiumActive } from '@/lib/skins/dailyDeal';
 import { furnitureCounts } from '@/lib/room/furniture';
 import { applyFurnitureDelta } from '@/lib/room/furnitureServer';
+import { recordPlusEarned } from '@/lib/plus/earned';
 
 export async function POST(req: NextRequest) {
   let userId: string;
@@ -196,6 +197,7 @@ export async function POST(req: NextRequest) {
       await dropFromWishlist(userId, user.wardrobe, reward.id, reward.kind);
     }
     await clearGiftLuckForPrizes(userId, [reward.rarity]);
+    if (premium) await recordPlusEarned(userId, 'reroll', { used: true });
 
     const owned =
       (reward.kind === 'furniture'

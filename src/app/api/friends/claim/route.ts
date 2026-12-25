@@ -189,7 +189,7 @@ export async function POST(req: NextRequest) {
     if (settlement.delta <= 0) {
       return NextResponse.json({ granted: 0, capped: true, gate });
     }
-    await recordPlusEarned(userId, {
+    await recordPlusEarned(userId, 'friends', {
       flies: plusFlyBonus(settlement.delta, plusMultiplier),
     });
 

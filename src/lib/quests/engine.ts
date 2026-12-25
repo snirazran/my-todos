@@ -1991,7 +1991,7 @@ export async function claimQuestReward(args: {
 
   // Save quest and user in parallel
   await Promise.all([quest.save(), user.save()]);
-  await recordPlusEarned(user._id, {
+  await recordPlusEarned(user._id, 'quests', {
     flies: plusFlyBonus(summary.fliesGranted, multiplier),
   });
   return summary;
@@ -2074,7 +2074,7 @@ export async function claimObjectiveReward(args: {
 
   // Save quest and user in parallel
   await Promise.all([quest.save(), user.save()]);
-  await recordPlusEarned(user._id, {
+  await recordPlusEarned(user._id, 'quests', {
     flies: plusFlyBonus(summary.fliesGranted, multiplier),
   });
   return summary;

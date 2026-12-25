@@ -8,7 +8,7 @@ import { playEquip, playGolden, playPackSnap, playPop, playSuccess, playThwip } 
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import { hapticCelebrate, hapticHeavy, hapticImpact } from '@/lib/haptics';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
-import { LilyPadArt } from '../PondArt';
+import { LilyPadArt, LockArt } from '../PondArt';
 import { FlyArt } from '../PrizeArt';
 import { drawNumber } from './shatter';
 import { World, type Stage, type Touch, type WorldProps } from './World';
@@ -17,7 +17,7 @@ import worldStyles from './World.module.css';
 import styles from './OfferWorld.module.css';
 
 export type Offer = { slot: 'skin' | 'hat' | 'body' | 'hand_item'; riveIndex: number; name?: string; price?: number; salePrice?: number };
-export type OfferMode = 'locked' | 'sale' | 'earned';
+export type OfferMode = 'locked' | 'sale';
 
 const CARD_Y = -40;
 const PRICE_Y = 142;
@@ -132,14 +132,14 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
         const { unit, back, front } = stage;
         const sx = (x: number) => stage.x + x * unit;
         const sy = (y: number) => stage.y + y * unit;
-        if (!asked && !still && clock > 0.75 && mode !== 'earned') {
+        if (!asked && !still && clock > 0.75) {
           asked = true;
           setHint(mode === 'sale' ? price ? 'Slice the price!' : `Tap for ${percent}% off!` : 'Tap to break the lock!');
         }
         if (mode === 'locked' && !freed && clock > AUTO.first && clock - hit > (hits ? AUTO.next : 0)) strike();
         if (mode === 'sale' && !sliced && clock > 2) slice({ x: sx(-120), y: sy(PRICE_Y + 34) }, { x: sx(120), y: sy(PRICE_Y - 34) });
         if (!worn) {
-          const ready = mode === 'locked' ? freed && clock - freed > 0.65 : mode === 'sale' ? sliced && clock - sliced > 1.65 : clock > 0.9;
+          const ready = mode === 'locked' ? freed && clock - freed > 0.65 : sliced && clock - sliced > 1.65;
           if (ready) {
             worn = clock;
             playThwip();
@@ -156,7 +156,7 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
           burst(0, FROG_Y - 30, 1.3, ['#ffd75e', '#ff9d3c', '#ffffff']);
           onDone();
         }
-        const open = mode === 'locked' ? (freed ? 1 : 0.18 * hits) : mode === 'sale' ? (sliced ? 0.75 : 0.25) : 0.7;
+        const open = mode === 'locked' ? (freed ? 1 : 0.18 * hits) : sliced ? 0.75 : 0.25;
         heat += ((done ? 1 : open) - heat) * follow(4, dt);
         stage.light(heat);
         drawRays(back, { x: sx(0), y: sy(CARD_Y + 20), reach: Math.hypot(stage.width, stage.height) * 1.1, turn: clock * 9 * RAD, color: heat > 0.4 ? '#ffe08a' : '#8d96d8', power: 0.12 + 0.44 * heat });
@@ -318,13 +318,7 @@ export function OfferWorld({ slot, onDone, item, look, mode, label }: WorldProps
       <div ref={card} className={styles.card}><span><ItemArt item={item} /></span></div>
       <div ref={flying} className={styles.item}><ItemArt item={item} /></div>
       <div ref={lock} className={styles.lock}>
-        <svg viewBox="0 0 116 138" fill="none" aria-hidden>
-          <path d="M30 62V40a28 28 0 0 1 56 0v22" stroke="#2b3350" strokeWidth="25" />
-          <path d="M30 62V40a28 28 0 0 1 56 0v22" stroke="#cfd7e8" strokeWidth="13" />
-          <rect x="7" y="56" width="102" height="76" rx="22" fill="#ffc43a" stroke="#5b2f05" strokeWidth="8" />
-          <path d="M18 74q2-9 12-9h56q10 0 12 9" stroke="#fff3bf" strokeWidth="6" strokeLinecap="round" />
-          <path d="M58 82a10 10 0 0 1 6 18l3 14H49l3-14a10 10 0 0 1 6-18Z" fill="#5b2f05" />
-        </svg>
+        <LockArt />
       </div>
       {mode === 'sale' && <>
         <div ref={tag} className={styles.price}>

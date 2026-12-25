@@ -11,6 +11,7 @@ import { isTradeOnlyRarity } from '@/lib/skins/catalog';
 import { readWishlistPins } from '@/lib/skins/wishlist';
 import { bumpQuestMetric } from '@/lib/quests/metrics';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { recordPlusEarned } from '@/lib/plus/earned';
 
 const json = (body: unknown, init = 200) =>
   NextResponse.json(body, { status: init });
@@ -144,6 +145,12 @@ export async function POST(req: NextRequest) {
         is_premium: isPlus,
       },
     })));
+    if (isPlus) {
+      for (const { item, price, deal } of purchases) {
+        if (deal?.onSale) await recordPlusEarned(userId, 'sale', { used: true, saved: (item.priceFlies ?? 0) - price });
+        else if (deal?.plusOnly) await recordPlusEarned(userId, 'specials', { used: true });
+      }
+    }
     if (total > 0) {
       await recordAnalyticsEvent({
         userId,

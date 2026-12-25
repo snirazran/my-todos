@@ -10,6 +10,7 @@ import type { EarnedOutfit, PlusFocus, Prize } from '@/lib/plus/rewards';
 import type { SeasonOffer } from '@/lib/plus/seasonOffer';
 import { CATALOG, byId, sortByRarity } from '@/lib/skins/catalog';
 import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
+import type { EarnedPrize, PlusStory } from '@/lib/plus/story';
 import type { PlusStatus } from '@/lib/plusStatus';
 import { dailyStickers } from '@/lib/friends/gifts';
 import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
@@ -113,7 +114,22 @@ function mockStatus(kind: 'trial' | 'active' | 'preview'): PlusStatus {
   };
 }
 
-function samplePreview(ended: boolean, empty: boolean): PlusPreviewPayload {
+const EARNED: EarnedPrize[] = [
+  { id: 'crown', name: 'Aurora Crown', slot: 'hat', riveIndex: 44, rarity: 'legendary' },
+  { id: 'staff', name: 'Aurora Staff', slot: 'hand_item', riveIndex: 44, rarity: 'epic' },
+  { id: 'scarf', name: 'Cozy Scarf', slot: 'body', riveIndex: 13, rarity: 'rare' },
+  { id: 'pan', name: 'Frying Pan', slot: 'hand_item', riveIndex: 13, rarity: 'uncommon' },
+];
+const STORIES: Record<'full' | 'little' | 'empty', PlusStory> = {
+  full: {
+    days: 3, goals: 14, flies: 48, prizeCount: 4, prizes: EARNED, saved: 12,
+    uses: [{ source: 'quests', times: 9, flies: 31 }, { source: 'packs', times: 3, flies: 0 }, { source: 'friends', times: 2, flies: 8 }],
+  },
+  little: { days: 3, goals: 2, flies: 3, prizeCount: 1, prizes: EARNED.slice(2, 3), saved: 0, uses: [{ source: 'quests', times: 1, flies: 3 }] },
+  empty: { days: 3, goals: 0, flies: 0, prizeCount: 0, prizes: [], saved: 0, uses: [] },
+};
+
+function samplePreview(ended: boolean, empty: boolean, story: PlusStory | null = null): PlusPreviewPayload {
   return {
     preview: {
       phase: ended ? 'offer' : 'active', startedAt: at(ended ? -3 : -1),
@@ -127,6 +143,7 @@ function samplePreview(ended: boolean, empty: boolean): PlusPreviewPayload {
         { id: 'staff', name: 'Aurora Staff', slot: 'hand_item', riveIndex: 44 },
       ] satisfies EarnedOutfit[]).slice(0, ended ? 2 : 1),
     },
+    story,
     seasonSet: { name: 'Starry Night', have: 2, total: 5 },
     nextPrize: {
       season: 'Starry Night', tier: 6, reached: false,
@@ -159,9 +176,9 @@ function sampleClaim(outfits: number, gifts: number) {
 export default function PlusPreview() {
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<PlusPreviewPayload>();
-  const showPreview = (ended: boolean, empty = false) => {
+  const showPreview = (kind: 'full' | 'little' | 'empty', ended = true) => {
     setPlacement(ended ? 'plus_preview_ended' : 'plus_preview_active');
-    setSnapshot(samplePreview(ended, empty));
+    setSnapshot(samplePreview(ended, kind === 'empty', STORIES[kind]));
     setOpen(true);
   };
   const [sampleSeason] = useState<PlusPreviewPayload>(() => ({
@@ -188,9 +205,15 @@ export default function PlusPreview() {
       <section className="flex w-full flex-wrap gap-2 text-sm font-bold">
         <h1 className="w-full text-lg">3 days of Plus · Sample data</h1>
         <button className="rounded-xl bg-muted p-3" id="dev-open-intro" onClick={() => setIntro(true)}>Day 1 · Gift</button>
-        <button className="rounded-xl bg-muted p-3" id="dev-preview-active" onClick={() => showPreview(false)}>Day 2 · Progress</button>
-        <button className="rounded-xl bg-muted p-3" id="dev-preview-ended" onClick={() => showPreview(true)}>Day 4 · Recap</button>
-        <button className="rounded-xl bg-muted p-3" id="dev-preview-empty" onClick={() => showPreview(true, true)}>No bonuses</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-active" onClick={() => showPreview('full', false)}>Day 2 · Progress</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-ended" onClick={() => showPreview('full')}>Day 4 · Recap</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-empty" onClick={() => showPreview('empty')}>No bonuses</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-preview-little" onClick={() => showPreview('little')}>Few bonuses</button>
+        <button className="rounded-xl bg-muted p-3" id="dev-trial-ended" onClick={() => {
+          setPlacement('plus_trial_ended');
+          setSnapshot({ ...samplePreview(true, false, { ...STORIES.full, days: 7, flies: 1240, prizeCount: 9 }), preview: { phase: 'none', startedAt: null, endsAt: null, offerUntil: null, offer: false } });
+          setOpen(true);
+        }}>7-day trial ended</button>
       </section>
       <select aria-label="Placement" value={placement} onChange={(e) => setPlacement(e.target.value)}>
         {PLACEMENTS.map((p) => <option key={p}>{p}</option>)}

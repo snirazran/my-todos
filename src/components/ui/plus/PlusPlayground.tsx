@@ -12,8 +12,7 @@ import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { tricks } from '@/components/ui/companion/tricks';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
-import type { PlusPreviewPayload } from '@/hooks/usePlusPreview';
-import { playEquip, playPop } from '@/lib/catchSounds';
+import { playPop } from '@/lib/catchSounds';
 import { hapticSelect } from '@/lib/haptics';
 import { STOPS, type Journey, type Stop } from '@/lib/plus/journey';
 import type { WorldSource, WorldWatch } from '@/lib/plus/worldLog';
@@ -22,7 +21,6 @@ import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { seasonStops, type PlusFocus, type PreviewPrize } from '@/lib/plus/rewards';
 import { BuddyFly, GoldenBuddy } from './GoldenBuddy';
 import { LilyPadArt } from './PondArt';
-import { PreviewStory, PreviewWardrobe } from './PreviewStory';
 import { BuddyIcon } from './PrizeArt';
 import { BonusWorld } from './worlds/BonusWorld';
 import { CoachWorld } from './worlds/CoachWorld';
@@ -32,7 +30,6 @@ import { LooksWorld } from './worlds/LooksWorld';
 import { OfferWorld, type Offer } from './worlds/OfferWorld';
 import { PackWorld } from './worlds/PackWorld';
 import { QuestWorld } from './worlds/QuestWorld';
-import { RecapWorld } from './worlds/RecapWorld';
 import { RoomWorld } from './worlds/RoomWorld';
 import { SeasonWorld } from './worlds/SeasonWorld';
 import { SpinWorld } from './worlds/SpinWorld';
@@ -46,7 +43,6 @@ import styles from './PlusPlayground.module.css';
 export type DemoState = {
   stop: Stop | null;
   round: number;
-  rewardIndex?: number;
   via?: WorldSource;
   done?: Stop[];
   seen?: Stop[];
@@ -163,7 +159,7 @@ function Pet({ look, frog, frozen }: {
 }
 
 export function PlusPlayground({
-  demo, onChange, look, name, context, focus, offer, journey, seasonPrize, loadingSeason, recap, ended, endDate, loadingRecap, fromPreview, placement, watch,
+  demo, onChange, look, name, context, focus, offer, journey, seasonPrize, loadingSeason, watch,
 }: {
   demo: DemoState;
   onChange: (value: DemoState) => void;
@@ -175,12 +171,6 @@ export function PlusPlayground({
   journey: Journey;
   seasonPrize?: PreviewPrize;
   loadingSeason: boolean;
-  recap?: PlusPreviewPayload;
-  ended: boolean;
-  endDate?: string;
-  loadingRecap?: boolean;
-  fromPreview: boolean;
-  placement: string;
   watch: WorldWatch;
 }) {
   const slot = useRef<HTMLDivElement>(null);
@@ -190,22 +180,15 @@ export function PlusPlayground({
     : seasonPrize;
   const pass = React.useMemo(() => season && seasonStops(season), [season]);
   const ready = pass?.ready.length ?? 0;
-  const intro = placement === 'plus_preview_intro';
   const { main, extras } = journey;
   const stop = demo.stop ?? main[0];
   const shelf = stop === 'bonus';
   const bonus = extras.includes(stop);
   const [todayStickers] = React.useState(() => dailyStickers().stickers.filter(({ plus }) => plus));
   const stickers = focus?.kind === 'stickers' ? focus.stickers : todayStickers;
-  const showPreview = stop === 'recap';
-  const outfits = recap?.earned.outfits ?? [];
-  const count = outfits.length + Number(!!recap?.nextPrize);
-  const rewardIndex = Math.min(demo.rewardIndex ?? 0, Math.max(0, count - 1));
   const pet = name?.trim() || 'your frog';
-  const meetBuddy = ended ? 'Meet the firefly' : 'Meet your firefly';
-  const lapsed = placement === 'plus_trial_ended';
   const story: { title: string; text: string } = {
-    companion: lapsed ? { title: context.headline, text: context.accent } : { title: `A golden firefly for ${pet}`, text: 'Only with Plus. Your friends see it too!' },
+    companion: { title: `A golden firefly for ${pet}`, text: 'Only with Plus. Your friends see it too!' },
     gifts: { title: 'Two prizes in every pack', text: 'Free gives one. Plus adds another.' },
     season: {
       title: !ready ? 'Extra season prizes' : ready === 1 ? 'A prize is waiting' : `${ready} prizes are waiting`,
@@ -236,8 +219,8 @@ export function PlusPlayground({
   const seen = demo.seen ?? [];
   const upcoming = [...main.slice(here + 1), ...main.slice(0, Math.max(0, here))].find((id) => id !== 'recap' && !seen.includes(id));
 
-  const place = showPreview && intro ? 'welcome' : STOPS[stop].world;
-  const visit = `${place}-${demo.round}-${showPreview ? rewardIndex : ''}`;
+  const place = STOPS[stop].world;
+  const visit = `${place}-${demo.round}`;
   const via = demo.via ?? 'entry';
   React.useEffect(() => {
     watch.enter(place, via);
@@ -264,8 +247,6 @@ export function PlusPlayground({
   const base = { slot, onDone: finished };
   const world = (): React.ReactNode => {
     switch (stop) {
-      case 'recap': return intro ? <FireflyWorld {...base} look={look} />
-        : <RecapWorld {...base} look={look} prize={recap && (outfits[rewardIndex] ? { item: outfits[rewardIndex], mine: true } : recap.nextPrize && { item: recap.nextPrize.item, mine: false })} />;
       case 'gifts': return <PackWorld {...base} onAgain={replay} />;
       case 'quests': return <QuestWorld {...base} />;
       case 'rest': return <StreakWorld {...base} />;
@@ -285,32 +266,19 @@ export function PlusPlayground({
   };
 
   return (
-    <div className={styles.play} data-scene={stop} data-preview={showPreview || undefined} data-bonus={shelf || bonus || undefined}>
+    <div className={styles.play} data-scene={stop} data-bonus={shelf || bonus || undefined}>
       <section className={styles.page}>
         <WorldTouch.Provider value={watch.touch}>
-          <React.Fragment key={`${stop}-${demo.round}-${showPreview ? rewardIndex : ''}`}>{world()}</React.Fragment>
+          <React.Fragment key={`${stop}-${demo.round}`}>{world()}</React.Fragment>
         </WorldTouch.Provider>
-        {showPreview ? (
-          <PreviewStory intro={intro} ended={ended} pet={pet} endDate={endDate} recap={recap} loading={loadingRecap} />
-        ) : (
-          <div className={styles.story} aria-live="polite">
-            <h2>{story.title}</h2>
-            <p>{story.text}</p>
-          </div>
-        )}
+        <div className={styles.story} aria-live="polite">
+          <h2>{story.title}</h2>
+          <p>{story.text}</p>
+        </div>
         <div ref={slot} className={styles.slot} />
         {!shelf && <div className={styles.controls}>
-          {showPreview && !intro && recap && count > 0 ? (
-            <PreviewWardrobe recap={recap} index={rewardIndex} change={index => {
-              playEquip();
-              onChange({ ...demo, stop, rewardIndex: index, via: 'reward' });
-            }} />
-          ) : loadingSeason && stop === 'season' ? (
+          {loadingSeason && stop === 'season' ? (
             <span className={styles.sampleAction} role="status">Loading season rewards…</span>
-          ) : showPreview ? (
-            <button type="button" className={styles.sampleAction} onClick={() => { playPop(2); select('companion', 'next'); }}>
-              {meetBuddy}<ArrowRight size={19} strokeWidth={2.6} aria-hidden />
-            </button>
           ) : (
             <>
               <button type="button" className={styles.replay} aria-label="Play it again" onClick={replay}>
@@ -336,7 +304,7 @@ export function PlusPlayground({
             {id === stop && <motion.span layoutId={frozen ? undefined : 'selected-plus-scene'}
               className={styles.selection} transition={{ duration: 0.18, ease: 'easeOut' }} />}
             <StopIcon stop={id} size={36} />
-            <span>{id === 'recap' && intro ? 'Your gift' : STOPS[id].label}</span>
+            <span>{STOPS[id].label}</span>
           </button>
         ))}
       </nav>
