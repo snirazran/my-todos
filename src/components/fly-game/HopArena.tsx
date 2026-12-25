@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import Frog, { FROG_ARTBOARD, type FrogHandle, type WardrobeSlot } from '@/components/ui/frog';
 import { hapticError, hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import {
-  playBoxShake, playCatch, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSuccess, playTaskAdd, playTongue, playTick,
+  playBoxShake, playCatch, playComboChime, playFlyLand, playGolden, playGulp, playMiss, playPop, playSuccess, playTaskAdd, playTongue, playNotch,
 } from '@/lib/catchSounds';
 import { fieldSize, placeOf, rankText, type Target } from '@/lib/flyRace';
 import type { FlyRung } from '@/lib/flyChallenge';
@@ -259,7 +259,7 @@ export function HopArena({ seed, round, active, resting, sound, targets, ladder,
           s.flapped = s.clock;
           s.particles.push(...flapPuff(hop.x, hop.y, hop.dir));
           if (s.taps.length % 3 === 0) s.particles.push(looseLeaf(hop.x, hop.y, hop.dir));
-          if (loud) playTick();
+          if (loud) playNotch();
           hapticTick();
         } else if (event.type === 'tree') {
           s.stretch = .18;

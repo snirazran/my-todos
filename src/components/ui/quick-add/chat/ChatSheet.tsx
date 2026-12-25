@@ -98,7 +98,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
-import { playMiss, playTaskAdd, playTick } from '@/lib/catchSounds';
+import { playMiss, playTaskAdd } from '@/lib/catchSounds';
 import { useChatSheet, reduceMotion } from './useChatSheet';
 import { useSteadyKeyboard } from './useSteadyKeyboard';
 import s from './chat.module.css';
@@ -888,7 +888,6 @@ export default function ChatSheet({
       if (landing) void landing.then(confirm, confirm);
       else confirm();
     } else {
-      playTick();
       hapticTick();
     }
     if (dialog.current) nextReaction.current = action.created ? 'hop' : 'love';
@@ -1475,7 +1474,6 @@ export default function ChatSheet({
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {
         hapticTick();
-        playTick();
         picking.current = { text, ideas: shownIdeas };
         if (say) send(say, undefined, false, true);
         else send(text, emoji);

@@ -33,7 +33,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
-import { playDrop, playGrab, playSuccess, playTick } from '@/lib/catchSounds';
+import { playSuccess, playStep } from '@/lib/catchSounds';
 import { useTaskTimerPhase } from '@/hooks/useTaskTimerPhase';
 import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import {
@@ -1243,7 +1243,6 @@ const TaskRowBody = React.memo(function TaskRowBody(
               role="button"
               tabIndex={0}
               data-completion-target
-              data-tap-sound={isDone ? 'undo' : 'off'}
               aria-label={`${isDone ? 'Mark not done' : 'Mark done'}: ${task.text}`}
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
@@ -1914,7 +1913,7 @@ export default function TaskList({
         playSuccess();
       } else {
         hapticTick();
-        playTick();
+        if (next.find((it) => it.id === itemId)?.done) playStep();
       }
       onUpdateDetails(task.id, { checklist: next });
     },
@@ -2808,7 +2807,6 @@ export default function TaskList({
     maxDragDistRef.current = 0;
     dragStartedAtRef.current = performance.now();
     hapticGrab();
-    playGrab();
     lastDragOverIdRef.current = null;
     setIsAnyDragging(true);
     setDragActiveId(String(event.active.id));
@@ -2994,7 +2992,6 @@ export default function TaskList({
     );
     if (travelled >= 5) {
       lastSortDragAt = performance.now();
-      playDrop();
     }
     setDropSectionId(undefined);
     setSlotTarget(null);

@@ -26,7 +26,7 @@ import {
 } from './PlusMoments';
 import { LilyPadArt } from './PondArt';
 import {
-  playBoxPop, playComboChime, playEquip, playFlyLand, playPackSnap, playPop, playQuestReady, playSuccess, playTaskDone, playThwip, playTick,
+  playBoxPop, playComboChime, playEquip, playFlyLand, playPackSnap, playPop, playQuestReady, playSuccess, playTaskDone, playThwip, playNotch,
 } from '@/lib/catchSounds';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
@@ -463,7 +463,6 @@ export function PlusPlayground({
     clearTimers();
     if (scene === 'gifts') setSample(nextPair++ % giftPairs.length);
     setHaul(null);
-    playTick();
     hapticSelect();
     setEffect(0);
     const initial = { companion: { trick: null }, gifts: { gift: null }, quests: { quest: false },
@@ -513,7 +512,7 @@ export function PlusPlayground({
     const climbed = goal ? pass.stops.filter(({ tier }) => tier > pass.current && tier <= goal.tier) : [];
     const stride = Math.max(150, Math.min(380, 1300 / Math.max(1, climbed.length)));
     climbed.forEach(({ tier }, i) => later(i * stride, () => {
-      playTick();
+      playNotch();
       hapticTick();
       setHaul((now) => now && { ...now, level: tier });
     }));
@@ -584,7 +583,7 @@ export function PlusPlayground({
     playSuccess();
     finish({ played: true, pick: boardId === 'looks' ? boards.looks.total - 1 : undefined });
   };
-  const unveil = () => run(playTick, unveiled);
+  const unveil = () => run(() => {}, unveiled);
   const fillSlot = (_: number, step: number) => {
     if (step % (boardId === 'tags' ? 12 : 2)) return;
     playPop(Math.floor(step / (boardId === 'tags' ? 12 : 2)));
@@ -657,7 +656,6 @@ export function PlusPlayground({
   };
   const nextCoachStep = () => {
     const step = coachStep + 1;
-    playTick();
     onChange({ ...demo, scene, coachStep: step, played: step === 2, done: step === 2 && !done.includes(scene) ? [...done, scene] : done });
   };
   const play = scene === 'companion' ? () => showTrick(nextTrick)

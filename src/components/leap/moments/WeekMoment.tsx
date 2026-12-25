@@ -8,7 +8,7 @@ import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { openPrizePeek } from '@/components/ui/win/prizePeek';
 import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
-import { playLeapLand, playPop, playThwip, playTick } from '@/lib/catchSounds';
+import { playLeapLand, playPop, playThwip } from '@/lib/catchSounds';
 import type { BonusReward, LeapView, LeapWeekResult } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leagueTitle, tasksWord } from '../leapCopy';
@@ -188,7 +188,7 @@ export function WeekMoment({ result, view, open, onClose, onPlus }: {
         {placing
           ? <CollectButton state={placed} flies={place.flies} />
           : up && league && !gifting
-          ? <MomentButton onClick={() => { playTick(); setPage('gifts'); }}>See your new gifts</MomentButton>
+          ? <MomentButton onClick={() => setPage('gifts')}>See your new gifts</MomentButton>
           : finish}
       </MomentFooter>
     </LeapMoment>

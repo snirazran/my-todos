@@ -29,7 +29,6 @@ import { todayTasksKey } from '@/hooks/useTaskData';
 import { useBuddyState } from '@/hooks/useBuddyState';
 import { useRivePause } from '@/hooks/useRivePause';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
-import { playDrop, playGrab } from '@/lib/catchSounds';
 import { captureListFlip, playListFlip } from '@/lib/taskEntrance';
 import {
   describeRepeatMove,
@@ -884,7 +883,6 @@ export function DayDragProvider({
         window.addEventListener('blur', onCancel);
         window.addEventListener('keydown', onKey);
         hapticImpact();
-        playGrab();
       }
       r.cleanup = () => {
         window.removeEventListener('pointermove', onMove);
@@ -917,7 +915,6 @@ export function DayDragProvider({
     // A fast release can arrive before the next frame reads the last move.
     if (s.source === 'peek') {
       tickRef.current('release');
-      playDrop();
     }
     const st = store.get();
     stopLoop();

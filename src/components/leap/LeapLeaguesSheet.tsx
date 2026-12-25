@@ -8,7 +8,6 @@ import { CloseButton } from '@/components/ui/CloseButton';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { openPrizePeek } from '@/components/ui/win/prizePeek';
-import { playTick } from '@/lib/catchSounds';
 import { leapFocus } from '@/lib/plus/rewards';
 import type { BonusReward, LeapView } from '@/lib/leap/types';
 import { useUIStore } from '@/lib/uiStore';
@@ -72,7 +71,7 @@ function LeagueGifts({ view, focus, onClose }: {
               const locked = leagueLocked(view, i);
               return (
                 <button type="button" key={i} aria-pressed={i === index} className={styles.league}
-                  onClick={() => { if (i !== index) playTick(); select(i); }}
+                  onClick={() => select(i)}
                   aria-label={entry.label + (i === view.league ? ', your league' : locked ? ', locked' : '')}>
                   {i === view.league && <span className={styles.here}>You</span>}
                   <span className="relative block w-full">

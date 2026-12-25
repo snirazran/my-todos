@@ -1,6 +1,6 @@
 'use client';
 
-import { playDrop } from '@/lib/catchSounds';
+import { playItemLand } from '@/lib/catchSounds';
 import { createLayer, findVisible, prefersReducedMotion } from '@/lib/flyFlight';
 import { hapticImpact } from '@/lib/haptics';
 import { RARITY_LIGHT } from '@/lib/packs/tiers';
@@ -231,7 +231,7 @@ export function flyItemToInventory({ from, visual, rarity, framed = false, onLan
 
   flight.onfinish = () => {
     mover.remove();
-    playDrop();
+    playItemLand();
     hapticImpact();
     welcome(layer, end, color, tint);
     onLand?.();

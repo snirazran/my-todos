@@ -728,7 +728,6 @@ const PeekCardBody = memo(function PeekCardBody({
         <button
           type="button"
           data-arrival-slot
-          data-tap-sound={done ? 'undo' : 'off'}
           aria-pressed={done}
           aria-label={done ? `Mark “${task.text}” not done` : `Mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
