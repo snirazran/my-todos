@@ -83,6 +83,7 @@
   box-shadow: 0 0 22px rgb(255 214 92 / 50%);
 }
 .row[data-sealed] .art { inset: 20%; display: grid; place-items: center; }
+.row[data-sealed] .body { width: 100%; }
 .row[data-sealed] .body [data-pack-art] { width: 74%; }
 .row[data-sealed] .item { opacity: 0; transform: translateY(46px) scale(.4); }
 .row[data-sealed] .item[data-shown] { opacity: 1; transform: none; transition: transform 640ms cubic-bezier(.3, 1.5, .5, 1), opacity 200ms; }
