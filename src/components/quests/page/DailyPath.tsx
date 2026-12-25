@@ -82,11 +82,10 @@ function PathStop({ state, first = false, last = false, joined, prize, children 
   );
 }
 
-function QuestCard({ block, state, catalog, isPremium, claiming, onRewards, onClaim, onGo, goLabel, onReview }: {
+function QuestCard({ block, state, catalog, claiming, onRewards, onClaim, onGo, goLabel, onReview }: {
   block: QuestCardLogicBlock;
   state: QuestRowState;
   catalog: Catalog;
-  isPremium: boolean;
   claiming: boolean;
   onRewards: (rewards: QuestReward[], from: Element) => void;
   onClaim?: () => void;
@@ -96,7 +95,7 @@ function QuestCard({ block, state, catalog, isPremium, claiming, onRewards, onCl
 }) {
   const season = block.type === 'season_step';
   const prompt = block.type === 'prompt';
-  const rewards = (season ? block.seasonRewards : block.rewards) ?? [];
+  const rewards = (season && block.seasonRewards) || [];
   const title = questTitle(block);
   const eyebrow = questEyebrow(block);
   const done = state === 'done';
@@ -106,7 +105,7 @@ function QuestCard({ block, state, catalog, isPremium, claiming, onRewards, onCl
       data-reward-waiting={ready ? 1 : undefined}
       className={cn('flex items-center gap-3 p-3 narrow:gap-2.5 narrow:p-2.5', ready ? QUEST_CARD_READY : QUEST_CARD)}
     >
-      {season && rewards.length > 0
+      {rewards.length > 0
         ? <QuestPrizeTile rewards={rewards} catalog={catalog} isPremium={false} title={title} onOpen={(from) => onRewards(rewards, from)} />
         : <QuestIcon {...questLook(block)} />}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -238,23 +237,22 @@ export function DailyPath({
     return { label: vote ? 'Results' : 'View', run: () => onAnswerPrompt(quest.id, block) };
   };
 
-  const openRewards = (row: (typeof rows)[number], rewards: QuestReward[], from: Element) => {
+  const openSeasonRewards = (row: (typeof rows)[number], rewards: QuestReward[], from: Element) => {
     const { block, state } = row;
-    const tier = block.type === 'season_step' ? block.seasonTier : undefined;
-    const goal = tier ? `Reach Tier\u00a0${tier} of the season` : block.type === 'prompt' ? 'Answer today’s question' : questTitle(block);
+    const tier = block.seasonTier;
     openPrizePeek({
       from,
       entries: peekEntries(rewards, rewardCatalog, (_, word) => {
-        if (state === 'done' && block.type === 'season_step' && !block.seasonClaimed) {
+        if (state === 'done' && !block.seasonClaimed) {
           return { status: 'win', how: `Today’s step is done. Reach Tier\u00a0${tier} to win ${word}` };
         }
-        if (state === 'done') return { status: 'won', how: tier ? `You collected ${word} at Tier\u00a0${tier}` : `You finished this quest and got ${word}` };
+        if (state === 'done') return { status: 'won', how: `You collected ${word} at Tier\u00a0${tier}` };
         const claim = claimFor(row);
         if (state === 'ready') return { status: 'ready', how: 'Quest done. Time to collect!', action: claim && { label: 'Claim', run: claim } };
         return {
           status: 'win',
-          how: `${goal} to win ${word}`,
-          progress: block.type === 'prompt' ? undefined : { have: block.progress, total: block.target },
+          how: `Reach Tier\u00a0${tier} of the season to win ${word}`,
+          progress: { have: block.progress, total: block.target },
         };
       }),
     });
@@ -281,9 +279,8 @@ export function DailyPath({
                 block={block}
                 state={state}
                 catalog={rewardCatalog}
-                isPremium={isPremium}
                 claiming={block.type === 'season_step' ? claimingSeason : claimingObjectiveId === block.id}
-                onRewards={(rewards, from) => openRewards(row, rewards, from)}
+                onRewards={(rewards, from) => openSeasonRewards(row, rewards, from)}
                 onClaim={claimFor(row)}
                 onGo={goFor(row)}
                 goLabel={block.type === 'prompt' ? 'Answer' : block.type === 'season_step' ? 'View rewards' : 'Go'}
