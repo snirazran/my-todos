@@ -11,7 +11,7 @@
   background: var(--deep, #0e1330);
 }
 .world[data-mood="packs"] { --deep: radial-gradient(120% 70% at 50% 58%, #4a2a92 0%, #251456 48%, #110a30 100%); --lit: radial-gradient(110% 72% at 50% 58%, #c8790c 0%, #7a3f05 46%, #301603 100%); }
-.world[data-mood="firefly"] { --deep: linear-gradient(#061126 0%, #0a2340 38%, #0d3a4d 70%, #0b2b3d 100%); --lit: linear-gradient(#1a1a52 0%, #3a2f7c 32%, #1d6b7c 68%, #115060 100%); }
+.world[data-mood="firefly"] { --deep: linear-gradient(#0d113f 0%, #2c2d79 20%, #3c698a 42%, #3b8aa1 54%, #1a517a 78%, #0f2f36 100%); --lit: none; }
 .world[data-mood="quests"] { --deep: radial-gradient(120% 74% at 50% 44%, #13706a 0%, #0a4650 46%, #062433 100%); --lit: radial-gradient(110% 72% at 50% 42%, #cf8a12 0%, #7b4706 48%, #2f1a05 100%); }
 .world[data-mood="streak"] { --deep: radial-gradient(120% 76% at 50% 52%, #d1552f 0%, #8a2a3f 46%, #35133a 100%); --lit: radial-gradient(120% 76% at 50% 52%, #35465f 0%, #1b2740 50%, #0a1020 100%); }
 .world[data-mood="season"] { --deep: radial-gradient(120% 74% at 50% 58%, #1f5fa8 0%, #12336d 46%, #081538 100%); --lit: radial-gradient(110% 72% at 50% 58%, #c17a10 0%, #744006 46%, #2b1505 100%); }

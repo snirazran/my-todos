@@ -352,7 +352,7 @@
     color: var(--ink);
     z-index: 1;
   }
-  .layout[data-explore] .close { background: hsl(var(--muted)); }
+  .layout[data-explore] .close { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
   .layout[data-explore] .close:hover { background: var(--stroke); }
   .layout[data-explore] .dock .action { font-size: 15px; padding-inline: 8px; gap: 4px; }
   .layout[data-explore] .dock {
@@ -376,7 +376,7 @@
   }
   .layout[data-checkout] .brand { margin-right: calc(100% - var(--overview)); }
   .layout[data-checkout] .toolbar .back { left: 18px; }
-  .layout[data-checkout] .toolbar .close { right: 18px; background: hsl(var(--muted)); }
+  .layout[data-checkout] .toolbar .close { right: 18px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
   .layout[data-checkout] .toolbar .close:hover { background: var(--stroke); }
   .planOverview {
     grid-area: 2 / 1 / -1 / 2;

@@ -49,6 +49,7 @@ export type DemoState = {
   rewardIndex?: number;
   via?: WorldSource;
   done?: Stop[];
+  seen?: Stop[];
   home?: Stop;
 };
 
@@ -67,7 +68,7 @@ export function BonusButton({ extras, onClick }: { extras: Stop[]; onClick: () =
   return (
     <button type="button" className={styles.bonusButton} onClick={onClick}>
       <span className={styles.bonusIcons} aria-hidden>
-        {TEASERS.filter((stop) => extras.includes(stop)).slice(0, 3).map((stop) => <span key={stop}><StopIcon stop={stop} size={26} /></span>)}
+        {TEASERS.filter((stop) => extras.includes(stop)).slice(0, 3).map((stop) => <span key={stop}><StopIcon stop={stop} size={22} /></span>)}
       </span>
       +{extras.length} more bonuses
       <ChevronRight aria-hidden size={18} strokeWidth={2.8} />
@@ -223,7 +224,8 @@ export function PlusPlayground({
   }[stop];
   const done = demo.done ?? [];
   const here = main.indexOf(stop);
-  const upcoming = [...main.slice(here + 1), ...main.slice(0, Math.max(0, here))].find((id) => id !== 'recap' && !done.includes(id));
+  const seen = demo.seen ?? [];
+  const upcoming = [...main.slice(here + 1), ...main.slice(0, Math.max(0, here))].find((id) => id !== 'recap' && !seen.includes(id));
 
   const place = showPreview && intro ? 'welcome' : STOPS[stop].world;
   const visit = `${place}-${demo.round}-${showPreview ? rewardIndex : ''}`;
@@ -233,18 +235,18 @@ export function PlusPlayground({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit, watch]);
 
-  const select = (id: Stop, source: WorldSource, seen = done) => {
+  const select = (id: Stop, source: WorldSource) => {
     if (id === stop) return;
     hapticSelect();
-    onChange({ ...(id === 'bonus' ? openBonuses(demo, here < 0 ? demo.home ?? main[0] : stop, source) : { ...demo, stop: id, via: source }), done: seen });
+    onChange({ ...(id === 'bonus' ? openBonuses(demo, here < 0 ? demo.home ?? main[0] : stop, source) : { ...demo, stop: id, via: source }), seen: seen.includes(stop) ? seen : [...seen, stop] });
   };
   const latest = useRef({ demo, onChange });
   React.useEffect(() => { latest.current = { demo, onChange }; });
   const finished = () => {
     const { demo: now, onChange: change } = latest.current;
-    const seen = now.done ?? [];
+    const finishedStops = now.done ?? [];
     watch.finish();
-    if (!seen.includes(stop)) change({ ...now, stop, done: [...seen, stop] });
+    if (!finishedStops.includes(stop)) change({ ...now, stop, done: [...finishedStops, stop] });
   };
   const replay = () => {
     hapticSelect();
@@ -310,8 +312,8 @@ export function PlusPlayground({
                   <LayoutGrid size={19} strokeWidth={2.8} aria-hidden />All bonuses
                 </button>
               ) : (
-                <button type="button" className={styles.next} onClick={() => select(upcoming ?? 'bonus', 'next', done.includes(stop) ? done : [...done, stop])}>
-                  {upcoming ? <>Next: {STOPS[upcoming].label}</> : `And ${extras.length} more bonuses`}
+                <button type="button" className={styles.next} onClick={() => select(upcoming ?? 'bonus', 'next')}>
+                  Next: {upcoming ? STOPS[upcoming].label : `${extras.length} more bonuses`}
                   <ArrowRight size={19} strokeWidth={2.8} aria-hidden />
                 </button>
               )}
