@@ -17,6 +17,7 @@ const ALLOWED_HOSTS = new Set(
 );
 const REFERRAL_STORAGE_KEY = 'frogress_referral_code';
 const FRIEND_STORAGE_KEY = 'frogress_friend_code';
+const LAUNCH_LINK_KEY = 'frogress_launch_link';
 
 function persistInviteParams(url: URL) {
   try {
@@ -55,6 +56,16 @@ function applyDeepLink(rawUrl: string) {
   }
 }
 
+function isNewLaunchLink(url: string) {
+  try {
+    if (sessionStorage.getItem(LAUNCH_LINK_KEY) === url) return false;
+    sessionStorage.setItem(LAUNCH_LINK_KEY, url);
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
 export function DeepLinkHandler() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -62,7 +73,7 @@ export function DeepLinkHandler() {
     let handle: PluginListenerHandle | undefined;
 
     void App.getLaunchUrl().then((res) => {
-      if (res?.url) applyDeepLink(res.url);
+      if (res?.url && isNewLaunchLink(res.url)) applyDeepLink(res.url);
     });
 
     void App.addListener('appUrlOpen', (event) => {

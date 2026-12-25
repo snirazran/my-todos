@@ -15,6 +15,7 @@ const EXEMPT_PREFIXES = [
   '/auth',
   '/try',
   '/get-app',
+  '/vote',
   '/pricing',
   '/privacy',
   '/terms',

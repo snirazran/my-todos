@@ -8,6 +8,7 @@ import TaskModel from '@/lib/models/Task';
 import QuestModel from '@/lib/models/Quest';
 import JournalNoteModel from '@/lib/models/JournalNote';
 import PromptAnswerModel from '@/lib/models/PromptAnswer';
+import PromptVoteModel from '@/lib/models/PromptVote';
 import ReferralModel from '@/lib/models/Referral';
 import { getAdminAuth } from '@/lib/firebaseAdmin';
 import connectMongo from '@/lib/mongoose';
@@ -329,6 +330,7 @@ export async function DELETE(req: NextRequest) {
       QuestModel.deleteMany({ userId: uid }),
       JournalNoteModel.deleteMany({ userId: uid }),
       PromptAnswerModel.deleteMany({ userId: uid }),
+      PromptVoteModel.deleteMany({ $or: [{ voterId: uid }, { ownerId: uid }] }),
       ReferralModel.deleteMany({ inviterId: uid }),
       ReferralModel.updateMany({ claimedByUserId: uid }, { $set: { claimedByUserId: null } }),
       AnalyticsEventModel.deleteMany({

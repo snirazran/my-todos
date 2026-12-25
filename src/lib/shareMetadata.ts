@@ -12,7 +12,7 @@ const LOOKUP_MS = 2500;
 
 export type ShareParams = Record<string, string | string[] | undefined>;
 
-type Person = { name?: string; frogName?: string } | null;
+export type Person = { name?: string; frogName?: string } | null;
 
 function param(params: ShareParams, key: string) {
   const value = params[key];
@@ -24,7 +24,7 @@ function publicText(value?: string) {
   return !text || containsProfanity(text) || /[<>]|https?:|www\.|\.(com|net|org|io)\b/i.test(text) ? '' : text;
 }
 
-function firstName(person: Person) {
+export function firstName(person: Person) {
   return publicText((person?.name || person?.frogName || '').trim().split(/\s+/)[0]);
 }
 
