@@ -7,8 +7,6 @@ import { StickerSheet } from './SendGift';
 import { useFocusLeft } from './FocusBubble';
 import { PinnedSticker, PondSticker } from './PondSticker';
 import { LeagueFrogFace } from '@/components/ui/BuddyBadge';
-import { MemoryArt } from '@/components/ui/memories/MemoryArt';
-import { isKeepsakeId } from '@/lib/friends/social';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
@@ -43,9 +41,6 @@ export function FriendRow({
         <span className="relative shrink-0">
           <LeagueFrogFace indices={entry.indices} />
           <PinnedSticker pin={entry.stickerPin} position="avatar" size={22} />
-          {isKeepsakeId(entry.pinnedKeepsakeId) && (
-            <MemoryArt id={entry.pinnedKeepsakeId} className="absolute -bottom-1.5 -right-1.5 size-[22px]" />
-          )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">

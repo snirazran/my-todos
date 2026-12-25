@@ -1,12 +1,3 @@
-.empty { color: #f3f7d2; }
-.empty path {
-  fill: rgb(28 66 24 / 48%);
-  stroke: #f3f7d2;
-  stroke-width: 4.5;
-  stroke-dasharray: 10 7;
-  stroke-linecap: round;
-}
-
 .ring {
   position: absolute;
   inset: 0;

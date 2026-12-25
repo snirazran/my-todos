@@ -2,7 +2,8 @@ import type { FrogTraitId, FrogTraits } from '@/lib/frogTraits';
 import { FROG_TRAITS } from '@/lib/frogTraits';
 import type { ReceivedSticker, Sticker } from '@/lib/friends/gifts';
 import { STICKERS } from '@/lib/friends/gifts';
-import type { EarnedKeepsake } from '@/lib/friends/social';
+import type { ShownBadge } from '@/lib/friends/badge';
+import type { EarnedKeepsake, KeepsakeId } from '@/lib/friends/social';
 import type { ItemDef } from '@/lib/skins/catalog';
 import {
   daysBetweenYMD,
@@ -51,6 +52,8 @@ export type ProfileStory = {
   storiesHeard: number;
   stickers: CollectedSticker[];
   memories: EarnedKeepsake[];
+  badge: ShownBadge | null;
+  memoryId: KeepsakeId | null;
   traits: FrogTraits;
   closet: { owned: number; showcase: ShowcaseItem[] };
   plusEarned: { flies: number; rareItems: number } | null;

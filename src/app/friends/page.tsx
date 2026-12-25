@@ -29,14 +29,10 @@ import { RemoveFriendDialog } from '@/components/ui/friends/RemoveFriendDialog';
 import { PondSheet, type PondView } from '@/components/ui/friends/PondSheet';
 import { useGiftInbox } from '@/components/ui/friends/GiftKit';
 import { TogetherSection } from '@/components/ui/friends/PondSocial';
-import { MemoryAlbum, type MemoryAction } from '@/components/ui/memories/MemoryAlbum';
-import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
-import { BadgePicker, useBadges } from '@/components/ui/badges/BadgePicker';
 import { FocusRoomSheet } from '@/components/ui/friends/PondSheets';
 import { usePond, pondFetcher } from '@/hooks/usePond';
 import { useTaskData } from '@/hooks/useTaskData';
 import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
-import type { Keepsake } from '@/lib/friends/social';
 
 const fetcher = pondFetcher;
 
@@ -92,16 +88,6 @@ export default function FriendsPage() {
   const [detailTarget, setDetailTarget] = useState<FriendSummary | null>(null);
   const [buddyTarget, setBuddyTarget] = useState<FriendSummary | null>(null);
   const [buddyInviteOpen, setBuddyInviteOpen] = useState(false);
-  const [memory, setMemory] = useState<Keepsake | null>(null);
-  const [albumOpen, setAlbumOpen] = useState(false);
-  const [badgesOpen, setBadgesOpen] = useState(false);
-  const { badges } = useBadges(!!user);
-  const albumRequested = useMemoryAlbum((state) => state.requested);
-  React.useEffect(() => {
-    if (!albumRequested) return;
-    setAlbumOpen(true);
-    useMemoryAlbum.setState({ requested: false });
-  }, [albumRequested]);
   const [roomOpen, setRoomOpen] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [pondView, setPondView] = useState<PondView | null>(null);
@@ -113,7 +99,7 @@ export default function FriendsPage() {
     inviteOpen ||
     !!removeTarget ||
     !!detailTarget ||
-    !!buddyTarget || buddyInviteOpen || !!memory || albumOpen || badgesOpen || roomOpen || !!pondView;
+    !!buddyTarget || buddyInviteOpen || roomOpen || !!pondView;
 
   const claimable = friendsData?.claimable ?? 0;
   const gate = friendsData?.gate;
@@ -183,15 +169,19 @@ export default function FriendsPage() {
   const startBuddy = () => setBuddyInviteOpen(true);
   const openRoom = (id?: string) => { pond.clearActionError(); setRoomId(id ?? null); setRoomOpen(true); };
 
-  const startMemory = (action: MemoryAction) => {
-    setMemory(null);
-    setAlbumOpen(false);
-    if (action === 'friends' || !friends.length) setAddOpen(true);
-    else if (action === 'focus') openRoom();
-    else if (action === 'together') setPondView('together');
-    else if (action === 'gifts' || action === 'stickers') setPondView('friends');
-    else startBuddy();
-  };
+  const memoryAction = useMemoryAlbum((state) => state.action);
+  const friendsReady = !!friendsData || !!friendsError;
+  React.useEffect(() => {
+    if (!memoryAction || !friendsReady) return;
+    useMemoryAlbum.setState({ action: null });
+    if (memoryAction === 'friends' || !friends.length) setAddOpen(true);
+    else if (memoryAction === 'focus') {
+      setRoomId(null);
+      setRoomOpen(true);
+    } else if (memoryAction === 'together') setPondView('together');
+    else if (memoryAction === 'gifts' || memoryAction === 'stickers') setPondView('friends');
+    else setBuddyInviteOpen(true);
+  }, [memoryAction, friendsReady, friends.length]);
 
   const gifts = useGiftInbox(user?.uid);
   const firstGift = gifts.data?.incoming[0];
@@ -243,15 +233,10 @@ export default function FriendsPage() {
       <PondScene
         indices={indices}
         premium={friendsData?.me?.premium}
-        badge={friendsData?.me?.badge}
-        onOpenBadges={badges === undefined || badges?.length ? () => setBadgesOpen(true) : undefined}
         paused={isAnyPanelOpen}
         friends={rows}
         stickerPin={gifts.data ? gifts.data.friendsPin : friendsData?.me?.stickerPin}
         onManageStickers={() => setPondView('stickers')}
-        pinnedKeepsakeId={pond.data ? pond.data.pinnedKeepsakeId : friendsData?.me?.pinnedKeepsakeId}
-        keepsakes={pond.data?.keepsakes}
-        onOpenMemories={() => setAlbumOpen(true)}
         onOpenFriend={openFriend}
         onInvite={() => setAddOpen(true)}
       >
@@ -297,14 +282,6 @@ export default function FriendsPage() {
       </PondSheet>
 
       <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friendsData?.friends} indices={resolvedIndices} source="friends_pond" />
-      <MemoryAlbum open={albumOpen} onClose={() => setAlbumOpen(false)} keepsakes={pond.data?.keepsakes}
-        pinnedId={pond.data?.pinnedKeepsakeId} friends={friends} onSelect={setMemory} onAction={startMemory} />
-      {memory && (
-        <MemoryMoment key={memory.id} memory={memory} worn={pond.data?.pinnedKeepsakeId === memory.id}
-          partner={friends.find((friend) => friend.userId === memory.partnerId)}
-          onWorn={() => setAlbumOpen(false)} onAction={startMemory} onClose={() => setMemory(null)} />
-      )}
-      {badgesOpen && <BadgePicker badges={badges} shownId={friendsData?.me?.badge?.trackId} onClose={() => setBadgesOpen(false)} />}
       <FocusRoomSheet open={roomOpen} roomId={roomId} room={pond.data?.rooms.find((room) => room.id === roomId)} serverNow={pond.data?.serverNow} busy={pond.busy} error={pond.actionError} onClose={() => setRoomOpen(false)} onAction={async (action, options) => { const id = await pond.roomAction(action, options); if (id && action !== 'leave') setRoomId(id); return id; }} />
 
       <AddFriendsSheet

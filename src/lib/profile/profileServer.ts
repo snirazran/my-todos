@@ -3,11 +3,14 @@ import UserModel, { type UserDoc } from '@/lib/models/User';
 import TaskModel from '@/lib/models/Task';
 import FocusSessionModel from '@/lib/models/FocusSession';
 import { adventureTickets } from '@/lib/adventure/adventure';
+import { shownBadge } from '@/lib/friends/badge';
 import { STICKER_LIFETIME } from '@/lib/friends/gifts';
 import { earnedKeepsakes } from '@/lib/friends/pondServer';
+import { isKeepsakeId } from '@/lib/friends/social';
 import { loadLeapConfig } from '@/lib/leap/config';
 import { readLeapState } from '@/lib/leap/state';
 import { readPlusEarned } from '@/lib/plus/earned';
+import { activeTracks, loadMilestoneConfig, readMilestoneClaims } from '@/lib/quests/milestonesServer';
 import { rarityRank, type ItemDef } from '@/lib/skins/catalog';
 import { getCachedCatalog } from '@/lib/skins/getCatalog';
 import { getZonedToday, getZonedYMD } from '@/lib/utils';
@@ -27,6 +30,7 @@ const FAVORITE_MIN_WEARS = 3;
 const FIELDS = [
   'createdAt premiumUntil plusEarned tags weekStartsOn frogTraits adventureBook quests.leap',
   'wardrobe.inventory wardrobe.inventoryHistory styleShuffle.equipCounts',
+  'milestones social.pinnedBadgeId social.pinnedKeepsakeId',
   '+pondStickers +stickerBook',
 ].join(' ');
 
@@ -120,11 +124,12 @@ async function bestLeague(user: UserDoc): Promise<ProfileStory['bestLeague']> {
 
 export async function loadProfileStory(userId: string, timezone: string): Promise<ProfileStory | null> {
   await connectMongo();
-  const [user, totals, focus, catalog] = await Promise.all([
+  const [user, totals, focus, catalog, milestones] = await Promise.all([
     UserModel.findById(userId).select(FIELDS).lean<UserDoc>(),
     taskTotals(userId),
     focusByDay(userId),
     getCachedCatalog(),
+    loadMilestoneConfig(),
   ]);
   if (!user) return null;
 
@@ -141,6 +146,7 @@ export async function loadProfileStory(userId: string, timezone: string): Promis
   const tag = top && names.get(top._id);
   const [stickers, league, memories] = await Promise.all([collectedStickers(user), bestLeague(user), earnedKeepsakes(userId)]);
   const earned = readPlusEarned(user.plusEarned);
+  const pinnedMemory = user.social?.pinnedKeepsakeId;
   const plus = new Date(user.premiumUntil ?? 0).getTime() > Date.now();
 
   return {
@@ -157,6 +163,8 @@ export async function loadProfileStory(userId: string, timezone: string): Promis
     storiesHeard: Math.max(0, Math.floor(Number(user.adventureBook?.story?.next) || 0)),
     stickers,
     memories,
+    badge: shownBadge(activeTracks(milestones), readMilestoneClaims(user), user.social?.pinnedBadgeId),
+    memoryId: isKeepsakeId(pinnedMemory) ? pinnedMemory : null,
     traits: user.frogTraits ?? {},
     closet: showcase(user, catalog),
     plusEarned:
