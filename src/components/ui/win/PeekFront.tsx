@@ -208,7 +208,7 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
           <div className={styles.packWords} data-on={((opened ? landed : true) && !closing && present) || undefined}>
             <h3 className={styles.packName}>{copies > 1 ? `${copies} × ${name}` : name}</h3>
             {seasonGift ? (
-              <p className={styles.odds}>A surprise from this season’s set</p>
+              <p className={styles.odds}>{entry.status === 'won' ? 'What was inside is in your closet' : 'A surprise from this season’s set'}</p>
             ) : (
               <button type="button" className={styles.odds} onClick={onOdds}>
                 {packContents(drops?.drops ?? [])}
