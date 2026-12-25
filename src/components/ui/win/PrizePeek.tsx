@@ -148,6 +148,7 @@ function PeekStage({ request }: { request: PeekRequest }) {
   const timers = useRef<number[]>([]);
   const way = useRef(1);
   const switchedAt = useRef(-Infinity);
+  const closing = useRef(false);
   const packs = useWarmArt(entries);
 
   const { index, turn, sameTitle } = view;
@@ -214,6 +215,7 @@ function PeekStage({ request }: { request: PeekRequest }) {
     if (!pack || !tile) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, fill: 'backwards' });
     veil.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'backwards' });
     const arrive = window.setTimeout(() => {
+      if (closing.current) return;
       setLanded(true);
       if (look === 'legendary' || look === 'epic') hapticCelebrate();
       else hapticTick();
@@ -236,6 +238,7 @@ function PeekStage({ request }: { request: PeekRequest }) {
 
   useLayoutEffect(() => {
     if (present) return;
+    closing.current = true;
     const node = flipper.current;
     if (still || !node) {
       const next = window.setTimeout(() => leave?.());
@@ -251,7 +254,7 @@ function PeekStage({ request }: { request: PeekRequest }) {
       part?.animate({ opacity: 0 }, { duration: 130, easing: 'ease-out', fill: 'forwards' });
     }
     if (back.current) back.current.style.display = 'none';
-    const steady = performance.now() - switchedAt.current > SWITCH_MS;
+    const steady = settled && performance.now() - switchedAt.current > SWITCH_MS;
     const tile = peekTileOf(entry.source) ?? (index === start ? request.from : null);
     const trip = steady ? plan(tile, !!pack)?.trip : null;
     const length = trip ? FLY_OUT_MS : LEAVE_MS;

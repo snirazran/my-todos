@@ -37,7 +37,7 @@ export function nameOf(prize: PeekPrize) {
 export function titleOf({ status }: PeekEntry) {
   if (status === 'ready') return 'It’s yours!';
   if (status === 'won') return 'You won it!';
-  if (status === 'missed') return 'So close!';
+  if (status === 'missed') return 'Not this time';
   if (status === 'plus') return 'Plus prize!';
   return 'Win this!';
 }

@@ -39,6 +39,12 @@ const BADGES: BadgeRow[] = [
   { trackId: 'trader', name: 'Trader', metric: 'trades_made', claimedLevel: 0, readyLevels: 0, progress: 0, target: 1, targets: [1, 2, 3, 5], repeatEvery: 5 },
 ];
 const GIFTS = ['skin_blue', 'body_sailor_scarf', 'hat_pirate', 'skin_rainbow'].map(id => { const item = CATALOG.find(item => item.id === id)!; return { id, name: item.name, itemId: id, item }; });
+const INVITES = {
+  'no invites': { claimedCount: 0, pendingCount: 0, received: [] as number[] },
+  'one joined': { claimedCount: 1, pendingCount: 0, received: [1] },
+  'joined before prizes': { claimedCount: 3, pendingCount: 0, received: [] },
+  'all prizes won': { claimedCount: 3, pendingCount: 0, received: [1, 2, 3] },
+};
 const PREVIEW_CONFIG = { headline: 'Share Frogress, get rewards!', subheading: 'Invite a friend to gift them an outfit and earn rewards for yourself!', shareTitle: 'Join my pond', shareMessage: 'A welcome gift for you', giftOptions: GIFTS, rewards: ['hat_sailor', 'hat_pirate', 'skin_rainbow'].map((id, index) => { const item = CATALOG.find(item => item.id === id)!; return { tier: index + 1, label: (index + 1) + ['st', 'nd', 'rd'][index] + ' friend', item, itemId: id, rewards: [{ type: 'ITEM', itemId: id }] }; }) };
 const previewCache = () => new Map();
 const STORY: FriendStory = {
@@ -116,6 +122,7 @@ export function FriendsPreview() {
     weekReward: { required: 5, giftId: 'gift_box_2', giftName: 'Rare Gift', giftRiveIndex: 1, enabled: true, earned: false },
   };
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const [invites, setInvites] = React.useState<keyof typeof INVITES>('no invites');
   const fallback = {
     ...Object.fromEntries(FRIENDS.map(friend => [friendStoryKey(friend.userId), STORY])),
     ['/api/buddy/shareable?timezone=' + encodeURIComponent(timezone)]: {
@@ -136,7 +143,7 @@ export function FriendsPreview() {
     '/api/buddy/invite': { incoming: [], outgoing: [] },
     '/api/skins/inventory': { wardrobe: { equipped: {}, inventory: {}, flies: 0 }, catalog: CATALOG },
     '/api/backgrounds': { catalog: [], equipped: null, inventory: {}, flies: 0 },
-    '/api/invite/status': { claimedCount: 0, pendingCount: 0 },
+    '/api/invite/status': INVITES[invites],
     '/api/friends/suggestions': { suggestions: state === 'empty' ? [{ userId: 'dana', name: 'Dana', frogName: 'Lily', indices: { skin: 2, hat: 1, body: 0, hand_item: 0 }, reason: 'mutual', mutualCount: 2, mutualNames: ['Maya', 'Noam'] }] : [] },
   };
   React.useEffect(() => {
@@ -167,7 +174,7 @@ export function FriendsPreview() {
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-gradient-to-b from-emerald-100/70 via-primary/5 to-transparent dark:from-emerald-950/60 dark:via-primary/5" />
       <details className="relative z-40 mx-auto mt-16 w-fit max-w-full rounded-xl bg-card">
         <summary className="cursor-pointer px-3 py-1 text-center text-xs">Preview</summary>
-        <nav aria-label="Preview states" className="relative z-40 mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-3 py-3 text-[11px] text-muted-foreground"><span>Design preview</span><button type="button" onClick={() => setGoalOpen(true)} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Buddy invite</button>{['active', 'gated', 'quiet', 'busy', 'empty', 'error', 'skeleton'].map((variant) => <button key={variant} type="button" onClick={() => { setClaimed(false); setState(variant); }} aria-pressed={state === variant} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{variant}</button>)}<button type="button" onClick={() => document.documentElement.classList.toggle('dark')} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Theme</button></nav>
+        <nav aria-label="Preview states" className="relative z-40 mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-3 py-3 text-[11px] text-muted-foreground"><span>Design preview</span><button type="button" onClick={() => setGoalOpen(true)} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Buddy invite</button>{(Object.keys(INVITES) as (keyof typeof INVITES)[]).map((name) => <button key={name} type="button" onClick={() => setInvites(name)} aria-pressed={invites === name} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{name}</button>)}{['active', 'gated', 'quiet', 'busy', 'empty', 'error', 'skeleton'].map((variant) => <button key={variant} type="button" onClick={() => { setClaimed(false); setState(variant); }} aria-pressed={state === variant} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">{variant}</button>)}<button type="button" onClick={() => document.documentElement.classList.toggle('dark')} className="min-h-9 rounded-full border border-border bg-card px-3 font-bold">Theme</button></nav>
         <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-3 pb-4 pt-3 md:px-6">
           <div className="relative z-40 flex flex-wrap justify-center gap-3 rounded-xl bg-card p-2 text-xs font-bold">
             <button type="button" onClick={() => setDetail(FRIENDS[0])}>Visit Maya</button>

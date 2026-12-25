@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { v4 as uuid } from 'uuid';
 import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
-import ReferralModel from '@/lib/models/Referral';
+import ReferralModel, { type InviterReward } from '@/lib/models/Referral';
 import UserModel from '@/lib/models/User';
 import InviteConfigModel from '@/lib/models/InviteConfig';
 import TaskBondModel from '@/lib/models/TaskBond';
 import TaskModel from '@/lib/models/Task';
 import { ensureInviteConfig } from '@/lib/inviteConfig/defaults';
+import { nextInviteTier, receivedInviteTiers, tierRewards } from '@/lib/inviteConfig/ladder';
 import { getFullCatalog, buildById } from '@/lib/skins/getCatalog';
 import { equippedToIndices } from '@/lib/friends/indices';
 import { createFriendship } from '@/lib/friends/code';
@@ -66,12 +67,15 @@ export async function POST(req: NextRequest) {
     }
 
     const inviter = await UserModel.findById(referral.inviterId)
-      .select('name frogName premiumUntil wardrobe.equipped')
+      .select('name frogName premiumUntil wardrobe.equipped wardrobe.inventory')
       .lean<{
         name?: string;
         frogName?: string;
         premiumUntil?: Date;
-        wardrobe?: { equipped?: Partial<Record<string, string | null>> };
+        wardrobe?: {
+          equipped?: Partial<Record<string, string | null>>;
+          inventory?: Record<string, number>;
+        };
       }>();
     const inviterName = inviter?.name || inviter?.frogName || 'A friend';
     const inviterIndices = equippedToIndices(inviter?.wardrobe?.equipped, byId);
@@ -88,10 +92,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const noReward: InviterReward = { tier: null, itemIds: [], flies: 0 };
     // Only the first confirmation can grant the gift and create the shared tasks.
     const claimed = await ReferralModel.updateOne(
       { _id: referral._id, claimedByUserId: null },
-      { $set: { claimedByUserId: userId, claimedAt: new Date() } },
+      { $set: { claimedByUserId: userId, claimedAt: new Date(), inviterReward: noReward } },
     );
     if (!claimed.modifiedCount) {
       return NextResponse.json({ error: 'Invite already claimed' }, { status: 409 });
@@ -114,7 +119,7 @@ export async function POST(req: NextRequest) {
       { upsert: false },
     );
 
-    // Reward the inviter for this milestone (if any matches their new total)
+    // Reward the inviter with the first prize they have reached but not received
     const claimedCount = await ReferralModel.countDocuments({
       inviterId: referral.inviterId,
       claimedByUserId: { $ne: null },
@@ -122,7 +127,13 @@ export async function POST(req: NextRequest) {
 
     await ensureInviteConfig();
     const config = await InviteConfigModel.findOne({ key: 'singleton' }).lean();
-    const tier = config?.rewards.find((r) => r.tier === claimedCount);
+    const tiers = config?.rewards ?? [];
+    const received = await receivedInviteTiers(
+      referral.inviterId,
+      tiers,
+      inviter?.wardrobe?.inventory,
+    );
+    const tier = nextInviteTier(tiers, received, claimedCount);
 
     // Only so many invites a month may pay flies. Items and the friendship are
     // unaffected — it is the currency faucet that needs the ceiling.
@@ -139,16 +150,9 @@ export async function POST(req: NextRequest) {
     if (tier) {
       const inc: Record<string, number> = {};
       const addToSet: Record<string, string> = {};
-      const rewards = tier.rewards?.length
-        ? tier.rewards
-        : [
-            ...(tier.flies && tier.flies > 0
-              ? [{ type: 'FLIES' as const, amountMode: 'fixed' as const, amount: tier.flies }]
-              : []),
-            ...(tier.itemId ? [{ type: 'ITEM' as const, itemId: tier.itemId }] : []),
-          ];
+      const granted: InviterReward = { tier: tier.tier, itemIds: [], flies: 0 };
 
-      for (const reward of rewards) {
+      for (const reward of tierRewards(tier)) {
         if (reward.type === 'FLIES') {
           const amount =
             reward.amountMode === 'random'
@@ -174,6 +178,7 @@ export async function POST(req: NextRequest) {
             if (settlement.delta > 0) {
               inc['wardrobe.flies'] =
                 (inc['wardrobe.flies'] ?? 0) + settlement.delta;
+              granted.flies += settlement.delta;
             }
           }
         }
@@ -182,8 +187,13 @@ export async function POST(req: NextRequest) {
           inc[`wardrobe.inventory.${reward.itemId}`] =
             (inc[`wardrobe.inventory.${reward.itemId}`] ?? 0) + amount;
           addToSet['wardrobe.unseenItems'] = reward.itemId;
+          granted.itemIds.push(reward.itemId);
         }
       }
+      await ReferralModel.updateOne(
+        { _id: referral._id },
+        { $set: { inviterReward: granted } },
+      );
       if (Object.keys(inc).length > 0 || Object.keys(addToSet).length > 0) {
         await UserModel.updateOne({ _id: referral.inviterId }, {
           ...(Object.keys(inc).length ? { $inc: inc } : {}),

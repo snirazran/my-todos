@@ -8,10 +8,10 @@ import { BoxArt } from './InviteScene';
 import styles from './Invite.module.css';
 import { giftName, isBox, type GiftOption } from './inviteTypes';
 
-export function GiftTile({ gift, index, chosen, onPick }: { gift: GiftOption; index: number; chosen: boolean; onPick: (tile: HTMLElement) => void }) {
+export function GiftTile({ gift, index, chosen, onPick }: { gift: GiftOption; index: number; chosen: boolean; onPick: () => void }) {
   const item = gift.item ?? null;
   return (
-    <button type="button" aria-pressed={chosen} onClick={(event) => onPick(event.currentTarget)}
+    <button type="button" aria-pressed={chosen} onClick={onPick}
       aria-label={`${giftName(gift)}${item ? `, ${RARITY_CONFIG[item.rarity].label}` : ''}`}
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
       className="shop-tile-rise group w-[86px] shrink-0 touch-manipulation rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 short:w-[72px]">

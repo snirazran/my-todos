@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { usePresence } from 'framer-motion';
-import { Shirt, X } from 'lucide-react';
+import { Shirt, Undo2 } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
@@ -15,7 +15,7 @@ import { PrizeCard } from './PrizeCard';
 import { PrizeSticker } from './PrizeSticker';
 import { PieceArt } from './PrizeThumb';
 import { BARE, isWearable, lookOf, nameOf, packOf, SLOT_NAME } from './peekWords';
-import type { PeekEntry, PeekItem, PeekPrize } from './prizePeek';
+import type { PeekEntry, PeekItem, PeekPrize, PeekStatus } from './prizePeek';
 import { useFlip } from './useFlip';
 import styles from './PrizePeek.module.css';
 import winStyles from './Win.module.css';
@@ -129,10 +129,18 @@ function CardArt({ prize, frogRef, dressed, outfit, live }: {
   return <PeekFrog frogRef={frogRef} item={item} dressed={dressed} outfit={outfit} />;
 }
 
-function detailOf(prize: PeekPrize, owned: number): ReactNode {
+const MYSTERY_LINE: Record<PeekStatus, string> = {
+  win: 'One of these could be yours',
+  plus: 'One of these could be yours',
+  ready: 'One of these is waiting for you',
+  won: 'You got one of these',
+  missed: 'It would have been one of these',
+};
+
+function detailOf({ prize, status }: PeekEntry, owned: number): ReactNode {
   if (prize.kind === 'flies') return 'Spend them in the shop';
   if (prize.kind === 'lily') return 'Saves your streak on a day you miss';
-  if (prize.kind === 'mystery') return prize.pool.length ? 'One of these could be yours' : 'A new look for your frog';
+  if (prize.kind === 'mystery') return prize.pool.length ? MYSTERY_LINE[status] : 'A new look for your frog';
   const { item } = prize;
   const slot = SLOT_NAME[item.kind && item.kind !== 'item' ? item.kind : item.slot] ?? 'item';
   return (
@@ -248,7 +256,7 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
           artRef={artRef}
           rarity={look}
           name={name}
-          detail={detailOf(prize, owned)}
+          detail={detailOf(entry, owned)}
           live={shown}
           playing={playing}
           worn={worn}
@@ -257,9 +265,9 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
           sticker={copies > 1 ? <PrizeSticker copies={copies} /> : fresh ? <PrizeSticker /> : null}
           ribbon={
             wearable ? (
-              <button type="button" className={styles.tryOn} data-on={shown || undefined} onClick={onTryOn} aria-pressed={worn}>
-                {worn ? <X aria-hidden className="size-4" strokeWidth={3.5} /> : <Shirt aria-hidden className="size-[18px]" strokeWidth={2.75} />}
-                {worn ? 'Take it off' : 'Try it on'}
+              <button type="button" className={styles.tryOn} data-on={shown || undefined} onClick={onTryOn}>
+                {worn ? <Undo2 aria-hidden className="size-[18px]" strokeWidth={3} /> : <Shirt aria-hidden className="size-[18px]" strokeWidth={2.75} />}
+                {worn ? `Just the ${item?.slot === 'hand_item' ? 'item' : SLOT_NAME[item?.slot ?? ''] ?? 'item'}` : 'Try it on'}
               </button>
             ) : null
           }

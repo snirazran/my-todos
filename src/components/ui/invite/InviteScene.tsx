@@ -43,7 +43,6 @@ const CONFETTI = Array.from({ length: 34 }, (_, i) => ({
 const MOTES = Array.from({ length: 9 }, (_, i) => ({ left: 8 + ((i * 37) % 86), top: 40 + ((i * 11) % 34), delay: i * 0.7, x: (i % 2 ? 1 : -1) * (12 + i * 2) }));
 
 export type InviteSceneHandle = {
-  giftSpot: (slot?: string) => DOMRect | null;
   cheer: (emote: FrogEmote) => void;
   friendCheer: (emote: FrogEmote) => void;
 };
@@ -106,21 +105,19 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
   phase: InvitePhase;
   live: boolean;
   gift: GiftOption | null;
-  worn: InviteItem | null;
   reward: RewardTier | null;
   rewardLabel: string;
   myIndices?: FrogIndices;
   boxLanded: boolean;
   boxFalling: boolean;
-}>(function InviteScene({ width, shift, phase, live, gift, worn, reward, rewardLabel, myIndices, boxLanded, boxFalling }, ref) {
+}>(function InviteScene({ width, shift, phase, live, gift, reward, rewardLabel, myIndices, boxLanded, boxFalling }, ref) {
   const reduce = useReducedMotion();
   const me = useRef<FrogHandle | null>(null);
   const friend = useRef<FrogHandle | null>(null);
-  const friendSpot = useRef<HTMLSpanElement | null>(null);
   const flies = reward && !reward.item ? rewardFlies(reward) : 0;
   const myLook = useMemo(() => wear(myIndices, reward?.item), [myIndices, reward?.item]);
-  const friendLook = useMemo(() => wear(PLAIN_FROG, phase === 'pick' ? worn : null), [phase, worn]);
   const item = gift?.item ?? null;
+  const friendLook = useMemo(() => wear(PLAIN_FROG, phase === 'pick' ? item : null), [phase, item]);
   const height = width * SCENE_RATIO;
   const liftWidth = width * LIFT_W;
   const frogHeight = width * FROG_W * 1.125;
@@ -130,12 +127,6 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
   } as CSSProperties;
 
   useImperativeHandle(ref, () => ({
-    giftSpot: (slot = 'hat') => {
-      const rect = friendSpot.current?.getBoundingClientRect();
-      if (!rect) return null;
-      const size = rect.width * 0.62;
-      return new DOMRect(rect.left + (rect.width - size) / 2, rect.top + rect.height * (WORN_AT[slot] ?? 0.6) - size / 2, size, size);
-    },
     cheer: (emote) => void me.current?.fireEmote(emote),
     friendCheer: (emote) => void friend.current?.fireEmote(emote),
   }), []);
@@ -163,8 +154,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
       </Actor>
       <Actor side="friend" frogRef={friend} indices={friendLook} delay={320} live={live}
         label="Your friend gets" value={phase === 'pick' && gift ? gift.name || gift.item?.name || '' : ''}>
-        <span ref={friendSpot} className="absolute inset-0" />
-        {phase === 'pick' && worn && isBox(worn) && <SmallBox item={worn} className="-left-[6%]" />}
+        {phase === 'pick' && item && isBox(item) && <SmallBox key={item.id} item={item} className={cn(styles.pop, '-left-[6%]')} />}
       </Actor>
 
       {phase === 'wrapping' && !boxLanded && item && !reduce && (
