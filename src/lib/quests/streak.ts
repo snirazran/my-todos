@@ -260,7 +260,7 @@ export async function syncDailySweep(args: {
       },
     );
     if (advanced.modifiedCount === 1) {
-      await recordPlusEarned((user as any)._id, {
+      await recordPlusEarned((user as any)._id, 'quests', {
         flies: plusFlyBonus(flies, isPremiumUser(user) ? 2 : 1),
       });
     }

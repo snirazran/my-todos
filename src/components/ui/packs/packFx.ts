@@ -189,7 +189,7 @@ const RAYS = 16;
 
 export function drawRays(
   ctx: CanvasRenderingContext2D,
-  { x, y, reach, turn, color, power }: { x: number; y: number; reach: number; turn: number; color: string; power: number },
+  { x, y, reach, turn, color, power }: { x: number; y: number; reach: number; turn: number; color: string | CanvasGradient; power: number },
 ) {
   if (power <= 0.002) return;
   const step = (Math.PI * 2) / RAYS;

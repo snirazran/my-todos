@@ -20,13 +20,13 @@ const STEP = 30;
 const RADIUS = 346;
 const CARD_Y = -28;
 const TIER_Y = 150;
-const LOOT = { most: 6, after: 0.9, each: 0.13, tier: 176 };
+const LOOT = { most: 6, after: 0.9, each: 0.13, tier: 182 };
 const LOOTS: Record<number, { size: number; spots: Array<{ x: number; y: number }> }> = {
   2: { size: 0.88, spots: [{ x: -91, y: -34 }, { x: 91, y: -34 }] },
-  3: { size: 0.68, spots: [{ x: -73, y: -118 }, { x: 73, y: -118 }, { x: 0, y: 64 }] },
-  4: { size: 0.68, spots: [{ x: -73, y: -118 }, { x: 73, y: -118 }, { x: -73, y: 64 }, { x: 73, y: 64 }] },
-  5: { size: 0.61, spots: [{ x: -124, y: -112 }, { x: 0, y: -112 }, { x: 124, y: -112 }, { x: -62, y: 54 }, { x: 62, y: 54 }] },
-  6: { size: 0.61, spots: [{ x: -124, y: -112 }, { x: 0, y: -112 }, { x: 124, y: -112 }, { x: -124, y: 54 }, { x: 0, y: 54 }, { x: 124, y: 54 }] },
+  3: { size: 0.65, spots: [{ x: -73, y: -104 }, { x: 73, y: -104 }, { x: 0, y: 74 }] },
+  4: { size: 0.65, spots: [{ x: -73, y: -104 }, { x: 73, y: -104 }, { x: -73, y: 74 }, { x: 73, y: 74 }] },
+  5: { size: 0.61, spots: [{ x: -124, y: -98 }, { x: 0, y: -98 }, { x: 124, y: -98 }, { x: -62, y: 70 }, { x: 62, y: 70 }] },
+  6: { size: 0.61, spots: [{ x: -124, y: -98 }, { x: 0, y: -98 }, { x: 124, y: -98 }, { x: -124, y: 70 }, { x: 0, y: 70 }, { x: 124, y: 70 }] },
 };
 const REACH = 3.5;
 const DEAL = 0.75;
@@ -323,12 +323,12 @@ export function SeasonWorld({ slot, onDone, pass, season }: WorldProps & { pass:
             <span className={styles.window}>{needsPhoneArt(piece.prize.item) ? <PhoneArt /> : <PrizeArt prize={piece.prize} className={styles.art} />}</span>
             <span className={styles.name}><span>{prizeName(piece.prize)}</span></span>
           </div>
-          <span className={styles.mine}><Check size={34} strokeWidth={4.5} aria-hidden /></span>
+          <span className={styles.mine}><Check size={26} strokeWidth={4.5} aria-hidden />Tier {piece.tier}</span>
         </div>
       ))}
       <div ref={tier} className={styles.tier} data-far={(!fanned && !reached) || undefined}>
-        {fanned || reached ? <Check size={22} strokeWidth={4} aria-hidden /> : <Lock size={20} strokeWidth={3} aria-hidden />}
-        {fanned ? `${pass.ready.length} prizes, ready now` : current && (reached ? `Tier ${current.tier} is ready` : `At Tier ${current.tier}`)}
+        {fanned ? <Icon name="frogPlus" size={28} /> : reached ? <Check size={22} strokeWidth={4} aria-hidden /> : <Lock size={20} strokeWidth={3} aria-hidden />}
+        {fanned ? `${pass.ready.length === 2 ? 'Both' : `All ${pass.ready.length}`} open with Plus` : current && (reached ? `Tier ${current.tier} is ready` : `At Tier ${current.tier}`)}
       </div>
     </World>
   );

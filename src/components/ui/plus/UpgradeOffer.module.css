@@ -398,7 +398,7 @@
   }
 }
 @media (min-width: 820px) and (min-height: 620px) {
-  .dialog:has(.layout[data-explore], .layout[data-checkout]) {
+  .dialog:has(.layout[data-explore], .layout[data-checkout], [data-story]) {
     width: min(876px, 100vw - 56px);
     height: min(656px, 100dvh - 48px);
   }

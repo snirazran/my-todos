@@ -2,21 +2,18 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useReducedMotion } from 'framer-motion';
 import { mutate } from 'swr';
-import confetti from 'canvas-confetti';
 import { useAuth } from '@/components/auth/AuthContext';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { postPlusPreview, usePlusPreview } from '@/hooks/usePlusPreview';
-import { hapticCelebrate } from '@/lib/haptics';
-import { playPlusWelcome } from '@/lib/catchSounds';
 import {
   holdAutoPopups,
   releaseAutoPopups,
   useAutoPopupHold,
   whenScreenIsFree,
 } from '@/lib/popupGate';
+import { POND } from '@/components/ui/plus/worlds/pondNight';
 import { useUIStore } from '@/lib/uiStore';
 
 const START_HOLD = 'plus-preview-start';
@@ -38,6 +35,10 @@ function PlusPreviewTriggers({ onStarted }: { onStarted: (endsAt: string) => voi
   const started = useRef(false);
   const endShown = useRef(false);
   const wasActive = useRef(false);
+
+  useEffect(() => {
+    if (phase === 'eligible' || phase === 'ended') new Image().src = POND.src;
+  }, [phase]);
 
   useEffect(() => {
     if (!user || phase !== 'eligible' || pathname !== '/') return;
@@ -123,22 +124,7 @@ export function PlusPreviewIntro({
   endsAt: string | null;
   onClose: () => void;
 }) {
-  const reduceMotion = useReducedMotion();
   useAutoPopupHold('plus-preview', open);
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => {
-      hapticCelebrate();
-      playPlusWelcome();
-      if (!reduceMotion) confetti({
-        particleCount: 70, spread: 78, startVelocity: 36,
-        origin: { y: 0.28 }, zIndex: 10020,
-        colors: ['#ffda57', '#fff4b8', '#aadb61', '#ffffff'],
-        disableForReducedMotion: true,
-      });
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [open, reduceMotion]);
 
   return (
     <PlusUpgradeModal open={open} onClose={onClose} placement="plus_preview_intro" frogName={frogName} introEndsAt={endsAt} />

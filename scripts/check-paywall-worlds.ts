@@ -104,7 +104,7 @@ for (const table of paywallWorldTables([], new Map())) assert.deepEqual(table.ro
 
 type Guest = Parameters<typeof planJourney>[0];
 const plan = (placement: string, more: Partial<Guest> = {}): Journey => {
-  const journey = planJourney({ placement, context: getPlusContext(placement), hasOffer: false, fromPreview: false, hasSeason: true, ...more });
+  const journey = planJourney({ placement, context: getPlusContext(placement), hasOffer: false, story: false, hasSeason: true, ...more });
   const all = [...journey.main, ...journey.extras];
   assert.equal(journey.main.length, 3, placement);
   assert.equal(new Set(all).size, all.length, placement);
@@ -117,7 +117,7 @@ assert.equal(plan('settings_menu', { hasSeason: false }).extras.includes('season
 assert.deepEqual(plan('first_gift').main, ['gifts', 'companion', 'season']);
 assert.deepEqual(plan('after_ad_quest_reward_double').main, ['quests', 'companion', 'gifts']);
 assert.deepEqual(plan('season_plus_track').main, ['season', 'companion', 'gifts']);
-assert.deepEqual(plan('plus_preview_offer', { fromPreview: true }).main, ['recap', 'companion', 'gifts']);
+assert.deepEqual(plan('plus_preview_offer', { story: true }).main, ['recap', 'companion', 'gifts']);
 for (const [placement, first] of [
   ['shop_plus_slot', 'special'], ['wardrobe_looks', 'looks'], ['wishlist_slots', 'wishlist'], ['quick_add_tag_limit', 'tags'],
   ['insights_weekly', 'coach'], ['streak_rescue', 'rest'], ['shop_reroll', 'refresh'], ['trade_reroll', 'trade'], ['leap_leagues', 'leap'],

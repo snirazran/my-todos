@@ -9,6 +9,7 @@ import type { FrogEmote } from '@/lib/frogEmotes';
 import { useCompanion } from '@/hooks/useCompanion';
 import { playPop } from '@/lib/catchSounds';
 import { CompanionFlight, type CompanionMood, type CompanionProp as PropName, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
+import { useCompanionMeeting } from '@/lib/companion/meeting';
 import { nextOpening } from '@/lib/companion/openings';
 import { hasArrived, lastSeen, markArrived, markGreeted, owesHello, perchOf, rememberPerch, watchAbsence } from '@/lib/companion/presence';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
@@ -133,18 +134,37 @@ export function GoldenCompanion({ frogRef, show, home, who = 'me', alwaysPlay = 
   const active = show ?? mine.active;
   const [stage, setStage] = useState<'meet' | 'rename' | null>(null);
   const [rename, setRename] = useState(false);
+  const [straight, setStraight] = useState(false);
   const meet = active && !!home?.meet;
   const thanksFirst = usePlusWelcomeQueue((s) => s.pending);
   const waiting = meet && !!home?.ready && !home.catching && !thanksFirst;
   const homeRef = useRef(home);
   useEffect(() => { homeRef.current = home; });
+  const owed = !!home?.meet;
+  const hosting = !!home;
+  const free = waiting && stage === null;
+  const asked = useCompanionMeeting((s) => s.asked);
+  const later = useCompanionMeeting((s) => s.later);
   useEffect(() => {
-    if (!waiting) return;
+    if (!hosting) return;
+    useCompanionMeeting.setState({ owed, ready: free });
+    return () => useCompanionMeeting.setState({ owed: false, ready: false });
+  }, [hosting, owed, free]);
+  useEffect(() => {
+    if (!hosting || !asked) return;
+    useCompanionMeeting.setState({ asked: false });
+    setRename(false);
+    setStraight(true);
+    setStage('meet');
+  }, [hosting, asked]);
+  useEffect(() => {
+    if (!free || later) return;
     return whenScreenIsFree(() => {
       setRename(false);
+      setStraight(false);
       setStage('meet');
     }, { initialDelayMs: MEET_DELAY_MS });
-  }, [waiting]);
+  }, [free, later]);
   if (!active) return null;
   return (
     <>
@@ -155,7 +175,7 @@ export function GoldenCompanion({ frogRef, show, home, who = 'me', alwaysPlay = 
           onRename={() => { setRename(true); setStage('rename'); }} />
       )}
       {home && (
-        <MeetCompanion open={stage !== null} rename={rename} onNotice={() => frogRef.current?.fireEmote('question')} onClose={() => {
+        <MeetCompanion open={stage !== null} rename={rename} straight={straight} onNotice={() => frogRef.current?.fireEmote('question')} onClose={() => {
           if (stage === 'meet') {
             markGreeted();
             homeRef.current?.onMet();

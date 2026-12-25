@@ -38,7 +38,8 @@ const FRONT_SHARPNESS = 2;
 const TAP_SLOP = 9;
 const TIGHT = 0.7;
 
-export function World({ slot, mood, hint, make, children, label, role = 'img' }: {
+export function World({ slot, mood, hint, make, children, label, role = 'img', full }: {
+  full?: boolean;
   slot: RefObject<HTMLDivElement | null>;
   mood: string;
   hint?: string | null;
@@ -168,7 +169,7 @@ export function World({ slot, mood, hint, make, children, label, role = 'img' }:
   }, [touched]);
 
   return (
-    <div ref={root} className={styles.world} data-mood={mood} role={role} aria-label={label}>
+    <div ref={root} className={styles.world} data-mood={mood} data-full={full || undefined} role={role} aria-label={label}>
       <span ref={glowRef} className={styles.glow} />
       <canvas ref={backRef} className={styles.canvas} />
       <div ref={castRef} className={styles.cast}>{children}</div>

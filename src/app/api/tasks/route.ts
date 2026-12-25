@@ -652,7 +652,7 @@ async function awardFlyForTask(
 
   const grant = settlement?.delta ?? 0;
   if (premium && countTowardDaily && grant > 0) {
-    await recordPlusEarned(userId, {
+    await recordPlusEarned(userId, 'tasks', {
       flies: Math.min(
         grant,
         daily.earned + grant - config.taskIncome.dailyCapFree,

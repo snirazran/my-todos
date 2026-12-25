@@ -14,7 +14,7 @@ import { ensureGiftRulesConfig } from '@/lib/models/GiftRulesConfig';
 import { giftLuckUpdate, readUserGiftLuck } from '@/lib/skins/giftLuck';
 import { readWishlistPins, wishlistPinKey } from '@/lib/skins/wishlist';
 import { dropFromWishlist } from '@/lib/skins/wishlistServer';
-import { isRareOutfit, pushEarnedOutfits } from '@/lib/plus/earned';
+import { countPlusUse, isRareOutfit, pushEarnedItems } from '@/lib/plus/earned';
 import { furnitureCounts } from '@/lib/room/furniture';
 import { furnitureGrant } from '@/lib/room/furnitureServer';
 
@@ -177,11 +177,11 @@ export async function POST(req: NextRequest) {
     set['wardrobe.unseenItems'] = nextUnseen;
     const bonus = premium ? revealed[1] ?? null : null;
     const rareBonus = bonus && isRareOutfit(bonus.roll.prize) ? bonus.roll.prize.id : null;
-    if (rareBonus) inc['plusEarned.rareItems'] = 1;
+    if (bonus) Object.assign(inc, countPlusUse('packs', { prizes: 1, rareItems: rareBonus ? 1 : 0 }));
 
     await UserModel.updateOne(
       { _id: user._id },
-      { $inc: inc, $set: set, ...pushEarnedOutfits(rareBonus ? [rareBonus] : []) },
+      { $inc: inc, $set: set, ...pushEarnedItems(bonus?.roll.prize.kind === 'item' ? [bonus.roll.prize.id] : [], rareBonus ? [rareBonus] : []) },
     );
 
     // A slot held by something they now own is a slot they can't use.

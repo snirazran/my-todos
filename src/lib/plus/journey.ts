@@ -39,10 +39,10 @@ const SAME_AS: Partial<Record<Stop, Stop>> = { offer: 'special', room: 'special'
 const GIFT_PLACEMENTS = ['first_gift', 'gift_double'];
 const QUEST_PLACEMENTS = ['quest_reward_double', 'streak_commitment_double', 'reward_double', 'daily_fly_limit'];
 
-type Visitor = { placement: string; context: PaywallContext; focus?: PlusFocus; hasOffer: boolean; fromPreview: boolean; hasSeason: boolean };
+type Visitor = { placement: string; context: PaywallContext; focus?: PlusFocus; hasOffer: boolean; story: boolean; hasSeason: boolean };
 
-function entryStop({ placement, context, focus, hasOffer, fromPreview }: Visitor): Stop {
-  if (fromPreview) return 'recap';
+function entryStop({ placement, context, focus, hasOffer, story }: Visitor): Stop {
+  if (story) return 'recap';
   const settings = placement === 'settings_menu';
   if (!settings && (focus?.kind === 'season' || placement === 'season_plus_track')) return 'season';
   if (focus && focus.kind !== 'season') return focus.kind;

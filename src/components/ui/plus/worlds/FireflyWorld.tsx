@@ -15,11 +15,11 @@ import type { FrogEmote } from '@/lib/frogEmotes';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { sampleLooks } from './samples';
+import { FROG, HUG, layPond, outline, POINTS, POND, pondView } from './pondNight';
 import { World, type Stage, type Touch, type WorldProps } from './World';
 import { clamp, easeOut, follow, glowOf, lerp, place, RAD, shockwave, smooth, stamp, swing, TAU } from './motion';
 import styles from './FireflyWorld.module.css';
 
-const POND = { src: '/plus/pond-night.webp', width: 393, height: 701.7, middle: 194.9, frog: 347, shore: -92, floor: 150, cast: 228 };
 const LOTUSES = [
   { x: -137, y: 149, size: 60, near: true },
   { x: 139, y: 153, size: 62, near: true },
@@ -46,9 +46,6 @@ const SPOTS = [
 ];
 const LOTUS_SPOT = [0, 5, 2, 3];
 const FRIEND_SPOT = [1, 4];
-const FROG = { width: 205, height: 230.6, y: 37.3, wide: 149, head: 28.3, floor: 110.6, belly: 44 };
-const DRAW = FROG.wide * 0.0059;
-const HUG = { grow: 1.14, tip: 152, half: 154, tall: 284 };
 const STAR = { falls: 0.3, lands: 0.92, from: { x: 210, y: -390 }, to: { x: 0, y: -104 } };
 const BOW = 2.1;
 const CHEERS: FrogEmote[] = ['love', 'celebrate', 'loveHeartbeat', 'tada', 'jump', 'loveShy'];
@@ -56,7 +53,6 @@ const AUTO_AFTER = 0.7;
 const TRAIL_LIFE = 0.95;
 const FLY = 92;
 const DETAIL = 2;
-const POINTS = 110;
 const VEIL = 0.22;
 const DARK = 0.84;
 const REST = 0.55;
@@ -77,15 +73,6 @@ type Mote = { x: number; y: number; vx: number; vy: number; age: number; life: n
 type Drawing = { points: Point[]; tint: readonly string[]; from: number; seconds: number; gone: number };
 type Spark = { key: number; kind: CompanionSpark; x: number; y: number; scale: number; flip: boolean };
 
-function view(stage: Stage): Stage {
-  const floor = stage.bottom - 20;
-  const unit = Math.min(
-    Math.max(stage.width / POND.width, floor / (POND.frog + POND.floor), (stage.height - floor) / (POND.height - POND.frog - POND.floor)),
-    Math.max(0.5, (stage.room - 20) / POND.cast),
-  );
-  return { ...stage, unit, x: stage.width / 2, y: floor - POND.floor * unit };
-}
-
 const ring = (ink: CanvasRenderingContext2D, x: number, y: number, reach: number, age: number, life: number, color: string, width: number) => {
   if (age <= 0 || age >= life) return;
   const k = age / life;
@@ -97,16 +84,6 @@ const ring = (ink: CanvasRenderingContext2D, x: number, y: number, reach: number
   ink.stroke();
   ink.globalAlpha = 1;
 };
-
-function outline(name: ShapeName, grow = 0) {
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', shapes[name].around);
-  const length = path.getTotalLength();
-  return Array.from({ length: POINTS + 1 }, (_, i) => {
-    const point = path.getPointAtLength((i / POINTS) * length);
-    return { x: (point.x - 220) * DRAW, y: FROG.floor + (point.y - 211) * DRAW };
-  }).map(({ x, y }, _, all) => (grow ? { x: x * grow, y: HUG.tip + (y - Math.max(...all.map((point) => point.y))) * grow } : { x, y }));
-}
 
 const snapshot = (look: FrogStampIndices) => <div className="absolute inset-0"><FrogSnapshot indices={look} width="100%" height="100%" visualOffsetY={0} /></div>;
 
@@ -277,7 +254,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
     };
     return {
       resize(room: Stage) {
-        const { unit, x, y, width } = view(room);
+        const { unit, x, y, width } = pondView(room);
         const roof = (room.top - y) / unit;
         side = width / 2 / unit;
         heartReach = Math.min(HUG.grow, (side - 12) / HUG.half, (HUG.tip - roof - 12) / HUG.tall);
@@ -285,12 +262,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         bow = clamp((FROG.head + 70 - roof) / FLY, 1.25, BOW);
         bowAt = Math.max(nest.y, roof + FLY * 0.56 * bow);
         if (still) drawings.splice(0, drawings.length, { points: outline('heart', heartReach), tint: shapes.heart.tint, from: -9, seconds: 1, gone: 0 });
-        const art = pond.current;
-        if (!art) return;
-        art.toggleAttribute('data-small', POND.width * unit < width - 1);
-        art.style.width = `${POND.width * unit + 2}px`;
-        art.style.height = `${POND.height * unit + 2}px`;
-        art.style.transform = `translate3d(${x - POND.middle * unit - 1}px, ${y - POND.frog * unit - 1}px, 0)`;
+        layPond(pond.current, { ...room, unit, x, y });
       },
       down(point: Touch) {
         finger = local(point);
@@ -323,7 +295,7 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         else if (tapped) { playPop(3); hapticTick(); }
       },
       frame(dt: number, clock: number, room: Stage) {
-        const stage = view(room);
+        const stage = pondView(room);
         last = stage;
         time = clock;
         const { unit, back, front } = stage;
