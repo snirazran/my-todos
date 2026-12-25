@@ -1,7 +1,6 @@
 'use client';
 
 import { memo, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { QuestDialog } from '@/components/quests/QuestDialog';
 import {
   ChevronRight,
@@ -14,7 +13,6 @@ import {
   Sparkles,
   TriangleAlert,
   Trophy,
-  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { hasRewardQuantityBadge } from '@/lib/quests/rewardQuantity';
@@ -38,6 +36,8 @@ import { ItemCard } from './skins/ItemCard';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
 import { QuestRewardTileBadge } from '@/lib/questClaims';
+import { openPrizePeek, peekEntries } from '@/components/ui/win/prizePeek';
+import type { BonusReward } from '@/lib/leap/types';
 import { QuestTrack } from './QuestTrack';
 import { guideContextForBlock, guideIdForBlock } from '@/lib/hints/guides';
 import { useUIStore } from '@/lib/uiStore';
@@ -114,12 +114,6 @@ type BaseCardProps = {
   claimingObjectiveId?: string | null;
   onClaimObjective?: (objectiveId: string) => void;
   paused?: boolean;
-};
-
-type RewardPopupState = {
-  eyebrow: string;
-  title: string;
-  rewards: QuestReward[];
 };
 
 const REWARD_TILE_TONE: Record<
@@ -611,7 +605,6 @@ export function DailyChecklistCard({
   onOpenSeason?: () => void;
 }) {
   const timeLeft = useTimeLeft();
-  const [rewardPopup, setRewardPopup] = useState<RewardPopupState | null>(null);
   const rows = quests.flatMap((quest) =>
     quest.logic.map((block) => {
       const claimed = (quest.claimedObjectiveIds ?? []).includes(block.id);
@@ -624,6 +617,31 @@ export function DailyChecklistCard({
   const total = rows.length;
   const done = rows.filter((row) => row.state !== 'open').length;
   const openCount = total - done;
+
+  const claimRow = ({ quest, block }: (typeof rows)[number]) => {
+    if (block.type !== 'season_step') return onClaimObjective && (() => onClaimObjective(quest.id, block.id));
+    const { seasonId, seasonTier } = block;
+    return onClaimSeasonStep && seasonId && seasonTier ? () => onClaimSeasonStep(seasonId, seasonTier) : undefined;
+  };
+
+  const openRewards = (row: (typeof rows)[number], rewards: QuestReward[], from: Element) => {
+    const { block, state } = row;
+    const claim = claimRow(row);
+    const tier = block.type === 'season_step' ? block.seasonTier : undefined;
+    const goal = tier ? `Reach Tier\u00a0${tier} of the season` : dailyRowLabel(block) ?? (block.type === 'prompt' ? 'Answer today’s question' : formatQuestObjective(block));
+    openPrizePeek({
+      from,
+      entries: peekEntries(rewards, rewardCatalog, (_, word) => {
+        if (state === 'done') return { status: 'won', how: tier ? `You collected ${word} at Tier\u00a0${tier}` : `You finished this quest and got ${word}` };
+        if (state === 'ready') return { status: 'ready', how: 'Quest done. Time to collect!', action: claim && { label: 'Claim', run: claim } };
+        return {
+          status: 'win',
+          how: `${goal} to win ${word}`,
+          progress: block.type === 'prompt' ? undefined : { have: block.progress, total: block.target },
+        };
+      }),
+    });
+  };
 
   return (
     <div>
@@ -664,25 +682,8 @@ export function DailyChecklistCard({
             }
             isPremium={isPremium}
             rewardCatalog={rewardCatalog}
-            onOpenRewards={(rewards) =>
-              setRewardPopup({
-                eyebrow: row.block.type === 'season_step' ? 'Season' : 'Quest',
-                title:
-                  row.block.type === 'season_step' && row.block.seasonTier
-                    ? `Tier ${row.block.seasonTier} rewards`
-                    : 'Rewards',
-                rewards,
-              })
-            }
-            onClaim={
-              row.block.type === 'season_step'
-                ? onClaimSeasonStep && row.block.seasonId && row.block.seasonTier
-                  ? () => onClaimSeasonStep(row.block.seasonId!, row.block.seasonTier!)
-                  : undefined
-                : onClaimObjective
-                  ? () => onClaimObjective(row.quest.id, row.block.id)
-                  : undefined
-            }
+            onOpenRewards={(rewards, from) => openRewards(row, rewards, from)}
+            onClaim={claimRow(row)}
             onAnswer={
               row.block.type === 'prompt' && onAnswerPrompt
                 ? () => onAnswerPrompt(row.quest.id, row.block)
@@ -703,17 +704,6 @@ export function DailyChecklistCard({
           />
         ) : null}
       </div>
-
-      <RewardDetailsPopup
-        open={!!rewardPopup}
-        eyebrow={rewardPopup?.eyebrow ?? ''}
-        title={rewardPopup?.title ?? ''}
-        rewards={rewardPopup?.rewards ?? []}
-        rewardCatalog={rewardCatalog}
-        isPremium={isPremium}
-        onClose={() => setRewardPopup(null)}
-        paused={paused}
-      />
     </div>
   );
 }
@@ -1032,6 +1022,11 @@ export function SweepRewardTile({
   );
 }
 
+function sweepPeekReward(reward: SweepRewardInfo): BonusReward {
+  const { itemId } = reward as { itemId?: string };
+  return reward.type === 'RARITY_ITEM' && itemId ? { type: 'ITEM', itemId } : (reward as BonusReward);
+}
+
 function SweepOddsPopup({
   open,
   sweep,
@@ -1084,8 +1079,22 @@ function SweepOddsPopup({
                   ? 'flex min-w-0 max-w-32 flex-1 flex-col items-center gap-1 rounded-2xl bg-muted px-1 py-3'
                   : 'flex items-center gap-3 py-2.5 text-left'}>
                   {!compact && (
-                    <SweepRewardTile reward={reward} rewardCatalog={rewardCatalog} isPremium={isPremium}
-                      paused={paused} still hideBadge flySize={30} className="size-12 shrink-0 rounded-xl" />
+                    <button
+                      type="button"
+                      aria-label={`See ${sweepRewardLabel(reward, rewardCatalog, isPremium)}`}
+                      onClick={(event) => openPrizePeek({
+                        from: event.currentTarget,
+                        entries: peekEntries([sweepPeekReward(reward)], rewardCatalog, (_, word) => ({
+                          status: 'win',
+                          how: `Finish all daily quests for a ${pct < 0.1 ? '<0.1' : Number(pct.toFixed(1))}% chance to win ${word}`,
+                          progress: { have: sweep.objectivesDone ?? 0, total: sweep.objectivesTotal ?? 0 },
+                        })),
+                      })}
+                      className="shrink-0 rounded-xl transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <SweepRewardTile reward={reward} rewardCatalog={rewardCatalog} isPremium={isPremium}
+                        paused={paused} still hideBadge flySize={30} className="size-12 rounded-xl" />
+                    </button>
                   )}
                   <span className="min-w-0 flex-1 break-words text-sm font-black leading-snug">
                     {reward.type === 'FLIES' && '+'}{sweepRewardLabel(reward, rewardCatalog, isPremium)}
@@ -1137,7 +1146,6 @@ export function MoveToWebCard({
   paused?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const [rewardPopupOpen, setRewardPopupOpen] = useState(false);
   const host = moveToWeb.webUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   const copyUrl = async () => {
@@ -1155,7 +1163,12 @@ export function MoveToWebCard({
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => setRewardPopupOpen(true)}
+          onClick={(event) => openPrizePeek({
+            from: event.currentTarget,
+            entries: peekEntries([moveToWeb.reward], rewardCatalog, (_, word) => moveToWeb.claimable
+              ? { status: 'ready', how: 'You visited on your computer', action: onClaim && { label: 'Claim', run: onClaim } }
+              : { status: 'win', how: `Log in on your computer once to win ${word}` }),
+          })}
           aria-label="See quest reward"
           className="relative flex shrink-0 cursor-pointer items-center py-1"
         >
@@ -1231,16 +1244,6 @@ export function MoveToWebCard({
           </span>
         </button>
       )}
-      <RewardDetailsPopup
-        open={rewardPopupOpen}
-        eyebrow="Web quest"
-        title="Reward"
-        rewards={[moveToWeb.reward]}
-        rewardCatalog={rewardCatalog}
-        isPremium={isPremium}
-        onClose={() => setRewardPopupOpen(false)}
-        paused={paused}
-      />
     </div>
   );
 }
@@ -1269,7 +1272,7 @@ export function QuestObjectiveRow({
   claiming?: boolean;
   isPremium: boolean;
   rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  onOpenRewards?: (rewards: QuestReward[]) => void;
+  onOpenRewards?: (rewards: QuestReward[], from: Element) => void;
   onClaim?: () => void;
   onAnswer?: () => void;
   card?: boolean;
@@ -1319,7 +1322,7 @@ export function QuestObjectiveRow({
         <button
           type="button"
           disabled={!onOpenRewards}
-          onClick={() => onOpenRewards?.(rewards)}
+          onClick={(event) => onOpenRewards?.(rewards, event.currentTarget)}
           aria-label={`See rewards for ${title}, ${rewardNames}`}
           className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-xl focus-visible:ring-2 focus-visible:ring-primary"
         >
@@ -1451,145 +1454,6 @@ export function RemoveTagConfirm({
         </div>
       )}
     </BaseSheet>
-  );
-}
-
-export function RewardDetailsPopup({
-  open,
-  eyebrow,
-  title,
-  rewards,
-  rewardCatalog,
-  isPremium,
-  onClose,
-  paused = false,
-}: {
-  open: boolean;
-  eyebrow: string;
-  title: string;
-  rewards: QuestReward[];
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  isPremium: boolean;
-  onClose: () => void;
-  paused?: boolean;
-}) {
-  if (!open || typeof document === 'undefined') return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/45 p-3 sm:p-6"
-      onClick={onClose}
-    >
-      <div
-        className={cn(
-          'max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-2xl sm:p-6',
-          rewards.length === 1 && 'sm:max-w-sm',
-        )}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-border/40">
-          <div>
-            <p className="text-[13px] font-black text-muted-foreground">
-              {eyebrow}
-            </p>
-            <h3 className="mt-1 text-2xl font-black leading-none text-foreground">
-              {title}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center justify-center transition border rounded-lg h-9 w-9 border-border/50 bg-background/80 text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="Close reward details"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className={cn('grid grid-cols-2 gap-3 mt-5 sm:gap-4', rewards.length === 1 && 'sm:mx-auto sm:max-w-60 sm:grid-cols-1')}>
-          {rewards.map((reward, index) => (
-            <QuestRewardDetailCard
-              key={`${index}-${reward.type}-${reward.itemId ?? reward.amount ?? reward.minAmount ?? ''}`}
-              reward={reward}
-              rewardCatalog={rewardCatalog}
-              isPremium={isPremium}
-              paused={paused}
-            />
-          ))}
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-function QuestRewardDetailCard({
-  reward,
-  rewardCatalog,
-  isPremium,
-  paused = false,
-}: {
-  reward: QuestReward;
-  rewardCatalog: Record<string, QuestRewardCatalogItem>;
-  isPremium: boolean;
-  paused?: boolean;
-}) {
-  const lookupId = reward.itemId ?? reward.backgroundId;
-  const item = lookupId ? rewardCatalog[lookupId] : null;
-
-  if (item?.slot === 'background') {
-    return (
-      <div className="relative flex flex-col overflow-hidden rounded-2xl border-[3px] border-emerald-500 bg-emerald-50 p-2.5 text-center shadow-emerald-500/15 dark:bg-emerald-950/30">
-        <div className="relative mx-auto mt-4 mb-2 flex aspect-[1/0.75] w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 shadow-inner dark:from-emerald-900/40 dark:to-emerald-950/40">
-          {item.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.imageUrl} alt={item.name} className="absolute inset-0 h-full w-full object-cover" />
-          ) : null}
-        </div>
-        <p className="pb-1 text-xs font-bold leading-tight text-foreground">
-          {item.name}
-        </p>
-      </div>
-    );
-  }
-
-  if (!item) {
-    const quantityLabel = getRewardQuantityLabel(reward, isPremium);
-
-    return (
-      <div className="relative flex flex-col overflow-hidden rounded-2xl border-[3px] border-emerald-500 bg-emerald-50 p-2.5 text-center shadow-emerald-500/15 dark:bg-emerald-950/30">
-        <div className="relative mx-auto mt-4 mb-2 flex aspect-[1/0.75] w-full items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 shadow-inner dark:from-emerald-900/40 dark:to-emerald-950/40">
-          <div className="absolute right-1.5 top-1.5 z-20 rounded-lg border border-white/10 bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-sm">
-            {quantityLabel}
-          </div>
-          <Fly size={62} y={-1} paused={paused} interactive={false} />
-        </div>
-        <p className="pb-1 text-xs font-bold leading-tight text-foreground">
-          {rewardLabel(reward, rewardCatalog, isPremium)}
-        </p>
-      </div>
-    );
-  }
-
-  const itemDef: ItemDef = {
-    ...item,
-    slot: item.slot as ItemDef['slot'],
-    icon: '',
-    priceFlies: 0,
-  };
-
-  return (
-    <ItemCard
-      item={itemDef}
-      ownedCount={getRewardOwnedCount(reward, isPremium)}
-      isEquipped={false}
-      canAfford
-      actionLoading={false}
-      mode="inventory"
-      hidePrice
-      customAction={<div className="h-0" />}
-      pausePreview={paused}
-    />
   );
 }
 
@@ -1832,7 +1696,3 @@ export function getRewardQuantityLabel(reward: QuestReward, _isPremium: boolean)
   return `\u00d7${base}`;
 }
 
-function getRewardOwnedCount(reward: QuestReward, _isPremium: boolean) {
-  const base = reward.amount && reward.amount > 1 ? reward.amount : 1;
-  return base;
-}

@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
     const duo = me?.duoWeekGift;
     const completedToday = new Set(tasks.filter((task) => occursOnDate(task, today, tz) && isCompletedOnDate(task, today)).map((task) => task.bondId)).size;
     const data: PondData = { today, serverNow: Date.now(), habits, completedToday, rooms, keepsakes, pinnedKeepsakeId: (me?.social?.pinnedKeepsakeId as KeepsakeId) ?? null,
-      weekReward: { progress: Math.max(0, ...weekCounts), required: config.buddy.duoWeekTasks, giftName: byId[config.buddy.duoWeekGiftItemId]?.name ?? 'a gift', giftRiveIndex: byId[config.buddy.duoWeekGiftItemId]?.slot === 'container' ? byId[config.buddy.duoWeekGiftItemId].riveIndex : undefined, enabled: config.buddy.duoWeekTasks > 0 && !!config.buddy.duoWeekGiftItemId && config.buddy.duoWeekPerWeek > 0, earned: duo?.weekKey === weekStart && (duo.count ?? 0) > 0 },
+      weekReward: { progress: Math.max(0, ...weekCounts), required: config.buddy.duoWeekTasks, giftId: byId[config.buddy.duoWeekGiftItemId]?.slot === 'container' ? config.buddy.duoWeekGiftItemId : undefined, giftName: byId[config.buddy.duoWeekGiftItemId]?.name ?? 'a gift', giftRiveIndex: byId[config.buddy.duoWeekGiftItemId]?.slot === 'container' ? byId[config.buddy.duoWeekGiftItemId].riveIndex : undefined, enabled: config.buddy.duoWeekTasks > 0 && !!config.buddy.duoWeekGiftItemId && config.buddy.duoWeekPerWeek > 0, earned: duo?.weekKey === weekStart && (duo.count ?? 0) > 0 },
     };
     return NextResponse.json(data);
   } catch (error) { console.error('Pond could not load:', error); return NextResponse.json({ error: 'Your pond could not load. Try again.' }, { status: 500 }); }

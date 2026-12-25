@@ -9,16 +9,23 @@ import { Icon } from '@/components/ui/Icon';
 import { equipReward, SkipAdsLink } from '@/components/ui/gift-box/RewardCard';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { playBoxPop, playBoxShake, playCelebrate, playEquip, playPop } from '@/lib/catchSounds';
-import { canFlyToInventory, flyItemToInventory } from '@/lib/flyFlight';
+import { canFlyToInventory, flyItemToInventory } from '@/lib/itemFlight';
 import { rarityEmote } from '@/lib/frogEmotes';
 import { requestFrogStamp } from '@/lib/frogStampEngine';
+import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { CollectionMeter } from '@/components/ui/win/CollectionMeter';
+import { PrizeSticker } from '@/components/ui/win/PrizeSticker';
+import { useCollectionProgress } from '@/components/ui/win/useCollectionProgress';
+import { WinPrimary, WinSecondary } from '@/components/ui/win/WinButtons';
+import { WinTitle } from '@/components/ui/win/WinTitle';
+import { throwWinConfetti } from '@/components/ui/win/winBurst';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticSelect } from '@/lib/haptics';
 import { FURNITURE_WIDE_SPOTS, type FurnitureItem } from '@/lib/room/furniture';
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 import { TradeFlight } from './TradeFlight';
-import { PondBackdrop, SlotPad, TradeLotus } from './TradePondArt';
+import { PondBackdrop, PondDecor, SlotPad, TradeLotus } from './TradePondArt';
 import { EntryArt, type Box, type TradeEntry, type TradePrize } from './tradeEntry';
 import styles from './TradePond.module.css';
 
@@ -38,7 +45,8 @@ const BREW_MS = 950;
 const REBREW_MS = 1150;
 const SWAP_MS = 240;
 const ACTIONS_MS = 620;
-const WEAR_MS = 780;
+const DRESS_MS = 150;
+const WEAR_MS = 1350;
 const OPENNESS: Record<Phase, number> = { gather: 0.48, brew: 0.16, bloom: 1 };
 
 const PETALS: Record<Rarity, string[]> = {
@@ -72,6 +80,15 @@ function throwPetals(rarity: Rarity, from: DOMRect) {
     },
   });
 }
+
+const GLINTS = [
+  { left: '2%', top: '8%', size: 20, delay: 0 },
+  { left: '92%', top: '2%', size: 15, delay: 0.8 },
+  { left: '99%', top: '46%', size: 22, delay: 1.5 },
+  { left: '-5%', top: '52%', size: 14, delay: 2.1 },
+  { left: '22%', top: '-26%', size: 13, delay: 2.7 },
+  { left: '76%', top: '-22%', size: 18, delay: 0.4 },
+];
 
 const prizeLook = (prize: TradePrize, skin = 0) => ({
   skin: prize.slot === 'skin' ? prize.riveIndex : skin,
@@ -117,6 +134,8 @@ export function TradeReveal({
   const [dressed, setDressed] = useState<TradePrize | null>(null);
   const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState<'wear' | 'keep' | null>(null);
+  const [flaunting, setFlaunting] = useState(false);
+  const [gone, setGone] = useState(false);
   const [home, setHome] = useState<Box | null>(null);
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const lotusRef = useRef<HTMLDivElement | null>(null);
@@ -129,6 +148,8 @@ export function TradeReveal({
   const timers = useRef<number[]>([]);
   const count = session.slots.length;
   const rarity = prize?.rarity ?? session.to;
+  const { ownedIndices } = useWardrobeIndices(true);
+  const progress = useCollectionProgress(shown, shown?.owned, true);
 
   const later = useCallback((run: () => void, delay: number) => {
     const timer = window.setTimeout(run, delay);
@@ -202,6 +223,8 @@ export function TradeReveal({
     if (phase !== 'bloom' || !prize || (!rolling && prize === shown)) return;
     setReady(false);
     setLeaving(null);
+    setFlaunting(false);
+    setGone(false);
     setPhase('brew');
     brewSince.current = Date.now();
     playBoxShake();
@@ -263,22 +286,32 @@ export function TradeReveal({
       requestFrogStamp(canvas, prizeLook(shown));
       visual.appendChild(canvas);
     }
-    flyItemToInventory({ from, visual, rarity: shown.rarity });
+    setGone(true);
+    flyItemToInventory({ from, visual, rarity: shown.rarity, framed: shown.kind === 'background' });
   };
 
   const finish = (choice: 'wear' | 'keep') => {
     if (leaving || !shown) return;
     setLeaving(choice);
     if (choice === 'wear') {
-      hapticCelebrate();
-      playEquip();
-      frogRef.current?.fireEmote('celebrate');
+      hapticSelect();
       void equipReward(shown);
+      later(() => {
+        setFlaunting(true);
+        hapticCelebrate();
+        playEquip();
+        const rect = prizeRef.current?.getBoundingClientRect();
+        if (rect) {
+          throwWinConfetti(shown.rarity, rect);
+          throwPetals(shown.rarity, rect);
+        }
+        frogRef.current?.fireEmote('celebrate');
+      }, reduceMotion ? 0 : DRESS_MS);
     } else {
       hapticSelect();
       flyToCloset();
     }
-    later(onDone, choice === 'wear' && !reduceMotion ? WEAR_MS : 120);
+    later(onDone, choice === 'wear' ? (reduceMotion ? 700 : WEAR_MS) : 160);
   };
 
   const local = (box: Box): Box => ({ ...box, left: box.left - (home?.left ?? 0), top: box.top - (home?.top ?? 0) });
@@ -298,6 +331,12 @@ export function TradeReveal({
   const wearLabel = shownFurniture ? 'Place it' : shown?.kind === 'background' ? 'Use it' : 'Wear it';
   const wide = !!furniture && FURNITURE_WIDE_SPOTS.has(furniture.spot);
 
+  const label = shown ? RARITY_CONFIG[shown.rarity].label : '';
+  const title = leaving === 'wear'
+    ? shownFurniture ? 'Nice spot!' : shown?.kind === 'background' ? 'New view!' : 'Looking good!'
+    : golden ? 'Lucky trade!' : `${label}!`;
+  const spare = !!shown?.owned && shown.owned > 1;
+
   return (
     <motion.div
       role="dialog"
@@ -305,6 +344,7 @@ export function TradeReveal({
       aria-label={shown ? `You got ${shown.name}` : 'Trading'}
       data-phase={phase}
       data-rarity={rarity}
+      data-worn={leaving === 'wear' || undefined}
       className={styles.reveal}
       initial={reduceMotion ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
@@ -314,25 +354,26 @@ export function TradeReveal({
         <PondBackdrop rarity={rarity} rarities={[rarity]} />
       </span>
 
-      <div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+clamp(28px,9dvh,96px))] z-20 px-6 text-center" aria-live="polite">
+      <div className={styles.headline}>
         {blooming && shown && (
-          <div key={shown.id} className={styles.rise}>
-            <p className="text-[17px] font-black text-[color:var(--accent)]">
-              {golden ? `Lucky trade! ${goldenStep} of 2` : `New ${RARITY_CONFIG[shown.rarity].label}`}
-            </p>
-            <h2 className="mx-auto mt-1 max-w-[14ch] text-balance text-[34px] font-black leading-[1.08] tracking-tight short:text-[28px]">
-              {shown.name}
-            </h2>
-          </div>
+          <>
+            <WinTitle text={title} rarity={shown.rarity} shown lifted={leaving === 'wear'} />
+            {golden && !leaving && <p className={styles.turn}>{goldenStep} of 2</p>}
+          </>
         )}
       </div>
 
-      <span aria-hidden className={styles.disc} style={{ top: 'calc(56% - 60px)' }} />
+      <PondDecor open={blooming} className={styles.decorLeft} />
+      <PondDecor open={blooming} className={styles.decorRight} />
 
-      <div
-        ref={lotusRef}
-        className="absolute left-1/2 top-[56%] z-10 -ml-[calc(min(320px,82vw,40dvh)/2)] -mt-[calc(min(320px,82vw,40dvh)*0.38)] w-[min(320px,82vw,40dvh)]"
-      >
+      <div ref={lotusRef} className={styles.home}>
+        <span aria-hidden className={styles.rays} />
+        <span aria-hidden className={styles.disc} />
+        {blooming && !reduceMotion && GLINTS.map(({ left, top, size, delay }) => (
+          <svg key={left} aria-hidden viewBox="0 0 24 24" className={styles.glint} style={{ left, top, width: size, height: size, animationDelay: `${delay}s` }}>
+            <path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="#fff6cf" />
+          </svg>
+        ))}
         <span ref={squashRef} className="block origin-[50%_78%]">
           <TradeLotus open={OPENNESS[phase]} mood={phase === 'gather' ? 'rest' : phase}>
             {mouth && session.slots.map((slot, index) =>
@@ -355,34 +396,43 @@ export function TradeReveal({
                 className={cn(
                   styles.prize,
                   isFurniture || isBackground ? 'bottom-[42%] w-[58%]' : 'bottom-[17%] w-[92%]',
+                  gone && 'opacity-0',
                 )}
               >
                 <span className={styles.prizeBody}>
-                  {isFurniture || isBackground ? (
-                    <span className="relative block aspect-square w-full overflow-hidden rounded-full bg-white">
-                      <span className={cn('absolute block', wide || isBackground ? 'inset-1.5 overflow-hidden rounded-full' : 'inset-[13%]')}>
-                      <EntryArt entry={{ furniture: isFurniture ? furniture ?? undefined : undefined }} />
-                      {(isBackground || !furniture) && dressed.imageUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={dressed.imageUrl} alt="" className={cn('absolute inset-0 h-full w-full', isBackground ? 'object-cover' : 'object-contain')} />
-                      )}
+                  <span className={styles.star}>
+                    {isFurniture || isBackground ? (
+                      <span className="relative block aspect-square w-full overflow-hidden rounded-full bg-white">
+                        <span className={cn('absolute block', wide || isBackground ? 'inset-1.5 overflow-hidden rounded-full' : 'inset-[13%]')}>
+                          <EntryArt entry={{ furniture: isFurniture ? furniture ?? undefined : undefined }} />
+                          {(isBackground || !furniture) && dressed.imageUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={dressed.imageUrl} alt="" className={cn('absolute inset-0 h-full w-full', isBackground ? 'object-cover' : 'object-contain')} />
+                          )}
+                        </span>
                       </span>
-                    </span>
-                  ) : (
-                    <Frog
-                      ref={frogRef}
-                      indices={prizeLook(dressed, skinIndex)}
-                      width={Math.round((home?.width ?? 300) * 0.92)}
-                      height={Math.round((home?.width ?? 300) * 0.92)}
-                      paused={paused}
-                      visualOffsetY={0}
-                    />
-                  )}
+                    ) : (
+                      <Frog
+                        ref={frogRef}
+                        indices={flaunting ? { ...ownedIndices, [dressed.slot]: dressed.riveIndex } : prizeLook(dressed, skinIndex)}
+                        width={Math.round((home?.width ?? 300) * 0.92)}
+                        height={Math.round((home?.width ?? 300) * 0.92)}
+                        paused={paused}
+                        visualOffsetY={0}
+                      />
+                    )}
+                  </span>
+                  <span aria-hidden className={styles.poof} />
                 </span>
               </span>
             )}
           </TradeLotus>
         </span>
+        {blooming && shown && (
+          <span key={shown.id} className={cn(styles.badge, (leaving || !ready) && styles.badgeOff)}>
+            <PrizeSticker copies={spare ? shown.owned : undefined} />
+          </span>
+        )}
       </div>
 
       {!reduceMotion && session.slots.map((slot, index) => (
@@ -401,53 +451,54 @@ export function TradeReveal({
         </span>
       ))}
 
-      <div
-        className={cn(
-          'absolute inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[380px] flex-col gap-3 px-6 pb-[calc(env(safe-area-inset-bottom)+20px)] transition-[opacity,transform] duration-300 ease-out',
-          actionsOn ? 'opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
+      <div className={styles.caption} aria-live="polite">
+        {blooming && shown && (
+          <div key={shown.id} className={styles.rise}>
+            <h2 className={styles.prizeName}>{shown.name}</h2>
+            {progress && <CollectionMeter progress={progress} shown={ready} tone="water" className="mt-3" />}
+          </div>
         )}
+      </div>
+
+      <div
+        className={cn(styles.actions, actionsOn && styles.actionsOn)}
         inert={!actionsOn}
       >
         {notice && <p role="alert" className="text-center text-[14px] font-bold">{notice}</p>}
-        <button
-          ref={wearRef}
-          type="button"
-          disabled={busy}
-          onClick={() => finish(offer.worn ? 'keep' : 'wear')}
-          className="h-14 w-full rounded-[18px] bg-white text-[18px] font-black text-[color:var(--button-ink)] shadow-[0_4px_0_0_rgba(0,0,0,0.24)] outline-none transition-[transform,box-shadow] focus-visible:ring-4 focus-visible:ring-white/50 active:translate-y-1 active:shadow-none"
-        >
+        <WinPrimary ref={wearRef} look="gold" disabled={busy} onClick={() => finish(offer.worn ? 'keep' : 'wear')}>
           {offer.worn ? 'Great!' : wearLabel}
-        </button>
+        </WinPrimary>
         <div className="flex gap-3">
           {offer.reroll && (
-            <button
-              type="button"
+            <WinSecondary
               disabled={busy}
               onClick={offer.reroll.onClick}
-              aria-label={`Swap it for another ${shown ? RARITY_CONFIG[shown.rarity].label : ''} item. ${offer.reroll.mode === 'ad' ? 'Watch a short ad' : 'With Plus'}`}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[16px] bg-black/25 text-[16px] font-black text-white transition-transform active:scale-[0.97]"
+              aria-label={`Swap it for another ${label} item. ${offer.reroll.mode === 'ad' ? 'Watch a short ad' : 'With Plus'}`}
+              className="flex-1"
+              icon={
+                offer.reroll.busy ? (
+                  <Loader2 className="size-5 animate-spin" strokeWidth={3} />
+                ) : offer.reroll.mode === 'ad' ? (
+                  <Play className="size-4" fill="currentColor" strokeWidth={0} />
+                ) : offer.reroll.mode === 'plus' ? (
+                  <Icon name="frogPlus" className="size-6" />
+                ) : (
+                  <Dices className="size-5" strokeWidth={2.75} />
+                )
+              }
             >
-              {offer.reroll.busy ? (
-                <Loader2 className="size-5 animate-spin" strokeWidth={3} />
-              ) : offer.reroll.mode === 'ad' ? (
-                <Play className="size-4" fill="currentColor" strokeWidth={0} />
-              ) : offer.reroll.mode === 'plus' ? (
-                <Icon name="frogPlus" className="size-6" />
-              ) : (
-                <Dices className="size-5" strokeWidth={2.75} />
-              )}
               Reroll
-            </button>
+            </WinSecondary>
           )}
           {!offer.worn && (
-            <button
-              type="button"
+            <WinSecondary
               disabled={busy}
               onClick={() => finish('keep')}
-              className="h-12 flex-1 rounded-[16px] bg-black/25 text-[16px] font-black text-white transition-transform active:scale-[0.97]"
+              className="flex-1"
+              icon={<Icon name="wardrobe" className="size-6" />}
             >
-              Keep it
-            </button>
+              {offer.reroll ? 'Keep it' : 'Keep in closet'}
+            </WinSecondary>
           )}
         </div>
         {offer.reroll?.mode === 'ad' && (

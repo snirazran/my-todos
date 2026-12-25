@@ -12,6 +12,7 @@ import { BoxArt, Confetti, InviteScene, SCENE_RATIO, type InviteSceneHandle } fr
 import { GiftTile } from '@/components/ui/invite/GiftTile';
 import { STAGE_PRIMARY, STAGE_SECONDARY, StageShell, useSize } from '@/components/ui/invite/StageShell';
 import styles from '@/components/ui/invite/Invite.module.css';
+import { openInvitePeek } from '@/components/ui/invite/invitePeek';
 import {
   giftName, isBox, rewardFlies, rewardName,
   type GiftOption, type InviteConfig, type InviteItem, type InvitePhase, type InviteStatus, type RewardTier,
@@ -332,7 +333,10 @@ function PickPanel({ gifts, gift, rewards, reward, joined, error, onPick, onRewa
           </h3>
           <div className="mx-5 flex gap-2 narrow:mx-4">
             {rewards.map((entry) => (
-              <RewardStep key={entry.tier} reward={entry} earned={joined >= entry.tier} chosen={reward?.tier === entry.tier} onSelect={() => onReward(entry.tier)} />
+              <RewardStep key={entry.tier} reward={entry} earned={joined >= entry.tier} chosen={reward?.tier === entry.tier} onSelect={(tile) => {
+                onReward(entry.tier);
+                openInvitePeek({ tiers: rewards, tier: entry, joined, from: tile });
+              }} />
             ))}
           </div>
         </section>
@@ -348,11 +352,11 @@ function PickPanel({ gifts, gift, rewards, reward, joined, error, onPick, onRewa
   );
 }
 
-function RewardStep({ reward, earned, chosen, onSelect }: { reward: RewardTier; earned: boolean; chosen: boolean; onSelect: () => void }) {
+function RewardStep({ reward, earned, chosen, onSelect }: { reward: RewardTier; earned: boolean; chosen: boolean; onSelect: (tile: Element) => void }) {
   const item = reward.item ?? null;
   const flies = rewardFlies(reward);
   return (
-    <button type="button" aria-pressed={chosen} onClick={onSelect}
+    <button type="button" aria-pressed={chosen} onClick={(event) => onSelect(event.currentTarget)}
       aria-label={`${reward.label}: ${rewardName(reward)}${earned ? ', earned' : ''}`}
       className={cn('relative flex min-h-[60px] min-w-0 flex-1 touch-manipulation flex-col items-center justify-center rounded-2xl bg-card px-1 py-1.5 shadow-[0_0_0_1px_rgba(15,23,42,0.07)] outline-none transition-transform active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08)]',
         chosen && 'shadow-[inset_0_0_0_2px_#f0b43c] dark:shadow-[inset_0_0_0_2px_#f0b43c]')}>

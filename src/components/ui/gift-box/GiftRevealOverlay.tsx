@@ -81,7 +81,7 @@ export function GiftRevealOverlay({
                   claiming={claiming}
                   onClaim={onClaim}
                   claimLabel={claimLabel}
-                  slotLabel={fliesAmount != null ? 'Flies' : prize.slot.replace('_', ' ')}
+                  slotLabel={fliesAmount != null ? 'Spend them in the shop' : prize.slot.replace('_', ' ')}
                   flyCollectAmount={fliesAmount ?? undefined}
                   customPreview={
                     fliesAmount != null ? (
