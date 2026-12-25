@@ -81,7 +81,7 @@ type PaywallSession = {
   worlds: WorldLog;
 };
 
-const PAYWALL_VARIANT = 'plus_three_v1';
+const PAYWALL_VARIANT = 'plus_free_v1';
 
 export const APPLE_EULA_URL =
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -653,6 +653,9 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const discount = fromPreview && yearly?.regular && yearly.regular.amount > yearly.amount
     ? Math.round(100 * (1 - yearly.amount / yearly.regular.amount)) : 0;
   const yearlyDeal = discount > 0 && discount < 100;
+  const exploreCta = yearlyDeal
+    ? `${yearly?.trialDuration ? 'Try free' : 'See plans'} · ${discount}% off yearly`
+    : freeFor ? 'Try Plus free' : 'See Plus plans';
   const deadline = plan === 'yearly' && yearlyDeal && preview?.phase === 'offer' && preview.offerUntil
     ? `Welcome price until ${new Date(preview.offerUntil).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
     : null;
@@ -806,9 +809,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                   ) : view === 'compare' || !onPlans ? (
                     <>
                       <PlusGoldButton plusIcon onClick={showPlans} className={styles.action}>
-                        {onPlans ? 'Back to plans'
-                          : yearlyDeal ? `See plans · ${discount}% off yearly`
-                          : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
+                        <span key={exploreCta} className={styles.swap}>{onPlans ? 'Back to plans' : exploreCta}</span> <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
                       </PlusGoldButton>
                       {view !== 'compare' && (inBonuses ? (
                         <button type="button" className={styles.compare} onClick={() => changeView('compare')}>

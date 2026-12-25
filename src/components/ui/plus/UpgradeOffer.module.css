@@ -137,6 +137,8 @@
   font-weight: 700;
   gap: 8px;
 }
+.swap { animation: swap-in 0.2s ease-out; }
+@keyframes swap-in { from { opacity: 0; } }
 .compare {
   min-height: 44px;
   display: flex;
@@ -354,7 +356,7 @@
   }
   .layout[data-explore] .close { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
   .layout[data-explore] .close:hover { background: var(--stroke); }
-  .layout[data-explore] .dock .action { font-size: 15px; padding-inline: 8px; gap: 4px; }
+  .layout[data-explore] .dock .action { font-size: 15px; padding-inline: 52px 8px; gap: 4px; }
   .layout[data-explore] .dock {
     grid-area: 3 / 2;
     padding: 18px 22px 16px;
@@ -408,7 +410,7 @@
 }
 @media (max-width: 380px) {
   .dialog { --gutter: 15px; }
-  .dock .action { font-size: 16px; gap: 5px; padding-inline: 10px; }
+  .dock .action { font-size: clamp(15px, 4.4vw, 16px); gap: 5px; padding-inline: 52px 8px; }
   .frequency { font-size: 15px; }
   .plan { padding: 9px 10px; gap: 4px 7px; }
   .price { font-size: 16px; }
