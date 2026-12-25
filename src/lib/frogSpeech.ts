@@ -204,7 +204,6 @@ const WELCOME_RULES: Rule[] = [
       'Welcome back!\nThe pond missed you.',
       'Ribbit! Ready\nwhen you are.',
       'Oh good, backup\nhas arrived.',
-      'Something is buzzing above...\nTry swiping me up.',
       '{fly} says hi.\nI think. It was a buzz.',
     ],
   },
