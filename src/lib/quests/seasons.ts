@@ -32,6 +32,7 @@ import {
   type SeasonPassConfig,
   type SeasonSlotRarities,
 } from '@/lib/quests/seasonLadder';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import type { QuestRewards, SeasonLane } from '@/lib/quests/types';
 
@@ -118,6 +119,15 @@ function numberList(input: unknown, max: number): number[] {
   return Array.from(seen).sort((a, b) => a - b);
 }
 
+function withoutRetiredBackgrounds(rewards: QuestRewards): QuestRewards {
+  if (!BACKGROUNDS_RETIRED) return rewards;
+  return rewards.map((reward) =>
+    reward?.type === 'BACKGROUND'
+      ? { type: 'BOX', itemId: FANCY_GIFT_ID, amount: 1, amountMode: 'fixed' }
+      : reward,
+  );
+}
+
 export function normalizeSeasonTierRewards(
   rewards: unknown,
 ): QuestSeasonTierReward[] {
@@ -147,8 +157,8 @@ export function normalizeSeasonTierRewards(
 
       return {
         tier: Math.floor(tier),
-        freeRewards,
-        premiumRewards,
+        freeRewards: withoutRetiredBackgrounds(freeRewards),
+        premiumRewards: withoutRetiredBackgrounds(premiumRewards),
       };
     })
     .filter((entry): entry is QuestSeasonTierReward => !!entry)
