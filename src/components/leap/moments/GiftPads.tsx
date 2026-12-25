@@ -107,7 +107,6 @@ export function GiftPads({ view, gifts, local, sealed = false, plus = false, sma
                 else onTap?.();
               }}>
               {sealed ? <span className={styles.shell} /> : <Perch className={styles.pad} dip={!still && landed && !from}><Splash on={!still && landed && !from} /></Perch>}
-              {!sealed && reward.type === 'BOX' && <span aria-hidden className={styles.shadow} data-on={landed || undefined} />}
               <span className={cn(styles.art, !from && !sealed && styles.falling)} data-phase={phase}
                 data-grow={(changed && phase === 1) || undefined}>
                 <span key={landed && changed ? 'new' : 'old'} className={cn(styles.body,

@@ -5,31 +5,15 @@
   width: 72px;
   height: 66px;
 }
-.glow {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 92px;
-  height: 92px;
-  margin: -46px 0 0 -46px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 214 84 / 0.62), rgb(255 220 110 / 0.26) 58%, transparent);
-}
-.shade {
-  position: absolute;
-  left: 19%;
-  bottom: 5px;
-  width: 62%;
-  height: 7px;
-  border-radius: 50%;
-  background: rgb(38 72 34 / 0.16);
-}
 .prize {
   position: relative;
   display: block;
   width: 64px;
   height: 64px;
   transform-origin: 50% 94%;
+}
+.prize > span {
+  filter: none !important;
 }
 .star {
   position: absolute;
@@ -46,12 +30,6 @@
   .stage[data-playing] .prize {
     animation: leap 5.4s linear 1.1s infinite;
   }
-  .stage[data-playing] .glow {
-    animation: warm 5.4s linear 1.1s infinite;
-  }
-  .stage[data-playing] .shade {
-    animation: shade 5.4s linear 1.1s infinite;
-  }
   .stage[data-playing] .star {
     animation: star 5.4s linear 1.1s infinite;
   }
@@ -66,16 +44,6 @@
   16.6% { transform: translateY(-4px) rotate(-3deg) scale(0.98, 1.04); animation-timing-function: ease-in; }
   19% { transform: scale(1.04, 0.96); animation-timing-function: ease-out; }
   21.5%, 100% { transform: none; }
-}
-@keyframes warm {
-  0%, 3% { transform: none; animation-timing-function: ease-out; }
-  9% { transform: scale(1.2); animation-timing-function: ease-in-out; }
-  22%, 100% { transform: none; }
-}
-@keyframes shade {
-  0%, 2.6% { transform: none; opacity: 1; animation-timing-function: ease-out; }
-  8.5% { transform: scale(0.7); opacity: 0.5; animation-timing-function: ease-in; }
-  13.6%, 100% { transform: none; opacity: 1; }
 }
 @keyframes star {
   0%, 4.4% { transform: scale(0.2); opacity: 0; }

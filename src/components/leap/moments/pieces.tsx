@@ -110,7 +110,7 @@ export function Perch({ dip = false, className, children }: {
 }) {
   return (
     <span className={cn(styles.perch, className)}>
-      <LeapLily className={cn(styles.leaf, dip && styles.padDip)} />
+      <LeapLily shaded={false} className={cn(styles.leaf, dip && styles.padDip)} />
       {children}
     </span>
   );

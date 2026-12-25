@@ -8,6 +8,7 @@ const LIFT = 34;
 const GAP = 12;
 const EDGE = 8;
 const SETTLE_MS = [40, 160];
+const STANDS_AT = 0.785;
 
 export type HatRoom = { lift: number; grow: number };
 
@@ -38,15 +39,16 @@ function crownOf(canvas: HTMLCanvasElement): number | null {
 
 function measure(title: HTMLElement, art: HTMLElement): HatRoom {
   const canvas = art.querySelector('canvas');
-  const actor = canvas?.closest<HTMLElement>('[data-actor]');
+  const seat = canvas?.closest<HTMLElement>('[data-seat]');
   const crown = canvas && crownOf(canvas);
-  if (!canvas || !actor || crown === null) return USUAL;
-  const body = actor.getBoundingClientRect();
+  if (!canvas || !seat || crown === null) return USUAL;
+  const body = seat.getBoundingClientRect();
   const drawn = canvas.getBoundingClientRect();
   const floor = art.getBoundingClientRect();
   const head = title.getBoundingClientRect();
-  if (!body.height || !floor.height) return USUAL;
-  const reach = ((body.bottom - drawn.top - crown * drawn.height) / body.height) * floor.height;
+  if (!body.height || !art.offsetHeight) return USUAL;
+  const top = (drawn.top - body.top + crown * drawn.height) / body.height;
+  const reach = (STANDS_AT - top) * seat.offsetHeight * (floor.height / art.offsetHeight);
   const safe = parseFloat(getComputedStyle(title).getPropertyValue('--safe-top')) || 0;
   const room = Math.max(0, head.top - safe - EDGE);
   const wanted = head.bottom + GAP - (floor.bottom - reach * GROW);

@@ -49,8 +49,8 @@
 
 .card {
   position: relative;
-  width: 300px;
-  padding: 9px 9px 0;
+  width: 284px;
+  padding: 8px;
   border-radius: 34px;
   background: linear-gradient(150deg, var(--win-light) 0%, var(--win-main) 34%, var(--win-main) 62%, var(--win-deep) 100%);
   box-shadow:
@@ -92,12 +92,13 @@
 }
 .face {
   position: relative;
+  border-radius: 26px;
+  background: #fff;
 }
 .window {
   position: relative;
-  height: 262px;
-  border-radius: 25px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--win-ink) 34%, transparent);
+  height: 214px;
+  border-radius: 26px 26px 0 0;
   background: linear-gradient(180deg, var(--win-paper), #fff);
 }
 .backing {
@@ -145,7 +146,7 @@
 }
 .art[data-fill] {
   overflow: hidden;
-  border-radius: 25px;
+  border-radius: 26px 26px 0 0;
 }
 .actor {
   position: absolute;
@@ -156,9 +157,13 @@
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: 398px;
-  height: 398px;
-  margin-left: -199px;
+  width: 368px;
+  height: 368px;
+  margin-left: -184px;
+  transform: translateY(13%) scale(var(--seat, 0.8));
+  transform-origin: 50% 84.8%;
+}
+.card[data-worn] .frog {
   transform: translateY(21.5%);
 }
 .piece {
@@ -168,6 +173,35 @@
   height: calc(100% - 18px);
   object-fit: contain;
   object-position: 50% 100%;
+}
+.itemSeat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 116%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.itemSeat[data-off] {
+  visibility: hidden;
+}
+.item {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 74%;
+}
+.frogIn {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+.frogIn div {
+  transition: none !important;
+}
+.frogIn[data-drawn] {
+  visibility: visible;
 }
 .poof {
   position: absolute;
@@ -184,40 +218,28 @@
 .footer {
   position: relative;
   display: flex;
-  min-height: 88px;
+  min-height: 104px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 26px 10px 16px;
-}
-.footer[data-ribbon] {
-  padding-bottom: 30px;
+  gap: 8px;
+  padding: 21px 18px 15px;
+  border-top: 3px solid color-mix(in srgb, var(--win-main) 45%, #fff);
+  border-radius: 0 0 26px 26px;
+  color: #56657a;
 }
 .name {
-  color: #fff;
-  font-size: 31px;
+  color: #1c2738;
+  font-size: 24px;
   font-weight: 900;
-  line-height: 1.06;
-  letter-spacing: -0.015em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   text-align: center;
   text-wrap: balance;
-  -webkit-text-stroke: 0.19em var(--win-ink);
-  paint-order: stroke fill;
-  text-shadow: 0 0.09em 0 var(--win-ink);
 }
 .detail {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 13px 4px;
-  border-radius: 99px;
-  background: rgb(255 255 255 / 0.92);
-  color: #3b4a5f;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
-  text-align: center;
-  text-wrap: balance;
 }
 .gloss {
   position: absolute;
@@ -304,29 +326,24 @@
     font-size: min(46px, calc((min(100vw, 460px) - 44px) / (var(--letters) * 0.615)));
   }
   .card {
-    width: 264px;
+    width: 252px;
   }
   .window {
-    height: 204px;
+    height: 174px;
   }
   .frog {
-    width: 328px;
-    height: 328px;
-    margin-left: -164px;
+    width: 304px;
+    height: 304px;
+    margin-left: -152px;
+    --seat: 0.85;
   }
   .footer {
-    min-height: 70px;
-    padding: 21px 8px 11px;
-    gap: 5px;
-  }
-  .footer[data-ribbon] {
-    padding-bottom: 27px;
+    min-height: 88px;
+    padding: 16px 16px 12px;
+    gap: 6px;
   }
   .name {
-    font-size: 25px;
-  }
-  .detail {
-    font-size: 12.5px;
+    font-size: 21px;
   }
   .primaryFace {
     height: 58px;
@@ -337,18 +354,18 @@
 }
 @media (min-width: 768px) and (min-height: 800px) {
   .card {
-    width: 336px;
+    width: 324px;
   }
   .window {
-    height: 296px;
+    height: 246px;
   }
   .frog {
-    width: 448px;
-    height: 448px;
-    margin-left: -224px;
+    width: 420px;
+    height: 420px;
+    margin-left: -210px;
   }
   .name {
-    font-size: 32px;
+    font-size: 27px;
   }
 }
 
@@ -378,6 +395,18 @@
   }
   .title[data-lifted] .word {
     transition: transform 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .card[data-live] .item {
+    animation: item-hop 760ms linear 60ms, item-float 3.6s ease-in-out 900ms infinite;
+  }
+  .frogIn[data-drawn][data-pop] {
+    animation: frog-in 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .actor {
+    transition: transform 340ms cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  .frog {
+    transition: transform 340ms cubic-bezier(0.3, 1.3, 0.5, 1);
   }
   .card[data-worn] .actor {
     animation: grow 1150ms linear both;
@@ -412,6 +441,22 @@
   62% { scale: 0.9; rotate: 6deg; }
   82% { scale: 1.04; rotate: 13deg; }
   100% { scale: 1; rotate: 11deg; }
+}
+@keyframes item-hop {
+  0% { transform: none; animation-timing-function: ease-out; }
+  16% { transform: scale(1.1, 0.86); animation-timing-function: cubic-bezier(0.15, 0.75, 0.4, 1); }
+  42% { transform: translateY(-20px) rotate(-5deg) scale(0.97, 1.06); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.5); }
+  66% { transform: scale(1.09, 0.89); animation-timing-function: ease-out; }
+  84% { transform: translateY(-3px) scale(0.985, 1.025); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+@keyframes item-float {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(-5px) rotate(1.2deg); }
+}
+@keyframes frog-in {
+  0% { transform: scale(0.62); }
+  100% { transform: none; }
 }
 @keyframes grow {
   0% { transform: none; animation-timing-function: ease-in; }

@@ -199,13 +199,6 @@
   width: 168px;
   height: 168px;
 }
-.frogIn {
-  position: absolute;
-  inset: 0;
-}
-.frogIn div {
-  transition: none !important;
-}
 .mystery {
   position: absolute;
   inset: 14px 0 8px;
@@ -592,16 +585,6 @@
   }
   .wash[data-top] .raysTurn {
     transition: none;
-  }
-  .frogIn {
-    visibility: hidden;
-    scale: 0.62;
-    transform-origin: 50% 92%;
-    transition: scale 380ms cubic-bezier(0.3, 1.55, 0.5, 1);
-  }
-  .frogIn[data-drawn] {
-    visibility: visible;
-    scale: 1;
   }
   .packWords {
     transition: opacity 90ms ease-out;

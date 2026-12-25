@@ -7,6 +7,7 @@ import { Check, X } from 'lucide-react';
 import type { FrogHandle } from '@/components/ui/frog';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
+import { itemArtLarge } from '@/components/ui/skins/ItemArt';
 import { useGiftDrops } from '@/hooks/useGiftDrops';
 import { playEquip, playPackReveal, playPop } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticSelect, hapticTick } from '@/lib/haptics';
@@ -107,9 +108,9 @@ function useWarmArt(entries: PeekEntry[]) {
   useEffect(() => {
     const sources = new Set([
       ...packs.map((pack) => packLargeSrc(packTierForColor(pack.riveIndex))),
-      ...entries.flatMap(({ prize }) => (prize.kind === 'item' && prize.item.imageUrl ? [prize.item.imageUrl] : [])),
+      ...entries.flatMap(({ prize }) => (prize.kind === 'item' ? [prize.item.imageUrl ?? itemArtLarge(prize.item)] : [])),
     ]);
-    const images = Array.from(sources).slice(0, 12).map((src) => {
+    const images = Array.from(sources).filter((src) => src !== undefined).slice(0, 12).map((src) => {
       const image = new Image();
       image.src = src;
       void image.decode().catch(() => {});

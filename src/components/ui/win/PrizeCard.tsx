@@ -67,7 +67,7 @@ export function PrizeCard({
                 <span aria-hidden className={styles.poof} />
               </div>
             </div>
-            <div className={styles.footer} data-ribbon={ribbon ? '' : undefined}>
+            <div className={styles.footer}>
               <h3 className={styles.name}>{name}</h3>
               {detail && <p className={styles.detail}>{detail}</p>}
             </div>

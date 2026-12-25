@@ -28,8 +28,6 @@ function PrizeTease({ item, flies, playing }: { item?: InviteItem | null; flies:
   if (!item && !flies) return <span aria-hidden className={styles.stage} />;
   return (
     <span aria-hidden className={styles.stage} data-playing={playing || undefined}>
-      <span className={styles.glow} />
-      <span className={styles.shade} />
       {STARS.map(({ x, y, size }) => (
         <Sparkle key={x} className={styles.star} fill="currentColor" strokeWidth={1.5}
           style={{ '--x': `${x}px`, '--y': `${y}px`, '--size': `${size}px` } as React.CSSProperties} />

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { usePresence } from 'framer-motion';
 import { Shirt, Undo2 } from 'lucide-react';
 import Fly from '@/components/ui/fly';
-import Frog, { type FrogHandle } from '@/components/ui/frog';
+import type { FrogHandle } from '@/components/ui/frog';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { Icon } from '@/components/ui/Icon';
 import { useGiftDrops } from '@/hooks/useGiftDrops';
@@ -14,7 +14,8 @@ import { PackHero, packContents } from './PackHero';
 import { PrizeCard } from './PrizeCard';
 import { PrizeSticker } from './PrizeSticker';
 import { PieceArt } from './PrizeThumb';
-import { BARE, isWearable, lookOf, nameOf, packOf, SLOT_NAME } from './peekWords';
+import { WearArt } from './WearArt';
+import { isWearable, lookOf, nameOf, packOf, SLOT_NAME } from './peekWords';
 import type { PeekEntry, PeekItem, PeekPrize, PeekStatus } from './prizePeek';
 import { useFlip } from './useFlip';
 import styles from './PrizePeek.module.css';
@@ -24,7 +25,6 @@ const MYSTERY_MS = 1300;
 const OUT_MS = 230;
 const IN_MS = 440;
 const FAN_AT_MS = 150;
-const FROG_WAIT_MS = 1200;
 const FLIES = [
   { x: 0, y: 14, size: 124 },
   { x: -74, y: -34, size: 66 },
@@ -67,40 +67,13 @@ function MysteryArt({ pool, live }: { pool: PeekItem[]; live: boolean }) {
   );
 }
 
-function PeekFrog({ frogRef, item, dressed, outfit }: {
-  frogRef: (node: FrogHandle | null) => void;
-  item: PeekItem;
-  dressed: boolean;
-  outfit: Record<string, number>;
-}) {
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDrawn(true), FROG_WAIT_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return (
-    <div className={styles.frogIn} data-drawn={drawn || undefined}>
-      <div className={winStyles.frog}>
-        <Frog
-          ref={frogRef}
-          indices={{ ...(dressed ? outfit : BARE), [item.slot]: item.riveIndex }}
-          width="100%"
-          height="100%"
-          visualOffsetY={0}
-          oversample={dressed ? 1.2 : 1}
-          onDressed={() => setDrawn(true)}
-        />
-      </div>
-    </div>
-  );
-}
-
-function CardArt({ prize, frogRef, dressed, outfit, live }: {
+function CardArt({ prize, frogRef, dressed, outfit, live, still }: {
   prize: PeekPrize;
   frogRef: (node: FrogHandle | null) => void;
   dressed: boolean;
   outfit: Record<string, number>;
   live: boolean;
+  still: boolean;
 }) {
   if (prize.kind === 'flies') {
     return (
@@ -116,7 +89,7 @@ function CardArt({ prize, frogRef, dressed, outfit, live }: {
   if (prize.kind === 'lily') {
     return <span className="absolute inset-0 grid place-items-center pt-2"><Icon name="lilyPad" className={styles.lily} /></span>;
   }
-  if (prize.kind === 'mystery') return <MysteryArt pool={prize.pool} live={live} />;
+  if (prize.kind === 'mystery') return <MysteryArt pool={prize.pool} live={live && !still} />;
   const { item } = prize;
   if (item.slot === 'background' || item.kind === 'background') {
     // eslint-disable-next-line @next/next/no-img-element
@@ -126,7 +99,7 @@ function CardArt({ prize, frogRef, dressed, outfit, live }: {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={item.imageUrl} alt="" draggable={false} className={winStyles.piece} />;
   }
-  return <PeekFrog frogRef={frogRef} item={item} dressed={dressed} outfit={outfit} />;
+  return <WearArt item={item} outfit={outfit} dressed={dressed} frogReady={live} frogRef={frogRef} />;
 }
 
 const MYSTERY_LINE: Record<PeekStatus, string> = {
@@ -272,7 +245,7 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
             ) : null
           }
         >
-          <CardArt prize={prize} frogRef={frogRef} dressed={dressed} outfit={ownedIndices} live={playing && !still} />
+          <CardArt prize={prize} frogRef={frogRef} dressed={dressed} outfit={ownedIndices} live={playing} still={still} />
         </PrizeCard>
       )}
     </div>
