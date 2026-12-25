@@ -4,27 +4,23 @@ import { GiftModeBanner, useGiftMode } from '@/components/ui/friends/GiftMode';
 import { ShopTryOn, type ShopLook } from './ShopTryOn';
 import { EverydayShelf, PICK_GRID, PlusHero, PlusShelf, ShopCard, topPlusPick } from './ShopShelves';
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
+import { itemArtSmall } from '@/components/ui/skins/ItemArt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpToLine, Check, ChevronRight, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowUpToLine, Check, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
 import { AdPlayIcon } from '@/components/ui/AdPlayIcon';
 import { rewardedAdsAvailable } from '@/lib/ads';
 import { FlyCounter } from '@/components/ui/FlyCounter';
 import { useReducedMotion } from 'framer-motion';
-import MerchantFrog, {
-  merchantArtHeight,
-  type MerchantFrogHandle,
-} from '@/components/ui/shop/MerchantFrog';
-import { PURCHASE_CELEBRATION_EVENT } from '@/lib/purchaseCelebration';
-import { useRiveIdlePause } from '@/lib/riveIdlePause';
+import { ShopStall, type SellerOffer } from '@/components/ui/shop/ShopStall';
+import { useSheetStore } from '@/lib/sheetStore';
+import type { MerchantContext } from '@/lib/skins/merchantLines';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { FrogSpeechBubble } from '@/components/ui/FrogSpeechBubble';
 import { ShopGiftTile } from '@/components/ui/shop/ShopGiftPopup';
 import { LilyPadCard } from '@/components/ui/streak/LilyPadCard';
 import {
   BackgroundArt,
-  CLOSET_TONE,
   ItemArt,
   ShelfHeader,
   shelfActionClass,
@@ -45,18 +41,11 @@ import type { BackgroundItem } from '@/hooks/useBackgrounds';
 import type { ShopGiftStatus } from '@/lib/economy/shopGift';
 import { warmFrogStamps, type FrogStampIndices } from '@/lib/frogStampEngine';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
-import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
 import { useBackgroundsHidden } from '@/hooks/useRoomConcept';
 
 type ShopEntry =
   | { kind: 'item'; key: string; item: ItemDef; rarity: Rarity; price: number }
   | { kind: 'bg'; key: string; bg: BackgroundItem; rarity: Rarity; price: number };
-
-const SELLER_NAME = 'Sir Croaksalot';
-const SELLER_GREET_MS = 450;
-const SELLER_FIRST_INTERACT_MS = 6000;
-const SELLER_INTERACT_GAP_MS = 7000;
-const SELLER_INTERACT_JITTER_MS = 6000;
 
 const CLOTHES_CATEGORIES = [
   { id: 'all', label: 'All', icon: <Icon name="closetAll" /> },
@@ -67,17 +56,6 @@ const CLOTHES_CATEGORIES = [
   { id: 'container', label: 'Packs', icon: <Icon name="closetPacks" /> },
   { id: 'bg', label: 'Backgrounds', icon: <Icon name="closetBackgrounds" /> },
 ];
-
-const KEEPER = {
-  narrow: { merchant: 136, bury: 10 },
-  compact: { merchant: 164, bury: 12 },
-  sm: { merchant: 200, bury: 14 },
-  md: { merchant: 300, bury: 22 },
-} as const;
-
-const SEAT_SCALE = 0.95;
-const SEAT_ASPECT = 940 / 1939;
-const SEAT_SURFACE = 0.3;
 
 type PickRow = { deal: DailyDeal; item: ItemDef };
 
@@ -154,114 +132,6 @@ function ShopBackToTop() {
       onClick={() => (document.getElementById('main-scroll') ?? window).scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })}
       className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-20 grid size-11 place-items-center rounded-2xl border-2 border-white bg-[#447d3f] text-white shadow-[0_3px_0_#2c511a,0_5px_12px_#12290730] active:translate-y-0.5 active:shadow-none md:bottom-6 md:right-6">
       <ArrowUpToLine size={22} strokeWidth={2.75} />
-    </button>
-  );
-}
-
-function ShopScene() {
-  return (
-    <picture className="block h-full w-full">
-      <source media="(min-width: 768px)" srcSet="/shop/shop-interior-wide.webp" />
-      <img
-        src="/shop/shop-interior.webp?v=3"
-        alt=""
-        decoding="async"
-        fetchPriority="high"
-        className="h-full w-full object-cover object-[center_78%] dark:brightness-[0.82] md:object-[center_60%]"
-      />
-    </picture>
-  );
-}
-
-function ShopKeeper({
-  size,
-  merchant,
-  bubble,
-}: {
-  size: (typeof KEEPER)[keyof typeof KEEPER];
-  merchant: React.ReactNode;
-  bubble: (pos: { left: number; top: number }) => React.ReactNode;
-}) {
-  const artHeight = merchantArtHeight(size.merchant);
-  const seatWidth = Math.round(size.merchant * SEAT_SCALE);
-  const seatHeight = Math.round(seatWidth * SEAT_ASPECT);
-  const feet = seatHeight - size.bury - Math.round(seatHeight * SEAT_SURFACE);
-  return (
-    <div className="relative" style={{ width: size.merchant, height: feet + artHeight }}>
-      <img
-        src="/shop/shop-seat.webp"
-        alt=""
-        aria-hidden
-        decoding="async"
-        draggable={false}
-        className="pointer-events-none absolute max-w-none select-none drop-shadow-[0_6px_8px_rgba(60,30,10,0.25)] dark:brightness-[0.85]"
-        style={{
-          width: seatWidth,
-          height: seatHeight,
-          bottom: -size.bury,
-          left: Math.round((size.merchant - seatWidth) / 2),
-        }}
-      />
-      <div className="pointer-events-none absolute left-0" style={{ bottom: feet }}>
-        {merchant}
-      </div>
-      {bubble({ left: size.merchant + 2, top: Math.round(artHeight * 0.48) })}
-    </div>
-  );
-}
-
-export type SellerOffer = {
-  name: string;
-  art: React.ReactNode;
-  rarity: Rarity;
-  price: number;
-  percent: number;
-  isPremium: boolean;
-  action: string;
-  onPreview: () => void;
-};
-
-function SellerPick({ pick, left, top, onPreview }: {
-  pick: SellerOffer;
-  left: number;
-  top: number;
-  onPreview: () => void;
-}) {
-  const { name, art, rarity, price, percent, isPremium, action } = pick;
-  const offer = `${price.toLocaleString()} ${price === 1 ? 'fly' : 'flies'} ${isPremium ? 'today' : 'with Plus'}`;
-  return (
-    <button
-      type="button"
-      aria-label={`${action}, ${name}, ${percent}% off, ${offer}`}
-      onClick={onPreview}
-      style={{ left, top, width: `min(210px, calc(100vw - ${left + 32}px))` }}
-      className="group absolute z-10 flex -translate-y-[58%] touch-manipulation flex-col items-center rounded-[26px] bg-card px-3 pb-3.5 pt-10 text-center shadow-[0_3px_0_#57310e26,0_7px_16px_#42270933] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary narrow:-translate-y-[63%] narrow:px-2 narrow:pt-8"
-    >
-      <svg aria-hidden viewBox="0 0 20 22" className="absolute -left-3 top-[51%] h-[22px] w-5 fill-card">
-        <path d="M20 0Q14 9 2 10Q-3 11 2 13Q15 16 20 22Z" />
-      </svg>
-      <span aria-hidden className="absolute top-0 grid size-[84px] -translate-y-[55%] place-items-center rounded-full bg-card p-1 narrow:size-[70px]">
-        <span className={cn('relative size-full rounded-full shadow-[inset_0_-3px_0_#00000012]', CLOSET_TONE[rarity])}>
-          <span className="absolute -inset-1 -rotate-6 motion-safe:transition-transform motion-safe:group-hover:rotate-0 motion-safe:group-active:scale-90">
-            {art}
-          </span>
-        </span>
-        <svg viewBox="0 0 128 72" className="pointer-events-none absolute w-[152%] overflow-visible" fill="#ffd44d" stroke="#fffbe6" strokeWidth="1.6">
-          <path d="M12 11Q13 23 22 24Q13 25 12 36Q11 25 2 24Q11 23 12 11ZM116 29Q117 39 125 40Q117 41 116 51Q115 41 107 40Q115 39 116 29Z" />
-          <circle cx="105" cy="18" r="3.5" /><circle cx="16" cy="47" r="3" />
-        </svg>
-      </span>
-      <span className="text-xs font-bold leading-4 text-primary narrow:text-[11px]">My pick · {percent}% off</span>
-      <span dir="auto" className="line-clamp-2 w-full text-[17px] font-black leading-tight tracking-tight text-foreground [overflow-wrap:anywhere] narrow:text-[15px]">
-        {name}
-      </span>
-      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#fff1bf] px-2 py-1 text-xs font-bold leading-5 text-[#704609] narrow:gap-0.5 narrow:px-1 narrow:text-[11px] narrow:tracking-tight">
-        {!isPremium && <Icon name="frogPlus" className="-my-1 -ml-1 size-8 shrink-0 narrow:size-7" />}
-        {offer}
-      </span>
-      <span className="mt-2 flex min-h-10 w-full items-center justify-center gap-1 rounded-[15px] bg-[#447d3f] text-sm font-black text-white shadow-[inset_0_1px_#ffffff24,0_3px_0_#2c511a] group-hover:brightness-105 group-active:translate-y-0.5 group-active:shadow-none motion-safe:transition-[transform,box-shadow]">
-        {action} <ChevronRight className="size-4" strokeWidth={3} aria-hidden />
-      </span>
     </button>
   );
 }
@@ -375,9 +245,6 @@ export function ShopWindow({
   const backgroundsHidden = useBackgroundsHidden();
   const isMd = useMediaQuery('(min-width: 768px)');
   const pickCols = isMd ? 6 : 3;
-  const compact = useMediaQuery('(max-width: 419px)');
-  const narrow = useMediaQuery('(max-width: 359px)');
-  const keeper = isMd ? KEEPER.md : narrow ? KEEPER.narrow : compact ? KEEPER.compact : KEEPER.sm;
 
   const sale = deals.find((deal) => deal.sale);
   const saleItem = sale ? byId.get(sale.itemId) : undefined;
@@ -398,41 +265,12 @@ export function ShopWindow({
   );
   const endsAt = deals[0]?.endsAt;
   const countdown = useCountdown(endsAt);
-  const sellerRef = useRef<MerchantFrogHandle>(null);
-  const [sellerLive, setSellerLive] = useState(false);
-  const reduceMotion = useReducedMotion();
-  useEffect(() => {
-    if (!sellerLive || trying) return;
-    const greet = window.setTimeout(() => sellerRef.current?.interact(), SELLER_GREET_MS);
-    if (reduceMotion) return () => window.clearTimeout(greet);
-    let timer = 0;
-    const schedule = (wait: number) => {
-      timer = window.setTimeout(() => {
-        if (document.visibilityState === 'visible' && !useRiveIdlePause.getState().idle) {
-          sellerRef.current?.interact({ soft: true });
-        }
-        schedule(SELLER_INTERACT_GAP_MS + Math.random() * SELLER_INTERACT_JITTER_MS);
-      }, wait);
-    };
-    schedule(SELLER_FIRST_INTERACT_MS);
-    return () => {
-      window.clearTimeout(greet);
-      window.clearTimeout(timer);
-    };
-  }, [sellerLive, reduceMotion, trying]);
-  useEffect(() => {
-    const onPurchase = () => sellerRef.current?.purchase();
-    window.addEventListener(PURCHASE_CELEBRATION_EVENT, onPurchase);
-    return () => window.removeEventListener(PURCHASE_CELEBRATION_EVENT, onPurchase);
-  }, []);
   const dealsKey = deals.map((deal) => deal.itemId).join(',');
-  const shownDealsRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (loading || !dealsKey) return;
-    const previous = shownDealsRef.current;
-    shownDealsRef.current = dealsKey;
-    if (previous && previous !== dealsKey) sellerRef.current?.interact();
-  }, [loading, dealsKey]);
+  const covered = useSheetStore((state) => state.count > 0);
+  const [saleWaiting, setSaleWaiting] = useState(false);
+  const balanceBeforeSale = useRef(balance);
+  if (!covered && !saleWaiting) balanceBeforeSale.current = balance;
+  const shownBalance = saleWaiting ? balanceBeforeSale.current : balance;
   const refreshState: RefreshState | null =
     isGuest || special.length === 0
       ? null
@@ -583,7 +421,6 @@ export function ShopWindow({
   const featured = !loading && !furniture && sale && saleItem && !owns(saleItem) && sale.discountPercent > 0
     ? { item: saleItem, deal: sale }
     : null;
-  const sellerLine = giftMode ? 'Pick a surprise and I’ll wrap it!' : furniture ? 'Let’s cozy up your pond!' : 'Fresh picks for your closet!';
 
   const gated = (deal: DailyDeal) => !isPremium && deal.plusOnly;
   const pickDealPrice = (deal: DailyDeal) => (deal.onSale ? deal.dealPrice : null);
@@ -599,9 +436,10 @@ export function ShopWindow({
   };
 
   const offer: SellerOffer | undefined = furniture ? furnitureOffer : featured ? {
+    id: featured.item.id,
     name: featured.item.name,
-    art: <ItemArt key={featured.item.id} item={featured.item} frogScale="112%" />,
-    rarity: featured.item.rarity,
+    image: itemArtSmall(featured.item),
+    art: <ItemArt item={featured.item} frogScale="124%" />,
     price: featured.deal.dealPrice,
     percent: featured.deal.discountPercent,
     isPremium,
@@ -611,6 +449,16 @@ export function ShopWindow({
       openPick(featured, group ?? [featured]);
     },
   } : undefined;
+
+  const merchantContext: MerchantContext = {
+    furniture: !!furniture,
+    giftMode: !!giftMode,
+    isPremium,
+    balance,
+    wishlistInShop: special.some(({ item }) => wishlistedIds.has(item.id) && !owns(item)),
+    endsAt,
+    offer: giftMode ? undefined : offer,
+  };
 
   const togglePreview = (item: ItemDef) => {
     const others = look.items.filter((piece) => piece.slot !== item.slot);
@@ -702,7 +550,7 @@ export function ShopWindow({
           <div ref={stripRef} className={cn('absolute left-0 top-[calc(env(safe-area-inset-top)+10px)]', trying && '-mt-1')}>
             <FlyCounter
               key={balance === undefined ? 'pending' : 'ready'}
-              balance={balance ?? 0}
+              balance={shownBalance ?? 0}
               variant="mobile"
               onClick={() => onGetFlies()}
               flyTarget
@@ -710,23 +558,23 @@ export function ShopWindow({
           </div>
         </div>
       )}
-      <div
-        aria-hidden
-        hidden={trying}
-        style={backgroundFadeMaskStyle}
-        className="pointer-events-none absolute left-[calc(50%-50vw)] top-0 z-0 h-[calc(var(--sheet-line)+60px)] w-screen overflow-hidden md:h-[calc(var(--sheet-line)+102px)]"
-      >
-        <ShopScene />
-      </div>
+      {!trying && (
+        <ShopStall
+          offer={giftMode ? undefined : offer}
+          context={merchantContext}
+          dealsKey={dealsKey}
+          loading={loading}
+          onSale={setSaleWaiting}
+        />
+      )}
 
-      <div className={cn('relative z-[1] shrink-0', trying
+      <div className={cn('pointer-events-none relative z-[1] shrink-0', trying
         ? 'h-0 md:h-16' : 'h-[var(--sheet-line)]')}>
         {!trying && (
-          <>
             <button
               type="button"
               onClick={onOpenCatalog}
-              className="group absolute right-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex flex-col items-center gap-0.5 focus-visible:outline-none md:top-[5.5rem]"
+              className="group pointer-events-auto absolute right-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex flex-col items-center gap-0.5 focus-visible:outline-none md:top-[5.5rem]"
             >
               <span
                 className={cn(
@@ -740,43 +588,6 @@ export function ShopWindow({
                 Catalog
               </span>
             </button>
-
-            <div className="absolute bottom-0 left-0 md:left-1/2 md:-translate-x-[70%]">
-              <ShopKeeper
-                size={keeper}
-                merchant={
-                  <MerchantFrog
-                    ref={sellerRef}
-                    width={keeper.merchant}
-                    onReady={() => setSellerLive(true)}
-                  />
-                }
-                bubble={({ left, top }) => offer && !giftMode ? (
-                  <SellerPick
-                    pick={offer}
-                    left={left}
-                    top={top}
-                    onPreview={() => {
-                      if (!reduceMotion) sellerRef.current?.interact({ soft: true });
-                      offer.onPreview();
-                    }}
-                  />
-                ) : (
-                  <div className="absolute z-[26] h-0 w-0" style={{ left, top, '--bubble-max': isMd ? '15rem' : `min(15rem, calc(100vw - ${left + 44}px))` } as React.CSSProperties}>
-                    <FrogSpeechBubble
-                      rate={0}
-                      done={0}
-                      total={0}
-                      side
-                      name={SELLER_NAME}
-                      fixedMessage={sellerLine}
-                      className="!left-0 !top-0"
-                    />
-                  </div>
-                )}
-              />
-            </div>
-          </>
         )}
       </div>
 
@@ -790,7 +601,8 @@ export function ShopWindow({
         />
         <div className={cn('sticky z-20 -mx-4 mb-2 bg-background px-4 md:-mx-6 md:px-6 md:top-0',
           trying ? 'top-0 border-b border-border/60 pb-3 pt-[env(safe-area-inset-top)] md:pt-0 lg:col-start-2 lg:row-start-1 lg:mx-0 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:rounded-[24px] lg:border lg:px-4 lg:pb-5 lg:top-4'
-            : '-mt-3 top-[env(safe-area-inset-top)] py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background')}>
+            : '-mt-3 top-[env(safe-area-inset-top)] py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background',
+          !trying && !docked && 'rounded-t-[24px] before:hidden md:rounded-none')}>
           <div className={cn('flex items-center gap-2', trying && 'h-14 justify-end')}>
             {docked && <div aria-hidden className="w-[var(--balance-width,118px)] shrink-0" />}
             {!trying ? (

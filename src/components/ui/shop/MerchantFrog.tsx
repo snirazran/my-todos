@@ -35,38 +35,39 @@ const LAYOUT = new Layout({ fit: Fit.Contain, alignment: Alignment.BottomCenter 
 const ARTBOARD = 'main';
 const STATE_MACHINE = 'State Machine 1';
 const ARTBOARD_ASPECT = 121 / 175;
-const JUMP_HEADROOM = 0.2;
-const PENDING_INTERACT_TTL_MS = 1500;
-const PENDING_PURCHASE_TTL_MS = 10000;
+const JUMP_HEADROOM = 0.3;
+const MERCHANT_ASPECT = 1 / (ARTBOARD_ASPECT * (1 + JUMP_HEADROOM));
+const PENDING_TTL_MS: Record<MerchantGesture, number> = {
+  breathing: 500,
+  interact: 1500,
+  present: 3000,
+  purchase: 10000,
+};
 const HIT_TOLERANCE_PX = 6;
 const HIT_MIN_ALPHA = 8;
-const nextBreathDelayMs = () => 2700 + Math.random() * 500;
+const BREATH_AFTER_MS = 8000;
+const SETTLE_MS = 160;
 
-type MerchantState = 'idle' | 'breathing' | 'interact' | 'purchase';
-const STATES: ReadonlySet<string> = new Set<MerchantState>([
-  'idle',
-  'breathing',
-  'interact',
-  'purchase',
-]);
-
-export const merchantArtHeight = (width: number) => Math.round(width * ARTBOARD_ASPECT);
+export type MerchantGesture = 'breathing' | 'interact' | 'present' | 'purchase';
+type MerchantState = MerchantGesture | 'enter' | 'idle';
 
 export interface MerchantFrogHandle {
-  interact: (options?: { soft?: boolean }) => boolean;
+  interact: () => boolean;
+  present: () => void;
   purchase: () => void;
 }
 
 interface MerchantFrogProps {
-  width: number;
+  width: number | string;
   className?: string;
   pokeable?: boolean;
-  onReady?: () => void;
+  onEntered?: () => void;
+  onPoke?: () => void;
 }
 
 const MerchantFrog = memo(
   forwardRef<MerchantFrogHandle, MerchantFrogProps>(function MerchantFrog(
-    { width, className, pokeable = true, onReady },
+    { width, className, pokeable = true, onEntered, onPoke },
     ref,
   ) {
     const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -99,7 +100,8 @@ const MerchantFrog = memo(
       { shouldUseIntersectionObserver: false },
     );
 
-    useRiveVisibility(rive, wrapperRef, true, 'merchant');
+    const [awake, setAwake] = useState(true);
+    useRiveVisibility(rive, wrapperRef, awake, 'merchant');
 
     const viewModel = useViewModel(rive, { useDefault: true });
     const viewModelInstance = useViewModelInstance(viewModel, {
@@ -114,6 +116,10 @@ const MerchantFrog = memo(
       'interact',
       viewModelInstance,
     );
+    const { trigger: triggerPresent } = useViewModelInstanceTrigger(
+      'present',
+      viewModelInstance,
+    );
     const { trigger: triggerPurchase } = useViewModelInstanceTrigger(
       'purchase',
       viewModelInstance,
@@ -121,8 +127,10 @@ const MerchantFrog = memo(
 
     const [ready, setReady] = useState(false);
     const readyRef = useRef(false);
-    const onReadyRef = useRef(onReady);
-    onReadyRef.current = onReady;
+    const onEnteredRef = useRef(onEntered);
+    onEnteredRef.current = onEntered;
+    const onPokeRef = useRef(onPoke);
+    onPokeRef.current = onPoke;
     useEffect(() => {
       if (!rive || readyRef.current) return;
       let second = 0;
@@ -130,7 +138,6 @@ const MerchantFrog = memo(
         second = requestAnimationFrame(() => {
           readyRef.current = true;
           setReady(true);
-          onReadyRef.current?.();
         });
       });
       return () => {
@@ -168,59 +175,90 @@ const MerchantFrog = memo(
       };
     }, [rive]);
 
-    const stateRef = useRef<MerchantState>('idle');
-    const pendingInteractRef = useRef(0);
-    const pendingPurchaseRef = useRef(0);
+    const stateRef = useRef<MerchantState>('enter');
+    const enteredRef = useRef(false);
+    const breathedRef = useRef(false);
+    const pendingRef = useRef<{ gesture: MerchantGesture; at: number } | null>(null);
+    const restTimerRef = useRef(0);
+    const breathTimerRef = useRef(0);
 
     const canAnimate = () =>
       !!rive && readyRef.current && rive.isPlaying && !useRiveIdlePause.getState().idle;
 
-    const playInteract = () => {
-      pendingInteractRef.current = 0;
-      triggerInteract();
+    const play = (gesture: MerchantGesture) => {
+      pendingRef.current = null;
+      stateRef.current = gesture;
+      setAwake(true);
+      window.clearTimeout(restTimerRef.current);
+      window.clearTimeout(breathTimerRef.current);
+      if (gesture === 'breathing') triggerBreathing();
+      else if (gesture === 'interact') triggerInteract();
+      else if (gesture === 'present') triggerPresent();
+      else triggerPurchase();
     };
 
-    const playPurchase = () => {
-      pendingPurchaseRef.current = 0;
-      pendingInteractRef.current = 0;
-      triggerPurchase();
+    const request = (gesture: MerchantGesture) => {
+      if (canAnimate()) {
+        play(gesture);
+        return;
+      }
+      if (pendingRef.current?.gesture === 'purchase') return;
+      pendingRef.current = { gesture, at: performance.now() };
+      setAwake(true);
     };
 
     const flush = () => {
-      const now = performance.now();
-      if (pendingPurchaseRef.current) {
-        if (now - pendingPurchaseRef.current > PENDING_PURCHASE_TTL_MS) {
-          pendingPurchaseRef.current = 0;
-        } else if (canAnimate()) {
-          playPurchase();
-          return;
-        }
-      }
-      if (!pendingInteractRef.current) return;
-      if (now - pendingInteractRef.current > PENDING_INTERACT_TTL_MS) {
-        pendingInteractRef.current = 0;
-      } else if (stateRef.current === 'idle' && canAnimate()) {
-        playInteract();
-      }
+      const pending = pendingRef.current;
+      if (!pending) return;
+      if (performance.now() - pending.at > PENDING_TTL_MS[pending.gesture]) pendingRef.current = null;
+      else if (canAnimate()) play(pending.gesture);
     };
+
     const flushRef = useRef(flush);
     flushRef.current = flush;
+
+    const rest = () => {
+      stateRef.current = 'idle';
+      window.setTimeout(() => flushRef.current(), 0);
+      window.clearTimeout(restTimerRef.current);
+      restTimerRef.current = window.setTimeout(() => {
+        if (stateRef.current === 'idle' && !pendingRef.current) setAwake(false);
+      }, SETTLE_MS);
+      window.clearTimeout(breathTimerRef.current);
+      if (!breathedRef.current) {
+        breathTimerRef.current = window.setTimeout(() => {
+          if (stateRef.current !== 'idle') return;
+          breathedRef.current = true;
+          request('breathing');
+        }, BREATH_AFTER_MS);
+      }
+      if (enteredRef.current) return;
+      enteredRef.current = true;
+      onEnteredRef.current?.();
+    };
+    const restRef = useRef(rest);
+    restRef.current = rest;
 
     useEffect(() => {
       if (!rive) return;
       const onStateChange = (event: { data?: unknown }) => {
-        const states = Array.isArray(event.data) ? (event.data as string[]) : [];
-        const next = states.find((state) => STATES.has(state)) as MerchantState | undefined;
-        if (!next) return;
-        stateRef.current = next;
-        if (next === 'idle') flushRef.current();
+        if (Array.isArray(event.data) && event.data.includes('idle')) restRef.current();
       };
-      const onPlay = () => window.setTimeout(() => flushRef.current(), 0);
+      let frame = 0;
+      const onPlay = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => flushRef.current());
+        });
+      };
       rive.on(EventType.StateChange, onStateChange);
       rive.on(EventType.Play, onPlay);
       return () => {
         rive.off(EventType.StateChange, onStateChange);
         rive.off(EventType.Play, onPlay);
+        cancelAnimationFrame(frame);
+        window.clearTimeout(restTimerRef.current);
+        window.clearTimeout(breathTimerRef.current);
       };
     }, [rive]);
 
@@ -228,44 +266,11 @@ const MerchantFrog = memo(
       if (ready) flushRef.current();
     }, [ready]);
 
-    useEffect(() => {
-      if (!rive) return;
-      let t = 0;
-      const schedule = () => {
-        t = window.setTimeout(() => {
-          if (
-            readyRef.current &&
-            rive.isPlaying &&
-            !useRiveIdlePause.getState().idle &&
-            stateRef.current === 'idle' &&
-            !pendingInteractRef.current &&
-            !pendingPurchaseRef.current
-          ) {
-            triggerBreathing();
-          }
-          schedule();
-        }, nextBreathDelayMs());
-      };
-      schedule();
-      return () => window.clearTimeout(t);
-    }, [rive, triggerBreathing]);
-
-    const interact = (soft = false) => {
-      const state = stateRef.current;
-      const live = canAnimate();
-      if (live && state === 'idle') {
-        playInteract();
-        return true;
-      }
-      if (state === 'purchase') return false;
-      if (soft && (!live || state !== 'breathing' || pendingInteractRef.current)) return false;
-      pendingInteractRef.current = performance.now();
+    const interact = () => {
+      if (stateRef.current === 'breathing') pendingRef.current = { gesture: 'interact', at: performance.now() };
+      else if (stateRef.current === 'idle') request('interact');
+      else return false;
       return true;
-    };
-
-    const purchase = () => {
-      if (canAnimate()) playPurchase();
-      else pendingPurchaseRef.current = performance.now();
     };
 
     const interactRef = useRef(interact);
@@ -307,23 +312,22 @@ const MerchantFrog = memo(
         hitTest,
         poke: () => {
           hapticTick();
-          interactRef.current();
+          if (interactRef.current()) onPokeRef.current?.();
         },
       });
     }, [pokeable, hitTest]);
 
     useImperativeHandle(ref, () => ({
-      interact: (options) => interact(options?.soft),
-      purchase,
+      interact,
+      present: () => request('present'),
+      purchase: () => request('purchase'),
     }));
-
-    const height = Math.round(merchantArtHeight(width) * (1 + JUMP_HEADROOM));
 
     return (
       <div
         ref={wrapperRef}
         className={className}
-        style={{ width, height, position: 'relative' }}
+        style={{ width, aspectRatio: MERCHANT_ASPECT, position: 'relative' }}
       >
         {(file || fallbackSrc) && (
           <RiveComponent
