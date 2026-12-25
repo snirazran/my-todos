@@ -131,10 +131,11 @@ export type PackScene = {
 export type PackPainter = {
   resize: (width: number, height: number) => void;
   paint: (scene: PackScene) => void;
+  dress: (art: PackImages) => void;
   dispose: () => void;
 };
 
-type PackImages = {
+export type PackImages = {
   body: HTMLImageElement;
   strip: HTMLImageElement;
   foil: HTMLImageElement;
@@ -310,10 +311,11 @@ function glPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter | nu
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
 
+  const handles: (WebGLTexture | null)[] = [];
   const texture = (image: HTMLImageElement, unit: number, repeat: boolean) => {
-    const handle = gl.createTexture();
+    handles[unit] ??= gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, handle);
+    gl.bindTexture(gl.TEXTURE_2D, handles[unit]);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     const mip = !!modern || repeat;
@@ -383,8 +385,10 @@ function glPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter | nu
   return {
     resize(width, height) {
       const dpr = Math.min(2.5, window.devicePixelRatio || 1);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const across = Math.round(width * dpr);
+      const down = Math.round(height * dpr);
+      if (canvas.width !== across) canvas.width = across;
+      if (canvas.height !== down) canvas.height = down;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(at.size, width, height);
     },
@@ -403,13 +407,18 @@ function glPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter | nu
         draw(strip, 1, 0, PACK_TEAR, 0, top.flying?.alpha ?? pack.alpha);
       }
     },
+    dress(next) {
+      texture(next.body, 0, false);
+      texture(next.strip, 1, false);
+    },
     dispose() {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
 }
 
-function flatPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter {
+function flatPainter(canvas: HTMLCanvasElement, first: PackImages): PackPainter {
+  let art = first;
   const ctx = canvas.getContext('2d');
   let dpr = 1;
   return {
@@ -447,6 +456,9 @@ function flatPainter(canvas: HTMLCanvasElement, art: PackImages): PackPainter {
       ctx.translate((side * pack.width) / 2, -height / 2 + stripHeight);
       ctx.rotate(side * 0.5 * strip.tear ** 1.3);
       ctx.drawImage(art.strip, side > 0 ? -pack.width : 0, -stripHeight, pack.width, stripHeight);
+    },
+    dress(next) {
+      art = next;
     },
     dispose() {},
   };

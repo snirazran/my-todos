@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { usePackTilt } from '@/hooks/usePackTilt';
-import { createHoloPainter, loadPackImages, type PackPainter } from '@/lib/packs/packRenderer';
+import { leaveHolo, takeHolo } from '@/lib/packs/holoStage';
+import { loadPackImages, type PackPainter } from '@/lib/packs/packRenderer';
 import { packLargeSrc, PACK_REST, type PackTier } from '@/lib/packs/tiers';
 import styles from './HoloPack.module.css';
 
@@ -28,10 +29,6 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
   useEffect(() => {
     const node = box.current;
     if (!node || still) return;
-    const screen = document.createElement('canvas');
-    screen.className = styles.holo;
-    screen.setAttribute('aria-hidden', 'true');
-    node.append(screen);
     const rest = PACK_REST[tier];
     let painter: PackPainter | null = null;
     let asked = false;
@@ -88,19 +85,20 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
       }
       asked = true;
       const art = await loadPackImages(tier).catch(() => null);
-      if (!alive || !art) return;
-      painter = createHoloPainter(screen, art);
-      if (!painter) return;
+      asked = false;
+      if (!alive || !art || !wanted.current || painter) return;
+      const stage = takeHolo(art, lost);
+      if (!stage) return;
+      painter = stage.painter;
+      stage.canvas.className = styles.holo;
+      node.append(stage.canvas);
       painter.resize(node.offsetWidth * WIDE, node.offsetHeight * TALL);
       draw();
-      screen.style.opacity = '1';
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (alive && painter) node.dataset.drawn = '';
       }));
       run();
     };
-    wake.current = () => void start();
-    if (wanted.current) void start();
 
     const aim = (event: PointerEvent) => {
       const rect = node.getBoundingClientRect();
@@ -116,16 +114,16 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
       cancelAnimationFrame(frame);
       frame = 0;
       painter = null;
-      screen.style.opacity = '0';
       delete node.dataset.drawn;
     };
+    wake.current = () => void start();
+    if (wanted.current) void start();
     const resized = new ResizeObserver(() => {
       if (!painter) return;
       painter.resize(node.offsetWidth * WIDE, node.offsetHeight * TALL);
       draw();
     });
     resized.observe(node);
-    screen.addEventListener('webglcontextlost', lost);
     node.addEventListener('pointerdown', aim);
     node.addEventListener('pointermove', follow);
     node.addEventListener('pointerleave', free);
@@ -136,16 +134,13 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
       wake.current = null;
       cancelAnimationFrame(frame);
       resized.disconnect();
-      screen.removeEventListener('webglcontextlost', lost);
       node.removeEventListener('pointerdown', aim);
       node.removeEventListener('pointermove', follow);
       node.removeEventListener('pointerleave', free);
       window.removeEventListener('pointerup', free);
       window.removeEventListener('pointercancel', free);
-      painter?.dispose();
-      screen.width = 0;
-      screen.height = 0;
-      screen.remove();
+      painter = null;
+      leaveHolo(lost);
       delete node.dataset.drawn;
     };
   }, [tier, still, sway]);

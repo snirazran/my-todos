@@ -41,7 +41,7 @@ export const NOT_INCLUDED = '—';
 
 export const PLUS_PERKS = {
   flies: { label: 'Flies from quests', free: '1×', plus: '2×' },
-  gifts: { label: 'Prizes in every gift', free: '1', plus: '2' },
+  gifts: { label: 'Prizes in every pack', free: '1', plus: '2' },
   stickers: { label: 'Daily stickers', free: String(DAILY_PER_TIER), plus: String(2 * DAILY_PER_TIER) },
   special: {
     label: 'Special items a day',
@@ -81,7 +81,7 @@ const CORE: PerkId[] = ['flies', 'gifts', 'special', 'season'];
 
 const BENEFITS: Record<PerkId, PlusBenefit> = {
   flies: { icon: 'x2', title: 'Double flies on daily quests', body: 'Save up for outfits and furniture faster.' },
-  gifts: { icon: 'closetPacks', title: 'Two prizes in every gift', body: 'Open one gift and get two surprises.' },
+  gifts: { icon: 'closetPacks', title: 'Two prizes in every pack', body: 'Open one pack and get two surprises.' },
   stickers: { icon: 'buddyUp', title: 'Animated stickers', body: 'Send friends a new selection of animated stickers every day.' },
   special: { icon: 'store', title: `${SHOP_TOTAL} Special picks a day`, body: `Get ${DEFAULT_SHOP_SALES.saleDiscountPercent}% off one shop pick every day.` },
   season: { icon: 'wardrobe', title: 'Extra season rewards', body: 'Unlock the Plus track as you finish tasks.' },
@@ -125,7 +125,7 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
     benefits: [
       { icon: 'wardrobe', title: 'Season rewards', body: `Finish tasks to unlock extra prizes for ${name} as you climb.` },
       { icon: 'x2', title: 'Double quest flies', body: 'Spend them on outfits and furniture in the shop.' },
-      { icon: 'closetPacks', title: 'Two prizes per gift', body: 'Hit your weekly Leap goal for an extra gift, too.' },
+      { icon: 'closetPacks', title: 'Two prizes per pack', body: 'Hit your weekly Leap goal for an extra gift, too.' },
     ],
   };
   if (placement === 'plus_preview_ended') return {

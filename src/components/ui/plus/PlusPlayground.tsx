@@ -92,7 +92,7 @@ export const EMPTY_DEMO: DemoState = { scene: null, trick: null, gift: null, que
 
 const scenes: Array<{ id: Scene; label: string; icon: IconName | 'buddy' }> = [
   { id: 'companion', label: 'Buddy', icon: 'buddy' },
-  { id: 'gifts', label: 'Gifts', icon: 'closetPacks' },
+  { id: 'gifts', label: 'Packs', icon: 'closetPacks' },
   { id: 'quests', label: 'Quests', icon: 'quests' },
   { id: 'rest', label: 'Days off', icon: 'dayOff' },
 ];
@@ -252,7 +252,7 @@ export function PlusPlayground({
   const benefitLabels: Record<Scene, string> = {
     feature: intro ? 'Your Plus gift' : stickers ? 'Animated stickers' : coach ? 'Weekly AI coach' : fromPreview ? 'Your recap' : 'For you',
     companion: 'Golden firefly buddy',
-    gifts: 'Two prizes per gift',
+    gifts: 'Two prizes per pack',
     quests: 'Double quest flies',
     rest: 'Streak protection',
     season: 'Season rewards',
@@ -335,7 +335,7 @@ export function PlusPlayground({
   }[moment ?? 'room'];
   const story = {
     companion: { title: `A golden firefly for ${pet}`, text: 'Only with Plus, at home and in the closet.' },
-    gifts: { title: 'Two prizes in every gift', text: 'Free gives one. Plus adds another.' },
+    gifts: { title: 'Two prizes in every pack', text: 'Free gives one. Plus adds another.' },
     quests: { title: 'Quests pay double', text: 'One daily quest, twice the flies.' },
     rest: { title: 'Keep your streak', text: 'A free Lily Pad covers one day off a month.' },
     finale: { title: 'Everything in Plus', text: `Same tasks. More for ${pet}.` },
@@ -637,7 +637,7 @@ export function PlusPlayground({
   const showRow = scene === 'quests' || scene === 'gifts' || moment === 'leap' || !!featured;
   const perks: Perk[] = [
     { id: 'companion', art: <BuddyIcon size={44} />, value: 'Firefly', label: 'buddy' },
-    { id: 'gifts', art: <Icon name="closetPacks" size={40} />, value: '2 prizes', label: 'in every gift' },
+    { id: 'gifts', art: <Icon name="closetPacks" size={40} />, value: '2 prizes', label: 'in every pack' },
     { id: 'quests', art: <Icon name="x2" size={40} />, value: 'Double flies', label: 'on daily quests' },
     { id: 'rest', art: <Icon name="dayOff" size={42} />, value: '1 day off', label: 'every month' },
   ];

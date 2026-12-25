@@ -15,9 +15,9 @@ const progress = { have: 2, total: 5 };
 const ENTRIES: Record<string, PeekEntry> = {
   hat: { prize: { kind: 'item', item: wizard, amount: 1 }, status: 'win', how: 'Finish 5 goals today to win it', progress, tag: 'Tier 4' },
   skin: { prize: { kind: 'item', item: blue, amount: 1 }, status: 'plus', how: 'You already reached Tier 5. It’s waiting for you.', tag: 'Tier 5', upgrade: { title: 'Unlock with Plus', sub: '3 rewards ready for you', run: () => {} } },
-  pack: { prize: { kind: 'item', item: pack(1, 'Rare Gift'), amount: 1 }, status: 'win', how: 'Invite 5 friends to win it', progress, tag: 'Tier 6' },
-  gold: { prize: { kind: 'item', item: pack(2, 'Legendary Gift'), amount: 1 }, status: 'ready', how: 'Quest done. Go get it!', action: { label: 'Claim', run: () => {} } },
-  plain: { prize: { kind: 'item', item: pack(0, 'Common Gift'), amount: 2 }, status: 'won', how: 'Yours since you reached Tier 2' },
+  pack: { prize: { kind: 'item', item: pack(1, 'Moonglow Pack'), amount: 1 }, status: 'win', how: 'Invite 5 friends to win it', progress, tag: 'Tier 6' },
+  gold: { prize: { kind: 'item', item: pack(2, 'Sunburst Pack'), amount: 1 }, status: 'ready', how: 'Quest done. Go get it!', action: { label: 'Claim', run: () => {} } },
+  plain: { prize: { kind: 'item', item: pack(0, 'Dewdrop Pack'), amount: 2 }, status: 'won', how: 'Yours since you reached Tier 2' },
   flies: { prize: { kind: 'flies', amount: '50' }, status: 'win', how: 'Finish 5 goals today to win them', progress },
   lily: { prize: { kind: 'lily', amount: 1 }, status: 'missed', how: 'There isn’t enough time left to reach Tier 9' },
   mystery: { prize: { kind: 'mystery', rarity: 'epic', pool: [viking, { ...viking, id: 'v2', slot: 'skin', riveIndex: 4 }, { ...viking, id: 'v3', slot: 'body', riveIndex: 5 }] }, status: 'win', how: 'Finish 20 tasks this week to win it', progress: { have: 12, total: 20 } },
@@ -49,7 +49,7 @@ export default function PrizesPreview() {
       <button type="button" data-peek="odds" className="h-12 rounded-2xl bg-primary font-black text-primary-foreground" onClick={() => setOdds(true)}>
         Chances
       </button>
-      <GiftOddsSheet open={odds} onClose={() => setOdds(false)} giftId="gift_box_2" name="Rare Gift" color={1} />
+      <GiftOddsSheet open={odds} onClose={() => setOdds(false)} giftId="gift_box_2" name="Moonglow Pack" color={1} />
     </main>
   );
 }

@@ -124,7 +124,7 @@ const HELP_CATEGORIES: HelpCategory[] = [
       },
       {
         q: 'What can I spend flies on?',
-        a: 'Use flies in the Shop for cosmetics and backgrounds to customize your frog, or to skip ahead a tier on the season pass. Gift boxes are not for sale — you earn those.',
+        a: 'Use flies in the Shop for cosmetics and backgrounds to customize your frog, or to skip ahead a tier on the season pass. Packs are not for sale — you earn those.',
       },
       {
         q: 'What can I do with duplicate items?',
@@ -142,16 +142,16 @@ const HELP_CATEGORIES: HelpCategory[] = [
         a: 'Open your Closet to equip skins, hats, body items, held items, and backgrounds you own.',
       },
       {
-        q: 'What are gift boxes?',
-        a: 'Gift boxes come in Common, Rare, and Legendary rarities and contain random cosmetics. Rarer boxes have better odds for rare items. You earn them from quests, streaks and the season pass — they are never bought.',
+        q: 'What are packs?',
+        a: 'Packs come in three kinds — Dewdrop, Moonglow and Sunburst — and contain random cosmetics. Moonglow has better odds for rare items than Dewdrop, and Sunburst has the best. You earn them from quests, streaks and the season pass — they are never bought.',
       },
       {
-        q: 'How do I see a gift\'s odds?',
-        a: 'Tap the "?" on any gift in your inventory — or "Drop Rates" on its card in the Gifts tab — for the exact chance of every item and rarity in that box, plus how the Luck guarantees work.',
+        q: 'How do I see a pack\'s odds?',
+        a: 'Tap the "?" on any pack in your inventory — or "Drop Rates" on its card in the Packs tab — for the exact chance of every item and rarity in that pack, plus how the Luck guarantees work.',
       },
       {
-        q: 'How do I open a gift?',
-        a: 'Tap the gift in your inventory and open it to reveal the item inside.',
+        q: 'How do I open a pack?',
+        a: 'Tap the pack in your inventory and open it to reveal the item inside.',
       },
       {
         q: 'Can I trade items?',

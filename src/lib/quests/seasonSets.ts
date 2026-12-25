@@ -1,6 +1,7 @@
 import QuestSeasonModel, { type QuestSeasonDoc } from '@/lib/models/QuestSeason';
 import { normalizeSeasonSet } from '@/lib/quests/seasonLadder';
 import CatalogItemModel from '@/lib/models/CatalogItem';
+import { packName } from '@/lib/packs/names';
 import { getZonedYMD } from '@/lib/utils';
 import { nextPreviewPrize, previewRows, type PrizeItem } from '@/lib/plus/rewards';
 import {
@@ -84,7 +85,7 @@ export async function loadPreviewSeason(
       { id: { $in: Array.from(ids) }, hidden: { $ne: true } },
       { id: 1, name: 1, slot: 1, riveIndex: 1, _id: 0 },
     ).lean<Array<PrizeItem & { id: string }>>();
-    const nextPrize = nextPreviewPrize(pass, Object.fromEntries(items.map((item) => [item.id, item])), owned);
+    const nextPrize = nextPreviewPrize(pass, Object.fromEntries(items.map((item) => [item.id, { ...item, name: packName(item) }])), owned);
     return { seasonSet, nextPrize };
   } catch {
     return { seasonSet };

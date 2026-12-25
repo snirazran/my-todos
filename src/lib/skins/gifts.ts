@@ -2,6 +2,7 @@ import CatalogItemModel from '@/lib/models/CatalogItem';
 import GiftDropConfigModel from '@/lib/models/GiftDropConfig';
 import BackgroundModel from '@/lib/models/Background';
 import connectMongo from '@/lib/mongoose';
+import { packName } from '@/lib/packs/names';
 import { BACKGROUNDS_RETIRED, DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds/constants';
 import { CATALOG, type ItemDef, type Rarity } from './catalog';
 import { isObtainableAt } from './availability';
@@ -84,7 +85,7 @@ function itemToDef(item: {
   };
   return {
     id: item.id,
-    name: item.name,
+    name: packName(item),
     slot: item.slot,
     rarity: item.rarity,
     riveIndex: item.riveIndex,

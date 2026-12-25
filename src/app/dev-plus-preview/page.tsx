@@ -48,11 +48,11 @@ const outfit = (name: string, slot: 'hat' | 'body' | 'hand_item', riveIndex: num
 const flies = (amount: number): Prize => ({ reward: { type: 'FLIES', amount } });
 const tiers = [
   { tier: 1, free: [flies(2)], plus: [outfit('Wizard Hat', 'hat', 2)] },
-  { tier: 2, free: [gift('gift_box_rare', 'Fancy Gift')], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 2, free: [gift('gift_box_rare', 'Moonglow Pack')], plus: [gift('gift_box_rare', 'Moonglow Pack')] },
   { tier: 3, free: [flies(3)], plus: [outfit('Aurora Staff', 'hand_item', 44)] },
-  { tier: 4, free: [flies(2)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 4, free: [flies(2)], plus: [gift('gift_box_rare', 'Moonglow Pack')] },
   { tier: 5, free: [flies(5)], plus: [outfit('Cozy Scarf', 'body', 13)] },
-  { tier: 6, free: [flies(2)], plus: [gift('gift_box_rare', 'Fancy Gift')] },
+  { tier: 6, free: [flies(2)], plus: [gift('gift_box_rare', 'Moonglow Pack')] },
   { tier: 7, free: [flies(3)], plus: [outfit('Aurora Crown', 'hat', 44)] },
 ];
 
@@ -76,7 +76,7 @@ const SAMPLE_FOCUS: Record<string, PlusFocus> = {
   },
   leap_leagues: {
     kind: 'leap', league: 'Lily Garden', current: true, landed: true, target: 20, days: 3,
-    prizes: [gift('gift_box_legendary', 'Amazing Gift'), gift('gift_box_rare', 'Fancy Gift'), flies(4)],
+    prizes: [gift('gift_box_legendary', 'Sunburst Pack'), gift('gift_box_rare', 'Moonglow Pack'), flies(4)],
   },
 };
 

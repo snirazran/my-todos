@@ -125,7 +125,7 @@ const SLOT_LABEL: Record<WardrobeSlot, string> = {
   hat: 'Hat',
   body: 'Body',
   hand_item: 'Held',
-  container: 'Gift',
+  container: 'Pack',
 };
 
 /* ---------------- Main Panel ---------------- */
@@ -1701,7 +1701,7 @@ function WardrobeManagerContent({
                             ? []
                             : [{ id: 'background', label: 'Backgrounds', icon: <AppIcon name="closetBackgrounds" /> }]),
                           ...(activeTab === 'inventory'
-                            ? [{ id: 'container', label: 'Gifts', icon: <AppIcon name="closetPacks" /> }]
+                            ? [{ id: 'container', label: 'Packs', icon: <AppIcon name="closetPacks" /> }]
                             : []),
                           ...(activeTab === 'inventory' && embedded
                             ? [{ id: 'album', label: 'Album', icon: <AppIcon name="closetAlbum" /> }]
@@ -1786,7 +1786,7 @@ function WardrobeManagerContent({
                     ownedGiftCards.length === 0 ? (
                       <ClosetEmptyPrompt
                         icon={<AppIcon name="closetPacks" className="h-12 w-12" />}
-                        line="Finish quests and keep your streak to earn gifts!"
+                        line="Finish quests and keep your streak to earn packs!"
                         action={{ label: 'See quests', onClick: () => router.push('/quests') }}
                       />
                     ) : (

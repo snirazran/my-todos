@@ -101,6 +101,14 @@
   border-radius: 26px 26px 0 0;
   background: linear-gradient(180deg, var(--win-paper), #fff);
 }
+.swarm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.flySpot {
+  position: absolute;
+}
 .backing {
   position: absolute;
   inset: 0;
@@ -331,6 +339,9 @@
   .window {
     height: 174px;
   }
+  .swarm {
+    scale: 0.81;
+  }
   .frog {
     width: 304px;
     height: 304px;
@@ -359,6 +370,9 @@
   .window {
     height: 246px;
   }
+  .swarm {
+    scale: 1.15;
+  }
   .frog {
     width: 420px;
     height: 420px;
@@ -385,7 +399,7 @@
       letter-wave 5.2s ease-in-out calc(1.9s + var(--i) * 70ms) infinite;
   }
   .title[data-shown][data-calm] .letter {
-    animation: letter-wave 5.2s ease-in-out calc(1.2s + var(--i) * 70ms) infinite;
+    animation: letter-wave 5.2s ease-in-out calc(var(--wave, 1.2s) + var(--i) * 70ms) infinite;
   }
   .burst {
     animation: turn 38s linear infinite;
@@ -398,6 +412,9 @@
   }
   .card[data-live] .item {
     animation: item-hop 760ms linear 60ms, item-float 3.6s ease-in-out 900ms infinite;
+  }
+  .flySpot {
+    animation: fly-hover 2.6s ease-in-out calc(var(--i) * -0.43s) infinite;
   }
   .frogIn[data-drawn][data-pop] {
     animation: frog-in 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -420,6 +437,10 @@
   transform: scale(var(--grow, 1.22));
 }
 
+@keyframes fly-hover {
+  0%, 100% { transform: translate(0, 2.5px); }
+  50% { transform: translate(1.5px, -2.5px); }
+}
 @keyframes letter-in {
   0% { opacity: 0; scale: 0; rotate: -24deg; }
   16% { opacity: 1; scale: 0.86; }

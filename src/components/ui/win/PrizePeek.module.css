@@ -450,6 +450,23 @@
 .tag {
   opacity: 0.85;
 }
+.plusTag {
+  position: relative;
+  padding: 1px 8px 2px 21px;
+  border-radius: 99px;
+  background: #f5c84c;
+  box-shadow: 0 2px 0 #a87a0e;
+  color: #3a2700;
+  line-height: 17px;
+}
+.plusTag > :first-child {
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 25px;
+  height: 25px;
+  translate: 0 -54%;
+}
 
 @media (max-height: 760px) {
   .column {
