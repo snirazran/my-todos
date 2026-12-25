@@ -6,6 +6,9 @@ import { usePackTilt } from '@/hooks/usePackTilt';
 const LEAN = 15;
 const NOD = 11;
 const SWAY = 5;
+const PHONE = 0.8;
+const TOUCH_SPRING = { pull: 130, drag: 15 };
+const PHONE_SPRING = { pull: 420, drag: 38 };
 const REST = 'perspective(900px) rotateY(0deg) rotateX(0deg)';
 
 export function useCardPlay(card: RefObject<HTMLElement | null>, active: boolean) {
@@ -41,9 +44,13 @@ export function useCardPlay(card: RefObject<HTMLElement | null>, active: boolean
       last = at;
       const touch = finger.current;
       const ease = Math.min(1, (at - started) / 700);
-      const goal = touch ? { x: touch.x, y: touch.y } : { x: -sway.current(at / 1000) * (SWAY / LEAN) * ease, y: 0 };
-      now.vx += ((goal.x - now.x) * 130 - now.vx * 15) * step;
-      now.vy += ((goal.y - now.y) * 130 - now.vy * 15) * step;
+      const held = sway.current(at / 1000);
+      const reach = (held.phone ? PHONE : SWAY / LEAN) * ease;
+      const goalX = touch ? touch.x : held.x * reach;
+      const goalY = touch ? touch.y : held.y * reach;
+      const { pull, drag } = held.phone && !touch ? PHONE_SPRING : TOUCH_SPRING;
+      now.vx += ((goalX - now.x) * pull - now.vx * drag) * step;
+      now.vy += ((goalY - now.y) * pull - now.vy * drag) * step;
       now.x += now.vx * step;
       now.y += now.vy * step;
       node.style.transform = `perspective(900px) rotateY(${(now.x * LEAN).toFixed(2)}deg) rotateX(${(-now.y * NOD).toFixed(2)}deg)`;

@@ -865,7 +865,7 @@ export default function TryPage() {
                   </div>
 
                   <div className="flex items-center gap-3 border-t border-dashed border-amber-300/70 bg-amber-50 px-4 py-3 dark:bg-amber-950/20">
-                    <PackArt tier="simple" lively className="-my-1 h-[60px]" />
+                    <PackArt tier="simple" lively className="-my-1 h-[60px] w-[41px]" />
                     <p className="text-left text-[13px] font-bold leading-snug text-amber-900 dark:text-amber-200">
                       Another gift is waiting in the app. Unwrap it the first
                       time you sign in there.

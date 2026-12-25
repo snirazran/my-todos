@@ -179,7 +179,7 @@ function TileArtView({ tile, live }: { tile: RollTile; live?: boolean }) {
     return <img src="/widgets/Fly.svg" alt="" draggable={false} className="h-12 w-12" />;
   }
   if (tile.art === 'gift') {
-    return <PackArt tier={packTierForColor(tile.giftColor)} lively={live} className="h-[74px]" />;
+    return <PackArt tier={packTierForColor(tile.giftColor)} lively={live} className="h-[74px] w-[50px]" />;
   }
   if (tile.art === 'lily') {
     // eslint-disable-next-line @next/next/no-img-element

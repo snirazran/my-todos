@@ -142,6 +142,7 @@
   100% { transform: scale(1); }
 }
 .heroPack {
+  width: 127px;
   height: 188px;
 }
 .hug {
@@ -291,6 +292,7 @@
   place-items: center;
 }
 .prizePack {
+  width: 57px;
   height: 84px;
 }
 .prizeName {
@@ -364,6 +366,7 @@
     margin-top: 18px;
   }
   .heroPack {
+    width: 92px;
     height: 136px;
   }
 }

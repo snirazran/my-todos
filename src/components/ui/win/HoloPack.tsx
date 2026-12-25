@@ -42,6 +42,7 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
     let finger: number | null = null;
     let lean = 0;
     let speed = 0;
+    let nod = 0;
 
     const draw = () => {
       const width = node.offsetWidth;
@@ -52,20 +53,24 @@ export function HoloPack({ tier, live }: { tier: PackTier; live: boolean }) {
           scaleX: 1, scaleY: 1, squeeze: 0, crumple: 0, alpha: 1,
         },
         strip: { tear: 0, flying: null },
-        holo: { shine: rest.shine + lean * 1.1, strength: rest.strength, glare: rest.glare + 0.5 * Math.min(1, Math.abs(lean) * 1.3) },
+        holo: { shine: rest.shine + lean * 1.1 + nod * 0.5, strength: rest.strength, glare: rest.glare + 0.5 * Math.min(1, Math.abs(lean) * 1.3) },
       });
     };
     const paint = (at: number) => {
       const step = Math.min(0.032, last ? (at - last) / 1000 : 0);
       last = at;
       const ease = Math.min(1, (at - started) / 700);
-      const goal = !wanted.current ? 0 : finger ?? sway.current(at / 1000) * SWAY * ease;
-      speed += ((goal - lean) * 130 - speed * 16) * step;
+      const held = sway.current(at / 1000);
+      const goal = !wanted.current ? 0 : finger ?? held.x * SWAY * ease;
+      const byPhone = wanted.current && finger === null && held.phone;
+      speed += ((goal - lean) * (byPhone ? 420 : 130) - speed * (byPhone ? 38 : 16)) * step;
+      nod += ((byPhone ? held.y * SWAY * ease : 0) - nod) * (1 - Math.exp(-step * 12));
       lean += speed * step;
       const over = !wanted.current && Math.abs(lean) < 0.004 && Math.abs(speed) < 0.05;
       if (over) {
         lean = 0;
         speed = 0;
+        nod = 0;
       }
       draw();
       frame = over ? 0 : requestAnimationFrame(paint);

@@ -331,6 +331,7 @@
   pointer-events: none;
 }
 .winPackArt {
+  width: min(223px, 29.7vh);
   height: min(330px, 44vh);
 }
 .stage:is([data-phase='pack'], [data-phase='ready']) .winPack {
