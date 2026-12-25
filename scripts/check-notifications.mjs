@@ -318,7 +318,7 @@ test('a story reserves only the matching unanswered trip, then expires', async t
   await sweep();
   assert.equal(messages.length, 1);
   assert.equal(messages[0].data.type, 'adventure_back');
-  assert.match(messages[0].notification.body, /snail.*How do I wait nicely\?/);
+  assert.match(messages[0].notification.body, /snail.*sighed eleven times/);
   const destination = () => tap(messages[0].data).then(response => response.json());
   assert.equal((await destination()).episode, 'train-02');
   extra.adventure.talk = { choice: 'a' };

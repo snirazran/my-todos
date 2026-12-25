@@ -127,7 +127,7 @@ export function useHomeAdventure({
     if (departure === null || !away || departure !== startedAt) return;
     const sendoff = window.setTimeout(() => {
       setSpeechCue({
-        text: "You did it! I'll bring you back something!",
+        text: "You did it! I'll bring you back a story!",
         at: Date.now(),
       });
     }, reduceMotion ? 100 : 1050);
