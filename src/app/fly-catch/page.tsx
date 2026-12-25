@@ -1,26 +1,28 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import ThornHop from '@/components/fly-game/ThornHop';
-import { openGraphFor } from '@/lib/seo';
+import { sharePreview } from '@/lib/shareMessages';
+import { previewTags, type ShareParams } from '@/lib/shareMetadata';
 
-export const metadata: Metadata = {
-  title: 'Thorn Hop: the daily frog game',
-  description:
-    'Fly your frog from tree to tree, grab the flies and don’t touch the thorns. Everyone gets the same course each day, and your best run counts.',
-  alternates: { canonical: '/fly-catch' },
-  openGraph: {
-    ...openGraphFor({
-      title: 'Can you beat my Thorn Hop score?',
-      description: 'Same thorns for everyone today. Tap to flap.',
-      path: '/fly-catch',
-    }),
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Thorn Hop',
-    description: 'Dodge the same thorns as your friends. A new course every day.',
-  },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<ShareParams>;
+}): Promise<Metadata> {
+  const { challenge, day } = await searchParams;
+  const score = Number(challenge);
+  const valid = Number.isSafeInteger(score) && score > 0 && score < 1000;
+  const query = valid
+    ? `?${new URLSearchParams({ challenge: String(score), ...(typeof day === 'string' ? { day: day.slice(0, 10) } : {}) })}`
+    : '';
+  return {
+    title: 'Thorn Hop: the daily frog game',
+    description:
+      'Fly your frog from tree to tree, grab the flies and don’t touch the thorns. Everyone gets the same course each day, and your best run counts.',
+    alternates: { canonical: '/fly-catch' },
+    ...previewTags(sharePreview('game', { score: valid ? score : undefined }), `/fly-catch${query}`),
+  };
+}
 
 export default function FlyCatchPage() {
   return (

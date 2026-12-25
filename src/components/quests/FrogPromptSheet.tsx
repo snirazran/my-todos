@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useSWR from 'swr';
 import { shareLink } from '@/lib/share';
-import { SITE_URL } from '@/lib/seo';
+import { questionMessage, questionUrl } from '@/lib/shareMessages';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookHeart, Check, HeartPulse, Lock, X } from 'lucide-react';
 import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
@@ -249,17 +249,11 @@ export function FrogPromptSheet({
 
   const share = async () => {
     if (!block?.promptQuestion) return;
-    const choice = options.find((option) => option.id === picked);
-    const answer = choice ? `I picked ${choice.emoji ? `${choice.emoji} ` : ''}${choice.label}. ` : '';
-    const choices = options.every(option => block.promptQuestion?.toLowerCase().includes(option.label.toLowerCase()))
-      ? '' : `\n${options.map(option => option.label).join(' / ')}`;
     setError(null);
     const result = await shareLink({
-      title: 'Join me on Frogress',
-      text: `${block.promptQuestion}${choices}\n${answer}${invitation?.reply ?? 'What’s your pick?'}\n\nJoin me on Frogress 🐸 Let’s tackle a goal together and earn flies for our frogs.`,
-      url: friend?.code ? `${SITE_URL}/?friend=${encodeURIComponent(friend.code)}` : SITE_URL,
+      ...questionMessage(block.promptQuestion, options, invitation?.reply),
+      url: questionUrl(friend?.code, block.promptId),
       dialogTitle: 'Invite a friend',
-      copyWithText: true,
     });
     setShared(result === 'copied');
     if (result === 'failed') setError('Couldn’t share the invite. Please try again.');

@@ -23,6 +23,7 @@ import { playBoxShake, playCelebrate, playEquip, playPop, playThwip } from '@/li
 import { rarityEmote } from '@/lib/frogEmotes';
 import { hapticImpact, hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { shareLink } from '@/lib/share';
+import { giftMessage, inviteUrl } from '@/lib/shareMessages';
 import { cn } from '@/lib/utils';
 
 const FRONT_PAD = 0.641;
@@ -138,7 +139,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.code) throw new Error(data?.error || 'Failed to create invite');
     void refreshStatus();
-    return `${window.location.origin}/?ref=${encodeURIComponent(data.code)}`;
+    return inviteUrl(data.code, window.location.origin);
   };
 
   const wrap = async () => {
@@ -191,8 +192,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
     setSharing(true);
     setError(null);
     const result = await shareLink({
-      title: 'A gift for you on Frogress',
-      text: `I picked a gift for you on Frogress: the ${name} 🎁 Join with my link to claim it!`,
+      ...giftMessage(),
       url: link.current,
       dialogTitle: 'Send a gift',
     });

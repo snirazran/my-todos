@@ -12,6 +12,7 @@ import { SheetEnteredContext, useEntrance } from '@/lib/sheetEntered';
 import { isNativeScan, parseFriendValue } from '@/lib/friends/scan';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { shareLink } from '@/lib/share';
+import { friendMessage, friendUrl } from '@/lib/shareMessages';
 
 type Tab = 'scan' | 'mycode';
 
@@ -148,7 +149,7 @@ function MyCodeView({
 
   const shareUrl =
     data?.code && typeof window !== 'undefined'
-      ? `${window.location.origin}/?friend=${encodeURIComponent(data.code)}`
+      ? friendUrl(data.code, window.location.origin)
       : '';
 
   useEffect(() => {
@@ -175,8 +176,7 @@ function MyCodeView({
   const handleShare = useCallback(async () => {
     if (!shareUrl) return;
     const result = await shareLink({
-      title: 'Add me on Frogress!',
-      text: `Add me as a friend on Frogress — my code is ${data?.code ?? ''}`,
+      ...friendMessage(),
       url: shareUrl,
       dialogTitle: 'Add me on Frogress',
     });
@@ -186,7 +186,7 @@ function MyCodeView({
         share_surface: 'friend_qr',
       });
     }
-  }, [shareUrl, data?.code]);
+  }, [shareUrl]);
 
   const handleCopy = useCallback(async () => {
     if (!data?.code) return;
