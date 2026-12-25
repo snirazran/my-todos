@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
 import { hapticHeavy, hapticSelect, hapticTick } from '@/lib/haptics';
-import { playPop, playTick } from '@/lib/catchSounds';
+import { playPop } from '@/lib/catchSounds';
 import { GALA } from '@/lib/quests/puzzle';
 import { GalaFrog } from './GalaSky';
 import { PieceShape, PuzzlePiece } from './PuzzlePiece';
@@ -83,7 +83,7 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
                 onClick={event => {
                   if (tile === target || fused) return;
                   nudge(event.currentTarget, placed);
-                  if (placed) { hapticTick(); playPop(tile % 4); } else { hapticSelect(); playTick(); }
+                  if (placed) { hapticTick(); playPop(tile % 4); } else { hapticSelect(); }
                 }}>
                 {drop >= 0 && <span className={styles.slotPiece}><PuzzlePiece tile={tile} back raised={false} /></span>}
                 {tile === target ? <PieceShape tile={tile} className={styles.well} /> :

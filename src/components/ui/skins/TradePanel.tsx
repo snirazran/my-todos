@@ -11,7 +11,7 @@ import {
 } from 'framer-motion';
 import { ArrowRight, ChevronLeft, Heart, Plus, Shirt, X } from 'lucide-react';
 import { hapticImpact, hapticSelect, hapticTick } from '@/lib/haptics';
-import { playPop, playTick } from '@/lib/catchSounds';
+import { playPop } from '@/lib/catchSounds';
 import {
   creditRewardedAd,
   rewardedAdFailureMessage,
@@ -466,7 +466,6 @@ export function TradePanel({
     setError(null);
     setSlots(next);
     if (air.length > 0) setFlights((prev) => [...prev, ...air]);
-    else playTick();
   };
 
   const land = (flight: Flight) => {
@@ -490,7 +489,6 @@ export function TradePanel({
       air.push({ uid: slot.uid, entry, from: seated(boxOf(spot), slot.key), to: boxOf(tile), delay: 0, step: index, back: true });
     });
     hapticTick();
-    playTick();
     setError(null);
     setSlots(board.map((slot, index) => (indexes.includes(index) ? null : slot)));
     setFlights((prev) => [...prev.filter((flight) => !removed.has(flight.uid)), ...air]);

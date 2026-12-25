@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
 import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticTick } from '@/lib/haptics';
-import { playFlyLand, playLeapLand, playPop, playTick } from '@/lib/catchSounds';
+import { playFlyLand, playLeapLand, playPop } from '@/lib/catchSounds';
 import type { LeapJoin, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leapTarget } from '../leapCopy';
@@ -164,7 +164,7 @@ export function JoinMoment({ join, view, open, onClose }: {
             {busy ? 'Opening…' : gift ? 'Open welcome gift' : 'Let’s hop'}
           </MomentButton>
         ) : (
-          <MomentButton onClick={() => { playTick(); setPage('rule'); }}>How does it work?</MomentButton>
+          <MomentButton onClick={() => setPage('rule')}>How does it work?</MomentButton>
         )}
       </MomentFooter>
     </LeapMoment>

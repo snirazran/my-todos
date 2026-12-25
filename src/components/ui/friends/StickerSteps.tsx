@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '@/components/auth/AuthContext';
-import { playCelebrate, playPop, playThwip, playTick } from '@/lib/catchSounds';
+import { playCelebrate, playPop, playThwip } from '@/lib/catchSounds';
 import type { IncomingGift, ReceivedSticker, Sticker, StickerPlace } from '@/lib/friends/gifts';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
@@ -73,7 +73,6 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
     }
     setEnvelope('opening');
     hapticTick();
-    playTick();
     timers.current = [
       window.setTimeout(() => playThwip({ duration: 0.3, reach: 0.9 }), ENVELOPE_MS.swoosh),
       window.setTimeout(reveal, ENVELOPE_MS.out),
@@ -153,7 +152,7 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
             <motion.div layoutId={reduce ? undefined : 'moment-sticker'} transition={{ type: 'spring', duration: 0.55, bounce: 0.25 }}
               className="mb-[2.4cqh] size-[min(38cqw,17cqh,150px)]">
               <motion.div ref={hero} drag={!anywhere && !busy} dragSnapToOrigin dragElastic={1} dragMomentum={false} whileDrag={{ scale: 1.08, rotate: -6 }}
-                onDragStart={() => { hapticTick(); playTick(); }}
+                onDragStart={() => { hapticTick(); }}
                 onDrag={event => {
                   const point = event as PointerEvent;
                   setHovered(spotAt(point.clientX, point.clientY));
@@ -196,7 +195,7 @@ export function StickerSteps({ id, sticker, from, indices, note, heading, auto =
       </MomentArt>
       <MomentFooter error={error}>
         {kept ? finish : out ? <>
-          <button type="button" className={cn(momentPrimary, styles.rise)} disabled={keeping} onClick={() => { hapticTick(); playTick(); setStep('place'); }}>Stick it</button>
+          <button type="button" className={cn(momentPrimary, styles.rise)} disabled={keeping} onClick={() => { hapticTick(); setStep('place'); }}>Stick it</button>
           {later}
         </> : !auto && <button type="button" className={momentPrimary} disabled={envelope !== 'sealed'} onClick={unseal}>Open it</button>}
       </MomentFooter>
