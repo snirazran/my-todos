@@ -669,6 +669,12 @@ export class CompanionFlight {
     this.near = depth;
   }
 
+  private crest() {
+    const { x, head, unit } = this.world.stage();
+    const tops = [-0.3, -0.15, 0, 0.15, 0.3].map((at) => this.world.surface(x + at * unit) ?? head);
+    return Math.min(...tops);
+  }
+
   private *slip(): Script {
     if (this.offstage) return;
     const { unit } = this.world.stage();
@@ -717,10 +723,10 @@ export class CompanionFlight {
     for (let left = seconds; left > 0; left -= this.dt) {
       check -= this.dt;
       if (check <= 0) {
-        check = SURFACE_CHECK_S;
+        check = SURFACE_CHECK_S / 2;
         ground = this.world.surface(this.goal.x) ?? ground;
       }
-      this.goal.y += (ground - size * SEAT - this.goal.y) * Math.min(1, this.dt * 12);
+      this.goal.y += (ground - size * SEAT - this.goal.y) * Math.min(1, this.dt * 22);
       yield;
     }
   }
@@ -752,12 +758,15 @@ export class CompanionFlight {
     this.squash = 1;
     yield* this.stay(0.2);
     for (const [height, seconds] of [[0.17, 0.3], [0.17, 0.3], [0.5, 0.56]]) {
-      const from = { ...this.goal };
+      const { x } = this.goal;
+      let ground = this.goal.y;
       const flip = height > 0.3;
       if (flip) this.world.emote?.('hop');
       for (let t = 0; t < 1; ) {
         t = Math.min(1, t + this.dt / seconds);
-        this.goal = { x: from.x, y: from.y - unit * height * 4 * t * (1 - t) };
+        const now = this.world.surface(x);
+        if (now !== null) ground += (now - this.world.size * SEAT - ground) * Math.min(1, this.dt * 20);
+        this.goal = { x, y: ground - unit * height * 4 * t * (1 - t) };
         if (flip) this.roll = 360 * glide(t);
         yield;
       }
@@ -865,7 +874,7 @@ export class CompanionFlight {
     const { x, unit, head, top } = this.world.stage();
     const side = oneOf([-1, 1] as const);
     const start = top - unit * 0.1;
-    const end = head - unit * 0.62;
+    const end = Math.min(head - unit * 0.62, this.crest() - unit * 0.42);
     this.place({ x: x + side * unit * 0.5, y: start }, 1.3);
     this.front = true;
     this.prop = 'puff';
@@ -883,7 +892,7 @@ export class CompanionFlight {
     });
     this.world.spark?.('puff', { ...this.pos });
     this.prop = null;
-    this.world.emote?.('loveShy');
+    this.world.emote?.('love');
     yield* this.alight(side > 0 ? 'left' : 'right', 0.6, 0.2);
     yield* this.stay(0.3);
     yield* this.greet(1.1);

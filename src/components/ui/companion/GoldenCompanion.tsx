@@ -173,6 +173,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   const turn = useRef<HTMLSpanElement>(null);
   const dusk = useRef<HTMLSpanElement>(null);
   const glow = useRef<HTMLSpanElement>(null);
+  const sparkNo = useRef(0);
   const helloDue = useRef(false);
   const helloAt = useRef(-HELLO_ROOM_MS);
   const flight = useRef<CompanionFlight | null>(null);
@@ -296,9 +297,10 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
       free: () => !isScreenBusy() && !useFrogodoroStore.getState().timerActive,
       gaze: () => (gaze.current && performance.now() - gaze.current.at < GAZE_MS ? gaze.current : null),
       emote: (name: FrogEmote) => { frogRef.current?.fireEmote(name); },
-      spark: (kind: CompanionSpark, at: Point) => setSparks((list) => [...list.slice(-3), {
-        key: performance.now(), kind, ...at, scale: flight.current?.depth ?? 1, flip: !!flight.current?.flipped,
-      }]),
+      spark: (kind: CompanionSpark, at: Point) => {
+        const spark = { key: ++sparkNo.current, kind, ...at, scale: flight.current?.depth ?? 1, flip: !!flight.current?.flipped };
+        setSparks((list) => [...list.slice(-3), spark]);
+      },
       lights: (on: boolean) => {
         if (on) coverRoom();
         setLights(on);
