@@ -49,6 +49,7 @@ const SLOTS = Object.keys(VM_NAMES) as (keyof FrogStampIndices)[];
 interface Job {
   indices: FrogStampIndices;
   canvas: HTMLCanvasElement;
+  onStamped?: () => void;
   cancelled: boolean;
 }
 
@@ -157,6 +158,7 @@ function stamp(job: Job) {
   const ctx = target.getContext('2d');
   if (!ctx) return;
   paintFrame(ctx, masterCanvas, target);
+  job.onStamped?.();
 }
 
 function finishJob(stamper: Rive) {
@@ -260,8 +262,9 @@ function ensureEngine() {
 export function requestFrogStamp(
   canvas: HTMLCanvasElement,
   indices: FrogStampIndices,
+  onStamped?: () => void,
 ): () => void {
-  const job: Job = { canvas, indices, cancelled: false };
+  const job: Job = { canvas, indices, onStamped, cancelled: false };
   queue.push(job);
   ensureEngine();
   processNext();

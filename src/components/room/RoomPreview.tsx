@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { RoomScene } from '@/components/room/RoomScene';
 import {
   ROOM_FROG_CENTER_X,
@@ -58,6 +59,7 @@ export function RoomPreview({
   nightButtonClassName,
   behindFrog,
   onFrogReady,
+  frogFirst = false,
 }: {
   look: RoomLook;
   spot: RoomFocus;
@@ -70,6 +72,7 @@ export function RoomPreview({
   nightButtonClassName?: string;
   behindFrog?: ReactNode;
   onFrogReady?: () => void;
+  frogFirst?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -153,7 +156,7 @@ export function RoomPreview({
               <Moon className="h-[18px] w-[18px] text-indigo-500" strokeWidth={2.5} />
             )}
           </button>}
-          {roomReady && (
+          {(roomReady || frogFirst) && (
             <div
               className="pointer-events-none absolute"
               style={{
@@ -171,8 +174,13 @@ export function RoomPreview({
                 width={frame.metrics.frogWidth}
                 height={frame.metrics.frogHeight}
                 visualOffsetY={0}
-                arrive="pop"
+                arrive={frogFirst ? undefined : 'pop'}
                 onDressed={onFrogReady}
+                placeholder={frogFirst && (
+                  <div className="absolute inset-0">
+                    <FrogSnapshot indices={frogIndices} width="100%" height="100%" visualOffsetY={0} onPainted={onFrogReady} />
+                  </div>
+                )}
               />
             </div>
           )}
