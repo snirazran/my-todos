@@ -24,6 +24,8 @@ Pre-sign-in `/try` events use a random first-party anonymous browser ID. Authent
 | Gameplay flies per user | Total `fly_earned` amount excluding real-money packs, divided by unique earners, split by free or Plus status at event time. |
 | Trade frequency | Completed trade-ups divided by unique traders, split by free or Plus status at event time. |
 | Paywall trigger conversion | Unique purchase completions divided by unique paywall viewers for the placement that opened the paywall. |
+| Went to plans from a world | Showings of the Plus page where the person tapped See Plus plans while that world was on screen, divided by showings that opened that world. |
+| Buyers: last world | Buyers grouped by the world they were in right before they opened the prices. |
 
 ## Event taxonomy
 
@@ -37,6 +39,7 @@ Engagement events contain structural product metadata only. Task events can incl
 
 Never add task titles, notes, checklist text, tag names, quest titles, or other user-entered content to analytics properties. Detailed structural fields begin collecting after the version that introduced them; they are not reconstructed for historical events.
 - Ads: `ad_requested`, `ad_impression`, `ad_completed`, `ad_dismissed`, `ad_failed`
+- Plus page worlds: `paywall_world_viewed` (`world`, `source`, `position`) and `paywall_world_left` (adds `seconds_elapsed`, `touches`, `finished`, and `exit`: `world`, `plans`, `compare` or `closed`). Both carry `paywall_session`, `placement` and `variant`, so the Money page can join them to the purchase. Tables: Which Plus world sells, new design against the old one, Does playing with the worlds sell Plus, What each buyer saw before paying. Check: `npx tsx scripts/check-paywall-worlds.ts`.
 - Monetization funnel: `paywall_viewed`, `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_failed`
 - Subscription lifecycle: `subscription_started`, `subscription_renewed`, `subscription_cancelled`, `subscription_expired`, `subscription_billing_issue`, `subscription_refunded`, `subscription_product_changed`
 - Paid-acquisition demo: `try_funnel_viewed`, `try_task_completed`, `try_gift_opened`, `try_signin_started`, `try_signup_completed`, `try_gift_claimed`, `try_cosmetic_previewed`, `try_continued`, `try_store_clicked`

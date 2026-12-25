@@ -1,0 +1,50 @@
+.machine { position: absolute; left: 0; top: 0; z-index: 2; width: 330px; height: 300px; will-change: transform; }
+.machine[data-solo] { width: 250px; }
+.sign {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 0;
+  width: 226px;
+  height: 66px;
+  margin-left: -113px;
+  display: grid;
+  place-items: center;
+  border: 6px solid #ffc43a;
+  border-radius: 26px 26px 12px 12px;
+  background: linear-gradient(#ff5c86, #c81f55);
+  box-shadow: 0 5px 0 #7a0f33;
+  color: #fff;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -.01em;
+  line-height: 1;
+  text-shadow: 0 3px 0 #7a0f33;
+}
+.body {
+  position: absolute;
+  inset: 54px 0 34px;
+  border: 7px solid #ffc43a;
+  border-radius: 38px;
+  background: linear-gradient(#ff7195, #d12a5e 46%, #a5164a);
+  box-shadow: 0 8px 0 #6d0c2e, inset 0 5px 0 rgb(255 255 255 / 26%);
+}
+.foot { position: absolute; left: 26px; right: 26px; bottom: 0; height: 46px; border-radius: 12px 12px 22px 22px; background: linear-gradient(#a5164a, #6d0c2e); }
+.reels { position: absolute; z-index: 2; left: 22px; right: 22px; top: 84px; height: 136px; display: flex; gap: 8px; }
+.reel {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border: 5px solid #7a0f33;
+  border-radius: 20px;
+  background: linear-gradient(#e6c98a 0%, #fffdf3 26%, #fff 50%, #fffdf3 74%, #e6c98a 100%);
+}
+.reel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(110 50 10 / 46%), transparent 28% 72%, rgb(110 50 10 / 46%)); }
+.reel[data-won] { border-color: #ffd75e; }
+.reel img { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px; object-fit: contain; will-change: transform; }
+[data-solo] .reel img { width: 116px; height: 116px; margin: -58px; }
+.lever { position: absolute; left: 0; top: 0; z-index: 1; width: 13px; height: 100px; margin-top: -50px; border-radius: 7px; background: linear-gradient(90deg, #ffe9a6, #e0951b); }
+.knob { position: absolute; left: 0; top: 0; z-index: 4; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffc0d0, #ff3f74 42%, #b0124a); box-shadow: 0 4px 0 #6d0c2e; }
+.tokens { position: absolute; z-index: 3; left: 0; right: 0; bottom: 45px; display: flex; justify-content: center; gap: 12px; }
+.tokens span { width: 14px; height: 14px; border-radius: 50%; background: #6d0c2e; box-shadow: inset 0 2px 0 rgb(0 0 0 / 30%); }
+.tokens span[data-on] { background: #ffe37a; box-shadow: 0 0 10px #ffd75e; }

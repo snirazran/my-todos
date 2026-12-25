@@ -42,6 +42,8 @@ const CLIENT_EVENTS = new Set([
   'paywall_plan_selected',
   'paywall_compare_viewed',
   'paywall_step_viewed',
+  'paywall_world_viewed',
+  'paywall_world_left',
   'paywall_moment_assigned',
   'paywall_cta_tapped',
   'paywall_account_required',

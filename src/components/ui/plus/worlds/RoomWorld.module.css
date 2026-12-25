@@ -1,0 +1,2 @@
+.room { position: absolute; inset: 0; z-index: 1; will-change: clip-path; }
+.shade { position: absolute; inset: 0; z-index: 2; background: linear-gradient(rgb(5 20 30 / 78%) 0, rgb(5 20 30 / 40%) 26%, transparent 44% 74%, rgb(5 20 30 / 72%)); pointer-events: none; }

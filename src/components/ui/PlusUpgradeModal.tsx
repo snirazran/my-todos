@@ -25,6 +25,7 @@ import {
   type PlusPriceInfo,
 } from '@/lib/purchases';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
+import { createWorldLog, type WorldLog, type WorldSource, type WorldWatch } from '@/lib/plus/worldLog';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { auth } from '@/lib/firebase';
 import {
@@ -36,7 +37,7 @@ import {
 } from '@/lib/plusPaywall';
 import type { PlusFocus } from '@/lib/plus/rewards';
 import { BuddyIcon } from './plus/PrizeArt';
-import { EMPTY_DEMO, PlanPond, PlusPlayground, waters } from './plus/PlusPlayground';
+import { EMPTY_DEMO, PlanPond, PlusPlayground } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
@@ -76,9 +77,11 @@ type PaywallSession = {
   closeMethod: CloseMethod | null;
   outcome: 'purchased' | 'restored' | null;
   step: string;
+  closed: boolean;
+  worlds: WorldLog;
 };
 
-const PAYWALL_VARIANT = 'plus_playground_v3';
+const PAYWALL_VARIANT = 'plus_worlds_v1';
 
 export const APPLE_EULA_URL =
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -202,8 +205,22 @@ export function usePlusPaywall({
   const markStep = (next: string) => {
     if (!selling) return;
     if (sessionRef.current) sessionRef.current.step = next;
-    trackAnalyticsEvent('paywall_step_viewed', { ...paywallProps(), step: next });
+    if (next === 'checkout') sessionRef.current?.worlds.leave('plans');
+    trackAnalyticsEvent('paywall_step_viewed', { ...paywallProps(), ...sessionRef.current?.worlds.summary(), step: next });
   };
+  const firstWorld = React.useRef<[string, WorldSource] | null>(null);
+  const [worldWatch] = useState<WorldWatch>(() => {
+    const log = () => (sessionRef.current?.closed === false ? sessionRef.current.worlds : null);
+    return {
+      enter: (world, source) => {
+        const live = log();
+        if (live) live.enter(world, source);
+        else firstWorld.current = [world, source];
+      },
+      touch: () => log()?.touch(),
+      finish: () => log()?.finish(),
+    };
+  });
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const returnFocusRef = React.useRef<HTMLElement | null>(null);
   const [moreBelow, setMoreBelow] = useState(false);
@@ -277,10 +294,18 @@ export function usePlusPaywall({
       closeMethod: null,
       outcome: null,
       step: 'offer',
+      closed: false,
+      worlds: createWorldLog((name, properties) => trackAnalyticsEvent(name, {
+        placement, variant, paywall_session: session.id, ...properties,
+      })),
     };
     sessionRef.current = session;
     trackAnalyticsEvent('paywall_viewed', { placement, variant, paywall_session: session.id });
+    if (firstWorld.current) session.worlds.enter(...firstWorld.current);
+    firstWorld.current = null;
     return () => {
+      session.worlds.leave('closed');
+      session.closed = true;
       if (session.outcome) return;
       trackAnalyticsEvent('paywall_dismissed', {
         placement,
@@ -295,6 +320,7 @@ export function usePlusPaywall({
         cta_taps: session.ctaTaps,
         sheet_result: session.sheetResult,
         prices_loaded: pricesLoadedRef.current,
+        ...session.worlds.summary(),
       });
     };
   }, [selling, placement, variant]);
@@ -352,6 +378,7 @@ export function usePlusPaywall({
       plan,
       has_trial: !!pricing[plan]?.trialDuration,
       is_guest: isGuest,
+      ...session?.worlds.summary(),
     });
     if (isGuest) {
       trackAnalyticsEvent('paywall_account_required', { ...paywallProps(), plan });
@@ -442,7 +469,8 @@ export function usePlusPaywall({
     scrollRef.current?.scrollTo({ top: 0 });
     if (next !== 'compare') return;
     if (sessionRef.current) sessionRef.current.sawCompare = true;
-    trackAnalyticsEvent('paywall_compare_viewed', paywallProps());
+    sessionRef.current?.worlds.leave('compare');
+    trackAnalyticsEvent('paywall_compare_viewed', { ...paywallProps(), ...sessionRef.current?.worlds.summary() });
   };
   const steps: Step[] = ['offer', 'checkout'];
   const stepIndex = Math.max(0, steps.indexOf(step));
@@ -520,6 +548,7 @@ export function usePlusPaywall({
     ctaContent,
     caption,
     markStep,
+    worldWatch,
     freeWeek,
   };
 }
@@ -573,7 +602,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     selected,
     paywallContext: baseContext,
     changeView,
-    markStep,
+    worldWatch,
     goBack,
     goStep,
     onPlans,
@@ -646,7 +675,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const offer = previewItem && previewItem.slot !== 'container' ? { ...previewItem, slot: previewItem.slot } : null;
   const planLook = reward && reward.slot !== 'container' ? { ...look, [reward.slot]: reward.riveIndex } : look;
   const focus = props.focus;
-  const planSticker = focus?.kind === 'stickers' ? focus.stickers[demo.stickerIndex ?? 0] : undefined;
+  const planSticker = focus?.kind === 'stickers' ? focus.stickers[0] : undefined;
   const paywallContext = focusedOffer(
     ended ? getPlusContext('plus_preview_ended', frogName) : baseContext,
     placement, focus, props.previewItem?.name, settings && showSeason ? data?.nextPrize : undefined,
@@ -697,7 +726,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
             </Dialog.Description>
             <SheetEnteredContext.Provider value={entered}>
               <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
-                {exploring && <div className={styles.sky} aria-hidden>{waters.map(water => <span key={water} data-layer={water} />)}</div>}
+                {exploring && <div className={styles.sky} aria-hidden />}
                 <header className={styles.toolbar}>
                   {!exploring && (
                     <button type="button" aria-label="Back" disabled={purchasing} className={styles.back}
@@ -758,7 +787,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                   ) : (
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
                       offer={offer}
-                      demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={fromPreview ? undefined : data?.nextPrize}
+                      demo={demo} onChange={setDemo} watch={worldWatch} seasonPrize={fromPreview ? undefined : data?.nextPrize}
                       loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
                       recap={recap} fromPreview={fromPreview} ended={ended} placement={placement}
                       endDate={endDate} loadingRecap={!intro && loadingPreview && !recap} />

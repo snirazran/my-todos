@@ -1,0 +1,21 @@
+.look { position: absolute; left: 0; top: 0; z-index: 3; width: 300px; height: 326px; visibility: hidden; will-change: transform; }
+.pad { position: absolute; left: 0; top: 0; z-index: 2; width: 268px; }
+.pad svg { display: block; width: 100%; overflow: visible; }
+.photo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 58px;
+  height: 66px;
+  overflow: hidden;
+  border: 4px solid #ffc43a;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, #fff6cf, #ffd97a);
+  box-shadow: 0 4px 0 #8a4b04;
+  visibility: hidden;
+  will-change: transform;
+}
+.photo[data-own] { border-color: #fff; background: radial-gradient(circle at 50% 40%, #fff, #d6cdf2); box-shadow: 0 4px 0 #2c1762; }
+.photo canvas { position: absolute; left: 50%; bottom: -4px; width: 76px; height: 82px; margin-left: -38px; }
+.count { left: 0; font-size: 86px; }

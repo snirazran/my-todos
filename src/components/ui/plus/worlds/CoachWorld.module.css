@@ -1,0 +1,23 @@
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  display: grid;
+  gap: 4px;
+  width: 336px;
+  min-height: 122px;
+  align-content: start;
+  padding: 14px 18px 18px;
+  border: 3px solid #1c1656;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 7px 0 #1c1656;
+  color: #1d1b3f;
+  text-align: left;
+  visibility: hidden;
+  will-change: transform;
+}
+.caption { display: flex; align-items: center; gap: 7px; color: #6153c9; font-size: 15px; font-weight: 800; }
+.card p { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.24; letter-spacing: -.01em; }
+.card p i { font-style: normal; opacity: 0; }

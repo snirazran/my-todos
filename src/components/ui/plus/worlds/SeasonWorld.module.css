@@ -1,0 +1,58 @@
+.card { position: absolute; left: 0; top: 0; width: 192px; height: 256px; margin: -128px 0 0 -96px; will-change: transform; }
+.side { position: absolute; inset: 0; border-radius: 26px; overflow: hidden; }
+.back {
+  display: grid;
+  place-items: center;
+  border: 6px solid #f3b32a;
+  background: radial-gradient(circle at 50% 42%, #2d66c4, #14347e 62%, #0c2156);
+  box-shadow: 0 6px 0 #7a4406, inset 0 0 0 4px rgb(255 226 140 / 26%);
+}
+.back::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(rgb(255 255 255 / 9%) 0 11deg, transparent 11deg 22.5deg);
+  mask-image: radial-gradient(circle, #000 20%, transparent 74%);
+}
+.back svg { position: relative; }
+.front {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  border: 7px solid #ffc43a;
+  background: #fff;
+  box-shadow: 0 6px 0 #8a4b04;
+}
+.front[data-far] { border-color: #8fb7ee; box-shadow: 0 6px 0 #23427a; }
+.window { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(#fff0bd, #fffaf0); }
+.window::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(rgb(255 190 40 / 30%) 0 10deg, transparent 10deg 20deg);
+  mask-image: radial-gradient(circle, #000 12%, transparent 60%);
+}
+.front[data-far] .window { background: linear-gradient(#d3e6ff, #f6fbff); }
+.front[data-far] .window::before { background: repeating-conic-gradient(rgb(90 150 230 / 26%) 0 10deg, transparent 10deg 20deg); }
+.art { width: 152px; height: 152px; }
+.name { display: grid; min-height: 56px; place-items: center; padding: 2px 8px 4px; color: #1f2937; font-size: 18px; font-weight: 800; line-height: 1.12; text-align: center; overflow-wrap: anywhere; }
+.name span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tier {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 3px 18px 6px 12px;
+  border-radius: 22px;
+  background: #f5c84c;
+  box-shadow: 0 4px 0 #a87a0e;
+  color: #3a2700;
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  visibility: hidden;
+}
+.tier[data-far] { background: #dcebff; box-shadow: 0 4px 0 #7f9fd0; color: #173566; }
