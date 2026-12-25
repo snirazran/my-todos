@@ -40,6 +40,12 @@ export function friendshipKey(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
+export async function friendIdsOf(userId: string): Promise<string[]> {
+  const edges = await FriendshipModel.find({ $or: [{ userA: userId }, { userB: userId }] })
+    .select('userA userB').lean();
+  return edges.map((edge) => (edge.userA === userId ? edge.userB : edge.userA));
+}
+
 export async function areFriends(a: string, b: string): Promise<boolean> {
   const [userA, userB] = friendshipKey(a, b);
   const doc = await FriendshipModel.exists({ userA, userB });

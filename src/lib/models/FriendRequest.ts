@@ -2,7 +2,7 @@ import mongoose, { Schema, type Model } from 'mongoose';
 
 export type FriendRequestStatus = 'pending' | 'accepted' | 'declined';
 
-export type FriendRequestSource = 'code' | 'qr' | 'link' | 'suggestion';
+export type FriendRequestSource = 'code' | 'qr' | 'link' | 'suggestion' | 'league' | 'game';
 
 export type FriendRequestDoc = {
   _id: string;
@@ -28,7 +28,7 @@ const FriendRequestSchema = new Schema<FriendRequestDoc>(
     source: {
       type: String,
       required: true,
-      enum: ['code', 'qr', 'link', 'suggestion'],
+      enum: ['code', 'qr', 'link', 'suggestion', 'league', 'game'],
       default: 'code',
     },
     createdAt: { type: Date, default: Date.now },

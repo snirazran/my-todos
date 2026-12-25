@@ -8,6 +8,7 @@ import { MoreVertical, X, UserMinus, Check, ChevronRight, Loader2, Clock } from 
 import useSWR from 'swr';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { FriendActions } from '@/components/ui/friends/SendGift';
+import { MeetFrog, type Meeting } from '@/components/ui/friends/MeetFrog';
 import { FriendRoom } from '@/components/ui/friends/FriendRoom';
 import { FriendLook, friendFurniture } from '@/components/ui/friends/FriendLook';
 import { FriendItemSheet, useFriendItemStatus, type LookTarget } from '@/components/ui/friends/FriendItemSheet';
@@ -53,9 +54,13 @@ export function FriendDetailModal({
   onClose,
   onRemove,
   onBuddyUp,
+  meeting,
+  ready = true,
 }: {
   entry: FriendSummary | null;
   viewerPremium?: boolean;
+  meeting?: Meeting;
+  ready?: boolean;
   onClose: () => void;
   onRemove: (entry: FriendSummary) => void;
   onBuddyUp: (entry: FriendSummary) => void;
@@ -65,16 +70,19 @@ export function FriendDetailModal({
   return createPortal(
     <AnimatePresence>
       {entry && (
-        <FriendPage key={entry.userId} entry={entry} viewerPremium={viewerPremium} onClose={onClose} onRemove={onRemove} onBuddyUp={onBuddyUp} />
+        <FriendPage key={entry.userId} entry={entry} viewerPremium={viewerPremium} meeting={meeting} ready={ready}
+          onClose={onClose} onRemove={onRemove} onBuddyUp={onBuddyUp} />
       )}
     </AnimatePresence>,
     document.body,
   );
 }
 
-function FriendPage({ entry, viewerPremium, onClose, onRemove, onBuddyUp }: {
+function FriendPage({ entry, viewerPremium, meeting, ready, onClose, onRemove, onBuddyUp }: {
   entry: FriendSummary;
   viewerPremium?: boolean;
+  meeting?: Meeting;
+  ready: boolean;
   onClose: () => void;
   onRemove: (entry: FriendSummary) => void;
   onBuddyUp: (entry: FriendSummary) => void;
@@ -93,7 +101,7 @@ function FriendPage({ entry, viewerPremium, onClose, onRemove, onBuddyUp }: {
   const { resolvedIndices: myIndices } = useWardrobeIndices(true);
   const bonusFlies = useBuddyBonusFlies(true);
   const status = useFriendItemStatus(true);
-  const { data: story, error: storyError, mutate: retryStory } = useFriendStory(entry.userId);
+  const { data: story, error: storyError, mutate: retryStory } = useFriendStory(meeting ? undefined : entry.userId);
 
   useEffect(() => () => entryFrames.current.forEach(cancelAnimationFrame), []);
   useEffect(() => {
@@ -161,13 +169,15 @@ function FriendPage({ entry, viewerPremium, onClose, onRemove, onBuddyUp }: {
           data-friend-rive-ready={riveReady}
           className="pointer-events-auto relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[hsl(var(--board-list))] dark:bg-background md:h-auto md:max-h-[calc(100dvh-3rem)] md:w-[min(100vw-3rem,26rem)] md:rounded-[28px] md:shadow-2xl lg:max-h-[calc(100dvh-4rem)] lg:w-[min(100vw-4rem,40rem)]"
         >
-          <FriendTopBar entry={entry} name={name} compact={nameHidden} onClose={onClose} onRemove={onRemove} />
+          <FriendTopBar entry={entry} name={name} compact={nameHidden} onClose={onClose}
+            onRemove={meeting ? undefined : onRemove} />
 
           <div ref={scrollerRef} onScroll={syncScroll}
             className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none">
             <div ref={bannerRef} className="sticky top-0"
               style={{ height: `calc(${room ? roomSafeTop(room.metrics) : 'env(safe-area-inset-top)'} + ${room?.height ?? 379}px)` }}>
-              {room && (
+              {!ready && <div aria-hidden className="absolute inset-0 bg-primary/10 motion-safe:animate-pulse" />}
+              {room && ready && (
                 <FriendRoom entry={entry} room={room} myIndices={myIndices} entered={entered}
                   covered={covered} onReady={() => setRiveReady(true)} />
               )}
@@ -186,13 +196,13 @@ function FriendPage({ entry, viewerPremium, onClose, onRemove, onBuddyUp }: {
                     </p>
                   )}
                 </div>
-                <FriendFacts entry={entry} viewerPremium={viewerPremium} pieces={story?.pieces ?? 0} />
-                <FriendActions friend={entry} />
+                <FriendFacts entry={entry} viewerPremium={viewerPremium ?? status.data?.isPremium} pieces={story?.pieces ?? 0} league={meeting?.league} />
+                {meeting ? <MeetFrog meeting={meeting} name={name} /> : <FriendActions friend={entry} />}
               </div>
 
-              <FriendInvites friendId={entry.userId} />
+              {!meeting && <FriendInvites friendId={entry.userId} />}
 
-              {story ? (
+              {meeting ? null : story ? (
                 <TogetherCard story={story} name={name} myIndices={myIndices} friendIndices={entry.indices}
                   liveReceived={entry.sharedTotal ?? 0} receivedToday={receivedToday} />
               ) : storyError ? (
@@ -202,7 +212,7 @@ function FriendPage({ entry, viewerPremium, onClose, onRemove, onBuddyUp }: {
                 </div>
               ) : <StorySkeleton />}
 
-              {(story || storyError) && (
+              {!meeting && (story || storyError) && (
                 <div className="flex flex-col gap-2.5">
                   <FriendSectionTitle>Goals you share</FriendSectionTitle>
                   <SharedGoals habits={story?.habits ?? []} name={name} myIndices={myIndices}
@@ -233,7 +243,7 @@ function FriendTopBar({ entry, name, compact, onClose, onRemove }: {
   name: string;
   compact: boolean;
   onClose: () => void;
-  onRemove: (entry: FriendSummary) => void;
+  onRemove?: (entry: FriendSummary) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
@@ -264,40 +274,42 @@ function FriendTopBar({ entry, name, compact, onClose, onRemove }: {
           <BuddyFrogFace indices={entry.indices} size={34} className="shrink-0" />
           <bdi className="truncate text-[17px] font-black tracking-tight text-foreground">{name}</bdi>
         </div>
-        <div className="pointer-events-auto relative">
-          <button type="button" aria-label="Friend options" aria-expanded={menuOpen}
-            onClick={(event) => { event.stopPropagation(); setMenuOpen((open) => !open); }} className={button}>
-            <MoreVertical className="size-5" strokeWidth={2.75} />
-          </button>
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                transition={{ duration: 0.12 }}
-                onClick={(event) => event.stopPropagation()}
-                className="absolute right-0 top-[52px] w-48 origin-top-right overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl"
-              >
-                <button type="button" onClick={() => { setMenuOpen(false); onRemove(entry); }}
-                  className="flex min-h-12 w-full items-center gap-2.5 px-4 text-left text-[15px] font-bold text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400">
-                  <UserMinus className="size-[18px]" />
-                  Remove friend
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        {onRemove ? (
+          <div className="pointer-events-auto relative">
+            <button type="button" aria-label="Friend options" aria-expanded={menuOpen}
+              onClick={(event) => { event.stopPropagation(); setMenuOpen((open) => !open); }} className={button}>
+              <MoreVertical className="size-5" strokeWidth={2.75} />
+            </button>
+            <AnimatePresence>
+              {menuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                  transition={{ duration: 0.12 }}
+                  onClick={(event) => event.stopPropagation()}
+                  className="absolute right-0 top-[52px] w-48 origin-top-right overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl"
+                >
+                  <button type="button" onClick={() => { setMenuOpen(false); onRemove(entry); }}
+                    className="flex min-h-12 w-full items-center gap-2.5 px-4 text-left text-[15px] font-bold text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400">
+                    <UserMinus className="size-[18px]" />
+                    Remove friend
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        ) : <span aria-hidden className="size-11 shrink-0" />}
       </div>
     </div>
   );
 }
 
-function FriendFacts({ entry, viewerPremium, pieces }: { entry: FriendSummary; viewerPremium?: boolean; pieces: number }) {
+function FriendFacts({ entry, viewerPremium, pieces, league }: { entry: FriendSummary; viewerPremium?: boolean; pieces: number; league?: string | null }) {
   const chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full bg-card px-2.5 text-[14px] font-bold text-foreground shadow-[0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08)]';
   const focus = useFocusLeft(entry);
   const streak = entry.streak ?? 0;
-  if (!focus.focusing && !streak && !entry.fliesToday && !pieces && !entry.premium) return null;
+  if (!focus.focusing && !streak && !entry.fliesToday && !pieces && !entry.premium && !league) return null;
   const plus = 'inline-flex min-h-8 items-center gap-1 rounded-full bg-[#f5c84c] px-2.5 text-[14px] font-black text-[#3a2700] shadow-[inset_0_-2px_0_rgba(168,122,14,0.55)]';
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -312,6 +324,7 @@ function FriendFacts({ entry, viewerPremium, pieces }: { entry: FriendSummary; v
           <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />{focus.label === 'Focusing' ? 'Focusing now' : `In focus, ${focus.label}`}
         </span>
       )}
+      {league && <span className={chip}><Icon name="lilyPad" className="-ml-1 size-6" />{league} league</span>}
       {streak > 0 && <span className={chip}><StreakFlame className="text-orange-500 dark:text-orange-400" />{streak} day streak</span>}
       {entry.fliesToday > 0 && (
         // eslint-disable-next-line @next/next/no-img-element
