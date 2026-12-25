@@ -12,9 +12,11 @@ import {
   Gift,
   RefreshCw,
   Send,
+  Shirt,
   Sparkles,
   Trash2,
   TrainFront,
+  Trophy,
   Wind,
   Wrench,
 } from 'lucide-react';
@@ -31,6 +33,9 @@ import { useUIStore } from '@/lib/uiStore';
 import { PlusWelcomeCelebration } from '@/components/ui/PlusWelcome';
 import { cn } from '@/lib/utils';
 import { adventureKey } from '@/hooks/useAdventure';
+import { primeWardrobeIndicesCache } from '@/hooks/useWardrobeIndices';
+import { DEFAULT_ROOM_LOOK } from '@/lib/room/catalog';
+import { setRoomLook } from '@/lib/room/roomStore';
 
 type Template = { id: string; label: string; preview: string };
 
@@ -44,6 +49,18 @@ type ResetAction = {
   tone: Tone;
   onDone?: () => void;
 };
+
+function forgetItemsOnThisDevice() {
+  primeWardrobeIndicesCache({ skin: 0, hat: 0, body: 0, hand_item: 0 });
+  setRoomLook(DEFAULT_ROOM_LOOK);
+  try {
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith('frogress.closet-sets.'))
+      .forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    return;
+  }
+}
 
 const RESETS: ResetAction[] = [
   {
@@ -83,6 +100,27 @@ const RESETS: ResetAction[] = [
     endpoint: '/api/admin/reset-cash',
     icon: <DollarSign />,
     tone: 'berry',
+  },
+  {
+    key: 'reset-items',
+    title: 'Reset items',
+    description: 'Empty your closet and room. Flies, Plus and progress stay.',
+    warning:
+      'Permanently removes every skin and accessory, all furniture, unopened packs and saved looks. Your frog and room go back to the basics.',
+    endpoint: '/api/admin/reset-items',
+    icon: <Shirt />,
+    tone: 'grape',
+    onDone: forgetItemsOnThisDevice,
+  },
+  {
+    key: 'reset-progress',
+    title: 'Reset progress',
+    description: 'Achievements, streaks, season and focus time. Goals, items and flies stay.',
+    warning:
+      'Permanently clears every check mark, focus session, achievement, streak, Leap, quest, season and train ticket. Goals stay, unticked. Focus time shared with friends stops counting for their memories too. The outfits achievement follows your closet: use Reset items to empty it.',
+    endpoint: '/api/admin/reset-progress',
+    icon: <Trophy />,
+    tone: 'sun',
   },
   {
     key: 'reset-tasks',
