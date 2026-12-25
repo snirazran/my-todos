@@ -1,5 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { MeetCompanion } from '@/components/ui/companion/MeetCompanion';
+import { useCompanionMeeting } from '@/lib/companion/meeting';
 import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
 import { PlusPreviewIntro } from '@/components/ui/PlusPreview';
 import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
@@ -187,6 +189,8 @@ export default function PlusPreview() {
     preview: { phase: 'closed', startedAt: at(-9), endsAt: at(-6), offerUntil: null, offer: false },
   }));
   const [intro, setIntro] = useState(false);
+  const asked = useCompanionMeeting((s) => s.asked);
+  useEffect(() => { useCompanionMeeting.setState({ owed: true, ready: true }); }, []);
   const [membership, setMembership] = useState<PlusStatus | null>(null);
   const [welcome, setWelcome] = useState<PlusStatus | null>(null);
   const [season, setSeason] = useState<SeasonOffer | null>(null);
@@ -248,6 +252,7 @@ export default function PlusPreview() {
         previewItem={wearing ? { slot: 'hat', riveIndex: 44, name: 'Aurora Crown', price: 480, salePrice: 240 } : null}
       />
       <PlusPreviewIntro frogName="Pebble" open={intro} endsAt={endsAt} onClose={() => setIntro(false)} />
+      <MeetCompanion open={asked} rename={false} straight onClose={() => useCompanionMeeting.setState({ asked: false })} />
       <PlusMembershipSheet open={!!membership} previewStatus={membership} onClose={() => setMembership(null)} />
       <PlusWelcomeCelebration open={!!welcome} status={welcome} season={season} onDone={() => setWelcome(null)} />
     </main>

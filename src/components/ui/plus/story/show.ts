@@ -28,6 +28,7 @@ export type Cast = {
   prize: RefObject<HTMLDivElement | null>;
   lock: RefObject<HTMLDivElement | null>;
   chips: Nodes;
+  pass: RefObject<HTMLDivElement | null>;
 };
 export type Cues = {
   words: () => void;
@@ -46,6 +47,7 @@ export type Show = {
   dt: number;
   clock: number;
   out: number;
+  away: number;
   stage: Stage;
   pond: Stage;
   deep: CanvasRenderingContext2D;

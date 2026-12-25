@@ -30,7 +30,7 @@ const irisAt = (age: number, corner: number) => {
 
 type Layer = { mood: Mood; at: number; x: number; y: number; rays: { x: number; y: number; power: number } };
 type Leaving = { scene: Scene; t: number; at: number };
-export type StoryPlay = Play & { go: (chapter: Chapter, returning?: boolean) => void };
+export type StoryPlay = Play & { go: (chapter: Chapter, returning?: boolean) => void; part: () => void };
 
 function sceneFor(chapter: Chapter, { days, moment, returning, perks }: { days: number; moment: StoryMoment; returning: boolean; perks: number }): Scene {
   switch (chapter.id) {
@@ -42,7 +42,7 @@ function sceneFor(chapter: Chapter, { days, moment, returning, perks }: { days: 
     case 'favorite': return favoriteScene(chapter.uses);
     case 'next': return nextScene();
     case 'bye': return byeScene(moment === 'active', returning);
-    case 'gift': return giftScene(days);
+    case 'gift': return giftScene();
     case 'perks': return perksScene(perks);
     case 'guest': return guestScene();
   }
@@ -72,10 +72,11 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
   let face = '';
   let dark = 0.86;
   let hidden = false;
+  let parted = 0;
 
   const quiet: Cues = { words() {}, count() {}, hint() {}, done() {}, face() {}, wear() {}, out() {} };
   const play: Show = {
-    still, t: 0, dt: 0, clock: 0, out: 0, cast, cue, pack,
+    still, t: 0, dt: 0, clock: 0, out: 0, away: 0, cast, cue, pack,
     stage: null as unknown as Stage, pond: null as unknown as Stage, deep: deepInk,
     sparks: new PackParticles(), warm: glowOf('#ffe27a'), white: glowOf('#ffffff'),
     buddy: { x: -80, y: -80 }, guide: { x: 0, y: 0, size: 0, tight: false, lit: 1, face: HAPPY }, dark: 0.86, holes: [], rays: { x: 0, y: 0, power: 0 },
@@ -103,7 +104,7 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
     for (const group of [cast.cards, cast.drops, cast.photos, cast.pillars, cast.perks, cast.chips]) {
       for (const node of group.current) if (node) node.style.visibility = 'hidden';
     }
-    for (const node of [cast.prize.current, cast.lock.current]) if (node) node.style.visibility = 'hidden';
+    for (const node of [cast.prize.current, cast.lock.current, cast.pass.current]) if (node) node.style.visibility = 'hidden';
   };
   const go = (chapter: Chapter, back = false) => {
     if (going) drop();
@@ -127,6 +128,7 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
 
   return {
     go,
+    part() { parted = clock; },
     resize(stage) {
       last = stage;
       fitPlay(stage);
@@ -155,6 +157,7 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
       fitPlay(stage);
       play.clock = still ? 3 : now;
       play.holes = [];
+      play.away = parted ? now - parted : 0;
       play.guide.lit = 1;
       const { front, back } = stage;
       const { pond } = play;
@@ -245,7 +248,7 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
         back.globalAlpha = 1;
       }
       const wild = layers[layers.length - 1].mood === 'pond' && onPond;
-      glow += (Number(wild) - glow) * follow(4, dt);
+      glow += (Number(wild && !play.away) - glow) * follow(4, dt);
       front.globalCompositeOperation = 'lighter';
       for (const [i, mote] of motes.entries()) {
         const blink = glow * (0.35 + 0.65 * Math.max(0, Math.sin(play.clock * (1.1 + mote.pace) + i * 2.1)));
@@ -335,7 +338,7 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
         veilInk.fillRect(0, 0, stage.width, stage.height);
         veilInk.globalCompositeOperation = 'destination-out';
         if (!hushed) stamp(veilInk, play.white, buddy.x, buddy.y, Math.max(150 * unit, size * 3.1));
-        stamp(veilInk, play.white, pond.x, pond.y + (FROG.belly + 20) * pond.unit, 400 * pond.unit, 320 * pond.unit, 0.55);
+        stamp(veilInk, play.white, pond.x, pond.y + (FROG.belly + 20) * pond.unit, 400 * pond.unit, 320 * pond.unit, 0.55 * (1 - clamp(play.away / 0.5)));
         for (const hole of play.holes) stamp(veilInk, play.white, hole.x, hole.y, hole.size, undefined, hole.power);
       }
     },

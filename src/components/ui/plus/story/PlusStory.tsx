@@ -17,7 +17,7 @@ import styles from './PlusStory.module.css';
 const READ = 3200;
 const COUNTED: ChapterId[] = ['flies', 'prizes', 'goals'];
 
-export function PlusStory({ chapters, start, story, days, moment, look, frog, buddy, endDate, loading, watch, close, action, note, onExplore }: {
+export function PlusStory({ chapters, start, story, days, moment, look, frog, buddy, endDate, loading, watch, close, action, note, onExplore, away = false }: {
   chapters: Chapter[];
   start: ChapterId;
   story?: Story | null;
@@ -33,6 +33,7 @@ export function PlusStory({ chapters, start, story, days, moment, look, frog, bu
   action: ReactNode;
   note?: string;
   onExplore?: () => void;
+  away?: boolean;
 }) {
   const still = !!useReducedMotion();
   const slot = useRef<HTMLDivElement>(null);
@@ -101,11 +102,11 @@ export function PlusStory({ chapters, start, story, days, moment, look, frog, bu
   ].filter((chip) => !!chip) : [];
 
   return (
-    <div className={styles.story} data-story
+    <div className={styles.story} data-story data-away={away || undefined}
       onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerCancel={() => setHeld(false)}>
       <WorldTouch.Provider value={watch.touch}>
         <StoryStage slot={slot} chapter={chapter} visit={at.visit} chapters={chapters} days={days} moment={moment}
-          look={look} hint={hint} cues={cues} mystery={gift} returning={start === 'bye'} />
+          look={look} hint={hint} cues={cues} mystery={gift} returning={start === 'bye'} away={away} />
       </WorldTouch.Provider>
       <header className={styles.top}>
         <ol className={styles.steps} data-ready={!loading || undefined} aria-label={`Part ${index + 1} of ${chapters.length}`}>

@@ -13,6 +13,7 @@ import {
   useAutoPopupHold,
   whenScreenIsFree,
 } from '@/lib/popupGate';
+import { POND } from '@/components/ui/plus/worlds/pondNight';
 import { useUIStore } from '@/lib/uiStore';
 
 const START_HOLD = 'plus-preview-start';
@@ -34,6 +35,10 @@ function PlusPreviewTriggers({ onStarted }: { onStarted: (endsAt: string) => voi
   const started = useRef(false);
   const endShown = useRef(false);
   const wasActive = useRef(false);
+
+  useEffect(() => {
+    if (phase === 'eligible' || phase === 'ended') new Image().src = POND.src;
+  }, [phase]);
 
   useEffect(() => {
     if (!user || phase !== 'eligible' || pathname !== '/') return;

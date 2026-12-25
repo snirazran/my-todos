@@ -1,12 +1,12 @@
 import { playBoxShake, playGolden, playNotch, playPackBuild, playPackReveal, playPlusWelcome, playPop, playSuccess, playThwip } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticSuccess } from '@/lib/haptics';
-import { drawBeams, drawTwinkles } from '@/components/ui/packs/packFx';
+import { drawBeams, drawRays, drawTwinkles } from '@/components/ui/packs/packFx';
 import { RARITY_LIGHT } from '@/lib/packs/tiers';
 import type { EarnedPrize, PlusUse } from '@/lib/plus/story';
-import { POINTS, FROG } from '../worlds/pondNight';
+import { FROG } from '../worlds/pondNight';
 import { clamp, easeOut, lerp, place, RAD, shockwave, smooth, spring, stamp, swing, TAU } from '../worlds/motion';
 import type { Touch } from '../worlds/World';
-import { burstOfLight, drawLight, GRIN, guideTo, HAPPY, leaving, lightPath, loop, show, type Scene, type Show } from './show';
+import { burstOfLight, circle, GRIN, guideTo, HAPPY, leaving, loop, show, type Scene, type Show } from './show';
 
 const CARD = 284;
 const FLIGHT = 0.34;
@@ -252,19 +252,32 @@ export function nextScene(): Scene {
   };
 }
 
-export function giftScene(days: number): Scene {
-  const points = lightPath(days);
-  const seconds = 0.95;
+const PASS = 200;
+const RISE = 0.62;
+const DROP = 0.4;
+const SEAL = 1.42;
+
+export function giftScene(): Scene {
   let fold = 0;
+  let poked = -9;
+  let sealed = false;
   let play: Show | null = null;
   return {
     mood: 'pond',
     down(at) { play?.pack.down(at); },
     move(at) { play?.pack.move(at); },
-    up(at, tapped) { play?.pack.up(at, tapped); },
+    up(at, tapped) {
+      play?.pack.up(at, tapped);
+      if (!tapped || !sealed || !play || play.clock - poked < 0.7) return;
+      poked = play.clock;
+      playPop(4);
+      hapticImpact();
+      play.sparks.confetti(at.x, at.y, GOLD, play.stage.unit * 0.6);
+    },
     frame(now) {
       play = now;
-      const { t, stage, pond, clock, cast, cue } = now;
+      const { t, stage, pond, clock, cast, cue, still, deep } = now;
+      const { back } = stage;
       const { unit } = pond;
       const head = pond.y + (FROG.head - 26) * unit;
       now.guide.lit = 0;
@@ -277,31 +290,61 @@ export function giftScene(days: number): Scene {
       });
       const since = mouth.opened ? t - mouth.opened : -1;
       fold = mouth.opened ? since - 0.5 : 0;
-      const draw = clamp((since - 0.75) / seconds);
-      const lit = mouth.opened + 0.75 + seconds;
-      now.dark = lerp(0.8, 0.12, mouth.opened ? smooth((since - 0.5) / 1.4) : 0);
+      now.dark = lerp(0.8, 0.2, mouth.opened ? smooth((since - 0.5) / 1.1) : 0);
       now.holes.push({ x: stage.x, y: middle, size: 520 * stage.unit, power: mouth.opened ? 0.8 : 0.55 * clamp(t / 0.6) });
       now.at('place', 0, () => { now.buddy = { x: sky.x, y: sky.y }; });
       guideTo(now, sky.x, sky.y, 0);
-      const size = Math.min(sky.tall * 0.74, 210 * unit);
-      if (since > 0) {
-        now.at('cheer', mouth.opened + 0.5, () => now.fx(() => { playThwip({ duration: seconds, reach: 0.8 }); cast.frog.current?.fireEmote('surprised'); }));
-        now.at('words', mouth.opened + 0.8, cue.words);
-        now.at('lit', lit, () => now.fx(() => {
+      const node = cast.pass.current;
+      const flown = since - 0.1;
+      const shown = flown > 0 && leaving(now) > 0.01;
+      show(node, shown);
+      if (!node || !shown) return;
+
+      const { opened } = mouth;
+      const full = clamp(sky.tall * 1.12, 116, Math.max(116, 300 * unit)) / PASS;
+      const rise = still ? 1 : clamp(flown / RISE);
+      const settle = still ? 1 : smooth((flown - RISE) / DROP);
+      const apex = { y: Math.max(stage.top + 60 * unit, sky.y - 26 * unit), size: full * 1.16 };
+      const struck = since - SEAL;
+      const jolt = still ? 0 : swing(struck, 7, 19);
+      const turned = still ? 0 : (1 - easeOut(flown / (RISE + DROP))) * 2.5 * TAU + (1 - easeOut((clock - poked) / 0.7)) * TAU;
+      const size = lerp(lerp(0.14 * full, apex.size, easeOut(rise)), full, settle) * leaving(now);
+      const edge = Math.cos(turned);
+      const x = lerp(mouth.x, sky.x, easeOut(rise));
+      const y = lerp(lerp(mouth.y, apex.y, easeOut(rise)), sky.y, settle) + (5 * loop(clock, 2.2) * clamp(struck) + 9 * jolt) * unit;
+      const bare = Math.sign(edge || 1) * Math.max(0.06, Math.abs(edge));
+      place(node, x, y, (still ? 0 : 7 * Math.sin(flown * 7) * (1 - settle)) + 5 * jolt + 1.6 * loop(clock, 1.5) * clamp(struck), Math.max(0.001, size * Math.abs(bare) * (1 + 0.05 * jolt)), Math.max(0.001, size * (1 - 0.07 * jolt)));
+
+      const gleam = clamp(flown / 0.4) * leaving(now);
+      const reach = 330 * unit * easeOut(rise);
+      const sun = back.createRadialGradient(x, y, 0, x, y, Math.max(1, reach));
+      sun.addColorStop(0, 'rgb(255 224 138 / 1)');
+      sun.addColorStop(1, 'rgb(255 224 138 / 0)');
+      drawRays(back, { x, y, power: 0.7 * gleam, reach, turn: clock * 14 * RAD, color: sun });
+      stamp(back, now.warm, x, y, 460 * unit * (0.7 + 0.3 * rise), undefined, 0.7 * gleam);
+
+      const seal = node.lastElementChild as HTMLElement;
+      const press = still ? 1 : clamp((struck + 0.16) / 0.16);
+      seal.style.transform = press ? `scale(${(lerp(3.4, 1, press ** 2) * (1 + 0.16 * jolt)).toFixed(3)}) rotate(${lerp(-40, -8, press).toFixed(1)}deg)` : 'scale(0)';
+      seal.style.opacity = clamp(press * 2).toFixed(2);
+
+      now.at('cheer', opened + 0.1, () => now.fx(() => { playThwip({ duration: RISE, reach: 0.9 }); cast.frog.current?.fireEmote('surprised'); }));
+      now.at('words', opened + 0.85, cue.words);
+      const at = { x: x + 47.6 * size, y: y + 50.8 * size };
+      now.at('seal', opened + SEAL, () => {
+        sealed = true;
+        now.fx(() => {
           playPlusWelcome();
           hapticCelebrate();
-          now.sparks.confetti(sky.x, sky.y, GOLD, unit * 1.2);
-          for (let i = 0; i < POINTS; i += 8) now.sparks.sparks(sky.x + points[i].x * size, sky.y + points[i].y * size, unit * 1.5);
+          now.sparks.confetti(at.x, at.y, GOLD, unit * 1.2);
+          for (let i = 0; i < 12; i += 1) now.sparks.sparks(sky.x + Math.cos(circle(i, 12, 0)) * 92 * size, sky.y + Math.sin(circle(i, 12, 0)) * 92 * size, unit * 1.4);
           cast.frog.current?.fireEmote('celebrate');
-        }));
-        now.at('done', lit + 1, cue.done);
-        const beat = 1 + 0.02 * loop(clock, 3) * clamp((t - lit) / 0.5);
-        if (draw > 0 && draw < 1) {
-          const at = points[Math.round(smooth(draw) * POINTS)];
-          stamp(stage.front, now.warm, sky.x + at.x * size, sky.y + at.y * size, 120 * unit);
-        }
-        drawLight(stage.front, points, { x: sky.x, y: sky.y, size: size * beat, shown: smooth(draw), unit: unit * 0.92, fade: leaving(now) });
-        burstOfLight(now, sky.x, sky.y, now.still ? 0 : t - lit, size * 2.8);
+        });
+      });
+      now.at('done', opened + SEAL + 1.2, cue.done);
+      if (struck > 0 && !still) {
+        shockwave(deep, at.x, at.y, 300 * unit, struck, 0.6, '#ffe9a0');
+        burstOfLight(now, at.x, at.y, struck, 380 * unit);
       }
     },
     hide() { play?.pack.hide(); },

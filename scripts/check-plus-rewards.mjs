@@ -269,12 +269,17 @@ test('Plus outfit recap records the actual drops, keeps copy counts and only sho
     assert.deepEqual(rareItemIds, ['hat', 'scarf', 'scarf', 'traded']);
     assert.equal(isRareOutfit({ kind: 'furniture', rarity: 'rare' }), false);
     assert.equal(isRareOutfit({ kind: 'background', rarity: 'legendary' }), false);
-    await recordPlusEarned('fixture', { flies: 18, rareItemIds });
+    const itemIds = ['hat', 'scarf', 'common', 'scarf', 'traded'];
+    await recordPlusEarned('fixture', 'packs', { flies: 18, itemIds });
     const update = model.writes[0];
-    assert.deepEqual(update.$inc, { 'plusEarned.flies': 18, 'plusEarned.rareItems': 4 });
+    assert.deepEqual(update.$inc, {
+      'plusEarned.uses.packs': 1, 'plusEarned.flies': 18, 'plusEarned.by.packs': 18,
+      'plusEarned.prizes': 5, 'plusEarned.rareItems': 4,
+    });
+    assert.deepEqual(update.$push['plusEarned.itemIds'].$each, itemIds);
     assert.deepEqual(update.$push['plusEarned.rareItemIds'].$each, rareItemIds);
     assert.ok(update.$push['plusEarned.rareItemIds'].$slice < 0);
-    await recordPlusEarned('fixture', { flies: 8 });
+    await recordPlusEarned('fixture', 'quests', { flies: 8 });
     assert.equal(model.writes[1].$push, undefined);
 
     const old = { since: 'preview:' + startedAt, rareItems: 5, flies: 18 };

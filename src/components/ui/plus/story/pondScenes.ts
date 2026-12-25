@@ -1,5 +1,6 @@
 import { playCelebrate, playEquip, playFlyLand, playGolden, playGulp, playPop, playStoryOpen, playSuccess, playThwip } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticTick } from '@/lib/haptics';
+import { lightSpot } from '@/lib/companion/meeting';
 import type { Point } from '@/lib/companion/flight';
 import { shapes, type ShapeName } from '@/components/ui/companion/tricks';
 import { drawStar } from '@/components/ui/packs/packFx';
@@ -444,6 +445,9 @@ export function byeScene(stays: boolean, returning: boolean): Scene {
   };
 }
 
+const PART = 0.8;
+const LIGHT = 108;
+
 export function guestScene(): Scene {
   return {
     mood: 'pond',
@@ -452,7 +456,7 @@ export function guestScene(): Scene {
       const { t, stage, pond, clock } = play;
       const { unit } = pond;
       const sky = skyOf(play);
-      play.dark = 0.84;
+      play.dark = lerp(0.84, 1, clamp(play.away / 0.5));
       play.at('words', 0.7, play.cue.words);
       play.at('hush', 0.2, () => play.fx(playStoryOpen));
       play.at('see', 1.5, () => { emote(play, 'surprised'); play.fx(hapticTick); });
@@ -465,6 +469,12 @@ export function guestScene(): Scene {
       const orbit = { x: pond.x + Math.cos(lap) * wide, y: sky.y + 10 * unit + Math.sin(lap * 2) * sky.tall * 0.2 };
       play.at('place', 0, () => { play.buddy = { x: stage.width + 80, y: sky.top - 40 }; });
       guideTo(play, lerp(stage.width + 80, orbit.x, arrive), lerp(sky.top - 40, orbit.y, arrive), lerp(60, 96, near) * unit, HAPPY, true);
+      if (play.away) {
+        const k = smooth(play.away / PART);
+        const to = lightSpot(stage.width, stage.height);
+        const { x, y, size } = play.guide;
+        guideTo(play, lerp(x, to.x, k), lerp(y, to.y + LIGHT * 0.1, k) - 60 * unit * Math.sin(k * Math.PI), lerp(size, LIGHT, k), HAPPY, true);
+      }
       play.holes.push({ x: play.buddy.x, y: play.buddy.y, size: 330 * unit, power: 1 });
     },
   };

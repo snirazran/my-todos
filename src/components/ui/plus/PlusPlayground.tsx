@@ -191,9 +191,9 @@ export function PlusPlayground({
     companion: { title: `A golden firefly for ${pet}`, text: 'Only with Plus. Your friends see it too!' },
     gifts: { title: 'Two prizes in every pack', text: 'Free gives one. Plus adds another.' },
     season: {
-      title: !ready ? 'Extra season prizes' : ready === 1 ? 'A prize is waiting' : `${ready} prizes are waiting`,
+      title: ready ? `You already earned ${ready === 1 ? 'a prize' : `${ready} prizes`}` : 'Extra season prizes',
       text: !season ? 'Finish tasks and collect more with Plus.'
-        : ready ? `You already reached Tier\u00a0${pass!.current}. Plus collects ${ready === 1 ? 'it' : 'them all'}.`
+        : ready ? 'Tiers you passed before Plus count too.'
         : `${prizeName(season)} waits at Tier ${season.tier}.`,
     },
     quests: { title: 'Quests pay double', text: 'Every fly you earn comes out as two.' },

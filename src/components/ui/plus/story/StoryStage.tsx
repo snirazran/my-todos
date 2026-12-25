@@ -48,7 +48,7 @@ function Art({ item }: { item: { slot: string; riveIndex: number } }) {
   );
 }
 
-export function StoryStage({ slot, chapter, visit, chapters, days, moment, look, hint, cues, mystery, returning }: {
+export function StoryStage({ slot, chapter, visit, chapters, days, moment, look, hint, cues, mystery, returning, away }: {
   slot: RefObject<HTMLDivElement | null>;
   chapter: Chapter;
   visit: number;
@@ -60,6 +60,7 @@ export function StoryStage({ slot, chapter, visit, chapters, days, moment, look,
   cues: StageCues;
   mystery: boolean;
   returning: boolean;
+  away: boolean;
 }) {
   const [face, setFace] = useState<Face>({ mood: 'happy', waving: false });
   const [worn, setWorn] = useState(0);
@@ -82,6 +83,7 @@ export function StoryStage({ slot, chapter, visit, chapters, days, moment, look,
   const pillars = useRef<Array<HTMLDivElement | null>>([]);
   const perks = useRef<Array<HTMLDivElement | null>>([]);
   const chips = useRef<Array<HTMLDivElement | null>>([]);
+  const pass = useRef<HTMLDivElement>(null);
   const actor = useRef<StoryPlay | null>(null);
   const live = useRef({ chapter, chapters, days, moment, cues });
   useEffect(() => { live.current = { chapter, chapters, days, moment, cues }; });
@@ -101,7 +103,7 @@ export function StoryStage({ slot, chapter, visit, chapters, days, moment, look,
   const wearing = looks[Math.min(worn, looks.length - 1)];
 
   const make = (still: boolean) => {
-    const cast: Cast = { pond, seat, frog, veil, deep, pack, source, buddy, turn, cards, drops, photos, pillars, perks, prize, lock, chips };
+    const cast: Cast = { pond, seat, frog, veil, deep, pack, source, buddy, turn, cards, drops, photos, pillars, perks, prize, lock, chips, pass };
     const play = createStoryPlay(still, {
       cast, returning,
       first: () => live.current.chapter,
@@ -123,6 +125,9 @@ export function StoryStage({ slot, chapter, visit, chapters, days, moment, look,
     visited.current = visit;
     actor.current?.go(live.current.chapter);
   }, [visit]);
+  useEffect(() => {
+    if (away) actor.current?.part();
+  }, [away]);
 
   return (
     <World full slot={slot} mood="firefly" hint={hint} make={make} label={gift ? 'Your free days of Plus' : 'A story of what Plus gave you'}>
@@ -171,6 +176,12 @@ export function StoryStage({ slot, chapter, visit, chapters, days, moment, look,
       ))}
       {next?.item && <div ref={prize} className={styles.prize}><span><ItemArt item={next.item} /></span></div>}
       {next?.item && <div ref={lock} className={styles.lock}><LockArt /></div>}
+      {gift && (
+        <div ref={pass} className={styles.pass}>
+          <Icon name="frogPlus" size={200} />
+          <span className={styles.seal}><b>{days}</b>{days === 1 ? 'day' : 'days'}</span>
+        </div>
+      )}
       <span ref={buddy} className={styles.buddy} style={{ width: FLY, height: FLY }}>
         <span ref={turn} className={styles.turn}>
           {mystery ? <span className={styles.mystery}><FireflyLight /></span> : <Firefly size={FLY} mood={face.mood} waving={face.waving} />}

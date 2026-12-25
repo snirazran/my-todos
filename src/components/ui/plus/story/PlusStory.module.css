@@ -183,6 +183,29 @@
   background: radial-gradient(circle at 50% 42%, #fffdf2, #ffe6a4 62%, #ffcf63);
   box-shadow: 0 9px 0 #8a4b04, 0 24px 44px rgb(0 0 0 / 34%);
 }
+.pass { position: absolute; left: 0; top: 0; z-index: 8; width: 200px; height: 200px; visibility: hidden; pointer-events: none; will-change: transform; }
+.pass > svg, .pass > :first-child { display: block; width: 100%; height: 100%; }
+.seal {
+  position: absolute;
+  left: 73.8%;
+  top: 75.4%;
+  display: grid;
+  width: 100px;
+  height: 100px;
+  place-content: center;
+  margin: -50px;
+  border: 5px solid #1f621c;
+  border-radius: 50%;
+  background: linear-gradient(#fff0a8, #ffd34d 46%, #f5b125);
+  color: #3a2700;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: .9;
+  text-align: center;
+  letter-spacing: -.01em;
+  transform: scale(0);
+}
+.seal b { font-size: 53px; font-weight: 900; line-height: .84; letter-spacing: -.04em; }
 .prize > span { position: absolute; inset: -12px; }
 .lock { z-index: 21; width: 98px; height: 117px; }
 .lock svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -210,7 +233,10 @@
 .turn { position: absolute; inset: 0; transform-origin: 50% 63%; }
 .mystery { position: absolute; left: 50%; top: 50%; scale: 1.7; translate: -50% -50%; }
 
+.story[data-away] :is(.top, .words, .dock) { opacity: 0; pointer-events: none; }
+
 @media (prefers-reduced-motion: no-preference) {
+  .top, .words, .dock { transition: opacity .28s ease-out; }
   .steps { transition: opacity .2s ease-out; }
   .steps li > span { transition: transform .2s ease-out; }
   .steps li > span[data-run] { transform: none; transition: transform 3.2s linear; }

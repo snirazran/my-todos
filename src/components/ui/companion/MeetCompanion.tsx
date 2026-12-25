@@ -16,6 +16,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { playCelebrate, playPop, playSuccess, playThwip } from '@/lib/catchSounds';
 import type { CompanionMood } from '@/lib/companion/flight';
 import { COMPANION_NAME_MAX } from '@/lib/companion/name';
+import { FIRST_LIGHT, HOVER, lightSpot } from '@/lib/companion/meeting';
 import { holdAutoPopups } from '@/lib/popupGate';
 import { hapticCelebrate, hapticHeavy, hapticImpact, hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { CompanionLure } from './CompanionLure';
@@ -28,12 +29,11 @@ import styles from './MeetCompanion.module.css';
 type Act = 'chase' | 'bait' | 'belly' | 'friend' | 'name' | 'hello';
 
 const BUDS = [
-  { x: 21, y: 47, size: 25 },
+  { ...FIRST_LIGHT, size: 25 },
   { x: 80, y: 41, size: 22 },
   { x: 17, y: 79, size: 30 },
 ];
 const BAIT = { x: 74, y: 45 };
-const HOVER = 9;
 const RUBS = 3;
 const IDEAS = ['Sunny', 'Biscuit', 'Midas', 'Pip'];
 const HEART = tricks[0];
@@ -48,18 +48,12 @@ const JOLT = [
 const EASE = [0.3, 0.7, 0.3, 1] as const;
 
 const LURE_FADE_MS = 700;
-const COLUMN = 480;
-
-function lightSpot(width: number, height: number) {
-  const column = Math.min(width, COLUMN);
-  return { x: (width - column) / 2 + (BUDS[0].x / 100) * column, y: ((BUDS[0].y - HOVER) / 100) * height };
-}
-
 const wait = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
 
-export function MeetCompanion({ open, rename, onNotice, onClose, onNamed }: {
+export function MeetCompanion({ open, rename, straight = false, onNotice, onClose, onNamed }: {
   open: boolean;
   rename: boolean;
+  straight?: boolean;
   onNotice?: () => void;
   onClose: () => void;
   onNamed?: () => void;
@@ -71,7 +65,7 @@ export function MeetCompanion({ open, rename, onNotice, onClose, onNamed }: {
   useEffect(() => {
     if (open) setAct(rename ? 'name' : reduce ? 'friend' : 'chase');
   }, [open, rename, reduce]);
-  const lured = open && !rename && !reduce;
+  const lured = open && !rename && !reduce && !straight;
   useEffect(() => {
     setLure(lured ? 'flying' : null);
     if (lured) holdAutoPopups('meet-companion', 8000);

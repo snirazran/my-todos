@@ -41,6 +41,7 @@ import type { PlusFocus } from '@/lib/plus/rewards';
 import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
 import { planGift, planStory, type StoryMoment } from '@/lib/plus/story';
 import { useCompanion } from '@/hooks/useCompanion';
+import { askToMeet, meetLater, useCompanionMeeting } from '@/lib/companion/meeting';
 import { PlusStory } from './plus/story/PlusStory';
 import { BonusButton, EMPTY_DEMO, openBonuses, PlanPond, PlusPlayground, PlusPromise } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -633,6 +634,9 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   );
   const [picked, setDemo] = useState(EMPTY_DEMO);
   const companion = useCompanion();
+  const owed = useCompanionMeeting((s) => s.owed);
+  const [away, setAway] = useState(false);
+  const { showNotification } = useNotification();
   const [storyStart, setStoryStart] = useState<'open' | 'bye'>(settings || placement === 'plus_preview_active' ? 'bye' : 'open');
   const notifications = useNotificationStatus();
   const wideCheckout = useMediaQuery('(min-width: 820px) and (min-height: 620px)');
@@ -696,16 +700,30 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const told = lapsed ? data?.story : recap?.story;
   const moment: StoryMoment = lapsed ? 'trial' : ended ? 'ended' : 'active';
   const telling = exploring && (demo.stop ?? journey.main[0]) === 'recap';
-  const chapters = intro ? planGift(companion.named) : planStory(told, data?.nextPrize, moment);
+  const chapters = intro ? planGift(!owed) : planStory(told, data?.nextPrize, moment);
   const leaveBonuses = () => setDemo(demo.stop === 'bonus'
     ? { ...demo, stop: demo.home ?? null, via: 'back' }
     : openBonuses(demo, demo.home ?? journey.main[0], 'back'));
+  const startGift = () => {
+    if (away) return;
+    if (reduceMotion || !useCompanionMeeting.getState().ready) return onClose();
+    setAway(true);
+    window.setTimeout(askToMeet, 500);
+    window.setTimeout(onClose, 950);
+  };
+  const dismiss = () => {
+    if (away) return;
+    onClose();
+    if (!intro) return;
+    meetLater();
+    showNotification(`Your ${PLUS_PREVIEW_DAYS} days of Plus are on${endDate && ` until ${endDate}`}.`, undefined, { durationMs: 5000 });
+  };
   const benefits = !unavailable && (
     <PlusPromise journey={journey} className={styles.promise} disabled={purchasing} onMore={() => changeView('compare')} />
   );
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) dismiss(); }}>
       <Dialog.Portal forceMount>
         <Dialog.Overlay forceMount asChild>
           <motion.div
@@ -738,7 +756,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
           <motion.div
             initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+            exit={away ? { opacity: 0, transition: { duration: 0.45 } } : { opacity: 0, y: reduceMotion ? 0 : 16 }}
             transition={transition}
             onAnimationComplete={() => { if (open) setEntered(true); }}
             className={cn(styles.dialog, !open && 'pointer-events-none')}
@@ -762,13 +780,14 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     </Dialog.Close>
                   )}
                   action={intro ? (
-                    <PlusGoldButton plusIcon onClick={onClose} className={styles.action}>Start my {PLUS_PREVIEW_DAYS} days</PlusGoldButton>
+                    <PlusGoldButton plusIcon onClick={startGift} className={styles.action}>Start my {PLUS_PREVIEW_DAYS} days</PlusGoldButton>
                   ) : (
                     <PlusGoldButton plusIcon onClick={() => { setStoryStart('bye'); showPlans(); }} className={styles.action}>
                       <span key={exploreCta} className={styles.swap}>{exploreCta}</span> <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
                     </PlusGoldButton>
                   )}
                   note={intro ? `Free${endDate && ` until ${endDate}`}. No card, nothing to cancel.` : undefined}
+                  away={away}
                   onExplore={intro ? undefined : () => { setStoryStart('bye'); setDemo({ ...demo, stop: 'companion', via: 'next' }); }} />
               ) : <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
                 {exploring && <div className={styles.sky} aria-hidden />}
