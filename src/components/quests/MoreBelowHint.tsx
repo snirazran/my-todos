@@ -68,9 +68,9 @@ export function MoreBelowHint({ waiting, hidden }: { waiting: string; hidden: bo
                 : 'bg-[#e2f5d6] text-[#285c32] shadow-[0_3px_0_#94bd80] hover:bg-[#d6efc6] active:shadow-none',
             )}
           >
-            {ready && <Gift aria-hidden className="size-4" strokeWidth={2.75} />}
+            {ready && <Gift aria-hidden className="size-4 shrink-0" strokeWidth={2.75} />}
             {ready ? `${count} ${count === 1 ? 'reward' : 'rewards'} below` : 'Achievements'}
-            <ArrowDown aria-hidden className="size-4 motion-safe:animate-bounce" strokeWidth={3} />
+            <ArrowDown aria-hidden className="size-4 shrink-0" strokeWidth={3} />
           </motion.button>
         )}
       </AnimatePresence>
