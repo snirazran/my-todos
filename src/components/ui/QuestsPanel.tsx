@@ -1904,9 +1904,10 @@ function QuestSeasonEventOverlay({
             )}
           </AnimatePresence>
           {goalEntry && goalReward && !seasonComplete && (
-            <div className="pointer-events-auto relative flex w-full max-w-sm items-center gap-3 rounded-[18px] bg-card py-2 pl-2 pr-4 text-left shadow-[0_12px_32px_-10px_rgba(15,23,42,0.45)] ring-1 ring-border/60 transition-transform has-[>button:active]:scale-[0.98]">
+            <div className="pointer-events-auto relative flex w-full max-w-sm items-center gap-3 rounded-[18px] bg-card py-2 pl-2 pr-4 text-left shadow-[0_12px_32px_-10px_rgba(15,23,42,0.45)] ring-1 ring-border/60 transition-transform has-[[data-goal-bar]:active]:scale-[0.98]">
               <button
                 type="button"
+                data-goal-bar
                 onClick={() => scrollToTier(goalEntry.tier)}
                 aria-label={`Next big prize: tier ${goalEntry.tier}, ${seasonRewardName(goalReward, rewardCatalog)}. You are on tier ${season.tier}.`}
                 className="absolute inset-0 touch-manipulation rounded-[18px]"

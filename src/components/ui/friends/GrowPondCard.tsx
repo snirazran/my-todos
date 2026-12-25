@@ -58,7 +58,7 @@ export function GrowPondCard({ onInvite, enabled, emphasize = false, paused = fa
   const prize = next?.item?.name;
   const title = remaining > 1 ? 'Invite ' + remaining + ' friends' : 'Invite a friend';
   return (
-    <div className={cn(POND_BANNER, POND_ROW_PRESS, 'relative active:scale-100 has-[>button[data-hint]:active]:scale-[0.985]')}>
+    <div className={cn(POND_BANNER, POND_ROW_PRESS, 'relative active:scale-100 has-[[data-hint]:active]:scale-[0.985]')}>
       <button type="button" data-hint="invite-friend" onClick={onInvite} aria-label={title}
         className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />
       <button type="button" disabled={!next} aria-label={prize ? `See the ${prize}` : 'See your gift'}
