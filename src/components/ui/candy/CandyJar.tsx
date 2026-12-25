@@ -54,8 +54,12 @@ export function CandyJar({
   const settled = useRef(pour ? 0 : count);
   const from = settled.current;
   useEffect(() => {
-    settled.current = count;
-  }, [count]);
+    if (count < settled.current) settled.current = count;
+    const timer = window.setTimeout(() => {
+      settled.current = count;
+    }, FALL_MS + (pour ? count * POUR_STEP_MS : 0));
+    return () => window.clearTimeout(timer);
+  }, [count, pour]);
 
   const pot = useRef<HTMLSpanElement | null>(null);
   const wasOpen = useRef(open);

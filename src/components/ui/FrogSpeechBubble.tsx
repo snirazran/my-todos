@@ -10,6 +10,7 @@ import {
 import { useSheetStore } from '@/lib/sheetStore';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { TAP_STREAK_MS } from '@/lib/frogEmotes';
+import { isCandyTime } from '@/lib/bonus/candy';
 
 interface FrogSpeechBubbleProps {
   rate: number;
@@ -139,7 +140,7 @@ export function FrogSpeechBubble({
       );
     } else if (doneIncreased) {
       if (done !== lastHandledDoneRef.current) {
-        speak(pickFrogLine('catch', { ...facts, done, total }), 4000);
+        speak(pickFrogLine(isCandyTime() ? 'candy' : 'catch', { ...facts, done, total }), 4000);
       }
     } else if (done < prevDoneRef.current) {
       setIsVisible(false);

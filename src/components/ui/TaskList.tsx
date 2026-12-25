@@ -142,6 +142,7 @@ import {
   usePreloadDoneToastFrog,
 } from '@/components/ui/TaskDoneToast';
 import { buildDoneMoment, friendlyFirstName } from '@/lib/taskDoneMoments';
+import { isCandyTime } from '@/lib/bonus/candy';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 
 interface Task {
@@ -1997,6 +1998,7 @@ export default function TaskList({
       todayKey: format(now, 'yyyy-MM-dd'),
       now,
       name: firstName,
+      fed: !isCandyTime(),
     });
     showNotification(
       <TaskDoneToast moment={moment} frogEnabled={!isGuest} />,

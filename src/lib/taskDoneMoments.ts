@@ -65,6 +65,8 @@ const GENERAL_TITLES = [
   'Tasty!',
 ];
 
+const EATING_LINES = ['Gulp! Done.', 'Yum!', 'Snack secured', 'Tasty!', 'Early frog gets the fly'];
+
 const COMPLIMENT_TITLES = [
   'Proud of you!',
   'Look at you go!',
@@ -246,6 +248,7 @@ export function buildDoneMoment({
   todayKey,
   now,
   name,
+  fed = true,
 }: {
   task: DoneTaskLike;
   dayTasks: DoneTaskLike[];
@@ -253,11 +256,12 @@ export function buildDoneMoment({
   todayKey: string;
   now: Date;
   name?: string | null;
+  fed?: boolean;
 }): DoneMoment {
   const recent = readRecent();
   const used: string[] = [];
   const choose = (pool: string[]) => {
-    const line = pick(pool, recent.concat(used));
+    const line = pick(fed ? pool : pool.filter((entry) => !EATING_LINES.includes(entry)), recent.concat(used));
     used.push(line);
     return line;
   };

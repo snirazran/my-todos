@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { holdCandy, recallCandies, resetCandy, sendCandy, syncCandy, winJar } from './candy';
+import { holdCandy, payToss, recallCandies, refuseToss, resetCandy, sendCandy, syncCandy, winJar } from './candy';
 import { bonusFlies, isBigBonus, type Bonus, type CandyJar } from './types';
 
 export type QueuedBonus = Bonus & { away: boolean; balance?: number };
@@ -43,12 +43,19 @@ export function takeBonuses(paid: Paid): number | undefined {
   const balance = paid?.flyStatus?.balance;
   const bonuses = (paid?.bonuses ?? []).filter(({ id }) => !met.has(id));
   syncCandy(paid?.flyStatus, paid?.candies);
-  bonuses.forEach(({ kind, colors }) => {
+  const caught = new Set<string>();
+  bonuses.forEach(({ id, kind, colors, taskId }) => {
     if (kind === 'full') holdCandy();
-    if (kind === 'candy') sendCandy();
-    if (kind === 'jar') winJar(colors ?? []);
+    if (kind === 'candy') {
+      if (payToss(taskId, 'yes')) caught.add(id);
+      else sendCandy();
+    }
+    if (kind === 'jar') {
+      payToss(taskId, 'won');
+      winJar(colors ?? []);
+    }
   });
-  enqueue(bonuses, { away: false, balance });
+  enqueue(bonuses.filter(({ id }) => !caught.has(id)), { away: false, balance });
   return typeof balance === 'number' ? Math.max(0, balance - bonusFlies(bonuses)) : undefined;
 }
 
@@ -62,6 +69,7 @@ const canBeUndone = (id: string) => !id.startsWith('streak:');
 
 export function dropBonuses(taskId: string) {
   recallCandies();
+  refuseToss(taskId);
   useQueue.setState(({ queue }) => ({
     queue: queue.filter((bonus) => bonus.taskId !== taskId || !canBeUndone(bonus.id)),
   }));

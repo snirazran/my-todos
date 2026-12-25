@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useReducedMotion } from 'framer-motion';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { WinPrimary } from '@/components/ui/win/WinButtons';
@@ -16,14 +16,16 @@ import { CandyJar, FALL_MS, landingTurn } from './CandyJar';
 import { CandyStage } from './CandyStage';
 import { createCandyBurst } from './candyBurst';
 import { tossHeight } from './toss';
+import { bigCandySize } from './winSize';
 import styles from './Candy.module.css';
 
 const LIFT_AT = 160;
 const FLY_AT = 340;
 const FLIGHT_MS = 900;
+const HELD_AT = 460;
+const HELD_MS = 380;
 const FALLEN_AT = FALL_MS * 0.8;
 const FULL_AT = 260;
-const CANDY_PART = 0.342;
 const TAPS = 3;
 const IDLE_TAP_MS = 4500;
 const PACK_AT = 520;
@@ -41,11 +43,12 @@ const SHAKES: Keyframe[][] = [7, 12, 18].map((turn) => [
   { transform: 'none' },
 ]);
 
-export function JarWin({ tier, need, colors, from, onOpen }: {
+export function JarWin({ tier, need, colors, from, held = false, onOpen }: {
   tier: PackTier;
   need: number;
   colors?: readonly number[];
   from: DOMRect | null;
+  held?: boolean;
   onOpen: (pack: DOMRect, hidePack: () => void) => void;
 }) {
   const still = !!useReducedMotion();
@@ -57,7 +60,7 @@ export function JarWin({ tier, need, colors, from, onOpen }: {
   const [gone, setGone] = useState(false);
   const pack = useRef<HTMLSpanElement | null>(null);
   const last = useRef<HTMLSpanElement | null>(null);
-  const start = useRef(from);
+  const start = useRef({ from, held });
   const jar = useRef<HTMLButtonElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const burst = useRef<ReturnType<typeof createCandyBurst> | null>(null);
@@ -68,7 +71,7 @@ export function JarWin({ tier, need, colors, from, onOpen }: {
     return () => burst.current?.stop();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (still) return;
     const timers: number[] = [];
     let flight: Animation | null = null;
@@ -87,34 +90,36 @@ export function JarWin({ tier, need, colors, from, onOpen }: {
         if (rect) throwWinConfetti('legendary', rect);
       }, FALLEN_AT + FULL_AT);
     };
-    later(() => setLidUp(true), LIFT_AT);
-    later(() => {
+    const fly = () => {
       const node = last.current;
       const target = jar.current?.getBoundingClientRect();
       if (!node || !target?.width) return land();
-      const size = target.width * CANDY_PART;
-      const source = start.current;
+      const { from: source, held: waiting } = start.current;
+      const size = bigCandySize();
+      const turn = landingTurn(need, need);
       const x0 = source ? source.left + source.width / 2 : window.innerWidth / 2;
       const y0 = source ? source.top + source.height / 2 : -size;
       const x1 = target.left + target.width / 2;
       const y1 = target.top + target.height * 0.04;
-      const turn = landingTurn(need, need);
-      const height = tossHeight(y0, y1, Math.max(size * 0.7, target.top - size * 1.5));
+      const height = tossHeight(y0, y1, waiting ? y0 - size * 0.2 : Math.max(size * 0.7, target.top - size * 1.5));
       flight = node.animate(Array.from({ length: 17 }, (_, step) => {
         const t = step / 16;
-        const scale = t < 0.6 ? 0.5 + (t / 0.6) * 0.9 : 1.4 - ((t - 0.6) / 0.4) * 0.4;
+        const scale = waiting ? 1 : t < 0.6 ? 0.5 + (t / 0.6) * 0.9 : 1.4 - ((t - 0.6) / 0.4) * 0.4;
         return {
           width: `${size}px`,
           height: `${size}px`,
           opacity: 1,
-          transform: `translate(${x0 + (x1 - x0) * (1 - (1 - t) ** 2) - size / 2}px, ${height(t) - size / 2}px) scale(${scale}) rotate(${turn + (t - 1) * 380}deg)`,
+          transform: `translate(${x0 + (x1 - x0) * (1 - (1 - t) ** 2) - size / 2}px, ${height(t) - size / 2}px) scale(${scale}) rotate(${turn + (waiting ? 0 : (t - 1) * 380)}deg)`,
         };
-      }), { duration: FLIGHT_MS, fill: 'both' });
+      }), waiting ? { delay: HELD_AT, duration: HELD_MS, fill: 'both' } : { duration: FLIGHT_MS, fill: 'both' });
       flight.onfinish = () => {
         flushSync(land);
         requestAnimationFrame(() => flight?.cancel());
       };
-    }, FLY_AT);
+    };
+    later(() => setLidUp(true), LIFT_AT);
+    if (start.current.held) fly();
+    else later(fly, FLY_AT);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       if (flight) flight.onfinish = null;
@@ -227,9 +232,12 @@ export function JarWin({ tier, need, colors, from, onOpen }: {
           )}
         </div>
       </div>
-      <span ref={last} aria-hidden className={styles.flyer}>
-        <Candy index={lastColor} size="100%" />
-      </span>
+      {filling && createPortal(
+        <span ref={last} aria-hidden data-over className={styles.flyer}>
+          <Candy index={lastColor} size="100%" />
+        </span>,
+        document.body,
+      )}
       <canvas ref={canvas} aria-hidden className={styles.burst} />
     </CandyStage>
   );

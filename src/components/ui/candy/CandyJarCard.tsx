@@ -7,7 +7,7 @@ import styles from './Candy.module.css';
 
 export function CandyJarCard() {
   const candyTime = useCandyTime();
-  const lidUp = useCandy((state) => state.lidUp);
+  const lidUp = useCandy((state) => state.lids > 0);
   const jar = useJarCount();
   if (!candyTime) return null;
   return (

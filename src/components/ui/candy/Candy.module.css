@@ -120,9 +120,10 @@
   box-shadow: 0 8px 24px rgba(60, 30, 5, 0.28);
   color: #4a2a04;
   pointer-events: none;
-  animation:
-    panel-in 420ms cubic-bezier(0.25, 1.35, 0.45, 1) both,
-    panel-out 240ms ease-in 2480ms forwards;
+  animation: panel-in 420ms cubic-bezier(0.25, 1.35, 0.45, 1) both;
+}
+.panel[data-leaving] {
+  animation: panel-out 240ms ease-in forwards;
 }
 @keyframes panel-in {
   from { transform: translate(-50%, -170%) scale(0.9); }
@@ -132,6 +133,13 @@
   from { transform: translate(-50%, 0); }
   to { transform: translate(-50%, -180%); }
 }
+.carrier {
+  position: fixed;
+  z-index: 1641;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
 .flyer {
   position: fixed;
   z-index: 1641;
@@ -139,6 +147,10 @@
   top: 0;
   opacity: 0;
   pointer-events: none;
+}
+
+.flyer[data-over] {
+  z-index: 1655;
 }
 
 .stage {

@@ -11,7 +11,7 @@ import { CandyTime } from '@/components/ui/candy/CandyTime';
 import { JarWin } from '@/components/ui/candy/JarWin';
 import { openWonPack } from '@/components/ui/questRewardReveal';
 import { FlyPad } from '@/components/ui/FlyPad';
-import { useCandy } from '@/lib/bonus/candy';
+import { landCandy, useCandy } from '@/lib/bonus/candy';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
 import { CATALOG } from '@/lib/skins/catalog';
 import type { Bonus, StreakStop } from '@/lib/bonus/types';
@@ -77,7 +77,7 @@ export default function BonusPreview() {
         ))}
       </div>
       {shown === 'candytime' && <CandyTime tier="simple" celebrate onDone={() => setShown(null)} />}
-      {shown === 'candy' && <CandyDrop index={2} from={null} onDone={() => setShown(null)} />}
+      {shown === 'candy' && <CandyDrop index={2} from={null} onLand={landCandy} onDone={() => setShown(null)} />}
       {shown === 'jarwin' && <JarWin tier="simple" need={20} colors={PREVIEW_COLORS} from={null} onOpen={openPack('gift_box_1')} />}
       {bonus && shown && (SMALL.includes(shown)
         ? <FloatingTag key={shown} bonus={{ ...bonus, away: false }} onLand={() => {}} onDone={() => setShown(null)} />

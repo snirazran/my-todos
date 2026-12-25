@@ -12,12 +12,13 @@ import { isBigBonus } from '@/lib/bonus/types';
 import { playPop } from '@/lib/catchSounds';
 import { hapticSuccess } from '@/lib/haptics';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { whenScreenIsFree } from '@/lib/popupGate';
+import { isScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
 import { CATALOG } from '@/lib/skins/catalog';
-import { CandyDrop } from '@/components/ui/candy/CandyDrop';
+import { CandyDrop, CandyPanel } from '@/components/ui/candy/CandyDrop';
 import { CandyTime } from '@/components/ui/candy/CandyTime';
+import { CandyToss } from '@/components/ui/candy/CandyToss';
 import { JarWin } from '@/components/ui/candy/JarWin';
-import { startCandy, useCandy, winJar } from '@/lib/bonus/candy';
+import { endWonToss, landCandy, startCandy, useCandy, winJar } from '@/lib/bonus/candy';
 import { BonusMoment } from './BonusMoment';
 import { BonusIcon, BonusTag, bonusWords } from './BonusTag';
 import styles from './Bonus.module.css';
@@ -112,6 +113,10 @@ export function BonusHost() {
   const quiet = !uid || QUIET_ROUTES.some((route) => pathname?.startsWith(route));
   const next = useNextBonus();
   const [current, setCurrent] = useState<QueuedBonus | null>(null);
+  const [heldCandy, setHeldCandy] = useState<DOMRect | null>(null);
+  const tosses = useCandy((state) => state.tosses);
+  const winning = next?.kind === 'jar' ? tosses.find(({ taskId, paid }) => paid === 'won' && taskId === next.taskId) : undefined;
+  const winRising = !!winning && !winning.up && !winning.landed;
   const explaining = useCandy((state) => state.explaining);
   const jarNeed = useCandy((state) => state.jar?.need ?? 20);
   const jarGift = useCandy((state) => state.jar?.giftItemId);
@@ -137,21 +142,48 @@ export function BonusHost() {
   }, [uid]);
 
   useEffect(() => {
-    if (!next || current || quiet) return;
+    if (!next || current || quiet || winRising) return;
     const show = () => {
+      const held = next.kind === 'jar' && next.taskId
+        ? document.querySelector(`[data-candy-held="${CSS.escape(next.taskId)}"]`)?.getBoundingClientRect()
+        : undefined;
+      setHeldCandy(held ?? null);
       bonusShown(next);
       setCurrent(next);
     };
+    if (winning) {
+      if (isScreenBusy()) return whenScreenIsFree(show, { initialDelayMs: 0 });
+      show();
+      return;
+    }
     if (isBigBonus(next) || next.away) return whenScreenIsFree(show, { initialDelayMs: BIG_DELAY_MS });
     const timer = window.setTimeout(show, next.kind === 'steps' ? STEP_DELAY_MS : SMALL_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [next, current, quiet]);
+  }, [next, current, quiet, winning, winRising]);
+
+  const wonTask = current?.kind === 'jar' ? current.taskId : undefined;
+  useEffect(() => {
+    if (wonTask) endWonToss(wonTask);
+  }, [wonTask]);
 
   const closeCandy = () => {
     setCurrent(null);
     startCandy();
   };
-  if (!current) return explaining && !quiet ? <CandyTime tier={jarTier} celebrate={false} onDone={closeCandy} /> : null;
+  const sky = (
+    <>
+      <CandyPanel />
+      {tosses.filter(({ taskId, paid }) => paid !== 'won' || taskId !== wonTask).map((toss) => <CandyToss key={toss.id} toss={toss} />)}
+    </>
+  );
+  if (!current) {
+    return (
+      <>
+        {sky}
+        {explaining && !quiet && <CandyTime tier={jarTier} celebrate={false} onDone={closeCandy} />}
+      </>
+    );
+  }
 
   const land = (spots: DOMRect[]) => {
     if (current.flies <= 0) return;
@@ -183,36 +215,46 @@ export function BonusHost() {
     });
   };
 
-  if (current.kind === 'candy') {
+  const moment = () => {
+    if (current.kind === 'candy') {
+      return (
+        <CandyDrop key={current.id} index={candyColor(current.taskId ?? current.id)} from={candyAnchor(current)} onLand={landCandy} onDone={() => setCurrent(null)} />
+      );
+    }
+    if (current.kind === 'full') return <CandyTime tier={jarTier} celebrate onDone={closeCandy} />;
+    if (current.kind === 'jar') {
+      return (
+        <JarWin
+          tier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
+          need={jarNeed}
+          colors={current.colors}
+          from={heldCandy ?? candyAnchor(current)}
+          held={!!heldCandy}
+          onOpen={openGift}
+        />
+      );
+    }
+    if (!isBigBonus(current)) {
+      return <FloatingTag key={current.id} bonus={current} onLand={land} onDone={() => setCurrent(null)} />;
+    }
     return (
-      <CandyDrop key={current.id} index={candyColor(current.taskId ?? current.id)} from={candyAnchor(current)} onDone={() => setCurrent(null)} />
-    );
-  }
-  if (current.kind === 'full') return <CandyTime tier={jarTier} celebrate onDone={closeCandy} />;
-  if (current.kind === 'jar') {
-    return (
-      <JarWin
-        tier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
-        need={jarNeed}
-        colors={current.colors}
-        from={candyAnchor(current)}
+      <BonusMoment
+        key={current.id}
+        bonus={current}
+        packTier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
+        onCollect={(spots) => {
+          setCurrent(null);
+          land(spots);
+        }}
         onOpen={openGift}
       />
     );
-  }
-  if (!isBigBonus(current)) {
-    return <FloatingTag key={current.id} bonus={current} onLand={land} onDone={() => setCurrent(null)} />;
-  }
+  };
+
   return (
-    <BonusMoment
-      key={current.id}
-      bonus={current}
-      packTier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
-      onCollect={(spots) => {
-        setCurrent(null);
-        land(spots);
-      }}
-      onOpen={openGift}
-    />
+    <>
+      {sky}
+      {moment()}
+    </>
   );
 }
