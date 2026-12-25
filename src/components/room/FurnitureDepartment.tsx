@@ -19,7 +19,8 @@ import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { useFurniture } from '@/hooks/useFurniture';
-import { RefreshButton, type RefreshState, type SellerOffer } from '@/components/ui/shop/ShopWindow';
+import type { SellerOffer } from '@/components/ui/shop/ShopStall';
+import { RefreshButton, type RefreshState } from '@/components/ui/shop/ShopWindow';
 import { rewardedAdsAvailable } from '@/lib/ads';
 import { useUIStore } from '@/lib/uiStore';
 import type { ItemDef, Rarity, WardrobeSlot } from '@/lib/skins/catalog';
@@ -236,13 +237,11 @@ export function furnitureSellerOffer(
   const item = family?.items.find((piece) => !owned.has(piece.id));
   if (!item) return;
   return {
+    id: item.id,
     name: familyName(family),
-    art: (
-      <span className="absolute inset-1 overflow-hidden rounded-full">
-        <FurnitureArt item={item} />
-      </span>
-    ),
-    rarity: item.rarity,
+    image: furnitureImageUrl(item) ?? undefined,
+    swatch: FURNITURE_WIDE_SPOTS.has(item.spot),
+    art: <FurnitureArt item={item} />,
     price: sales[item.id].price,
     percent: sales[item.id].percent,
     isPremium: isPlus,

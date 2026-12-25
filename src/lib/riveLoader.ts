@@ -138,7 +138,7 @@ export const preloadGiftFile = (): Promise<RiveFile | null> => {
 
 export const getGiftFile = () => giftFile;
 
-export const MERCHANT_RIVE_ASSET_URL = '/merchant_frog_idle.riv?v=61109001';
+export const MERCHANT_RIVE_ASSET_URL = '/merchant_frog_idle.riv?v=61225001';
 
 let merchantFile: RiveFile | null = null;
 let merchantFileLoad: Promise<RiveFile | null> | null = null;

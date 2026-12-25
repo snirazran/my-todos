@@ -300,7 +300,7 @@ export function ShopGiftTile({
       onClick={onClaim}
       className="group flex min-h-[84px] w-full items-center gap-3 overflow-hidden rounded-[20px] bg-[#fff4d7] pr-3.5 text-left text-[#392e16] shadow-[inset_0_-3px_0_#efdbab] motion-safe:transition-transform active:scale-[0.985] dark:bg-[#332e1e] dark:text-amber-50 dark:shadow-[inset_0_-3px_0_#554525] narrow:gap-2 narrow:pr-2.5"
     >
-      <span aria-hidden className="relative flex w-[94px] shrink-0 items-center justify-center self-stretch overflow-hidden rounded-r-[50%] bg-[url('/shop/shop-interior.webp?v=3')] bg-cover bg-center narrow:w-[76px]">
+      <span aria-hidden className="relative flex w-[94px] shrink-0 items-center justify-center self-stretch overflow-hidden rounded-r-[50%] bg-[url('/shop/shop-bg.webp')] bg-cover bg-[center_62%] narrow:w-[76px]">
         <CatchPlate className="mt-1 w-[76px] motion-safe:transition-transform motion-safe:group-hover:-rotate-3 narrow:w-[62px]" />
       </span>
       <span className="min-w-0 flex-1 pb-0.5 leading-tight">
