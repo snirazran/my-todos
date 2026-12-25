@@ -26,7 +26,7 @@ const WORLD_NAMES: Record<string, string> = {
   recap: 'Preview recap',
 };
 const DESIGN_NAMES: Record<string, string> = {
-  plus_free_v1: 'Three worlds, "Try Plus free" button',
+  plus_free_v1: 'Three worlds, "Try Plus free", new plans screen',
   plus_three_v1: 'Three worlds + bonuses (Dec 2026)',
   plus_playground_v3: 'Before the worlds',
 };

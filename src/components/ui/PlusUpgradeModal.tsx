@@ -646,10 +646,10 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const unavailable = pricingFailed && !pricingLoading;
   const terms = !selected || pricingLoading ? null : (
     <>
+      <b>{freeFor && 'No payment now. '}Cancel anytime in Settings.</b>
       {freeFor && `${freeFor} free, then `}
       {selected.hasIntroPrice && (freeFor ? 'intro offer at checkout, then ' : 'Intro offer at checkout, then ')}
-      <span className="whitespace-nowrap">{selected.priceString}/{period}.</span>
-      <span className="block">Renews automatically. Cancel anytime.</span>
+      <span className="whitespace-nowrap">{selected.priceString} every {period}</span> until you cancel.
     </>
   );
   const yearly = pricing?.yearly;
@@ -689,7 +689,9 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const leaveBonuses = () => setDemo(demo.stop === 'bonus'
     ? { ...demo, stop: demo.home ?? null, via: 'back' }
     : openBonuses(demo, demo.home ?? journey.main[0], 'back'));
-  const benefits = !unavailable && <PlusPromise journey={journey} className={styles.promise} />;
+  const benefits = !unavailable && (
+    <PlusPromise journey={journey} className={styles.promise} disabled={purchasing} onMore={() => changeView('compare')} />
+  );
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
@@ -746,12 +748,14 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     </button>
                   )}
                   <PondWordmark plus className={styles.brand} />
-                  <Dialog.Close asChild>
-                    <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
-                      aria-label="Close Plus" className={styles.close}>
-                      <X className="size-5" strokeWidth={2.75} aria-hidden />
-                    </button>
-                  </Dialog.Close>
+                  {(!onPlans || view === 'compare') && (
+                    <Dialog.Close asChild>
+                      <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
+                        aria-label="Close Plus" className={styles.close}>
+                        <X className="size-5" strokeWidth={2.75} aria-hidden />
+                      </button>
+                    </Dialog.Close>
+                  )}
                 </header>
                 {wideCheckout && onPlans && view === 'offer' && (
                   <div className={styles.planOverview}>
@@ -764,7 +768,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                   {view === 'compare' ? <PlusComparison frogName={frogName} /> : onPlans ? (
                     <section className={styles.checkout}>
                       {!wideCheckout && <PlanPond look={planLook} sticker={planSticker} />}
-                      <h2>{unavailable ? 'Plans unavailable' : fromPreview ? ended ? 'Bring Plus back' : 'Keep Plus going' : 'Choose your plan'}</h2>
+                      <h2>{unavailable ? 'Plans unavailable' : fromPreview ? ended ? 'Bring Plus back' : 'Keep Plus going' : 'More prizes, every day'}</h2>
                       {unavailable ? (
                         <div className="text-center">
                           <p role="status" className="mb-5 text-sm font-semibold">We couldn’t load your store’s prices.</p>
@@ -777,26 +781,12 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                           {!wideCheckout && benefits}
                           {deadline && <p className="mb-2 text-center text-[13px] font-bold text-primary">{deadline}</p>}
                           <OfferPlans discount={yearlyDeal ? discount : 0} plan={plan} onSelect={selectPlan} pricing={pricing} busy={purchasing || pricingLoading} />
-                          {selected && !pricingLoading && (selected.trialPeriod ? (
-                            <TrialTimeline trial={selected.trialPeriod} price={`${selected.priceString}/${period}`}
-                              intro={selected.hasIntroPrice} notifications={notifications} />
-                          ) : (
-                            <div aria-live="polite" className={styles.billing}>
-                              <div>
-                                <span>Today</span>
-                                <b>{selected.hasIntroPrice ? 'Intro price at checkout' : selected.priceString}</b>
-                              </div>
-                              <div>
-                                <span>Renews</span>
-                                <b>{selected.hasIntroPrice ? `${selected.priceString}/${period}` : plan === 'yearly' ? 'Every year' : 'Every month'}</b>
-                              </div>
-                            </div>
-                          ))}
+                          {selected?.trialPeriod && !pricingLoading && (
+                            <TrialTimeline trial={selected.trialPeriod} notifications={notifications}
+                              price={selected.hasIntroPrice ? 'Intro price' : `${selected.priceString}/${period}`} />
+                          )}
                         </>
                       )}
-                      <button type="button" className={styles.compare} onClick={() => changeView('compare')} disabled={purchasing}>
-                        Compare Free and Plus <ChevronRight aria-hidden size={16} />
-                      </button>
                     </section>
                   ) : (
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
@@ -917,6 +907,7 @@ function OfferPlans({ plan, onSelect, pricing, busy, discount }: Omit<PlanSwitch
                     {discount > 0 ? `${discount}% off` : <>Save {savings}%<span className="sr-only"> compared with 12 monthly payments</span></>}
                   </span>
                 )}
+                {price?.trialDuration && <small>{price.trialDuration} free</small>}
               </span>
               {price ? (
                 <span className={styles.price}>

@@ -154,7 +154,7 @@
 .layout[data-checkout] .toolbar { --logo: #c3ec9d; color: #fff; background: linear-gradient(#0a5159, #0f6b69); }
 .layout[data-checkout] { padding-top: env(safe-area-inset-top, 0px); background: #0a5159; }
 .layout[data-checkout] .toolbar { margin: 0; padding-inline: 14px; }
-.layout[data-checkout] .toolbar .close { right: 14px; }
+.layout[data-checkout] .dock .action { padding-inline: 58px; }
 .layout[data-checkout] .toolbar .back { left: 14px; }
 .layout[data-checkout] .scroll { background: var(--paper); }
 .checkout {
@@ -182,8 +182,11 @@
   font-weight: 600;
   line-height: 1.2;
 }
-.promise li { display: flex; align-items: center; gap: 7px; }
-.promise li > span, .promise li > svg {
+.promise li, .promise button { display: flex; align-items: center; gap: 7px; }
+.promise button { position: relative; color: hsl(var(--primary)); font-weight: 700; }
+.promise button::after { content: ""; position: absolute; inset: -7px; }
+.promise button > :last-child { margin-left: -4px; }
+.promise :is(li, button) > :first-child:not(button) {
   width: 30px;
   height: 30px;
   display: grid;
@@ -228,56 +231,57 @@
 }
 .billing b { text-align: right; color: var(--ink); }
 .timeline {
-  display: grid;
-  padding: 15px 4px 0;
-  font-size: 13.5px;
-  line-height: 1.35;
+  display: flex;
+  padding-top: 18px;
   color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
 }
 .timeline li {
   position: relative;
   display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  min-height: 49px;
+  min-width: 0;
 }
 .timeline li:not(:last-child)::before {
   content: "";
   position: absolute;
-  z-index: 0;
-  top: 50%;
-  left: 13px;
-  width: 4px;
-  height: 100%;
+  top: 13px;
+  left: 50%;
+  width: 100%;
+  height: 4px;
   background: hsl(var(--primary) / .28);
 }
 .timeline li > span {
   position: relative;
   z-index: 1;
   display: grid;
-  flex: none;
   place-content: center;
   width: 30px;
   height: 30px;
+  margin-bottom: 5px;
   border-radius: 50%;
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
 .timeline [data-reminder] > span { background: #f5c84c; color: #3a2700; }
 .timeline [data-rung] svg { transform-origin: 50% 10%; animation: ring 0.7s ease-out; }
-.timeline p { flex: 1; min-width: 0; font-weight: 500; text-wrap: balance; }
-.timeline p b { display: block; color: var(--ink); font-size: 15px; font-weight: 700; }
-.timeline strong { flex: none; color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timeline b { color: var(--ink); font-size: 14px; font-weight: 700; }
+.timeline em { color: hsl(var(--primary)); font-style: normal; font-weight: 700; }
 .timeline button {
-  flex: none;
-  min-height: 44px;
-  padding-inline: 14px;
-  border-radius: 14px;
+  position: relative;
+  margin-top: 2px;
+  padding: 4px 11px;
+  border-radius: 10px;
   background: hsl(var(--primary) / .12);
   color: hsl(var(--primary));
-  font-size: 14px;
   font-weight: 700;
 }
+.timeline button::after { content: ""; position: absolute; inset: -17px -8px 0; }
 @keyframes ring {
   20% { transform: rotate(18deg); }
   45% { transform: rotate(-14deg); }
@@ -323,11 +327,20 @@
 }
 .frequency {
   display: flex;
+  flex: 1 1 96px;
+  min-width: 0;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
   font-size: 16px;
   font-weight: 700;
+}
+.frequency > small {
+  flex-basis: 100%;
+  margin-top: -5px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12.5px;
+  font-weight: 600;
 }
 .saving {
   border-radius: 7px;
@@ -342,7 +355,7 @@
   min-width: 0;
   text-align: right;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 19px;
   line-height: 1.25;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
@@ -362,6 +375,7 @@
   background: var(--stroke);
 }
 
+.terms b { display: block; color: var(--ink); font-size: 13.5px; font-weight: 700; }
 .terms {
   min-height: 35px;
   align-content: center;
@@ -434,8 +448,6 @@
   }
   .layout[data-checkout] .brand { margin-right: calc(100% - var(--overview)); }
   .layout[data-checkout] .toolbar .back { left: 18px; }
-  .layout[data-checkout] .toolbar .close { right: 18px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
-  .layout[data-checkout] .toolbar .close:hover { background: var(--stroke); }
   .planOverview {
     grid-area: 2 / 1 / -1 / 2;
     display: flex;
@@ -454,22 +466,26 @@
     font-size: 16px;
     font-weight: 700;
   }
-  .planOverview .promise li { gap: 15px; }
+  .planOverview .promise :is(li, button) { gap: 15px; }
+  .planOverview .promise button { color: inherit; }
+  .planOverview .promise button > :last-child { margin-left: -11px; }
   .layout[data-checkout] .scroll { grid-area: 2 / 2; }
   .layout[data-checkout] .dock { grid-area: 3 / 2; padding: 12px 32px 20px; }
   .checkout { justify-content: safe center; padding: 8px 32px; }
   .checkout h2 { margin: 0 0 24px; text-align: left; }
-  .checkout .compare { margin-top: 12px; }
   .checkout .plans { gap: 14px; }
   .checkout .plan { min-height: 74px; }
-  .checkout .billing { padding-block: 22px 4px; }
 }
 @media (max-width: 380px) {
   .dialog { --gutter: 15px; }
   .dock .action { font-size: clamp(15px, 4.4vw, 16px); gap: 5px; padding-inline: 52px 8px; }
   .frequency { font-size: 15px; }
   .plan { padding: 9px 10px; gap: 4px 7px; }
-  .price { font-size: 16px; }
+  .price { font-size: 17px; }
+  .timeline b { font-size: 13px; }
+  .terms { font-size: 12px; }
+  .terms b { font-size: 13px; letter-spacing: -.02em; }
+  .timeline { font-size: 12.5px; }
   .saving { padding: 3px 5px; font-size: 10.5px; }
 }
 @media (max-height: 735px) {
@@ -482,6 +498,8 @@
   .promise { margin-bottom: 12px; }
   .plan { min-height: 54px; }
   .compare { margin-top: 5px; }
+  .timeline { padding-top: 12px; }
+  .terms { margin-top: 10px; }
 }
 @media (max-height: 620px) {
   .layout[data-checkout] .toolbar { --logo: initial; background: var(--paper); color: var(--ink); }
@@ -489,8 +507,8 @@
   .toolbar { min-height: 48px; }
   .dock { padding-top: 7px; }
   .promise { margin-bottom: 8px; gap: 1px 3px; }
-  .promise li { gap: 4px; }
-  .promise li > span, .promise li > svg { height: 25px; width: 24px; }
+  .promise li, .promise button { gap: 4px; }
+  .promise :is(li, button) > :first-child:not(button) { height: 25px; width: 24px; }
   .checkout h2 { margin-bottom: 6px; }
   .compare { font-size: 13px; }
   .billing { padding-top: 10px; gap: 4px; }

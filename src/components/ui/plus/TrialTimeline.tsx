@@ -4,16 +4,14 @@ import { useEffect, useState } from 'react';
 import { Bell, Crown, LockOpen } from 'lucide-react';
 import type { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import { hapticSelect } from '@/lib/haptics';
-import { TRIAL_REMINDER_LEAD_MS, trialDates, type TrialPeriod } from '@/lib/plus/trialDates';
+import { trialDates, type TrialPeriod } from '@/lib/plus/trialDates';
 import styles from './UpgradeOffer.module.css';
 
-const LEAD_DAYS = Math.round(TRIAL_REMINDER_LEAD_MS / 86_400_000);
 const day = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-export function TrialTimeline({ trial, price, intro, notifications }: {
+export function TrialTimeline({ trial, price, notifications }: {
   trial: TrialPeriod;
   price: string;
-  intro?: boolean;
   notifications: ReturnType<typeof useNotificationStatus>;
 }) {
   const [start] = useState(() => new Date());
@@ -32,14 +30,14 @@ export function TrialTimeline({ trial, price, intro, notifications }: {
     <ol aria-live="polite" className={styles.timeline}>
       <li>
         <span aria-hidden><LockOpen size={15} strokeWidth={2.75} /></span>
-        <p><b>Today</b>All of Plus is yours</p>
-        <strong>Free</strong>
+        <b>Today</b>
+        <em>Free</em>
       </li>
       {reminds && (
         <li data-reminder data-rung={rung || undefined}>
           <span aria-hidden><Bell size={15} strokeWidth={2.75} fill="currentColor" /></span>
-          <p><b>{day(reminder)}</b>{isEnabled ? 'We’ll remind you. Cancel then for free.' : `${LEAD_DAYS} days before you pay`}</p>
-          {!isEnabled && (
+          <b>{day(reminder)}</b>
+          {isEnabled ? 'We’ll remind you' : (
             <button type="button" disabled={loading} onClick={() => { setAsked(true); void enableOrConfigure(); }}>
               Remind me
             </button>
@@ -48,8 +46,8 @@ export function TrialTimeline({ trial, price, intro, notifications }: {
       )}
       <li>
         <span aria-hidden><Crown size={15} strokeWidth={2.75} fill="currentColor" /></span>
-        <p><b>{day(end)}</b>{reminds ? 'Your plan starts' : 'Cancel a day before for free'}</p>
-        <strong>{intro ? 'Intro price' : price}</strong>
+        <b>{day(end)}</b>
+        {price}
       </li>
     </ol>
   );
