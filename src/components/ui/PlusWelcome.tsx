@@ -25,6 +25,7 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate, hapticSelect } from '@/lib/haptics';
 import { playPlusWelcome, playPop } from '@/lib/catchSounds';
 import { fetchSeasonOffer, type SeasonOffer } from '@/lib/plus/seasonOffer';
+import { trialReminderAt } from '@/lib/plus/trialDates';
 import { setPlusWelcomePending } from '@/lib/plus/welcomeQueue';
 import { PLUS_PERKS } from '@/lib/plusPaywall';
 import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
@@ -41,8 +42,6 @@ import { cn } from '@/lib/utils';
 import offer from './plus/UpgradeOffer.module.css';
 import styles from './plus/PlusThanks.module.css';
 
-const DAY_MS = 86_400_000;
-const REMINDER_LEAD_DAYS = 2;
 const HEART = 0;
 const FLIGHT_DELAY_MS = 650;
 const DAWN_MS = FLIGHT_DELAY_MS + tricks[HEART].seconds * 1000;
@@ -101,11 +100,11 @@ export function PlusWelcomeHost() {
 function trialInfo(status: PlusStatus | null | undefined) {
   const sub = status?.subscription;
   if (plusPhase(status ?? undefined) !== 'trial' || !sub?.expiresAt) return null;
-  const end = new Date(sub.expiresAt).getTime();
+  const reminder = trialReminderAt(new Date(sub.expiresAt));
   return {
     endsOn: formatPlusDate(sub.expiresAt),
-    remindOn: formatPlusDate(new Date(end - REMINDER_LEAD_DAYS * DAY_MS).toISOString()),
-    canRemind: end - Date.now() > REMINDER_LEAD_DAYS * DAY_MS,
+    remindOn: formatPlusDate(reminder.toISOString()),
+    canRemind: reminder.getTime() > Date.now(),
   };
 }
 

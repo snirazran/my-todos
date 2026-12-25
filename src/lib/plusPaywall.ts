@@ -5,6 +5,7 @@ import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { seasonStops, type PlusFocus, type PreviewPrize, type Prize } from '@/lib/plus/rewards';
 import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
+import type { TrialPeriod } from '@/lib/plus/trialDates';
 
 export type PlusBenefit = { icon: IconName; title: string; body: string; id?: PerkId };
 export type PlusPerk = { label: string; free: string; plus: string };
@@ -15,8 +16,6 @@ export type PaywallContext = {
   benefits: PlusBenefit[];
   perks: PlusPerk[];
 };
-
-export const TRIAL_REMINDER_LEAD_MS = 48 * 60 * 60 * 1000;
 
 export const ONBOARDING_PLUS_OFFERING = 'onboarding_welcome';
 
@@ -296,8 +295,6 @@ export function focusedOffer(
   return base;
 }
 
-export type TrialPeriod = { unit: 'D' | 'W' | 'M' | 'Y'; count: number };
-
 /** Store periods are calendar units; never turn a month into a made-up day count. */
 export function parseTrialPeriod(period: string | null | undefined, cycles = 1): TrialPeriod | null {
   const match = period?.match(/^P(\d+)([DWMY])$/);
@@ -318,13 +315,4 @@ export function trialDays(trial: TrialPeriod | null | undefined): number | null 
   if (trial.unit === 'D') return trial.count;
   if (trial.unit === 'W') return trial.count * 7;
   return null;
-}
-
-export function trialEndsAt(trial: TrialPeriod, from: Date): Date {
-  const end = new Date(from);
-  if (trial.unit === 'D') end.setDate(end.getDate() + trial.count);
-  else if (trial.unit === 'W') end.setDate(end.getDate() + trial.count * 7);
-  else if (trial.unit === 'M') end.setMonth(end.getMonth() + trial.count);
-  else end.setFullYear(end.getFullYear() + trial.count);
-  return end;
 }

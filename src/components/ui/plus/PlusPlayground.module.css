@@ -13,6 +13,9 @@
   background: linear-gradient(#0f6b69, #3aa58f);
 }
 .planPond .actors { position: absolute; inset: 0; }
+@media (width < 820px), (height < 620px) {
+  .planPond:not([data-membership]) .actors { height: 90%; }
+}
 .planPond .pet[data-hat] { transform-origin: 50% 78%; scale: .88; }
 .planPond .companion { top: 34%; }
 .planPond::after {
