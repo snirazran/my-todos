@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
+import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
 import { ItemDef, byId, type Rarity } from '@/lib/skins/catalog';
 import {
   creditRewardedAd,
@@ -101,6 +102,7 @@ export default function GiftBoxOpening({
   };
   const [mounted, setMounted] = useState(false);
   const [showGuestPrompt, setShowGuestPrompt] = useState(false);
+  const [oddsOpen, setOddsOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -385,6 +387,17 @@ export default function GiftBoxOpening({
         </button>
       )}
 
+      {!ripped && !round.waiting && (
+        <button
+          type="button"
+          onClick={() => setOddsOpen(true)}
+          aria-label="See what can be inside"
+          className="absolute left-[calc(env(safe-area-inset-left)+0.75rem)] top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 grid size-12 place-items-center rounded-full bg-white/15 text-[22px] font-black leading-none text-white ring-1 ring-white/20 transition-colors hover:bg-white/25 md:left-8 md:top-8"
+        >
+          ?
+        </button>
+      )}
+
       {openError && !ripped && (
         <p
           role="alert"
@@ -393,6 +406,15 @@ export default function GiftBoxOpening({
           {openError}
         </p>
       )}
+
+      <GiftOddsSheet
+        open={oddsOpen}
+        onClose={() => setOddsOpen(false)}
+        giftId={giftBoxId}
+        name={giftDef?.name ?? 'Your pack'}
+        color={giftDef?.riveIndex ?? 0}
+        zIndex={10050}
+      />
 
       <PlusUpgradeModal
         open={showPlusOffer}
