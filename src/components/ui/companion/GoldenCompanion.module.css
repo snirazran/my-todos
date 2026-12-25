@@ -42,6 +42,10 @@
   opacity: 0;
   transition: opacity .6s ease-out;
 }
+.glow[data-bright] {
+  background: radial-gradient(closest-side, rgb(255 250 210 / .95), rgb(255 214 90 / .7) 34%, rgb(255 190 80 / .28) 64%, transparent);
+  transition: none;
+}
 :global([data-room-dark]) .glow,
 .fly[data-lights] .glow { opacity: 1; }
 .fly[data-lights] .glow { animation: disco 2.4s linear infinite; }
