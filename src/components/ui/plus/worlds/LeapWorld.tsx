@@ -11,7 +11,7 @@ import type { Prize } from '@/lib/plus/rewards';
 import { PrizeArt } from '../PrizeArt';
 import { samplePrizes } from './samples';
 import { World, type Stage, type Touch, type WorldProps } from './World';
-import { clamp, easeOut, follow, glowOf, lerp, place, RAD, seeded, shockwave, stamp, swing, TAU, wobble } from './motion';
+import { clamp, easeOut, follow, glowOf, lerp, place, RAD, seeded, shockwave, spring, stamp, swing, TAU, wobble } from './motion';
 import worldStyles from './World.module.css';
 import styles from './LeapWorld.module.css';
 
@@ -23,6 +23,7 @@ const HOMES = [
 const GOAL_Y = -30;
 const FILL = 1.35;
 const BURST = FILL + 0.45;
+const SCATTER = 0.26;
 const AUTO_AFTER = 2.7;
 const AUTO_GAP = 0.85;
 
@@ -69,7 +70,7 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
     const spot = (index: number, clock: number) => {
       const home = homes[index];
       const t = still ? 9 : clock - BURST - index * 0.16;
-      const rise = t <= 0 ? 0 : 1 - Math.exp(-3.4 * t) * Math.cos(5.2 * t);
+      const rise = spring(t, 4.4, 4.6);
       return {
         x: home.x + 9 * Math.sin(clock * 1.1 + index * 2.1) + 60 * Math.sin(t * 3 + index) * Math.exp(-2.4 * Math.max(0, t)),
         y: lerp(430, home.y, rise) + 8 * Math.sin(clock * 1.5 + index * 1.7), size: home.size, up: t > 0,
@@ -165,6 +166,7 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
         const sx = (x: number) => stage.x + x * unit;
         const sy = (y: number) => stage.y + y * unit;
 
+        const entrance = still ? 1 : easeOut(clock / 0.45);
         heat += (Number(!!finished && clock > finished) - heat) * follow(4, dt);
         stage.light(heat);
         back.globalCompositeOperation = 'lighter';
@@ -174,7 +176,7 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
           beam.addColorStop(0, 'rgba(190,255,236,.2)');
           beam.addColorStop(1, 'rgba(190,255,236,0)');
           back.fillStyle = beam;
-          back.globalAlpha = 0.5 + 0.5 * Math.sin(clock * 0.9 + i * 1.7);
+          back.globalAlpha = entrance * (0.54 + 0.46 * Math.sin(clock * 0.9 + i * 1.7));
           back.beginPath();
           back.moveTo(x - 14, 0);
           back.lineTo(x + 26, 0);
@@ -199,16 +201,18 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
           bubble.y -= bubble.pace * dt * (1 + rush * 9);
           if (bubble.y < -0.06 || (bubble.gone && clock - bubble.gone > 0.5)) Object.assign(bubble, { y: 1.06, x: Math.random() * 2 - 1, gone: 0 });
           if (bubble.gone) continue;
-          paintBubble(back, sx(0) + (bubble.x + 0.02 * Math.sin(clock * 2 + bubble.phase)) * stage.width * 0.5, bubble.y * stage.height, bubble.size * unit, clock, bubble.phase, 0.62, 0.05);
+          paintBubble(back, sx(0) + (bubble.x + 0.02 * Math.sin(clock * 2 + bubble.phase)) * stage.width * 0.5, bubble.y * stage.height, bubble.size * unit, clock, bubble.phase, 0.62 * entrance, 0.05);
         }
 
         const charge = still ? 1 : easeOut(clamp((clock - 0.25) / FILL));
-        if (!burst) {
+        const scatter = burst ? clamp((clock - burst) / SCATTER) : 0;
+        if (scatter < 1) {
           const ticks = Math.floor(charge * 12);
           if (ticks > notch) { notch = ticks; playNotch(); hapticTick(); }
-          const grow = 1 + 0.05 * Math.sin(clock * 6) * charge + (clock > FILL + 0.2 ? 0.16 * ((clock - FILL - 0.2) / 0.25) : 0);
+          const grow = (1 + 0.05 * Math.sin(clock * 6) * charge + 0.16 * clamp((clock - FILL - 0.2) / 0.25)) * (1 + 0.5 * easeOut(scatter));
           const radius = 98 * unit * grow * easeOut(clock / 0.3);
-          stamp(back, charge > 0.98 ? sun : glow, sx(0), sy(GOAL_Y), 380 * unit * grow, undefined, 0.3 + 0.4 * charge);
+          stamp(back, charge > 0.98 ? sun : glow, sx(0), sy(GOAL_Y), 380 * unit * grow, undefined, (0.3 + 0.4 * charge) * (1 - scatter));
+          back.globalAlpha = 1 - scatter;
           for (const [width, color, part] of [[30, '#04333d', 1], [22, '#0d5f66', 1], [22, '#ffc02e', charge], [8, '#fff0a8', charge]] as const) {
             back.lineWidth = width * unit;
             back.strokeStyle = color;
@@ -219,12 +223,14 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
           const tip = -Math.PI / 2 + TAU * charge;
           back.fillStyle = '#fff';
           drawStar(back, sx(0) + Math.cos(tip) * radius, sy(GOAL_Y) + Math.sin(tip) * radius, 22 * unit, clock * 3);
+          back.globalAlpha = 1;
           if (charge < 0.99 && Math.random() < dt * 60) sparks.sparks(sx(0) + Math.cos(tip) * radius, sy(GOAL_Y) + Math.sin(tip) * radius, unit);
           if (goal.current) {
             goal.current.style.visibility = 'visible';
+            goal.current.style.opacity = (1 - scatter).toFixed(3);
             place(goal.current, sx(0), sy(GOAL_Y), 5 * Math.sin(clock * 3), unit * grow * easeOut(clock / 0.3));
           }
-          if (clock > BURST) {
+          if (!burst && clock > BURST) {
             burst = clock;
             playMilestone();
             hapticHeavy();
@@ -232,7 +238,7 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
             sparks.confetti(sx(0), sy(GOAL_Y), ['#ffd75e', '#9dffe9', '#ffffff'], unit * 1.1);
           }
         } else if (goal.current) goal.current.style.visibility = 'hidden';
-        shockwave(front, sx(0), sy(GOAL_Y), 380 * unit, clock - burst, 0.7, '#d8fff4');
+        if (burst > 0) shockwave(front, sx(0), sy(GOAL_Y), 380 * unit, clock - burst, 0.7, '#d8fff4', 114 * unit);
 
         if (burst > 0 && clock > BURST + 1 && clock - dt <= BURST + 1 && popped.every((at) => !at)) setHint(shown.length > 1 ? 'Pop them!' : 'Pop it!');
         if (burst > 0 && clock > next) {
@@ -251,19 +257,21 @@ export function LeapWorld({ slot, onDone, prizes }: WorldProps & { prizes: Prize
           const wave = 0.16 * swing(hit, 6, 18);
           node.style.visibility = at.up ? 'visible' : 'hidden';
           const inside = at.size * 0.6;
-          const grown = open ? 1.22 + 0.42 * wobble(since, 5.5, 15) * clamp(since * 20) : 0.94 + 0.05 * Math.sin(clock * 2 + index);
+          const loose = spring(since, 6, 14);
+          const grown = lerp(0.94 + 0.05 * Math.sin(clock * 2 + index), 1.22, loose) + 0.3 * swing(since, 7, 14);
           const x = sx(at.x);
           const y = sy(at.y - (open ? 10 * easeOut(since / 0.3) : 0));
           if (open) {
             stamp(back, sun, x, y, at.size * 1.75 * unit, undefined, 0.75 * easeOut(since / 0.25));
-            shockwave(front, x, y, at.size * 0.86 * unit, since, 0.5, '#e6fff8');
+            shockwave(front, x, y, at.size * 0.92 * unit, since, 0.5, '#e6fff8', at.size * 0.5 * unit);
           }
           node.style.width = `${inside}px`;
           node.style.height = `${inside}px`;
-          place(node, x, y, (open ? 5 : 11) * Math.sin(clock * 1.7 + index * 2) + (open ? 14 * wobble(since, 5, 14) : 0), unit * grown * (1 + wave), unit * grown * (1 - wave));
+          place(node, x, y, lerp(11, 5, loose) * Math.sin(clock * 1.7 + index * 2) + 16 * swing(since, 5, 13), unit * grown * (1 + wave), unit * grown * (1 - wave));
           if (at.up && !open) paintBubble(front, x, y, at.size * unit * (1 + 0.02 * Math.sin(clock * 2.6 + index)), clock, index * 2, 1, 0.035 + 0.05 * Math.exp(-1.3 * Math.max(0, clock - BURST - 0.4)));
           label.style.visibility = open && since > 0.16 ? 'visible' : 'hidden';
           const drop = Math.max(0, since - 0.16);
+          if (!open) return;
           const width = label.offsetWidth * unit * 0.86;
           place(label, clamp(x, width / 2 + 6, stage.width - width / 2 - 6), y + at.size * 0.45 * unit, (index % 2 ? 3 : -3) + 9 * wobble(drop, 6, 15), 0.86 * unit * (1 + 0.5 * wobble(drop, 7, 17)) * easeOut(drop / 0.1));
           if (open && since > 0.5) drawTwinkles(front, { box: { x: x - inside * 0.5 * unit, y: y - inside * 0.6 * unit, width: inside * unit, height: inside * 1.1 * unit }, unit: unit * 0.8, time: clock + index * 3, power: clamp((since - 0.5) / 0.5) });

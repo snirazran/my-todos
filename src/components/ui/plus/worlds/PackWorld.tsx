@@ -88,7 +88,8 @@ export function PackWorld({ slot, onDone, onAgain }: WorldProps & { onAgain?: ()
     let size = { w: 0, h: 0 };
     let last: Stage | null = null;
 
-    const enter = (next: Act) => { act = next; at = clock; };
+    let t = 0;
+    const enter = (next: Act) => { act = next; at = clock; t = 0; };
     const fit = (stage: Stage) => {
       last = stage;
       if (painter && (size.w !== stage.width || size.h !== stage.height)) {
@@ -161,7 +162,7 @@ export function PackWorld({ slot, onDone, onAgain }: WorldProps & { onAgain?: ()
       place(node,
         lerp(stage.x + spot.x * 0.5 * stage.unit, home.x, spring(s, 6, 9)),
         lerp(apex, home.y, drop) + 4 * stage.unit * Math.sin(clock * 1.9 + index * 2) * calm,
-        spot.turn + 10 * wobble(s, 4.5, 10) + 1.4 * Math.sin(clock * 1.4 + index) * calm,
+        lerp(index ? 0 : -14, spot.turn, spring(s, 4.5, 10)) + 9 * swing(s, 5, 11) + 1.4 * Math.sin(clock * 1.4 + index) * calm,
         scale * (1 + squash), scale * (1 - squash));
     };
 
@@ -199,7 +200,7 @@ export function PackWorld({ slot, onDone, onAgain }: WorldProps & { onAgain?: ()
         clock = now;
         if (act === 'loading' || !painter) return;
         const { unit, front, back } = stage;
-        const t = clock - at;
+        t = clock - at;
         const wide = 216 * unit;
         const tall = wide * PACK_RATIO;
         const pose: PackPose = {

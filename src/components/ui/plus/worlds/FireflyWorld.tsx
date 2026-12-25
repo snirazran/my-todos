@@ -8,7 +8,7 @@ import { CompanionProp } from '@/components/ui/companion/CompanionProp';
 import { CompanionSparkle } from '@/components/ui/companion/CompanionSparkle';
 import { Firefly } from '@/components/ui/companion/Firefly';
 import { shapes, type ShapeName } from '@/components/ui/companion/tricks';
-import { PackParticles, drawStar } from '@/components/ui/packs/packFx';
+import { drawStar, flashProof, PackParticles } from '@/components/ui/packs/packFx';
 import { playFlyLand, playGolden, playPop, playSuccess, playThwip } from '@/lib/catchSounds';
 import { CompanionFlight, type CompanionMood, type CompanionProp as PropName, type CompanionSpark, type Point } from '@/lib/companion/flight';
 import type { FrogEmote } from '@/lib/frogEmotes';
@@ -583,8 +583,9 @@ export function FireflyWorld({ slot, onDone, look }: WorldProps & { look: FrogSt
         front.globalCompositeOperation = 'source-over';
         sparks.step(front, dt);
 
-        const shade = veil.current?.getContext('2d');
-        if (shade) {
+        const ink = veil.current?.getContext('2d');
+        if (ink) {
+          const shade = flashProof(ink);
           const w = Math.round(stage.width * VEIL);
           const h = Math.round(stage.height * VEIL);
           if (shade.canvas.width !== w || shade.canvas.height !== h) { shade.canvas.width = w; shade.canvas.height = h; }

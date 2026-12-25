@@ -34,7 +34,7 @@ import {
 import { PACK_RATIO, PACK_TEAR, PACK_TIERS, RARITY_LIGHT, type PackTier } from '@/lib/packs/tiers';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
-import { drawBeams, drawGuide, drawRays, drawTear, drawTwinkles, GUIDE_SECONDS, guideReach, PackParticles } from './packFx';
+import { drawBeams, drawGuide, drawRays, drawTear, drawTwinkles, flashProof, GUIDE_SECONDS, guideReach, PackParticles } from './packFx';
 import styles from './PackOpening.module.css';
 
 export type PackCard = {
@@ -146,6 +146,8 @@ export function PackOpening({
     const [backEl, packEl, fxEl] = canvases as HTMLCanvasElement[];
     const back = backEl.getContext('2d');
     const fx = fxEl.getContext('2d');
+    if (back) flashProof(back);
+    if (fx) flashProof(fx);
     const config = PACK_TIERS[tier];
     const particles = new PackParticles();
     let painter: PackPainter | null = null;
@@ -188,9 +190,11 @@ export function PackOpening({
     let launchFrom = { x: 0, y: 0, scale: 0.5, rotate: 0 };
     let home = { x: 0, y: 0, width: 1, height: 1 };
 
+    let t = 0;
     const enter = (next: Act) => {
       act = next;
       actAt = clock;
+      t = 0;
     };
 
     const measure = () => {
@@ -281,7 +285,7 @@ export function PackOpening({
       const dt = Math.min(0.05, previous ? Math.max(0, (now - previous) / 1000) : 0);
       previous = now;
       clock += dt;
-      const t = clock - actAt;
+      t = clock - actAt;
       const press = input.current;
       const middle = { x: width / 2, y: height * 0.47 };
       const packWidth = 235 * unit;
@@ -613,7 +617,7 @@ export function PackOpening({
         placeCard(
           lerp(width / 2, home.x, clamp(since / 0.3)),
           lerp(apex, home.y, drop) + 3 * unit * Math.sin((since - 0.9) * 2) * calm,
-          8 * wobble(since, 4.5, 10) + 1.2 * Math.sin((since - 0.9) * 1.45) * calm,
+          8 * (1 - spring(since, 4.5, 10)) + 1.2 * Math.sin((since - 0.9) * 1.45) * calm,
           grow * (1 + squash),
           grow * (1 - squash),
         );

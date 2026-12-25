@@ -43,14 +43,14 @@ export function stamp(ink: CanvasRenderingContext2D, art: CanvasImageSource, x: 
   ink.globalAlpha = 1;
 }
 
-export function shockwave(ink: CanvasRenderingContext2D, x: number, y: number, reach: number, age: number, life: number, color = '#fff') {
+export function shockwave(ink: CanvasRenderingContext2D, x: number, y: number, reach: number, age: number, life: number, color = '#fff', from = 0) {
   if (age <= 0 || age >= life) return;
   const k = age / life;
   ink.globalAlpha = (1 - k) ** 1.5;
   ink.strokeStyle = color;
   ink.lineWidth = Math.max(0.5, reach * 0.11 * (1 - k));
   ink.beginPath();
-  ink.arc(x, y, reach * easeOut(k), 0, TAU);
+  ink.arc(x, y, lerp(from, reach, easeOut(k)), 0, TAU);
   ink.stroke();
   ink.globalAlpha = 1;
 }

@@ -131,6 +131,18 @@ export class PackParticles {
 
 const BEAMS = [-0.52, -0.3, -0.1, 0.1, 0.3, 0.52];
 
+const FAINTEST = 1 / 255;
+
+export function flashProof(ink: CanvasRenderingContext2D) {
+  const alpha = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'globalAlpha')!;
+  Object.defineProperty(ink, 'globalAlpha', {
+    configurable: true,
+    get: () => alpha.get!.call(ink),
+    set: (value: number) => alpha.set!.call(ink, value > 0 && value < FAINTEST ? FAINTEST : value),
+  });
+  return ink;
+}
+
 export function drawBeams(
   ctx: CanvasRenderingContext2D,
   { x, y, width, reach, power, tint, time }: {
