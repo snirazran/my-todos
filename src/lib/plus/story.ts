@@ -112,7 +112,7 @@ export function chapterWords(chapter: Chapter, { moment, earned, days, frog, bud
     case 'bye': return moment === 'active'
       ? { title: `${buddy} is here${endDate ? ` until ${endDate}` : ' for now'}`, text: `Keep Plus and ${buddy} stays with ${frog}.` }
       : { title: earned ? 'All you earned stays' : `${buddy} has to go`, text: earned ? `${buddy} only stays with Plus.` : `Plus brings ${buddy} back.` };
-    case 'gift': return { title: `${days} free days of Plus!`, text: `For you and ${frog}, starting now.` };
+    case 'gift': return { title: 'You got Plus!', text: `${days} free ${days === 1 ? 'day' : 'days'} for you and ${frog}.` };
     case 'perks': return { title: 'More of everything', text: 'Just for doing your goals.' };
     case 'guest': return { title: 'Someone is waiting for you', text: 'Follow the light on your pond.' };
   }

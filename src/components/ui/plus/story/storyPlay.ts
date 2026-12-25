@@ -17,6 +17,7 @@ const IRIS = 0.62;
 const TRAIL = 0.8;
 const END = 99;
 const COLORS: Record<Exclude<Mood, 'pond'>, { base: [string, string, string]; ray: string }> = {
+  night: { base: ['#2b3560', '#121937', '#070b18'], ray: '#8fa2e6' },
   violet: { base: ['#5a34ad', '#2c1868', '#120a34'], ray: '#a98bff' },
   gold: { base: ['#cf7f0e', '#7a3f05', '#2c1203'], ray: '#ffe08a' },
   teal: { base: ['#168277', '#0a4a56', '#052231'], ray: '#8ff5e0' },
@@ -117,7 +118,9 @@ export function createStoryPlay(still: boolean, { cast, cue, first, returning, i
     if (chapter.id === 'open' || chapter.id === 'look') cue.wear(0);
     fired = new Set();
     began = clock + (going && !still ? LEAVE * 0.75 : 0);
+    const opening = !scene;
     scene = sceneFor(chapter, { ...info(), returning: back });
+    if (opening) layers = [{ ...layers[0], mood: scene.mood }];
     if (last) { fitPlay(last); scene.resize?.(play); }
   };
   const fitPlay = (stage: Stage) => {

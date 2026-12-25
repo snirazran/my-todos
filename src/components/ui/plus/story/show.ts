@@ -7,7 +7,7 @@ import type { Stage, Touch } from '../worlds/World';
 import { POINTS, tracePath } from '../worlds/pondNight';
 import type { StoryPack } from './storyPack';
 
-export type Mood = 'pond' | 'violet' | 'gold' | 'teal' | 'indigo';
+export type Mood = 'pond' | 'night' | 'violet' | 'gold' | 'teal' | 'indigo';
 export type Face = { mood: CompanionMood; waving: boolean };
 export type Nodes = RefObject<Array<HTMLDivElement | null>>;
 export type Cast = {

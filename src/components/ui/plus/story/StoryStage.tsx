@@ -9,6 +9,7 @@ import { FireflyLight } from '@/components/ui/companion/FireflyLight';
 import Fly from '@/components/ui/fly';
 import { ItemArt, itemArtLarge } from '@/components/ui/skins/ItemArt';
 import { PrizeCard } from '@/components/ui/win/PrizeCard';
+import { PrizeSticker } from '@/components/ui/win/PrizeSticker';
 import winStyles from '@/components/ui/win/Win.module.css';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import { PLUS_PERKS } from '@/lib/plusPaywall';
@@ -48,12 +49,13 @@ function Art({ item }: { item: { slot: string; riveIndex: number } }) {
   );
 }
 
-export function StoryStage({ slot, chapter, visit, chapters, days, moment, look, hint, cues, mystery, returning, away }: {
+export function StoryStage({ slot, chapter, visit, chapters, days, endDate, moment, look, hint, cues, mystery, returning, away }: {
   slot: RefObject<HTMLDivElement | null>;
   chapter: Chapter;
   visit: number;
   chapters: Chapter[];
   days: number;
+  endDate?: string;
   moment: StoryMoment;
   look: FrogStampIndices;
   hint: string | null;
@@ -177,9 +179,11 @@ export function StoryStage({ slot, chapter, visit, chapters, days, moment, look,
       {next?.item && <div ref={prize} className={styles.prize}><span><ItemArt item={next.item} /></span></div>}
       {next?.item && <div ref={lock} className={styles.lock}><LockArt /></div>}
       {gift && (
-        <div ref={pass} className={styles.pass}>
-          <Icon name="frogPlus" size={200} />
-          <span className={styles.seal}><b>{days}</b>{days === 1 ? 'day' : 'days'}</span>
+        <div ref={pass} className={styles.pass} data-live={out > 0 || undefined}>
+          <PrizeCard slotRef={nothing} cardRef={nothing} artRef={nothing} rarity="legendary" live={out > 0} name="Frogress Plus" detail={endDate ? `Free until ${endDate}` : 'Free, just for you'}
+            sticker={<span className={styles.days}><PrizeSticker><span>{days}</span>{days === 1 ? 'day' : 'days'}</PrizeSticker></span>}>
+            <span className={`${winStyles.item} ${styles.emblem}`}><Icon name="frogPlus" size={240} /></span>
+          </PrizeCard>
         </div>
       )}
       <span ref={buddy} className={styles.buddy} style={{ width: FLY, height: FLY }}>

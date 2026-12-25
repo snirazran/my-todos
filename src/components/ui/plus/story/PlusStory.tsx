@@ -8,6 +8,7 @@ import { hapticSelect } from '@/lib/haptics';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import { chapterWords, hasEarned, type Chapter, type ChapterId, type PlusStory as Story, type StoryMoment } from '@/lib/plus/story';
 import type { WorldSource, WorldWatch } from '@/lib/plus/worldLog';
+import { WinTitle } from '@/components/ui/win/WinTitle';
 import { FlyArt } from '../PrizeArt';
 import { WorldTouch } from '../worlds/World';
 import worldStyles from '../worlds/World.module.css';
@@ -105,7 +106,7 @@ export function PlusStory({ chapters, start, story, days, moment, look, frog, bu
     <div className={styles.story} data-story data-away={away || undefined}
       onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerCancel={() => setHeld(false)}>
       <WorldTouch.Provider value={watch.touch}>
-        <StoryStage slot={slot} chapter={chapter} visit={at.visit} chapters={chapters} days={days} moment={moment}
+        <StoryStage slot={slot} chapter={chapter} visit={at.visit} chapters={chapters} days={days} endDate={endDate} moment={moment}
           look={look} hint={hint} cues={cues} mystery={gift} returning={start === 'bye'} away={away} />
       </WorldTouch.Provider>
       <header className={styles.top}>
@@ -125,7 +126,9 @@ export function PlusStory({ chapters, start, story, days, moment, look, frog, bu
             <b className={worldStyles.big} aria-hidden>{chapter.id === 'goals' ? null : <em>+</em>}<i ref={number} data-text="0">0</i></b>
           </span>
         )}
-        <h2>{words.title}</h2>
+        {chapter.id === 'gift'
+          ? <div role="heading" aria-level={2}><WinTitle text={words.title} rarity="legendary" shown={shown} /></div>
+          : <h2>{words.title}</h2>}
         <p>{words.text}</p>
         {earned.length > 0 && <ul className={styles.earned}>{earned.map(({ key, art, text }) => <li key={key}><span aria-hidden>{art}</span>{text}</li>)}</ul>}
       </div>
