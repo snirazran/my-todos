@@ -25,6 +25,7 @@ import { PrizeSticker } from './PrizeSticker';
 import { PieceArt, PrizeThumb } from './PrizeThumb';
 import { throwWinConfetti } from './winBurst';
 import { WinPrimary } from './WinButtons';
+import { useHatRoom } from './useHatRoom';
 import { WinTitle } from './WinTitle';
 import { winVars } from './winLooks';
 import { closePrizePeek, usePrizePeek, type PeekEntry, type PeekItem, type PeekPrize, type PeekRequest } from './prizePeek';
@@ -193,6 +194,8 @@ function PeekStage({ request }: { request: PeekRequest }) {
   const slot = useRef<HTMLDivElement | null>(null);
   const card = useRef<HTMLDivElement | null>(null);
   const art = useRef<HTMLDivElement | null>(null);
+  const title = useRef<HTMLParagraphElement | null>(null);
+  const room = useHatRoom({ worn, dressed, title, art });
   const frog = useRef<FrogHandle | null>(null);
   const timers = useRef<number[]>([]);
   const turning = useRef(false);
@@ -396,7 +399,7 @@ function PeekStage({ request }: { request: PeekRequest }) {
         <Dialog.Title className="sr-only">{`${titleOf(entry)} ${name}`}</Dialog.Title>
         <div className={styles.column}>
           <div ref={head} className={styles.head}>
-            <WinTitle key={`${index}-${worn}`} text={worn ? 'Looking good!' : titleOf(entry)} rarity={look} shown={landed} lifted={worn} className={styles.title} />
+            <WinTitle key={`${index}-${worn}`} text={worn ? 'Looking good!' : titleOf(entry)} rarity={look} shown={landed} lifted={worn} lift={room.lift} titleRef={title} className={styles.title} />
           </div>
           <div ref={flipper} className={styles.flipper} data-pack={pack ? '' : undefined} data-several={several || undefined} data-solid>
             <div className={styles.front}>
@@ -410,9 +413,10 @@ function PeekStage({ request }: { request: PeekRequest }) {
                   artRef={art}
                   rarity={look}
                   name={name}
-                  detail={<p className={cn(winStyles.label, 'text-balance text-center')}>{detailOf(prize, owned)}</p>}
+                  detail={detailOf(prize, owned)}
                   live={landed}
                   worn={worn}
+                  grow={room.grow}
                   fill={!!item && (item.slot === 'background' || item.kind === 'background')}
                   sticker={copies > 1 ? <PrizeSticker copies={copies} /> : fresh ? <PrizeSticker /> : null}
                   ribbon={

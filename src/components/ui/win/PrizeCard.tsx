@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type ReactNode, type Ref } from 'react';
+import { useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ export function PrizeCard({
   behind,
   live,
   worn,
+  grow,
   gone,
   fill,
   children,
@@ -32,13 +33,14 @@ export function PrizeCard({
   artRef: Ref<HTMLDivElement>;
   rarity: Rarity;
   name: string;
-  detail: ReactNode;
+  detail?: ReactNode;
   sticker?: ReactNode;
   buddy?: ReactNode;
   ribbon?: ReactNode;
   behind?: Rarity;
   live: boolean;
   worn?: boolean;
+  grow?: number;
   gone?: boolean;
   fill?: boolean;
   children: ReactNode;
@@ -50,7 +52,7 @@ export function PrizeCard({
     <div ref={slotRef}>
       <div ref={cardRef} className="relative will-change-transform">
         {behind && <span aria-hidden className={styles.behind} data-on={live || undefined} style={winVars(behind)} />}
-        <div ref={tiltRef} className={styles.card} data-live={live || undefined} data-worn={worn || undefined} style={winVars(rarity)}>
+        <div ref={tiltRef} className={styles.card} data-live={live || undefined} data-worn={worn || undefined} style={{ ...winVars(rarity), ...(grow === undefined ? null : { '--grow': grow }) } as CSSProperties}>
           <div className={styles.face}>
             <div className={styles.window} data-fill={fill || undefined}>
               <span aria-hidden className={styles.backing}>
@@ -59,13 +61,13 @@ export function PrizeCard({
                 <span data-foil="34" className={styles.gloss} />
               </span>
               <div ref={artRef} className={cn(styles.art, gone && 'opacity-0')} data-fill={fill || undefined}>
-                <div className={styles.actor}>{children}</div>
+                <div data-actor className={styles.actor}>{children}</div>
                 <span aria-hidden className={styles.poof} />
               </div>
             </div>
-            <div className={styles.footer}>
+            <div className={styles.footer} data-ribbon={ribbon ? '' : undefined}>
               <h3 className={styles.name}>{name}</h3>
-              {detail}
+              {detail && <p className={styles.detail}>{detail}</p>}
             </div>
           </div>
           {buddy}

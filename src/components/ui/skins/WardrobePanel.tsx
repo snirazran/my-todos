@@ -1811,7 +1811,7 @@ function WardrobeManagerContent({
                         equipped={data.wardrobe?.equipped ?? {}}
                         equippedBgId={bg.equipped}
                         unseen={unseenInventorySet}
-                        trailing={
+                        leading={
                           activeFilter === 'all'
                             ? ownedGiftCards.map(renderGiftTile)
                             : undefined

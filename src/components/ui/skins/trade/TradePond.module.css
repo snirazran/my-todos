@@ -224,7 +224,7 @@
 }
 
 .reveal {
-  --foot: 318px;
+  --foot: calc(268px + var(--offer, 0px));
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -233,6 +233,9 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+}
+.reveal[data-offer] {
+  --offer: 52px;
 }
 .fill {
   position: absolute;
@@ -255,7 +258,7 @@
   font-weight: 900;
 }
 .home {
-  --wide: min(330px, 84vw, 40dvh);
+  --wide: min(372px, 92vw, 43dvh, (100dvh - var(--foot) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 112px) * 1.16);
   position: absolute;
   bottom: calc(var(--foot) + env(safe-area-inset-bottom));
   left: 50%;
@@ -358,18 +361,27 @@
 .caption {
   position: absolute;
   inset-inline: 0;
-  top: calc(100% - var(--foot) - env(safe-area-inset-bottom) + 8px);
+  top: calc(100% - var(--foot) - env(safe-area-inset-bottom) + 14px);
   z-index: 20;
   width: min(300px, 100% - 48px);
   margin-inline: auto;
   text-align: center;
 }
 .prizeName {
-  font-size: 28px;
+  font-size: 34px;
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.06;
   letter-spacing: -0.02em;
   text-wrap: balance;
+}
+.spareLine {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 14px 4px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.26);
+  font-size: 14px;
+  font-weight: 800;
 }
 .actions {
   position: absolute;
@@ -438,10 +450,10 @@
 
 @media (max-height: 760px) {
   .reveal {
-    --foot: 276px;
+    --foot: calc(236px + var(--offer, 0px));
   }
   .prizeName {
-    font-size: 23px;
+    font-size: 27px;
   }
   .actions {
     gap: 10px;

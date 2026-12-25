@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, Ref } from 'react';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 import { winVars } from './winLooks';
@@ -9,22 +9,27 @@ export function WinTitle({
   rarity,
   shown,
   lifted,
+  lift,
+  titleRef,
   className,
 }: {
   text: string;
   rarity: Rarity;
   shown: boolean;
   lifted?: boolean;
+  lift?: number;
+  titleRef?: Ref<HTMLParagraphElement>;
   className?: string;
 }) {
   const words = text.split(' ');
   let index = 0;
   return (
     <p
+      ref={titleRef}
       className={cn(styles.title, className)}
       data-shown={shown || undefined}
       data-lifted={lifted || undefined}
-      style={{ ...winVars(rarity), '--letters': Math.max(8, text.length) } as CSSProperties}
+      style={{ ...winVars(rarity), '--letters': Math.max(8, text.length), ...(lift === undefined ? null : { '--title-lift': `${lift}px` }) } as CSSProperties}
     >
       <span className="sr-only">{shown ? text : ''}</span>
       <span aria-hidden key={text} className={styles.word}>

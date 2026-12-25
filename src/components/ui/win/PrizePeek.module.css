@@ -418,9 +418,6 @@
   .head {
     margin-bottom: 8px;
   }
-  .head > .title[data-lifted] {
-    transform: translateY(-6px);
-  }
   .pack {
     --pw: 168px;
   }
