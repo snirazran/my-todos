@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
-import { SeasonRewardTile } from '@/components/ui/QuestsPanel';
+import { SeasonRewardTile } from '@/components/quests/season/SeasonRewardTile';
 import type { QuestReward } from '@/lib/quests/types';
 import type { BonusReward, LeapPrizePreview, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';

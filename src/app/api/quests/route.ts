@@ -611,21 +611,13 @@ export async function GET(req: Request) {
         for (const row of waiting.slice(0, 6)) claimableRewards.push(...row.premiumRewards);
       }
     }
-    const seasonArt = [activeSeason, graceSeason]
-      .map((season) => season?.images)
-      .map(
-        (images) =>
-          images?.mobile || images?.tablet || images?.web || images?.webLarge || '',
-      )
-      .find(Boolean);
     const seasonGiftCatalog = {
       [SEASON_GIFT_ID]: {
         id: SEASON_GIFT_ID,
         name: SEASON_GIFT_NAME,
-        slot: 'background',
+        slot: 'container',
         rarity: 'rare',
-        riveIndex: 0,
-        ...(seasonArt ? { imageUrl: seasonArt } : {}),
+        riveIndex: 1,
       },
     };
     let claimablesRewardCatalog: Record<string, unknown> = {};

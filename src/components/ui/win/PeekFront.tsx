@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useGiftDrops } from '@/hooks/useGiftDrops';
 import { useInventory } from '@/hooks/useInventory';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
+import { SEASON_GIFT_ID } from '@/lib/quests/seasonLadder';
 import { FlySwarm } from './FlySwarm';
 import { PackHero, packContents } from './PackHero';
 import { PrizeCard } from './PrizeCard';
@@ -138,13 +139,14 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
 
   const { prize } = entry;
   const pack = packOf(prize);
+  const seasonGift = pack?.id === SEASON_GIFT_ID;
   const item = prize.kind === 'item' && !pack ? prize.item : null;
   const wearable = !!item && isWearable(item);
   const look = lookOf(prize);
   const name = nameOf(prize);
   const { data: closet } = useInventory(!!item);
   const { ownedIndices } = useWardrobeIndices(wearable);
-  const { data: drops } = useGiftDrops(pack?.id);
+  const { data: drops } = useGiftDrops(seasonGift ? undefined : pack?.id);
   const owned = item ? closet?.wardrobe?.inventory?.[item.id] ?? 0 : 0;
   const copies = prize.kind === 'item' ? prize.amount : 1;
   const fresh = !!item && !!closet && owned === 0 && entry.status !== 'won';
@@ -205,11 +207,15 @@ export function PeekFront({ entry, first, still, landed, settled, closing, worn,
           <PackHero giftId={pack.id} color={pack.riveIndex} open={shown} live={playing} folding={closing} heroRef={heroRef} />
           <div className={styles.packWords} data-on={((opened ? landed : true) && !closing && present) || undefined}>
             <h3 className={styles.packName}>{copies > 1 ? `${copies} × ${name}` : name}</h3>
-            <button type="button" className={styles.odds} onClick={onOdds}>
-              {packContents(drops?.drops ?? [])}
-              <span aria-hidden className={styles.oddsInfo}>?</span>
-              <span className="sr-only">See the chances</span>
-            </button>
+            {seasonGift ? (
+              <p className={styles.odds}>A surprise from this season’s set</p>
+            ) : (
+              <button type="button" className={styles.odds} onClick={onOdds}>
+                {packContents(drops?.drops ?? [])}
+                <span aria-hidden className={styles.oddsInfo}>?</span>
+                <span className="sr-only">See the chances</span>
+              </button>
+            )}
           </div>
         </>
       ) : (
