@@ -178,6 +178,8 @@ export const SEASON_GIFT_ID = 'season_gift';
 export const SEASON_GIFT_NAME = 'Season Gift';
 export const SEASON_LADDER_VERSION = 2;
 
+export const SEASON_ITEM_LIMITS = { min: 2, max: 14 };
+
 export type SeasonSet = { ids: string[]; heroId: string | null };
 
 export function normalizeSeasonSet(input: unknown): SeasonSet | null {

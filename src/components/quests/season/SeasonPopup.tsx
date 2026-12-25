@@ -14,6 +14,7 @@ import { useQuestRevealQueueLength } from '@/components/ui/questRewardReveal';
 import { openPrizePeek, peekTile } from '@/components/ui/win/prizePeek';
 import { seasonFocus, unclaimedPlusPrizes, type PlusFocus } from '@/lib/plus/rewards';
 import { seasonGoal } from '@/lib/quests/seasonGoal';
+import { seasonBigPrize, seasonNextPrize } from '@/lib/quests/seasonNextPrize';
 import { seasonFocusTier } from '@/lib/quests/seasonLadder';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
 import type { QuestReward } from '@/lib/quests/types';
@@ -21,7 +22,9 @@ import type { ItemDef } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 import { SeasonCover, seasonPaletteVars, useSeasonCoverPalette } from './SeasonCover';
 import { SeasonRewardTile, seasonRewardName, seasonRewardRarity } from './SeasonRewardTile';
+import { SeasonNextPrizeBar } from './SeasonNextPrizeBar';
 import { useSeasonCountdown } from './useSeasonCountdown';
+import { scrollToRow, useSeasonTour } from './useSeasonTour';
 
 function seasonLaneStatus(
   season: QuestSeasonView,
@@ -177,6 +180,7 @@ function SeasonTierRow({
       )}
       <SeasonPrize lane="free" {...{ season, entry, current, rewardCatalog, paused, onClaim, onPeek }} />
       <span
+        data-tier-chip
         className={cn(
           'relative z-20 flex size-[3.25rem] flex-col items-center justify-center rounded-[17px] leading-none',
           entry.tier % 2 ? '-rotate-2' : 'rotate-2',
@@ -254,6 +258,8 @@ function SeasonPrize({
   return (
     <div
       ref={peekTile(...laneRewards)}
+      data-season-prizes={lane}
+      data-season-star={laneRewards.some(({ type }) => type === 'ITEM') || undefined}
       data-season-flies={
         laneRewards.some((reward) => reward.type === 'FLIES')
           ? `${lane}-${entry.tier}`
@@ -312,6 +318,18 @@ function SeasonPrize({
   );
 }
 
+const TOUR_ROWS = 10;
+
+function seasonTourStart(season: QuestSeasonView, catalog: Record<string, ItemDef>, from: number) {
+  const ahead = season.rewardsByTier.filter(({ tier }) => tier > from + 3 && tier <= from + TOUR_ROWS);
+  const prizes = ahead.flatMap((entry) => {
+    const prize = seasonBigPrize({ isPremium: true }, entry, catalog);
+    return prize ? [{ tier: entry.tier, reward: prize.reward }] : [];
+  });
+  const items = prizes.filter(({ reward }) => reward.type === 'ITEM');
+  return items[items.length - 1] ?? prizes[prizes.length - 1] ?? null;
+}
+
 export function SeasonPopup({
   season,
   plusOpen,
@@ -323,6 +341,7 @@ export function SeasonPopup({
   onClaim,
   onUpgrade,
   paused = false,
+  previewIn = null,
 }: {
   season: QuestSeasonView | null;
   open: boolean;
@@ -334,17 +353,17 @@ export function SeasonPopup({
   onUpgrade: (focus: PlusFocus) => void;
   plusOpen: boolean;
   paused?: boolean;
+  previewIn?: HTMLElement | null;
 }) {
   const timeLeft = useSeasonCountdown(
     season?.ended ? season?.graceEndsAt : season?.endsAt,
   );
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const currentTierRef = useRef<HTMLDivElement | null>(null);
-  const futureTierRowRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const [todayInView, setTodayInView] = useState(true);
   const [currentAbove, setCurrentAbove] = useState(true);
-  const [introDone, setIntroDone] = useState(false);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = !!useReducedMotion();
   const palette = useSeasonCoverPalette(season);
 
   const nextFocusTier = season ? seasonFocusTier(season) : 1;
@@ -356,73 +375,31 @@ export function SeasonPopup({
     if (!rewardsInFlight) setFocusTier(nextFocusTier);
   }, [nextFocusTier, rewardsInFlight]);
 
-  const scrollToCurrent = () => {
-    currentTierRef.current?.scrollIntoView({
-      block: 'start',
-      behavior: reduceMotion ? 'auto' : 'smooth',
-    });
+  const tourStart = season ? seasonTourStart(season, rewardCatalog, focusTier) : null;
+  const landed = useSeasonTour({
+    open: open && !!season,
+    still: reduceMotion,
+    areaRef: scrollAreaRef,
+    trackRef,
+    homeTier: focusTier,
+    farTier: tourStart?.tier ?? focusTier,
+  });
+  const smooth = reduceMotion ? 'auto' : 'smooth';
+  const scrollToCurrent = () => scrollToRow(scrollAreaRef.current, currentTierRef.current, smooth);
+  const scrollToTier = (tier: number) => {
+    const row = trackRef.current?.querySelector<HTMLElement>(`[data-tier="${tier}"]`);
+    scrollToRow(scrollAreaRef.current, row, smooth);
+    return row;
   };
-
-  useEffect(() => {
-    if (!open || !season) return;
-
-    const scrollArea = scrollAreaRef.current;
-    if (!scrollArea) return;
-
-    const future = futureTierRowRef.current;
-
-    if (focusTier >= season.tierCount) {
-      setTimeout(() => {
-        currentTierRef.current?.scrollIntoView({
-          block: 'start',
-          behavior: reduceMotion ? 'auto' : 'smooth',
-        });
-      }, 100);
-      return;
-    }
-
-    scrollArea.style.scrollBehavior = 'auto';
-    if (future) {
-      future.scrollIntoView({ block: 'center', behavior: 'auto' });
-    } else {
-      scrollArea.scrollTop = scrollArea.scrollHeight;
-    }
-
-    const timer = setTimeout(() => {
-      requestAnimationFrame(() => {
-        currentTierRef.current?.scrollIntoView({
-          block: 'start',
-          behavior: reduceMotion ? 'auto' : 'smooth',
-        });
-      });
-    }, 350);
-
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, reduceMotion, season?.tierCount]);
 
   useEffect(() => {
     if (followedTierRef.current === focusTier) return;
     followedTierRef.current = focusTier;
-    if (!open) return;
-    currentTierRef.current?.scrollIntoView({
-      block: 'start',
-      behavior: reduceMotion ? 'auto' : 'smooth',
-    });
+    if (open) scrollToRow(scrollAreaRef.current, currentTierRef.current, reduceMotion ? 'auto' : 'smooth');
   }, [focusTier, open, reduceMotion]);
 
   useEffect(() => {
-    if (!open) {
-      setIntroDone(false);
-      setTodayInView(true);
-      return;
-    }
-    const timer = setTimeout(() => setIntroDone(true), 1000);
-    return () => clearTimeout(timer);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
+    if (!open || previewIn) return;
     const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !plusOpen) {
@@ -435,7 +412,7 @@ export function SeasonPopup({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose, open, plusOpen]);
+  }, [onClose, open, plusOpen, previewIn]);
 
   useEffect(() => {
     if (!open) return;
@@ -462,13 +439,12 @@ export function SeasonPopup({
     86_400_000;
   const seasonComplete =
     season.tier >= season.tierCount && season.claimableCount === 0;
-  const previewTier = Math.min(season.tierCount, focusTier + 10);
   const waitingPlusRewards = unclaimedPlusPrizes(season);
   const readyPlus = waitingPlusRewards.length;
   const focus = !isPremium ? seasonFocus(season, rewardCatalog) : undefined;
   const upgrade = focus ? () => onUpgrade(focus) : undefined;
   const peek = (pick: SeasonPick, from: Element | null) =>
-    openPrizePeek({
+    !previewIn && openPrizePeek({
       from,
       entries: seasonPeek(season, rewardCatalog, pick, {
         onUpgrade: (selected) => {
@@ -486,6 +462,7 @@ export function SeasonPopup({
   const { total: dailyGoal, done: dailyDone } = goal;
   const climbing = !seasonComplete && !season.claimable && !season.ended && !goal.complete;
   const nextTier = Math.min(season.tierCount, season.tier + 1);
+  const nextPrize = seasonNextPrize(season, rewardCatalog);
   const bandTitle = seasonComplete
     ? 'Season complete!'
     : season.claimable
@@ -649,35 +626,37 @@ export function SeasonPopup({
           ref={scrollAreaRef}
           className="no-scrollbar relative h-full select-none overflow-y-auto overflow-x-hidden overscroll-none"
         >
-          <div className="relative mx-auto w-full max-w-[36rem] pb-[calc(5rem+env(safe-area-inset-bottom))]">
+          <div className="relative mx-auto w-full max-w-[36rem] pb-20">
             <div className={cn(LANES, 'sticky top-0 z-40 h-11 border-b-2 border-[var(--board-line)] bg-[var(--board)]')}>
               <SeasonLanePill lane="free" />
               <span />
               <SeasonLanePill lane="plus" isPremium={isPremium} onUpgrade={upgrade} />
             </div>
 
-            {season.rewardsByTier.map((entry, index) => (
-              <SeasonTierRow
-                key={entry.tier}
-                ref={entry.tier === focusTier ? currentTierRef : entry.tier === previewTier ? futureTierRowRef : undefined}
-                season={season}
-                entry={entry}
-                first={index === 0}
-                last={index === season.rewardsByTier.length - 1}
-                current={entry.tier === focusTier}
-                rewardCatalog={rewardCatalog}
-                paused={paused}
-                onClaim={onClaim}
-                onPeek={peek}
-              />
-            ))}
-            <SeasonSetRow season={season} rewardCatalog={rewardCatalog} onPeek={peek} />
+            <div ref={trackRef}>
+              {season.rewardsByTier.map((entry, index) => (
+                <SeasonTierRow
+                  key={entry.tier}
+                  ref={entry.tier === focusTier ? currentTierRef : undefined}
+                  season={season}
+                  entry={entry}
+                  first={index === 0}
+                  last={index === season.rewardsByTier.length - 1}
+                  current={entry.tier === focusTier}
+                  rewardCatalog={rewardCatalog}
+                  paused={paused}
+                  onClaim={onClaim}
+                  onPeek={peek}
+                />
+              ))}
+              <SeasonSetRow season={season} rewardCatalog={rewardCatalog} onPeek={peek} />
+            </div>
           </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-8">
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-4">
           <AnimatePresence>
-            {introDone && !todayInView && (
+            {landed && !todayInView && (
               <motion.button
                 key="back-to-tier"
                 type="button"
@@ -696,7 +675,25 @@ export function SeasonPopup({
           </AnimatePresence>
         </div>
       </div>
+
+      {nextPrize && (
+        <SeasonNextPrizeBar
+          prize={nextPrize}
+          tier={season.tier}
+          rewardCatalog={rewardCatalog}
+          tasksLeft={dailyGoal - dailyDone}
+          teaser={landed || !tourStart ? null : seasonRewardName(tourStart.reward, rewardCatalog)}
+          still={reduceMotion}
+          onOpen={() => {
+            const row = scrollToTier(nextPrize.tier);
+            row?.querySelector(`[data-season-prizes="${nextPrize.lane}"]`)?.animate(
+              [{ scale: 1 }, { scale: 1.14, offset: 0.4 }, { scale: 1 }],
+              { duration: 480, delay: reduceMotion ? 0 : 320, easing: 'ease-out' },
+            );
+          }}
+        />
+      )}
     </div>,
-    document.body,
+    previewIn ?? document.body,
   );
 }
