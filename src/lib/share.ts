@@ -8,7 +8,6 @@ export type SharePayload = {
   title?: string;
   text?: string;
   url: string;
-  copyWithText?: boolean;
   /** iOS action-sheet title. */
   dialogTitle?: string;
 };
@@ -48,7 +47,7 @@ export async function shareLink(payload: SharePayload): Promise<ShareResult> {
 
   try {
     if (!nav?.clipboard) return 'failed';
-    await nav.clipboard.writeText(payload.copyWithText && text ? `${text}\n${url}` : url);
+    await nav.clipboard.writeText(text ? `${text}\n${url}` : url);
     return 'copied';
   } catch {
     return 'failed';
