@@ -9,6 +9,9 @@ import { SECTIONS_KEY } from '@/hooks/useSections';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { markFlyEarn } from '@/lib/flyEarn';
+import { dropBonuses, takeAwayBonuses, takeBonuses } from '@/lib/bonus/store';
+import { syncCandy } from '@/lib/bonus/candy';
+import type { Bonus, StreakBonusAhead } from '@/lib/bonus/types';
 import { syncQuestProgress } from '@/lib/questClaims';
 import Fly from '@/components/ui/fly';
 import { useUIStore } from '@/lib/uiStore';
@@ -61,6 +64,7 @@ export interface Task {
   completedDates?: string[];
   /** Consecutive-completion streak for a repeating task, as of today. */
   streak?: number;
+  streakBonus?: StreakBonusAhead;
   /** Flies ticking this row would pay right now, streak rate included. */
   flyWorth?: number;
   frogodoroSettings?: {
@@ -97,25 +101,8 @@ export type FlyStatus = {
   isPremium?: boolean;
   payingCompletionsLeft?: number;
   plusLimit?: number;
+  candy?: boolean;
   blockedReason?: 'backdated' | 'completions' | 'cap' | 'breaker';
-};
-
-export type MilestonePayout = {
-  taskId: string;
-  taskText: string;
-  day: number;
-  flies: number;
-  giftItemId?: string;
-  shields: number;
-};
-
-export type JarStatus = {
-  pebbles: number;
-  pebblesAdded: number;
-  giftsEarned: number;
-  giftItemId: string;
-  pebblesToNextGift: number;
-  weeklyGiftLocked: boolean;
 };
 
 export type HungerStatus = {
@@ -151,7 +138,11 @@ const fetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((res) => res.json());
 
 export const fetchTodayTasks = (url: string) =>
-  fetcher(url).then(withPendingToggles);
+  fetcher(url).then((data) => {
+    syncCandy(data?.flyStatus, data?.candies);
+    takeAwayBonuses(data?.bonuses, data?.flyStatus?.balance);
+    return withPendingToggles(data);
+  });
 
 /** SWR key for today's list. Shared so cache readers can't drift from it. */
 export function todayTasksKey(dateStr: string, tz: string) {
@@ -407,6 +398,7 @@ export function useTaskData({
         const json = await res.json();
 
         if (json.ok) {
+          if (!nextCompleted) dropBonuses(taskId);
           if (nextCompleted && !task.isStarter) recordTaskCompleted();
           void syncQuestProgress();
           if (json.adventure) applyAdventureResponse(json.adventure as AdventureResponse);
@@ -422,7 +414,7 @@ export function useTaskData({
             // after a page reload.
             if (newFlyStatus) {
               if (nextCompleted) markFlyEarn();
-              const nextBalance = newFlyStatus.balance;
+              const nextBalance = takeBonuses(json) ?? newFlyStatus.balance;
               const patch = (curr: any) => {
                 if (!curr?.wardrobe) return curr;
                 if (curr.wardrobe.flies === nextBalance) return curr;
@@ -437,7 +429,7 @@ export function useTaskData({
 
             // NOTIFICATIONS
             if (newFlyStatus) {
-              if (newFlyStatus.justHitLimit) {
+              if (newFlyStatus.justHitLimit && !newFlyStatus.candy) {
                 // The Plus pitch only makes sense while Plus actually buys a
                 // bigger day; the caps are admin-tunable and can be equal.
                 if (
@@ -492,60 +484,7 @@ export function useTaskData({
               }
             }
 
-            const milestone = json.milestone as MilestonePayout | undefined;
-            if (milestone) {
-              const extras = [
-                milestone.giftItemId ? 'a gift' : null,
-                milestone.shields ? 'a Lily Pad' : null,
-              ].filter(Boolean);
-              showNotification(
-                <div className="flex w-full items-center gap-3">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center">
-                    <Fly size={44} y={-2} />
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col leading-tight">
-                    <span className="text-[14px] font-black text-foreground">
-                      {milestone.day}-day streak — +{milestone.flies} flies
-                    </span>
-                    <span className="mt-0.5 truncate text-[13px] font-bold text-muted-foreground">
-                      {milestone.taskText}
-                      {extras.length ? ` · ${extras.join(' + ')}` : ''}
-                    </span>
-                  </div>
-                </div>,
-                undefined,
-                { durationMs: 7000 },
-              );
-            }
-
-            const jar = json.jar as JarStatus | undefined;
-            if (nextCompleted && jar?.giftsEarned) {
-              showNotification(
-                <div className="flex w-full flex-col leading-tight">
-                  <span className="text-[14px] font-black text-foreground">
-                    The jar filled — a gift is waiting
-                  </span>
-                  <span className="mt-0.5 text-[13px] font-bold text-muted-foreground">
-                    Everything you finished past the daily catch
-                  </span>
-                </div>,
-                undefined,
-                { durationMs: 6000 },
-              );
-            } else if (nextCompleted && jar?.pebblesAdded) {
-              showNotification(
-                <div className="flex w-full flex-col leading-tight">
-                  <span className="text-[14px] font-black text-foreground">
-                    Pebble in the jar — {jar.pebblesToNextGift} to a gift
-                  </span>
-                  <span className="mt-0.5 text-[13px] font-bold text-muted-foreground">
-                    Today&apos;s flies are all caught
-                  </span>
-                </div>,
-                undefined,
-                { durationMs: 5000 },
-              );
-            } else if (
+            if (
               nextCompleted &&
               newFlyStatus?.blockedReason === 'backdated'
             ) {
@@ -580,11 +519,18 @@ export function useTaskData({
                 const tasksCountChanged =
                   curr.dailyTasksCount !== json.dailyTasksCount;
 
-                if (!flyChanged && !hungerChanged && !tasksCountChanged)
+                const streakPaid = !!(json.bonuses as Bonus[] | undefined)?.some(
+                  ({ kind }) => kind === 'streak' || kind === 'later',
+                );
+
+                if (!flyChanged && !hungerChanged && !tasksCountChanged && !streakPaid)
                   return curr;
 
                 return {
                   ...curr,
+                  tasks: streakPaid
+                    ? curr.tasks.map((t) => ({ ...t, streakBonus: undefined }))
+                    : curr.tasks,
                   flyStatus: json.flyStatus || curr.flyStatus,
                   hungerStatus: json.hungerStatus || curr.hungerStatus,
                   dailyTasksCount: json.dailyTasksCount ?? curr.dailyTasksCount,
@@ -1485,7 +1431,7 @@ export function useTaskData({
         if (newFlyStatus) {
           markFlyEarn();
           void syncQuestProgress();
-          const nextBalance = newFlyStatus.balance;
+          const nextBalance = takeBonuses(json) ?? newFlyStatus.balance;
           const patch = (curr: any) => {
             if (!curr?.wardrobe) return curr;
             if (curr.wardrobe.flies === nextBalance) return curr;

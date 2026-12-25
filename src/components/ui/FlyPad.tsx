@@ -3,6 +3,8 @@
 import { useId, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import Fly from '@/components/ui/fly';
 import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
+import { Candy, candyIndex } from '@/components/ui/candy/Candy';
+import { useCandyTime } from '@/lib/bonus/candy';
 import { cn } from '@/lib/utils';
 import styles from './FlyPad.module.css';
 
@@ -39,6 +41,7 @@ export function FlyPad({
 }: FlyPadProps) {
   const scale = size / PAD_SIZE;
   const hasFly = fly !== null;
+  const candyTime = useCandyTime();
   const spot = preview ? FLY_ALONE : FLY;
   const clipId = `fly-pad-${useId().replace(/[^\w-]/g, '')}`;
   const [reopened, setReopened] = useState(done);
@@ -77,7 +80,9 @@ export function FlyPad({
           style={{ left: Math.round(spot.left * scale), top: Math.round(spot.top * scale) }}
         >
           <span className={cn(styles.perch, reopened && styles.returning)}>
-            {fly ?? (
+            {fly ?? (candyTime ? (
+              <Candy index={candyIndex(clipId)} size={Math.round(spot.size * scale)} />
+            ) : (
               <Fly
                 size={Math.round(spot.size * scale)}
                 paused={paused}
@@ -85,7 +90,7 @@ export function FlyPad({
                 interactive={false}
                 oversample={1.5}
               />
-            )}
+            ))}
           </span>
         </span>
       )}
@@ -94,7 +99,7 @@ export function FlyPad({
       </svg>
       {!done && (
         <span className={styles.value}>
-          <FlyValueBadge value={value} side="left" size={size < 48 ? 'sm' : 'md'} />
+          <FlyValueBadge value={candyTime ? 1 : value} side="left" size={size < 48 ? 'sm' : 'md'} />
         </span>
       )}
     </span>

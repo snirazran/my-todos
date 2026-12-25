@@ -3,6 +3,7 @@ import UserModel from '@/lib/models/User';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { economyWeekKey } from './guards';
 import { loadFlyEconomyConfig, type FlyEconomyConfig } from './config';
+import type { CandyJar } from '@/lib/bonus/types';
 
 export type OverflowJar = {
   pebbles: number;
@@ -96,6 +97,25 @@ export function jarView(
     pebblesToNextGift: Math.max(0, perGift - (jar.pebbles % perGift)),
     weeklyGiftLocked: jar.giftsThisWeek >= config.overflowJar.giftsPerWeek,
   };
+}
+
+export function candyJar(jar: Partial<OverflowJar> | undefined, dayKey: string, config: FlyEconomyConfig): CandyJar {
+  const current = normalizeJar(jar, economyWeekKey(dayKey));
+  return {
+    have: current.pebbles,
+    need: Math.max(1, config.overflowJar.pebblesPerGift),
+    waiting: jarView(current, config).weeklyGiftLocked,
+    giftItemId: config.overflowJar.giftItemId,
+  };
+}
+
+export async function readCandyJar(userId: string, dayKey: string) {
+  const config = await loadFlyEconomyConfig();
+  await connectMongo();
+  const user = await UserModel.findById(userId)
+    .select('wardrobe.overflowJar')
+    .lean<{ wardrobe?: { overflowJar?: Partial<OverflowJar> } } | null>();
+  return candyJar(user?.wardrobe?.overflowJar, dayKey, config);
 }
 
 /**

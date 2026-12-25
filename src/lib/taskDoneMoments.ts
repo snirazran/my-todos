@@ -38,6 +38,7 @@ export type DoneTaskLike = {
   repeatMode?: string;
   tags?: string[];
   streak?: number;
+  streakBonus?: { day: number };
   completedDates?: string[];
   checklist?: { done: boolean }[];
   frogodoroSession?: { date: string; focusTime: number } | null;
@@ -266,8 +267,9 @@ export function buildDoneMoment({
   const left = total - done;
 
   const repeating = task.type === 'weekly';
-  const streak = repeating ? Math.max(0, task.streak ?? 0) : 0;
   const history = task.completedDates ?? [];
+  const countsToday = history.indexOf(todayKey) !== -1;
+  const streak = repeating ? Math.max(0, task.streak ?? 0) + (countsToday ? 0 : 1) : 0;
   const timesDone = repeating
     ? history.indexOf(todayKey) === -1
       ? history.length + 1
@@ -300,7 +302,7 @@ export function buildDoneMoment({
       badge: 'party',
       confetti: 'shower',
     };
-  } else if (streak >= 3 && isStreakMilestone(streak)) {
+  } else if (streak >= 3 && !task.streakBonus && isStreakMilestone(streak)) {
     moment = {
       kind: 'streak_milestone',
       title: choose(STREAK_TITLES),

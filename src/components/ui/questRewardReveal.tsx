@@ -217,6 +217,8 @@ function launchRect(source?: Element | DOMRect | null): DOMRect {
   return new DOMRect(window.innerWidth / 2 - 20, window.innerHeight * 0.55, 40, 40);
 }
 
+export const pressedRect = () => launchRect();
+
 let flyOfferCounter = 0;
 
 function landFlies(
@@ -361,6 +363,13 @@ export function useFlyOfferHeight() {
 
 export function useQuestRevealActive() {
   return useStore(revealStore, (state) => state.queue.length > 0 || !!state.giftOpening || !!state.haul);
+}
+
+export function openWonPack(giftId: string, options: { catalog: RevealCatalog; isPremium: boolean }) {
+  enqueueQuestRewardReveal({ grantedItemIds: [giftId] }, options);
+  const { queue, giftOpening } = revealStore.getState();
+  if (giftOpening || queue.length !== 1 || queue[0].item.id !== giftId) return;
+  revealStore.setState({ giftOpening: { entry: queue[0], remaining: 1, instance: 0 } });
 }
 
 export function enqueueQuestRewardReveal(

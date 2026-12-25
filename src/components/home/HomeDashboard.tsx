@@ -61,6 +61,7 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { CandyJarCard } from '@/components/ui/candy/CandyJarCard';
 import { DayMeter } from '@/components/home/DayMeter';
 import { StatusDock } from '@/components/home/StatusDock';
 import { getQuestsUrl } from '@/components/ui/QuestsPanel';
@@ -1233,6 +1234,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     <>
                       <div className="-mx-1.5 md:hidden">{renderListHeader(false)}</div>
                       <div className="hidden md:block">{renderListHeader(true)}</div>
+                      {user && <CandyJarCard />}
                     </>
                   }
                   toggle={handleToggle}

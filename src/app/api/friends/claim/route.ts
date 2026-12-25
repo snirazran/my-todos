@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth';
+import { rememberBonus } from '@/lib/bonus/inbox';
 import connectMongo from '@/lib/mongoose';
 import FriendshipModel from '@/lib/models/Friendship';
 import UserModel from '@/lib/models/User';
@@ -242,6 +243,11 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    const weeklyBonus = earnsWeeklyBonus && bonusGiftId
+      ? await rememberBonus(userId, {
+          id: `pond:${weekKey}`, kind: 'pond', flies: 0, giftItemId: bonusGiftId, day: weekDays.length,
+        })
+      : null;
     if (earnsWeeklyBonus) {
       await recordAnalyticsEvent({
         userId,
@@ -260,9 +266,7 @@ export async function POST(req: NextRequest) {
       granted: settlement.delta,
       gate,
       doubled: premium,
-      weeklyBonus: earnsWeeklyBonus
-        ? { giftItemId: bonusGiftId, friends: weekFriends.length, days: weekDays.length }
-        : undefined,
+      bonuses: weeklyBonus ? [weeklyBonus] : undefined,
     });
   } catch (err) {
     return NextResponse.json(

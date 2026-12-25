@@ -16,6 +16,7 @@ import { FlyPad } from '@/components/ui/FlyPad';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
+import type { StreakBonusAhead } from '@/lib/bonus/types';
 import { GoalArt } from './buddy/GoalArt';
 import {
   HOME_CARD_RADIUS,
@@ -176,6 +177,7 @@ interface Task {
   completedDates?: string[];
   /** Consecutive-completion streak for a repeating task, as of today. */
   streak?: number;
+  streakBonus?: StreakBonusAhead;
   /** Flies ticking this row would pay right now, streak rate included. */
   missedRun?: number;
   flyWorth?: number;
@@ -340,6 +342,7 @@ function TaskDragPreview({
           startTime={task.startTime}
           endTime={task.endTime}
           streak={task.streak ?? 0}
+          streakBonus={task.streakBonus}
           trailing={
             steps.length > 0 ? (
               <StepsChip done={stepsDone} total={steps.length} />
@@ -527,6 +530,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
         fromCalendar={!!task.calendarEventId}
         focusSeconds={focusSecondsToday}
         streak={isDone ? 0 : task.streak ?? 0}
+        streakBonus={isDone ? undefined : task.streakBonus}
         trailing={trailing}
       />
     );
