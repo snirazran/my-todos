@@ -724,7 +724,7 @@ const PeekCardBody = memo(function PeekCardBody({
           }}
           className={PAD_BUTTON}
         >
-          <FlyPad flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
+          <FlyPad taskId={task.id} flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
         </button>
       ) : onToggle ? (
         <button
@@ -748,7 +748,7 @@ const PeekCardBody = memo(function PeekCardBody({
         </span>
       ) : (
         <span aria-hidden data-arrival-slot className="pointer-events-none relative shrink-0 opacity-50 grayscale">
-          <FlyPad paused />
+          <FlyPad taskId={task.id} paused />
         </span>
       )}
       <BuddyPond

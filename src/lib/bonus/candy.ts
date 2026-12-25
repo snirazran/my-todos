@@ -17,7 +17,7 @@ type CandyState = {
   held: boolean;
   jar: CandyJar | null;
   landing: number;
-  won: boolean;
+  won: number[] | null;
   lidUp: boolean;
   fliesToday: number;
   morePlusFlies: boolean;
@@ -29,7 +29,7 @@ const EMPTY: CandyState = {
   held: false,
   jar: null,
   landing: 0,
-  won: false,
+  won: null,
   lidUp: false,
   fliesToday: 0,
   morePlusFlies: false,
@@ -56,7 +56,7 @@ export const landCandy = () =>
   useCandy.setState(({ landing }) => ({ landing: Math.max(0, landing - 1) }));
 export const liftLid = (lidUp: boolean) => useCandy.setState({ lidUp });
 export const recallCandies = () => useCandy.setState({ landing: 0 });
-export const winJar = (won: boolean) => useCandy.setState({ won });
+export const winJar = (won: number[] | null) => useCandy.setState({ won });
 export const resetCandy = () => useCandy.setState(EMPTY);
 
 export const useCandyTime = () => useCandy((state) => state.open && !state.held);
@@ -66,5 +66,10 @@ export function useJarCount() {
   const landing = useCandy((state) => state.landing);
   const won = useCandy((state) => state.won);
   const need = jar?.need ?? 20;
-  return { need, have: won ? need : Math.max(0, (jar?.have ?? 0) - landing), waiting: !!jar?.waiting && !won };
+  return {
+    need,
+    have: won ? need - 1 : Math.max(0, (jar?.have ?? 0) - landing),
+    colors: won ?? jar?.colors,
+    waiting: !!jar?.waiting && !won,
+  };
 }

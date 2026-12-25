@@ -1,11 +1,7 @@
 import type { CSSProperties } from 'react';
-
-export const CANDY_COLORS = ['red', 'yellow', 'blue', 'purple', 'orange', 'teal'] as const;
+import { CANDY_COLORS } from '@/lib/bonus/candyColor';
 
 export const candySrc = (index: number) => `/candy/${CANDY_COLORS[Math.abs(index) % CANDY_COLORS.length]}.webp`;
-
-export const candyIndex = (key: string) =>
-  Array.from(key).reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7);
 
 export function Candy({
   index,

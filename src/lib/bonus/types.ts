@@ -16,6 +16,7 @@ export type CandyJar = {
   have: number;
   need: number;
   waiting: boolean;
+  colors: number[];
   giftItemId: string;
 };
 
@@ -32,6 +33,7 @@ export type Bonus = {
   finished?: boolean;
   left?: number;
   jar?: CandyJar;
+  colors?: number[];
   at?: string;
 };
 

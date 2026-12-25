@@ -35,6 +35,7 @@ const BONUSES: Record<string, Bonus> = {
   rate: { id: 'rate', kind: 'rate', flies: 1, day: 8, taskId: 'preview' },
   later: { id: 'later', kind: 'later', flies: 0, day: 7, left: 5, taskId: 'preview' },
 };
+const PREVIEW_COLORS = [0, 2, 4, 1, 3, 5, 5, 0, 3, 2, 1, 4, 0, 3, 5, 2, 4, 1, 0, 3];
 const CANDY = ['candytime', 'candy', 'jarwin'];
 const SMALL = ['steps', 'half', 'buddy', 'rate', 'later'];
 
@@ -44,7 +45,7 @@ export default function BonusPreview() {
   useEffect(() => setShown(new URLSearchParams(window.location.search).get('show')), []);
   useEffect(() => {
     const have = Number(new URLSearchParams(window.location.search).get('have') ?? 7);
-    useCandy.setState({ open: true, held: false, fliesToday: 24, jar: { have, need: 20, waiting: false, giftItemId: 'gift_box_1' } });
+    useCandy.setState({ open: true, held: false, fliesToday: 24, jar: { have, need: 20, waiting: false, colors: PREVIEW_COLORS, giftItemId: 'gift_box_1' } });
   }, []);
   const openPack = (giftId: string) => (rect: DOMRect, hidePack: () => void) =>
     openWonPack(giftId, {
@@ -77,7 +78,7 @@ export default function BonusPreview() {
       </div>
       {shown === 'candytime' && <CandyTime tier="simple" celebrate onDone={() => setShown(null)} />}
       {shown === 'candy' && <CandyDrop index={2} from={null} onDone={() => setShown(null)} />}
-      {shown === 'jarwin' && <JarWin tier="simple" need={20} onOpen={openPack('gift_box_1')} />}
+      {shown === 'jarwin' && <JarWin tier="simple" need={20} colors={PREVIEW_COLORS} from={null} onOpen={openPack('gift_box_1')} />}
       {bonus && shown && (SMALL.includes(shown)
         ? <FloatingTag key={shown} bonus={{ ...bonus, away: false }} onLand={() => {}} onDone={() => setShown(null)} />
         : <BonusMoment key={shown} bonus={bonus} packTier="fancy" onCollect={() => setShown(null)} onOpen={openPack(bonus.giftItemId ?? 'gift_box_1')} />)}

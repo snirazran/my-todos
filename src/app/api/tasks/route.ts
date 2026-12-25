@@ -65,6 +65,7 @@ import {
   resolveEconomyTimezone,
 } from '@/lib/economy/guards';
 import { accrueOverflowPebbles, readCandyJar } from '@/lib/economy/overflowJar';
+import { candyColor } from '@/lib/bonus/candyColor';
 import { freshBonuses, rememberBonus } from '@/lib/bonus/inbox';
 import { bonusFlies, type Bonus } from '@/lib/bonus/types';
 import {
@@ -146,6 +147,7 @@ type JarStatus = {
   giftItemId: string;
   pebblesToNextGift: number;
   weeklyGiftLocked: boolean;
+  wonColors: number[];
 };
 
 const DAILY_FLY_LIMIT_FREE = FLY_ECONOMY_DEFAULTS.taskIncome.dailyCapFree;
@@ -798,6 +800,7 @@ async function awardFlyForTask(
       userId,
       dayKey: today,
       pebbles: config.overflowJar.pebblesPerCompletion,
+      color: candyColor(taskId),
       meta: { taskId, occurrenceDate },
     });
     if (accrual) {
@@ -808,6 +811,7 @@ async function awardFlyForTask(
         giftItemId: accrual.giftItemId,
         pebblesToNextGift: accrual.pebblesToNextGift,
         weeklyGiftLocked: accrual.weeklyGiftLocked,
+        wonColors: accrual.wonColors,
       };
     }
   }
@@ -965,6 +969,7 @@ async function unawardFlyForTask(
         userId,
         dayKey: today,
         pebbles: -config.overflowJar.pebblesPerCompletion,
+        color: candyColor(taskId),
         meta: { taskId, undone: true },
       });
     }
@@ -2786,7 +2791,7 @@ export async function PUT(req: NextRequest) {
     }
     if (jar?.giftsEarned) {
       bonuses.push(await rememberBonus(uid, {
-        id: `jar:${taskId}:${date}`, kind: 'jar', flies: 0, taskId, giftItemId: jar.giftItemId,
+        id: `jar:${taskId}:${date}`, kind: 'jar', flies: 0, taskId, giftItemId: jar.giftItemId, colors: jar.wonColors,
       }));
     } else if (jar?.pebblesAdded) {
       bonuses.push({ id: `candy:${taskId}:${date}`, kind: 'candy', flies: 0, taskId });

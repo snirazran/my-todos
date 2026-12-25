@@ -6,10 +6,10 @@ import { Candy } from './Candy';
 import styles from './Candy.module.css';
 
 const SPOTS = [
-  [48.5, 88.3, -15], [31.8, 88, 66], [65.8, 88.3, 8], [40, 76.6, -45], [56.8, 76.9, 35],
-  [48.8, 64.8, -30], [19.8, 78.7, -87], [79.2, 79.9, -20], [31.5, 65, -5], [34.1, 51.6, 15],
-  [70, 68.8, -30], [14.5, 65.9, -59], [85.5, 63.5, -56], [65.6, 55.9, 35], [17.5, 52.6, -31],
-  [50.8, 49.3, -35], [81.2, 50.5, -83], [35.7, 38.2, 11], [67.6, 42.4, 40], [52.6, 35.9, 39],
+  [65.8, 88.6, 8], [42.5, 88.6, -15], [26.7, 85.5, 75], [78.7, 81, -18], [54.1, 79.8, 40],
+  [38.1, 76.5, 35], [17.1, 75.4, -79], [66.8, 72.4, -30], [85.3, 69.1, -44], [49.8, 67.4, 5],
+  [29.8, 65.4, 45], [14.1, 62.7, -53], [73.1, 60.5, 25], [41.4, 56.3, 50], [57.8, 56.2, 40],
+  [18.5, 50.3, -26], [81.1, 49.6, -85], [33.3, 45.1, -40], [66, 45.1, 45], [49.5, 45.1, 25],
 ] as const;
 
 const CANDY_WIDTH = 34.2;
@@ -34,6 +34,7 @@ export function jarSpots(have: number, need: number) {
 export function CandyJar({
   have,
   need,
+  colors = [],
   pour = false,
   open = false,
   className,
@@ -41,6 +42,7 @@ export function CandyJar({
 }: {
   have: number;
   need: number;
+  colors?: readonly number[];
   pour?: boolean;
   open?: boolean;
   className?: string;
@@ -83,7 +85,7 @@ export function CandyJar({
                 '--wait': `${pour ? (index - from) * POUR_STEP_MS : 0}ms`,
               } as CSSProperties}
             >
-              <Candy index={index} size="100%" style={{ transform: `rotate(${turn}deg)` }} />
+              <Candy index={colors[Math.floor((index * need) / SPOTS.length)] ?? index} size="100%" style={{ transform: `rotate(${turn}deg)` }} />
             </span>
           ))}
         </span>

@@ -43,10 +43,10 @@ export function takeBonuses(paid: Paid): number | undefined {
   const balance = paid?.flyStatus?.balance;
   const bonuses = (paid?.bonuses ?? []).filter(({ id }) => !met.has(id));
   syncCandy(paid?.flyStatus, paid?.candies);
-  bonuses.forEach(({ kind }) => {
+  bonuses.forEach(({ kind, colors }) => {
     if (kind === 'full') holdCandy();
     if (kind === 'candy') sendCandy();
-    if (kind === 'jar') winJar(true);
+    if (kind === 'jar') winJar(colors ?? []);
   });
   enqueue(bonuses, { away: false, balance });
   return typeof balance === 'number' ? Math.max(0, balance - bonusFlies(bonuses)) : undefined;

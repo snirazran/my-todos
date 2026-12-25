@@ -350,7 +350,7 @@ function TaskDragPreview({
           }
         />
       </span>
-      <FlyPad paused alwaysPlay />
+      <FlyPad taskId={task.id} paused alwaysPlay />
       </div>
       <BuddyPond
         className={POND_INSET}

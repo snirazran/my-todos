@@ -73,7 +73,7 @@ export function CandyTime({ tier, celebrate, onDone }: { tier: PackTier; celebra
       </span>
       <div className={styles.column}>
         <div className={styles.dropIn}>
-          <CandyJar have={poured ? jar.have : 0} need={jar.need} pour open={lidUp} className={styles.heroJar} />
+          <CandyJar have={poured ? jar.have : 0} need={jar.need} colors={jar.colors} pour open={lidUp} className={styles.heroJar} />
         </div>
         <WinTitle text="Candy time!" rarity="legendary" shown={landed} className={styles.title} />
         <p className={styles.detail}>

@@ -870,6 +870,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       const done = !!task.completed || isVisuallyDone;
       return (
         <FlyPad
+          taskId={task.id}
           done={done}
           paused={isPaused}
           flyRef={(el) => registerTodayFly(task.id, el)}

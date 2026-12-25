@@ -3,8 +3,9 @@
 import { useId, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import Fly from '@/components/ui/fly';
 import { FlyValueBadge } from '@/components/ui/FlyValueBadge';
-import { Candy, candyIndex } from '@/components/ui/candy/Candy';
+import { Candy } from '@/components/ui/candy/Candy';
 import { useCandyTime } from '@/lib/bonus/candy';
+import { candyColor } from '@/lib/bonus/candyColor';
 import { cn } from '@/lib/utils';
 import styles from './FlyPad.module.css';
 
@@ -24,6 +25,7 @@ type FlyPadProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   alwaysPlay?: boolean;
   flyRef?: Ref<HTMLSpanElement>;
   fly?: ReactNode;
+  taskId?: string;
 };
 
 export function FlyPad({
@@ -35,6 +37,7 @@ export function FlyPad({
   alwaysPlay = false,
   flyRef,
   fly,
+  taskId,
   className,
   style,
   ...rest
@@ -81,7 +84,7 @@ export function FlyPad({
         >
           <span className={cn(styles.perch, reopened && styles.returning)}>
             {fly ?? (candyTime ? (
-              <Candy index={candyIndex(clipId)} size={Math.round(spot.size * scale)} />
+              <Candy index={candyColor(taskId ?? clipId)} size={Math.round(spot.size * scale)} />
             ) : (
               <Fly
                 size={Math.round(spot.size * scale)}

@@ -6,15 +6,22 @@ import { PackArt } from '@/components/ui/packs/PackArt';
 import { WinPrimary } from '@/components/ui/win/WinButtons';
 import { WinTitle } from '@/components/ui/win/WinTitle';
 import { throwWinConfetti } from '@/components/ui/win/winBurst';
-import { playBoxPop, playBoxShake, playPackRise } from '@/lib/catchSounds';
+import { playBoxPop, playBoxShake, playMilestone, playPackRise } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { warmPacks } from '@/lib/packs/packRenderer';
 import type { PackTier } from '@/lib/packs/tiers';
-import { CandyJar } from './CandyJar';
+import { Candy } from './Candy';
+import { CandyJar, FALL_MS } from './CandyJar';
 import { CandyStage } from './CandyStage';
 import { createCandyBurst } from './candyBurst';
 import styles from './Candy.module.css';
 
+const LIFT_AT = 260;
+const FLY_AT = 160;
+const FLIGHT_MS = 900;
+const FALLEN_AT = FALL_MS * 0.8;
+const FULL_AT = 260;
+const CANDY_PART = 0.342;
 const TAPS = 3;
 const IDLE_TAP_MS = 4500;
 const PACK_AT = 520;
@@ -32,18 +39,23 @@ const SHAKES: Keyframe[][] = [7, 12, 18].map((turn) => [
   { transform: 'none' },
 ]);
 
-export function JarWin({ tier, need, onOpen }: {
+export function JarWin({ tier, need, colors, from, onOpen }: {
   tier: PackTier;
   need: number;
+  colors?: readonly number[];
+  from: DOMRect | null;
   onOpen: (pack: DOMRect, hidePack: () => void) => void;
 }) {
   const still = !!useReducedMotion();
   const [taps, setTaps] = useState(0);
-  const [phase, setPhase] = useState<'full' | 'burst' | 'pack' | 'ready'>('full');
+  const [phase, setPhase] = useState<'fill' | 'full' | 'burst' | 'pack' | 'ready'>(still ? 'full' : 'fill');
+  const [filled, setFilled] = useState(still);
   const [lidUp, setLidUp] = useState(false);
   const [opening, setOpening] = useState(false);
   const [gone, setGone] = useState(false);
   const pack = useRef<HTMLSpanElement | null>(null);
+  const last = useRef<HTMLSpanElement | null>(null);
+  const start = useRef(from);
   const jar = useRef<HTMLButtonElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const burst = useRef<ReturnType<typeof createCandyBurst> | null>(null);
@@ -53,6 +65,58 @@ export function JarWin({ tier, need, onOpen }: {
     if (canvas.current) burst.current = createCandyBurst(canvas.current);
     return () => burst.current?.stop();
   }, []);
+
+  useEffect(() => {
+    if (still) return;
+    const timers: number[] = [];
+    let flight: Animation | null = null;
+    const later = (run: () => void, wait: number) => timers.push(window.setTimeout(run, wait));
+    const land = () => {
+      setFilled(true);
+      later(() => {
+        setLidUp(false);
+        hapticImpact();
+      }, FALLEN_AT);
+      later(() => {
+        setPhase('full');
+        playMilestone();
+        hapticCelebrate();
+        const rect = jar.current?.getBoundingClientRect();
+        if (rect) throwWinConfetti('legendary', rect);
+      }, FALLEN_AT + FULL_AT);
+    };
+    later(() => setLidUp(true), LIFT_AT);
+    later(() => {
+      const node = last.current;
+      const target = jar.current?.getBoundingClientRect();
+      if (!node || !target?.width) return land();
+      const size = target.width * CANDY_PART;
+      const source = start.current;
+      const x0 = source ? source.left + source.width / 2 : window.innerWidth / 2;
+      const y0 = source ? source.top + source.height / 2 : -size;
+      const x1 = target.left + target.width / 2;
+      const y1 = target.top + target.height * 0.04;
+      const top = source ? Math.max(size * 0.7, target.top - size * 1.1) : y1;
+      const lift = 2 * top - (y0 + y1) / 2;
+      flight = node.animate(Array.from({ length: 17 }, (_, step) => {
+        const t = step / 16;
+        const y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * lift + t * t * y1;
+        const scale = t < 0.6 ? 0.5 + (t / 0.6) * 0.9 : 1.4 - ((t - 0.6) / 0.4) * 0.4;
+        return {
+          width: `${size}px`,
+          height: `${size}px`,
+          opacity: 1,
+          transform: `translate(${x0 + (x1 - x0) * t - size / 2}px, ${y - size / 2}px) scale(${scale}) rotate(${(t - 1) * 380}deg)`,
+        };
+      }), { duration: FLIGHT_MS, easing: 'cubic-bezier(0.35, 0.1, 0.65, 1)' });
+      flight.onfinish = land;
+    }, FLY_AT);
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      if (flight) flight.onfinish = null;
+      flight?.cancel();
+    };
+  }, [still]);
 
   const mouth = () => {
     const rect = jar.current?.getBoundingClientRect();
@@ -118,15 +182,17 @@ export function JarWin({ tier, need, onOpen }: {
     hapticTick();
     onOpen(pack.current?.getBoundingClientRect() ?? new DOMRect(), () => setGone(true));
   };
-  const out = phase !== 'full';
+  const filling = phase === 'fill';
+  const out = !filling && phase !== 'full';
+  const lastColor = colors?.[need - 1] ?? need - 1;
 
   return (
     <CandyStage label="Your candy jar is full" onEscape={leave} data-phase={phase} data-opening={opening || undefined}>
       <div className={styles.column}>
         <WinTitle
-          text={phase === 'full' || phase === 'burst' ? 'Jar full!' : 'You won a pack!'}
+          text={out && phase !== 'burst' ? 'You won a pack!' : 'Jar full!'}
           rarity="legendary"
-          shown
+          shown={!filling}
           className={styles.title}
         />
         <div className={styles.winScene}>
@@ -134,12 +200,12 @@ export function JarWin({ tier, need, onOpen }: {
             ref={jar}
             type="button"
             onClick={tap}
-            disabled={out}
+            disabled={phase !== 'full'}
             aria-label={`Open the jar, tap ${TAPS - Math.min(taps, TAPS)} more`}
             className={styles.winJar}
             data-taps={taps}
           >
-            <CandyJar have={out ? 0 : need} need={need} open={lidUp} className={styles.heroJar} />
+            <CandyJar have={out ? 0 : filled ? need : need - 1} need={need} colors={colors} open={lidUp} className={styles.heroJar} />
           </button>
           <span aria-hidden className={styles.winPack} data-gone={gone || undefined}>
             <span ref={pack} className="block">
@@ -152,11 +218,14 @@ export function JarWin({ tier, need, onOpen }: {
             <div className={styles.winButton}>
               <WinPrimary look="gold" onClick={leave}>Open my pack</WinPrimary>
             </div>
-          ) : !out && (
+          ) : phase === 'full' && (
             <p className={styles.tapHint}>{taps === 0 ? 'Tap the jar!' : taps === 1 ? 'Again!' : 'One more!'}</p>
           )}
         </div>
       </div>
+      <span ref={last} aria-hidden className={styles.flyer}>
+        <Candy index={lastColor} size="100%" />
+      </span>
       <canvas ref={canvas} aria-hidden className={styles.burst} />
     </CandyStage>
   );

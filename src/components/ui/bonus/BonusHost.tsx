@@ -7,13 +7,13 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { openWonPack, presentFlyReward, pressedRect } from '@/components/ui/questRewardReveal';
 import { useInventory } from '@/hooks/useInventory';
 import { bonusShown, resetBonuses, useNextBonus, type QueuedBonus } from '@/lib/bonus/store';
+import { candyColor } from '@/lib/bonus/candyColor';
 import { isBigBonus } from '@/lib/bonus/types';
 import { playPop } from '@/lib/catchSounds';
 import { hapticSuccess } from '@/lib/haptics';
 import { packTierForColor } from '@/lib/packs/tiers';
 import { whenScreenIsFree } from '@/lib/popupGate';
 import { CATALOG } from '@/lib/skins/catalog';
-import { candyIndex } from '@/components/ui/candy/Candy';
 import { CandyDrop } from '@/components/ui/candy/CandyDrop';
 import { CandyTime } from '@/components/ui/candy/CandyTime';
 import { JarWin } from '@/components/ui/candy/JarWin';
@@ -158,7 +158,7 @@ export function BonusHost() {
   const openGift = (rect: DOMRect, hidePack: () => void) => {
     const finish = () => {
       setCurrent(null);
-      winJar(false);
+      winJar(null);
     };
     if (!gift) return finish();
     openWonPack(gift, {
@@ -177,7 +177,7 @@ export function BonusHost() {
 
   if (current.kind === 'candy') {
     return (
-      <CandyDrop key={current.id} index={candyIndex(current.id)} from={anchorOf(current)} onDone={() => setCurrent(null)} />
+      <CandyDrop key={current.id} index={candyColor(current.taskId ?? current.id)} from={anchorOf(current)} onDone={() => setCurrent(null)} />
     );
   }
   if (current.kind === 'full') return <CandyTime tier={jarTier} celebrate onDone={closeCandy} />;
@@ -186,6 +186,8 @@ export function BonusHost() {
       <JarWin
         tier={packTierForColor(gift ? catalog[gift]?.riveIndex : 0)}
         need={jarNeed}
+        colors={current.colors}
+        from={anchorOf(current)}
         onOpen={openGift}
       />
     );

@@ -92,7 +92,7 @@ export function CandyDrop({ index, from, onDone }: { index: number; from: DOMRec
       {!home && (
         <div role="status" className={styles.panel}>
           <span ref={panelJar} className="shrink-0">
-            <CandyJar have={jar.have} need={jar.need} open={lidUp} className="w-[72px]" />
+            <CandyJar have={jar.have} need={jar.need} colors={jar.colors} open={lidUp} className="w-[72px]" />
           </span>
           <JarMeter {...jar} />
         </div>

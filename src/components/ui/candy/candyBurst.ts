@@ -1,4 +1,5 @@
-import { CANDY_COLORS, candySrc } from './Candy';
+import { CANDY_COLORS } from '@/lib/bonus/candyColor';
+import { candySrc } from './Candy';
 
 type Bit = { x: number; y: number; vx: number; vy: number; turn: number; spin: number; size: number; art: HTMLImageElement };
 
