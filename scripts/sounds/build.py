@@ -192,15 +192,15 @@ def compose(m):
     plop = Mix().add(pillow(2, 0.09), 0, -4).add(thump(8, 0.16), 0.004, -2).add(plump(0, 0.4), 0.006, -2).add(bloom(0.7), 0.006, -9)
     put('add', plop.cut(0.7, 0.4), -27, True)
 
-    def fizz(speed=0, level=0):
-        return m.take('bipbop_02', 0.002, 0.062, speed=speed, high=220, low=5000, attack=0.003, release=0.025, level=level)
+    def swallow(name, start, end, release):
+        return Mix().add(m.take(name, start, end, attack=0.002, release=release))
 
-    sweet = Mix().add(thump(10, 0.12), 0, -9).add(bubble('D5', 0.12), 0, -5).add(fizz(-4), 0.004, -11).add(fizz(0), 0.078, -5).add(bubble('G5', 0.24), 0.082, 0).add(plump(0, 0.3), 0.082, -8).add(glow(12, 0.35), 0.086, -16)
-    put('gulp', sweet.cut(0.45, 0.25), -31)
-    drip = Mix().add(pillow(2, 0.08), 0, -6).add(thump(9, 0.14), 0.002, -3).add(plump(0, 0.26), 0.004, -2).add(bubble('G5', 0.16), 0.004, -7)
-    put('alt-gulpb', drip.cut(0.32, 0.2), -31)
-    hum = Mix().add(m.take('yum_00', 8.525, 8.79, speed=1.9, high=200, low=3000, attack=0.012, release=0.06)).add(bubble('G5', 0.2), 0.12, -13)
-    put('alt-gulpc', hum.cut(0.34, 0.08), -31)
+    put('gulp', swallow('swallowA', 0.018, 0.5, 0.35), -30, True)
+    put('alt-gulpb', swallow('swallowB', 0.012, 0.5, 0.35), -30, True)
+    put('alt-gulpc', swallow('swallowC', 0.012, 0.95, 0.6), -30, True)
+    put('alt-gulpd', swallow('swallowD', 0.014, 1.15, 0.4), -30, True)
+    put('alt-gulpe', swallow('glup_00', 0, 0.32, 0.2), -30, True)
+    put('alt-gulpf', swallow('yum_00', 8.515, 8.79, 0.05), -30, True)
 
     put('saved', Mix().add(mallet('D5', 0.18), 0, -3).add(mallet('G5', 0.5), 0.075).add(bubble('G5', 0.2), 0.075, -8), -27)
     put('miss', Mix().add(m.take('miss_02', 0.004, 0.42, speed=-0.05 - 1, low=4000, release=0.25)), -27)

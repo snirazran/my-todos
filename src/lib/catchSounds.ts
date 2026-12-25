@@ -448,7 +448,6 @@ const WHOOSH_SECONDS = 0.26;
 const QUICK_TONGUE_SECONDS = 0.14;
 const NOTCH_GAP_MS = 38;
 const POP_STEPS = [0, 2, 4, 7, 9, 12, 14, 16];
-const GULP_STEPS = [0, 0, 0, 0, 2, 4, 7, 9];
 
 export type DayProgress = { done: number; total: number };
 
@@ -490,9 +489,8 @@ export function playFlyLand(step = 0, last = false) {
   play(`fly-${rung(step)}`, { gain: last ? 1.25 : 1, rate: vary(0.05) });
 }
 
-export function playGulp(progress?: DayProgress | null, combo = 0) {
-  const step = progress ? dayProgressStep(progress) : combo;
-  play('gulp', { rate: semitone(GULP_STEPS[rung(step) - 1]) });
+export function playGulp() {
+  play('gulp');
 }
 
 export function playGolden() {

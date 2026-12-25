@@ -995,8 +995,7 @@ export function useFrogTongue({
 
       if (!run.gulped && swallowU >= GULP_AT && !grab.silent) {
         run.gulped = true;
-        if (scored) playGulp(grab.progress?.(), grab.combo);
-        else playGulp();
+        playGulp();
       }
 
       if (
