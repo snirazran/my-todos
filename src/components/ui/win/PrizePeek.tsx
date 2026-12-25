@@ -1,168 +1,74 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, usePresence, useReducedMotion } from 'framer-motion';
-import { Check, Shirt, X } from 'lucide-react';
-import Fly from '@/components/ui/fly';
-import Frog, { type FrogHandle } from '@/components/ui/frog';
-import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
-import { Icon } from '@/components/ui/Icon';
+import { Check, X } from 'lucide-react';
+import type { FrogHandle } from '@/components/ui/frog';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
+import { itemArtLarge } from '@/components/ui/skins/ItemArt';
 import { useGiftDrops } from '@/hooks/useGiftDrops';
-import { useInventory } from '@/hooks/useInventory';
-import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { playEquip, playPackReveal, playPop } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticSelect, hapticTick } from '@/lib/haptics';
+import { packLargeSrc, packTierForColor } from '@/lib/packs/tiers';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
-import type { Rarity } from '@/lib/skins/catalog';
-import { cn } from '@/lib/utils';
-import { PackHero, packContents } from './PackHero';
-import { PrizeCard } from './PrizeCard';
-import { PrizeSticker } from './PrizeSticker';
-import { PieceArt, PrizeThumb } from './PrizeThumb';
+import { PeekFront } from './PeekFront';
+import { PeekSky, PeekTitle, Swap } from './PeekScene';
+import { PrizeThumb } from './PrizeThumb';
 import { throwWinConfetti } from './winBurst';
 import { WinPrimary } from './WinButtons';
-import { WinTitle } from './WinTitle';
+import { useHatRoom } from './useHatRoom';
 import { winVars } from './winLooks';
-import { closePrizePeek, usePrizePeek, type PeekEntry, type PeekItem, type PeekPrize, type PeekRequest } from './prizePeek';
+import { lookOf, nameOf, packOf, titleOf } from './peekWords';
+import { closePrizePeek, peekTileOf, usePrizePeek, type PeekEntry, type PeekRequest } from './prizePeek';
 import styles from './PrizePeek.module.css';
-import winStyles from './Win.module.css';
 
 const FLY_IN_MS = 680;
-const FLY_OUT_MS = 270;
-const TURN_MS = 130;
+const FLY_OUT_MS = 340;
+const LEAVE_MS = 200;
+const SWITCH_MS = 460;
 const DRESS_MS = 150;
-const MYSTERY_MS = 1100;
-const BARE = { skin: 0, hat: 0, body: 0, hand_item: 0 };
-const PACK_LOOK: Rarity[] = ['common', 'epic', 'legendary'];
-const SLOT_NAME: Record<string, string> = {
-  skin: 'skin',
-  hat: 'hat',
-  body: 'outfit',
-  hand_item: 'hand item',
-  background: 'background',
-  furniture: 'furniture',
-  container: 'pack',
+const EYE = 'perspective(1200px)';
+const PACK_ART = 'img[src*="/packs/pack-"]';
+const PACK_SHAPE = 720 / 1065;
+
+type Spot = { node: HTMLElement; x: number; y: number; width: number; height: number; lean: string; pack: boolean };
+
+const visibleTile = (tile: Element | null | undefined) => {
+  if (!tile?.isConnected) return null;
+  const rect = tile.getBoundingClientRect();
+  return rect.width && rect.bottom > 0 && rect.top < window.innerHeight ? rect : null;
 };
-const FLIES = [
-  { x: 0, y: 14, size: 124 },
-  { x: -74, y: -34, size: 66 },
-  { x: 72, y: -42, size: 74 },
-];
 
-const packOf = (prize: PeekPrize) => (prize.kind === 'item' && prize.item.slot === 'container' ? prize.item : null);
-const isWearable = (item: PeekItem) => item.slot in BARE && !item.imageUrl;
-
-function lookOf(prize: PeekPrize): Rarity {
-  const pack = packOf(prize);
-  if (pack) return PACK_LOOK[Math.min(2, Math.max(0, pack.riveIndex))];
-  if (prize.kind === 'item') return prize.item.rarity;
-  if (prize.kind === 'mystery') return prize.rarity;
-  return 'uncommon';
+function spotOf(tile: Element | null | undefined, asPack: boolean): Spot | null {
+  const whole = visibleTile(tile);
+  if (!tile || !whole) return null;
+  const image = asPack ? (tile.matches(PACK_ART) ? tile : tile.querySelector(PACK_ART)) : null;
+  const rect = visibleTile(image) ?? whole;
+  const node = (image?.closest('[data-pack-art]') ?? image ?? tile) as HTMLElement;
+  const { offsetWidth, offsetHeight } = image ? (image as HTMLElement) : node;
+  const height = image ? Math.min(offsetWidth / PACK_SHAPE, offsetHeight) : rect.height;
+  const lean = getComputedStyle(node).rotate;
+  return {
+    node,
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    width: image ? height * PACK_SHAPE : rect.width,
+    height,
+    lean: image && lean && lean !== 'none' ? lean : '0deg',
+    pack: !!image,
+  };
 }
 
-function nameOf(prize: PeekPrize) {
-  if (prize.kind === 'item') return prize.item.name;
-  if (prize.kind === 'flies') return `${prize.amount} ${prize.amount === '1' ? 'fly' : 'flies'}`;
-  if (prize.kind === 'lily') return prize.amount > 1 ? `${prize.amount} Lily Pads` : 'Lily Pad';
-  if (prize.name) return prize.name;
-  const label = RARITY_CONFIG[prize.rarity].label;
-  return `${label === 'Epic' || label === 'Uncommon' ? 'An' : 'A'} ${label.toLowerCase()} outfit`;
-}
-
-function titleOf({ status }: PeekEntry) {
-  if (status === 'ready') return 'It’s yours!';
-  if (status === 'won') return 'You won it!';
-  if (status === 'missed') return 'So close!';
-  if (status === 'plus') return 'Plus prize!';
-  return 'Win this!';
-}
-
-function MysteryArt({ pool }: { pool: PeekItem[] }) {
-  const still = !!useReducedMotion();
-  const [at, setAt] = useState(0);
-  useEffect(() => {
-    if (still || pool.length < 2) return;
-    const timer = window.setInterval(() => setAt((value) => (value + 1) % pool.length), MYSTERY_MS);
-    return () => window.clearInterval(timer);
-  }, [pool.length, still]);
-  const item = pool[at % Math.max(1, pool.length)];
-  return (
-    <span className={styles.mystery}>
-      {item ? <span key={item.id} className={styles.mysteryTurn}><PieceArt item={item} /></span> : <Icon name="wardrobe" className="size-full" />}
-    </span>
-  );
-}
-
-function CardArt({ prize, frog, dressed, outfit }: {
-  prize: PeekPrize;
-  frog: React.RefObject<FrogHandle | null>;
-  dressed: boolean;
-  outfit: Record<string, number>;
-}) {
-  if (prize.kind === 'flies') {
-    return (
-      <span className="absolute inset-0">
-        {FLIES.slice(0, prize.amount === '1' ? 1 : 3).map(({ x, y, size }) => (
-          <span key={x} className="absolute left-1/2 top-1/2" style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}>
-            <Fly size={size} interactive={false} oversample={1.5} alwaysPlay />
-          </span>
-        ))}
-      </span>
-    );
-  }
-  if (prize.kind === 'lily') {
-    return <span className="absolute inset-0 grid place-items-center pt-2"><Icon name="lilyPad" className={styles.lily} /></span>;
-  }
-  if (prize.kind === 'mystery') return <MysteryArt pool={prize.pool} />;
-  const { item } = prize;
-  if (item.slot === 'background' || item.kind === 'background') {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={item.imageUrl} alt="" draggable={false} className="h-full w-full object-cover" />;
-  }
-  if (!isWearable(item)) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={item.imageUrl} alt="" draggable={false} className={winStyles.piece} />;
-  }
-  return (
-    <div className={winStyles.frog}>
-      <Frog
-        ref={frog}
-        indices={{ ...(dressed ? outfit : BARE), [item.slot]: item.riveIndex }}
-        width="100%"
-        height="100%"
-        visualOffsetY={0}
-        oversample={dressed ? 1.2 : 1}
-      />
-    </div>
-  );
-}
-
-function detailOf(prize: PeekPrize, owned: number): ReactNode {
-  if (prize.kind === 'flies') return 'Spend them in the shop';
-  if (prize.kind === 'lily') return 'Saves your streak on a day you miss';
-  if (prize.kind === 'mystery') return prize.pool.length ? 'One of these could be yours' : 'A new look for your frog';
-  const { item } = prize;
-  const slot = SLOT_NAME[item.kind && item.kind !== 'item' ? item.kind : item.slot] ?? 'item';
-  return (
-    <span className="flex items-center gap-1.5">
-      <i aria-hidden className={styles.dot} />
-      {RARITY_CONFIG[item.rarity]?.label ?? 'New'} {slot}
-      {owned > 0 && <span className="opacity-70">· you have {owned}</span>}
-    </span>
-  );
-}
-
-function How({ entry }: { entry: PeekEntry }) {
+function HowText({ entry }: { entry: PeekEntry }) {
   const { how, progress, status } = entry;
   const done = status === 'ready' || status === 'won';
   const total = Math.max(1, progress?.total ?? 1);
   const have = Math.min(total, Math.max(0, progress?.have ?? 0));
   return (
-    <div className={styles.how}>
+    <div>
       <p className={styles.howText}>
         {done && <span className={styles.check}><Check aria-hidden strokeWidth={4} className="size-3.5" /></span>}
         <span>{how}</span>
@@ -177,41 +83,85 @@ function How({ entry }: { entry: PeekEntry }) {
   );
 }
 
+const howKey = ({ how, progress, status }: PeekEntry) => `${how}|${progress ? `${progress.have}/${progress.total}` : ''}|${status === 'ready' || status === 'won'}`;
+
+function How({ entry, all }: { entry: PeekEntry; all: PeekEntry[] }) {
+  const shapes = useMemo(() => Array.from(new Map(all.map((other) => [howKey(other), other])).entries()), [all]);
+  return (
+    <div className={styles.how}>
+      {shapes.length > 1 && shapes.map(([key, other]) => <div key={key} aria-hidden className={styles.howGhost}><HowText entry={other} /></div>)}
+      <Swap id={howKey(entry)} className={styles.howNow}><HowText entry={entry} /></Swap>
+    </div>
+  );
+}
+
+function WarmPack({ id }: { id: string }) {
+  useGiftDrops(id);
+  return null;
+}
+
+function useWarmArt(entries: PeekEntry[]) {
+  const packs = useMemo(() => Array.from(new Map(entries.flatMap(({ prize }) => {
+    const pack = packOf(prize);
+    return pack ? [[pack.id, pack] as const] : [];
+  })).values()), [entries]);
+  useEffect(() => {
+    const sources = new Set([
+      ...packs.map((pack) => packLargeSrc(packTierForColor(pack.riveIndex))),
+      ...entries.flatMap(({ prize }) => (prize.kind === 'item' ? [prize.item.imageUrl ?? itemArtLarge(prize.item)] : [])),
+    ]);
+    const images = Array.from(sources).filter((src) => src !== undefined).slice(0, 12).map((src) => {
+      const image = new Image();
+      image.src = src;
+      void image.decode().catch(() => {});
+      return image;
+    });
+    return () => {
+      images.length = 0;
+    };
+  }, [entries, packs]);
+  return packs;
+}
+
 function PeekStage({ request }: { request: PeekRequest }) {
   const still = !!useReducedMotion();
   const [present, leave] = usePresence();
-  const [index, setIndex] = useState(() => Math.max(0, request.entries.findIndex((entry) => entry.source === request.pick)));
+  const { entries } = request;
+  const [start] = useState(() => Math.max(0, entries.findIndex((entry) => entry.source === request.pick)));
+  const [view, setView] = useState({ index: start, turn: 0, sameTitle: true });
   const [landed, setLanded] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [worn, setWorn] = useState(false);
   const [dressed, setDressed] = useState(false);
   const [oddsOpen, setOddsOpen] = useState(false);
   const flipper = useRef<HTMLDivElement | null>(null);
+  const back = useRef<HTMLSpanElement | null>(null);
   const veil = useRef<HTMLDivElement | null>(null);
   const extras = useRef<HTMLDivElement | null>(null);
   const head = useRef<HTMLDivElement | null>(null);
   const cross = useRef<HTMLButtonElement | null>(null);
-  const slot = useRef<HTMLDivElement | null>(null);
-  const card = useRef<HTMLDivElement | null>(null);
+  const shelf = useRef<HTMLUListElement | null>(null);
+  const hero = useRef<HTMLElement | null>(null);
   const art = useRef<HTMLDivElement | null>(null);
   const frog = useRef<FrogHandle | null>(null);
+  const parts = useMemo(() => ({ hero, art, frog }), []);
+  const room = useHatRoom({ worn, dressed, title: head, art });
   const timers = useRef<number[]>([]);
-  const turning = useRef(false);
+  const way = useRef(1);
+  const switchedAt = useRef(-Infinity);
+  const closing = useRef(false);
+  const packs = useWarmArt(entries);
 
-  const entry = request.entries[index];
-  const { prize } = entry;
+  const { index, turn, sameTitle } = view;
+  const entry = entries[index];
+  const { prize, action, upgrade, status } = entry;
   const pack = packOf(prize);
-  const item = prize.kind === 'item' && !pack ? prize.item : null;
-  const wearable = !!item && isWearable(item);
   const look = lookOf(prize);
   const name = nameOf(prize);
-  const { data: closet } = useInventory(!!item);
-  const { ownedIndices } = useWardrobeIndices(wearable);
-  const { data: drops } = useGiftDrops(pack?.id);
-  const owned = item ? closet?.wardrobe?.inventory?.[item.id] ?? 0 : 0;
-  const { action, upgrade, status } = entry;
-  const several = request.entries.length > 1;
-  const copies = prize.kind === 'item' ? prize.amount : 1;
-  const fresh = !!item && !!closet && owned === 0 && entry.status !== 'won';
+  const several = entries.length > 1;
+  const title = worn ? 'Looking good!' : titleOf(entry);
+  const buttonText = action?.label ?? (status === 'won' ? 'Nice!' : status === 'missed' ? 'Got it' : 'Let’s get it!');
+  const buttonLook = status === 'ready' ? 'gold' : look;
 
   const later = (run: () => void, delay: number) => {
     timers.current.push(window.setTimeout(run, delay));
@@ -222,123 +172,161 @@ function PeekStage({ request }: { request: PeekRequest }) {
     return () => pending.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
-  const journey = useCallback(() => {
+  const plan = useCallback((tile: Element | null | undefined, asPack: boolean) => {
     const node = flipper.current;
-    const source = request.from;
-    if (!node || !source?.isConnected) return null;
-    const from = source.getBoundingClientRect();
-    if (!from.width || from.bottom < 0 || from.top > window.innerHeight) return null;
-    const to = node.getBoundingClientRect();
-    return {
-      source,
-      x: from.left + from.width / 2 - (to.left + to.width / 2),
-      y: from.top + from.height / 2 - (to.top + to.height / 2),
-      scale: Math.max(0.08, Math.min(from.width / to.width, from.height / to.height)),
-    };
-  }, [request.from]);
+    const front = hero.current;
+    if (!node || !front) return null;
+    const base = node.getBoundingClientRect();
+    const to = front.getBoundingClientRect();
+    const box = { left: to.left - base.left, top: to.top - base.top, width: to.width, height: to.height };
+    node.style.transformOrigin = `${box.left + box.width / 2}px ${box.top + box.height / 2}px`;
+    const spot = spotOf(tile, asPack);
+    if (!spot) return { box, trip: null };
+    const scale = spot.pack ? spot.width / to.width : Math.max(0.08, Math.min(spot.width / to.width, spot.height / to.height));
+    return { box, trip: { node: spot.node, lean: spot.lean, x: spot.x - (to.left + to.width / 2), y: spot.y - (to.top + to.height / 2), scale } };
+  }, []);
 
   useLayoutEffect(() => {
     const node = flipper.current;
     if (!node) return;
     if (still) {
       setLanded(true);
+      setSettled(true);
       return;
     }
-    const trip = journey() ?? { source: null, x: 0, y: 60, scale: 0.4 };
-    const tile = trip.source as HTMLElement | null;
-    if (tile) tile.style.visibility = 'hidden';
-    const eye = 'perspective(1200px)';
-    const flight = node.animate(
+    const flight = plan(request.from, !!pack);
+    const trip = flight?.trip ?? { node: null, lean: '0deg', x: 0, y: 60, scale: 0.4 };
+    const cover = back.current;
+    if (cover && flight) {
+      const { left, top, width, height } = flight.box;
+      Object.assign(cover.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, display: 'block' });
+    }
+    const tile = trip.node;
+    const hide = tile ? window.setTimeout(() => { tile.style.visibility = 'hidden'; }, pack ? 0 : 90) : 0;
+    if (tile && pack) tile.style.visibility = 'hidden';
+    const motion = node.animate(
       [
-        { transform: `translate(${trip.x}px, ${trip.y}px) scale(${trip.scale}) ${eye} rotateY(-180deg)`, easing: 'cubic-bezier(0.3, 0.55, 0.3, 1)' },
-        { transform: `translate(${trip.x * 0.05}px, ${trip.y * 0.05 - 24}px) scale(1.09) ${eye} rotateY(-12deg)`, offset: 0.6, easing: 'ease-in-out' },
-        { transform: `translate(0, 5px) scale(0.975) ${eye} rotateY(5deg)`, offset: 0.8, easing: 'ease-in-out' },
-        { transform: `translate(0, 0) scale(1) ${eye} rotateY(0deg)` },
+        { transform: `translate(${trip.x}px, ${trip.y}px) scale(${trip.scale}) rotate(${trip.lean}) ${EYE} rotateY(-180deg)`, easing: 'cubic-bezier(0.3, 0.55, 0.3, 1)' },
+        { transform: `translate(${trip.x * 0.05}px, ${trip.y * 0.05 - 24}px) scale(1.09) rotate(0deg) ${EYE} rotateY(-12deg)`, offset: 0.6, easing: 'ease-in-out' },
+        { transform: `translate(0, 5px) scale(0.975) rotate(0deg) ${EYE} rotateY(5deg)`, offset: 0.8, easing: 'ease-in-out' },
+        { transform: `translate(0, 0) scale(1) rotate(0deg) ${EYE} rotateY(0deg)` },
       ],
       { duration: FLY_IN_MS, fill: 'backwards' },
     );
+    if (!pack || !tile) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, fill: 'backwards' });
     veil.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'backwards' });
     const arrive = window.setTimeout(() => {
+      if (closing.current) return;
       setLanded(true);
       if (look === 'legendary' || look === 'epic') hapticCelebrate();
       else hapticTick();
       playPackReveal(look);
       frog.current?.fireEmote('tada');
     }, FLY_IN_MS * 0.56);
+    const rest = window.setTimeout(() => {
+      setSettled(true);
+      if (cover) cover.style.display = 'none';
+      if (tile) tile.style.visibility = '';
+    }, FLY_IN_MS);
     return () => {
       window.clearTimeout(arrive);
-      flight.cancel();
+      window.clearTimeout(rest);
+      window.clearTimeout(hide);
+      motion.cancel();
       if (tile) tile.style.visibility = '';
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (present) return;
+    closing.current = true;
     const node = flipper.current;
     if (still || !node) {
+      const next = window.setTimeout(() => leave?.());
+      return () => window.clearTimeout(next);
+    }
+    let left = false;
+    const done = () => {
+      if (left) return;
+      left = true;
       leave?.();
-      return;
-    }
-    const trip = journey() ?? { source: null, x: 0, y: 40, scale: 0.7 };
-    const eye = 'perspective(1200px)';
+    };
     for (const part of [extras.current, head.current, cross.current]) {
-      part?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: 'forwards' });
+      part?.animate({ opacity: 0 }, { duration: 130, easing: 'ease-out', fill: 'forwards' });
     }
-    veil.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLY_OUT_MS, easing: 'ease-in', fill: 'forwards' });
-    const flight = node.animate(
-      [
-        { transform: `translate(0, 0) scale(1) ${eye} rotateY(0deg)`, opacity: 1 },
-        { opacity: 1, offset: 0.7 },
-        {
-          transform: `translate(${trip.x}px, ${trip.y}px) scale(${trip.scale}) ${eye} rotateY(${trip.source ? -16 : 0}deg)`,
-          opacity: trip.source ? 1 : 0,
-        },
-      ],
-      { duration: FLY_OUT_MS, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)', fill: 'forwards' },
-    );
-    flight.onfinish = () => leave?.();
-    const safety = window.setTimeout(() => leave?.(), FLY_OUT_MS + 200);
-    return () => window.clearTimeout(safety);
-  }, [present, still, journey, leave]);
+    if (back.current) back.current.style.display = 'none';
+    const steady = settled && performance.now() - switchedAt.current > SWITCH_MS;
+    const tile = peekTileOf(entry.source) ?? (index === start ? request.from : null);
+    const trip = steady ? plan(tile, !!pack)?.trip : null;
+    const length = trip ? FLY_OUT_MS : LEAVE_MS;
+    veil.current?.animate({ opacity: 0 }, { duration: length - 70, delay: 60, easing: 'ease-in-out', fill: 'both' });
+    if (!trip) {
+      const fade = node.animate({ transform: 'translateY(12px) scale(0.9)', opacity: 0 }, { duration: LEAVE_MS, easing: 'ease-in', fill: 'forwards' });
+      fade.onfinish = done;
+    } else {
+      const landing = trip.node;
+      landing.style.visibility = 'hidden';
+      const end = `translate(${trip.x}px, ${trip.y}px) scale(${trip.scale}) rotate(${trip.lean})`;
+      const flight = node.animate(
+        pack ? [{ transform: end }] : [{ opacity: 1, offset: 0.6 }, { transform: end, opacity: 0 }],
+        { duration: FLY_OUT_MS, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+      );
+      const settle = (delay: number) => {
+        landing.style.visibility = '';
+        landing.animate(
+          pack
+            ? [
+                { transform: 'scale(1)', easing: 'ease-out' },
+                { transform: 'scale(1.14, 0.9)', offset: 0.26, easing: 'ease-in-out' },
+                { transform: 'scale(0.95, 1.06)', offset: 0.6, easing: 'ease-in-out' },
+                { transform: 'scale(1)' },
+              ]
+            : [
+                { transform: 'scale(0.6)', opacity: 0, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+                { transform: 'scale(1.07)', opacity: 1, offset: 0.55, easing: 'ease-in-out' },
+                { transform: 'scale(1)', opacity: 1 },
+              ],
+          { duration: 320, delay, fill: 'backwards' },
+        );
+      };
+      if (!pack) settle(FLY_OUT_MS * 0.6);
+      flight.onfinish = () => {
+        node.style.visibility = 'hidden';
+        if (pack) settle(0);
+        done();
+      };
+    }
+    const safety = window.setTimeout(() => {
+      if (trip) trip.node.style.visibility = '';
+      done();
+    }, length + 260);
+    return () => {
+      window.clearTimeout(safety);
+      if (trip) trip.node.style.visibility = '';
+    };
+  }, [present]);
+
+  useEffect(() => {
+    const list = shelf.current;
+    const chosen = list?.children[index] as HTMLElement | undefined;
+    if (!list || !chosen) return;
+    const left = chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2;
+    list.scrollTo({ left, behavior: still || !landed ? 'auto' : 'smooth' });
+  }, [index]);
 
   const show = (next: number) => {
-    const node = flipper.current;
-    if (next === index || turning.current) return;
+    if (next === index || !settled || !present) return;
+    way.current = next > index ? 1 : -1;
+    switchedAt.current = performance.now();
     hapticSelect();
-    const swap = () => {
-      setIndex(next);
-      setWorn(false);
-      setDressed(false);
-    };
-    if (still || !node) {
-      swap();
-      return;
-    }
-    turning.current = true;
-    const way = next > index ? 1 : -1;
-    const eye = 'perspective(1200px)';
-    node.animate([{ transform: `${eye} rotateY(0deg)` }, { transform: `${eye} rotateY(${way * -90}deg) scale(0.94)` }], {
-      duration: TURN_MS,
-      easing: 'ease-in',
-      fill: 'forwards',
-    }).onfinish = (event) => {
-      swap();
-      playPop();
-      (event.target as Animation).cancel();
-      node.animate(
-        [
-          { transform: `${eye} rotateY(${way * 90}deg) scale(0.94)`, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
-          { transform: `${eye} rotateY(${way * -9}deg) scale(1.03)`, offset: 0.6, easing: 'ease-in-out' },
-          { transform: `${eye} rotateY(0deg) scale(1)` },
-        ],
-        { duration: 380 },
-      ).onfinish = () => {
-        turning.current = false;
-      };
-    };
+    playPop();
+    setView({ index: next, turn: turn + 1, sameTitle: titleOf(entries[next]) === title });
+    setWorn(false);
+    setDressed(false);
   };
 
   const tryOn = () => {
+    setView((now) => ({ ...now, sameTitle: false }));
     if (worn) {
       setWorn(false);
       setDressed(false);
@@ -369,18 +357,17 @@ function PeekStage({ request }: { request: PeekRequest }) {
 
   return (
     <div className="contents" style={winVars(look)}>
+      {packs.map(({ id }) => <WarmPack key={id} id={id} />)}
       <Dialog.Overlay asChild forceMount>
         <div ref={veil} className={styles.veil}>
-          <span aria-hidden className={styles.rays} data-on={landed || undefined} />
-          <span aria-hidden className={styles.motes} data-on={landed || undefined}>
-            {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
-          </span>
+          <PeekSky look={look} on={landed && present} />
         </div>
       </Dialog.Overlay>
       <Dialog.Content
         forceMount
         aria-describedby={undefined}
         className={styles.stage}
+        data-leaving={!present || undefined}
         onClick={closeOnEmpty}
         onEscapeKeyDown={(event) => {
           event.stopPropagation();
@@ -394,58 +381,46 @@ function PeekStage({ request }: { request: PeekRequest }) {
         }}
       >
         <Dialog.Title className="sr-only">{`${titleOf(entry)} ${name}`}</Dialog.Title>
-        <div className={styles.column}>
+        <div className={styles.column} data-several={several || undefined}>
           <div ref={head} className={styles.head}>
-            <WinTitle key={`${index}-${worn}`} text={worn ? 'Looking good!' : titleOf(entry)} rarity={look} shown={landed} lifted={worn} className={styles.title} />
+            <Swap id={`${title}|${look}`} cover={sameTitle}>
+              <PeekTitle calm={turn > 0 && !worn} text={title} rarity={look} shown={landed} lifted={worn} lift={room.lift} />
+            </Swap>
           </div>
-          <div ref={flipper} className={styles.flipper} data-pack={pack ? '' : undefined} data-several={several || undefined} data-solid>
+          <div ref={flipper} className={styles.flipper} data-solid>
             <div className={styles.front}>
-              {pack ? (
-                <PackHero key={pack.id} giftId={pack.id} color={pack.riveIndex} live={landed} />
-              ) : (
-                <PrizeCard
-                  key={index}
-                  slotRef={slot}
-                  cardRef={card}
-                  artRef={art}
-                  rarity={look}
-                  name={name}
-                  detail={<p className={cn(winStyles.label, 'text-balance text-center')}>{detailOf(prize, owned)}</p>}
-                  live={landed}
+              <AnimatePresence initial={false}>
+                <PeekFront
+                  key={turn}
+                  entry={entry}
+                  first={turn === 0}
+                  still={still}
+                  landed={landed}
+                  settled={settled}
+                  closing={!present}
                   worn={worn}
-                  fill={!!item && (item.slot === 'background' || item.kind === 'background')}
-                  sticker={copies > 1 ? <PrizeSticker copies={copies} /> : fresh ? <PrizeSticker /> : null}
-                  ribbon={
-                    wearable ? (
-                      <button type="button" className={styles.tryOn} data-on={landed || undefined} onClick={tryOn} aria-pressed={worn}>
-                        {worn ? <X aria-hidden className="size-4" strokeWidth={3.5} /> : <Shirt aria-hidden className="size-[18px]" strokeWidth={2.75} />}
-                        {worn ? 'Take it off' : 'Try it on'}
-                      </button>
-                    ) : null
-                  }
-                >
-                  <CardArt prize={prize} frog={frog} dressed={dressed} outfit={ownedIndices} />
-                </PrizeCard>
-              )}
+                  dressed={dressed}
+                  grow={room.grow}
+                  way={way}
+                  parts={parts}
+                  onTryOn={tryOn}
+                  onOdds={() => setOddsOpen(true)}
+                />
+              </AnimatePresence>
             </div>
-            <span aria-hidden className={cn(styles.back, pack && styles.packBack)}>{pack ? null : <i />}</span>
+            <span ref={back} aria-hidden className={styles.back} data-pack={packOf(entries[start].prize) ? '' : undefined}>
+              {packOf(entries[start].prize)
+                /* eslint-disable-next-line @next/next/no-img-element */
+                ? <img src={packLargeSrc(packTierForColor(packOf(entries[start].prize)?.riveIndex))} alt="" draggable={false} />
+                : <i />}
+            </span>
           </div>
 
           <div ref={extras} className={styles.extras} data-on={landed || undefined}>
-            {pack && (
-              <div className={styles.packWords}>
-                <h3 className={styles.packName}>{copies > 1 ? `${copies} × ${name}` : name}</h3>
-                <button type="button" data-solid className={styles.odds} onClick={() => setOddsOpen(true)}>
-                  {packContents(drops?.drops ?? [])}
-                  <span aria-hidden className={styles.oddsInfo}>?</span>
-                  <span className="sr-only">See the chances</span>
-                </button>
-              </div>
-            )}
-            <div data-solid className="w-full"><How entry={entry} /></div>
+            <div data-solid className="w-full"><How entry={entry} all={entries} /></div>
             {several && (
-              <ul data-solid className={styles.shelf} aria-label="More prizes">
-                {request.entries.map((other, at) => (
+              <ul ref={shelf} data-solid className={styles.shelf} aria-label="More prizes">
+                {entries.map((other, at) => (
                   <li key={at}>
                     <button type="button" aria-pressed={at === index} aria-label={`${nameOf(other.prize)}${other.tag ? `, ${other.tag}` : ''}`} onClick={() => show(at)}>
                       <span className={styles.thumb} data-plus={other.status === 'plus' || undefined}><PrizeThumb prize={other.prize} /></span>
@@ -456,13 +431,13 @@ function PeekStage({ request }: { request: PeekRequest }) {
               </ul>
             )}
             <div data-solid className="w-full">
-              {upgrade ? (
-                <PlusButton title={upgrade.title} sub={upgrade.sub} onClick={() => finish(upgrade.run)} />
-              ) : (
-                <WinPrimary look={status === 'ready' ? 'gold' : look} onClick={() => finish(action?.run)}>
-                  {action?.label ?? (status === 'won' ? 'Nice!' : status === 'missed' ? 'Got it' : 'Let’s get it!')}
-                </WinPrimary>
-              )}
+              <Swap id={upgrade ? `plus|${upgrade.title}|${upgrade.sub}` : `${buttonLook}|${buttonText}`} cover className={styles.action}>
+                {upgrade ? (
+                  <PlusButton title={upgrade.title} sub={upgrade.sub} onClick={() => finish(upgrade.run)} />
+                ) : (
+                  <WinPrimary look={buttonLook} onClick={() => finish(action?.run)}>{buttonText}</WinPrimary>
+                )}
+              </Swap>
             </div>
           </div>
         </div>

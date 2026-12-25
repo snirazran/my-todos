@@ -20,6 +20,14 @@ export function hasItemArt(item?: { slot: string; riveIndex: number } | null) {
   return !!item && !!ITEM_ART[`${item.slot}:${item.riveIndex}`];
 }
 
+export function itemArtSmall({ slot, riveIndex }: { slot: string; riveIndex: number }): string | undefined {
+  return ITEM_ART[`${slot}:${riveIndex}`];
+}
+
+export function itemArtLarge(item: { slot: string; riveIndex: number }): string | undefined {
+  return itemArtSmall(item)?.replace('.webp', '-large.webp');
+}
+
 export function ItemArt({
   item,
   faded = false,

@@ -49,11 +49,12 @@ import { mutateRoomState, placeFurnitureById, useRoomCounts } from '@/hooks/useF
 import { furnitureMatchesLook } from '@/lib/room/furniture';
 import { useRoomStore } from '@/lib/room/roomStore';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { CollectionMeter } from '@/components/ui/win/CollectionMeter';
 import { PrizeCard } from '@/components/ui/win/PrizeCard';
 import { PrizeSticker } from '@/components/ui/win/PrizeSticker';
-import { useCollectionProgress } from '@/components/ui/win/useCollectionProgress';
 import { WinPrimary, WinSecondary } from '@/components/ui/win/WinButtons';
+import { useHatRoom } from '@/components/ui/win/useHatRoom';
+import { WearArt } from '@/components/ui/win/WearArt';
+import { useSpareLine } from '@/components/ui/win/useSpareLine';
 import { WinTitle } from '@/components/ui/win/WinTitle';
 import { PlusBuddy } from '@/components/ui/win/PlusBonus';
 import { throwWinConfetti } from '@/components/ui/win/winBurst';
@@ -101,7 +102,6 @@ type RewardCardProps = {
   moreToCome?: boolean;
 };
 
-const BARE = { skin: 0, hat: 0, body: 0, hand_item: 0 };
 const DRESS_MS = 150;
 const WEAR_MS = 1350;
 const NEXT_PARCEL_MS = 170;
@@ -497,7 +497,7 @@ export function PlusOfferButton({
 export type BonusPart = { kind: 'gift' | 'flies'; amount: number };
 
 const BONUS_PART_ICON: Record<BonusPart['kind'], string> = {
-  gift: '/packs/pack-simple.webp',
+  gift: '/packs/pack-simple-holo.webp',
   flies: '/widgets/Fly.svg',
 };
 
@@ -829,7 +829,12 @@ export const RewardCard = ({
   const [worn, setWorn] = useState(false);
   const [dressed, setDressed] = useState(false);
   const artRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLParagraphElement | null>(null);
+  const room = useHatRoom({ worn, dressed, title: titleRef, art: artRef });
   const frogRef = useRef<FrogHandle | null>(null);
+  const [holdFrog] = useState(() => (node: FrogHandle | null) => {
+    frogRef.current = node;
+  });
   const stampRef = useRef<HTMLCanvasElement | null>(null);
   const releaseHoldRef = useRef<(() => void) | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -859,7 +864,7 @@ export const RewardCard = ({
   const isSpare = !quantity && !!spareCount && spareCount > 1;
   const packLanded = !!pack?.landed;
   const { ownedIndices } = useWardrobeIndices(!!pack && equippable && !isImagePrize);
-  const progress = useCollectionProgress(prize, spareCount, !!pack && equippable);
+  const spareLine = useSpareLine(prize.rarity, spareCount, !!pack && equippable);
 
   const later = (run: () => void, delay: number) => {
     timersRef.current.push(window.setTimeout(run, delay));
@@ -1162,7 +1167,7 @@ export const RewardCard = ({
 
   const packCard = ({ slotRef, cardRef }: PackCard) => (
     <>
-      <WinTitle text={packTitle} rarity={prize.rarity} shown={showContent} lifted={worn} className={plusBonus ? 'mb-10 short-screen:mb-8' : 'mb-4 short-screen:mb-3'} />
+      <WinTitle text={packTitle} rarity={prize.rarity} shown={showContent} lifted={worn} lift={room.lift} titleRef={titleRef} className={plusBonus ? 'mb-10 short-screen:mb-8' : 'mb-4 short-screen:mb-3'} />
       <PrizeCard
         slotRef={slotRef}
         cardRef={cardRef}
@@ -1174,16 +1179,11 @@ export const RewardCard = ({
         buddy={plusBonus ? <PlusBuddy shown={showContent} cheering={worn} /> : null}
         ribbon={plusBonus ? <PlusBonusTag>bonus</PlusBonusTag> : null}
         worn={worn}
+        grow={room.grow}
         gone={launched}
         fill={isBackgroundPrize}
         sticker={itemFlight ? <PrizeSticker copies={isSpare ? spareCount : undefined} /> : null}
-        detail={
-          progress ? (
-            <CollectionMeter progress={progress} shown={showContent} tone="card" />
-          ) : (
-            <p className={cn(winStyles.label, 'first-letter:uppercase')}>{shownSlot}</p>
-          )
-        }
+        detail={spareLine ?? <span className="block first-letter:uppercase">{shownSlot}</span>}
       >
         {customPreview ? (
           customPreview
@@ -1198,17 +1198,15 @@ export const RewardCard = ({
             <PackArt tier={packTierForColor(prize.riveIndex)} lively className="h-full" />
           </span>
         ) : (
-          <div className={winStyles.frog}>
-            <Frog
-              ref={frogRef}
-              indices={{ ...(dressed ? ownedIndices : BARE), [prize.slot]: prize.riveIndex }}
-              width="100%"
-              height="100%"
-              visualOffsetY={0}
-              oversample={worn ? 1.2 : 1}
-              paused={paused}
-            />
-          </div>
+          <WearArt
+            key={`${prize.slot}:${prize.riveIndex}`}
+            item={prize}
+            outfit={ownedIndices}
+            dressed={dressed}
+            frogReady={packLanded && equippable}
+            frogRef={holdFrog}
+            paused={paused}
+          />
         )}
       </PrizeCard>
     </>

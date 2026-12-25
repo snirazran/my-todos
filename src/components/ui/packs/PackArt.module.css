@@ -3,11 +3,7 @@
   display: block;
   flex: none;
   aspect-ratio: 720 / 1065;
-}
-
-.pack[data-lively] {
   transform-origin: 50% 88%;
-  animation: pack-nudge 5.2s ease-in-out var(--wait, 0ms) infinite;
 }
 
 .art {
@@ -42,28 +38,4 @@
     rgb(255 255 255 / 0.45) 61%,
     transparent 65%
   );
-  transform: translateX(-90%);
-  animation: pack-shine 5.2s cubic-bezier(0.4, 0, 0.3, 1) var(--wait, 0ms) infinite;
-}
-
-@keyframes pack-shine {
-  0%, 52% { transform: translateX(-90%); }
-  78%, 100% { transform: translateX(90%); }
-}
-
-@keyframes pack-nudge {
-  0%, 56%, 76%, 100% { transform: rotate(0deg) scale(1); }
-  60% { transform: rotate(-4deg) scale(1.03); }
-  65% { transform: rotate(3.4deg) scale(1.03); }
-  70% { transform: rotate(-1.6deg) scale(1.01); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pack[data-lively] {
-    animation: none;
-  }
-
-  .shine {
-    display: none;
-  }
 }

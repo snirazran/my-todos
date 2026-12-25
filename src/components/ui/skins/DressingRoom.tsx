@@ -1056,7 +1056,7 @@ export function ClosetGrid({
   equipped,
   equippedBgId,
   unseen,
-  trailing,
+  leading,
   empty = null,
   onTapItem,
   onTapBackground,
@@ -1071,7 +1071,7 @@ export function ClosetGrid({
   equipped: Partial<Record<WardrobeSlot, string | null>>;
   equippedBgId: string | null;
   unseen: Set<string>;
-  trailing?: ReactNode[];
+  leading?: ReactNode[];
   empty?: ReactNode;
   onTapItem: (item: ItemDef) => void;
   onTapBackground: (bg: BackgroundItem) => void;
@@ -1124,7 +1124,7 @@ export function ClosetGrid({
     );
   });
 
-  const extras = trailing ?? [];
+  const extras = leading ?? [];
   if (!sorted.length && !extras.length) return <>{empty}</>;
 
   const tiles = slot === 'all' ? groupVariants(sorted) : sorted.map((entry) => [entry]);
@@ -1159,6 +1159,7 @@ export function ClosetGrid({
           </span>
         </button>
       )}
+      {extras}
       {tiles.map((group) => {
         const worn = group.find((entry) => isEntryEquipped(entry, equipped, equippedBgId));
         const entry = worn ?? group[0];
@@ -1184,7 +1185,6 @@ export function ClosetGrid({
           />
         );
       })}
-      {extras}
       {Array.from({ length: spare }, (_, index) => (
         <span
           key={`spare-${index}`}

@@ -10,6 +10,7 @@ const SOURCES = join(ROOT, 'src/lib/skins/itemArtSources.json');
 const OUT_DIR = join(ROOT, 'public/items');
 const MANIFEST = join(ROOT, 'src/lib/skins/itemArt.generated.ts');
 const CANVAS = 384;
+const LARGE_CANVAS = 768;
 const OPTICAL_SIZE = 0.52;
 const MAX_EXTENT = 0.8;
 const FLOOR = 0.74;
@@ -77,6 +78,48 @@ function embeddedImages(buf) {
   return images;
 }
 
+async function drawItem({ data: trimmed, info }, canvas) {
+  const aspect = info.width / info.height;
+  const wideBoost = 1 + 0.15 * Math.min(Math.max(aspect - 1, 0), 1.2);
+  const scale = Math.min(
+    (OPTICAL_SIZE * canvas * wideBoost) / Math.sqrt(info.width * info.height),
+    (MAX_EXTENT * canvas) / info.width,
+    (MAX_EXTENT * canvas) / info.height,
+  );
+  const width = Math.max(1, Math.round(info.width * scale));
+  const height = Math.max(1, Math.round(info.height * scale));
+  const shadowDrop = Math.round(canvas * 0.028);
+  const shadowShift = Math.round(canvas * 0.005);
+  const shadowBlur = canvas * 0.004;
+  const pad = Math.ceil(shadowBlur * 3) + 1;
+  const left = Math.floor((canvas - width) / 2);
+  const top = Math.max(
+    Math.floor((canvas - height - shadowDrop) / 2),
+    Math.floor(FLOOR * canvas - height),
+  );
+  const item = await sharp(trimmed).resize(width, height, { fit: 'fill' }).png().toBuffer();
+  const silhouette = await sharp({
+    create: { width, height, channels: 4, background: { r: 28, g: 30, b: 70, alpha: 0.26 } },
+  })
+    .composite([{ input: item, blend: 'dest-in' }])
+    .png()
+    .toBuffer();
+  const shadow = await sharp(silhouette)
+    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .blur(shadowBlur)
+    .png()
+    .toBuffer();
+  return sharp({
+    create: { width: canvas, height: canvas, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([
+      { input: shadow, left: left - pad + shadowShift, top: top - pad + shadowDrop },
+      { input: item, left, top },
+    ])
+    .webp({ quality: 82, effort: 4 })
+    .toBuffer();
+}
+
 const riv = await readFile(RIV);
 const sources = JSON.parse(await readFile(SOURCES, 'utf8'));
 const images = embeddedImages(riv);
@@ -94,48 +137,12 @@ for (const [key, assetName] of Object.entries(sources)) {
     continue;
   }
   const file = `${key.replace(':', '-')}.webp`;
-  const { data: trimmed, info } = await sharp(image.bytes).trim().png().toBuffer({ resolveWithObject: true });
-  const aspect = info.width / info.height;
-  const wideBoost = 1 + 0.15 * Math.min(Math.max(aspect - 1, 0), 1.2);
-  const scale = Math.min(
-    (OPTICAL_SIZE * CANVAS * wideBoost) / Math.sqrt(info.width * info.height),
-    (MAX_EXTENT * CANVAS) / info.width,
-    (MAX_EXTENT * CANVAS) / info.height,
-  );
-  const width = Math.max(1, Math.round(info.width * scale));
-  const height = Math.max(1, Math.round(info.height * scale));
-  const shadowDrop = Math.round(CANVAS * 0.028);
-  const shadowShift = Math.round(CANVAS * 0.005);
-  const shadowBlur = CANVAS * 0.004;
-  const pad = Math.ceil(shadowBlur * 3) + 1;
-  const left = Math.floor((CANVAS - width) / 2);
-  const top = Math.max(
-    Math.floor((CANVAS - height - shadowDrop) / 2),
-    Math.floor(FLOOR * CANVAS - height),
-  );
-  const item = await sharp(trimmed).resize(width, height, { fit: 'fill' }).png().toBuffer();
-  const silhouette = await sharp({
-    create: { width, height, channels: 4, background: { r: 28, g: 30, b: 70, alpha: 0.26 } },
-  })
-    .composite([{ input: item, blend: 'dest-in' }])
-    .png()
-    .toBuffer();
-  const shadow = await sharp(silhouette)
-    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .blur(shadowBlur)
-    .png()
-    .toBuffer();
-  const out = await sharp({
-    create: { width: CANVAS, height: CANVAS, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
-  })
-    .composite([
-      { input: shadow, left: left - pad + shadowShift, top: top - pad + shadowDrop },
-      { input: item, left, top },
-    ])
-    .webp({ quality: 82, effort: 4 })
-    .toBuffer();
-  await writeFile(join(OUT_DIR, file), out);
+  const trimmed = await sharp(image.bytes).trim().png().toBuffer({ resolveWithObject: true });
+  const [out, large] = await Promise.all([drawItem(trimmed, CANVAS), drawItem(trimmed, LARGE_CANVAS)]);
+  const largeFile = file.replace('.webp', '-large.webp');
+  await Promise.all([writeFile(join(OUT_DIR, file), out), writeFile(join(OUT_DIR, largeFile), large)]);
   keep.add(file);
+  keep.add(largeFile);
   const hash = createHash('sha1').update(out).digest('hex').slice(0, 8);
   manifest[key] = `/items/${file}?v=${hash}`;
 }

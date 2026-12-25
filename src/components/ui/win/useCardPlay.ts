@@ -6,6 +6,7 @@ import { usePackTilt } from '@/hooks/usePackTilt';
 const LEAN = 15;
 const NOD = 11;
 const SWAY = 5;
+const REST = 'perspective(900px) rotateY(0deg) rotateX(0deg)';
 
 export function useCardPlay(card: RefObject<HTMLElement | null>, active: boolean) {
   const sway = usePackTilt(card, active);
@@ -64,7 +65,9 @@ export function useCardPlay(card: RefObject<HTMLElement | null>, active: boolean
       node.removeEventListener('pointerleave', free);
       window.removeEventListener('pointerup', free);
       window.removeEventListener('pointercancel', free);
+      const { transform } = node.style;
       node.style.transform = '';
+      if (transform && node.isConnected) node.animate([{ transform }, { transform: REST }], { duration: 180, easing: 'ease-out' });
     };
   }, [active, card, sway]);
 }

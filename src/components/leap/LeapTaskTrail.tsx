@@ -25,7 +25,7 @@ export function LeapTaskTrail({ score, target, reached }: {
       </motion.div>
       {!reached && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src="/packs/pack-simple.webp" alt="" className="absolute -right-4 -top-3.5 size-10 rotate-6 object-contain drop-shadow-md" />
+        <img src="/packs/pack-simple-holo.webp" alt="" className="absolute -right-4 -top-3.5 size-10 rotate-6 object-contain drop-shadow-md" />
       )}
     </div>
   );

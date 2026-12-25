@@ -45,6 +45,16 @@ type Store = {
   close: () => void;
 };
 
+const tiles = new WeakMap<object, Element>();
+
+export const peekTile = (...sources: object[]) => (node: Element | null) => {
+  for (const source of sources) {
+    if (node) tiles.set(source, node);
+    else tiles.delete(source);
+  }
+};
+export const peekTileOf = (source: object | undefined) => (source ? tiles.get(source) ?? null : null);
+
 let opened = 0;
 
 export const usePrizePeek = create<Store>((set) => ({

@@ -632,6 +632,9 @@ export function DailyChecklistCard({
     openPrizePeek({
       from,
       entries: peekEntries(rewards, rewardCatalog, (_, word) => {
+        if (state === 'done' && block.type === 'season_step' && !block.seasonClaimed) {
+          return { status: 'win', how: `Today’s step is done. Reach Tier\u00a0${tier} to win ${word}` };
+        }
         if (state === 'done') return { status: 'won', how: tier ? `You collected ${word} at Tier\u00a0${tier}` : `You finished this quest and got ${word}` };
         if (state === 'ready') return { status: 'ready', how: 'Quest done. Time to collect!', action: claim && { label: 'Claim', run: claim } };
         return {
@@ -1074,6 +1077,7 @@ function SweepOddsPopup({
           <ul className={compact ? 'flex justify-center gap-2' : 'divide-y divide-border/60'}>
             {table.map(({ id, reward, chance }, index) => {
               const pct = (100 * chance) / total;
+              const odds = `${pct < 0.1 ? '<0.1' : Number(pct.toFixed(1))}%`;
               return (
                 <li key={id || index} className={compact
                   ? 'flex min-w-0 max-w-32 flex-1 flex-col items-center gap-1 rounded-2xl bg-muted px-1 py-3'
@@ -1086,8 +1090,12 @@ function SweepOddsPopup({
                         from: event.currentTarget,
                         entries: peekEntries([sweepPeekReward(reward)], rewardCatalog, (_, word) => ({
                           status: 'win',
-                          how: `Finish all daily quests for a ${pct < 0.1 ? '<0.1' : Number(pct.toFixed(1))}% chance to win ${word}`,
-                          progress: { have: sweep.objectivesDone ?? 0, total: sweep.objectivesTotal ?? 0 },
+                          how: onClaim
+                            ? `Quests done! You have a ${odds} chance to win ${word}`
+                            : sweep.todayComplete
+                              ? `Finish tomorrow’s quests for a ${odds} chance to win ${word}`
+                              : `Finish all daily quests for a ${odds} chance to win ${word}`,
+                          progress: sweep.todayComplete ? undefined : { have: sweep.objectivesDone ?? 0, total: sweep.objectivesTotal ?? 0 },
                         })),
                       })}
                       className="shrink-0 rounded-xl transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
@@ -1100,7 +1108,7 @@ function SweepOddsPopup({
                     {reward.type === 'FLIES' && '+'}{sweepRewardLabel(reward, rewardCatalog, isPremium)}
                   </span>
                   <span className="shrink-0 text-[13px] font-bold tabular-nums text-primary">
-                    {pct < 0.1 ? '<0.1' : Number(pct.toFixed(1))}% chance
+                    {odds} chance
                   </span>
                 </li>
               );
@@ -1579,7 +1587,7 @@ export const RewardTile = memo(function RewardTile({
         <div className="absolute inset-0 z-10 flex items-center justify-center">
           <PackArt
             tier={packTierForColor(item.riveIndex)}
-            lively={!still}
+            lively
             className={cn('h-[92%]', compact && 'drop-shadow-lg')}
           />
         </div>
