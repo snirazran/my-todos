@@ -48,6 +48,7 @@ import Fly from './fly';
 import { PlusUpgradeModal } from './PlusUpgradeModal';
 import { FrogPromptSheet, type FrogPromptBlock } from '@/components/quests/FrogPromptSheet';
 import { MilestonesCard } from '@/components/quests/MilestonesCard';
+import { MoreBelowHint } from '@/components/quests/MoreBelowHint';
 import { GalaPuzzle } from '@/components/quests/GalaPuzzle';
 import type { PuzzleView } from '@/lib/quests/puzzle';
 import type { MilestoneBoardView, MilestoneRowView } from '@/lib/quests/milestones';
@@ -535,6 +536,14 @@ export function QuestsPanel({
                               />
                             )}
                           </div>
+                          <MoreBelowHint
+                            waiting={[
+                              data.graceSeason?.claimableCount ?? 0,
+                              ...(data.milestones?.rows ?? []).map((row) => `${row.trackId}:${row.claimable}`),
+                              !!data.moveToWeb?.claimable,
+                            ].join()}
+                            hidden={revealActive || openSeasonKind !== null}
+                          />
                           </>
                         );
                       })()}
@@ -678,6 +687,7 @@ function SeasonGraceCard({
         }
       />
       <div
+        data-reward-waiting={season.claimableCount || undefined}
         className={cn(
           QUEST_ROW_CARD,
           'flex items-center gap-3 py-3 pl-3 pr-3',

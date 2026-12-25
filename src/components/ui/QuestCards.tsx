@@ -1167,7 +1167,7 @@ export function MoveToWebCard({
   };
 
   return (
-    <div className={cn(QUEST_ROW_CARD, 'py-3 pl-3 pr-3')}>
+    <div data-reward-waiting={moveToWeb.claimable ? 1 : undefined} className={cn(QUEST_ROW_CARD, 'py-3 pl-3 pr-3')}>
       <div className="flex items-center gap-3">
         <button
           type="button"

@@ -198,6 +198,7 @@ export function MilestonesCard({ rows, ...props }: Props) {
           const justEarned = collected?.trackId === row.trackId;
           return (
             <div key={row.trackId}
+              data-reward-waiting={row.claimable ? 1 : undefined}
               className={cn(QUEST_CARD_CLASS, 'flex flex-col text-center', row.claimable && 'ring-2 ring-amber-400')}
               style={{ backgroundImage: `radial-gradient(ellipse at 50% 0%, ${grade.face}${level ? '42' : '14'}, transparent 70%)` }}>
               <button type="button" aria-haspopup="dialog" onClick={() => setActive(row.trackId)}
