@@ -14,6 +14,8 @@ import {
 } from '@/lib/economy/ledger';
 import { creditDuoWeek } from '@/lib/economy/socialRewards';
 import { awardBuddyKeepsakes } from '@/lib/friends/pondServer';
+import { forgetBonuses, rememberBonus } from '@/lib/bonus/inbox';
+import type { Bonus } from '@/lib/bonus/types';
 import { ONE_TIME_OCCURRENCE, isOneTimeParams } from '@/lib/buddy/bond';
 
 const COMPLETION_PUSH_KEYS_KEPT = 60;
@@ -175,10 +177,11 @@ export async function handleBuddyCompletion(opts: {
   date: string;
   completed: boolean;
   tz: string;
-}) {
+}): Promise<{ bonuses: Bonus[]; flies: number }> {
+  const outcome: { bonuses: Bonus[]; flies: number } = { bonuses: [], flies: 0 };
   const { bondId, userId, date, completed, tz } = opts;
   const bond = await TaskBondModel.findOne({ bondId });
-  if (!bond || bond.status !== 'active') return;
+  if (!bond || bond.status !== 'active') return outcome;
 
   const isFrom = bond.fromUserId === userId;
   const partnerId = isFrom ? bond.toUserId : bond.fromUserId;
@@ -204,11 +207,11 @@ export async function handleBuddyCompletion(opts: {
   const loadBondTaskTags = () =>
     Promise.all([
       TaskModel.findOne({ userId, bondId })
-        .select('tags')
-        .lean<{ tags?: string[] } | null>(),
+        .select('id text tags')
+        .lean<{ id: string; text?: string; tags?: string[] } | null>(),
       TaskModel.findOne({ userId: partnerId, bondId })
-        .select('tags')
-        .lean<{ tags?: string[] } | null>(),
+        .select('id text tags')
+        .lean<{ id: string; text?: string; tags?: string[] } | null>(),
     ]);
 
   const bonusToday = getZonedToday(tz);
@@ -216,7 +219,7 @@ export async function handleBuddyCompletion(opts: {
   if (completed && bothNow && !alreadyBonused) {
     const [myTask, partnerTask] = await loadBondTaskTags();
     const config = await loadFlyEconomyConfig();
-    await Promise.all([
+    const [mineFlies, partnerFlies] = await Promise.all([
       settleBuddyBonus({
         userId,
         bondId,
@@ -235,15 +238,39 @@ export async function handleBuddyCompletion(opts: {
       bumpQuestMetric({ userId: partnerId, metric: 'buddy_task_completed', timezone: tz, tagIds: partnerTask?.tags ?? [] }),
     ]);
     bond.bonusAwardedDates = [...bond.bonusAwardedDates, occurrence];
-    await Promise.all([
+    const [mineDuo, partnerDuo] = await Promise.all([
       creditDuoWeek({ userId, bondId, dayKey: bonusToday }),
       creditDuoWeek({ userId: partnerId, bondId, dayKey: bonusToday }),
     ]).catch((error) => {
       console.error('Duo Week failed:', error);
+      return [null, null];
     });
+    outcome.flies = mineFlies;
+    const remember = async (
+      owner: string,
+      task: { id: string; text?: string } | null,
+      flies: number,
+      duo: { weekKey: string; giftItemId: string } | null,
+    ) => {
+      const about = { taskId: task?.id, taskText: task?.text };
+      const paid: Bonus[] = [];
+      if (flies > 0) {
+        paid.push(await rememberBonus(owner, { ...about, id: `buddy:${bondId}:${occurrence}`, kind: 'buddy', flies }));
+      }
+      if (duo) {
+        paid.push(await rememberBonus(owner, {
+          ...about, id: `duo:${bondId}:${duo.weekKey}`, kind: 'duo', flies: 0, giftItemId: duo.giftItemId,
+        }));
+      }
+      return paid;
+    };
+    [outcome.bonuses] = await Promise.all([
+      remember(userId, myTask, mineFlies, mineDuo),
+      remember(partnerId, partnerTask, partnerFlies, partnerDuo),
+    ]);
   } else if (!bothNow && alreadyBonused) {
     const [myTask, partnerTask] = await loadBondTaskTags();
-    await Promise.all([
+    const [mineBack] = await Promise.all([
       settleBuddyBonus({
         userId,
         bondId,
@@ -264,6 +291,9 @@ export async function handleBuddyCompletion(opts: {
     bond.bonusAwardedDates = bond.bonusAwardedDates.filter(
       (d) => d !== occurrence,
     );
+    outcome.flies = mineBack;
+    const taken = [`buddy:${bondId}:${occurrence}`];
+    await Promise.all([forgetBonuses(userId, taken), forgetBonuses(partnerId, taken)]);
   }
 
   const both = new Set(Array.from(fromSet).filter((d) => toSet.has(d)));
@@ -300,6 +330,7 @@ export async function handleBuddyCompletion(opts: {
       });
     })();
   }
+  return outcome;
 }
 
 /**

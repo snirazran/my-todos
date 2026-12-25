@@ -544,12 +544,12 @@ export default function TaskCard({
               onToggleComplete();
           }}
           aria-label={isDone ? 'Mark not done' : 'Mark done'}
-          data-tap-sound={isDone ? 'undo' : 'off'}
           className={`relative shrink-0 rounded-full ${
             selectionMode ? 'pointer-events-none' : 'cursor-pointer'
           }`}
         >
           <FlyPad
+            taskId={task.id}
             size={47}
             done={isDone || grabbing}
             paused={flyPaused}

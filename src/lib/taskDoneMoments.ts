@@ -38,6 +38,7 @@ export type DoneTaskLike = {
   repeatMode?: string;
   tags?: string[];
   streak?: number;
+  streakBonus?: { day: number };
   completedDates?: string[];
   checklist?: { done: boolean }[];
   frogodoroSession?: { date: string; focusTime: number } | null;
@@ -63,6 +64,8 @@ const GENERAL_TITLES = [
   'Smooth!',
   'Tasty!',
 ];
+
+const EATING_LINES = ['Gulp! Done.', 'Yum!', 'Snack secured', 'Tasty!', 'Early frog gets the fly'];
 
 const COMPLIMENT_TITLES = [
   'Proud of you!',
@@ -245,6 +248,7 @@ export function buildDoneMoment({
   todayKey,
   now,
   name,
+  fed = true,
 }: {
   task: DoneTaskLike;
   dayTasks: DoneTaskLike[];
@@ -252,11 +256,12 @@ export function buildDoneMoment({
   todayKey: string;
   now: Date;
   name?: string | null;
+  fed?: boolean;
 }): DoneMoment {
   const recent = readRecent();
   const used: string[] = [];
   const choose = (pool: string[]) => {
-    const line = pick(pool, recent.concat(used));
+    const line = pick(fed ? pool : pool.filter((entry) => !EATING_LINES.includes(entry)), recent.concat(used));
     used.push(line);
     return line;
   };
@@ -266,8 +271,9 @@ export function buildDoneMoment({
   const left = total - done;
 
   const repeating = task.type === 'weekly';
-  const streak = repeating ? Math.max(0, task.streak ?? 0) : 0;
   const history = task.completedDates ?? [];
+  const countsToday = history.indexOf(todayKey) !== -1;
+  const streak = repeating ? Math.max(0, task.streak ?? 0) + (countsToday ? 0 : 1) : 0;
   const timesDone = repeating
     ? history.indexOf(todayKey) === -1
       ? history.length + 1
@@ -300,7 +306,7 @@ export function buildDoneMoment({
       badge: 'party',
       confetti: 'shower',
     };
-  } else if (streak >= 3 && isStreakMilestone(streak)) {
+  } else if (streak >= 3 && !task.streakBonus && isStreakMilestone(streak)) {
     moment = {
       kind: 'streak_milestone',
       title: choose(STREAK_TITLES),

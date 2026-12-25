@@ -252,6 +252,7 @@ export type UserDoc = {
     day: number;
     queuedAt: Date | string;
   }[];
+  bonusInbox?: import('@/lib/bonus/types').Bonus[];
   dailyQuestReroll?: {
     date: string;
     count: number;

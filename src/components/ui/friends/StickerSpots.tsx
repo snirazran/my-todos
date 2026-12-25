@@ -7,7 +7,7 @@ import { Check, Plus } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { playPop, playThwip, playTick } from '@/lib/catchSounds';
+import { playPop, playThwip } from '@/lib/catchSounds';
 import type { Sticker, StickerPin, StickerPlace } from '@/lib/friends/gifts';
 import { flySticker } from '@/lib/friends/stickerFlight';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
@@ -98,8 +98,7 @@ function Spot({ place, sticker, from, placed, tilt, stuck, current, hovered, bus
       aria-label={`${placed ? 'Remove' : 'Stick'} ${sticker.name} on ${label}. ${hint}`}
       onClick={() => {
         hapticTick();
-        if (placed) playTick();
-        else playThwip({ duration: 0.2, reach: 0.4 });
+        if (!placed) playThwip({ duration: 0.2, reach: 0.4 });
         onToggle();
       }}
       className="group relative w-[min(44cqw,190px,23cqh)] min-w-0 touch-manipulation outline-none short:w-[min(43cqw,25cqh)]"

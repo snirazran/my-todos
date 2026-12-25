@@ -798,7 +798,7 @@ export default function TaskDetailSheet({
                       ].join(' ')}
                     >
                       <span className="relative z-10 flex items-center justify-center gap-2.5">
-                        <FlyPad size={39} />
+                        <FlyPad size={39} taskId={task?.id} />
                         <span>{onComplete ? 'Complete' : 'Upcoming'}</span>
                         {!!onComplete && taskFlies > 1 && (
                           <span

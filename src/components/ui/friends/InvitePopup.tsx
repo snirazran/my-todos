@@ -9,7 +9,7 @@ import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import type { InviteMail } from '@/hooks/useFriendMail';
 import { answerBuddyInvite, answerFriendRequest, type InviteAnswer } from '@/lib/friends/respond';
-import { playCelebrate, playPop, playTick } from '@/lib/catchSounds';
+import { playCelebrate, playPop } from '@/lib/catchSounds';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { Burst, canCue, Glow, POP } from './MailFx';
 import styles from './Moment.module.css';
@@ -69,7 +69,6 @@ function InviteSteps({ mail }: { mail: InviteMail }) {
   async function answer(action: InviteAnswer) {
     if (busy) return;
     hapticTick();
-    playTick();
     setBusy(action);
     setError('');
     try {

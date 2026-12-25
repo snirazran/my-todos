@@ -15,6 +15,7 @@ import { FlyIcon } from '@/components/ui/FlyAmount';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { mutateInventoryCaches, useInventory } from '@/hooks/useInventory';
 import { markFlyEarn } from '@/lib/flyEarn';
+import { DeepFocusBonus } from '@/components/ui/bonus/BonusTag';
 import { MILESTONE_METRICS } from '@/lib/quests/milestones';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -148,7 +149,7 @@ function TaskCheckRow({
         </span>
       </span>
       <span className="relative grid shrink-0 place-items-center">
-        <FlyPad done={done} size={big ? 50 : 43} paused />
+        <FlyPad taskId={task.id} done={done} size={big ? 50 : 43} paused />
         {done && <Burst count={6} radius={big ? 26 : 22} delay={0} size={5} />}
       </span>
     </button>
@@ -607,9 +608,9 @@ export function FocusWrapUp({
             </>
           )}
           {(fliesCaught > 0 || scene.bonusFly) && (
-            <p className="mt-2 flex flex-wrap gap-1.5">
+            <p className="mt-2 flex flex-wrap items-center gap-1.5">
               {fliesCaught > 0 && <span className={cn(pill, 'bg-primary/15')}><FlyIcon textPx={14} />+{fliesCaught} {fliesCaught === 1 ? 'fly' : 'flies'}</span>}
-              {scene.bonusFly && <span className={cn(pill, 'bg-amber-300 text-amber-950')}><Zap className="size-3.5 fill-current" aria-hidden />+1 deep focus</span>}
+              {scene.bonusFly && <DeepFocusBonus />}
             </p>
           )}
         </div>

@@ -3,9 +3,12 @@ import UserModel from '@/lib/models/User';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { economyWeekKey } from './guards';
 import { loadFlyEconomyConfig, type FlyEconomyConfig } from './config';
+import { CANDY_COLORS } from '@/lib/bonus/candyColor';
+import type { CandyJar } from '@/lib/bonus/types';
 
 export type OverflowJar = {
   pebbles: number;
+  colors: number[];
   weekKey: string;
   giftsThisWeek: number;
   lifetimePebbles: number;
@@ -17,6 +20,7 @@ export type JarAccrual = {
   pebblesAdded: number;
   giftsEarned: number;
   giftItemId: string;
+  wonColors: number[];
   /** Pebbles still needed for the next gift, once the weekly allowance allows one. */
   pebblesToNextGift: number;
   weeklyGiftLocked: boolean;
@@ -25,6 +29,7 @@ export type JarAccrual = {
 export function emptyJar(weekKey: string): OverflowJar {
   return {
     pebbles: 0,
+    colors: [],
     weekKey,
     giftsThisWeek: 0,
     lifetimePebbles: 0,
@@ -38,9 +43,11 @@ export function normalizeJar(
 ): OverflowJar {
   if (!jar) return emptyJar(weekKey);
   const sameWeek = jar.weekKey === weekKey;
+  const pebbles = Math.max(0, Math.floor(Number(jar.pebbles) || 0));
   return {
     // Pebbles carry across weeks; only the gift allowance resets.
-    pebbles: Math.max(0, Math.floor(Number(jar.pebbles) || 0)),
+    pebbles,
+    colors: Array.from({ length: pebbles }, (_, index) => jar.colors?.[index] ?? index % CANDY_COLORS.length),
     weekKey,
     giftsThisWeek: sameWeek
       ? Math.max(0, Math.floor(Number(jar.giftsThisWeek) || 0))
@@ -59,11 +66,18 @@ export function jarAfterPebbles(
   jar: OverflowJar,
   pebbles: number,
   config: FlyEconomyConfig,
-): { jar: OverflowJar; giftsEarned: number } {
+  color = 0,
+): { jar: OverflowJar; giftsEarned: number; wonColors: number[] } {
   const added = Math.floor(pebbles);
+  const colors = [...jar.colors];
+  for (let step = 0; step < Math.abs(added); step += 1) {
+    if (added > 0) colors.push(color);
+    else if (colors.length) colors.splice(colors.includes(color) ? colors.lastIndexOf(color) : -1, 1);
+  }
   const next: OverflowJar = {
     ...jar,
     pebbles: Math.max(0, jar.pebbles + added),
+    colors,
     lifetimePebbles: jar.lifetimePebbles + Math.max(0, added),
   };
 
@@ -78,13 +92,15 @@ export function jarAfterPebbles(
       ? 0
       : Math.min(weeklyRemaining, Math.floor(next.pebbles / perGift));
 
+  const wonColors = giftsEarned > 0 ? colors.slice(0, perGift) : [];
   if (giftsEarned > 0) {
+    next.colors = colors.slice(giftsEarned * perGift);
     next.pebbles -= giftsEarned * perGift;
     next.giftsThisWeek += giftsEarned;
     next.lifetimeGifts += giftsEarned;
   }
 
-  return { jar: next, giftsEarned };
+  return { jar: next, giftsEarned, wonColors };
 }
 
 export function jarView(
@@ -98,6 +114,26 @@ export function jarView(
   };
 }
 
+export function candyJar(jar: Partial<OverflowJar> | undefined, dayKey: string, config: FlyEconomyConfig): CandyJar {
+  const current = normalizeJar(jar, economyWeekKey(dayKey));
+  return {
+    have: current.pebbles,
+    need: Math.max(1, config.overflowJar.pebblesPerGift),
+    waiting: jarView(current, config).weeklyGiftLocked,
+    giftItemId: config.overflowJar.giftItemId,
+    colors: current.colors.slice(0, Math.max(1, config.overflowJar.pebblesPerGift)),
+  };
+}
+
+export async function readCandyJar(userId: string, dayKey: string) {
+  const config = await loadFlyEconomyConfig();
+  await connectMongo();
+  const user = await UserModel.findById(userId)
+    .select('wardrobe.overflowJar')
+    .lean<{ wardrobe?: { overflowJar?: Partial<OverflowJar> } } | null>();
+  return candyJar(user?.wardrobe?.overflowJar, dayKey, config);
+}
+
 /**
  * Persist an accrual. The jar's pebble count is used as the compare-and-set
  * token so two completions landing at once can't mint the same gift twice.
@@ -106,6 +142,7 @@ export async function accrueOverflowPebbles(args: {
   userId: string;
   dayKey: string;
   pebbles: number;
+  color?: number;
   meta?: Record<string, unknown>;
 }): Promise<JarAccrual | null> {
   const config = await loadFlyEconomyConfig();
@@ -122,7 +159,7 @@ export async function accrueOverflowPebbles(args: {
   if (!user) return null;
 
   const current = normalizeJar(user.wardrobe?.overflowJar, weekKey);
-  const { jar, giftsEarned } = jarAfterPebbles(current, pebbles, config);
+  const { jar, giftsEarned, wonColors } = jarAfterPebbles(current, pebbles, config, args.color);
 
   const set: Record<string, unknown> = { 'wardrobe.overflowJar': jar };
   const inc: Record<string, number> = {};
@@ -169,6 +206,7 @@ export async function accrueOverflowPebbles(args: {
     pebblesAdded: pebbles,
     giftsEarned,
     giftItemId,
+    wonColors,
     ...jarView(jar, config),
   };
 }

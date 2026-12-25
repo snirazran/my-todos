@@ -129,7 +129,8 @@ TRAIN_STORY.forEach((episode, i) => {
   assert.equal(storyEpisodeAt(i), episode);
   assert.equal(findStoryEpisode(episode.id), episode);
   assert.ok(episode.hint && episode.teaser && episode.story && episode.question);
-  assert.ok(episode.teaser.length <= 40);
+  assert.ok(episode.teaser.length <= 34, episode.teaser);
+  assert.ok(!episode.recall || episode.recall.length <= 32, episode.recall);
   assert.ok(episode.story.length <= 80, episode.story);
   assert.ok(episode.question.length <= 26, episode.question);
   assert.deepEqual(episode.choices.map(choice => choice.id), ['a', 'b']);

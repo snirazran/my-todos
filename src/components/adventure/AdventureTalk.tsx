@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { ticketSlots, type AdventurePayout } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import type { HomeFrame } from './homeFrame';
+import { TrainMarker } from '@/components/ui/PondMeter';
 import { TicketCard } from './TicketCard';
 import { TicketTrade } from './TicketTrade';
 
@@ -451,6 +452,11 @@ export function AdventureTalk({
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
       className="w-full"
     >
+      {episode.recall && (
+        <p className="mb-2.5 text-pretty text-[14px] font-bold leading-snug text-muted-foreground short-screen:mb-1.5 short-screen:text-[13px]">
+          <span className="text-foreground">So far:</span> {episode.recall}
+        </p>
+      )}
       <h2 className={cn('text-balance font-black leading-[1.12] tracking-[-0.015em] text-foreground', wide ? 'text-[32px]' : 'text-[27px] short-screen:text-[23px]')}>
         {episode.teaser}
       </h2>
@@ -506,7 +512,10 @@ export function AdventureTalk({
 
   const panel = (
     <>
-      <span className="mb-2 block text-[14px] font-black leading-none text-[#447d3f] dark:text-[#93cf8a]">{who}</span>
+      <span className="mb-2.5 flex items-center gap-1.5 text-[14px] font-black leading-none text-[#447d3f] dark:text-[#93cf8a]">
+        <TrainMarker className="h-[18px] w-[22px] shrink-0" />
+        {who} is back from the train
+      </span>
       <AnimatePresence mode="popLayout" initial={false}>
         {picked ? reward : story}
       </AnimatePresence>

@@ -2,8 +2,9 @@ Every file in this folder was generated for Frogress in Higgsfield, then cut, tu
 layered and leveled by scripts/sounds/build.py. No third-party samples are used.
 
 Models
-  mirelo_text_to_sfx_2: taps, pops, thumps, foil, whooshes, the tongue
+  mirelo_text_to_sfx_2: pops, thumps, foil, whooshes, the tongue, landings
   elevenlabs_music_v2_5: task notes, runs and the longer melodies
+  seed_audio_1_5: the baby frog's voice
 
 To rebuild
   pip install numpy scipy

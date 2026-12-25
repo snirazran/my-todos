@@ -180,7 +180,7 @@ function HabitRow({
         {busy ? (
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
         ) : (
-          <FlyPad size={52} paused />
+          <FlyPad taskId={habit.taskId ?? undefined} size={52} paused />
         )}
       </button>
     </div>

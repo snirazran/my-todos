@@ -16,6 +16,7 @@ import { FlyPad } from '@/components/ui/FlyPad';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
+import type { StreakBonusAhead } from '@/lib/bonus/types';
 import { GoalArt } from './buddy/GoalArt';
 import {
   HOME_CARD_RADIUS,
@@ -33,7 +34,7 @@ import {
   hapticSuccess,
   hapticTick,
 } from '@/lib/haptics';
-import { playDrop, playGrab, playSuccess, playTick } from '@/lib/catchSounds';
+import { playSuccess, playStep } from '@/lib/catchSounds';
 import { useTaskTimerPhase } from '@/hooks/useTaskTimerPhase';
 import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import {
@@ -141,6 +142,7 @@ import {
   usePreloadDoneToastFrog,
 } from '@/components/ui/TaskDoneToast';
 import { buildDoneMoment, friendlyFirstName } from '@/lib/taskDoneMoments';
+import { isCandyTime } from '@/lib/bonus/candy';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 
 interface Task {
@@ -176,6 +178,7 @@ interface Task {
   completedDates?: string[];
   /** Consecutive-completion streak for a repeating task, as of today. */
   streak?: number;
+  streakBonus?: StreakBonusAhead;
   /** Flies ticking this row would pay right now, streak rate included. */
   missedRun?: number;
   flyWorth?: number;
@@ -340,6 +343,7 @@ function TaskDragPreview({
           startTime={task.startTime}
           endTime={task.endTime}
           streak={task.streak ?? 0}
+          streakBonus={task.streakBonus}
           trailing={
             steps.length > 0 ? (
               <StepsChip done={stepsDone} total={steps.length} />
@@ -347,7 +351,7 @@ function TaskDragPreview({
           }
         />
       </span>
-      <FlyPad paused alwaysPlay />
+      <FlyPad taskId={task.id} paused alwaysPlay />
       </div>
       <BuddyPond
         className={POND_INSET}
@@ -527,6 +531,7 @@ const TaskRowBody = React.memo(function TaskRowBody(
         fromCalendar={!!task.calendarEventId}
         focusSeconds={focusSecondsToday}
         streak={isDone ? 0 : task.streak ?? 0}
+        streakBonus={isDone ? undefined : task.streakBonus}
         trailing={trailing}
       />
     );
@@ -1243,7 +1248,6 @@ const TaskRowBody = React.memo(function TaskRowBody(
               role="button"
               tabIndex={0}
               data-completion-target
-              data-tap-sound={isDone ? 'undo' : 'off'}
               aria-label={`${isDone ? 'Mark not done' : 'Mark done'}: ${task.text}`}
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
@@ -1914,7 +1918,7 @@ export default function TaskList({
         playSuccess();
       } else {
         hapticTick();
-        playTick();
+        if (next.find((it) => it.id === itemId)?.done) playStep();
       }
       onUpdateDetails(task.id, { checklist: next });
     },
@@ -1993,6 +1997,7 @@ export default function TaskList({
       todayKey: format(now, 'yyyy-MM-dd'),
       now,
       name: firstName,
+      fed: !isCandyTime(),
     });
     showNotification(
       <TaskDoneToast moment={moment} frogEnabled={!isGuest} />,
@@ -2808,7 +2813,6 @@ export default function TaskList({
     maxDragDistRef.current = 0;
     dragStartedAtRef.current = performance.now();
     hapticGrab();
-    playGrab();
     lastDragOverIdRef.current = null;
     setIsAnyDragging(true);
     setDragActiveId(String(event.active.id));
@@ -2994,7 +2998,6 @@ export default function TaskList({
     );
     if (travelled >= 5) {
       lastSortDragAt = performance.now();
-      playDrop();
     }
     setDropSectionId(undefined);
     setSlotTarget(null);

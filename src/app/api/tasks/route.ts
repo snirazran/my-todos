@@ -64,12 +64,16 @@ import {
   isPayableOccurrenceDate,
   resolveEconomyTimezone,
 } from '@/lib/economy/guards';
-import { accrueOverflowPebbles } from '@/lib/economy/overflowJar';
+import { accrueOverflowPebbles, readCandyJar } from '@/lib/economy/overflowJar';
+import { candyColor } from '@/lib/bonus/candyColor';
+import { freshBonuses, rememberBonus } from '@/lib/bonus/inbox';
+import { bonusFlies, type Bonus } from '@/lib/bonus/types';
 import {
   creditTaskStreakMilestones,
   drainTaskStreakQueue,
   streakGroupKey,
-  type MilestonePayout,
+  streakBonusesAhead,
+  type QueuedMilestone,
 } from '@/lib/economy/taskStreakMilestones';
 import {
   dowFromYMD,
@@ -123,6 +127,7 @@ type FlyStatus = {
   isPremium?: boolean;
   /** Completions left today that still pay flies rather than pebbles. */
   payingCompletionsLeft?: number;
+  candy?: boolean;
   /** What the Plus cap is, so the upsell only fires when Plus actually pays more. */
   plusLimit?: number;
   /** Why this completion paid nothing, when it paid nothing. */
@@ -142,6 +147,7 @@ type JarStatus = {
   giftItemId: string;
   pebblesToNextGift: number;
   weeklyGiftLocked: boolean;
+  wonColors: number[];
 };
 
 const DAILY_FLY_LIMIT_FREE = FLY_ECONOMY_DEFAULTS.taskIncome.dailyCapFree;
@@ -465,10 +471,24 @@ async function currentFlyStatus(
       limitHit: daily.earned >= limit,
       isPremium: premium,
       plusLimit: config.taskIncome.dailyCapPlus,
+      candy: candyTime(config, daily, limit),
     },
     hungerStatus,
     dailyTasksCount,
   };
+}
+
+function candyTime(
+  config: Awaited<ReturnType<typeof loadFlyEconomyConfig>>,
+  daily: { earned: number; paidCompletions?: number },
+  limit: number,
+) {
+  return (
+    config.overflowJar.enabled &&
+    config.overflowJar.pebblesPerCompletion > 0 &&
+    (daily.earned >= limit ||
+      (daily.paidCompletions ?? 0) >= config.taskIncome.payingCompletionsPerDay)
+  );
 }
 
 function syncGamification(userId: string, timezone: string, includePuzzle = false) {
@@ -684,6 +704,7 @@ async function awardFlyForTask(
           0,
           completionsAllowance - (daily.paidCompletions ?? 0),
         ),
+        candy: candyTime(config, daily, limit),
         blockedReason,
       },
       hungerStatus: currentHungerState,
@@ -779,6 +800,7 @@ async function awardFlyForTask(
       userId,
       dayKey: today,
       pebbles: config.overflowJar.pebblesPerCompletion,
+      color: candyColor(taskId),
       meta: { taskId, occurrenceDate },
     });
     if (accrual) {
@@ -789,6 +811,7 @@ async function awardFlyForTask(
         giftItemId: accrual.giftItemId,
         pebblesToNextGift: accrual.pebblesToNextGift,
         weeklyGiftLocked: accrual.weeklyGiftLocked,
+        wonColors: accrual.wonColors,
       };
     }
   }
@@ -809,6 +832,7 @@ async function awardFlyForTask(
         0,
         completionsAllowance - (nextDaily.paidCompletions ?? 0),
       ),
+      candy: candyTime(config, nextDaily, limit),
       blockedReason,
     },
     hungerStatus: finalHungerStatus,
@@ -945,6 +969,7 @@ async function unawardFlyForTask(
         userId,
         dayKey: today,
         pebbles: -config.overflowJar.pebblesPerCompletion,
+        color: candyColor(taskId),
         meta: { taskId, undone: true },
       });
     }
@@ -966,6 +991,14 @@ async function unawardFlyForTask(
         0,
         config.taskIncome.payingCompletionsPerDay -
           Math.max(0, (daily.paidCompletions ?? 0) - (wasRewarded ? 1 : 0)),
+      ),
+      candy: candyTime(
+        config,
+        {
+          earned: nextEarned,
+          paidCompletions: (daily.paidCompletions ?? 0) - (wasRewarded ? 1 : 0),
+        },
+        limit,
       ),
     },
     hungerStatus: { ...hungerStatus, hunger: nextHunger },
@@ -2494,6 +2527,7 @@ export async function PUT(req: NextRequest) {
     // releases nothing extra, so steps still pay after it is marked done.
     let flyStatus: FlyStatus | undefined;
     let hungerStatus: HungerStatus | undefined;
+    let bonuses: Bonus[] | undefined;
     const occurrenceDate = doc.type === 'weekly' ? viewDate : doc.date;
     if (items?.length && occurrenceDate && doc.type !== 'backlog') {
       const economyTz = await resolveEconomyTimezone(uid, tz);
@@ -2522,11 +2556,22 @@ export async function PUT(req: NextRequest) {
         );
         flyStatus = res.flyStatus;
         hungerStatus = res.hungerStatus;
-        if (res.awarded) void syncGamification(uid, tz);
+        if (res.awarded) {
+          void syncGamification(uid, tz);
+          bonuses = [{
+            id: `steps:${taskId}:${occurrenceDate}:${value.checklist}`,
+            kind: 'steps',
+            flies: res.granted,
+            taskId,
+            taskText: doc.text,
+            finished: items.every((it) => it.done),
+          }];
+        }
       }
     }
     await notifyTaskChanged(uid);
-    return NextResponse.json({ ok: true, flyStatus, hungerStatus });
+    const candies = flyStatus?.candy ? await readCandyJar(uid, getZonedToday(tz)) : undefined;
+    return NextResponse.json({ ok: true, flyStatus, hungerStatus, candies, bonuses });
   }
 
   // Handle explicit repeat change from the task detail card, using the same
@@ -2686,8 +2731,7 @@ export async function PUT(req: NextRequest) {
   let awarded = false;
   let granted = 0;
   let jar: JarStatus | undefined;
-  let milestone: MilestonePayout | undefined;
-  let milestonesQueued = 0;
+  const bonuses: Bonus[] = [];
   const isTodayCompletion = date === getZonedToday(tz);
   // Fly accounting runs on the zone the server has agreed to, not on whatever
   // the request happens to claim, so a timezone flip can't reopen the day.
@@ -2716,19 +2760,20 @@ export async function PUT(req: NextRequest) {
     }
   }
   if (completed && !alreadyCompletedForDate) {
+    const worth = taskFlyBreakdown(
+      doc,
+      date,
+      streakNow,
+      true,
+      economyConfig.taskStreak.tiers,
+      economyConfig.checklist.tiers,
+    );
     const res = await awardFlyForTask(
       uid,
       taskId,
       economyTz,
       payable,
-      taskFlyBreakdown(
-        doc,
-        date,
-        streakNow,
-        true,
-        economyConfig.taskStreak.tiers,
-        economyConfig.checklist.tiers,
-      ),
+      worth,
       { topUp: true, countTask: isTodayCompletion, occurrenceDate: date, payable },
     );
     await lockChecklistBudget(uid, doc, date, economyConfig.checklist.tiers);
@@ -2738,6 +2783,21 @@ export async function PUT(req: NextRequest) {
     awarded = res.awarded;
     granted = res.granted;
     jar = res.jar;
+    const streakExtra = Math.min(worth.streak, granted - worth.base);
+    if (streakExtra > 0) {
+      bonuses.push({
+        id: `rate:${taskId}:${date}`, kind: 'rate', flies: streakExtra, taskId, taskText: doc.text, day: streakNow,
+      });
+    }
+    if (jar?.giftsEarned) {
+      bonuses.push(await rememberBonus(uid, {
+        id: `jar:${taskId}:${date}`, kind: 'jar', flies: 0, taskId, giftItemId: jar.giftItemId, colors: jar.wonColors,
+      }));
+    } else if (jar?.pebblesAdded) {
+      bonuses.push({ id: `candy:${taskId}:${date}`, kind: 'candy', flies: 0, taskId });
+    } else if (flyStatus.candy && granted > 0) {
+      bonuses.push({ id: `full:${getZonedToday(economyTz)}`, kind: 'full', flies: 0, day: flyStatus.earnedToday });
+    }
   } else if (!completed) {
     ({ flyStatus, hungerStatus, dailyTasksCount } = await unawardFlyForTask(
       uid,
@@ -2764,14 +2824,17 @@ export async function PUT(req: NextRequest) {
           return undefined;
         })
       : undefined;
+  let extraFlies = 0;
   if (doc.bondId) {
-    await handleBuddyCompletion({
+    const shared = await handleBuddyCompletion({
       bondId: doc.bondId,
       userId: uid,
       date,
       completed,
       tz,
     });
+    bonuses.push(...shared.bonuses);
+    extraFlies += shared.flies;
   }
   if (freshWeekly) {
     if (completed && !alreadyCompletedForDate && streakNow >= 2) {
@@ -2805,8 +2868,21 @@ export async function PUT(req: NextRequest) {
       console.error('Streak milestone failed:', error);
       return null;
     });
-    milestone = result?.paid ?? undefined;
-    milestonesQueued = result?.queued ?? 0;
+    if (result?.paid) {
+      bonuses.push(result.paid);
+      extraFlies += bonusFlies([result.paid]);
+    }
+    for (const { atDays, flies } of result?.queued ?? []) {
+      bonuses.push({
+        id: `later:${taskId}:${atDays}`, kind: 'later', flies: 0, taskId, day: atDays, left: flies,
+      });
+    }
+  }
+  const candies = flyStatus?.candy
+    ? await readCandyJar(uid, getZonedToday(economyTz))
+    : undefined;
+  if (flyStatus && extraFlies) {
+    flyStatus = { ...flyStatus, balance: Math.max(0, flyStatus.balance + extraFlies) };
   }
   let leap: LeapHopResult | null = null;
   if (
@@ -2861,9 +2937,8 @@ export async function PUT(req: NextRequest) {
     flyStatus,
     hungerStatus,
     dailyTasksCount,
-    jar,
-    milestone,
-    milestonesQueued: milestonesQueued || undefined,
+    candies,
+    bonuses: bonuses.length ? bonuses : undefined,
     leap: leap ?? undefined,
     adventure,
     lateForStreak: lateForStreak && doc.type === 'weekly' ? true : undefined,
@@ -3101,6 +3176,23 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
     date === todayLocal ? missedRuns : undefined,
   );
   const economyConfig = await loadFlyEconomyConfig();
+  const inbox = date === todayLocal
+    ? await openBonusInbox(userId, todayLocal)
+    : null;
+  const ahead = inbox
+    ? await streakBonusesAhead({
+        userId,
+        dayKey: todayLocal,
+        queue: inbox.queue,
+        rows: filtered
+          .filter((t) => t.type === 'weekly' && !isCompletedOnDate(t, date))
+          .map((t) => ({
+            taskId: t.id,
+            groupKey: streakGroupKey(t),
+            streak: (streakMap.get(t.id) ?? 0) + 1,
+          })),
+      })
+    : null;
   const output = filtered
     .map((t: TaskDoc) => {
       const completed = isCompletedOnDate(t, date);
@@ -3133,6 +3225,7 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
       completedDates: t.completedDates ?? [],
       streak,
       missedRun: missedRuns.get(t.id) ?? 0,
+      streakBonus: ahead?.get(t.id),
       flyWorth: taskFlyWorthNow({
         checklist: checklistForDate(t, date),
         streak: projectedStreak,
@@ -3151,13 +3244,6 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
       };
     })
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  if (date === todayLocal) {
-    // A queue built up on a busy day drains itself here: no cron, and the user
-    // meets yesterday's milestone the next time they open the list.
-    void drainTaskStreakQueue({ userId, dayKey: todayLocal }).catch((error) => {
-      console.error('Streak milestone drain failed:', error);
-    });
-  }
   const [{ flyStatus, hungerStatus, dailyTasksCount }, sectionDocs] =
     await Promise.all([
       currentFlyStatus(userId, tz),
@@ -3177,7 +3263,28 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
     flyStatus,
     hungerStatus,
     dailyTasksCount,
+    candies: flyStatus.candy ? await readCandyJar(userId, getZonedToday(tz)) : undefined,
+    bonuses: inbox?.bonuses.length ? inbox.bonuses : undefined,
   });
+}
+
+/**
+ * A queue built up on a busy day drains itself here: no cron, and the user
+ * meets yesterday's milestone the next time they open the list.
+ */
+async function openBonusInbox(userId: string, dayKey: string) {
+  const user = await UserModel.findById(userId)
+    .select('taskStreakQueue bonusInbox')
+    .lean<{ taskStreakQueue?: QueuedMilestone[]; bonusInbox?: Bonus[] } | null>();
+  const queue = user?.taskStreakQueue ?? [];
+  const drained = queue.length
+    ? await drainTaskStreakQueue({ userId, dayKey, queue }).catch((error) => {
+        console.error('Streak milestone drain failed:', error);
+        return null;
+      })
+    : null;
+  const bonuses = freshBonuses(user?.bonusInbox);
+  return { queue, bonuses: drained ? [...bonuses, drained] : bonuses };
 }
 
 async function handleBoardGet(req: NextRequest, uid: string, tz: string) {

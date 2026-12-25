@@ -13,7 +13,6 @@ import {
 import { focusTrackKey } from '@/components/ui/focus/useFocusTrack';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
-import { playTick } from '@/lib/catchSounds';
 import type { ShownBadge } from '@/lib/friends/badge';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { launchSticker } from '@/lib/friends/stickerFlight';
@@ -135,7 +134,6 @@ function BadgeRing({ badges, shownId, onShown }: Omit<Props, 'badges'> & { badge
     setFront(next);
     setError('');
     hapticTick();
-    playTick();
   });
 
   const spinTo = useCallback((target: number) => {

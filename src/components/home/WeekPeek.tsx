@@ -33,6 +33,9 @@ import {
   type Task,
 } from '@/components/board/helpers';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { useCandyTime } from '@/lib/bonus/candy';
+import { dropBonuses, takeBonuses } from '@/lib/bonus/store';
+import type { Bonus } from '@/lib/bonus/types';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
 import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
@@ -667,6 +670,7 @@ const PeekCardBody = memo(function PeekCardBody({
 }) {
   const done = !!task.completed;
   const selecting = useHomeSelection()?.active && !lift;
+  const candyTime = useCandyTime();
   return (
     <div
       data-task-card
@@ -714,7 +718,7 @@ const PeekCardBody = memo(function PeekCardBody({
       ) : fly && !done ? (
         <button
           type="button"
-          aria-label={`Catch the fly: mark “${task.text}” done`}
+          aria-label={candyTime ? `Mark “${task.text}” done` : `Catch the fly: mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
@@ -722,13 +726,12 @@ const PeekCardBody = memo(function PeekCardBody({
           }}
           className={PAD_BUTTON}
         >
-          <FlyPad flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
+          <FlyPad taskId={task.id} flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
         </button>
       ) : onToggle ? (
         <button
           type="button"
           data-arrival-slot
-          data-tap-sound={done ? 'undo' : 'off'}
           aria-pressed={done}
           aria-label={done ? `Mark “${task.text}” not done` : `Mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
@@ -746,7 +749,7 @@ const PeekCardBody = memo(function PeekCardBody({
         </span>
       ) : (
         <span aria-hidden data-arrival-slot className="pointer-events-none relative shrink-0 opacity-50 grayscale">
-          <FlyPad paused />
+          <FlyPad taskId={task.id} paused />
         </span>
       )}
       <BuddyPond
@@ -915,7 +918,7 @@ export function DayPeek({
   onClearFilters?: () => void;
   actions?: React.ReactNode;
   registerFly?: (key: string, el: HTMLElement | null) => void;
-  catchFly?: (key: string, onPersist: () => Promise<void>) => void;
+  catchFly?: (key: string, taskId: string, onPersist: () => Promise<void>) => void;
   className?: string;
 }) {
   const today = todayYmd();
@@ -989,9 +992,11 @@ export function DayPeek({
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         flyStatus?: { balance?: number };
+        bonuses?: Bonus[];
       };
       if (!res.ok || !json.ok) throw new Error('toggle failed');
-      const balance = json.flyStatus?.balance;
+      if (!next) dropBonuses(task.id);
+      const balance = takeBonuses(json);
       if (typeof balance === 'number') {
         if (next) markFlyEarn();
         const patchFlies = (cur: any) =>
@@ -1224,7 +1229,7 @@ export function DayPeek({
                   paysFlies && !session && catchFly && registerFly
                     ? () => {
                         if (pendingRef.current.has(task.id)) return;
-                        catchFly(peekFlyKey(date, task.id), () => togglePast(task, true));
+                        catchFly(peekFlyKey(date, task.id), task.id, () => togglePast(task, true));
                       }
                     : undefined
                 }

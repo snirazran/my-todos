@@ -19,14 +19,9 @@ const CORE_SOUNDS = [
   'frog-1',
   'frog-2',
   'frog-3',
-  'press',
-  'release',
-  'toggle-on',
-  'toggle-off',
-  'grab',
-  'drop',
+  'step',
+  'land',
   'delete',
-  'heart',
 ] as const;
 
 const MOMENT_SOUNDS = [
@@ -253,7 +248,7 @@ const REACTIONS: Record<Reaction, { rank: number; body: number }> = {
   return: { rank: 2, body: 1.5 },
   day: { rank: 3, body: 1.6 },
 };
-const NOTE_BODY_SECONDS = 0.36;
+const NOTE_BODY_SECONDS = 0.45;
 const SINGLE_VOICE = new Set([
   'done',
   'fly',
@@ -272,7 +267,6 @@ const ringing = new Set<Voice>();
 const lastSceneAt: Partial<Record<SampleName, number>> = {};
 let stage: { name: SampleName; rank: number; start: number; free: number; until: number } | null = null;
 let noteFreeAt = 0;
-let requested = 0;
 let waiting: { name: Reaction; rank: number; asked: number; timer: number } | null = null;
 
 const FAMILIES: Partial<Record<SampleName, string>> = {
@@ -365,7 +359,6 @@ function startSample(
 }
 
 function play(name: SampleName, options: PlayOptions = {}) {
-  requested += 1;
   if (!options.force && !catchSoundsEnabled()) return;
   if (options.scene) {
     const now = performance.now();
@@ -405,7 +398,6 @@ function play(name: SampleName, options: PlayOptions = {}) {
 }
 
 function react(name: Reaction) {
-  requested += 1;
   if (!catchSoundsEnabled()) return;
   const ctx = getCtx();
   if (!ctx) return;
@@ -498,7 +490,7 @@ export function playFlyLand(step = 0, last = false) {
 }
 
 export function playGulp() {
-  play('gulp', { rate: vary(0.3) });
+  play('gulp');
 }
 
 export function playGolden() {
@@ -507,7 +499,7 @@ export function playGolden() {
 
 export function playTaskDone(progress?: DayProgress | null, combo = 0) {
   const step = progress ? dayProgressStep(progress) : combo;
-  play(`done-${rung(step)}`, { delay: 0.05, rate: vary(0.05) });
+  play(`done-${rung(step)}`, { rate: vary(0.05) });
 }
 
 export function playComboChime(combo: number) {
@@ -633,11 +625,11 @@ export function playPackReveal(rarity: keyof typeof REVEAL_LEVEL) {
 }
 
 export function playTaskAdd() {
-  play('add', { rate: vary(0.4) });
+  play('add', { rate: vary(0.1) });
 }
 
-export function playTick() {
-  play('tick', { rate: vary(1.5) });
+export function playStep() {
+  play('step', { rate: vary(0.6) });
 }
 
 let lastNotch = 0;
@@ -649,36 +641,12 @@ export function playNotch() {
   play('tick', { gain: 0.8, rate: vary(0.8) });
 }
 
-export function soundRequests() {
-  return requested;
-}
-
-export function playPress() {
-  play('press', { rate: vary(0.6) });
-}
-
-export function playRelease() {
-  play('release', { rate: vary(0.6) });
-}
-
-export function playToggle(on: boolean) {
-  play(on ? 'toggle-on' : 'toggle-off');
-}
-
-export function playGrab() {
-  play('grab', { rate: vary(0.5) });
-}
-
-export function playDrop() {
-  play('drop', { rate: vary(0.5) });
+export function playItemLand() {
+  play('land', { rate: vary(0.5) });
 }
 
 export function playDelete() {
   play('delete', { rate: vary(0.5) });
-}
-
-export function playHeart() {
-  play('heart');
 }
 
 export function playRecording(on: boolean) {

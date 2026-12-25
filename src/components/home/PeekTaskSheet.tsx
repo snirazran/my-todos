@@ -14,6 +14,7 @@ import { blockKey, blockOf, type RangeResponse } from '@/components/home/dayRang
 import { todayYmd } from '@/components/board/helpers';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { markFlyEarn } from '@/lib/flyEarn';
+import { takeBonuses } from '@/lib/bonus/store';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 
 type Popup = 'time' | 'tags' | null;
@@ -174,7 +175,7 @@ export function PeekTaskSheet({
                 void run(async () => {
                   const res = await send({ taskId: id, details, date });
                   const json = await res.clone().json().catch(() => null);
-                  const balance = json?.flyStatus?.balance;
+                  const balance = takeBonuses(json);
                   if (typeof balance === 'number') {
                     markFlyEarn();
                     const patchFlies = (cur: any) =>

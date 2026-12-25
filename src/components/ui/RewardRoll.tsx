@@ -15,7 +15,7 @@ import { PackArt } from '@/components/ui/packs/PackArt';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { playPurchaseFanfare, playTick } from '@/lib/catchSounds';
+import { playPurchaseFanfare, playNotch } from '@/lib/catchSounds';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import {
@@ -350,7 +350,7 @@ function RewardRollOverlay({
         if (now - lastTickAt > 42) {
           lastTickAt = now;
           hapticTick();
-          playTick();
+          playNotch();
           flapperRef.current?.animate(
             [{ transform: 'rotate(-18deg)' }, { transform: 'rotate(0deg)' }],
             { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
