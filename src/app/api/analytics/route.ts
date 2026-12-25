@@ -74,6 +74,9 @@ const CLIENT_EVENTS = new Set([
   'fly_game_started',
   'fly_game_completed',
   'fly_game_shared',
+  'question_shared',
+  'question_vote_opened',
+  'question_voted',
   'fly_game_signup_clicked',
   'fly_shop_viewed',
   'fly_pack_selected',
@@ -122,6 +125,8 @@ const SIGNED_OUT_EVENTS = new Set([
   'onboarding_step_viewed',
   'referral_invite_opened',
   'friend_link_opened',
+  'question_vote_opened',
+  'question_voted',
 ]);
 
 function allowedSignedOut(name: string) {
