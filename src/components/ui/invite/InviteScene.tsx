@@ -6,6 +6,7 @@ import { Heart, Sparkle } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { LakeArt } from '@/components/ui/friends/Lake';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
@@ -65,7 +66,6 @@ function Actor({ side, indices, delay, label, value, live, children, frogRef }: 
         left: `${x}%`, top: `${PAD_Y}%`, width: `${FROG_W * 100}%`, aspectRatio: '128 / 144',
         transform: `translate(-50%, ${-FROG_FEET * 100}%)`,
       }}>
-        <span aria-hidden className="absolute inset-x-[16%] top-[76%] h-[8%] rounded-[50%] bg-[#173a12]/35 blur-[3px]" />
         {reduce || !live
           ? reduce && <FrogSnapshot width="100%" height="100%" indices={indices} visualOffsetY={0} />
           : <Frog ref={frogRef} width="100%" height="100%" indices={indices} visualOffsetY={0} arrive="drop" arriveDelay={delay} fidget />}
@@ -143,8 +143,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
   return (
     <div aria-hidden className={cn(styles.scene, shaking && styles.shake)}
       style={{ width, marginLeft: -width / 2, transform: `translateY(${shift}px)` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/pond/pond-scene.webp" alt="" draggable={false} className="absolute inset-0 size-full max-w-none select-none object-cover" />
+      <LakeArt paused={!live} />
       <Motes />
 
       <Actor side="me" frogRef={me} indices={myLook} delay={120} live={live}
@@ -170,7 +169,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
 
       {boxShown && (
         <>
-          <span className={cn(phase === 'sent' ? styles.shadowOut : styles.shadow, 'absolute z-[4] h-[3.4%] w-[35%] rounded-[50%] bg-[#173a12]/45 blur-[4px]')}
+          <span className={cn(phase === 'sent' ? styles.shadowOut : styles.shadow, 'absolute z-[4] h-[3.4%] w-[35%] rounded-[50%] bg-[#173a12]/25 blur-[4px]')}
             style={{ left: '32.5%', top: `${FRONT_PAD_Y - 1.9}%` }} />
           {boxLanded && !reduce && (
             <span className={cn(styles.ring, 'absolute z-[4] h-[13%] w-[74%] rounded-[50%] border-[5px] border-white/80')} style={{ left: '13%', top: `${FRONT_PAD_Y - 7}%` }} />

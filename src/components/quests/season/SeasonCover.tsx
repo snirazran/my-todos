@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import { Clouds, PAD_SRC } from '@/components/ui/friends/Lake';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import type { ItemDef } from '@/lib/skins/catalog';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
@@ -14,8 +15,8 @@ type SeasonImages = QuestSeasonView['images'];
 type CoverSeason = Pick<QuestSeasonView, 'images' | 'focus' | 'startsAt' | 'set' | 'rewardsByTier'>;
 
 const SCENES = {
-  pond: { phone: '/pond/pond-scene.webp', wide: '/pond/pond-wide.webp', palette: DEFAULT_SEASON_PALETTE },
-  winter: { phone: '/pond/pond-scene-winter.webp', wide: '/pond/pond-wide-winter.webp', palette: paletteFromSeed(0xff2f7fb8) },
+  pond: { phone: '/lake/scene.webp', wide: '/lake/wide.webp', pad: PAD_SRC, palette: DEFAULT_SEASON_PALETTE },
+  winter: { phone: '/lake/scene-winter.webp', wide: '/lake/wide-winter.webp', pad: '/lake/pad-winter.webp', palette: paletteFromSeed(0xff2f7fb8) },
 };
 
 function seasonScene(startsAt?: string) {
@@ -121,8 +122,11 @@ function SeasonScene({ season, rewardCatalog, padsAt }: {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={scene.phone} alt="" draggable={false} className="absolute inset-0 size-full max-w-none select-none" />
         </picture>
+        <Clouds />
         {seasonLooks(season, rewardCatalog).map((indices, i) => (
           <span key={i} className={styles.frog} data-side={i}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={scene.pad} alt="" draggable={false} className={styles.pad} />
             <FrogSnapshot indices={indices} width="100%" height="100%" />
           </span>
         ))}

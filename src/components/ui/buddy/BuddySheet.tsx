@@ -13,7 +13,8 @@ import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { PondNeighbors } from '@/components/ui/friends/PondNeighbors';
-import { FRONT_PADS } from '@/components/ui/friends/pondPads';
+import { LakeBackdrop, LakePads, WIDE_LAKE } from '@/components/ui/friends/Lake';
+import { FRONT_PADS, MY_PAD } from '@/components/ui/friends/pondPads';
 import { MiniEnvelope } from '@/components/ui/friends/StickerEnvelope';
 
 type Props = {
@@ -33,6 +34,7 @@ type Props = {
   cheers?: number;
 };
 
+const NEAR_PADS = [...FRONT_PADS, MY_PAD];
 const LETTERS: React.CSSProperties[] = [
   { left: '68%', top: '62%', rotate: '9deg' },
   { left: '15%', top: '61.5%', rotate: '-10deg' },
@@ -151,13 +153,13 @@ function Content({
       inert={covered}
       className="flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-10px))] flex-col sm:max-h-[calc(100dvh-48px)] [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-[-3px] [&_button:focus-visible]:outline-sky-500"
     >
-      <div aria-hidden className="pointer-events-none relative aspect-[2.1] max-h-[29dvh] w-full shrink-0 overflow-hidden bg-[#70bbbc] [@media(max-height:620px)]:aspect-[2.65] [@media(max-height:480px)]:hidden">
+      <div aria-hidden className="pointer-events-none relative aspect-[2.1] max-h-[29dvh] w-full shrink-0 overflow-hidden bg-[#46d0e3] [container-type:size] [@media(max-height:620px)]:aspect-[2.65] [@media(max-height:480px)]:hidden">
+        <LakeBackdrop paused={covered} className={cn(WIDE_LAKE, '[--shore:25cqh]')} />
         <div className="absolute bottom-0 left-1/2 aspect-[1170/2089] w-[72%] -translate-x-1/2 translate-y-[25%]">
-          <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
+          <LakePads pads={NEAR_PADS} />
           <PondNeighbors pads={FRONT_PADS} />
           {indices && (
             <div className="absolute left-1/2 top-[69%] aspect-[8/9] w-[44%] -translate-x-1/2 -translate-y-full">
-              <div className="absolute inset-x-[15%] bottom-[2%] h-[9%] rounded-[50%] bg-[#173b15]/35 blur-[3px]" />
               <PondBuddy key={[indices.skin, indices.hat, indices.body, indices.hand_item].join(':')} look={indices} paused={covered} cheers={cheers} />
             </div>
           )}

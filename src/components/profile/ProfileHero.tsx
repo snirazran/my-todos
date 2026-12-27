@@ -12,7 +12,9 @@ function OwnPond() {
   return (
     <div aria-hidden className={styles.ownPond}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/pond/pond-wide.webp" alt="" draggable={false} className={styles.ownPondArt} />
+      <img src="/lake/wide.webp" alt="" draggable={false} className={styles.ownPondArt} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/lake/pad-green.webp" alt="" draggable={false} className={styles.ownPad} />
       <span className={styles.ownFrog}>
         <FrogSnapshot indices={indices} width="100%" height="100%" visualOffsetY={0} oversample={1.5} />
       </span>

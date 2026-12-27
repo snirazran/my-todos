@@ -33,7 +33,6 @@ export function PondNeighbors({ without, pads = FRIEND_PADS }: { without?: strin
     const friend = friends?.find(({ userId }) => userId === seats[i]);
     return friend ? (
       <span key={friend.userId} className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: pad.x + '%', top: pad.y + '%', width: pad.w * 100 + '%' }}>
-        <span className="absolute inset-x-[16%] bottom-[17%] h-[8%] rounded-[50%] bg-[#173a12]/30 blur-[2px]" />
         <span className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={friend.indices} visualOffsetY={0} /></span>
       </span>
     ) : (

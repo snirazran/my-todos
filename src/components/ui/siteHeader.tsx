@@ -1956,7 +1956,7 @@ function NotificationsView({
   const status = (
     <>
       <span aria-hidden className="relative size-14 shrink-0 narrow:size-12">
-        <span className="absolute inset-0 overflow-hidden rounded-2xl bg-[url('/pond/pond-scene.webp')] bg-cover bg-[center_25%]">
+        <span className="absolute inset-0 overflow-hidden rounded-2xl bg-[url('/lake/scene.webp')] bg-[length:150%_auto] bg-[55%_18%]">
           <span className="absolute -bottom-4 left-1/2 -translate-x-1/2">
             <FrogSnapshot indices={indices} width={78} height={88} visualOffsetY={0} />
           </span>

@@ -2,7 +2,7 @@ import { shapes, type ShapeName } from '@/components/ui/companion/tricks';
 import type { Point } from '@/lib/companion/flight';
 import type { Stage } from './World';
 
-export const POND = { src: '/plus/pond-night.webp', width: 393, height: 701.7, middle: 194.9, frog: 347, shore: -92, floor: 150, cast: 228 };
+export const POND = { src: '/lake/night.webp', width: 393, height: 701.7, middle: 194.9, frog: 347, shore: -92, floor: 150, cast: 228 };
 export const FROG = { width: 205, height: 230.6, y: 37.3, wide: 149, head: 28.3, floor: 110.6, belly: 44 };
 export const HUG = { grow: 1.14, tip: 152, half: 154, tall: 284 };
 export const POINTS = 110;
