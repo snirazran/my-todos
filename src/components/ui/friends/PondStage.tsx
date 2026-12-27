@@ -1,44 +1,44 @@
 import React from 'react';
+import { LakeBackdrop, Lotuses, PadSeat, WATER } from './Lake';
+import { POND_PADS } from './pondPads';
 import styles from './PondStage.module.css';
-
-export const SCENE_SRC = '/pond/pond-scene.webp';
-export const GRASS = '#386830';
-const WIDE_SRC = '/pond/pond-wide.webp';
 
 export const POND_OVERLAY_BOTTOM = styles.dock;
 export const POND_BANNER = 'flex min-h-[76px] w-full items-center gap-3 rounded-[18px] bg-[#eef6e9] px-3 py-2 dark:bg-white/[0.08]';
+export const POND_SEAT = styles.seat;
+export const SPREAD_UNITS = 2.4;
 
-export function PondStage({ boxRef, scene, sky, children }: {
+const WIDE_LOTUSES = [
+  { x: 5, y: 23, w: 88 },
+  { x: 95, y: 27, w: 88 },
+  { x: 11, y: 78, w: 140 },
+  { x: 90, y: 86, w: 120 },
+];
+
+export function PondStage({ boxRef, scene, sky, paused, children }: {
   boxRef?: React.Ref<HTMLDivElement>;
   scene?: React.ReactNode;
   sky?: React.ReactNode;
+  paused?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <div
       className={`pond-scene ${styles.stage}`}
-      style={{ background: GRASS }}
+      style={{ background: WATER }}
     >
       <div className={styles.water}>
+        <LakeBackdrop paused={paused} className={styles.lake} />
+        <div aria-hidden className={styles.shoreside}>
+          {WIDE_LOTUSES.map((lotus, i) => (
+            <span key={i} className={styles.flower} style={{ left: lotus.x + '%', top: lotus.y + '%', width: `calc(var(--unit) * ${lotus.w / 850})` }}>
+              <Lotuses at={[{ x: 50, y: 100, w: 100 }]} paused={paused} />
+            </span>
+          ))}
+        </div>
         <div ref={boxRef} className={styles.scene}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            aria-hidden
-            alt=""
-            src={WIDE_SRC}
-            draggable={false}
-            className={styles.wide}
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={SCENE_SRC}
-            alt=""
-            aria-hidden
-            draggable={false}
-            fetchPriority="high"
-            className={styles.art}
-          />
-          {scene}
+          <div aria-hidden className={styles.flowers}><Lotuses paused={paused} /></div>
+          {scene || POND_PADS.map((pad) => <PadSeat key={pad.leaf.x} pad={pad} paused className={styles.seat} />)}
         </div>
         {sky && <div className={styles.sky}>{sky}</div>}
       </div>

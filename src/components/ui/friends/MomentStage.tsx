@@ -13,6 +13,7 @@ import type { FrogEmote } from '@/lib/frogEmotes';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 import { dialogKeys } from './GiftKit';
+import { LakeBackdrop, LakePads, Lotuses } from './Lake';
 import styles from './Moment.module.css';
 import { PondNeighbors } from './PondNeighbors';
 
@@ -90,15 +91,16 @@ export function MomentStage({ label, zoom = 1, frogSize = 1, frogAt = 'center', 
         <div role="dialog" aria-modal="true" aria-label={label} aria-busy={busy}
           onKeyDown={event => dialogKeys(event, !!busy, close)}
           style={{ '--zoom': zoom, '--frog-size': frogSize } as CSSProperties}
-          className={cn(styles.stage, STAGE_WINDOW, 'absolute inset-0 select-none overflow-hidden bg-[#1c5a52] text-white')}>
+          className={cn(styles.stage, STAGE_WINDOW, 'absolute inset-0 select-none overflow-hidden bg-[#46d0e3] text-white')}>
+          <LakeBackdrop paused={leaving} className={styles.lake} />
           <div aria-hidden className={styles.scene}>
-            <div className="absolute -left-[157.59%] -top-[0.88%] h-[102%] w-[414.66%] bg-[url('/pond/pond-wide.webp')] bg-[length:100%_auto] bg-no-repeat" />
+            <Lotuses paused={leaving} />
+            <LakePads />
             <PondNeighbors without={without} />
           </div>
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(130%_62%_at_50%_52%,rgba(6,48,42,.18)_0%,rgba(5,38,36,.62)_62%,rgba(4,30,30,.82)_100%)]" />
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(130%_62%_at_50%_52%,rgba(6,70,104,.12)_0%,rgba(6,52,88,.55)_62%,rgba(5,38,70,.78)_100%)]" />
           <div aria-hidden className={cn('absolute left-1/2 z-[16] aspect-[8/9] ease-[cubic-bezier(.3,.7,.3,1)] motion-safe:transition-[opacity,transform]', spot === 'away' ? 'pointer-events-none duration-200' : 'duration-500')}
             style={{ ...FROG_SPOT[spot], height: 'var(--frog)', top: 'calc(var(--pad) - var(--frog) * .79)', marginLeft: 'calc(var(--frog) * -.4444)' }}>
-            <span className="absolute inset-x-[17%] top-[74%] h-[9%] rounded-[50%] bg-[#173b15]/40 blur-[3px]" />
             <Frog ref={frog} width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} paused={spot === 'away' || leaving}
               placeholder={<div className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} /></div>} />
           </div>

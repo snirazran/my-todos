@@ -2,27 +2,32 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 0.3em;
+  min-height: 2.05em;
   border: solid transparent;
-  border-width: 4px 12px 5px;
-  border-image: url('/pond/plank.svg') 12 24 14 24 fill / 6px 13px 7px / 0 stretch;
-  color: #3f2409;
+  border-width: 0 0.85em 0.12em;
+  border-image: url('/lake/plank.webp') 0 44 0 44 fill / 0 0.84em / 0 stretch;
+  background: linear-gradient(#a96a36 4%, #fbd898 4% 12%, #f2be74 12% 85%, #d18f4c 85% 96%, #a96a36 96%) center / calc(100% - 1.2em) 100% no-repeat border-box;
+  color: #55300f;
   font-weight: 900;
   line-height: 1;
   white-space: nowrap;
-  filter: drop-shadow(0 2px 2px rgb(10 34 18 / 38%));
+  filter: drop-shadow(0 2px 2px rgb(8 62 84 / 28%));
 }
 .small {
-  border-width: 2px 10px 3px;
-  border-image-width: 4px 10px 5px;
+  min-height: 1.85em;
+  font-size: 0.86em;
 }
-.gold { border-image-source: url('/pond/plank-gold.svg'); }
+.gold {
+  border-image-source: url('/lake/plank-gold.webp');
+  background-image: linear-gradient(#ad6a0c 3%, #ffefad 3% 10%, #ffcf3f 10% 88%, #d48a08 88% 97%, #ad6a0c 97%);
+}
 .post {
   position: absolute;
   left: 50%;
-  width: 7px;
-  margin-left: -3.5px;
-  border-radius: 2px;
-  background: linear-gradient(to right, #8a5a22, #c08a42 45%, #7a4d1b);
-  box-shadow: 0 0 0 1px #5f3d18;
+  width: 9px;
+  margin-left: -4.5px;
+  border: 1px solid #83481f;
+  border-radius: 3px;
+  background: linear-gradient(to right, #c67d3e 62%, #a9632d 62%);
 }

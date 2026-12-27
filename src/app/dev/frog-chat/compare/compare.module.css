@@ -148,7 +148,7 @@
 .concept[data-design='2'] .screen { background:#fffdf7; }
 .concept[data-design='2'] .contact {
   display:block; height:clamp(184px,36cqh,270px); padding:0;
-  background:url('/pond/pond-wide.webp') center center / cover no-repeat;
+  background:url('/lake/wide.webp') center center / cover no-repeat;
 }
 .concept[data-design='2'] .tools,.switch { position:absolute; top:12px; right:12px; background:#fff; box-shadow:0 2px 5px #163a2226; }
 .switch { left:12px; right:auto; }

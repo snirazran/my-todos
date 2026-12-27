@@ -104,7 +104,7 @@ export function StageShell({ open, label, onClose, zIndex = 1400, busy = false, 
             animate="visible"
             exit="exit"
             transition={{ type: 'tween', duration: reduceMotion ? 0.1 : 0.36, ease: [0.32, 0.72, 0, 1] }}
-            className="pointer-events-auto relative h-full w-full overflow-hidden bg-[#2f7a6a] md:h-[min(54rem,calc(100dvh-2rem))] md:w-[29rem] md:rounded-[32px] md:shadow-2xl"
+            className="pointer-events-auto relative h-full w-full overflow-hidden bg-[#46d0e3] md:h-[min(54rem,calc(100dvh-2rem))] md:w-[29rem] md:rounded-[32px] md:shadow-2xl"
           >
             {children}
           </motion.div>

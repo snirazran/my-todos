@@ -36,7 +36,7 @@ import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 
 const fetcher = pondFetcher;
 
-const FRIENDS_SHEET_ART = ['/pond/better-together.webp'] as const;
+const FRIENDS_SHEET_ART = ['/lake/better-together.webp'] as const;
 
 export default function FriendsPage() {
   const router = useRouter();

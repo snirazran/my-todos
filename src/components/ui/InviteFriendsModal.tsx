@@ -193,7 +193,7 @@ function InviteFlow({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div ref={stageRef} className="absolute inset-0 select-none overflow-hidden bg-[linear-gradient(#33a2f7_12%,#2f7a6a_55%,#376932_80%)]">
+    <div ref={stageRef} className="absolute inset-0 select-none overflow-hidden bg-[linear-gradient(#50b9ff_12%,#46d0e3_40%)]">
       {stage.width > 0 && (
         <InviteScene ref={scene} width={sceneWidth} shift={shift} phase={phase} live={!!config}
           gift={gift} reward={reward}
