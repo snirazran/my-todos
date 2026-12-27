@@ -6,7 +6,7 @@ import Capacitor
 public class RecapCachePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RecapCachePlugin"
     public let jsName = "RecapCache"
-    public let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
 
     @objc func save(_ call: CAPPluginCall) {
         guard let png = call.getString("png"), png.utf8.count <= 12000000,
