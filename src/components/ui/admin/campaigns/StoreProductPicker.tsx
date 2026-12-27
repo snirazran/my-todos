@@ -27,7 +27,7 @@ import {
   type OfferProductsResponse,
   type OfferStore,
 } from '@/lib/campaigns/offerProducts';
-import { Field, Select, TextInput } from './primitives';
+import { Field, SegmentedControl, Select, TextInput } from './primitives';
 import { RewardEditor, type RewardCatalogEntry } from './RewardEditor';
 
 export type OfferEnv = {
@@ -79,7 +79,8 @@ function KindIcon({ kind }: { kind: OfferProductKind }) {
   );
 }
 
-function contentsLine(row: Pick<OfferProductRow, 'kind' | 'grants'>, nameOf: (grant: CampaignRewardGrant) => string | undefined) {
+function contentsLine(row: Pick<OfferProductRow, 'kind' | 'grants' | 'contents'>, nameOf: (grant: CampaignRewardGrant) => string | undefined) {
+  if (row.contents === 'campaign') return 'Price only';
   const extras = describeGrants(row.grants, nameOf);
   if (row.kind === 'subscription') return extras ? `Plus subscription + ${extras}` : 'Plus subscription';
   return extras || 'Delivers nothing yet';
@@ -162,6 +163,7 @@ export function StoreProductPicker({
       packageId: pkg.packageId,
       label: pkg.packageName,
       kind: pkg.kind,
+      contents: pkg.kind === 'consumable' ? 'campaign' : 'product',
       grants: [],
     });
 
@@ -173,13 +175,14 @@ export function StoreProductPicker({
       packageId: row.packageId,
       label: row.label,
       kind: row.kind,
+      contents: row.contents,
       grants: row.grants,
       appleOfferId: row.appleOfferId,
       googleOfferId: row.googleOfferId,
     });
 
   const startLegacy = () =>
-    setDraft({ title: 'Register a store product id', ref: '', label: '', kind: 'consumable', grants: [] });
+    setDraft({ title: 'Register a store product id', ref: '', label: '', kind: 'consumable', contents: 'campaign', grants: [] });
 
   const submit = async () => {
     if (!draft) return;
@@ -233,7 +236,7 @@ export function StoreProductPicker({
               <button
                 type="button"
                 onClick={() => startEdit(selected)}
-                aria-label="Edit what it delivers"
+                aria-label="Edit this product"
                 className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -417,9 +420,10 @@ function HowToAddProduct() {
       <summary className="cursor-pointer font-black text-foreground">How to add something new to sell</summary>
       <ol className="mt-1.5 list-decimal space-y-1 pl-4">
         <li>
-          Create it in each store: App Store Connect, Google Play Console and Paddle. A bundle is a
-          one-time (consumable) product; a Plus offer is a new subscription in the same subscription
-          group as Plus.
+          Bundles need no new store product. Reuse a price product such as{' '}
+          <span className="font-mono">offer_199_a</span> and choose its contents in the campaign.
+          Only a new price or a Plus offer has to be created in App Store Connect, Google Play
+          Console and Paddle: a consumable for a price, a subscription in the Plus group for Plus.
         </li>
         <li>
           For a discounted Plus, give that subscription an introductory offer — App Store
@@ -453,10 +457,11 @@ function OfferForm({
   onCancel: () => void;
 }) {
   const subscription = draft.kind === 'subscription';
+  const perCampaign = draft.kind === 'consumable' && draft.contents === 'campaign';
   const legacy = !draft.offeringId && draft.ref !== undefined && !draft.packageId;
   const canSave =
     !!draft.label.trim() &&
-    (subscription || draft.grants.length > 0) &&
+    (subscription || perCampaign || draft.grants.length > 0) &&
     (!legacy || !!draft.ref?.trim());
 
   return (
@@ -488,7 +493,7 @@ function OfferForm({
       <Field label="Name" help="Only admins see this — the popup's own artwork names it for users.">
         <TextInput
           value={draft.label}
-          placeholder={subscription ? 'Plus — 50% off first year' : 'Starter bundle'}
+          placeholder={subscription ? 'Plus — 50% off first year' : perCampaign ? 'Offer $1.99 · A' : 'Starter bundle'}
           onChange={(label) => onChange({ ...draft, label })}
         />
       </Field>
@@ -502,6 +507,25 @@ function OfferForm({
         </p>
       ) : null}
 
+      {draft.kind === 'consumable' ? (
+        <Field label="What the buyer gets">
+          <SegmentedControl
+            value={perCampaign ? 'campaign' : 'product'}
+            options={[
+              { value: 'campaign', label: 'Set in each campaign' },
+              { value: 'product', label: 'Always the same' },
+            ]}
+            onChange={(contents) => onChange({ ...draft, contents })}
+          />
+        </Field>
+      ) : null}
+
+      {perCampaign ? (
+        <p className="text-[10px] font-medium leading-snug text-muted-foreground">
+          This product only sets the price. Choose the flies and the item on each campaign&apos;s
+          button. If a live campaign already sells this product, it stops showing until you do.
+        </p>
+      ) : (
       <RewardEditor
         reward={{ grants: draft.grants, limit: 'once' }}
         catalog={catalog}
@@ -515,6 +539,7 @@ function OfferForm({
         }
         onChange={(reward) => onChange({ ...draft, grants: reward.grants })}
       />
+      )}
 
       {subscription ? (
         <p className="text-[10px] font-medium leading-snug text-muted-foreground">
@@ -522,7 +547,7 @@ function OfferForm({
           cancelled trial doesn&apos;t keep them. Plus days can&apos;t be added here: they would
           expire, which paid content isn&apos;t allowed to do.
         </p>
-      ) : (
+      ) : perCampaign ? null : (
         <p className="text-[10px] font-medium leading-snug text-muted-foreground">
           Delivered by the purchase webhook once the store confirms payment. Plus days are
           deliberately not offered: paid items must not expire. Sell Plus as a subscription

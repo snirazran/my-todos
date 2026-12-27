@@ -71,9 +71,9 @@ export const CAMPAIGN_STARTERS: CampaignStarter[] = [
   bundleStarter(true),
   {
     key: 'rating', label: 'Native rating request',
-    description: 'Ask the app store after a streak milestone, without a custom popup.',
+    description: 'The store’s own rating dialog, right after a good moment you choose.',
     build: (base) => ({
-      ...base, name: 'Streak review', triggers: [{ event: 'streak_milestone', minStreak: 7 }],
+      ...base, name: 'Rating request', triggers: [{ event: 'streak_milestone', minStreak: 7 }],
       targeting: { ...base.targeting, platform: 'native' },
       caps: { ...base.caps, nativeReview: true, perUser: 1 },
     }),

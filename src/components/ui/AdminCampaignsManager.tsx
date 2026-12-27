@@ -50,6 +50,7 @@ import {
   type OfferEnv,
 } from '@/components/ui/admin/campaigns/StoreProductPicker';
 import { CAMPAIGN_STARTERS } from '@/components/ui/admin/campaigns/starters';
+import { OfferPurchases } from '@/components/ui/admin/campaigns/OfferPurchases';
 import { BundleBuilder, previewBundles, CountdownFields, toLocalInput } from '@/components/ui/admin/campaigns/BundleBuilder';
 import { TokenChips, appendToken } from '@/components/ui/admin/campaigns/TokenChips';
 import { CampaignTokensContext } from '@/components/campaigns/CampaignTokens';
@@ -90,6 +91,7 @@ import {
   CAMPAIGN_TEMPLATES,
   CAMPAIGN_TIERS,
   CAMPAIGN_TRIGGERS,
+  REVIEW_TRIGGERS,
   DEFAULT_CAPS,
   DEFAULT_COPY,
   DEFAULT_CANVAS,
@@ -241,10 +243,11 @@ function samplePrice(ref: string, products: OfferProductRow[], compared: boolean
   const pack = parsed?.kind === 'pack' ? getFlyPack(parsed.packId) : undefined;
   if (pack) return usd(pack.priceUsd);
   if (compared) return usd(9.99);
-  if (products.find((row) => row.ref === ref)?.kind === 'subscription') {
+  const product = products.find((row) => row.ref === ref);
+  if (product?.kind === 'subscription') {
     return { ...usd(29.99), regularFormatted: '$59.99', regularAmount: 59.99, period: 'year' };
   }
-  return usd(4.99);
+  return usd(Number(/\$(\d+(?:\.\d+)?)/.exec(product?.label ?? '')?.[1]) || 4.99);
 }
 
 function scheduleState(row: CampaignRow): { label: string; className: string } | null {
@@ -826,14 +829,17 @@ export function AdminCampaignsManager() {
         : current,
     );
 
-  const bundles = useMemo(() => previewBundles(actionEnv.offers), [actionEnv]);
+  const bundles = useMemo(
+    () => previewBundles(draft?.canvas.elements ?? [], actionEnv.offers),
+    [draft?.canvas.elements, actionEnv],
+  );
   const preview = useMemo(() => ({ ...toPayload(draft ?? blank()), bundles }), [draft, bundles]);
   const notes = useMemo(() => {
     if (!draft) return [];
     const checks = reviewCampaign(draft, { products: offerData?.products });
     if (draft.offer.layout && !offersLoading) {
       for (const e of draft.canvas.elements) {
-        if (e.action === 'buy_product' && e.productId && !bundles[e.productId]) {
+        if (e.action === 'buy_product' && e.productId && !bundles[e.id]) {
           checks.push({ level: 'error', elementId: e.id, message: e.label + ' needs flies and one available cosmetic.' });
         }
       }
@@ -1304,7 +1310,7 @@ export function AdminCampaignsManager() {
                 {tab === 'design' && draft.offer.layout && !draft.offer.customArtwork ? (
                   <BundleBuilder draft={draft} env={actionEnv.offers} patch={patch} bundles={bundles} />
                 ) : tab === 'design' && draft.caps.nativeReview ? (
-                  <p className="py-4 text-sm">The app requests a native review after a qualifying streak. Choose the minimum streak in Rules. The store decides whether to display its dialog.</p>
+                  <p className="py-4 text-sm">The app asks for a rating right after the moment you choose in Rules. The store shows its own dialog and decides whether it appears, so there is no artwork or button here.</p>
                 ) : tab === 'design' ? (
                   <CampaignTokensContext.Provider value={previewTokens}>
                   <DesignTab
@@ -1351,6 +1357,7 @@ export function AdminCampaignsManager() {
                 )}
                 {tab === 'launch' ? (
                   <LaunchTab
+                    catalog={catalog}
                     draft={draft}
                     notes={notes}
                     stat={statById.get(draft.id)}
@@ -2092,7 +2099,7 @@ function RulesTab({
                   <Select
                     className="flex-1"
                     value={rule.event}
-                    options={CAMPAIGN_TRIGGERS.map((trigger) => ({
+                    options={(draft.caps.nativeReview ? REVIEW_TRIGGERS : CAMPAIGN_TRIGGERS).map((trigger) => ({
                       value: trigger,
                       label: TRIGGER_LABELS[trigger],
                     }))}
@@ -2136,7 +2143,7 @@ function RulesTab({
           <button
             type="button"
             onClick={() =>
-              onPatch({ triggers: [...draft.triggers, { event: 'session_start' }] })
+              onPatch({ triggers: [...draft.triggers, { event: draft.caps.nativeReview ? 'day_cleared' : 'session_start' }] })
             }
             className="text-xs font-black text-primary"
           >
@@ -2449,6 +2456,7 @@ function LaunchTab({
   platform, onPlatform,
   onPatch,
   onJumpToNote,
+  catalog,
 }: {
   draft: CampaignRow;
   notes: ReviewNote[];
@@ -2464,6 +2472,7 @@ function LaunchTab({
   onPlatform: (value: string) => void;
   onPatch: (partial: Partial<CampaignRow>) => void;
   onJumpToNote: (note: ReviewNote) => void;
+  catalog: RewardCatalogEntry[];
 }) {
   const errors = notes.filter((note) => note.level === 'error');
   const warnings = notes.filter((note) => note.level === 'warning');
@@ -2618,6 +2627,8 @@ function LaunchTab({
           ) : null}
         </div>
       ) : null}
+
+      {draft.id ? <OfferPurchases campaignId={draft.id} catalog={catalog} /> : null}
 
       <div className="rounded-2xl bg-muted/40 p-3">
         <p className="flex items-center gap-1.5 text-[12px] font-black uppercase tracking-wide text-muted-foreground">

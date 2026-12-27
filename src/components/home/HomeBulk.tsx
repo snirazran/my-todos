@@ -18,10 +18,8 @@ import { NotifyView } from '@/components/ui/quick-add/NotifyView';
 import { matchesTaskFilters, type TaskFilters } from '@/lib/taskFilters';
 import type { TaskSection } from '@/hooks/useTaskData';
 import { isCollapsedOn, useDayCollapse } from '@/components/home/daySections';
-import BulkTagsSheet from '@/components/board/BulkTagsSheet';
 import BulkConfirmDialog from '@/components/board/BulkConfirmDialog';
 import { EditScopeDialog } from '@/components/board/EditScopeDialog';
-import { TaskRepeatPopup } from '@/components/board/TaskRepeatPopup';
 import MonthCalendar from '@/components/board/MonthCalendar';
 import { addDays, parseYmd, relativeDayLabel, todayYmd } from '@/components/board/helpers';
 import { monthlyRepeatLabel } from '@/components/ui/quick-add/utils';
@@ -30,6 +28,10 @@ import { useNotification } from '@/components/providers/NotificationProvider';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { playDelete } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
+import { deferred } from '@/lib/deferred';
+
+const BulkTagsSheet = deferred(() => import('@/components/board/BulkTagsSheet').then((m) => m.default));
+const TaskRepeatPopup = deferred(() => import('@/components/board/TaskRepeatPopup').then((m) => m.TaskRepeatPopup));
 
 type BulkTask = {
   id: string;

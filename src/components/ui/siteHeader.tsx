@@ -43,16 +43,15 @@ import { signOutNativeApple } from '@/lib/appleAuth';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { useInventory } from '@/hooks/useInventory';
 import { useFriendPondBadge } from '@/hooks/useFriendPondBadge';
-import IntegrationsPanel, {
-  useCalendarConnections,
-} from '@/components/ui/CalendarSyncSection';
-import { useAiConnections } from '@/components/ui/AiConnectionsSection';
+import { useCalendarConnections } from '@/hooks/useCalendarSync';
+import { useAiConnections } from '@/hooks/useAiConnections';
+import { deferred } from '@/lib/deferred';
 import {
   SkinRotationRow,
   StyleShuffleHeaderButton,
 } from '@/components/ui/SkinRotation';
 import { openStyleShuffle } from '@/lib/skins/styleShuffleClient';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import useSWR, { mutate as swrMutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import {
@@ -70,11 +69,18 @@ import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui
 import { JournalComposer } from '@/components/journal/JournalComposer';
 import { JournalIcon } from '@/components/journal/JournalIcons';
 import { roomButton, RoomJournalIcon, RoomMenuIcon } from '@/components/room/RoomControls';
-import { JournalPanel } from '@/components/journal/JournalPanel';
 import { StreakChip } from '@/components/ui/streak/StreakChip';
-import { CurrencyShop } from './shop/CurrencyShop';
-import { HelpCenterPanel, ContactPanel } from '@/components/ui/HelpCenter';
 import { cn } from '@/lib/utils';
+
+const IntegrationsPanel = deferred(() => import('@/components/ui/CalendarSyncSection').then((m) => m.default));
+const CurrencyShop = deferred(() => import('./shop/CurrencyShop').then((m) => m.CurrencyShop), { host: true, priority: 3 });
+const JournalPanel = deferred(() => import('@/components/journal/JournalPanel').then((m) => m.JournalPanel));
+const CommunityPanel = deferred(() => import('@/components/ui/CommunityModal').then((m) => m.CommunityPanel));
+const HelpCenterPanel = deferred(() => import('@/components/ui/HelpCenter').then((m) => m.HelpCenterPanel));
+const ContactPanel = deferred(() => import('@/components/ui/HelpCenter').then((m) => m.ContactPanel));
+const InviteFriendsModal = deferred(() => import('@/components/ui/InviteFriendsModal').then((m) => m.InviteFriendsModal));
+const ProfilePanel = deferred(() => import('@/components/ui/ProfileModal').then((m) => m.ProfilePanel), { priority: 3 });
+const PlusMembershipSheet = deferred(() => import('@/components/ui/PlusMembershipSheet').then((m) => m.PlusMembershipSheet));
 
 export default function SiteHeader() {
   const { user, loading } = useAuth();
@@ -346,10 +352,7 @@ import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
-import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
-import { CommunityPanel } from '@/components/ui/CommunityModal';
-import { ProfilePanel, type ProfileData } from '@/components/ui/ProfileModal';
-import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
+import type { ProfileData } from '@/components/ui/ProfileModal';
 import { fetchPlusPreview, previewCacheKey, usePlusPreview } from '@/hooks/usePlusPreview';
 import { previewDaysLeft } from '@/lib/plus/preview';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';

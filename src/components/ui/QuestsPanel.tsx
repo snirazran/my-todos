@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { revealSweepClaim } from '@/components/ui/RewardRoll';
-import useSWR, { preload } from 'swr';
+import useSWR from 'swr';
+import { getQuestsUrl, questsFetcher as fetcher } from '@/lib/quests/questsUrl';
 import { SeasonCover, seasonPaletteVars, useSeasonCoverPalette } from '@/components/quests/season/SeasonCover';
 import { SeasonPopup } from '@/components/quests/season/SeasonPopup';
 import { useSeasonCountdown } from '@/components/quests/season/useSeasonCountdown';
@@ -35,7 +36,7 @@ import type { RatingMoment } from '@/lib/rateApp';
 import { holdAutoPopups, QUEST_CLAIM_HOLD, releaseAutoPopups } from '@/lib/popupGate';
 import { OPEN_SEASON_KEY, refreshQuestHomeView } from '@/lib/questClaims';
 import type { SeasonPalette } from '@/lib/seasonPalette';
-import { PlusUpgradeModal } from './PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { FrogPromptSheet, type FrogPromptBlock } from '@/components/quests/FrogPromptSheet';
 import { MilestonesCard } from '@/components/quests/MilestonesCard';
 import { DailyPath } from '@/components/quests/page/DailyPath';
@@ -86,21 +87,6 @@ const APP_QUEST_PALETTE: SeasonPalette = {
   fillStrong: 'hsl(var(--primary))',
   onFill: 'hsl(var(--primary-foreground))',
 };
-
-const fetcher = async <T,>(url: string) => {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Request failed');
-  return res.json() as Promise<T>;
-};
-
-export function getQuestsUrl(timezone: string) {
-  return `/api/quests?timezone=${encodeURIComponent(timezone)}`;
-}
-
-export function prefetchQuests() {
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  void preload(getQuestsUrl(timezone), fetcher);
-}
 
 // A quest is "finished" when every objective is done — i.e. claimed (for
 // reward objectives) or simply complete (for objectives with no reward). This

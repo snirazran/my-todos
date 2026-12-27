@@ -110,13 +110,8 @@ import {
 import { DeleteDialog } from '@/components/ui/DeleteDialog';
 import { AddTaskButton } from '@/components/ui/AddTaskButton';
 import TaskMenu from '../board/TaskMenu';
-import TaskDetailSheet from '../board/TaskDetailSheet';
+import { TagsPopup, TaskDetailSheet } from '@/components/ui/deferredSheets';
 import { EditScopeDialog } from '../board/EditScopeDialog';
-import TagsPopup from '@/components/ui/TagsPopup';
-import {
-  SectionEditorSheet,
-  SectionsManagerSheet,
-} from '@/components/ui/SectionEditorSheet';
 import { EditTaskDialog } from '@/components/ui/EditTaskDialog';
 import { TimePopup } from '@/components/ui/TimePopup';
 import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
@@ -145,6 +140,10 @@ import {
 import { buildDoneMoment, friendlyFirstName } from '@/lib/taskDoneMoments';
 import { isCandyTime } from '@/lib/bonus/candy';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
+import { deferred } from '@/lib/deferred';
+
+const SectionEditorSheet = deferred(() => import('@/components/ui/SectionEditorSheet').then((m) => m.SectionEditorSheet));
+const SectionsManagerSheet = deferred(() => import('@/components/ui/SectionEditorSheet').then((m) => m.SectionsManagerSheet));
 
 interface Task {
   id: string;
@@ -1929,9 +1928,10 @@ export default function TaskList({
   usePreloadDoneToastFrog(true);
 
   const showCompletion = (task: Task) => {
+    const id = task.id;
+    if (tasks.every((item) => item.completed || item.id === id)) emitCampaignTrigger('day_cleared');
     emitCampaignTrigger('task_completed');
     if (task.isStarter) return;
-    const id = task.id;
     const now = new Date();
     const moment = buildDoneMoment({
       task: { ...task, completed: true },

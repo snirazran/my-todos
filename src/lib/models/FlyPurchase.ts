@@ -10,6 +10,12 @@ export interface FlyPurchaseDoc {
   flies: number;
   kind?: 'pack' | 'bundle';
   grants?: CampaignRewardGrant[];
+  campaignId?: string;
+  campaignName?: string;
+  optionId?: string;
+  optionLabel?: string;
+  checkoutToken?: string;
+  undelivered?: boolean;
   revenueUsd?: number;
   store?: string;
   environment?: string;
@@ -29,6 +35,12 @@ const FlyPurchaseSchema = new Schema<FlyPurchaseDoc>(
     flies: { type: Number, required: true },
     kind: { type: String, enum: ['pack', 'bundle'], default: 'pack' },
     grants: { type: [Schema.Types.Mixed], default: undefined },
+    campaignId: { type: String, index: true },
+    campaignName: String,
+    optionId: String,
+    optionLabel: String,
+    checkoutToken: String,
+    undelivered: Boolean,
     revenueUsd: { type: Number, default: undefined },
     store: { type: String, default: undefined },
     environment: { type: String, default: undefined },

@@ -17,7 +17,7 @@ import {
   APPLE_SUBSCRIPTIONS, PLAY_SUBSCRIPTIONS, formatPlusDate, manageTarget,
   openExternal, plusPhase, storeName, usePlusStatus, type PlusPhase, type PlusStatus,
 } from '@/lib/plusStatus';
-import { PlusUpgradeModal } from './PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { cn } from '@/lib/utils';
 
 type View = 'status' | 'compare' | 'leaving';

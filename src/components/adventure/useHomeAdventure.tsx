@@ -7,7 +7,7 @@ import type { FrogHandle, WardrobeSlot } from '@/components/ui/frog';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { markFliesFlown } from '@/lib/flyEarn';
 import { mutateInventoryCaches, patchInventoryFlies } from '@/hooks/useInventory';
-import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
+import { GiftBoxOpening } from '@/components/ui/deferredSheets';
 import { answerAdventureTalk, refreshAdventure, useAdventure } from '@/hooks/useAdventure';
 import { ticketSlots } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
@@ -16,11 +16,13 @@ import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
 import { captureHomeFrame, type HomeFrame } from './homeFrame';
 import { TalkBubble } from './TalkBubble';
-import { AdventureTalk } from './AdventureTalk';
+import { deferred } from '@/lib/deferred';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
 import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
 import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
+
+const AdventureTalk = deferred(() => import('./AdventureTalk').then((m) => m.AdventureTalk));
 
 const ARRIVE_DELAY_MS = 1400;
 const GIFT_COVER_MS = 400;

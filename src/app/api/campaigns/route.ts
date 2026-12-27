@@ -6,7 +6,8 @@ import CampaignUserStateModel from '@/lib/models/CampaignUserState';
 import { buildAudience } from '@/lib/campaigns/audience';
 import { evaluateCampaign, toCampaignPayload } from '@/lib/campaigns/eligibility';
 import { campaignProductRefs } from '@/lib/campaigns/tokens';
-import { bundleCatalog } from '@/lib/campaigns/bundleCatalog';
+import { resolveOffers } from '@/lib/campaigns/offerCatalog';
+import { grantsKey } from '@/lib/campaigns/offerContents';
 import StoreProductModel from '@/lib/models/StoreProduct';
 import type { CampaignProductInfo } from '@/lib/campaigns/types';
 
@@ -76,14 +77,22 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const guided = eligible.filter((c) => c.offer.layout);
-    const bundles = await bundleCatalog(guided.flatMap((c) => campaignProductRefs(c).charged));
-    for (const campaign of guided) {
-      campaign.bundles = Object.fromEntries(campaignProductRefs(campaign).charged.map((ref) => [ref, bundles[ref]]));
-    }
+    const offers = await resolveOffers(eligible);
+    eligible.forEach((campaign, index) => {
+      if (!offers[index].length) return;
+      campaign.contents = Object.fromEntries(
+        offers[index].map((offer) => [offer.elementId, grantsKey(offer.delivers)]),
+      );
+      if (campaign.offer.layout) {
+        campaign.bundles = Object.fromEntries(
+          offers[index].flatMap((offer) => (offer.bundle ? [[offer.elementId, offer.bundle]] : [])),
+        );
+      }
+    });
     return NextResponse.json({
-      campaigns: eligible.filter((c) => !c.offer.layout || c.testPreview ||
-        c.canvas.elements.filter((e) => e.action === 'buy_product').every((e) => !!c.bundles?.[e.productId ?? ''])),
+      campaigns: eligible.filter(
+        (campaign, index) => campaign.testPreview || offers[index].every((offer) => !offer.problem),
+      ),
       isPlus: audience.isPlus,
       viewer: { frogName: audience.frogName, flies: audience.balance },
     });

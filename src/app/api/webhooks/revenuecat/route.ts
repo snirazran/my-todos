@@ -14,6 +14,8 @@ import StoreProductModel, {
 import { packagesForStoreProduct } from '@/lib/revenuecatCatalog';
 import { packageRef } from '@/lib/campaigns/productRef';
 import { applyGrants } from '@/lib/campaigns/grants';
+import { claimCheckout } from '@/lib/campaigns/claimCheckout';
+import type { OfferCheckoutDoc } from '@/lib/models/OfferCheckout';
 import type { CampaignRewardGrant } from '@/lib/campaigns/types';
 import { sendAdConversion } from '@/lib/adpixels/server';
 import { applyRevenueCatAttributes } from '@/lib/attribution/server';
@@ -46,6 +48,7 @@ type ResolvedPurchase = {
   subscription: boolean;
   grants: CampaignRewardGrant[];
   flies: number;
+  checkout?: OfferCheckoutDoc | null;
 };
 
 const fliesIn = (grants: CampaignRewardGrant[]) =>
@@ -61,15 +64,36 @@ function packPurchase(pack: { id: string; amount: number }): ResolvedPurchase {
   };
 }
 
-function bundlePurchase(product: StoreProductDoc): ResolvedPurchase | null {
+function subscriptionPurchase(product: StoreProductDoc): ResolvedPurchase | null {
   const grants = storeProductGrants(product);
   if (!grants.length) return null;
+  return { id: product.productId, kind: 'bundle', subscription: true, grants, flies: fliesIn(grants) };
+}
+
+async function registeredPurchase(
+  userId: string,
+  event: any,
+  candidates: StoreProductDoc[],
+  presentedOffering: string | null,
+  purchasedAt: Date,
+): Promise<ResolvedPurchase | null> {
+  const picked = pickRegistered(candidates, presentedOffering);
+  if (picked?.kind === 'subscription') return subscriptionPurchase(picked);
+  if (event?.type !== 'NON_RENEWING_PURCHASE' || typeof event?.id !== 'string') return null;
+
+  const refs = (picked ? [picked] : candidates).map((item) => item.productId);
+  const checkout = await claimCheckout(userId, refs, event.id, purchasedAt);
+  const product = picked ?? candidates.find((item) => item.productId === checkout?.ref);
+  const grants =
+    checkout?.grants ??
+    (product && product.contents !== 'campaign' ? storeProductGrants(product) : []);
   return {
-    id: product.productId,
+    id: product?.productId ?? String(event.product_id),
     kind: 'bundle',
-    subscription: product.kind === 'subscription',
+    subscription: false,
     grants,
     flies: fliesIn(grants),
+    checkout,
   };
 }
 
@@ -84,8 +108,11 @@ function pickRegistered(candidates: StoreProductDoc[], presentedOffering: string
 }
 
 async function resolvePurchase(
+  userId: string,
+  event: any,
   storeProductId: string,
   presentedOffering: string | null,
+  purchasedAt: Date,
 ): Promise<ResolvedPurchase | null> {
   if (!storeProductId) return null;
   const pack = getFlyPackForProduct(storeProductId);
@@ -95,9 +122,7 @@ async function resolvePurchase(
   const direct = await StoreProductModel.find({
     $or: [{ productId: storeProductId }, { storeIds: storeProductId }],
   }).lean<StoreProductDoc[]>();
-  const registered = pickRegistered(direct, presentedOffering);
-  if (registered) return bundlePurchase(registered);
-  if (direct.length) return null;
+  if (direct.length) return registeredPurchase(userId, event, direct, presentedOffering, purchasedAt);
 
   const packages = await packagesForStoreProduct(storeProductId);
   if (!packages.length) return null;
@@ -107,8 +132,9 @@ async function resolvePurchase(
   const linked = await StoreProductModel.find({
     productId: { $in: packages.map((pkg) => packageRef(pkg.offeringId, pkg.packageId)) },
   }).lean<StoreProductDoc[]>();
-  const match = pickRegistered(linked, presentedOffering);
-  return match ? bundlePurchase(match) : null;
+  return linked.length
+    ? registeredPurchase(userId, event, linked, presentedOffering, purchasedAt)
+    : null;
 }
 
 function grantMoment(event: any, purchase: ResolvedPurchase): string | null {
@@ -128,6 +154,18 @@ function grantMoment(event: any, purchase: ResolvedPurchase): string | null {
 }
 
 async function finalizeCheckout(userId: string, purchase: ResolvedPurchase, eventId: string, purchasedAt: Date) {
+  if (purchase.checkout) {
+    const { campaignId, token } = purchase.checkout;
+    const converted = { converted: true, convertedAt: purchasedAt };
+    const reserved = await CampaignState.updateOne(
+      { userId, campaignId, 'checkout.token': token },
+      { $set: { ...converted, 'checkout.paid': true, 'checkout.eventId': eventId } },
+    );
+    if (!reserved.matchedCount) {
+      await CampaignState.updateOne({ userId, campaignId }, { $set: converted });
+    }
+    return;
+  }
   const ref = purchase.kind === 'pack' ? 'pack:' + purchase.id : purchase.id;
   // Match a single pending order. A replay cannot consume a later checkout.
   const recorded = await FlyPurchaseModel.findOne({ userId, eventId }).lean();
@@ -157,12 +195,13 @@ async function grantStorePurchase(userId: string, event: any): Promise<ResolvedP
     typeof event?.presented_offering_id === 'string' && event.presented_offering_id
       ? event.presented_offering_id
       : null;
-  const purchase = await resolvePurchase(storeProductId, presented);
+  const purchasedAt = Number.isFinite(Number(event?.purchased_at_ms))
+    ? new Date(Number(event.purchased_at_ms)) : new Date();
+  const purchase = await resolvePurchase(userId, event, storeProductId, presented, purchasedAt);
   if (!purchase) return null;
   const eventId = grantMoment(event, purchase);
   if (!eventId) return null;
-  const purchasedAt = Number.isFinite(Number(event.purchased_at_ms))
-    ? new Date(Number(event.purchased_at_ms)) : new Date();
+  const undelivered = !purchase.grants.length;
 
   await connectMongo();
   try {
@@ -175,6 +214,12 @@ async function grantStorePurchase(userId: string, event: any): Promise<ResolvedP
       flies: purchase.flies,
       kind: purchase.kind,
       grants: purchase.kind === 'bundle' ? purchase.grants : undefined,
+      campaignId: purchase.checkout?.campaignId,
+      campaignName: purchase.checkout?.campaignName,
+      optionId: purchase.checkout?.optionId,
+      optionLabel: purchase.checkout?.optionLabel,
+      checkoutToken: purchase.checkout?.token,
+      undelivered: undelivered || undefined,
       revenueUsd: Number.isFinite(Number(event?.price)) ? Number(event.price) : undefined,
       store: typeof event?.store === 'string' ? event.store : undefined,
       environment: typeof event?.environment === 'string' ? event.environment : undefined,
@@ -189,12 +234,23 @@ async function grantStorePurchase(userId: string, event: any): Promise<ResolvedP
     throw error;
   }
 
+  if (undelivered) {
+    console.error('Paid offer has no contents to deliver', { eventId, userId, productId: storeProductId });
+    return purchase;
+  }
+
   try {
     await applyGrants(userId, purchase.grants, {
       source: 'purchase',
       occurrenceKey: `revenuecat:${eventId}`,
       dayKey: new Date().toISOString().slice(0, 10),
-      meta: { productId: storeProductId, packId: purchase.id, kind: purchase.kind },
+      meta: {
+        productId: storeProductId,
+        packId: purchase.id,
+        kind: purchase.kind,
+        campaignId: purchase.checkout?.campaignId,
+        optionId: purchase.checkout?.optionId,
+      },
     });
   } catch (error) {
     await FlyPurchaseModel.deleteOne({ eventId });
@@ -313,6 +369,8 @@ export async function POST(req: NextRequest) {
           is_trial_conversion: event?.is_trial_conversion,
           renewal_number: event?.renewal_number,
           pack_id: delivered?.id,
+          campaign_id: delivered?.checkout?.campaignId,
+          element_id: delivered?.checkout?.optionId,
           fly_amount: delivered?.flies,
           price_usd: Number.isFinite(price) ? price : undefined,
           placement:

@@ -7,6 +7,7 @@ import { useReminderScheduler } from '@/hooks/useReminderScheduler';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { SECTIONS_KEY } from '@/hooks/useSections';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
+import { takeEarly } from '@/lib/earlyData';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { markFlyEarn } from '@/lib/flyEarn';
 import { dropBonuses, takeAwayBonuses, takeBonuses } from '@/lib/bonus/store';
@@ -137,8 +138,8 @@ type UseTaskDataOptions = {
 const fetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((res) => res.json());
 
-export const fetchTodayTasks = (url: string) =>
-  fetcher(url).then((data) => {
+export const fetchTodayTasks = async (url: string) =>
+  Promise.resolve((await takeEarly<any>(url)) ?? fetcher(url)).then((data) => {
     syncCandy(data?.flyStatus, data?.candies);
     takeAwayBonuses(data?.bonuses, data?.flyStatus?.balance);
     return withPendingToggles(data);

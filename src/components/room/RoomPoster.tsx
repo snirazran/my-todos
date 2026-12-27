@@ -24,7 +24,13 @@ import {
   roomWideMetrics,
   type RoomMetrics,
 } from '@/lib/room/geometry';
-import { preloadRoomFile, preloadTrainJourneyFile } from '@/lib/riveLoader';
+import {
+  TRAIN_JOURNEY_RIVE_URL,
+  preloadRiveAsset,
+  preloadRoomFile,
+  preloadTrainJourneyFile,
+} from '@/lib/riveLoader';
+import { whenSettled } from '@/lib/settled';
 import { cn } from '@/lib/utils';
 
 const WALLPAPER_SIDE_TILES = 2;
@@ -175,7 +181,7 @@ export const SHEET_LINE =
 export function RoomPoster({ className }: { className?: string }) {
   useEffect(() => {
     void preloadRoomFile();
-    void preloadTrainJourneyFile();
+    void preloadRiveAsset(TRAIN_JOURNEY_RIVE_URL).then(whenSettled).then(preloadTrainJourneyFile);
   }, []);
 
   const phone = roomPhoneCss();

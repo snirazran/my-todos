@@ -15,10 +15,8 @@ import {
   takeOnboardingCheckIn,
   type StreakSheetRequest,
 } from '@/hooks/useLoginStreak';
-import { StreakSheet } from '@/components/ui/streak/StreakSheet';
-import { StreakRescueSheet, type RescueOutcome } from '@/components/ui/streak/StreakRescueSheet';
+import type { RescueOutcome } from '@/components/ui/streak/StreakRescueSheet';
 import { useWidgetPinStore } from '@/lib/widget/pinStore';
-import { ShieldSheet } from '@/components/ui/streak/ShieldSheet';
 import {
   openShieldSheet,
   revalidateShields,
@@ -36,6 +34,11 @@ import {
 import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import type { CheckInResult, LoginStreakRescue, RescueResult } from '@/lib/streak/types';
 import type { ShieldOffer } from '@/lib/shields/types';
+import { deferred } from '@/lib/deferred';
+
+const StreakSheet = deferred(() => import('@/components/ui/streak/StreakSheet').then((m) => m.StreakSheet), { priority: 1 });
+const StreakRescueSheet = deferred(() => import('@/components/ui/streak/StreakRescueSheet').then((m) => m.StreakRescueSheet), { priority: 1 });
+const ShieldSheet = deferred(() => import('@/components/ui/streak/ShieldSheet').then((m) => m.ShieldSheet));
 
 let rescueShownId: string | null = null;
 

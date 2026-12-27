@@ -32,8 +32,10 @@ export const CAMPAIGN_TRIGGERS = [
   'trade_ready',
   'weekly_ready',
   'task_completed',
+  'day_cleared',
   'focus_completed',
   'quest_claimed',
+  'puzzle_completed',
   'streak_milestone',
   'insufficient_flies',
   'wishlist_pinned',
@@ -49,8 +51,10 @@ export const TRIGGER_LABELS: Record<CampaignTrigger, string> = {
   trade_ready: 'Trade-Up available',
   weekly_ready: 'Weekly recap ready',
   task_completed: 'Task completed',
+  day_cleared: 'Day cleared',
   focus_completed: 'Focus session finished',
   quest_claimed: 'Quest reward claimed',
+  puzzle_completed: 'Puzzle completed',
   streak_milestone: 'Streak milestone hit',
   insufficient_flies: "Can't afford an item",
   wishlist_pinned: 'Pinned a goal',
@@ -68,10 +72,14 @@ export const TRIGGER_HELP: Record<CampaignTrigger, string> = {
     'Once per app session, right after the campaign list loads. The everyday trigger — pair it with tight caps.',
   task_completed:
     'Every time a task is ticked off on the home list, including the frog task.',
+  day_cleared:
+    'The last open task on the home list is ticked off. A day with a single task counts too.',
   focus_completed:
     'A focus phase of a Frogodoro session runs to its end. Breaks and manual stops do not count.',
   quest_claimed:
     'A quest, objective, season day or streak reward is claimed — fired once the reward reveal finishes, never over it.',
+  puzzle_completed:
+    'The last puzzle piece lands and the outfit is earned. Shows once the puzzle is closed.',
   streak_milestone:
     'The login streak extends on the daily check-in. Set a minimum so it only fires on the days worth celebrating.',
   insufficient_flies:
@@ -85,6 +93,14 @@ export const TRIGGER_HELP: Record<CampaignTrigger, string> = {
   returned_after_absence:
     'First session after a gap of at least a day. Fires alongside "App opened", and outranks it when both match.',
 };
+
+export const REVIEW_TRIGGERS: CampaignTrigger[] = [
+  'streak_milestone',
+  'day_cleared',
+  'puzzle_completed',
+  'focus_completed',
+  'quest_claimed',
+];
 
 /** The one number each trigger can be narrowed by, if any. */
 export type TriggerOption = {
@@ -695,6 +711,7 @@ export type CampaignSchedule = {
 export type CampaignPayload = {
   pacing?: Pick<CampaignCaps, 'sessionMax' | 'deviceGapHours' | 'nativeReview'>;
   testPreview?: boolean;
+  firedBy?: CampaignTrigger;
   lastWeek?: string;
   round?: number;
   id: string;
@@ -720,6 +737,7 @@ export type CampaignPayload = {
   firstShownAt?: string | null;
   products?: Record<string, CampaignProductInfo>;
   bundles?: Record<string, BundleDisplay>;
+  contents?: Record<string, string>;
 };
 
 export type BundleDisplay = { flies: number; name: string; rarity: string; art?: string; itemId: string };

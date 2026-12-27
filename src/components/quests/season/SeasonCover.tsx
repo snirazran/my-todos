@@ -7,7 +7,7 @@ import type { ItemDef } from '@/lib/skins/catalog';
 import type { FrogStampIndices } from '@/lib/frogStampEngine';
 import type { QuestSeasonView } from '@/lib/quests/seasons';
 import { useSeasonPalette, type SeasonPalette } from '@/lib/seasonPalette';
-import { DEFAULT_SEASON_PALETTE, paletteFromSeed } from '@/lib/seasonPaletteCore';
+import { DEFAULT_SEASON_PALETTE, WINTER_SEASON_PALETTE } from '@/lib/seasonPaletteBase';
 import { cn } from '@/lib/utils';
 import styles from './SeasonCover.module.css';
 
@@ -16,7 +16,7 @@ type CoverSeason = Pick<QuestSeasonView, 'images' | 'focus' | 'startsAt' | 'set'
 
 const SCENES = {
   pond: { phone: '/lake/scene.webp', wide: '/lake/wide.webp', pad: PAD_SRC, palette: DEFAULT_SEASON_PALETTE },
-  winter: { phone: '/lake/scene-winter.webp', wide: '/lake/wide-winter.webp', pad: '/lake/pad-winter.webp', palette: paletteFromSeed(0xff2f7fb8) },
+  winter: { phone: '/lake/scene-winter.webp', wide: '/lake/wide-winter.webp', pad: '/lake/pad-winter.webp', palette: WINTER_SEASON_PALETTE },
 };
 
 function seasonScene(startsAt?: string) {

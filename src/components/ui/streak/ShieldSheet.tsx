@@ -9,7 +9,7 @@ import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/uiStore';
 import { hapticSuccess } from '@/lib/haptics';

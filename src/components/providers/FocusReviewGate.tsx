@@ -11,13 +11,13 @@ import {
 import useSWR from 'swr';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import {
-  FocusWrapUp,
-  type PendingReview,
-  type ReviewOutcome,
-  type WrapUpOrigin,
-  type WrapUpScene,
+import type {
+  PendingReview,
+  ReviewOutcome,
+  WrapUpOrigin,
+  WrapUpScene,
 } from '@/components/ui/FocusWrapUp';
+import { deferred } from '@/lib/deferred';
 import {
   SESSION_ENDED_EVENT,
   endedSessionDetail,
@@ -27,6 +27,8 @@ import {
   type SessionEndedDetail,
 } from '@/lib/frogodoroStore';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
+
+const FocusWrapUp = deferred(() => import('@/components/ui/FocusWrapUp').then((m) => m.FocusWrapUp), { priority: 2 });
 
 type ReviewResponse = { session?: PendingReview | null };
 

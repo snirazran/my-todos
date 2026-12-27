@@ -10,7 +10,7 @@ function BuyButton({ campaign, button, onBuy }: {
 }) {
   const fill = useTokenFill(campaign, button);
   const price = fill('{price}');
-  const bundle = campaign.bundles?.[button.productId ?? ''];
+  const bundle = campaign.bundles?.[button.id];
   return (
     <button type="button" onClick={onBuy} aria-label={bundle ? 'Buy ' + bundle.name + ' bundle for ' + price : 'Choose a product'}
       className="mt-4 min-h-12 w-full break-words rounded-xl bg-[#256c3c] px-2 py-2 text-base font-black text-white shadow-[0_3px_0_#164828] transition hover:bg-[#1d5b30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#164828] active:translate-y-0.5 active:shadow-none">
@@ -37,7 +37,7 @@ export function BundleOffer({ campaign, clock, onActivate, onDismiss }: {
       </div>
       <div className={cn('mx-auto mt-6 grid gap-2.5', choice ? 'grid-cols-2' : 'max-w-[260px]')}>
         {buttons.map((button, index) => {
-          const bundle = campaign.bundles?.[button.productId ?? ''];
+          const bundle = campaign.bundles?.[button.id];
           const highlight = choice && campaign.offer.recommended === index;
           return (
             <article key={button.id} className={cn('relative flex min-w-0 flex-col items-center rounded-[20px] border-[3px] px-2 pb-3 pt-5',

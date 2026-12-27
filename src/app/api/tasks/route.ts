@@ -3155,12 +3155,15 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
   const dateParam = url.searchParams.get('date');
   const todayLocal = getZonedToday(tz);
   const date = dateParam ?? todayLocal;
-  const tasks: TaskDoc[] = await TaskModel.find(
-    dayCandidateFilter(userId, date),
-  )
-    .sort({ order: 1 })
-    .lean<TaskDoc[]>()
-    .exec();
+  const [tasks, sectionDocs, economyConfig, inbox] = await Promise.all([
+    TaskModel.find(dayCandidateFilter(userId, date))
+      .sort({ order: 1 })
+      .lean<TaskDoc[]>()
+      .exec(),
+    TaskSectionModel.find({ userId }).sort({ order: 1 }).lean(),
+    loadFlyEconomyConfig(),
+    date === todayLocal ? openBonusInbox(userId, todayLocal) : null,
+  ]);
   const filtered = tasks.filter((t: TaskDoc) => occursOnDate(t, date, tz));
   const weeklyIdsForUI = new Set(
     filtered
@@ -3175,10 +3178,6 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
     tz,
     date === todayLocal ? missedRuns : undefined,
   );
-  const economyConfig = await loadFlyEconomyConfig();
-  const inbox = date === todayLocal
-    ? await openBonusInbox(userId, todayLocal)
-    : null;
   const ahead = inbox
     ? await streakBonusesAhead({
         userId,
@@ -3244,11 +3243,7 @@ async function handleDailyGet(req: NextRequest, userId: string, tz: string) {
       };
     })
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const [{ flyStatus, hungerStatus, dailyTasksCount }, sectionDocs] =
-    await Promise.all([
-      currentFlyStatus(userId, tz),
-      TaskSectionModel.find({ userId }).sort({ order: 1 }).lean(),
-    ]);
+  const { flyStatus, hungerStatus, dailyTasksCount } = await currentFlyStatus(userId, tz);
   return NextResponse.json({
     date,
     tasks: output,

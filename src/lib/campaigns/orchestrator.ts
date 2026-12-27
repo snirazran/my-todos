@@ -214,7 +214,7 @@ export const useCampaignStore = create<Store>((set, get) => ({
       .sort(rank)[0];
     if (!best) return;
     // Only a weekly impression should write the week back to the server.
-    const candidate = { ...best, lastWeek: trigger === 'weekly_ready' ? context.week : undefined };
+    const candidate = { ...best, firedBy: trigger, lastWeek: trigger === 'weekly_ready' ? context.week : undefined };
 
     const waiting = state.pending && state.pendingUntil > now ? state.pending : null;
     if (waiting && (waiting.id === best.id || rank(best, waiting) >= 0)) return;
@@ -266,7 +266,7 @@ export const useCampaignStore = create<Store>((set, get) => ({
     if (campaign.pacing?.nativeReview) {
       set({ pending: null, pendingUntil: 0, shownIds: [...state.shownIds, campaign.id] });
       if (!campaign.testPreview) void import('@/lib/rateApp').then(({ maybeRequestAppRating }) =>
-        maybeRequestAppRating('streak_goal', () => void reportEvent(campaign.id, 'impression', undefined, campaign)));
+        maybeRequestAppRating(campaign.firedBy ?? 'streak_milestone', () => void reportEvent(campaign.id, 'impression', undefined, campaign)));
       return;
     }
     const blocking = isBlockingTemplate(campaign.template);

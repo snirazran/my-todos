@@ -1,9 +1,10 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
+import { loadSentryExtras } from '@/lib/sentryExtras';
 
 export async function openBugReport(): Promise<boolean> {
-  const feedback = Sentry.getFeedback();
+  const { getFeedback } = await loadSentryExtras();
+  const feedback = getFeedback();
   if (!feedback) return false;
   const form = await feedback.createForm();
   form.appendToDom();

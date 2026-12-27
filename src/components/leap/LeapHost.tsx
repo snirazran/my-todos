@@ -24,14 +24,19 @@ import {
   onLeapPlusPitch,
   welcomeLeapPlusPitch,
 } from './leapPlusPitch';
-import { ClimbMoment, type Climb } from './moments/ClimbMoment';
-import { GoalMoment, type GoalChoice } from './moments/GoalMoment';
-import { JoinMoment, openJoinGifts } from './moments/JoinMoment';
-import { PlusMoment } from './moments/PlusMoment';
-import { revealWeekPrizes, WeekMoment, weekResultWorthShowing } from './moments/WeekMoment';
+import { deferred } from '@/lib/deferred';
+import type { Climb } from './moments/ClimbMoment';
+import type { GoalChoice } from './moments/GoalMoment';
+import { openJoinGifts, revealWeekPrizes, weekResultWorthShowing } from './moments/results';
 import { LEAP_PROGRESS_EVENT } from './syncLeapHop';
 import { requestLeapClaim, revealLeapClaim } from './useLeapClaim';
 import { claimJoinGifts, patchLeap, useLeapView } from './useLeapView';
+
+const ClimbMoment = deferred(() => import('./moments/ClimbMoment').then((m) => m.ClimbMoment));
+const GoalMoment = deferred(() => import('./moments/GoalMoment').then((m) => m.GoalMoment));
+const JoinMoment = deferred(() => import('./moments/JoinMoment').then((m) => m.JoinMoment));
+const PlusMoment = deferred(() => import('./moments/PlusMoment').then((m) => m.PlusMoment));
+const WeekMoment = deferred(() => import('./moments/WeekMoment').then((m) => m.WeekMoment));
 
 type Moment =
   | { kind: 'join'; join: LeapJoin }

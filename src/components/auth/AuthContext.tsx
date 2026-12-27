@@ -14,6 +14,7 @@ import {
   establishSessionCookie,
   sessionCookieNeedsRefresh,
 } from '@/lib/authCookie';
+import { dropEarlyData } from '@/lib/earlyData';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 
 interface AuthContextType {
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // state without calling stopTimer(), which would clear the shared
         // server timer that another signed-in device may still be using.
         useFrogodoroStore.getState().resetLocalTimer();
+        dropEarlyData();
         await clearSessionCookie();
       }
       setLoading(false);

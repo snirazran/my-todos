@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { mutate } from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { postPlusPreview, usePlusPreview } from '@/hooks/usePlusPreview';
 import {

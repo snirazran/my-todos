@@ -17,6 +17,7 @@ const { campaignProductRefs, textPriceRef, fillTokens } = await import('@/lib/ca
 const { toCampaignPayload, evaluateCampaign, personalDeadline } = await import('@/lib/campaigns/eligibility');
 const { reviewCampaign, blocksGoingLive } = await import('@/lib/campaigns/review');
 const { CAMPAIGN_STARTERS } = await import('@/components/ui/admin/campaigns/starters');
+const { useCampaignStore } = await import('@/lib/campaigns/orchestrator');
 const { describeBundle } = await import('@/lib/campaigns/bundles');
 
 function offer(key = 'choice') {
@@ -92,4 +93,31 @@ test('guided offers disclose every grant and reject extra or unavailable items',
   assert.equal(describeBundle(grants, items).flies,50);
   assert.equal(describeBundle(grants, []), undefined);
   assert.equal(describeBundle([...grants,grants[1]], items), undefined);
+});
+test('native rating requests accept only good moments', () => {
+  const draft = offer('rating');
+  for (const event of ['streak_milestone', 'day_cleared', 'puzzle_completed', 'focus_completed', 'quest_claimed']) {
+    draft.triggers = [{ event }];
+    assert.equal(blocksGoingLive(reviewCampaign(draft)), false, event);
+  }
+  for (const event of ['session_start', 'insufficient_flies', 'shop_abandoned']) {
+    draft.triggers = [{ event: 'day_cleared' }, { event }];
+    assert.equal(blocksGoingLive(reviewCampaign(draft)), true, event);
+  }
+});
+test('clearing the day outranks the plain task trigger that fires with it', () => {
+  const day = { ...offer('announcement'), priority: 50 };
+  const task = { ...day, id: 'task' };
+  day.triggers = [{ event: 'day_cleared' }];
+  task.triggers = [{ event: 'task_completed' }];
+  globalThis.window = { location: { pathname: '/' }, localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 0, clearTimeout() {} };
+  const store = useCampaignStore.getState();
+  store.setCampaigns([toCampaignPayload(task), toCampaignPayload(day)]);
+  store.setBusy('test', true);
+  store.emit('day_cleared');
+  store.emit('task_completed');
+  const { pending } = useCampaignStore.getState();
+  assert.equal(pending.id, 'starter');
+  assert.equal(pending.firedBy, 'day_cleared');
+  delete globalThis.window;
 });

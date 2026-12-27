@@ -1,5 +1,6 @@
 import mongoose, { Schema, type Model } from 'mongoose';
 import { REWARD_KINDS, type CampaignRewardGrant } from '@/lib/campaigns/types';
+import { PRODUCT_CONTENTS, type ProductContents } from '@/lib/campaigns/offerContents';
 
 export const STORE_PRODUCT_STORES = ['apple', 'google', 'web', 'all'] as const;
 export type StoreProductStore = (typeof STORE_PRODUCT_STORES)[number];
@@ -14,6 +15,7 @@ export type StoreProductDoc = {
   kind: StoreProductKind;
   /** Display only — the real price always comes from the store at runtime. */
   priceHint: string;
+  contents: ProductContents;
   flies: number;
   grants: CampaignRewardGrant[];
   offeringId: string;
@@ -43,6 +45,7 @@ const StoreProductSchema = new Schema<StoreProductDoc>(
     store: { type: String, enum: [...STORE_PRODUCT_STORES], default: 'all' },
     kind: { type: String, enum: [...STORE_PRODUCT_KINDS], default: 'consumable' },
     priceHint: { type: String, default: '' },
+    contents: { type: String, enum: [...PRODUCT_CONTENTS], default: 'product' },
     flies: { type: Number, default: 0, min: 0 },
     grants: { type: [GrantSchema], default: [] },
     offeringId: { type: String, default: '' },

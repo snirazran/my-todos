@@ -1,3 +1,4 @@
+import type { ProductContents } from './offerContents';
 import type { CampaignRewardGrant } from './types';
 
 export type OfferProductKind = 'consumable' | 'non_consumable' | 'subscription';
@@ -24,6 +25,7 @@ export type OfferProductRow = {
   source: 'shop' | 'registered';
   kind: OfferProductKind;
   priceHint: string;
+  contents: ProductContents;
   grants: CampaignRewardGrant[];
   offeringId: string;
   packageId: string;
@@ -62,6 +64,7 @@ export type OfferProductInput = {
   label: string;
   kind?: OfferProductKind;
   priceHint?: string;
+  contents?: ProductContents;
   grants: CampaignRewardGrant[];
   appleOfferId?: string;
   googleOfferId?: string;

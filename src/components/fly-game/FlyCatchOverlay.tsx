@@ -6,7 +6,13 @@ import { animate, type AnimationPlaybackControls } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useFlyCatchOverlay } from '@/lib/flyCatchOverlayStore';
-import ThornHop from './ThornHop';
+import { deferred } from '@/lib/deferred';
+
+const ThornHop = deferred<{
+  embedded?: boolean;
+  visible?: boolean;
+  onExit?: (href?: string) => void;
+}>(() => import('./ThornHop').then((m) => m.default), { priority: 4 });
 
 const NAV_SHIFT = 130;
 const MAIN_Z_RAISED = '120';

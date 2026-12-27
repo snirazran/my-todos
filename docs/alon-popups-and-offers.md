@@ -6,14 +6,14 @@ Open **Admin → Popups & offers** at `/admin/popups`. For a finished PNG with t
 
 1. **Name it** at the top. Use an internal name such as `December • Winter bundles`. Uploading saves the campaign. Duplicate an existing live campaign before experimenting.
 2. **Drop in your PNG** or use **Upload artwork**. The popup takes the file’s shape. Include the illustrations, bundle contents and any recommendation frame in the image. Leave space for live prices, the timer and a visible close button.
-3. **Click Left bundle** on the artwork or in the layer list. Choose the product for the left side. Pick **Price only** if the green button is already drawn in your PNG. Drag it onto the button and pull the corners to cover the whole target.
-4. **Click Right bundle** and choose a different product. Check the contents against the illustration on that side. Two bundles can cost the same and deliver different items.
+3. **Click Left bundle** on the artwork or in the layer list. Choose the price product for the left side, then add the flies and the cosmetic under **The buyer gets**. Pick **Price only** if the green button is already drawn in your PNG. Drag it onto the button and pull the corners to cover the whole target.
+4. **Click Right bundle** and choose a different product. Check the contents against the illustration on that side. For two bundles at one price, use the A and B products.
 5. **Click Timer** and choose **48h**. Drag it into place. Keep the close button visible, with space between it and the purchase targets.
 6. **Preview** both phone and desktop, then **Save draft**. Use **Rules**, **Audience** and **Launch** to decide when it appears, who sees it and how to test it.
 
 For a single bundle, choose **Single offer · 1PO** and connect just one product. For a free gift, announcement or a different product mix, start with **Custom popup**. A plain popup starts with a close button. Add **Text**, **Image** or **Button**, then set **When tapped** on the button.
 
-**No finished artwork yet?** Switch a 1PO or 2PO to **Auto layout**. Enter the headline, pick the products and set the timer. For two choices, select a recommended bundle or neither. Frogress draws the cards from the registered contents. Product choices carry between the two modes. The headline and gold frame belong to Auto layout. Your PNG and extra layers belong to My artwork.
+**No finished artwork yet?** Switch a 1PO or 2PO to **Auto layout**. Enter the headline, pick the products and set the timer. For two choices, select a recommended bundle or neither. Frogress draws the cards from the contents you chose. Product choices carry between the two modes. The headline and gold frame belong to Auto layout. Your PNG and extra layers belong to My artwork.
 
 ## What to select
 
@@ -33,14 +33,38 @@ PNG, JPG and WebP images can be up to 10 MB. Transparent PNGs work. Rive files c
 
 **Older drafts** may have a full-size layer named “Card — delete once artwork is uploaded”. If it covers your PNG, select that layer and remove it. Check the preview before saving.
 
-## If the product is missing
+## What each option delivers
 
-Each 1PO or 2PO option needs one registered **one-time consumable** containing a positive Flies grant and exactly one available cosmetic item with quantity 1. Two choices need two different products. The saved product controls delivery. Changing the image or the button label does not change the reward.
+**The product sets the price. The campaign sets the contents.** After you choose a price product on a side, a box called **The buyer gets** opens under it. Add the flies and one cosmetic item there. A new skin, a different amount or a seasonal offer needs no new store product and no store review.
 
-1. Create a one-time store product per bundle in the stores you plan to support. Use App Store Connect for iOS, Google Play Console for Android and Paddle for web.
-2. In RevenueCat, group the matching store versions into **one package per bundle** inside an offering. Keep the left and right packages separate. Use dedicated product IDs so support can identify the bundle.
-3. In the product picker, click **Refresh from RevenueCat**. Under **New in RevenueCat**, click **Set up**, give the package a clear name, add the Flies and Cosmetic item grants and choose **Save and use**. Existing packages appear under **Your offers**.
-4. Check each store badge and the exact item and quantity. Editing a shared product can affect other campaigns. If a package is missing, check the offering and ask Snir to verify the RevenueCat project and catalog access. Keep server keys out of the artwork and editor.
+- Each 1PO or 2PO option needs a positive Flies amount and exactly one available cosmetic item, quantity 1. Launch blocks anything else.
+- A 2PO needs two different products. For two options at the same price, use the A and B copies of that price.
+- **Contents are locked when checkout starts.** Editing or deleting the campaign does not change what a pending purchase delivers. Someone who still has the old popup open is asked to reopen the app before paying.
+- If the contents are drawn into your PNG, change the PNG and the contents together. The server delivers what is written in **The buyer gets**.
+- **Launch → Purchases** shows what sold per option and contents, and what each buyer received. Changing the contents starts a new line, so tests stay separate.
+- **Paid, but nothing was delivered** appears in Launch if a payment arrives without a matching campaign checkout. Deliver by hand or refund.
+
+### One-time setup of the price products
+
+Create these eight once, as **consumables**, in App Store Connect, Google Play Console and Paddle (one Paddle price each).
+
+| Product ID | Price | Display name | Description |
+| --- | --- | --- | --- |
+| `offer_199_a` | $1.99 | Mini Special Offer A | Mini bundle A: flies and a cosmetic item |
+| `offer_199_b` | $1.99 | Mini Special Offer B | Mini bundle B: flies and a cosmetic item |
+| `offer_499_a` | $4.99 | Small Special Offer A | Small bundle A: flies and a cosmetic item |
+| `offer_499_b` | $4.99 | Small Special Offer B | Small bundle B: flies and a cosmetic item |
+| `offer_999_a` | $9.99 | Big Special Offer A | Big bundle A: flies and a cosmetic item |
+| `offer_999_b` | $9.99 | Big Special Offer B | Big bundle B: flies and a cosmetic item |
+| `offer_1999_a` | $19.99 | Mega Special Offer A | Mega bundle A: flies and a cosmetic item |
+| `offer_1999_b` | $19.99 | Mega Special Offer B | Mega bundle B: flies and a cosmetic item |
+
+1. **Keep every display name and description different.** Apple allows 30 and 45 characters. A developer reported a rejection under guideline 2.3.2 for promoted purchases that shared one name and description. Leave App Store promotion off for these products.
+2. In App Store Connect, attach a screenshot of a real offer popup and write in the review notes: "The app shows the exact number of flies and the exact cosmetic item before purchase. Nothing is random."
+3. In RevenueCat, make one offering called `offers` with eight packages, one per product ID. Attach the iOS, Android and web version to each package. Mark the products as consumable, so the same person can buy the price again in a later campaign. Do not make `offers` the current offering, because the fly shop reads the current one.
+4. In the product picker, click **Refresh from RevenueCat**, then **Set up** on each package. Keep **Set in each campaign** and choose **Save and use**. Put the price in the name, such as `Offer $1.99 · A`.
+
+You need a new store product only for a new price. **Always the same** in the setup form keeps the old behavior, with fixed contents saved on the product. Products you already set up stay that way until you change them.
 
 ## Delivery settings
 

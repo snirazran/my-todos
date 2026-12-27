@@ -25,10 +25,12 @@ import {
   type FlySource,
   type RevealCatalog,
 } from '@/components/ui/questRewardReveal';
-import { LotusBonus } from '@/components/ui/lotus-bonus/LotusBonus';
 import { lotusSteps } from '@/components/ui/lotus-bonus/ladder';
 import { cn } from '@/lib/utils';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
+import { deferred } from '@/lib/deferred';
+
+const LotusBonus = deferred(() => import('@/components/ui/lotus-bonus/LotusBonus').then((m) => m.LotusBonus));
 
 type RolledSummary = QuestRewardSummary & {
   rolled?: {
