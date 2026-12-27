@@ -335,8 +335,7 @@ const MerchantFrog = memo(
               width: '100%',
               height: '100%',
               display: 'block',
-              opacity: ready ? 1 : 0,
-              transition: 'opacity 150ms ease-out',
+              visibility: ready ? 'visible' : 'hidden',
             }}
           />
         )}
