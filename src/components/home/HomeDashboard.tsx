@@ -13,7 +13,6 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
-import BacklogTray from '@/components/board/BacklogTray';
 import { ReminderArrival } from './ReminderArrival';
 import { HomeReview } from '@/components/insights/HomeReview';
 import { TASK_SAVED_EVENT } from '@/lib/hints/guides';
@@ -40,13 +39,13 @@ import {
 import Fly from '@/components/ui/fly';
 import TaskList from '@/components/ui/TaskList';
 import { GuestAccountBanner } from '@/components/ui/GuestAccountBanner';
-import QuickAddSheet from '@/components/ui/QuickAddSheet';
+import { FrogodoroSheet, QuickAddSheet } from '@/components/ui/deferredSheets';
+import { deferred } from '@/lib/deferred';
 import {
   QUICK_ADD_EVENT,
   clearQuickAdd,
   consumeQuickAdd,
 } from '@/lib/widget/quickAdd';
-import FrogodoroSheet from '@/components/ui/FrogodoroSheet';
 import { isContainerTaskId } from '@/lib/focusSubject';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { Icon } from '@/components/ui/Icon';
@@ -65,7 +64,7 @@ import { FlyPad } from '@/components/ui/FlyPad';
 import { CandyJarCard } from '@/components/ui/candy/CandyJarCard';
 import { DayMeter } from '@/components/home/DayMeter';
 import { StatusDock } from '@/components/home/StatusDock';
-import { getQuestsUrl } from '@/components/ui/QuestsPanel';
+import { getQuestsUrl } from '@/lib/quests/questsUrl';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
 import { useFrogTongue, TONGUE_STROKE } from '@/hooks/useFrogTongue';
 import { useNotification } from '@/components/providers/NotificationProvider';
@@ -124,6 +123,11 @@ import type {
 } from '@/lib/quests/types';
 
 // Force re-compilation of this file to pick up useTaskData.tsx change
+
+const BacklogTray = deferred(
+  () => import('@/components/board/BacklogTray').then((m) => m.default),
+  { priority: 1 },
+);
 
 const FLY_PX = 40;
 type HomeTab = 'all' | 'today';

@@ -53,7 +53,6 @@ import {
 import { BaseSheet } from '@/components/ui/BaseSheet';
 
 import { TradePanel } from './TradePanel';
-import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
 import { ShopGiftPopup } from '@/components/ui/shop/ShopGiftPopup';
 import { WishlistButton } from './WishlistButton';
 import { WishlistSheet } from './WishlistSheet';
@@ -61,7 +60,8 @@ import { SavedLooksButton } from './LooksRow';
 import { SaveOutfitButton, SavedOutfitsGrid, useOutfitSaver } from './SavedOutfits';
 import { StyleShuffleClosetButton } from '@/components/ui/SkinRotation';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
-import { PlusUpgradeModal, type PaywallPreviewItem } from '@/components/ui/PlusUpgradeModal';
+import { GiftBoxOpening, PlusUpgradeModal } from '@/components/ui/deferredSheets';
+import type { PaywallPreviewItem } from '@/components/ui/PlusUpgradeModal';
 import { TradePanelSkeleton, WardrobeGridSkeleton } from '@/components/ui/Skeleton';
 import { mutateBackgrounds, type BackgroundItem } from '@/hooks/useBackgrounds';
 import {

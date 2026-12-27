@@ -51,7 +51,7 @@ export const ROOM_CATALOG = rawCatalog as unknown as Catalog;
 
 export const ROOM_DEFAULT_COLOUR = 'default';
 
-const themeById = (id: string) =>
+export const themeById = (id: string) =>
   ROOM_CATALOG.themes.find((theme) => theme.id === id) ?? null;
 
 export const ROOM_DEFAULT_THEME =

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { TagsView } from './quick-add/TagsView';
 import { useTagManager } from './quick-add/useTagManager';
-import { PlusUpgradeModal } from './PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 
 interface Props {
   open: boolean;

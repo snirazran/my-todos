@@ -5,6 +5,7 @@ import {
   Rive,
   RiveFile,
 } from '@rive-app/react-canvas-lite';
+import { ensureFrogArt } from './frogArt';
 import { preloadFrogFile } from './riveLoader';
 
 /**
@@ -186,6 +187,11 @@ function processNext() {
   } while (job?.cancelled);
   if (!job) return;
   current = job;
+  void ensureFrogArt(job.indices).then(() => render(job));
+}
+
+function render(job: Job) {
+  if (!riveFile || !masterCanvas) return;
   // Render the master at the target's exact backing size so the vector art
   // rasterizes at native display resolution and the stamp is a 1:1 copy — no
   // rescaling, so every preview is as sharp as a live canvas.

@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import { hapticTick } from '@/lib/haptics';
 import { Icon } from '@/components/ui/Icon';
 import { HEADER_CONTROL_ICON_BUTTON } from '@/components/ui/MobileHeaderActions';
-import { StyleShuffleSheet } from '@/components/ui/skins/StyleShuffleSheet';
 import { ROTATION_INTERVAL_MS, isRotationInterval } from '@/lib/skins/styleShuffle';
 import {
   labelForInterval,
@@ -16,6 +15,9 @@ import {
   rotateOnce,
   useShuffleInterval,
 } from '@/lib/skins/styleShuffleClient';
+import { deferred } from '@/lib/deferred';
+
+const StyleShuffleSheet = deferred(() => import('@/components/ui/skins/StyleShuffleSheet').then((m) => m.StyleShuffleSheet), { host: true });
 
 const LEGACY_STORAGE_KEY = 'skinRotationInterval';
 const AUTO_CHECK_MS = 15 * 60 * 1000;

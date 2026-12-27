@@ -4,14 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import useSWR from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
-import { MemoryBook } from '@/components/ui/memories/MemoryBook';
-import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { markMemoriesSeen, useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 import type { EarnedKeepsake } from '@/lib/friends/social';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { holdAutoPopups, useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
+import { deferred } from '@/lib/deferred';
+
+const MemoryBook = deferred(() => import('@/components/ui/memories/MemoryBook').then((m) => m.MemoryBook), { host: true });
+const MemoryMoment = deferred(() => import('@/components/ui/memories/MemoryMoment').then((m) => m.MemoryMoment), { priority: 4 });
 
 const MEMORY_HOLD = 'friend-memory';
 const SEEN_KEY = 'frogress:memories-seen:';

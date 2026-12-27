@@ -496,7 +496,7 @@ export default function TryPage() {
       <div className="fixed left-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[90] flex items-center gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/frogress-icon.png"
+          src="/192x192.png"
           alt=""
           className="h-8 w-8 rounded-[10px] shadow-[0_2px_0_0_rgba(0,0,0,0.25)]"
         />
@@ -792,7 +792,7 @@ export default function TryPage() {
                   <div className="flex items-center gap-3.5 p-4">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/frogress-icon.png"
+                      src="/192x192.png"
                       alt=""
                       className="h-16 w-16 shrink-0 rounded-[18px] shadow-[0_2px_0_0_rgba(0,0,0,0.15)]"
                     />
@@ -842,7 +842,7 @@ export default function TryPage() {
                               <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl bg-white">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                  src="/frogress-icon.png"
+                                  src="/192x192.png"
                                   alt=""
                                   className="h-7 w-7 rounded-lg"
                                 />

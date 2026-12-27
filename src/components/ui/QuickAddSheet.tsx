@@ -56,7 +56,7 @@ import {
   releaseHeldTaskEntrances,
 } from '@/lib/taskEntrance';
 import { useNotification } from '@/components/providers/NotificationProvider';
-import { PlusUpgradeModal } from './PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { PickerSheet } from './quick-add/PickerSheet';
 import { QuickAddTip } from './quick-add/QuickAddTip';
 import { TagManagerSheet } from './quick-add/TagManagerSheet';

@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { notFound } from 'next/navigation';
 import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
-import { GiftRevealOverlay, fliesPrize } from '@/components/ui/gift-box/GiftRevealOverlay';
+import { GiftRevealOverlay } from '@/components/ui/gift-box/GiftRevealOverlay';
+import { fliesPrize } from '@/lib/fliesPrize';
 import { RewardCard } from '@/components/ui/gift-box/RewardCard';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { PackOpening } from '@/components/ui/packs/PackOpening';

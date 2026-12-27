@@ -15,13 +15,15 @@ import { packTierForColor } from '@/lib/packs/tiers';
 import { isScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
 import { CATALOG } from '@/lib/skins/catalog';
 import { CandyDrop, CandyPanel } from '@/components/ui/candy/CandyDrop';
-import { CandyTime } from '@/components/ui/candy/CandyTime';
 import { CandyToss } from '@/components/ui/candy/CandyToss';
-import { JarWin } from '@/components/ui/candy/JarWin';
 import { endWonToss, landCandy, startCandy, useCandy, winJar } from '@/lib/bonus/candy';
 import { BonusMoment } from './BonusMoment';
 import { BonusIcon, BonusTag, bonusWords } from './BonusTag';
 import styles from './Bonus.module.css';
+import { deferred } from '@/lib/deferred';
+
+const CandyTime = deferred(() => import('@/components/ui/candy/CandyTime').then((m) => m.CandyTime));
+const JarWin = deferred(() => import('@/components/ui/candy/JarWin').then((m) => m.JarWin));
 
 const QUIET_ROUTES = ['/onboarding', '/login', '/register', '/oauth', '/admin'];
 const BIG_DELAY_MS = 1100;

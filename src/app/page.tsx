@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import HomeDashboard from '@/components/home/HomeDashboard';
+import { HomeEntry } from '@/components/home/HomeEntry';
 import { PublicHomepage } from '@/components/marketing/PublicHomepage';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { LaunchScreen } from '@/components/launch/LaunchScreen';
 import { ROOM_CONCEPT_COOKIE, ROOM_CONCEPT_FOR_EVERYONE } from '@/lib/room/concept';
+import { earlyDataScript } from '@/lib/earlyData';
 import { shareTags, type ShareParams } from '@/lib/shareMetadata';
 import {
   HOMEPAGE_FAQ,
@@ -50,8 +51,11 @@ export default async function HomePage({
       ROOM_CONCEPT_FOR_EVERYONE || cookieStore.get(ROOM_CONCEPT_COOKIE)?.value === '1';
     return (
       <>
+        {hasSession ? (
+          <script dangerouslySetInnerHTML={{ __html: earlyDataScript(roomHint) }} />
+        ) : null}
         <LaunchScreen />
-        <HomeDashboard roomHint={roomHint} />
+        <HomeEntry roomHint={roomHint} />
       </>
     );
   }

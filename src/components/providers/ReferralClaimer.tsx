@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/components/auth/AuthContext';
 import { mutate as swrMutate } from 'swr';
-import { WelcomeInvite, type JoinIssue, type WelcomeGift } from '@/components/ui/invite/WelcomeInvite';
+import type { JoinIssue, WelcomeGift } from '@/components/ui/invite/WelcomeInvite';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { useScreenBusy } from '@/lib/popupGate';
 import type { Rarity } from '@/lib/skins/catalog';
+import { deferred } from '@/lib/deferred';
+
+const WelcomeInvite = deferred(() => import('@/components/ui/invite/WelcomeInvite').then((m) => m.WelcomeInvite));
 
 const STORAGE_KEY = 'frogress_referral_code';
 

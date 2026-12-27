@@ -18,7 +18,7 @@ export const viewport: Viewport = {
 export default function OnboardingLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <link rel="preload" as="image" href="/frogress-icon.png" />
+      <link rel="preload" as="image" href="/192x192.png" />
       {children}
     </>
   );

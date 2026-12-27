@@ -28,7 +28,7 @@ import {
 } from '@/lib/notifications/pushGreeting';
 import { cn } from '@/lib/utils';
 import { differenceInCalendarDays } from 'date-fns';
-import { prefetchQuests } from './QuestsPanel';
+import { prefetchQuests } from '@/lib/quests/questsUrl';
 import { useLeapView } from '@/components/leap/useLeapView';
 import {
   leagueName,
