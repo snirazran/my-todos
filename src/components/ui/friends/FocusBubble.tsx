@@ -15,12 +15,11 @@ export function useFocusLeft(friend: Pick<FriendSummary, 'focusing' | 'focusEnds
     const id = window.setInterval(tick, 15_000);
     return () => window.clearInterval(id);
   }, [live]);
-  if (!live) return { focusing: false, label: null, short: null };
-  if (!friend.focusEndsAt) return { focusing: true, label: 'Focusing', short: null };
+  if (!live) return { focusing: false, label: null };
+  if (!friend.focusEndsAt) return { focusing: true, label: 'Focusing' };
   const left = Date.parse(friend.focusEndsAt) - Date.now();
-  if (left <= 0) return { focusing: false, label: null, short: null };
-  const minutes = Math.ceil(left / 60_000);
-  return { focusing: true, label: `${minutes} min left`, short: `${minutes}m` };
+  if (left <= 0) return { focusing: false, label: null };
+  return { focusing: true, label: `${Math.ceil(left / 60_000)} min left` };
 }
 
 export function FocusBubble({ width, fit = 0.53, className }: { width: number; fit?: number; className?: string }) {

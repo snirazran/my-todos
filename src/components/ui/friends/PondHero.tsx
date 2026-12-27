@@ -6,7 +6,7 @@ import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { PinnedSticker } from './PondSticker';
 import { PadSeat } from './Lake';
-import { PondPill } from './PondPill';
+import { PondPlank, PondPost } from './PondPlank';
 import { PlusFirefly } from './PlusFirefly';
 import { FocusBubble, useFocusLeft } from './FocusBubble';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
@@ -108,6 +108,7 @@ function FriendOnPad({ friend, pad, scene, paused, onOpen }: {
         style={{ ...seatStyle(pad, scene.unit, width, height), transformOrigin: '50% 90%' }}
         className="pointer-events-none absolute"
       >
+        {pad.far && <PondPost bottom={height * 0.3} height={height * 0.32 + 14} />}
         <span className="absolute inset-0 [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
           {reduceMotion ? (
             <FrogSnapshot width={width} height={height} indices={friend.indices} visualOffsetY={0} />
@@ -139,30 +140,41 @@ function FriendTag({ friend, focus, pad, height, unit }: {
 }) {
   const left = pad.leaf.x < 50;
   const compact = unit < 340;
+  const inline = !!pad.far || compact;
   const done = friend.tasksToday ?? 0;
-  const count = focus.focusing
-    ? <><Headphones className="size-[1.1em]" strokeWidth={3} />{!compact && focus.short}</>
-    : done > 0 ? <><Check className="size-[1.1em]" strokeWidth={4} />{done}</> : null;
+  const mark = focus.focusing
+    ? <Headphones className="size-[1em] shrink-0" strokeWidth={3} />
+    : done > 0 ? <Check className="size-[1em] shrink-0" strokeWidth={4} /> : null;
   return (
     <span
       aria-hidden
       style={{
-        fontSize: Math.min(18, Math.max(12, unit * 0.031)),
-        maxWidth: unit * (compact ? 0.46 : pad.far ? 0.42 : 0.4),
-        ...(pad.far ? { bottom: height * 0.62 + 4 } : { top: 'calc(100% - 7px)', left: left ? (compact ? '8%' : '30%') : '70%' }),
+        fontSize: Math.min(18, Math.max(12, unit * 0.033)),
+        maxWidth: unit * (pad.far ? 0.4 : 0.34),
+        ...(pad.far ? { bottom: height * 0.62 + 4 } : { top: 'calc(100% - 9px)', left: left ? (compact ? '14%' : '21%') : '72%' }),
       }}
-      className={cn('absolute left-1/2 flex w-max -translate-x-1/2 items-center gap-[0.15em]', !pad.far && (left ? '-rotate-2' : 'rotate-2'))}
+      className={cn('absolute left-1/2 flex w-max -translate-x-1/2 flex-col items-center', !pad.far && (left ? '-rotate-2' : 'rotate-2'))}
     >
-      {friend.premium && <Icon name="frogPlus" className="size-[2.4em] shrink-0 -rotate-6" />}
-      <PondPill gold={friend.premium} count={count}>{friend.name || friend.frogName}</PondPill>
+      <PondPlank gold={friend.premium} className={cn('relative z-[1] max-w-full', friend.premium && 'pl-[0.9em]')}>
+        {friend.premium && <Icon name="frogPlus" className="absolute -left-[1.75em] top-[42%] size-[2.75em] -translate-y-1/2 -rotate-6" />}
+        <span dir="auto" className="min-w-0 truncate leading-tight">{friend.name || friend.frogName}</span>
+        {inline && mark && <span className="flex shrink-0 items-center gap-[0.1em] tabular-nums">{mark}{!focus.focusing && done}</span>}
+      </PondPlank>
+      {!inline && mark && (
+        <PondPlank small className={cn('max-w-full', left ? 'rotate-3' : '-rotate-3',
+          '-mt-[0.1em]', friend.premium ? 'translate-x-3' : left ? 'translate-x-1.5' : '-translate-x-1.5')}>
+          {mark}
+          <span className="truncate leading-tight">{focus.focusing ? focus.label : done + ' today'}</span>
+        </PondPlank>
+      )}
     </span>
   );
 }
 
 function SignOnPad({ pad, unit, paused, onInvite }: { pad: Pad; unit: number; paused: boolean; onInvite: () => void }) {
   const reduceMotion = useReducedMotion();
-  const width = Math.round(unit * pad.w * 0.51);
-  const height = Math.round(width * (356 / 280));
+  const width = Math.round(unit * pad.w * 0.46);
+  const height = Math.round(width * (462 / 336));
   return (
     <PadSeat pad={pad} paused={paused} className={POND_SEAT}>
       <motion.button

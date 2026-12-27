@@ -1,6 +1,6 @@
 import type { FriendSummary } from '@/lib/friends/indices';
 
-export const SIGN_SRC = '/pond/pond-sign.webp';
+export const SIGN_SRC = '/lake/sign.webp';
 
 export type Pad = {
   x: number; y: number; w: number; cy: number; far?: boolean;

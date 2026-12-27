@@ -38,7 +38,7 @@ export function PondNeighbors({ without, pads = FRIEND_PADS }: { without?: strin
     ) : (
       // eslint-disable-next-line @next/next/no-img-element
       <img key={'sign' + i} src={SIGN_SRC} alt="" draggable={false} className="absolute -translate-x-1/2 -translate-y-[96%]"
-        style={{ left: pad.x + '%', top: pad.cy + '%', width: pad.w * 51 + '%' }} />
+        style={{ left: pad.x + '%', top: pad.cy + '%', width: pad.w * 46 + '%' }} />
     );
   });
 }

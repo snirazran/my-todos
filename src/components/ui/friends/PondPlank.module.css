@@ -1,0 +1,33 @@
+.plank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  min-height: 2.05em;
+  border: solid transparent;
+  border-width: 0 0.85em 0.12em;
+  border-image: url('/lake/plank.webp') 0 44 0 44 fill / 0 0.84em / 0 stretch;
+  background: linear-gradient(#a96a36 4%, #fbd898 4% 12%, #f2be74 12% 85%, #d18f4c 85% 96%, #a96a36 96%) center / calc(100% - 1.2em) 100% no-repeat border-box;
+  color: #55300f;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 2px rgb(8 62 84 / 28%));
+}
+.small {
+  min-height: 1.85em;
+  font-size: 0.86em;
+}
+.gold {
+  border-image-source: url('/lake/plank-gold.webp');
+  background-image: linear-gradient(#ad6a0c 3%, #ffefad 3% 10%, #ffcf3f 10% 88%, #d48a08 88% 97%, #ad6a0c 97%);
+}
+.post {
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  margin-left: -4.5px;
+  border: 1px solid #83481f;
+  border-radius: 3px;
+  background: linear-gradient(to right, #c67d3e 62%, #a9632d 62%);
+}
