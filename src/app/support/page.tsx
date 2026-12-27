@@ -39,7 +39,7 @@ const sections: LegalSection[] = [
   {
     title: 'Flies, quests, and rewards',
     body: [
-      'Flies are the in-app currency. You earn them by completing tasks, finishing focus sessions, keeping streaks, and claiming daily quests. You spend them on outfits, backgrounds, and gift boxes for your frog.',
+      'Flies are the in-app currency. You earn them by completing tasks, finishing focus sessions, keeping streaks, and claiming daily quests. You spend them on outfits and backgrounds for your frog.',
       'Daily quests refresh every day and pay out when you hit their goal. Rewards are not automatic — tap Claim when a quest completes, or the reward waits for you.',
       'Duplicate wardrobe items can be traded up for something you do not own yet.',
     ],

@@ -85,7 +85,7 @@ const sections: LegalSection[] = [
     title: '9. Randomized rewards',
     body: [
       'Some Frogress rewards are randomized. Gift boxes contain a cosmetic item selected at random from a stated set, and trade-ups exchange several cosmetics you own for one randomly selected item of a higher rarity.',
-      'The probability of receiving each rarity, and the number of openings after which a higher rarity is guaranteed, are published in the app and shown before you open a gift box or start a trade-up. Gift boxes can be obtained by playing and by spending flies, which can be bought.',
+      'The probability of receiving each rarity, and the number of openings after which a higher rarity is guaranteed, are published in the app and shown before you open a gift box or start a trade-up. Gift boxes are given as rewards in the app and cannot be bought with flies.',
       'Randomized rewards only ever produce cosmetic items for use inside Frogress. They are not a game of chance for money or money\'s worth, there is no cash prize, and nothing you receive can be cashed out, sold, or traded outside the app. Where the law in your country restricts randomized virtual items, these features may be limited or unavailable.',
     ],
   },
