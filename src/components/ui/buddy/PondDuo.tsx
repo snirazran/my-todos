@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart } from 'lucide-react';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { POP } from '@/components/ui/friends/MailFx';
 import moment from '@/components/ui/friends/Moment.module.css';
+import { LakeArt } from '@/components/ui/friends/Lake';
 import { SIGN_SRC } from '@/components/ui/friends/pondPads';
 import { FRIEND_PAD, FROG_FEET, FROG_W, FRONT_PAD_Y, Motes, MY_PAD, PAD_Y, SCENE_RATIO } from '@/components/ui/invite/InviteScene';
 import styles from '@/components/ui/invite/Invite.module.css';
@@ -18,7 +19,7 @@ const FROG_RATIO = 144 / 128;
 const HAT_ROOM = 0.52;
 
 export const CAMERA = 'transition-transform duration-[720ms] ease-[cubic-bezier(0.6,0,0.2,1)] motion-reduce:transition-none';
-export const STAGE_BACKDROP = 'absolute inset-0 select-none overflow-hidden bg-[linear-gradient(#33a2f7_12%,#2f7a6a_55%,#376932_80%)]';
+export const STAGE_BACKDROP = 'absolute inset-0 select-none overflow-hidden bg-[linear-gradient(#50b9ff_12%,#46d0e3_40%)]';
 export const STAGE_CONTROL = 'absolute top-[calc(env(safe-area-inset-top)+0.625rem)] z-40 grid size-11 touch-manipulation place-items-center rounded-full bg-black/30 text-white transition-transform hover:bg-black/40 active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 export const GOAL_CARD = 'mx-auto mt-4 flex w-fit max-w-full items-center gap-3 rounded-2xl bg-white py-2.5 pl-2.5 pr-5 text-left shadow-[0_4px_0_rgba(3,28,26,.25)] short:mt-2.5 short:py-1.5';
 
@@ -57,8 +58,7 @@ export function PondDuo({ width, shift, me, friend, indices, partner, sign = fal
 }) {
   return (
     <div aria-hidden className={styles.scene} style={{ width, marginLeft: -width / 2, transform: `translateY(${shift}px)` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/pond/pond-scene.webp" alt="" draggable={false} className="absolute inset-0 size-full max-w-none object-cover" />
+      <LakeArt paused={paused} />
       <Motes />
       <PondFrog frogRef={me} x={MY_PAD} indices={indices} delay={160} paused={paused} reduce={reduce} />
       <AnimatePresence initial={false}>
@@ -95,17 +95,15 @@ function PondFrog({ x, indices, delay, paused, reduce, mirrored = false, onArriv
   onArrived?: () => void;
   frogRef: RefObject<FrogHandle | null>;
 }) {
-  const [landed, setLanded] = useState(reduce);
   const arrived = useRef(onArrived);
   arrived.current = onArrived;
   useEffect(() => { if (reduce) arrived.current?.(); }, [reduce]);
   return (
     <div className={cn('buddy-flow-frog pointer-events-none absolute z-[2]', mirrored && '-scale-x-100')}
       style={{ left: `${x - FROG_W * 50}%`, top: `${PAD_Y - FROG_W * FROG_RATIO * FROG_FEET * 100 / SCENE_RATIO}%`, width: `${FROG_W * 100}%`, aspectRatio: '128 / 144' }}>
-      {landed && <span className={cn(moment.enter, 'absolute inset-x-[16%] top-[76%] h-[8%] rounded-[50%] bg-[#173a12]/35 blur-[3px]')} />}
       {!indices ? null : reduce ? <FrogSnapshot width="100%" height="100%" indices={indices} visualOffsetY={0} /> : (
         <Frog ref={frogRef} width="100%" height="100%" indices={indices} visualOffsetY={0} paused={paused} arrive="drop" arriveDelay={delay} fidget
-          onArrived={() => { setLanded(true); arrived.current?.(); }} />
+          onArrived={() => arrived.current?.()} />
       )}
     </div>
   );

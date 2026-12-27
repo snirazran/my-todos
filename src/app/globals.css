@@ -3648,8 +3648,20 @@ body.dragging {
   animation: shop-tile-rise 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+@keyframes shop-tile-fill {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.shop-tile-fill > .closet-tile > * {
+  animation: shop-tile-fill 260ms var(--fill-delay, 0ms) cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .shop-tile-rise {
+  .shop-tile-rise,
+  .shop-tile-fill > .closet-tile > * {
     animation: none;
   }
 }

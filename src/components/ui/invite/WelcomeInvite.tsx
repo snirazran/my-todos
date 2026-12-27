@@ -193,7 +193,7 @@ function WelcomeSteps({ inviterName, inviterIndices, goal, giftRarity, joined, o
 
       {stage.width > 0 && (
         <div className={cn('absolute left-1/2 top-0 z-[6]', CAMERA)} style={{ transform: `translateY(${boxTop}px)` }}>
-          {!(reduce && out) && <span aria-hidden className={cn(styles.shadow, 'absolute rounded-[50%] bg-[#173a12]/45 blur-[4px]')}
+          {!(reduce && out) && <span aria-hidden className={cn(styles.shadow, 'absolute rounded-[50%] bg-[#173a12]/25 blur-[4px]')}
             style={{ animationDelay: LAND_DELAY, width: boxWidth * 0.9, height: boxWidth * 0.16, left: -boxWidth * 0.45, top: boxHeight * 0.8 }} />}
           <div className={cn(styles.box, 'absolute top-0')} style={{ animationDelay: LAND_DELAY, width: boxWidth, height: boxHeight, left: -boxWidth / 2 }}>
             {reduce || !boxReady ? (
@@ -237,7 +237,7 @@ function WelcomeSteps({ inviterName, inviterIndices, goal, giftRarity, joined, o
         )}
       </StageHeader>
 
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-56 bg-[linear-gradient(transparent,rgba(8,48,44,.72))]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-56 bg-[linear-gradient(transparent,rgba(8,52,84,.72))]" />
       <div ref={footRef} className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[26rem]">
         <div key={step} className={cn(styles.rise, 'flex flex-col gap-2.5 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] text-white')}>
           {issue && (

@@ -25,15 +25,15 @@
 .wingLeft { composes: wing; right: 91.93%; background-position: 100% 0; }
 .wingRight { composes: wing; left: 79.886%; }
 
-.merchant { position: absolute; left: 29.545%; bottom: 23.801%; width: 74.318%; }
+.merchant { position: absolute; left: 29.545%; bottom: 23.801%; width: 74.318%; clip-path: inset(0 0 9.2% 0); transform: translateZ(0); }
 
-.pick { position: absolute; left: 9.2%; top: 50%; width: 28.3%; height: 30%; pointer-events: auto; touch-action: manipulation; outline: none; -webkit-tap-highlight-color: transparent; }
+.pick { position: absolute; left: 9.2%; top: 44%; width: 28.3%; height: 36%; pointer-events: auto; touch-action: manipulation; outline: none; -webkit-tap-highlight-color: transparent; }
 .spot { position: absolute; left: 23.295%; top: 64.64%; width: 0; height: 0; pointer-events: none; }
 .item { position: absolute; bottom: 0; transform-origin: 50% 100%; transition: scale 140ms ease-out; }
 .pick:active + .spot .item { scale: 0.93; }
 .pick:focus-visible + .spot .item { outline: 3px solid white; outline-offset: 4px; border-radius: 12px; }
-.glow { position: absolute; left: -90px; bottom: -30px; width: 180px; height: 150px; border-radius: 50%; background: radial-gradient(closest-side, #fff0aa, rgb(255 240 170 / 0)); opacity: 0.35; }
-.shade { position: absolute; left: -34px; top: -5px; width: 68px; height: 12px; border-radius: 50%; background: radial-gradient(closest-side, rgb(110 25 25 / 0.42), rgb(110 25 25 / 0)); }
+.glow { position: absolute; left: -110px; bottom: -34px; width: 220px; height: 184px; border-radius: 50%; background: radial-gradient(closest-side, #fff0aa, rgb(255 240 170 / 0)); opacity: 0.35; }
+.shade { position: absolute; left: -42px; top: -6px; width: 84px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgb(110 25 25 / 0.42), rgb(110 25 25 / 0)); }
 .star { position: absolute; width: 20px; height: 20px; margin: -10px; fill: #fff6c4; scale: 0; }
 
 .tag { position: absolute; left: 23.41%; top: 74.8%; translate: -50% 0; pointer-events: none; }
@@ -45,6 +45,8 @@
 .word { display: inline-block; white-space: pre; }
 
 .scene { position: absolute; inset: 0; }
+.back { background: linear-gradient(#a5dafd, #c4e9fb 34%, #86c96b 42%, #74c5f0 48%, #74c5f0 62%, #a9da74 68%); }
+.front { transform: translateZ(0); }
 :global(.dark) .scene { filter: brightness(0.82); }
 
 @media (min-width: 768px) {

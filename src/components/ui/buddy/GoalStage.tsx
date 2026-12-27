@@ -135,7 +135,7 @@ export function GoalStage({
         </div>
       </div>
 
-      {!panel && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-56 bg-[linear-gradient(transparent,rgba(8,48,44,.72))]" />}
+      {!panel && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-56 bg-[linear-gradient(transparent,rgba(8,52,84,.72))]" />}
       <div ref={actionsRef} className={cn('absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[26rem]', panel && 'pointer-events-none')}>
         {!panel && (
           <div key={step} className={cn(styles.rise, 'flex flex-col gap-2.5 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] text-white')}>{actions}</div>

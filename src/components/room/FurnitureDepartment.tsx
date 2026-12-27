@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
-import { EverydayShelf, PICK_GRID, PlusHero, PlusShelf, ShopCard, topPlusPick } from '@/components/ui/shop/ShopShelves';
+import { EverydayShelf, PlusHero, PlusShelf, ShopCard, topPlusPick } from '@/components/ui/shop/ShopShelves';
+import { PICK_GRID } from '@/components/ui/shop/shopGrid';
 import {
   ClosetEmptyPrompt,
   ShelfHeader,

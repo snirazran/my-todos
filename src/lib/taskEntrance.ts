@@ -419,7 +419,7 @@ export function slideFollowers(row: HTMLElement, delta: number) {
 }
 
 const FLIP_SELECTOR =
-  '[data-row],[data-section-header],[data-completed-divider],[data-list-footer]';
+  '[data-row],[data-section-header],[data-completed-divider],[data-list-footer],[data-peek-row],[data-peek-section]';
 
 export type FlipSnapshot = Map<HTMLElement, number>;
 

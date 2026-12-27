@@ -835,9 +835,9 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
   });
   const backToToday = useCallback(() => setPeekDate(null), []);
   const openFilters = useCallback(() => setFilterSheetOpen(true), []);
-  const addOnDay = useCallback((day: string) => {
+  const addOnDay = useCallback((day: string, sectionId?: string) => {
     setQuickText('');
-    setQuickSectionId(null);
+    setQuickSectionId(sectionId ?? null);
     setQuickDate(day);
     setShowQuickAdd(true);
   }, []);
@@ -848,6 +848,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         date={d}
         onDuplicate={duplicateFromDay}
         tags={tags}
+        sections={sections}
         onBackToToday={backToToday}
         onAdd={addOnDay}
         filters={filters}
@@ -870,7 +871,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     ),
     [
       addOnDay, backToToday, catchFly, clearLensFilters, duplicateFromDay,
-      filterSheetOpen, filters, lensFilterCount, openFilters, registerPeekFly, tags,
+      filterSheetOpen, filters, lensFilterCount, openFilters, registerPeekFly, sections, tags,
     ],
   );
   const registerTodayFly = useCallback((id: string, el: HTMLElement | null) => {

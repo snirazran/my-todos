@@ -19,14 +19,22 @@
   position: relative;
   height: 212px;
   overflow: hidden;
-  background: #2f8276;
+  background: #46d0e3;
 }
 .ownPondArt {
   position: absolute;
   left: 50%;
-  bottom: -98px;
-  width: 1060px;
+  top: -34px;
+  width: 520px;
+  min-width: 100%;
   max-width: none;
+  transform: translateX(-50%);
+}
+.ownPad {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 154px;
   transform: translateX(-50%);
 }
 .ownFrog {
@@ -45,7 +53,7 @@
   border-radius: 26px 26px 0 0;
   background: hsl(var(--card));
 }
-:global(.dark) .ownPondArt { filter: brightness(.62) saturate(.85) hue-rotate(10deg); }
+:global(.dark) :is(.ownPondArt, .ownPad) { filter: brightness(.62) saturate(.85) hue-rotate(10deg); }
 
 .pond {
   position: relative;

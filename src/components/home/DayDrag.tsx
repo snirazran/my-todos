@@ -23,6 +23,7 @@ import {
 } from '@/components/board/helpers';
 import { MoveRepeatSheet, type MoveRepeatPrompt } from '@/components/board/MoveRepeatSheet';
 import { blockKey, blockOf, type RangeResponse } from '@/components/home/dayRange';
+import { sectionAfterDrop, slotIn, useDayCollapse, type DayPlace } from '@/components/home/daySections';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import type { TaskMetaTag } from '@/components/ui/TaskMeta';
 import { todayTasksKey } from '@/hooks/useTaskData';
@@ -50,7 +51,7 @@ export type DayDragSession = {
   onReorderToday?: (anchor: string) => void;
 };
 
-type Target = { date: string; index: number; anchor?: string };
+type Target = { date: string; index: number; anchor?: string; place?: DayPlace };
 
 export type DayDragState = {
   session: DayDragSession | null;
@@ -175,18 +176,12 @@ function todayPlacement(list: Task[], task: Task, anchor: string | undefined) {
   return { pos, list: [...rest.slice(0, pos), { ...task, order }, ...rest.slice(pos)] };
 }
 
-function insertInto(list: Task[], task: Task, index: number | null) {
-  // The range response interleaves completed and open tasks. The visible
-  // insertion index counts only open rows, with completed rows at the end.
-  const rest = list.filter((t) => t.id !== task.id)
-    .sort((a, b) => Number(!!a.completed) - Number(!!b.completed));
-  const opens = rest.filter((t) => !t.completed);
-  const anchor = index === null ? undefined : opens[index];
-  let pos = anchor ? rest.indexOf(anchor) : rest.findIndex((t) => t.completed);
-  if (pos === -1) pos = rest.length;
-  const next = rest.slice();
-  next.splice(pos, 0, task);
-  return next;
+function insertInto(list: Task[], tasks: Task[], place: DayPlace | undefined) {
+  const ids = new Set(tasks.map((t) => t.id));
+  const rest = list.filter((t) => !ids.has(t.id));
+  const pos = slotIn(rest, place);
+  const placed = tasks.map((t) => ({ ...t, sectionId: sectionAfterDrop(t, place) }));
+  return { pos, list: [...rest.slice(0, pos), ...placed, ...rest.slice(pos)] };
 }
 
 export function DayDragProvider({
@@ -358,6 +353,35 @@ export function DayDragProvider({
     [tz],
   );
 
+  const sendSection = useCallback(
+    async (tasks: Task[], from: string, place: DayPlace | undefined) => {
+      const changed = tasks.filter((t) => sectionAfterDrop(t, place) !== (t.sectionId ?? null));
+      if (!place || !changed.length) return;
+      try {
+        await fetch('/api/tasks', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bulk: {
+              op: 'section',
+              sectionId: place.sectionId,
+              scope: 'all',
+              items: changed.map((t) => ({ taskId: t.id, fromDate: from })),
+            },
+            timezone: tz,
+          }),
+        });
+      } catch {
+        return;
+      }
+    },
+    [tz],
+  );
+
+  const openSection = useCallback((date: string, place: DayPlace | undefined) => {
+    if (place?.sectionId) useDayCollapse.getState().setCollapsed(date, place.sectionId, false);
+  }, []);
+
   const alreadyHas = useCallback(
     (task: Task, to: string) => {
       const day = relativeDayLabel(to);
@@ -367,7 +391,7 @@ export function DayDragProvider({
   );
 
   const commitGroup = useCallback(
-    (session: DayDragSession, to: string, index: number | null, anchor?: string) => {
+    (session: DayDragSession, to: string, index: number | null, anchor?: string, place?: DayPlace) => {
       const { task, from } = session;
       const today = todayYmd();
       if (to === from || cmpYmd(to, today) < 0) return;
@@ -391,7 +415,10 @@ export function DayDragProvider({
       }
       const ids = movable.map((t) => t.id);
       const intoToday = to === today;
-      const atIndex = intoToday ? todayPlacement(target, task, anchor).pos : index;
+      const atIndex = intoToday
+        ? todayPlacement(target, task, anchor).pos
+        : index === null ? null : insertInto(target, movable, place).pos;
+      openSection(to, place);
       patchDay(from, (l) => l.filter((t) => ids.indexOf(t.id) === -1));
       patchDay(to, (l) => {
         const rest = l.filter((t) => ids.indexOf(t.id) === -1);
@@ -406,18 +433,13 @@ export function DayDragProvider({
           const placed = movable.map((t, k) => ({ ...t, order: lo + step * (k + 1) }));
           return [...sorted.slice(0, pos), ...placed, ...sorted.slice(pos)];
         }
-        const opens = rest.filter((t) => !t.completed);
-        const at = index === null ? undefined : opens[index];
-        let pos = at ? rest.indexOf(at) : rest.findIndex((t) => t.completed);
-        if (pos === -1) pos = rest.length;
-        const out = rest.slice();
-        out.splice(pos, 0, ...movable);
-        return out;
+        return insertInto(l, movable, place).list;
       });
       session.onDrop?.();
       void (async () => {
         let moved = 0;
         let ok = false;
+        await sendSection(movable, from, place);
         try {
           const res = await fetch('/api/tasks', {
             method: 'PUT',
@@ -451,7 +473,7 @@ export function DayDragProvider({
         );
       })();
     },
-    [listFor, patchDay, showNotification, tz],
+    [listFor, openSection, patchDay, sendSection, showNotification, tz],
   );
 
   const commit = useCallback(
@@ -461,9 +483,10 @@ export function DayDragProvider({
       index: number | null,
       viaTile: boolean,
       anchor?: string,
+      place?: DayPlace,
     ) => {
       if (session.group) {
-        commitGroup(session, to, index, anchor);
+        commitGroup(session, to, index, anchor, place);
         return;
       }
       const { task, from } = session;
@@ -473,7 +496,9 @@ export function DayDragProvider({
         if (index === null || index === session.fromIndex || to === today) return;
         const items = listFor(to);
         if (!items.some(item => item.id === task.id)) return;
-        const next = insertInto(items, task, index).map((item, i) => ({ ...item, order: i + 1 }));
+        const own = items.find((item) => item.id === task.id)?.sectionId ?? null;
+        const next = insertInto(items, [task], place).list.map((item, i) => ({ ...item, order: i + 1 }));
+        openSection(to, place);
         patchDay(to, () => next);
         // Reordering is allowed in history. Never reschedule an occurrence
         // just to change its position, even when it is part of a series.
@@ -481,10 +506,16 @@ export function DayDragProvider({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            dateKey: to, reorderOnly: true, tasks: next.map(({ id }) => ({ id })), timezone: tz,
+            dateKey: to,
+            reorderOnly: true,
+            tasks: next.map(({ id, sectionId }) =>
+              id === task.id && (sectionId ?? null) !== own ? { id, sectionId } : { id },
+            ),
+            timezone: tz,
           }),
         }).then(async res => {
           if (!res.ok || !(await res.json()).ok) throw new Error();
+          if (sectionAfterDrop(task, place) !== own) window.dispatchEvent(new Event('board-refresh'));
         }).catch(() => {
           showNotification('Couldn’t save that order. Try again.');
           window.dispatchEvent(new Event('board-refresh'));
@@ -508,13 +539,18 @@ export function DayDragProvider({
 
       const intoToday = to === today;
       const placed = intoToday ? todayPlacement(listFor(today), task, anchor) : null;
+      const atIndex = placed
+        ? placed.pos
+        : index === null ? null : insertInto(listFor(to), [task], place).pos;
+      const fromPos = Math.max(0, listFor(from).findIndex((t) => t.id === task.id));
       if (from !== to) patchDay(from, (l) => l.filter((t) => t.id !== task.id));
       patchDay(to, (l) =>
-        intoToday ? todayPlacement(l, task, anchor).list : insertInto(l, task, index),
+        intoToday ? todayPlacement(l, task, anchor).list : insertInto(l, [task], place).list,
       );
-      const atIndex = placed ? placed.pos : index;
+      openSection(to, place);
 
       const run = async (scope: RepeatMoveScope, futureTitle?: string) => {
+        await sendSection([task], from, place);
         if (scope === 'future') {
           const ok = await sendFutureMove(task.id, from, to, (atIndex ?? 0) + 1);
           window.dispatchEvent(new Event('board-refresh'));
@@ -538,7 +574,7 @@ export function DayDragProvider({
           `Moved to ${relativeDayLabel(to)}`,
           canUndo
             ? async () => {
-                await sendMove(task.id, to, from, from === today ? 0 : Math.max(0, session.fromIndex));
+                await sendMove(task.id, to, from, from === today ? 0 : fromPos);
                 window.dispatchEvent(new Event('board-refresh'));
               }
             : undefined,
@@ -574,7 +610,10 @@ export function DayDragProvider({
         },
       });
     },
-    [alreadyHas, commitGroup, groupDaysOf, listFor, patchDay, sendFutureMove, sendMove, showNotification, tz],
+    [
+      alreadyHas, commitGroup, groupDaysOf, listFor, openSection, patchDay,
+      sendFutureMove, sendMove, sendSection, showNotification, tz,
+    ],
   );
 
   const stopLoop = useCallback(() => {
@@ -725,41 +764,34 @@ export function DayDragProvider({
         } else {
           const ur = ul.getBoundingClientRect();
           const probe = py - r.dy + (view === s.from ? 0 : s.height / 2);
-          const rows = ul.querySelectorAll<HTMLElement>('[data-peek-row]');
-          const tops: number[] = [];
+          const rows = Array.from(
+            ul.querySelectorAll<HTMLElement>('[data-peek-row], [data-peek-section]'),
+          );
+          const stops: { row: HTMLElement; top: number }[] = [];
           let after = false;
-          let end = ur.top;
-          for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
+          for (const row of rows) {
             if (row.dataset.source === 'true') {
               after = true;
               continue;
             }
-            if (row.dataset.open !== 'true') break;
-            const top = ur.top + row.offsetTop - (after ? s.height : 0);
-            tops.push(top + row.offsetHeight / 2);
-            end = top + row.offsetHeight;
+            stops.push({ row, top: ur.top + row.offsetTop - (after ? s.height : 0) });
           }
+          const isDone = (row: HTMLElement) => !!row.dataset.taskId && row.dataset.open !== 'true';
           let index = 0;
-          while (index < tops.length && probe > tops[index]) index++;
-          const slotTop =
-            index < tops.length
-              ? (() => {
-                  let seen = -1;
-                  let afterSrc = false;
-                  for (let i = 0; i < rows.length; i++) {
-                    const row = rows[i];
-                    if (row.dataset.source === 'true') {
-                      afterSrc = true;
-                      continue;
-                    }
-                    seen++;
-                    if (seen === index) return ur.top + row.offsetTop - (afterSrc ? s.height : 0);
-                  }
-                  return end;
-                })()
-              : end;
-          target = { date: view, index };
+          while (index < stops.length && probe > stops[index].top + stops[index].row.offsetHeight / 2)
+            index++;
+          while (index > 0 && isDone(stops[index - 1].row)) index--;
+          const last = stops[stops.length - 1];
+          const slotTop = stops[index]?.top ?? (last ? last.top + last.row.offsetHeight : ur.top);
+          const place: DayPlace = {
+            sectionId: null,
+            before: stops[index] && !isDone(stops[index].row) ? stops[index].row.dataset.taskId : undefined,
+            after: stops[index - 1]?.row.dataset.taskId,
+            shownSections: rows.flatMap((row) => row.dataset.peekSection ?? []),
+          };
+          for (let i = index - 1; i >= 0 && !place.sectionId; i--)
+            place.sectionId = stops[i].row.dataset.peekSection ?? null;
+          target = { date: view, index, place };
           slot = { left: ur.left, top: slotTop };
           if (st.target && st.target.date === view && st.target.index !== index) hapticTick();
         }
@@ -920,13 +952,20 @@ export function DayDragProvider({
     stopLoop();
     const today = todayYmd();
     const dest = st.hover
-      ? { date: st.hover, index: null as number | null, tile: true, anchor: undefined as string | undefined }
+      ? {
+          date: st.hover,
+          index: null as number | null,
+          tile: true,
+          anchor: undefined as string | undefined,
+          place: undefined as DayPlace | undefined,
+        }
       : st.target
         ? {
             date: st.target.date,
             index: st.target.index as number | null,
             tile: false,
             anchor: st.target.anchor,
+            place: st.target.place,
           }
         : null;
 
@@ -938,14 +977,14 @@ export function DayDragProvider({
         return handled;
       }
       if (reduced || !r.slot) {
-        commit(s, dest.date, dest.index, dest.tile, dest.anchor);
+        commit(s, dest.date, dest.index, dest.tile, dest.anchor, dest.place);
         store.set(EMPTY);
         return true;
       }
       r.landing = r.slot;
       r.settling = true;
       window.setTimeout(() => {
-        commit(s, dest.date, dest.index, dest.tile, dest.anchor);
+        commit(s, dest.date, dest.index, dest.tile, dest.anchor, dest.place);
         window.requestAnimationFrame(() => {
           r.settling = false;
           r.landing = null;
@@ -986,7 +1025,7 @@ export function DayDragProvider({
         }
         return;
       }
-      if (dest) commit(s, dest.date, dest.index, dest.tile, dest.anchor);
+      if (dest) commit(s, dest.date, dest.index, dest.tile, dest.anchor, dest.place);
       window.requestAnimationFrame(() => {
         r.settling = false;
         store.set(EMPTY);

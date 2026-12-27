@@ -15,9 +15,9 @@ import { cn } from '@/lib/utils';
 import { POP } from './MailFx';
 import styles from './Moment.module.css';
 import { useMomentStage } from './MomentStage';
+import { LakeArt, LAKE_SRC, PAD_SRC } from './Lake';
 import { MY_PAD, SIGN_SRC } from './pondPads';
 import { PondNeighbors } from './PondNeighbors';
-import { SCENE_SRC } from './PondStage';
 import { PondSticker } from './PondSticker';
 import type { PlacedSpots, StuckNodes } from './useStickerPlacing';
 
@@ -30,7 +30,7 @@ const SPOTS = {
 const HOME_ART = '/room/posters/rainy-day.webp';
 
 export function preloadSpots() {
-  [HOME_ART, SCENE_SRC, SIGN_SRC].forEach(src => preload(src, { as: 'image' }));
+  [HOME_ART, LAKE_SRC, PAD_SRC, SIGN_SRC].forEach(src => preload(src, { as: 'image' }));
 }
 
 function HomeArt({ children }: { children: ReactNode }) {
@@ -44,8 +44,7 @@ function HomeArt({ children }: { children: ReactNode }) {
 function PondArt({ children }: { children: ReactNode }) {
   return (
     <span className="absolute -left-[5%] -top-[41%] block aspect-[1170/2089] w-[110%]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={SCENE_SRC} alt="" draggable={false} className="absolute inset-0 size-full max-w-none" />
+      <LakeArt paused />
       <PondNeighbors />
       <span className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: MY_PAD.x + '%', top: MY_PAD.y + '%', width: MY_PAD.w * 100 + '%' }}>{children}</span>
     </span>
