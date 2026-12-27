@@ -61,6 +61,7 @@ import {
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
+import { SectionHeaderRow, stopRowActivation } from '@/components/ui/SectionHeaderRow';
 import { SelectRowOverlay, useHomeSelection, useSelectModeActive } from '@/components/home/HomeBulk';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
 import {
@@ -1523,16 +1524,6 @@ function SortableSectionHeader({
     id: emptySlotId(section.id),
     disabled: !showSlot || !slotDroppable,
   });
-  // dnd-kit's Mouse/Touch sensors listen on mousedown/touchstart (not
-  // pointerdown), so interactive children must stop those to avoid the held
-  // tap being captured as a drag that swallows their click.
-  const stopDndActivation = {
-    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
-    onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
-    onTouchStart: (e: React.TouchEvent) => e.stopPropagation(),
-  };
-
-  const remaining = count - doneCount;
   const present = useIsPresent();
   const selecting = useSelectModeActive();
   const gap = useTodayDropGap(sectionSortableId(section.id));
@@ -1558,64 +1549,18 @@ function SortableSectionHeader({
         isDragging ? `${HOME_CARD_RADIUS} bg-muted/60` : ''
       }`}
     >
-      <div
+      <SectionHeaderRow
         {...attributes}
         {...listeners}
-        onClick={onToggleCollapsed}
-        aria-expanded={!section.collapsed}
-        className={`group flex min-h-[40px] cursor-pointer items-center gap-2 pl-3.5 pr-1 md:pl-4 ${
-          isDragging ? 'invisible' : ''
-        }`}
-      >
-        <span
-          className={`min-w-0 truncate text-[15px] font-bold tracking-tight transition-colors duration-150 md:text-[15.5px] ${
-            isDropTarget ? 'text-primary' : 'text-foreground/80'
-          }`}
-        >
-          {section.name}
-        </span>
-
-        {count > 0 &&
-          (remaining === 0 ? (
-            <Check
-              aria-label="All done"
-              className="h-4 w-4 shrink-0 text-primary"
-              strokeWidth={3.5}
-            />
-          ) : (
-            <span className="shrink-0 text-[13px] font-bold tabular-nums text-muted-foreground">
-              {remaining}
-            </span>
-          ))}
-
-        <span
-          className={`-ml-0.5 grid h-6 w-5 shrink-0 place-items-center transition-[transform,color] duration-[520ms] ease-[cubic-bezier(0.2,0.25,0.15,1)] [@media(hover:hover)]:group-hover:text-foreground ${
-            section.collapsed ? '-rotate-90' : ''
-          } ${isDropTarget ? 'text-primary' : 'text-muted-foreground/60'}`}
-        >
-          <ChevronDown className="h-4 w-4" strokeWidth={3} />
-        </span>
-
-        <span aria-hidden className="min-w-2 flex-1" />
-
-        {!section.collapsed && onAddTask && (
-          <button
-            type="button"
-            data-board-add
-            aria-label={`Add a goal to ${section.name}`}
-            title="Add goal"
-            {...stopDndActivation}
-            onClick={(e) => {
-              e.stopPropagation();
-              onAddTask();
-            }}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition-[transform,background-color,color] active:scale-90 [@media(hover:hover)]:hover:bg-primary/10 [@media(hover:hover)]:hover:text-primary"
-          >
-            <Plus aria-hidden className="size-[18px]" strokeWidth={2.75} />
-          </button>
-        )}
-
-      </div>
+        name={section.name}
+        count={count}
+        doneCount={doneCount}
+        collapsed={section.collapsed}
+        isDropTarget={isDropTarget}
+        onToggleCollapsed={onToggleCollapsed}
+        onAddTask={onAddTask}
+        className={isDragging ? 'invisible' : undefined}
+      />
       {showSlot && !isDragging && (
         <div ref={setSlotRef} className="relative pb-2 pt-1">
           {slotHoleHeight !== undefined && (
@@ -1627,7 +1572,7 @@ function SortableSectionHeader({
           )}
           <button
             type="button"
-            {...stopDndActivation}
+            {...stopRowActivation}
             onClick={(e) => {
               e.stopPropagation();
               onAddTask?.();
