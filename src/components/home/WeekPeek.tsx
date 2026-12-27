@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import useSWR, { useSWRConfig } from 'swr';
 import { Check, CalendarDays } from 'lucide-react';
 import { animate } from 'framer-motion';
@@ -68,8 +68,12 @@ import {
   useDayDragValue,
   type GrabHandler,
 } from '@/components/home/DayDrag';
-import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playDelete, playTaskDone } from '@/lib/catchSounds';
+import { groupDayRows, isCollapsedOn, useDayCollapse } from '@/components/home/daySections';
+import { SectionHeaderRow } from '@/components/ui/SectionHeaderRow';
+import type { TaskSection } from '@/hooks/useTaskData';
+import { captureListFlip, playListFlip, revealRows } from '@/lib/taskEntrance';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
@@ -92,6 +96,7 @@ function useBlock(today: string, block: number, enabled: boolean) {
 }
 
 const NO_TASKS: Task[] = [];
+const NO_SECTIONS: TaskSection[] = [];
 
 export function useDayTasks(date: string | null): Task[] {
   const today = todayYmd();
@@ -900,6 +905,7 @@ export function DayPeek({
   date,
   onDuplicate,
   tags,
+  sections = NO_SECTIONS,
   onBackToToday,
   onAdd,
   filters,
@@ -911,9 +917,10 @@ export function DayPeek({
 }: {
   date: string;
   tags?: TaskMetaTag[];
+  sections?: TaskSection[];
   onBackToToday: () => void;
   onDuplicate?: (id: string, when: 'today' | 'tomorrow') => Promise<void>;
-  onAdd?: (date: string) => void;
+  onAdd?: (date: string, sectionId?: string) => void;
   filters?: TaskFilters;
   onClearFilters?: () => void;
   actions?: React.ReactNode;
@@ -1078,6 +1085,25 @@ export function DayPeek({
       : allItems;
     return [...shown].sort((a, b) => Number(!!a.completed) - Number(!!b.completed));
   }, [allItems, filters, tagOrder]);
+  const collapsed = useDayCollapse((s) => s.collapsed);
+  const setCollapsed = useDayCollapse((s) => s.setCollapsed);
+  const rows = useMemo(
+    () => groupDayRows(list, sections, (id) => isCollapsedOn(collapsed, date, id)),
+    [list, sections, collapsed, date],
+  );
+  const listRef = useRef<HTMLUListElement>(null);
+  const toggleSection = (sectionId: string, close: boolean) => {
+    hapticTick();
+    const snap = captureListFlip(listRef.current);
+    flushSync(() => setCollapsed(date, sectionId, close));
+    playListFlip(snap);
+    if (close) return;
+    const shown = new Set(list.filter((t) => t.sectionId === sectionId).map((t) => t.id));
+    revealRows(
+      Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-peek-row]') ?? [])
+        .filter((row) => shown.has(row.dataset.taskId ?? '')),
+    );
+  };
   const hiddenByFilters = allItems.length - list.length;
   const open = list.filter((t) => !t.completed).length;
   const tagById = useMemo(() => new Map((tags ?? []).map((t) => [t.id, t])), [tags]);
@@ -1103,14 +1129,14 @@ export function DayPeek({
   const landed =
     !!session &&
     (isSourceDay
-      ? list.filter((t) => !t.completed).findIndex((t) => t.id === session.task.id) !==
-        session.fromIndex
+      ? rows.findIndex((r) => r.kind === 'task' && r.task.id === session.task.id) !== session.fromIndex ||
+        (list.find((t) => t.id === session.task.id)?.sectionId ?? null) !== (session.task.sectionId ?? null)
       : list.some((t) => t.id === session.task.id));
   const gap = session?.height ?? 0;
-  const shiftFor = (i: number, task: Task) => {
+  const shiftFor = (i: number, task?: Task) => {
     if (!session || targetIndex === null || landed) return 0;
     if (!isSourceDay) return i >= targetIndex ? gap : 0;
-    if (task.id === session.task.id) return 0;
+    if (task?.id === session.task.id) return 0;
     const from = session.fromIndex;
     const j = i < from ? i : i - 1;
     if (i < from && j >= targetIndex) return gap;
@@ -1177,11 +1203,43 @@ export function DayPeek({
         )
       ) : (
         <ul
+          ref={listRef}
           data-day-list={date}
           className="relative flex flex-col"
           style={{ paddingBottom: !isSourceDay && !landed && targetIndex !== null ? gap : undefined }}
         >
-          {list.map((task, i) => {
+          {rows.map((row, i) => {
+            if (row.kind === 'header') {
+              const { section } = row;
+              const shift = shiftFor(i);
+              return (
+                <li
+                  key={`section:${section.id}`}
+                  data-peek-section={section.id}
+                  className={cn('select-none', i > 0 && 'pt-1')}
+                  style={{
+                    transform: shift ? `translate3d(0, ${shift}px, 0)` : undefined,
+                    transition: session && !landed ? SHIFT_EASE : undefined,
+                  }}
+                >
+                  <SectionHeaderRow
+                    name={section.name}
+                    count={row.count}
+                    doneCount={row.doneCount}
+                    collapsed={row.collapsed}
+                    onToggleCollapsed={() => toggleSection(section.id, !row.collapsed)}
+                    onAddTask={onAdd && !isPast && !sel?.active
+                      ? () => {
+                          hapticSelect();
+                          onAdd(date, section.id);
+                        }
+                      : undefined}
+                    className="pb-1"
+                  />
+                </li>
+              );
+            }
+            const { task } = row;
             const cardTags = tagsByTask.get(task.id) ?? [];
             return (
               <PeekTaskCard

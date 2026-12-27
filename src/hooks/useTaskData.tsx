@@ -1100,7 +1100,7 @@ export function useTaskData({
           body: JSON.stringify({ id, name: trimmed, tagIds }),
         });
         mutate(SECTIONS_KEY);
-        if (tagIds.length > 0) mutateToday();
+        if (tagIds.length > 0) window.dispatchEvent(new Event('board-refresh'));
       } catch (e) {
         console.error('Create section failed', e);
         mutateToday();
@@ -1141,7 +1141,7 @@ export function useTaskData({
           }),
         });
         mutate(SECTIONS_KEY);
-        if (addedTagIds.length > 0) mutateToday();
+        if (addedTagIds.length > 0) window.dispatchEvent(new Event('board-refresh'));
       } catch (e) {
         console.error('Update section failed', e);
         mutateToday();
