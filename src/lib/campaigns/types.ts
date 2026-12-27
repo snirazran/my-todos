@@ -720,6 +720,7 @@ export type CampaignPayload = {
   firstShownAt?: string | null;
   products?: Record<string, CampaignProductInfo>;
   bundles?: Record<string, BundleDisplay>;
+  contents?: Record<string, string>;
 };
 
 export type BundleDisplay = { flies: number; name: string; rarity: string; art?: string; itemId: string };

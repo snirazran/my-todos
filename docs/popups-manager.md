@@ -172,13 +172,15 @@ Offers are **RevenueCat packages**, so one button works on iOS, Android, and Web
 **Product kinds:** *One-time purchase* (a bundle or fly pack; consumable), *Permanent unlock*, *Plus subscription*.
 **Coverage chips** (iOS / Android / Web) show where it's actually sold. Amber = not sold there yet, and people on that platform **won't see the popup**.
 
-**Setting up a new offer:**
+**A new bundle needs no new store product.** Reuse a price product such as `offer_199_a` and choose the flies and the item on the campaign's button, under **The buyer gets**. The contents are locked when checkout starts and saved on the purchase. The eight price products are listed in [Alon's guide](./alon-popups-and-offers.md).
+
+**Setting up a new price or a Plus offer:**
 1. Create the product in each store: App Store Connect, Google Play Console, and Paddle (web).
    - A **bundle** = a one-time (consumable) product.
    - A **discounted Plus** = the real subscription with a store **introductory offer** (App Store intro offer, Play base-plan offer, Paddle discounted first period). Eligible people get it automatically.
 2. Add those products to a **package** in a RevenueCat offering.
 3. In the picker: **Refresh from RevenueCat** → find it under "New in RevenueCat — set up to use" → **Set up**.
-4. Give it an admin-only **Name**, and set **what buying it delivers** (flies, items, backgrounds). Delivery happens on the purchase webhook once the store confirms payment.
+4. Give it an admin-only **Name**, and choose **Set in each campaign** (the product only sets the price) or **Always the same** (flies and items saved on the product). Delivery happens on the purchase webhook once the store confirms payment.
 5. Optional, for lapsed subscribers the intro offer doesn't reach: an **Apple promotional offer id** (needs the In-App Purchase key in RevenueCat) and/or a **Google Play offer id** (tag it `rc-ignore-offer` so the normal paywall never picks it).
 
 **Rules baked in:**

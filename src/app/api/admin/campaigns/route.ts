@@ -40,7 +40,7 @@ import {
   sanitizeRiveTickers,
 } from '@/lib/campaigns/sanitizeCanvas';
 import { blocksGoingLive, reviewCampaign } from '@/lib/campaigns/review';
-import { bundleCatalog } from '@/lib/campaigns/bundleCatalog';
+import { resolveOffers } from '@/lib/campaigns/offerCatalog';
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 
@@ -194,11 +194,9 @@ async function liveBlockers(
   existing: { imageFile?: unknown } | null,
 ): Promise<string[]> {
   if (clean.status !== 'live') return [];
-  if (clean.offer.layout) {
-    const refs = clean.canvas.elements.filter((e) => e.action === 'buy_product').map((e) => e.productId || '');
-    const bundles = await bundleCatalog(refs);
-    if (refs.some((ref) => !bundles[ref])) return ['Each bundle needs flies and one available cosmetic item. Check the products in Design.'];
-  }
+  const [offers] = await resolveOffers([clean]);
+  const problems = offers.flatMap((offer) => offer.problem ?? []);
+  if (problems.length) return problems;
   const notes = reviewCampaign({
     name: clean.name,
     template: clean.template,

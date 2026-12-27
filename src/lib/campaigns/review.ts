@@ -21,6 +21,7 @@ import {
   pricedTexts,
   usesCompareTokens,
 } from './tokens';
+import { purchaseButtons, type ProductContents } from './offerContents';
 import type { OfferProductKind, OfferStore } from './offerProducts';
 
 /**
@@ -64,6 +65,7 @@ export type ReviewProduct = {
   kind: OfferProductKind;
   stores: OfferStore[];
   missing: boolean;
+  contents?: ProductContents;
 };
 
 const STORE_NAMES: Partial<Record<OfferStore, string>> = {
@@ -354,6 +356,19 @@ export function reviewCampaign(
       'tip',
       'This charges money on every platform. Store rules and prices differ — consider splitting web and native.',
     );
+  }
+
+  if (!campaign.offer.layout) {
+    for (const button of purchaseButtons(campaign)) {
+      const product = context.products?.find((item) => item.ref === button.ref);
+      if (product?.contents === 'campaign' && !button.grants.length) {
+        add(
+          'error',
+          `Choose what "${button.label}" delivers. Its product only sets the price.`,
+          elements.find((element) => element.id === button.elementId)?.id,
+        );
+      }
+    }
   }
 
   reviewPrices(campaign, context.products, add);

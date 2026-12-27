@@ -3,18 +3,28 @@
 import { useState } from 'react';
 import { Check, Clock3 } from 'lucide-react';
 import { describeBundle } from '@/lib/campaigns/bundles';
+import { paidGrants } from '@/lib/campaigns/offerContents';
 import type { CampaignElement, CampaignPayload } from '@/lib/campaigns/types';
 import type { CampaignRow } from './types';
+import { OfferContents } from './OfferContents';
 import { StoreProductPicker, type OfferEnv } from './StoreProductPicker';
 import { Field, NumberInput, Select, TextInput } from './primitives';
 
-export function previewBundles(env: OfferEnv): NonNullable<CampaignPayload['bundles']> {
+export function previewBundles(
+  elements: CampaignElement[],
+  env: Pick<OfferEnv, 'products' | 'rewardCatalog'>,
+): NonNullable<CampaignPayload['bundles']> {
   const items = env.rewardCatalog.filter((entry) => entry.kind === 'item');
   const bundles: NonNullable<CampaignPayload['bundles']> = {};
-  for (const product of env.products) {
-    if (product.kind !== 'consumable' || product.source !== 'registered') continue;
-    const bundle = describeBundle(product.grants, items);
-    if (bundle) bundles[product.ref] = bundle;
+  for (const element of elements) {
+    if (element.action !== 'buy_product') continue;
+    const product = env.products.find((row) => row.ref === element.productId);
+    if (product?.kind !== 'consumable' || product.source !== 'registered') continue;
+    const bundle = describeBundle(
+      product.contents === 'campaign' ? paidGrants(element.reward) : product.grants,
+      items,
+    );
+    if (bundle) bundles[element.id] = bundle;
   }
   return bundles;
 }
@@ -33,7 +43,7 @@ export function BundleBuilder({ draft, env, patch, bundles }: {
       <Field label="Offer headline">
         <TextInput value={draft.copy.headline} maxLength={56} onChange={(headline) => patch({ copy: { ...draft.copy, headline } })} />
       </Field>
-      <p className="text-sm text-muted-foreground">{choice ? 'Pick two different products' : 'Pick one product'} with flies and one cosmetic each.</p>
+      <p className="text-sm text-muted-foreground">{choice ? 'Pick two different products. Each side needs' : 'Pick one product. It needs'} flies and one cosmetic.</p>
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
       {buttons.map((button, i) => {
         const ref = button.productId || '';
@@ -42,12 +52,14 @@ export function BundleBuilder({ draft, env, patch, bundles }: {
           <div key={button.id} className="min-w-0 space-y-2 rounded-xl border border-border p-3">
             <h4 className="flex items-center gap-2 text-sm font-black">
               {button.label}
-              {bundles[ref] && !duplicate && <Check className="size-4 text-primary" aria-label="Configured" />}
+              {bundles[button.id] && !duplicate && <Check className="size-4 text-primary" aria-label="Configured" />}
             </h4>
             <StoreProductPicker value={ref} env={env} allowShop={false}
               onChange={(productId) => update(button.id, { productId })} />
+            <OfferContents exact productId={ref} reward={button.reward} env={env}
+              onChange={(reward) => update(button.id, { reward })} />
             {duplicate ? <p role="alert" className="text-sm font-bold text-destructive">Pick a different product for this side.</p> :
-              ref && !env.loading && !bundles[ref] && <p role="alert" className="text-sm font-bold text-destructive">Select a one-time product with flies and one available cosmetic.</p>}
+              ref && !env.loading && !bundles[button.id] && <p role="alert" className="text-sm font-bold text-destructive">Add flies and exactly one available cosmetic, quantity 1.</p>}
           </div>
         );
       })}

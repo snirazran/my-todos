@@ -20,6 +20,7 @@ import {
   Unlock, ImagePlus, MousePointer2, Clock3, Percent, X, Film, Underline, ChevronRight,
 } from 'lucide-react';
 import styles from './CampaignCanvasEditor.module.css';
+import { OfferContents } from './campaigns/OfferContents';
 import { StoreProductPicker } from './campaigns/StoreProductPicker';
 import { cn } from '@/lib/utils';
 import { CampaignCanvasView } from '@/components/campaigns/CampaignCanvasView';
@@ -885,9 +886,11 @@ function Inspector({
           <StoreProductPicker value={ref} env={actionEnv.offers} allowShop={!campaign.offer.layout}
             initiallyOpen={!ref && actionEnv.offers.products.some((p) => p.source === 'registered')}
             onChange={(productId) => onPatch({ productId })} />
+          <OfferContents exact={!!campaign.offer.layout} productId={ref} reward={element.reward}
+            env={actionEnv.offers} onChange={(reward) => onPatch({ reward })} />
           {duplicate ? <p role="alert" className="text-sm text-destructive">Choose a different product on each side.</p> :
-            campaign.offer.layout && !actionEnv.offers.loading && !campaign.bundles?.[ref] &&
-            <p className="text-xs text-muted-foreground">Choose a one-time product with flies and one cosmetic.</p>}
+            campaign.offer.layout && !actionEnv.offers.loading && !campaign.bundles?.[element.id] &&
+            <p className="text-xs text-muted-foreground">This side needs flies and exactly one cosmetic, quantity 1.</p>}
           <Field label="Show on artwork">
             <SegmentedControl value={display}
               options={[{ value: 'button', label: 'Button' }, { value: 'price', label: 'Price only' }, { value: 'area', label: 'Tap area' }]}

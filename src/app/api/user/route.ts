@@ -20,6 +20,7 @@ import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import AnalyticsEventModel from '@/lib/models/AnalyticsEvent';
 import { excludeUserFromStats, isStatsExcludedFrogName } from '@/lib/analytics/statsExclusion';
 import FlyPurchaseModel from '@/lib/models/FlyPurchase';
+import OfferCheckoutModel from '@/lib/models/OfferCheckout';
 import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { adOffersFrom } from '@/lib/adOffers';
 import { plusPreviewState } from '@/lib/plus/preview';
@@ -340,6 +341,7 @@ export async function DELETE(req: NextRequest) {
         ],
       }),
       FlyPurchaseModel.deleteMany({ userId: uid }),
+      OfferCheckoutModel.deleteMany({ userId: uid }),
     ]);
 
     await UserModel.deleteOne({ _id: uid });
