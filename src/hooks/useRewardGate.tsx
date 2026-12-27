@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useState } from 'react';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import {
   creditRewardedAd,
   rewardedAdFailureMessage,

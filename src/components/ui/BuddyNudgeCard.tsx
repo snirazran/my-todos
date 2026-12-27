@@ -7,8 +7,10 @@ import useSWR from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
-import { BuddyStartFlow } from '@/components/ui/BuddyStartFlow';
 import type { FriendSummary } from '@/lib/friends/indices';
+import { deferred } from '@/lib/deferred';
+
+const BuddyStartFlow = deferred(() => import('@/components/ui/BuddyStartFlow').then((m) => m.BuddyStartFlow), { priority: 3 });
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 

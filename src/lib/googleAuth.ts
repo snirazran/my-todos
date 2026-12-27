@@ -1,5 +1,4 @@
 import { Capacitor } from '@capacitor/core';
-import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
   GoogleAuthProvider,
   linkWithCredential,
@@ -44,6 +43,7 @@ let nativeGoogleInitPromise: Promise<void> | null = null;
 // "cancelled" (the login succeeds on Google's side, which is why a retry then
 // signs in instantly).
 async function openNativeGoogleSignIn() {
+  const { SocialLogin } = await import('@capgo/capacitor-social-login');
   return SocialLogin.login({
     provider: 'google',
     options: {},
@@ -54,14 +54,14 @@ export function initNativeGoogleSignIn(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve();
 
   if (!nativeGoogleInitPromise) {
-    nativeGoogleInitPromise = SocialLogin.initialize({
+    nativeGoogleInitPromise = import('@capgo/capacitor-social-login').then(({ SocialLogin }) => SocialLogin.initialize({
       google: {
         webClientId: WEB_CLIENT_ID,
         iOSClientId: IOS_CLIENT_ID,
         iOSServerClientId: WEB_CLIENT_ID,
         mode: 'online',
       },
-    }).catch((error) => {
+    })).catch((error) => {
       // Allow a later attempt to retry if native initialization failed.
       nativeGoogleInitPromise = null;
       throw error;
@@ -128,6 +128,7 @@ export async function signInWithExistingGoogle(
 export async function signOutNativeGoogle(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   await initNativeGoogleSignIn();
+  const { SocialLogin } = await import('@capgo/capacitor-social-login');
   await SocialLogin.logout({ provider: 'google' });
 }
 

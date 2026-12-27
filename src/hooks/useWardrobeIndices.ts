@@ -5,9 +5,8 @@ import useSWR from 'swr';
 import { byId as staticById } from '@/lib/skins/catalog';
 import type { ItemDef } from '@/lib/skins/catalog';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
+import { OUTFIT_CACHE_KEY } from '@/lib/frogArt';
 import { useTryOnStore } from '@/lib/tryOnStore';
-
-const CACHE_KEY = 'frog-wardrobe-indices';
 
 // NOTE: `mood` is deliberately NOT included here. The wardrobe never sets mood,
 // and because this object is rebuilt every render, including `mood: 0` made the
@@ -18,13 +17,13 @@ type Indices = { skin: number; hat: number; body: number; hand_item: number };
 
 export function primeWardrobeIndicesCache(indices: Indices) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(indices));
+    localStorage.setItem(OUTFIT_CACHE_KEY, JSON.stringify(indices));
   } catch {}
 }
 
 function getCachedIndices(): Indices | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(OUTFIT_CACHE_KEY);
     if (raw) return JSON.parse(raw) as Indices;
   } catch {}
   return null;
@@ -75,7 +74,7 @@ export function useWardrobeIndices(enabled: boolean) {
   useEffect(() => {
     if (loaded) {
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(indices));
+        localStorage.setItem(OUTFIT_CACHE_KEY, JSON.stringify(indices));
       } catch {}
     }
   }, [loaded, indices.skin, indices.hat, indices.body, indices.hand_item]);

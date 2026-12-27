@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthContext';
-import { OpenGift } from '@/components/ui/friends/GiftInbox';
-import { InvitePopup } from '@/components/ui/friends/InvitePopup';
-import { PondMailSheet } from '@/components/ui/friends/PondMailSheet';
+import { OpenGift } from '@/components/ui/deferredSheets';
 import { useFriendMail, type FriendMail } from '@/hooks/useFriendMail';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { holdAutoPopups, useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
+import { deferred } from '@/lib/deferred';
+
+const InvitePopup = deferred(() => import('@/components/ui/friends/InvitePopup').then((m) => m.InvitePopup), { priority: 4 });
+const PondMailSheet = deferred(() => import('@/components/ui/friends/PondMailSheet').then((m) => m.PondMailSheet), { priority: 4 });
 
 const MAIL_HOLD = 'friend-mail';
 const SEEN_KEY = 'frogress:friend-mail-seen:';

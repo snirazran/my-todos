@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BaseSheet } from '@/components/ui/BaseSheet';
 import { TagsView } from '@/components/ui/quick-add/TagsView';
 import { useTagManager } from '@/components/ui/quick-add/useTagManager';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 
 /**
  * Bulk tag editor — the same sheet as the single-task one, with the multi-task

@@ -1,5 +1,4 @@
 import { Capacitor } from '@capacitor/core';
-import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
   OAuthProvider,
   linkWithCredential,
@@ -37,11 +36,11 @@ export function initNativeAppleSignIn(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve();
 
   if (!nativeAppleInitPromise) {
-    nativeAppleInitPromise = SocialLogin.initialize({
+    nativeAppleInitPromise = import('@capgo/capacitor-social-login').then(({ SocialLogin }) => SocialLogin.initialize({
       // An empty redirect URL keeps the whole flow on-device; iOS never
       // bounces through a web callback the way Android does.
       apple: { redirectUrl: '' },
-    }).catch((error) => {
+    })).catch((error) => {
       nativeAppleInitPromise = null;
       throw error;
     });
@@ -94,6 +93,7 @@ export async function signInWithApple({
   if (Capacitor.isNativePlatform()) {
     await initNativeAppleSignIn();
     const rawNonce = randomNonce();
+    const { SocialLogin } = await import('@capgo/capacitor-social-login');
     const result = await SocialLogin.login({
       provider: 'apple',
       options: { scopes: ['name', 'email'], nonce: await sha256(rawNonce) },
@@ -157,6 +157,7 @@ export async function signOutNativeApple(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
     await initNativeAppleSignIn();
+    const { SocialLogin } = await import('@capgo/capacitor-social-login');
     await SocialLogin.logout({ provider: 'apple' });
   } catch {
     // Apple has no real session to end on-device; a failure here is harmless.

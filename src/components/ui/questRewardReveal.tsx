@@ -8,7 +8,6 @@ import { useStore } from 'zustand';
 import { FlyGlyph, PlusOfferButton, RewardCard } from './gift-box/RewardCard';
 import { afterAdPlacement } from '@/lib/plusPaywall';
 import { queuePlusPaywall } from '@/lib/plus/queuedPaywall';
-import GiftBoxOpening from './gift-box/GiftBoxOpening';
 import type { PackArrival } from './packs/PackOpening';
 import { RotatingRays } from './gift-box/RotatingRays';
 import { RARITY_CONFIG as GIFT_RARITY_CONFIG } from './gift-box/constants';
@@ -44,7 +43,7 @@ import { emitCampaignTrigger, setCampaignBusy } from '@/lib/campaigns/orchestrat
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
-import { PlusUpgradeModal } from './PlusUpgradeModal';
+import { GiftBoxOpening, PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { cn } from '@/lib/utils';
 import { RewardHaul, type Haul, type HaulPrize } from './RewardHaul';
 

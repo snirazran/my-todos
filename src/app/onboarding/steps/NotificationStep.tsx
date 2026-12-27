@@ -123,7 +123,7 @@ export default function NotificationStep({ selections, onNext, saving, direction
           transition={{ delay: 0.2, type: 'spring', stiffness: 320, damping: 24 }}
           className="mt-5 flex w-full items-center gap-3 rounded-[22px] border border-border/50 bg-card/95 px-3.5 py-3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)] backdrop-blur md:max-w-md"
         >
-          <img src="/frogress-icon.png" alt="" className="h-11 w-11 shrink-0 rounded-[12px] shadow-sm" />
+          <img src="/192x192.png" alt="" className="h-11 w-11 shrink-0 rounded-[12px] shadow-sm" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-3">
               <p className="truncate text-[15px] font-black text-foreground">{frogName}</p>

@@ -6,10 +6,8 @@ import { Capacitor } from '@capacitor/core';
 import { mutate as swrMutate } from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useNotification } from '@/components/providers/NotificationProvider';
-import {
-  GiftRevealOverlay,
-  fliesPrize,
-} from '@/components/ui/gift-box/GiftRevealOverlay';
+import { deferred } from '@/lib/deferred';
+import { fliesPrize } from '@/lib/fliesPrize';
 import { trackGrowthEvent } from '@/lib/growthTrack';
 import { whenScreenIsFree } from '@/lib/popupGate';
 import { markFlyEarn } from '@/lib/flyEarn';
@@ -19,6 +17,8 @@ import {
   FUNNEL_GIFT_NAME,
   type CrossGiftStatus,
 } from '@/lib/crossGift';
+
+const GiftRevealOverlay = deferred(() => import('@/components/ui/gift-box/GiftRevealOverlay').then((m) => m.GiftRevealOverlay));
 
 export const CROSS_GIFT_SWR_KEY = 'cross-gift-status';
 export const FUNNEL_GIFT_PENDING_KEY = 'frogress_funnel_gift_pending';

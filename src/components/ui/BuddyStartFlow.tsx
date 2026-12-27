@@ -6,7 +6,7 @@ import { Bell, Check, Loader2, LockKeyhole, Send, Share2 } from 'lucide-react';
 import { GoalStage } from './buddy/GoalStage';
 import { Goals, GoalsLoading, Partners, WelcomeGifts, type ExistingGoal, type ShareableResponse } from './buddy/BuddyChoices';
 import { checkNotifGranted, requestNotif } from './BuddyUpFlow';
-import QuickAddSheet from './QuickAddSheet';
+import { QuickAddSheet } from '@/components/ui/deferredSheets';
 import { PRIMARY_BUTTON } from './quick-add/kit';
 import { PLAIN_FROG, wear, type GiftOption } from './invite/inviteTypes';
 import { STAGE_PRIMARY, STAGE_SECONDARY, StageShell } from './invite/StageShell';

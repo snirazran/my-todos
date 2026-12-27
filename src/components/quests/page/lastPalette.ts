@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { seasonPaletteVars } from '@/components/quests/season/SeasonCover';
-import { DEFAULT_SEASON_PALETTE, readSeasonPalette, type SeasonPalette } from '@/lib/seasonPaletteCore';
+import { DEFAULT_SEASON_PALETTE, readSeasonPalette, type SeasonPalette } from '@/lib/seasonPaletteBase';
 
 const KEY = 'frogress:quests-palette';
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;

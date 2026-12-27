@@ -19,7 +19,7 @@ import {
   showRewardedAd,
 } from '@/lib/ads';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { skipAdsPlacement } from '@/lib/plusPaywall';
 import { useAutoPopupHold } from '@/lib/popupGate';

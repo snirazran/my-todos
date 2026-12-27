@@ -25,10 +25,11 @@ import {
 import { useReducedMotion } from 'framer-motion';
 import { FROG_ARTBOARD, StarterFrogFrame } from './StarterFrogFrame';
 import { useRiveAsset } from '@/hooks/useRiveAsset';
+import { useFrogArt } from '@/hooks/useFrogArt';
 import { useSharedFrogFile } from '@/hooks/useSharedFrogFile';
 import { useSheetEntered } from '@/lib/sheetEntered';
 import { useRiveVisibility } from '@/hooks/useRiveVisibility';
-import { FROG_RIVE_ASSET_URL } from '@/lib/frogRiveUrl';
+import { FROG_FULL_RIVE_URL } from '@/lib/frogRiveUrl';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { hapticTick } from '@/lib/haptics';
@@ -234,7 +235,7 @@ const Frog = memo(
       height = DEFAULT_FROG_HEIGHT,
       visualOffsetY,
       paused = false,
-      indices,
+      indices: requestedIndices,
       emote = null,
       greet = null,
       pokeable = true,
@@ -254,7 +255,6 @@ const Frog = memo(
     ref,
   ) {
     const wrapperRef = useRef<HTMLDivElement | null>(null);
-    const riveUrl = useRiveAsset(FROG_RIVE_ASSET_URL);
     const sheetEntered = useSheetEntered();
     const [live, setLive] = React.useState(sheetEntered);
     useEffect(() => {
@@ -275,7 +275,9 @@ const Frog = memo(
     }, [live, sheetEntered]);
     const sharedFrog = useSharedFrogFile(!riveFile && live);
     const frogFile = riveFile ?? sharedFrog.file;
-    const fallbackSrc = !frogFile && sharedFrog.ready ? riveUrl : null;
+    const useFullFile = !frogFile && sharedFrog.ready;
+    const fallbackSrc = useRiveAsset(useFullFile ? FROG_FULL_RIVE_URL : null);
+    const { indices, pending: artPending } = useFrogArt(requestedIndices, !useFullFile);
     const [dressed, setDressed] = React.useState(false);
     const dressedRef = useRef(false);
     const onDressedRef = useRef(onDressed);
@@ -727,7 +729,7 @@ const Frog = memo(
 
     /* ---- keep the canvas hidden until the wardrobe indices are applied ---- */
     useEffect(() => {
-      if (!rive || dressedRef.current) return;
+      if (!rive || dressedRef.current || artPending) return;
       if (providedSlots.length === 0 || allProvidedReady) {
         let raf2 = 0;
         const raf = requestAnimationFrame(() => {
@@ -742,7 +744,7 @@ const Frog = memo(
       }
       const timer = setTimeout(markDressed, 500);
       return () => clearTimeout(timer);
-    }, [rive, providedSlots.length, allProvidedReady, markDressed]);
+    }, [rive, artPending, providedSlots.length, allProvidedReady, markDressed]);
 
     /* ---- pause: play one RAF tick so the state machine applies indices, then freeze ---- */
     useEffect(() => {
@@ -753,7 +755,7 @@ const Frog = memo(
     // setBoundSlotIndex is recreated when bindings become ready, so including it
     // here ensures we re-run after indices are actually applied, not before.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [rive, paused, setBoundSlotIndex]);
+    }, [rive, paused, artPending, setBoundSlotIndex]);
 
     /* ---- one-shot emotes: enum + playEmote, ranked so small ones never
        cut off big ones, queued behind whatever the emote layer is playing ---- */

@@ -31,16 +31,6 @@ type ConnectionInfo = {
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
-export function useAiConnections() {
-  const { user } = useAuth();
-  const { data } = useSWR<{ connections: ConnectionInfo[] }>(
-    user ? '/api/tokens' : null,
-    fetcher,
-    { revalidateOnFocus: true },
-  );
-  return { aiConnections: data?.connections?.length ?? 0 };
-}
-
 function timeAgo(value?: string | null) {
   if (!value) return null;
   const diff = Date.now() - new Date(value).getTime();

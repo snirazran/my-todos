@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { useSWRConfig } from 'swr';
-import TaskDetailSheet from '@/components/board/TaskDetailSheet';
+import { TagsPopup, TaskDetailSheet } from '@/components/ui/deferredSheets';
 import { EditScopeDialog } from '@/components/board/EditScopeDialog';
 import { TimePopup } from '@/components/ui/TimePopup';
-import TagsPopup from '@/components/ui/TagsPopup';
 import type { Task } from '@/components/board/helpers';
 import type { TaskMetaTag } from '@/components/ui/TaskMeta';
 import type { ChecklistItem } from '@/hooks/useTaskData';

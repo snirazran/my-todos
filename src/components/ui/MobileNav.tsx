@@ -12,6 +12,7 @@ import { useFriendPondBadge } from '@/hooks/useFriendPondBadge';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { useSettled } from '@/lib/settled';
 import { useSheetStore } from '@/lib/sheetStore';
 import { GiftBadge } from '@/components/ui/GiftBadge';
 import { useLeapView } from '@/components/leap/useLeapView';
@@ -25,6 +26,7 @@ const rewardBadge = `${badge} bg-amber-500 dark:bg-amber-300 dark:text-amber-950
 export default function MobileNav() {
   const pathname = usePathname();
   const { user } = useAuth();
+  const settled = useSettled();
   const { inventoryBadge, shopGiftReady } = useWardrobeBadges();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -200,7 +202,7 @@ export default function MobileNav() {
               <Link
                 key={item.href}
                 href={target}
-                prefetch={true}
+                prefetch={settled}
                 onClick={() => {
                   hapticTick();
                   if (pathname !== target) watchNavigation(target);

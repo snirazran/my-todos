@@ -14,7 +14,7 @@ import {
 } from '@rive-app/react-canvas-lite';
 import { useRiveAsset } from '@/hooks/useRiveAsset';
 import { useRiveVisibility } from '@/hooks/useRiveVisibility';
-import { getGiftFile, preloadGiftFile, riveDevicePixelRatio } from '@/lib/riveLoader';
+import { GIFT_RIVE_ASSET_URL, getGiftFile, preloadGiftFile, riveDevicePixelRatio } from '@/lib/riveLoader';
 import { useRiveIdlePause } from '@/lib/riveIdlePause';
 
 // Define layout outside component to maintain reference stability
@@ -80,7 +80,7 @@ export const GiftRive = React.memo(
         alive = false;
       };
     }, [giftFile]);
-    const riveUrl = useRiveAsset('/idle_gift.riv');
+    const riveUrl = useRiveAsset(GIFT_RIVE_ASSET_URL);
     const fallbackSrc = !giftFile && giftFileFailed ? riveUrl || undefined : undefined;
     const hasSource = !!giftFile || !!fallbackSrc;
     const { rive, RiveComponent } = useRive({

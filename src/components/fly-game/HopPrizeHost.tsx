@@ -9,7 +9,9 @@ import type { FlyStatus } from '@/lib/flyChallenge';
 import type { FlyPrizeClaim } from '@/lib/flyPrize';
 import { holdAutoPopups, releaseAutoPopups, useAutoPopupHold, usePopupGateStore, whenScreenIsFree } from '@/lib/popupGate';
 import { postGame, refreshFlyStatus, useFlyData } from './flyClient';
-import { HopPrize } from './HopPrize';
+import { deferred } from '@/lib/deferred';
+
+const HopPrize = deferred(() => import('./HopPrize').then((m) => m.HopPrize));
 
 const PRIZE_HOLD = 'hop-prize';
 const HOME_DELAY_MS = 3200;

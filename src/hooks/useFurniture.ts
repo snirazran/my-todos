@@ -10,6 +10,7 @@ import {
 } from '@/lib/room/furniture';
 import { setRoomLook, syncRoomLamp, useRoomStore } from '@/lib/room/roomStore';
 import { patchInventoryFlies } from '@/hooks/useInventory';
+import { takeEarly } from '@/lib/earlyData';
 import { useUIStore } from '@/lib/uiStore';
 import {
   creditRewardedAd,
@@ -40,6 +41,8 @@ const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 export const roomKey = () => `/api/room?timezone=${encodeURIComponent(timezone())}`;
 
 const fetcher = async (url: string) => {
+  const early = await takeEarly<RoomStateResponse>(url);
+  if (early) return early;
   const res = await fetch(url, { credentials: 'include' });
   if (!res.ok) throw new Error('Could not load your room');
   return (await res.json()) as RoomStateResponse;

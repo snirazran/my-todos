@@ -6,7 +6,6 @@ import type { FrogHandle } from '@/components/ui/frog';
 import { Icon } from '@/components/ui/Icon';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { openPrizePeek } from '@/components/ui/win/prizePeek';
-import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticImpact } from '@/lib/haptics';
 import { playLeapLand, playPop, playThwip } from '@/lib/catchSounds';
 import type { BonusReward, LeapView, LeapWeekResult } from '@/lib/leap/types';
@@ -19,6 +18,7 @@ import { burstConfetti, LeapMoment, MomentButton, MomentFooter, MomentTitle, use
 import { GiftPads, padBeats, padGifts, padsEnd, padTurns, usePadSounds } from './GiftPads';
 import { MomentFrog, Splash } from './pieces';
 import { CollectButton, PlacePrize, PlaceTag, useWeekPlace } from './WeekPlace';
+import { weekResultPrizes } from './results';
 import styles from './Moments.module.css';
 
 const CROUCH = 750;
@@ -30,26 +30,6 @@ const BEATS = [CROUCH, JUMP, LAND, READY];
 const GIFTS = 1000;
 const GAP = 124;
 const POSES = ['rest', 'crouch', 'air', 'land', 'land'];
-
-export function weekResultPrizes(result: LeapWeekResult) {
-  return (result.newItemIds?.length ?? 0) + (result.newBackgroundIds?.length ?? 0) + Math.max(0, result.newFlies ?? 0);
-}
-
-export function weekResultWorthShowing(result: LeapWeekResult) {
-  return result.outcome === 'up' || !!result.place || weekResultPrizes(result) > 0;
-}
-
-export function revealWeekPrizes(result: LeapWeekResult, view: LeapView, flyBalance?: number) {
-  enqueueQuestRewardReveal(
-    {
-      fliesGranted: Math.max(0, result.newFlies ?? 0),
-      flyBalanceAfter: flyBalance,
-      grantedItemIds: result.newItemIds ?? [],
-      grantedBackgroundIds: result.newBackgroundIds ?? [],
-    },
-    { catalog: view.rewardCatalog as RevealCatalog, isPremium: false },
-  );
-}
 
 export function WeekMoment({ result, view, open, onClose, onPlus }: {
   result: LeapWeekResult;

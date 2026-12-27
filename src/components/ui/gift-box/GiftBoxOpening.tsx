@@ -17,7 +17,7 @@ import {
 } from '@/lib/ads';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { PackOpening, type PackArrival } from '@/components/ui/packs/PackOpening';
 import { packTierForColor } from '@/lib/packs/tiers';
