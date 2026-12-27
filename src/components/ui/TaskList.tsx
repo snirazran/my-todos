@@ -1929,9 +1929,10 @@ export default function TaskList({
   usePreloadDoneToastFrog(true);
 
   const showCompletion = (task: Task) => {
+    const id = task.id;
+    if (tasks.every((item) => item.completed || item.id === id)) emitCampaignTrigger('day_cleared');
     emitCampaignTrigger('task_completed');
     if (task.isStarter) return;
-    const id = task.id;
     const now = new Date();
     const moment = buildDoneMoment({
       task: { ...task, completed: true },

@@ -12,6 +12,7 @@ import { mutateInventoryCaches, patchInventoryFlies, useInventory } from '@/hook
 import { hapticImpact, hapticSuccess } from '@/lib/haptics';
 import { playPurchaseFanfare } from '@/lib/catchSounds';
 import { syncQuestProgress } from '@/lib/questClaims';
+import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
 import { GALA, puzzleOffer, type Drop, type PuzzleAction, type PuzzleView } from '@/lib/quests/puzzle';
 import { whenScreenIsFree } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -432,7 +433,10 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
     setLast(held);
     setHeld(null);
   }, [held]);
-  const finish = useCallback(() => setStep('complete'), []);
+  const finish = useCallback(() => {
+    setStep('complete');
+    emitCampaignTrigger('puzzle_completed');
+  }, []);
 
   function leaveIntro() {
     try { localStorage.setItem(INTRO_KEY, 'seen'); } catch {}

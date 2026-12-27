@@ -90,6 +90,7 @@ import {
   CAMPAIGN_TEMPLATES,
   CAMPAIGN_TIERS,
   CAMPAIGN_TRIGGERS,
+  REVIEW_TRIGGERS,
   DEFAULT_CAPS,
   DEFAULT_COPY,
   DEFAULT_CANVAS,
@@ -1304,7 +1305,7 @@ export function AdminCampaignsManager() {
                 {tab === 'design' && draft.offer.layout && !draft.offer.customArtwork ? (
                   <BundleBuilder draft={draft} env={actionEnv.offers} patch={patch} bundles={bundles} />
                 ) : tab === 'design' && draft.caps.nativeReview ? (
-                  <p className="py-4 text-sm">The app requests a native review after a qualifying streak. Choose the minimum streak in Rules. The store decides whether to display its dialog.</p>
+                  <p className="py-4 text-sm">The app asks for a rating right after the moment you choose in Rules. The store shows its own dialog and decides whether it appears, so there is no artwork or button here.</p>
                 ) : tab === 'design' ? (
                   <CampaignTokensContext.Provider value={previewTokens}>
                   <DesignTab
@@ -2092,7 +2093,7 @@ function RulesTab({
                   <Select
                     className="flex-1"
                     value={rule.event}
-                    options={CAMPAIGN_TRIGGERS.map((trigger) => ({
+                    options={(draft.caps.nativeReview ? REVIEW_TRIGGERS : CAMPAIGN_TRIGGERS).map((trigger) => ({
                       value: trigger,
                       label: TRIGGER_LABELS[trigger],
                     }))}
@@ -2136,7 +2137,7 @@ function RulesTab({
           <button
             type="button"
             onClick={() =>
-              onPatch({ triggers: [...draft.triggers, { event: 'session_start' }] })
+              onPatch({ triggers: [...draft.triggers, { event: draft.caps.nativeReview ? 'day_cleared' : 'session_start' }] })
             }
             className="text-xs font-black text-primary"
           >

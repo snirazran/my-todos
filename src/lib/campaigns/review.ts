@@ -2,6 +2,8 @@ import {
   CTA_ACTION_NEEDS,
   ELEMENT_LABELS,
   PURCHASING_ACTIONS,
+  REVIEW_TRIGGERS,
+  TRIGGER_LABELS,
   isClickableElement,
   type CampaignCanvas,
   type CampaignCaps,
@@ -126,8 +128,9 @@ export function reviewCampaign(
   }
 
   if (campaign.caps.nativeReview) {
-    if (campaign.triggers.length !== 1 || campaign.triggers[0].event !== 'streak_milestone') {
-      add('error', 'Choose only the streak milestone trigger for a native rating request.');
+    const unsuitable = campaign.triggers.find((rule) => !REVIEW_TRIGGERS.includes(rule.event));
+    if (unsuitable) {
+      add('error', `"${TRIGGER_LABELS[unsuitable.event]}" is not a moment to ask for a rating. Choose something the user just finished.`);
     }
     if (campaign.caps.perUser !== 1) add('error', 'Set Lifetime max to 1 for a native review request.');
     return notes;
