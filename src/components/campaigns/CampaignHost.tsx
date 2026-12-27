@@ -39,6 +39,7 @@ import {
   type CampaignPayload,
   type CtaAction,
 } from '@/lib/campaigns/types';
+import { CTA_ELEMENT_ID } from '@/lib/campaigns/offerContents';
 import { resolveRiveSignal } from '@/lib/campaigns/riveSignals';
 import { NudgeBannerCard } from './CampaignSurfaces';
 import { CampaignModal } from './CampaignModal';
@@ -318,12 +319,12 @@ export function CampaignHost() {
       inFlight.current = true;
       reportClick(options.elementId);
       setBuying(true);
-      const bundle = campaign.bundles?.[id];
+      const contents = campaign.contents?.[options.elementId ?? CTA_ELEMENT_ID] ?? '';
       const reservation = (cancel?: string) => fetch('/api/campaigns/checkout', {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'x-frogress-platform': platformHint() },
         body: JSON.stringify({ campaignId: campaign.id, round: campaign.round,
-          ref: kind === 'pack' ? 'pack:' + id : id, cancel, itemId: bundle?.itemId, flies: bundle?.flies }),
+          ref: kind === 'pack' ? 'pack:' + id : id, cancel, elementId: options.elementId, contents }),
       });
       let token: string | undefined;
       try {

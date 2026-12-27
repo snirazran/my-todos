@@ -17,6 +17,7 @@ import {
 } from '@/lib/campaigns/types';
 import { Field, Select, TextInput } from './primitives';
 import { RewardEditor, type RewardCatalogEntry } from './RewardEditor';
+import { OfferContents } from './OfferContents';
 import { StoreProductPicker, type OfferEnv } from './StoreProductPicker';
 
 export type ActionConfig = {
@@ -157,6 +158,14 @@ export function ActionPicker({
                 onChange={(productId) => onChange({ productId })}
               />
             </Field>
+          ) : null}
+          {need === 'product' ? (
+            <OfferContents
+              productId={config.productId ?? ''}
+              reward={config.reward}
+              env={env.offers}
+              onChange={(reward) => onChange({ reward })}
+            />
           ) : null}
 
           {need === 'reward' ? (
