@@ -12,6 +12,8 @@ import {
   OPEN_GOAL_SURFACE,
   TASK_PADDING,
 } from './taskSurfaces';
+import { PICK_GRID } from '@/components/ui/shop/shopGrid';
+import { StallBackdrop } from '@/components/ui/shop/StallScene';
 import { ROOM_SHEET_HEIGHT, RoomPoster, SHEET_LINE, SHEET_LINE_STYLE, roomSheetVars } from '@/components/room/RoomPoster';
 
 export function Skeleton({ className }: { className?: string }) {
@@ -329,18 +331,24 @@ function ShopPageSkeleton() {
       className={cn('relative flex min-h-[100dvh] flex-col overflow-x-clip md:min-h-[calc(100vh-4rem)]', SHEET_LINE)}
       style={SHEET_LINE_STYLE}
     >
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 md:px-6">
-        <div className="relative h-[var(--sheet-line)] shrink-0">
-          <Skeleton className="absolute left-0 top-[calc(env(safe-area-inset-top)+0.5rem)] h-10 w-24 rounded-full md:hidden" />
-          <Skeleton className="absolute right-0 top-[calc(env(safe-area-inset-top)+0.5rem)] h-11 w-11 rounded-full md:top-[5.5rem]" />
-        </div>
-        <div className="relative -mx-4 flex flex-1 flex-col rounded-t-[24px] bg-background px-4 pt-5 md:-mx-6 md:px-6 md:pt-6">
+      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 md:px-6">
+        <StallBackdrop />
+        <div className="h-[var(--sheet-line)] shrink-0" />
+        <div className="relative z-10 -mx-4 flex flex-1 flex-col rounded-t-[24px] bg-background px-4 pt-5 md:-mx-6 md:px-6 md:pt-6">
           <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
-          <div className="mb-2 flex min-h-7 items-center gap-2 px-0.5">
-            <Skeleton className="h-3.5 w-28 rounded-full" />
-            <Skeleton className="ml-auto h-7 w-24 rounded-full" />
+          <div className="-mt-3 mb-2 flex items-center gap-2 py-2">
+            <Skeleton className="h-12 flex-1 rounded-[16px]" />
+            <Skeleton className="h-11 w-[98px] rounded-[14px]" />
           </div>
-          <WardrobeGridSkeleton />
+          <div className="mb-2 flex h-9 items-center gap-2 px-0.5">
+            <Skeleton className="size-8 rounded-full" />
+            <Skeleton className="h-4 w-36 rounded-full" />
+          </div>
+          <div className={PICK_GRID}>
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="aspect-[6/7] rounded-2xl" />
+            ))}
+          </div>
         </div>
       </div>
     </SkeletonShell>

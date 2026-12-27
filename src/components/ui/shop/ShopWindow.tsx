@@ -2,7 +2,8 @@
 import { GiftModeBanner, useGiftMode } from '@/components/ui/friends/GiftMode';
 
 import { ShopTryOn, type ShopLook } from './ShopTryOn';
-import { EverydayShelf, PICK_GRID, PlusHero, PlusShelf, ShopCard, topPlusPick } from './ShopShelves';
+import { EverydayShelf, PlusHero, PlusShelf, ShopCard, topPlusPick } from './ShopShelves';
+import { PICK_GRID } from './shopGrid';
 import { ITEM_ART } from '@/lib/skins/itemArt.generated';
 import { itemArtSmall } from '@/components/ui/skins/ItemArt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';

@@ -7,6 +7,7 @@ import { FlyMark } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
 import MerchantFrog, { type MerchantFrogHandle } from '@/components/ui/shop/MerchantFrog';
 import styles from '@/components/ui/shop/ShopStall.module.css';
+import { StallBack, StallCounter } from '@/components/ui/shop/StallScene';
 import { flyFliesFromCounter } from '@/lib/flyFlight';
 import { PURCHASE_CELEBRATION_EVENT, type PurchaseCelebrationDetail } from '@/lib/purchaseCelebration';
 import { useSheetStore } from '@/lib/sheetStore';
@@ -37,8 +38,6 @@ type ArtBox = { left: number; top: number; width: number; height: number; ratio:
 type Gesture = 'lean' | 'hop' | 'jump';
 
 const SELLER_NAME = 'Sir Croaksalot';
-const BG = '/shop/shop-bg.webp';
-const COUNTER = '/shop/shop-counter.webp';
 const ENTER_FALLBACK_MS = 4000;
 const SCREEN_CLEAR_MS = 320;
 const LAND_AT_MS = 300;
@@ -47,12 +46,12 @@ const WORD_STAGGER_MS = 38;
 const LINE_MS = 2900;
 const SALE_MS = 1500;
 const TAP_STREAK_MS = 4000;
-const ITEM_WIDTH = 19.9;
-const ITEM_MAX_RATIO = 0.95;
+const ITEM_WIDTH = 25.5;
+const ITEM_MAX_RATIO = 1.05;
 const STARS = [
-  { x: -52, y: -62, size: 1 },
-  { x: 34, y: -84, size: 0.65 },
-  { x: 50, y: -48, size: 0.85 },
+  { x: -62, y: -80, size: 1 },
+  { x: 40, y: -110, size: 0.7 },
+  { x: 60, y: -62, size: 0.9 },
 ];
 
 const GESTURES: Record<Gesture, { frames: Keyframe[]; duration: number }> = {
@@ -196,6 +195,8 @@ export function ShopStall({ offer, context, dealsKey, loading, onSale }: {
   const bubbleRef = useRef<HTMLDivElement>(null);
 
   const [counterReady, setCounterReady] = useState(false);
+  const onCounterReady = useCallback(() => setCounterReady(true), []);
+  const counterRef = useCallback((node: HTMLImageElement | null) => { if (node?.complete) setCounterReady(true); }, []);
   const [entered, setEntered] = useState(false);
   const [clear, setClear] = useState(true);
   const [shown, setShown] = useState<SellerOffer | null>(null);
@@ -374,26 +375,13 @@ export function ShopStall({ offer, context, dealsKey, loading, onSale }: {
   return (
     <div className={styles.hero}>
       <div className={styles.stage}>
-        <div aria-hidden className={styles.scene}>
-          {[-2, -1, 1, 2].map((step) => (
-            <img key={step} src={BG} alt="" draggable={false} loading="lazy" className={cn(styles.layer, styles.wide)}
-              style={{ left: `${step * 99.9}%`, transform: step % 2 ? 'scaleX(-1)' : undefined }} />
-          ))}
-          <img src={BG} alt="" draggable={false} fetchPriority="high" className={styles.layer} />
-        </div>
+        <StallBack />
         <div ref={merchantBoxRef} className={styles.merchant}>
           {counterReady && (
             <MerchantFrog ref={merchantRef} width="100%" onEntered={() => setEntered(true)} onPoke={onPoke} />
           )}
         </div>
-        <div aria-hidden className={styles.scene}>
-          <span className={cn(styles.wide, styles.wingLeft)} />
-          <span className={cn(styles.wide, styles.wingRight)} />
-          <img src={COUNTER} alt="" draggable={false} fetchPriority="high"
-            ref={(node) => { if (node?.complete) setCounterReady(true); }}
-            onLoad={() => setCounterReady(true)} onError={() => setCounterReady(true)}
-            className={cn(styles.layer, styles.middle)} />
-        </div>
+        <StallCounter imageRef={counterRef} onReady={onCounterReady} />
 
         {live && (
           <button type="button" onClick={preview} className={styles.pick}
