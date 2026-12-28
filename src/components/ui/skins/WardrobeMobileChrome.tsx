@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { GiftBadge } from '@/components/ui/GiftBadge';
 import { useWardrobeBadges } from '@/hooks/useWardrobeBadges';
 import { hapticTick } from '@/lib/haptics';
+import { departmentFrom, placeHref } from '@/lib/places';
 import { useUIStore } from '@/lib/uiStore';
 import { cn } from '@/lib/utils';
 
@@ -44,7 +45,7 @@ export function WardrobeMobileChrome() {
         data-fly-fade
         onClick={() => {
           hapticTick();
-          router.push('/shop');
+          router.push(placeHref('shop', departmentFrom(new URLSearchParams(window.location.search))));
         }}
         className={cn(
           'group fixed right-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[90] focus-visible:outline-none md:hidden',

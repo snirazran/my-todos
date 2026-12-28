@@ -197,7 +197,7 @@ export function ShopWindow({
   rerolling,
   wishlistedIds,
   shopGift,
-  departmentSwitch,
+  departmentHeader,
   furniture,
   furnitureOffer,
   look,
@@ -224,7 +224,7 @@ export function ShopWindow({
   rerolling: boolean;
   wishlistedIds: ReadonlySet<string>;
   shopGift?: ShopGiftStatus;
-  departmentSwitch?: React.ReactNode;
+  departmentHeader?: React.ReactNode;
   furniture?: React.ReactNode;
   furnitureOffer?: SellerOffer;
   look: ShopLook;
@@ -608,7 +608,7 @@ export function ShopWindow({
             {docked && <div aria-hidden className="w-[var(--balance-width,118px)] shrink-0" />}
             {!trying ? (
               <div className="min-w-0 flex-1 [container-type:inline-size]">
-                {departmentSwitch ?? <h2 className="text-xl font-black">Clothes</h2>}
+                {departmentHeader ?? <h2 className="text-xl font-black">Clothes</h2>}
               </div>
             ) : (
               <>

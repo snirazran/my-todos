@@ -875,9 +875,11 @@ function WornCheck() {
   );
 }
 
-function NewDot() {
+export function NewTag() {
   return (
-    <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card" />
+    <span className="pointer-events-none absolute right-1 top-1 rounded-full bg-rose-500 px-1.5 text-[11px] font-black leading-[18px] text-white shadow-sm dark:bg-rose-400 dark:text-rose-950">
+      New
+    </span>
   );
 }
 
@@ -900,7 +902,7 @@ function ClosetOwnedTile({
     <button
       type="button"
       onClick={onTap}
-      aria-label={`${entryName(entry)}, ${RARITY_CONFIG[rarity].label}${colors}${equipped ? ', wearing' : ''}`}
+      aria-label={`${entryName(entry)}, ${RARITY_CONFIG[rarity].label}${colors}${equipped ? ', wearing' : isNew ? ', new' : ''}`}
       aria-pressed={equipped}
       className="group block w-full"
     >
@@ -918,7 +920,7 @@ function ClosetOwnedTile({
           <BackgroundArt bg={entry.bg} />
         )}
         <TileCount count={entry.owned} onPicture={entry.kind === 'bg'} />
-        {equipped ? <WornCheck /> : isNew ? <NewDot /> : null}
+        {equipped ? <WornCheck /> : isNew ? <NewTag /> : null}
         {variants && variants.length > 1 && <VariantDots items={variants} />}
       </TileArt>
     </button>

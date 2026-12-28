@@ -24,6 +24,7 @@ export type UserRoom = {
   owned?: string[];
   look?: RoomLook;
   history?: Record<string, string>;
+  unseen?: string[];
   reroll?: DealReroll | null;
   lampOn?: boolean;
 };
@@ -106,6 +107,7 @@ export function furnitureGrant(
     inc[key] = (inc[key] ?? 0) + 1 + (inc[key] === undefined ? base : 0);
     if (!room?.history?.[id]) set[`room.history.${id}`] = now.toISOString();
   });
+  set['room.unseen'] = Array.from(new Set([...(room?.unseen ?? []), ...ids]));
   return { inc, set };
 }
 
@@ -123,7 +125,11 @@ export function applyFurnitureDelta(
   Object.keys(inventory).forEach((id) => {
     if (inventory[id] <= 0) delete inventory[id];
   });
-  const next: UserRoom = { ...(room ?? {}), inventory, history };
+  const gained = Object.keys(deltas).filter((id) => deltas[id] > 0);
+  const unseen = Array.from(new Set([...(room?.unseen ?? []), ...gained])).filter(
+    (id) => inventory[id] > 0,
+  );
+  const next: UserRoom = { ...(room ?? {}), inventory, history, unseen };
   delete next.owned;
   return next;
 }
@@ -183,6 +189,7 @@ export function buildRoomState({
     saleById,
     owned: Array.from(owned),
     counts,
+    unseen: (room?.unseen ?? []).filter((id) => owned.has(id)),
     look,
     lampOn: room?.lampOn !== false,
     specialFamilies: shelf.free,

@@ -441,9 +441,10 @@ async function revertFurniture(
     : null;
   await UserModel.findByIdAndUpdate(userId, {
     $unset: { [`room.inventory.${itemId}`]: '' },
-    ...(user.room?.owned?.includes(itemId)
-      ? { $pull: { 'room.owned': itemId } }
-      : {}),
+    $pull: {
+      'room.unseen': itemId,
+      ...(user.room?.owned?.includes(itemId) ? { 'room.owned': itemId } : {}),
+    },
     ...(look ? { $set: { 'room.look': look } } : {}),
   });
   return { taken, shortfall: quantity - taken, owned: 0 };

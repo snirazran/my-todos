@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, ChevronRight, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/ui/Icon';
+import { FurnitureArt } from '@/components/room/FurnitureArt';
+import type { Department, Place } from '@/lib/places';
 import { EverydayShelf, PlusHero, PlusShelf, ShopCard, topPlusPick } from '@/components/ui/shop/ShopShelves';
 import { PICK_GRID } from '@/components/ui/shop/shopGrid';
 import {
   ClosetEmptyPrompt,
+  NewTag,
   ShelfHeader,
   TileArt,
   TileCount,
@@ -19,7 +22,7 @@ import { PurchaseSheet, type LookOffer, type PurchaseNeighbor } from '@/componen
 import { useGiftMode } from '@/components/ui/friends/GiftMode';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
-import { useFurniture } from '@/hooks/useFurniture';
+import { useFurniture, type useFurnitureArrivals } from '@/hooks/useFurniture';
 import type { SellerOffer } from '@/components/ui/shop/ShopStall';
 import { RefreshButton, type RefreshState } from '@/components/ui/shop/ShopWindow';
 import { rewardedAdsAvailable } from '@/lib/ads';
@@ -33,7 +36,6 @@ import {
   furnitureColourHex,
   furnitureFamilyKey,
   furnitureImageUrl,
-  furnitureShopArtUrl,
   groupFurnitureFamilies,
   isFreeFurniture,
   isFurnitureBuyable,
@@ -47,7 +49,12 @@ import {
   type FurnitureSpot,
 } from '@/lib/room/furniture';
 
-export type Department = 'clothes' | 'furniture';
+export { FurnitureArt };
+
+const DEPARTMENTS: { id: Department; label: string; icon: 'wardrobe' | 'closetRoom' }[] = [
+  { id: 'clothes', label: 'Clothes', icon: 'wardrobe' },
+  { id: 'furniture', label: 'Furniture', icon: 'closetRoom' },
+];
 
 const ORIGINAL_SWATCH = '#efe4d2';
 
@@ -60,17 +67,13 @@ export function DepartmentSwitch({
   onChange: (next: Department) => void;
   className?: string;
 }) {
-  const options: { id: Department; label: string; icon: 'wardrobe' | 'closetRoom' }[] = [
-    { id: 'clothes', label: 'Clothes', icon: 'wardrobe' },
-    { id: 'furniture', label: 'Furniture', icon: 'closetRoom' },
-  ];
   return (
     <div
       role="tablist"
       aria-label="Department"
       className={cn('grid h-12 grid-cols-2 grid-rows-1 gap-1 rounded-[16px] bg-muted p-1', className)}
     >
-      {options.map((option) => {
+      {DEPARTMENTS.map((option) => {
         const active = option.id === value;
         return (
           <button
@@ -102,33 +105,41 @@ export function DepartmentSwitch({
   );
 }
 
-export function FurnitureArt({ item, faded = false }: { item: FurnitureItem; faded?: boolean }) {
-  const original = furnitureImageUrl(item);
-  const wide = FURNITURE_WIDE_SPOTS.has(item.spot);
-  const shadowed = wide || item.spot === 'doormat' ? null : furnitureShopArtUrl(item);
-  const [failed, setFailed] = useState<string | null>(null);
-  if (!original) return null;
-  const baked = shadowed && shadowed !== failed ? shadowed : null;
+export function DepartmentHeader({
+  value,
+  place,
+  waiting = 0,
+  onChange,
+}: {
+  value: Department;
+  place: Place;
+  waiting?: number;
+  onChange: (next: Department) => void;
+}) {
+  const here = DEPARTMENTS.find((entry) => entry.id === value)!;
+  const other = DEPARTMENTS.find((entry) => entry.id !== value)!;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={baked ?? original}
-      alt=""
-      draggable={false}
-      loading="lazy"
-      onError={baked ? () => setFailed(baked) : undefined}
-      className={cn(
-        'pointer-events-none absolute select-none transition-[filter,opacity] duration-300',
-        wide
-          ? 'inset-0 h-full w-full object-cover'
-          : item.spot === 'doormat'
-            ? 'inset-x-[12%] top-1/2 h-auto w-[76%] -translate-y-1/2 object-contain'
-            : baked
-              ? 'inset-0 h-full w-full object-contain'
-              : 'inset-[11%] h-[78%] w-[78%] object-contain',
-        faded && 'opacity-50 grayscale',
-      )}
-    />
+    <div className="flex h-12 items-center justify-between gap-2">
+      <h2 className="min-w-0 truncate text-xl font-black tracking-tight [@container(max-width:168px)]:sr-only">{here.label}</h2>
+      <button
+        type="button"
+        aria-label={`Go to ${other.label.toLowerCase()} ${place}${waiting > 0 ? `, ${waiting} new` : ''}`}
+        onClick={() => {
+          hapticSelect();
+          onChange(other.id);
+        }}
+        className="relative ml-auto flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] border border-border bg-card pl-2.5 pr-1.5 text-sm font-black text-foreground shadow-[0_2px_0_hsl(var(--border))] transition-transform active:translate-y-0.5 active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <Icon name={other.icon} className="size-7 shrink-0 [@container(min-width:186px)_and_(max-width:232px)]:hidden" />
+        <span className="[@container(max-width:185px)]:sr-only">{other.label}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" strokeWidth={3} />
+        {waiting > 0 && (
+          <span aria-hidden className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[11px] font-black text-white ring-2 ring-background dark:bg-rose-400 dark:text-rose-950">
+            {waiting > 9 ? '9+' : waiting}
+          </span>
+        )}
+      </button>
+    </div>
   );
 }
 
@@ -227,6 +238,7 @@ const sortFamilies = (families: FurnitureFamily[]) =>
   });
 
 type FurnitureState = ReturnType<typeof useFurniture>;
+type FurnitureArrivals = ReturnType<typeof useFurnitureArrivals>;
 
 export function furnitureSellerOffer(
   { data, catalog, owned, isPlus }: FurnitureState,
@@ -405,15 +417,23 @@ export type FurnitureFilter = 'all' | FurnitureSpot;
 
 export function FurnitureClosetFilters({
   furniture,
+  arrivals,
   active,
   onChange,
 }: {
   furniture: FurnitureState;
+  arrivals: FurnitureArrivals;
   active: FurnitureFilter;
   onChange: (next: FurnitureFilter) => void;
 }) {
+  const badges: Partial<Record<FurnitureFilter, number>> = {};
+  furniture.catalog.forEach((item) => {
+    if (item.spot === active || !arrivals.isNew(item.id) || furniture.isPlaced(item)) return;
+    badges[item.spot] = (badges[item.spot] ?? 0) + 1;
+  });
   return (
     <FilterBar
+      badges={badges}
       active={active}
       onChange={(next: FurnitureFilter) => {
         hapticTick();
@@ -466,11 +486,13 @@ function PlacedCheck() {
 
 export function FurnitureClosetGrid({
   furniture,
+  arrivals,
   filter,
   onVisitShop,
   onPlaced,
 }: {
   furniture: FurnitureState;
+  arrivals: FurnitureArrivals;
   filter: FurnitureFilter;
   onVisitShop: () => void;
   onPlaced: (item: FurnitureItem) => void;
@@ -490,11 +512,12 @@ export function FurnitureClosetGrid({
     );
     return mine.sort(
       (a, b) =>
+        Number(arrivals.arrived.has(b.id)) - Number(arrivals.arrived.has(a.id)) ||
         FURNITURE_SPOTS.indexOf(a.spot) - FURNITURE_SPOTS.indexOf(b.spot) ||
         rarityRank[b.rarity] - rarityRank[a.rarity] ||
         a.name.localeCompare(b.name),
     );
-  }, [catalog, owned, filter, isPlaced]);
+  }, [catalog, owned, filter, isPlaced, arrivals.arrived]);
 
   if (isLoading && !data) {
     return <GridSkeleton gridClass={gridClass} count={8} />;
@@ -505,15 +528,17 @@ export function FurnitureClosetGrid({
       <div className={gridClass}>
         {items.map((item) => {
           const placed = isPlaced(item);
+          const isNew = !placed && arrivals.isNew(item.id);
           return (
             <button
               key={item.id}
               type="button"
-              aria-label={`${item.name}${placed ? ', in your room' : ''}`}
+              aria-label={`${item.name}${placed ? ', in your room' : isNew ? ', new' : ''}`}
               aria-pressed={placed}
               onClick={() => {
                 if (placed) return;
                 hapticSelect();
+                arrivals.markTried(item.id);
                 onPlaced(item);
                 void place(item);
               }}
@@ -528,7 +553,7 @@ export function FurnitureClosetGrid({
                 )}
               >
                 <FurnitureArt item={item} />
-                {placed && <PlacedCheck />}
+                {placed ? <PlacedCheck /> : isNew && <NewTag />}
                 <TileCount count={counts[item.id] ?? 0} onPicture />
               </TileArt>
             </button>

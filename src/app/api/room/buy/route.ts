@@ -134,6 +134,9 @@ export async function POST(req: NextRequest) {
           'room.look': look,
           ...Object.fromEntries(items.map((item) => [`room.history.${item.id}`, boughtAt])),
         },
+        ...(body.place === false && {
+          $addToSet: { 'room.unseen': { $each: items.map((item) => item.id) } },
+        }),
       },
     );
     if (result.modifiedCount === 0) return json({ error: 'Not enough flies' }, 400);
@@ -160,6 +163,7 @@ export async function POST(req: NextRequest) {
       look,
       owned: Array.from(owned),
       counts: { ...state.counts, ...Object.fromEntries(items.map((item) => [item.id, 1])) },
+      unseen: body.place === false ? [...state.unseen, ...items.map((item) => item.id)] : state.unseen,
       flies: (user.wardrobe?.flies ?? 0) - total,
     });
   } catch (error) {

@@ -9,7 +9,7 @@ import {
   type FurnitureItem,
 } from '@/lib/room/furniture';
 import { setRoomLook, syncRoomLamp, useRoomStore } from '@/lib/room/roomStore';
-import { patchInventoryFlies } from '@/hooks/useInventory';
+import { mutateInventorySummary, patchInventoryFlies } from '@/hooks/useInventory';
 import { takeEarly } from '@/lib/earlyData';
 import { useUIStore } from '@/lib/uiStore';
 import {
@@ -23,6 +23,7 @@ export type RoomStateResponse = {
   catalog: FurnitureItem[];
   owned: string[];
   counts: FurnitureInventory;
+  unseen?: string[];
   look: RoomLook;
   lampOn?: boolean;
   saleById?: Record<string, FurnitureDiscount>;
@@ -68,6 +69,7 @@ export async function placeFurnitureById(id: string) {
     body: JSON.stringify({ look: next }),
   }).catch(() => null);
   void mutateGlobal(roomKey());
+  mutateInventorySummary();
   return !!res?.ok;
 }
 
@@ -136,7 +138,15 @@ export function useFurniture(active = true) {
       setRoomLook(next);
       lastSyncedLook = JSON.stringify(next);
       if (data.guest) return true;
-      void mutate((curr) => (curr ? { ...curr, look: next } : curr), { revalidate: false });
+      const placed = new Set(items.map((item) => item.id));
+      const hadUnseen = !!data.unseen?.some((id) => placed.has(id));
+      void mutate(
+        (curr) =>
+          curr
+            ? { ...curr, look: next, unseen: curr.unseen?.filter((id) => !placed.has(id)) }
+            : curr,
+        { revalidate: false },
+      );
       const res = await fetch('/api/room', {
         method: 'PUT',
         credentials: 'include',
@@ -147,6 +157,7 @@ export function useFurniture(active = true) {
         void mutate();
         return false;
       }
+      if (hadUnseen) mutateInventorySummary();
       return true;
     },
     [data, owned, mutate],
@@ -175,6 +186,7 @@ export function useFurniture(active = true) {
             look?: RoomLook;
             owned?: string[];
             counts?: FurnitureInventory;
+            unseen?: string[];
             flies?: number;
           }
         | null;
@@ -194,11 +206,13 @@ export function useFurniture(active = true) {
                 ...curr,
                 owned: body.owned ?? curr.owned,
                 counts: body.counts ?? curr.counts,
+                unseen: body.unseen ?? curr.unseen,
                 look: body.look ?? curr.look,
               }
             : curr,
         { revalidate: false },
       );
+      mutateInventorySummary();
       return { ok: true as const };
     },
     [mutate, data?.isPlus, data?.saleById],
@@ -243,6 +257,17 @@ export function useFurniture(active = true) {
     }
   }, [data, rerolling, mutate]);
 
+  const markSeen = useCallback(async () => {
+    void mutate((curr) => (curr ? { ...curr, unseen: [] } : curr), { revalidate: false });
+    await fetch('/api/room', {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'markSeen' }),
+    }).catch(() => null);
+    mutateInventorySummary();
+  }, [mutate]);
+
   const isPlaced = useCallback((item: FurnitureItem) => furnitureMatchesLook(item, look), [look]);
 
   return {
@@ -265,7 +290,41 @@ export function useFurniture(active = true) {
     look,
     place,
     buy,
+    markSeen,
     isPlaced,
     refresh: () => mutateGlobal(roomKey()),
   };
+}
+
+const NOTHING_NEW: string[] = [];
+
+export function useFurnitureArrivals(
+  { data, markSeen }: ReturnType<typeof useFurniture>,
+  viewing: boolean,
+) {
+  const unseen = data?.unseen ?? NOTHING_NEW;
+  const [arrived, setArrived] = useState<string[]>(NOTHING_NEW);
+  const [tried, setTried] = useState<string[]>(NOTHING_NEW);
+
+  useEffect(() => {
+    if (viewing) return;
+    setArrived(NOTHING_NEW);
+    setTried(NOTHING_NEW);
+  }, [viewing]);
+
+  useEffect(() => {
+    if (!viewing || !unseen.length) return;
+    setArrived((current) => Array.from(new Set([...current, ...unseen])));
+    void markSeen();
+  }, [viewing, unseen, markSeen]);
+
+  return useMemo(
+    () => ({
+      arrived: new Set([...arrived, ...(viewing ? unseen : NOTHING_NEW)]),
+      isNew: (id: string) =>
+        (arrived.includes(id) || unseen.includes(id)) && !tried.includes(id),
+      markTried: (id: string) => setTried((current) => [...current, id]),
+    }),
+    [arrived, tried, unseen, viewing],
+  );
 }

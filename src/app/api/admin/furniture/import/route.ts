@@ -50,6 +50,10 @@ export async function POST(req: NextRequest) {
         { 'room.owned': { $in: removedIds } },
         { $pull: { 'room.owned': { $in: removedIds } } },
       );
+      await UserModel.updateMany(
+        { 'room.unseen': { $in: removedIds } },
+        { $pull: { 'room.unseen': { $in: removedIds } } },
+      );
       const unset: Record<string, ''> = {};
       removedIds.forEach((id) => {
         unset[`room.inventory.${id}`] = '';

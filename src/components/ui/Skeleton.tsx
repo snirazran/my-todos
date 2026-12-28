@@ -305,7 +305,8 @@ export function WardrobePageSkeleton({ tabs = 2 }: { tabs?: number }) {
         <div className="h-[var(--sheet-line)] shrink-0" />
         <div className="relative -mx-4 flex flex-1 flex-col rounded-t-[24px] bg-background md:-mx-6">
           <div className="flex items-center gap-3 px-4 pt-4 md:px-6">
-            <Skeleton className="h-12 flex-1 rounded-2xl" />
+            <Skeleton className="mr-auto h-6 w-20 rounded-full" />
+            <Skeleton className="my-0.5 h-11 w-32 rounded-[14px]" />
             <Skeleton className="h-12 w-24 rounded-[14px]" />
           </div>
           <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
@@ -337,7 +338,8 @@ function ShopPageSkeleton() {
         <div className="relative z-10 -mx-4 flex flex-1 flex-col rounded-t-[24px] bg-background px-4 pt-5 md:-mx-6 md:px-6 md:pt-6">
           <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
           <div className="-mt-3 mb-2 flex items-center gap-2 py-2">
-            <Skeleton className="h-12 flex-1 rounded-[16px]" />
+            <Skeleton className="mr-auto h-6 w-20 rounded-full" />
+            <Skeleton className="my-0.5 h-11 w-32 rounded-[14px]" />
             <Skeleton className="h-11 w-[98px] rounded-[14px]" />
           </div>
           <div className="mb-2 flex h-9 items-center gap-2 px-0.5">
