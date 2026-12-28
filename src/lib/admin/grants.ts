@@ -11,12 +11,25 @@ import AdminGrantModel, {
 import { logFlyGrant, recordFlySpend } from '@/lib/economy/ledger';
 import { economyDayKey, storedEconomyTimezone } from '@/lib/economy/guards';
 import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
+import { normalizeRoomLook } from '@/lib/room/catalog';
+import {
+  furnitureCounts,
+  isTradeableFurniture,
+  ownedFurnitureSet,
+  sanitizeLook,
+} from '@/lib/room/furniture';
+import {
+  furnitureGrant,
+  getFurnitureCatalog,
+  type UserRoom,
+} from '@/lib/room/furnitureServer';
 
 export const GRANT_LIMITS: Record<GrantKind, { min: number; max: number }> = {
   flies: { min: 1, max: 1_000_000 },
   premium: { min: 1, max: 3650 },
   item: { min: 1, max: 99 },
   background: { min: 1, max: 99 },
+  furniture: { min: 1, max: 99 },
 };
 
 export const REASON_MIN = 3;
@@ -48,6 +61,7 @@ type TargetUser = {
   name?: string;
   email?: string;
   premiumUntil?: Date;
+  room?: UserRoom;
   wardrobe?: {
     flies?: number;
     inventory?: Record<string, number>;
@@ -63,7 +77,7 @@ type TargetUser = {
 
 async function loadTarget(userId: string): Promise<TargetUser> {
   const user = await UserModel.findById(userId)
-    .select('name email premiumUntil wardrobe')
+    .select('name email premiumUntil wardrobe room')
     .lean<TargetUser | null>();
   if (!user) throw new GrantError('User not found', 404);
   return user;
@@ -73,6 +87,15 @@ async function resolveCatalogEntry(kind: GrantKind, itemId?: string) {
   const id = (itemId ?? '').trim();
   if (!id) throw new GrantError('Pick an item first');
   if (!/^[\w-]+$/.test(id)) throw new GrantError('Bad item id');
+
+  if (kind === 'furniture') {
+    const piece = (await getFurnitureCatalog()).find((entry) => entry.id === id);
+    if (!piece) throw new GrantError(`No furniture with id "${id}"`, 404);
+    if (!isTradeableFurniture(piece)) {
+      throw new GrantError(`${piece.name} cannot be given`);
+    }
+    return { id: piece.id, name: piece.name };
+  }
 
   if (kind === 'background') {
     const doc = await BackgroundModel.findOne({ id })
@@ -197,6 +220,23 @@ async function grantBackground(
   return { owned: owned + quantity };
 }
 
+async function grantFurniture(
+  user: TargetUser,
+  userId: string,
+  itemId: string,
+  quantity: number,
+) {
+  const { inc, set } = furnitureGrant(
+    user.room,
+    Array.from({ length: quantity }, () => itemId),
+  );
+  await UserModel.findByIdAndUpdate(userId, {
+    $inc: inc,
+    ...(Object.keys(set).length ? { $set: set } : {}),
+  });
+  return { owned: (furnitureCounts(user.room)[itemId] ?? 0) + quantity };
+}
+
 /**
  * Apply one grant and write it to the audit log. Idempotent on requestId: a
  * retry of the same submission returns the original row instead of paying twice.
@@ -210,7 +250,9 @@ export async function applyGrant(
 
   const user = await loadTarget(input.userId);
   const entry =
-    input.kind === 'item' || input.kind === 'background'
+    input.kind === 'item' ||
+    input.kind === 'background' ||
+    input.kind === 'furniture'
       ? await resolveCatalogEntry(input.kind, input.itemId)
       : null;
 
@@ -221,6 +263,8 @@ export async function applyGrant(
         ? { premiumUntil: user.premiumUntil ?? null }
         : input.kind === 'item'
           ? { owned: user.wardrobe?.inventory?.[entry!.id] ?? 0 }
+          : input.kind === 'furniture'
+            ? { owned: furnitureCounts(user.room)[entry!.id] ?? 0 }
           : { owned: user.wardrobe?.backgrounds?.inventory?.[entry!.id] ?? 0 };
 
   let grant: AdminGrantDoc;
@@ -262,6 +306,8 @@ export async function applyGrant(
       after = await grantPremium(input.userId, amount, user.premiumUntil);
     } else if (input.kind === 'item') {
       after = await grantItem(user, input.userId, entry!.id, amount);
+    } else if (input.kind === 'furniture') {
+      after = await grantFurniture(user, input.userId, entry!.id, amount);
     } else {
       after = await grantBackground(user, input.userId, entry!.id, amount);
     }
@@ -365,6 +411,44 @@ async function revertOwned(
   return { taken, shortfall: quantity - taken, owned: remaining };
 }
 
+async function revertFurniture(
+  userId: string,
+  itemId: string,
+  quantity: number,
+) {
+  const [user, catalog] = await Promise.all([
+    loadTarget(userId),
+    getFurnitureCatalog(),
+  ]);
+  const owned = furnitureCounts(user.room)[itemId] ?? 0;
+  const taken = Math.min(quantity, owned);
+  const remaining = owned - taken;
+  if (remaining > 0) {
+    await UserModel.findByIdAndUpdate(userId, {
+      $set: { [`room.inventory.${itemId}`]: remaining },
+    });
+    return { taken, shortfall: quantity - taken, owned: remaining };
+  }
+
+  const inventory = { ...furnitureCounts(user.room) };
+  delete inventory[itemId];
+  const look = user.room?.look
+    ? sanitizeLook(
+        catalog,
+        ownedFurnitureSet(catalog, { inventory }),
+        normalizeRoomLook(user.room.look),
+      )
+    : null;
+  await UserModel.findByIdAndUpdate(userId, {
+    $unset: { [`room.inventory.${itemId}`]: '' },
+    ...(user.room?.owned?.includes(itemId)
+      ? { $pull: { 'room.owned': itemId } }
+      : {}),
+    ...(look ? { $set: { 'room.look': look } } : {}),
+  });
+  return { taken, shortfall: quantity - taken, owned: 0 };
+}
+
 /** Undo an applied grant with the inverse mutation, never below zero. */
 export async function revertGrant(
   grantId: string,
@@ -384,6 +468,12 @@ export async function revertGrant(
     revertResult = await revertFlies(grant.userId, grant.amount, grantId);
   } else if (grant.kind === 'premium') {
     revertResult = await revertPremium(grant.userId, grant.amount);
+  } else if (grant.kind === 'furniture') {
+    revertResult = await revertFurniture(
+      grant.userId,
+      grant.itemId!,
+      grant.amount,
+    );
   } else {
     revertResult = await revertOwned(
       grant.userId,

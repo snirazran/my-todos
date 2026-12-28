@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
+import { furnitureCounts } from '@/lib/room/furniture';
+import type { UserRoom } from '@/lib/room/furnitureServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +18,7 @@ type Row = {
   isGuest?: boolean;
   createdAt?: Date;
   premiumUntil?: Date;
+  room?: UserRoom;
   wardrobe?: {
     flies?: number;
     equipped?: Record<string, string | null>;
@@ -48,7 +51,7 @@ export async function GET(req: NextRequest) {
     if (id) {
       await connectMongo();
       const user = await UserModel.findById(id)
-        .select(`${FIELDS} wardrobe.equipped wardrobe.inventory`)
+        .select(`${FIELDS} wardrobe.equipped wardrobe.inventory room.inventory room.owned room.look`)
         .lean<Row | null>();
       if (!user) {
         return NextResponse.json({ error: 'Player not found' }, { status: 404 });
@@ -59,6 +62,8 @@ export async function GET(req: NextRequest) {
             ...toPlayer(user, Date.now()),
             equipped: user.wardrobe?.equipped ?? {},
             inventory: user.wardrobe?.inventory ?? {},
+            furniture: furnitureCounts(user.room),
+            roomLook: user.room?.look ?? null,
           },
         },
         { headers: { 'Cache-Control': 'no-store' } },
