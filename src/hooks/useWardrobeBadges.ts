@@ -5,9 +5,12 @@ import { useInventory } from '@/hooks/useInventory';
 
 export function useWardrobeBadges() {
   const { user } = useAuth();
-  const { unseenCount, unseenContainerCount, data } = useInventory(!!user, true);
+  const { unseenCount, unseenContainerCount, unseenFurnitureCount, data } = useInventory(!!user, true);
+  const clothesBadge = unseenCount + unseenContainerCount;
   return {
-    inventoryBadge: unseenCount + unseenContainerCount,
+    clothesBadge,
+    furnitureBadge: unseenFurnitureCount,
+    inventoryBadge: clothesBadge + unseenFurnitureCount,
     shopGiftReady: !!data?.shopGift?.available,
   };
 }

@@ -137,6 +137,7 @@ const RETIRED_BG_INVENTORY: Record<string, number> = {};
 
 export type WardrobeDepartment = {
   switch: React.ReactNode;
+  header: React.ReactNode;
   shop?: React.ReactNode;
   offer?: SellerOffer;
   closet?: { filters: React.ReactNode; body: React.ReactNode } | null;
@@ -426,13 +427,18 @@ function WardrobeManagerContent({
 
   const serverUnseen = data?.wardrobe?.unseenItems;
   const [visitUnseen, setVisitUnseen] = useState<string[]>([]);
+  const viewingClothes = activeTab === 'inventory' && !isShop && !department?.closet;
+  const viewedClothesRef = React.useRef(false);
   useEffect(() => {
-    if (!open || activeTab !== 'inventory' || !serverUnseen?.length) return;
+    if (open && viewingClothes) viewedClothesRef.current = true;
+  }, [open, viewingClothes]);
+  useEffect(() => {
+    if (!open || !viewingClothes || !serverUnseen?.length) return;
     setVisitUnseen((prev) =>
       prev.concat(serverUnseen.filter((id) => prev.indexOf(id) === -1)),
     );
     void markAllSeen();
-  }, [open, activeTab, serverUnseen]);
+  }, [open, viewingClothes, serverUnseen]);
 
   const visibleUnseenIds = useMemo(() => {
     const server = serverUnseen ?? [];
@@ -469,6 +475,7 @@ function WardrobeManagerContent({
   useEffect(() => {
     if (isShop) return;
     return () => {
+      if (!viewedClothesRef.current) return;
       fetch('/api/skins/inventory', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -568,10 +575,11 @@ function WardrobeManagerContent({
       ?.scrollTo({ top: openingScroll(), behavior: 'smooth' });
   };
 
-  const scrolledTabRef = React.useRef(activeTab);
+  const placeKey = `${activeTab}:${!!(department?.closet || department?.shop)}`;
+  const scrolledTabRef = React.useRef(placeKey);
   React.useLayoutEffect(() => {
-    if (!embedded || scrolledTabRef.current === activeTab) return;
-    scrolledTabRef.current = activeTab;
+    if (!embedded || scrolledTabRef.current === placeKey) return;
+    scrolledTabRef.current = placeKey;
     const open = () =>
       document
         .getElementById('main-scroll')
@@ -579,7 +587,7 @@ function WardrobeManagerContent({
     open();
     const frame = requestAnimationFrame(open);
     return () => cancelAnimationFrame(frame);
-  }, [embedded, activeTab]);
+  }, [embedded, placeKey]);
 
   const listReady = !!data;
   React.useLayoutEffect(() => {
@@ -669,6 +677,7 @@ function WardrobeManagerContent({
               wardrobe: {
                 ...curr.wardrobe,
                 equipped: { ...curr.wardrobe.equipped, [slot]: itemId },
+                unseenItems: curr.wardrobe.unseenItems?.filter((id) => id !== itemId),
               },
             }
           : curr,
@@ -1457,7 +1466,7 @@ function WardrobeManagerContent({
           rerolling={rerolling}
           wishlistedIds={wishlistedItemIds}
           shopGift={data?.shopGift}
-          departmentSwitch={department?.switch}
+          departmentHeader={department?.header}
           furniture={department?.shop}
           furnitureOffer={department?.offer}
           look={{
@@ -1652,7 +1661,7 @@ function WardrobeManagerContent({
                 <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] border-b border-border/60 bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
               )}
               {embedded && !isShop && (
-                <ClosetNavigation trading={false} department={department?.switch} count={tradeTabBadge}
+                <ClosetNavigation trading={false} department={department?.header} count={tradeTabBadge}
                   hint={tradeTabBadge > 0 ? tradeReadyTitle(readyTrades, tradeReadiness.byRarity) : undefined}
                   onSwitch={() => switchClosetView('trade')} />
               )}

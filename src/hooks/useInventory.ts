@@ -67,6 +67,7 @@ type ApiData = {
   wishlistSlots?: WishlistSlots;
   unseenCount?: number;
   unseenContainerCount?: number;
+  unseenFurnitureCount?: number;
   dailyDeals?: DailyDeal[];
   everydayItemIds?: string[];
   seasonSets?: SeasonSetSummary[];
@@ -217,6 +218,7 @@ export function useInventory(active: boolean = true, summary: boolean = false) {
     unseenCount: data?.unseenCount ?? unseenItems.length,
     unseenContainers,
     unseenContainerCount: data?.unseenContainerCount ?? unseenContainers.length,
+    unseenFurnitureCount: data?.unseenFurnitureCount ?? 0,
     markAllSeen,
     markContainersSeen,
     markItemSeen,

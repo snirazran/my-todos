@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
         equipped: {},
         inventory: { [itemId]: 1 },
         inventoryHistory: { [itemId]: new Date().toISOString() },
-        unseenItems: [],
+        unseenItems: [itemId],
         flies: 0,
       };
       await UserModel.updateOne(
@@ -113,7 +113,6 @@ export async function POST(req: NextRequest) {
     // cannot charge twice, even if both requests read the same initial balance.
     const ids = purchases.map(({ item }) => item.id);
     const pull: Record<string, unknown> = {
-      'wardrobe.unseenItems': { $in: ids },
       'wardrobe.wishlistItems': { kind: 'item', itemId: { $in: ids } },
     };
     const legacy = user.wardrobe.wishlist;
@@ -126,6 +125,7 @@ export async function POST(req: NextRequest) {
       {
         $inc: { ...increments, 'wardrobe.flies': -total },
         $pull: pull,
+        $addToSet: { 'wardrobe.unseenItems': { $each: ids } },
         ...(Object.keys(history).length && { $set: history }),
         ...(clearLegacy && { $unset: { 'wardrobe.wishlist': '' } }),
       },

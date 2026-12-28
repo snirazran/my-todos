@@ -30,3 +30,4 @@ export const TagsPopup = deferred(
   () => import('@/components/ui/TagsPopup').then((m) => m.default),
   { priority: 1 },
 );
+export const PlacePicker = deferred(() => import('./PlacePicker').then((m) => m.PlacePicker), { priority: 1 });

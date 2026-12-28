@@ -51,7 +51,9 @@ import {
   StyleShuffleHeaderButton,
 } from '@/components/ui/SkinRotation';
 import { openStyleShuffle } from '@/lib/skins/styleShuffleClient';
-import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
+import { PlacePicker, PlusUpgradeModal } from '@/components/ui/deferredSheets';
+import { PLACE_BY_HREF, usePlacePicker } from '@/lib/places';
+import { useWardrobeBadges } from '@/hooks/useWardrobeBadges';
 import useSWR, { mutate as swrMutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import {
@@ -94,10 +96,10 @@ export default function SiteHeader() {
     wardrobeTab,
     openFlyShop,
   } = useUIStore();
-  const { unseenCount, unseenContainerCount, data: inventoryData } = useInventory(!!user, true);
+  const picker = usePlacePicker();
+  const { inventoryBadge, shopGiftReady } = useWardrobeBadges();
+  const { data: inventoryData } = useInventory(!!user, true);
   const flyBalance = inventoryData?.wardrobe?.flies;
-  const inventoryBadge = unseenCount + unseenContainerCount;
-  const shopGiftReady = !!inventoryData?.shopGift?.available;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const { data: questsData } = useSWR<{
@@ -199,7 +201,9 @@ export default function SiteHeader() {
         >
           {navItems.map((item) => {
             const href = item.protected && !user ? '/login' : item.href;
-            const isActive = pendingHref ? pendingHref === item.href : pathname === item.href;
+            const place = href === item.href ? PLACE_BY_HREF[item.href] : undefined;
+            const isPicking = !!place && picker.target?.place === place;
+            const isActive = picker.target ? isPicking : (pendingHref ?? pathname) === item.href;
             const badge: { count: number; tone: string; gift?: boolean } | null =
               item.href === '/wardrobe' && inventoryBadge > 0
                 ? { count: inventoryBadge, tone: 'bg-rose-500' }
@@ -218,7 +222,10 @@ export default function SiteHeader() {
                 key={item.label}
                 href={href}
                 prefetch={true}
-                onClick={() => {
+                aria-haspopup={place ? 'dialog' : undefined}
+                aria-expanded={place ? isPicking : undefined}
+                onClick={(event) => {
+                  if (picker.ask(event, place)) return;
                   if (href === item.href && pathname !== item.href) {
                     setPendingHref(item.href);
                   }
@@ -317,6 +324,17 @@ export default function SiteHeader() {
         `}</style>
       </div>
       </header>
+      <PlacePicker
+        open={!!picker.target}
+        target={picker.target}
+        onClose={picker.close}
+        onPick={(href) => {
+          picker.close();
+          const path = href.split('?')[0];
+          if (pathname !== path) setPendingHref(path);
+          router.push(href);
+        }}
+      />
     </>
   );
 }

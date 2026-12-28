@@ -9,7 +9,7 @@ import {
   getFurnitureCatalog,
   type UserRoom,
 } from '@/lib/room/furnitureServer';
-import { ownedFurnitureSet, ownsLook } from '@/lib/room/furniture';
+import { furnitureMatchesLook, ownedFurnitureSet, ownsLook } from '@/lib/room/furniture';
 import { isPremiumActive } from '@/lib/skins/dailyDeal';
 import { ensureShopSalesConfig } from '@/lib/models/ShopSalesConfig';
 
@@ -98,10 +98,39 @@ export async function PUT(req: NextRequest) {
     if (!ownsLook(catalog, owned, look)) {
       return json({ error: "You don't own every piece in that room yet" }, 400);
     }
-    await UserModel.updateOne({ _id: userId }, { $set: { 'room.look': look } });
+    const placed = (user.room?.unseen ?? []).filter((id) =>
+      catalog.some((item) => item.id === id && furnitureMatchesLook(item, look)),
+    );
+    await UserModel.updateOne(
+      { _id: userId },
+      {
+        $set: { 'room.look': look },
+        ...(placed.length > 0 && { $pull: { 'room.unseen': { $in: placed } } }),
+      },
+    );
     return json({ ok: true, look });
   } catch (error) {
     console.error('Room look save failed:', error);
     return json({ error: 'Could not save your room' }, 500);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  let userId: string;
+  try {
+    userId = await requireRoomConceptUserId();
+  } catch (error) {
+    if (error instanceof RoomConceptLockedError) return json({ error: error.message }, 403);
+    return json({ error: 'Unauthorized' }, 401);
+  }
+  const body = (await req.json().catch(() => null)) as { action?: string } | null;
+  if (body?.action !== 'markSeen') return json({ error: 'Unknown action' }, 400);
+  try {
+    await connectMongo();
+    await UserModel.updateOne({ _id: userId }, { $unset: { 'room.unseen': '' } });
+    return json({ ok: true });
+  } catch (error) {
+    console.error('Room seen failed:', error);
+    return json({ error: 'Could not update your room' }, 500);
   }
 }

@@ -176,6 +176,7 @@ export type UserDoc = {
     owned?: string[];
     look?: RoomLook;
     history?: Record<string, string>;
+    unseen?: string[];
     lampOn?: boolean;
   };
   adventure?: AdventureRecord;

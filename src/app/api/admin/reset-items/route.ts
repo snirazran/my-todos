@@ -23,6 +23,7 @@ export async function POST() {
           'room.inventory': 1,
           'room.owned': 1,
           'room.history': 1,
+          'room.unseen': 1,
           'room.look': 1,
           'styleShuffle.previous': 1,
           'styleShuffle.equipCounts': 1,
