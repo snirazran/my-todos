@@ -1,6 +1,5 @@
 .screen {
   --settle: 760ms cubic-bezier(.22, 1, .36, 1);
-  z-index: 10011;
   display: flex;
   flex-direction: column;
 }
