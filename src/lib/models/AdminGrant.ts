@@ -1,6 +1,6 @@
 import mongoose, { Schema, type Model } from 'mongoose';
 
-export const GRANT_KINDS = ['flies', 'premium', 'item', 'background'] as const;
+export const GRANT_KINDS = ['flies', 'premium', 'item', 'background', 'furniture'] as const;
 export type GrantKind = (typeof GRANT_KINDS)[number];
 
 export type GrantStatus = 'applied' | 'failed' | 'reverted';

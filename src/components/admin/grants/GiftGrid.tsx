@@ -4,27 +4,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { Chip } from '@/components/admin/kit';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
-import { RARITY_ORDER, rarityRank, type Rarity, type WardrobeSlot } from '@/lib/skins/catalog';
+import { RARITY_ORDER, rarityRank, type Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
-import { CosmeticArt } from './CosmeticArt';
-import { SLOTS, type Cosmetic, type Player } from './grants';
+import { GiftArt } from './GiftArt';
+import { SHELVES, ownedCount, shelfOf, type GiftItem, type Player } from './grants';
 
 type Props = {
-  items: Cosmetic[];
+  kind: GiftItem['kind'];
+  items: GiftItem[];
   loaded: boolean;
   picked: ReadonlySet<string>;
   player: Player | null;
-  onToggle: (item: Cosmetic) => void;
+  onToggle: (item: GiftItem) => void;
   className?: string;
 };
 
-export function CosmeticGrid({ items, loaded, picked, player, onToggle, className }: Props) {
+const NOUN = { item: 'cosmetics', furniture: 'furniture' };
+
+export function GiftGrid({ kind, items, loaded, picked, player, onToggle, className }: Props) {
   const [query, setQuery] = useState('');
-  const [slot, setSlot] = useState<WardrobeSlot | 'all'>('all');
+  const [slot, setSlot] = useState('all');
   const [rarity, setRarity] = useState<Rarity | 'all'>('all');
   const [hideOwned, setHideOwned] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const inventory = player?.inventory;
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -34,27 +36,29 @@ export function CosmeticGrid({ items, loaded, picked, player, onToggle, classNam
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter((item) => {
       if (rarity !== 'all' && item.rarity !== rarity) return false;
-      if (hideOwned && inventory?.[item.id]) return false;
-      const text = `${item.name} ${item.id} ${item.rarity} ${SLOTS.find((entry) => entry.slot === item.slot)?.label}`.toLowerCase();
+      if (hideOwned && ownedCount(player, item)) return false;
+      const text = `${item.name} ${item.id} ${item.rarity} ${SHELVES[kind].find((shelf) => shelf.key === shelfOf(item))?.label}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [items, query, rarity, hideOwned, inventory]);
+  }, [items, kind, query, rarity, hideOwned, player]);
 
   const shelves = useMemo(
     () =>
-      SLOTS.map((entry) => ({
-        ...entry,
+      SHELVES[kind].map((shelf) => ({
+        ...shelf,
         items: matching
-          .filter((item) => item.slot === entry.slot)
+          .filter((item) => shelfOf(item) === shelf.key)
           .sort((a, b) =>
-            entry.slot === 'container'
-              ? a.riveIndex - b.riveIndex
-              : rarityRank[b.rarity] - rarityRank[a.rarity] || a.name.localeCompare(b.name),
+            a.kind === 'item' && b.kind === 'item'
+              ? a.slot === 'container'
+                ? a.riveIndex - b.riveIndex
+                : rarityRank[b.rarity] - rarityRank[a.rarity] || a.name.localeCompare(b.name)
+              : a.name.localeCompare(b.name),
           ),
       })),
-    [matching],
+    [matching, kind],
   );
-  const shown = shelves.filter((shelf) => shelf.items.length > 0 && (slot === 'all' || shelf.slot === slot));
+  const shown = shelves.filter((shelf) => shelf.items.length > 0 && (slot === 'all' || shelf.key === slot));
   const filtered = query !== '' || slot !== 'all' || rarity !== 'all' || hideOwned;
 
   return (
@@ -65,8 +69,8 @@ export function CosmeticGrid({ items, loaded, picked, player, onToggle, classNam
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search cosmetics"
-            aria-label="Search cosmetics"
+            placeholder={`Search ${NOUN[kind]}`}
+            aria-label={`Search ${NOUN[kind]}`}
             autoComplete="off"
             className="h-full min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-muted-foreground"
           />
@@ -89,11 +93,11 @@ export function CosmeticGrid({ items, loaded, picked, player, onToggle, classNam
       <div className="-mx-4 mt-2.5 flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-2.5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden [&>button]:min-h-9 [&>button]:shrink-0">
         <Chip active={slot === 'all'} onClick={() => setSlot('all')}>All <Count value={matching.length} /></Chip>
         {shelves.map((shelf) => (
-          <Chip key={shelf.slot} active={slot === shelf.slot} onClick={() => setSlot(shelf.slot)}>
+          <Chip key={shelf.key} active={slot === shelf.key} onClick={() => setSlot(shelf.key)}>
             {shelf.label} <Count value={shelf.items.length} />
           </Chip>
         ))}
-        {inventory && (
+        {player?.inventory && (
           <Chip active={hideOwned} onClick={() => setHideOwned((on) => !on)}>
             {hideOwned && <Check className="size-3.5" strokeWidth={3.5} />} Not owned
           </Chip>
@@ -107,7 +111,7 @@ export function CosmeticGrid({ items, loaded, picked, player, onToggle, classNam
         )}
         {loaded && shown.length === 0 && (
           <div className="py-12 text-center text-sm font-semibold text-muted-foreground">
-            <p>{items.length ? 'No cosmetic matches.' : 'The cosmetics could not load. Refresh the page.'}</p>
+            <p>{items.length ? 'Nothing matches.' : `The ${NOUN[kind]} could not load. Refresh the page.`}</p>
             {filtered && items.length > 0 && (
               <button
                 type="button"
@@ -120,11 +124,11 @@ export function CosmeticGrid({ items, loaded, picked, player, onToggle, classNam
           </div>
         )}
         {shown.map((shelf) => (
-          <section key={shelf.slot} className="pb-4">
+          <section key={shelf.key} className="pb-4">
             <h3 className="pb-2 pt-1 text-[13px] font-black text-foreground">{shelf.label}</h3>
             <div className={GRID}>
               {shelf.items.map((item) => (
-                <Tile key={item.id} item={item} on={picked.has(item.id)} owned={inventory?.[item.id] ?? 0} onToggle={onToggle} />
+                <Tile key={item.id} item={item} on={picked.has(item.id)} owned={ownedCount(player, item)} onToggle={onToggle} />
               ))}
             </div>
           </section>
@@ -140,7 +144,7 @@ function Count({ value }: { value: number }) {
   return <span className="tabular-nums opacity-60">{value}</span>;
 }
 
-function Tile({ item, on, owned, onToggle }: { item: Cosmetic; on: boolean; owned: number; onToggle: (item: Cosmetic) => void }) {
+function Tile({ item, on, owned, onToggle }: { item: GiftItem; on: boolean; owned: number; onToggle: (item: GiftItem) => void }) {
   return (
     <button
       type="button"
@@ -150,7 +154,7 @@ function Tile({ item, on, owned, onToggle }: { item: Cosmetic; on: boolean; owne
       className="group flex min-w-0 flex-col text-center outline-none [-webkit-tap-highlight-color:transparent]"
     >
       <span className="relative block w-full transition-transform duration-150 group-active:scale-95">
-        <CosmeticArt
+        <GiftArt
           item={item}
           className={cn(
             'w-full ring-inset transition-shadow group-focus-visible:ring-2 group-focus-visible:ring-primary',

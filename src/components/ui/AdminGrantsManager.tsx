@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { CheckCircle2, Crown, Gift, Minus, Plus, Shirt, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Crown, Gift, Minus, Plus, Shirt, Sofa, X, XCircle } from 'lucide-react';
 import { AdminCard, AdminPage, Chip, PondButton, inputClass } from '@/components/admin/kit';
-import { CosmeticArt } from '@/components/admin/grants/CosmeticArt';
-import { CosmeticGrid } from '@/components/admin/grants/CosmeticGrid';
-import { CosmeticSheet } from '@/components/admin/grants/CosmeticSheet';
-import { GiftPreview } from '@/components/admin/grants/GiftPreview';
+import { GiftArt } from '@/components/admin/grants/GiftArt';
+import { GiftGrid } from '@/components/admin/grants/GiftGrid';
+import { GiftSheet } from '@/components/admin/grants/GiftSheet';
+import { FrogPreview, RoomGiftPreview } from '@/components/admin/grants/GiftPreview';
 import { GrantHistory } from '@/components/admin/grants/GrantHistory';
 import { PlayerPicker, type RecentPlayer } from '@/components/admin/grants/PlayerPicker';
 import {
@@ -18,7 +18,8 @@ import {
   fetchPlayer,
   flyCount,
   plusDays,
-  type Cosmetic,
+  ownedCount,
+  type GiftItem,
   type GiftKind,
   type GiftLine,
   type GrantRow,
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils';
 
 const KINDS: { kind: GiftKind; label: string; icon: React.ReactNode }[] = [
   { kind: 'item', label: 'Cosmetics', icon: <Shirt className="size-4" /> },
+  { kind: 'furniture', label: 'Furniture', icon: <Sofa className="size-4" /> },
   { kind: 'flies', label: 'Flies', icon: <FlyMark size={20} /> },
   { kind: 'premium', label: 'Plus days', icon: <Crown className="size-4" /> },
 ];
@@ -59,7 +61,8 @@ export function AdminGrantsManager() {
   const [reason, setReason] = useState('');
   const [choosing, setChoosing] = useState(false);
 
-  const [cosmetics, setCosmetics] = useState<Cosmetic[] | null>(null);
+  const [cosmetics, setCosmetics] = useState<GiftItem[] | null>(null);
+  const [furniture, setFurniture] = useState<GiftItem[] | null>(null);
   const [rows, setRows] = useState<GrantRow[] | null>(null);
   const [sending, setSending] = useState(false);
   const [reverting, setReverting] = useState<string | null>(null);
@@ -71,8 +74,8 @@ export function AdminGrantsManager() {
   const reasonRef = useRef<HTMLInputElement>(null);
 
   const byId = useMemo(
-    () => Object.fromEntries((cosmetics ?? []).map((item) => [item.id, item])) as Record<string, Cosmetic>,
-    [cosmetics],
+    () => Object.fromEntries([...(cosmetics ?? []), ...(furniture ?? [])].map((item) => [item.id, item])) as Record<string, GiftItem>,
+    [cosmetics, furniture],
   );
   const picked = useMemo(() => new Set(lines.map((line) => line.item.id)), [lines]);
   const focus = (focusId && lines.find((line) => line.item.id === focusId)?.item) || lines[lines.length - 1]?.item || null;
@@ -88,6 +91,10 @@ export function AdminGrantsManager() {
       .then((res) => res.json())
       .then((data) => setCosmetics((data.entries ?? []).filter((entry: { kind: string }) => entry.kind === 'item')))
       .catch(() => setCosmetics([]));
+    fetch('/api/admin/grants/furniture', { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => setFurniture((data.items ?? []).map((item: GiftItem) => ({ ...item, kind: 'furniture' }))))
+      .catch(() => setFurniture([]));
   }, []);
 
   const loadHistory = useCallback(async (userId: string | null) => {
@@ -132,7 +139,7 @@ export function AdminGrantsManager() {
     }
   };
 
-  const toggle = (item: Cosmetic) => {
+  const toggle = (item: GiftItem) => {
     setLines((list) =>
       list.some((line) => line.item.id === item.id)
         ? list.filter((line) => line.item.id !== item.id)
@@ -148,7 +155,11 @@ export function AdminGrantsManager() {
         : list.map((line) => (line.item.id === id ? { ...line, amount: Math.min(MAX_ITEM_AMOUNT, amount) } : line)),
     );
 
-  const amount = kind === 'item' ? 0 : amounts[kind];
+  const pickKind = kind === 'item' || kind === 'furniture' ? kind : null;
+  const shelfItems = kind === 'furniture' ? furniture : cosmetics;
+  const inRoom = focus ? focus.kind === 'furniture' : kind === 'furniture';
+  const Preview = inRoom ? RoomGiftPreview : FrogPreview;
+  const amount = kind === 'flies' || kind === 'premium' ? amounts[kind] : 0;
   const missing: { text: string; go: () => void } | null = !player
     ? {
         text: 'Choose a player',
@@ -157,9 +168,9 @@ export function AdminGrantsManager() {
           document.getElementById('grant-player')?.focus({ preventScroll: true });
         },
       }
-    : kind === 'item' && lines.length === 0
-      ? { text: 'Choose a cosmetic', go: () => { if (!isDesktop) setChoosing(true); } }
-      : kind !== 'item' && amount < 1
+    : pickKind && lines.length === 0
+      ? { text: 'Choose a gift', go: () => { if (!isDesktop) setChoosing(true); } }
+      : !pickKind && amount < 1
         ? { text: 'Enter an amount', go: () => document.getElementById('grant-amount')?.focus() }
         : reason.trim().length < REASON_MIN
           ? { text: 'Add a reason', go: () => reasonRef.current?.focus() }
@@ -171,8 +182,8 @@ export function AdminGrantsManager() {
       return;
     }
     if (!player || sending) return;
-    const parts: Part[] = kind === 'item'
-      ? lines.map((line) => ({ kind, amount: line.amount, itemId: line.item.id }))
+    const parts: Part[] = pickKind
+      ? lines.map((line) => ({ kind: line.item.kind, amount: line.amount, itemId: line.item.id }))
       : [{ kind, amount }];
     const sent: string[] = [];
     const sentItems = new Set<string>();
@@ -282,7 +293,7 @@ export function AdminGrantsManager() {
           </div>
 
           <AdminCard title="What do they get?">
-            <div role="group" aria-label="Type of gift" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted/70 p-1">
+            <div role="group" aria-label="Type of gift" className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-muted/70 p-1">
               {KINDS.map((entry) => (
                 <button
                   key={entry.kind}
@@ -290,20 +301,22 @@ export function AdminGrantsManager() {
                   aria-pressed={kind === entry.kind}
                   onClick={() => setKind(entry.kind)}
                   className={cn(
-                    'flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-[13px] font-black transition-colors',
+                    'flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[12.5px] sm:min-h-11 sm:flex-row sm:gap-1.5 sm:text-[13px] font-black transition-colors',
                     kind === entry.kind ? 'bg-card text-foreground shadow-[0_2px_0_0_hsl(var(--border))]' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {entry.icon}
+                  <span className="grid h-5 place-items-center">{entry.icon}</span>
                   {entry.label}
                 </button>
               ))}
             </div>
-            {kind === 'item' ? (
+            {pickKind ? (
               isDesktop ? (
-                <CosmeticGrid
-                  items={cosmetics ?? []}
-                  loaded={cosmetics !== null}
+                <GiftGrid
+                  key={pickKind}
+                  kind={pickKind}
+                  items={shelfItems ?? []}
+                  loaded={shelfItems !== null}
                   picked={picked}
                   player={player}
                   onToggle={toggle}
@@ -312,10 +325,10 @@ export function AdminGrantsManager() {
               ) : (
                 <PondButton variant="secondary" onClick={() => setChoosing(true)} className="w-full">
                   <Plus className="size-4" strokeWidth={3} />
-                  {lines.length ? 'Add or change cosmetics' : 'Choose cosmetics'}
+                  {`${lines.length ? 'Add' : 'Choose'} ${kind === 'furniture' ? 'furniture' : 'cosmetics'}`}
                 </PondButton>
               )
-            ) : (
+            ) : (kind === 'flies' || kind === 'premium') && (
               <div className="grid gap-3 sm:grid-cols-[180px_1fr] sm:items-center">
                 <input
                   id="grant-amount"
@@ -344,24 +357,24 @@ export function AdminGrantsManager() {
         </div>
 
         <AdminCard className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-48px)] lg:overflow-y-auto">
-          {kind === 'item' ? (
+          {pickKind ? (
             <>
-              <GiftPreview player={player} byId={byId} lines={lines} focus={focus} size={190} className="w-full" />
+              <Preview player={player} byId={byId} lines={lines} focus={focus} size={190} className="w-full" />
               {lines.length === 0 ? (
                 <p className="pt-3 text-center text-[13px] font-semibold text-muted-foreground">
-                  {player ? `Pick an item to see it on ${player.name}'s frog.` : 'Pick an item to see it on the frog.'}
+                  {`Pick ${kind === 'furniture' ? 'a piece to see it in' : 'an item to see it on'} ${player ? `${isolate(player.name)}'s` : 'the'} ${kind === 'furniture' ? 'room' : 'frog'}.`}
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2 lg:max-h-[164px] lg:overflow-y-auto lg:overscroll-contain">
                   {lines.map((line) => (
                     <li key={line.item.id} className="flex items-center gap-2.5">
                       <button type="button" onClick={() => setFocusId(line.item.id)} aria-label={`Show ${line.item.name}`} className="rounded-xl">
-                        <CosmeticArt item={line.item} className="size-12 rounded-xl" />
+                        <GiftArt item={line.item} className="size-12 rounded-xl" />
                       </button>
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 text-[13.5px] font-black leading-tight">{line.item.name}</span>
-                        {!!player?.inventory?.[line.item.id] && (
-                          <span className="text-[12px] font-bold text-primary">Already has {player.inventory[line.item.id]}</span>
+                        {ownedCount(player, line.item) > 0 && (
+                          <span className="text-[12px] font-bold text-primary">Already has {ownedCount(player, line.item)}</span>
                         )}
                       </span>
                       <Stepper amount={line.amount} name={line.item.name} onChange={(next) => setLineAmount(line.item.id, next)} />
@@ -426,10 +439,10 @@ export function AdminGrantsManager() {
 
       {!isDesktop && (
         <div className="fixed inset-x-0 bottom-0 z-[60] flex items-center gap-3 border-t border-border bg-card px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
-          {kind === 'item' && lines.length > 0 && (
+          {pickKind && lines.length > 0 && (
             <span className="flex shrink-0 -space-x-3">
               {lines.slice(0, 3).map((line) => (
-                <CosmeticArt key={line.item.id} item={line.item} className="size-11 rounded-xl ring-2 ring-card" />
+                <GiftArt key={line.item.id} item={line.item} className="size-11 rounded-xl ring-2 ring-card" />
               ))}
             </span>
           )}
@@ -440,12 +453,13 @@ export function AdminGrantsManager() {
         </div>
       )}
 
-      {!isDesktop && (
-        <CosmeticSheet
+      {!isDesktop && pickKind && (
+        <GiftSheet
+          kind={pickKind}
           open={choosing}
           onClose={() => setChoosing(false)}
-          items={cosmetics ?? []}
-          loaded={cosmetics !== null}
+          items={shelfItems ?? []}
+          loaded={shelfItems !== null}
           byId={byId}
           lines={lines}
           focus={focus}

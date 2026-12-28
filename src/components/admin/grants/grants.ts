@@ -1,6 +1,8 @@
+import type { RoomLook } from '@/lib/room/catalog';
+import { FURNITURE_SPOTS, FURNITURE_SPOT_LABEL, type FurnitureItem } from '@/lib/room/furniture';
 import type { Rarity, WardrobeSlot } from '@/lib/skins/catalog';
 
-export type GrantKind = 'flies' | 'premium' | 'item' | 'background';
+export type GrantKind = 'flies' | 'premium' | 'item' | 'background' | 'furniture';
 export type GiftKind = Exclude<GrantKind, 'background'>;
 
 export type Player = {
@@ -14,9 +16,12 @@ export type Player = {
   flies: number;
   equipped?: Record<string, string | null>;
   inventory?: Record<string, number>;
+  furniture?: Record<string, number>;
+  roomLook?: RoomLook | null;
 };
 
 export type Cosmetic = {
+  kind: 'item';
   id: string;
   name: string;
   slot: WardrobeSlot;
@@ -24,7 +29,9 @@ export type Cosmetic = {
   riveIndex: number;
 };
 
-export type GiftLine = { item: Cosmetic; amount: number };
+export type Piece = FurnitureItem & { kind: 'furniture' };
+export type GiftItem = Cosmetic | Piece;
+export type GiftLine = { item: GiftItem; amount: number };
 
 export type GrantRow = {
   _id: string;
@@ -48,13 +55,23 @@ export const AMOUNT_LIMITS = { flies: 1_000_000, premium: 3650 } as const;
 export const REASON_MIN = 3;
 export const REASON_MAX = 200;
 
-export const SLOTS: { slot: WardrobeSlot; label: string }[] = [
-  { slot: 'container', label: 'Packs' },
-  { slot: 'skin', label: 'Skins' },
-  { slot: 'hat', label: 'Hats' },
-  { slot: 'body', label: 'Outfits' },
-  { slot: 'hand_item', label: 'Hand items' },
-];
+export type Shelf = { key: string; label: string };
+
+export const SHELVES: Record<GiftItem['kind'], Shelf[]> = {
+  item: [
+    { key: 'container', label: 'Packs' },
+    { key: 'skin', label: 'Skins' },
+    { key: 'hat', label: 'Hats' },
+    { key: 'body', label: 'Outfits' },
+    { key: 'hand_item', label: 'Hand items' },
+  ],
+  furniture: FURNITURE_SPOTS.map((spot) => ({ key: spot, label: FURNITURE_SPOT_LABEL[spot] })),
+};
+
+export const shelfOf = (item: GiftItem): string => (item.kind === 'furniture' ? item.spot : item.slot);
+
+export const ownedCount = (player: Player | null, item: GiftItem) =>
+  (item.kind === 'furniture' ? player?.furniture : player?.inventory)?.[item.id] ?? 0;
 
 export const plusDays = (days: number) => `${days.toLocaleString()} Plus ${days === 1 ? 'day' : 'days'}`;
 export const flyCount = (flies: number) => `${flies.toLocaleString()} ${flies === 1 ? 'fly' : 'flies'}`;
