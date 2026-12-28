@@ -1,11 +1,11 @@
 'use client';
 
-import { Crown, ImageIcon, Shirt, Undo2 } from 'lucide-react';
+import { Crown, ImageIcon, Shirt, Sofa, Undo2 } from 'lucide-react';
 import { AdminCard, IconTile, PondButton } from '@/components/admin/kit';
 import { FlyMark } from '@/components/ui/FlyAmount';
 import { cn } from '@/lib/utils';
-import { CosmeticArt } from './CosmeticArt';
-import { flyCount, plusDays, type Cosmetic, type GrantRow, type Player } from './grants';
+import { GiftArt } from './GiftArt';
+import { flyCount, plusDays, type GiftItem, type GrantRow, type Player } from './grants';
 
 function timeAgo(iso: string) {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -19,7 +19,7 @@ function timeAgo(iso: string) {
 export function GrantHistory({ rows, player, byId, reverting, onRevert }: {
   rows: GrantRow[] | null;
   player: Player | null;
-  byId: Record<string, Cosmetic>;
+  byId: Record<string, GiftItem>;
   reverting: string | null;
   onRevert: (id: string) => void;
 }) {
@@ -32,7 +32,7 @@ export function GrantHistory({ rows, player, byId, reverting, onRevert }: {
       ) : (
         <ul className="divide-y divide-border/60">
           {rows.map((row) => {
-            const item = row.itemId && row.kind === 'item' ? byId[row.itemId] : undefined;
+            const item = row.itemId ? byId[row.itemId] : undefined;
             const what = row.kind === 'flies'
               ? flyCount(row.amount)
               : row.kind === 'premium'
@@ -42,10 +42,10 @@ export function GrantHistory({ rows, player, byId, reverting, onRevert }: {
               <li key={row._id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className={cn('shrink-0', row.status !== 'applied' && 'opacity-50')}>
                   {item ? (
-                    <CosmeticArt item={item} className="size-12 rounded-xl" />
+                    <GiftArt item={item} className="size-12 rounded-xl" />
                   ) : (
                     <IconTile tone="stone" className="size-12 rounded-xl shadow-none">
-                      {row.kind === 'flies' ? <FlyMark size={28} /> : row.kind === 'premium' ? <Crown /> : row.kind === 'background' ? <ImageIcon /> : <Shirt />}
+                      {row.kind === 'flies' ? <FlyMark size={28} /> : row.kind === 'premium' ? <Crown /> : row.kind === 'background' ? <ImageIcon /> : row.kind === 'furniture' ? <Sofa /> : <Shirt />}
                     </IconTile>
                   )}
                 </span>
