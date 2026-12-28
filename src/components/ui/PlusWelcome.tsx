@@ -237,7 +237,7 @@ function ThanksDialog({ status, season, onDone }: {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={fade}
-            className={cn('fixed inset-0 z-[10010] bg-black/50 md:backdrop-blur-sm', !open && 'pointer-events-none')}
+            className={cn('fixed inset-0 z-[10008] bg-black/50 md:backdrop-blur-sm', !open && 'pointer-events-none')}
           />
         </Dialog.Overlay>
         <Dialog.Content
