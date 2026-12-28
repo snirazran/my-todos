@@ -71,6 +71,7 @@ import {
 import { hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playDelete, playTaskDone } from '@/lib/catchSounds';
 import { groupDayRows, isCollapsedOn, useDayCollapse } from '@/components/home/daySections';
+import { ListFlip, type ListPlace } from '@/components/ui/ListFlip';
 import { SectionHeaderRow } from '@/components/ui/SectionHeaderRow';
 import type { TaskSection } from '@/hooks/useTaskData';
 import { captureListFlip, playListFlip, revealRows } from '@/lib/taskEntrance';
@@ -414,7 +415,8 @@ const DayTile = memo(function DayTile({
           : 'group-active:bg-primary/10 [@media(hover:hover)]:group-hover:bg-primary/10',
         !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35 dark:ring-primary',
         !isSelected && !isToday && (isPast ? 'text-muted-foreground' : 'text-foreground'),
-        hovered && 'scale-105 bg-primary/20 ring-2 ring-primary',
+        hovered && 'scale-105 ring-2 ring-primary',
+        hovered && !isSelected && 'bg-primary/20',
       )}>
         <span className={cn(
           'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
@@ -839,7 +841,7 @@ function PeekTaskCard({
         transition: moving ? `${SHIFT_EASE}, ${COLLAPSE_EASE}` : undefined,
       }}
     >
-      <div className={cn('relative min-h-0 pb-3', collapsed && 'overflow-hidden')}>
+      <div className={cn('relative min-h-0 pb-2.5', collapsed && 'overflow-hidden')}>
       <PeekCardBody task={task} date={date} tags={tags} onToggle={onToggle && toggle} fly={onCatch && cardFly}
         onOpen={onOpen && open} />
       <SelectRowOverlay
@@ -882,12 +884,7 @@ export function DayDragGhost() {
       className="pointer-events-none fixed left-0 top-0 z-[70]"
       style={{ width: session.width }}
     >
-      <div className="relative pb-3">
-        {session.group?.length ? (
-          <div
-            className={cn('absolute inset-x-3 bottom-0.5 top-3', TASK_CARD_SURFACE)}
-          />
-        ) : null}
+      <div className="relative isolate pb-2.5">
         <PeekCardBody
           task={session.task}
           date={session.from}
@@ -895,6 +892,12 @@ export function DayDragGhost() {
           lift
           groupCount={session.group ? session.group.length + 1 : undefined}
         />
+        {session.group?.length ? (
+          <div
+            data-lift-back
+            className={cn('absolute inset-x-3 bottom-0.5 top-3 -z-10', TASK_CARD_SURFACE)}
+          />
+        ) : null}
       </div>
     </div>,
     document.body,
@@ -1091,11 +1094,22 @@ export function DayPeek({
     () => groupDayRows(list, sections, (id) => isCollapsedOn(collapsed, date, id)),
     [list, sections, collapsed, date],
   );
+  const places = useMemo<ListPlace[]>(
+    () => rows.map((row) =>
+      row.kind === 'task'
+        ? { id: row.task.id, sectionId: row.task.sectionId, look: String(!!row.task.tags?.length) }
+        : { id: `section:${row.section.id}` },
+    ),
+    [rows],
+  );
   const listRef = useRef<HTMLUListElement>(null);
+  const togglingRef = useRef(false);
   const toggleSection = (sectionId: string, close: boolean) => {
     hapticTick();
     const snap = captureListFlip(listRef.current);
+    togglingRef.current = true;
     flushSync(() => setCollapsed(date, sectionId, close));
+    togglingRef.current = false;
     playListFlip(snap);
     if (close) return;
     const shown = new Set(list.filter((t) => t.sectionId === sectionId).map((t) => t.id));
@@ -1179,7 +1193,7 @@ export function DayPeek({
       {!loaded ? (
         <ul className="flex flex-col" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <li key={i} className="pb-3">
+            <li key={i} className="pb-2.5">
               <div className={cn('h-[74px] animate-pulse', TASK_CARD_SURFACE)} />
             </li>
           ))}
@@ -1188,8 +1202,8 @@ export function DayPeek({
         <FilteredEmptyState hidden={hiddenByFilters} onClearAll={onClearFilters} />
       ) : list.length === 0 ? (
         targetIndex !== null ? (
-          <div className="pb-3">
-            <div data-day-drop-slot={date} className={DROP_SLOT} style={{ height: gap - 12 }} />
+          <div className="pb-2.5">
+            <div data-day-drop-slot={date} className={DROP_SLOT} style={{ height: gap - 10 }} />
           </div>
         ) : (
           <div className={cn('px-5 py-6 text-center', HOME_CARD_SURFACE)}>
@@ -1312,6 +1326,12 @@ export function DayPeek({
           })}
         </ul>
       )}
+      <ListFlip
+        root={listRef}
+        places={places}
+        paused={() => togglingRef.current}
+        dropped={dayDrag?.dropped}
+      />
 
       <PeekTaskSheet
         date={date}
