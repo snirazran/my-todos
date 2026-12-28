@@ -50,7 +50,6 @@ import {
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import {
   captureListFlip,
-  hasPendingFreshTasks,
   isFreshTask,
   skipsMountFade,
   playListFlip,
@@ -61,6 +60,7 @@ import {
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { addDays, todayYmd, type Task as BoardTask } from '@/components/board/helpers';
+import { ListFlip, type ListPlace } from '@/components/ui/ListFlip';
 import { SectionHeaderRow, stopRowActivation } from '@/components/ui/SectionHeaderRow';
 import { SelectRowOverlay, useHomeSelection, useSelectModeActive } from '@/components/home/HomeBulk';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
@@ -213,13 +213,14 @@ type ListRow =
   | { kind: 'task'; task: Task }
   | { kind: 'header'; section: TaskListSection; count: number; doneCount: number };
 
-let flipOwnsLayout = false;
 const revealingRowIds = new Set<string>();
 
+let leavingForDay = false;
+
 const animateLayoutChanges: AnimateLayoutChanges = (args) =>
-  args.isSorting || args.wasDragging
+  !leavingForDay && (args.isSorting || args.wasDragging)
     ? defaultAnimateLayoutChanges(args)
-    : !flipOwnsLayout && !hasPendingFreshTasks();
+    : false;
 
 const pointerMidpointCollision: CollisionDetection = (args) => {
   const {
@@ -270,6 +271,11 @@ const pointerMidpointCollision: CollisionDetection = (args) => {
   return [{ id: hit.container.id, data: { droppableContainer: hit.container } }];
 };
 
+const activeCollision: CollisionDetection = ({ active, droppableContainers }) =>
+  droppableContainers
+    .filter((container) => container.id === active.id)
+    .map((container) => ({ id: container.id, data: { droppableContainer: container } }));
+
 function reuseCollisions(detect: CollisionDetection): CollisionDetection {
   let last: ReturnType<CollisionDetection> = [];
   return (args) => {
@@ -298,13 +304,15 @@ const TodayGroupGrabContext = React.createContext<TodayGroupGrab | null>(null);
 const LIFT_COLLAPSE =
   'grid-template-rows 240ms cubic-bezier(0.25, 1, 0.5, 1), padding 240ms cubic-bezier(0.25, 1, 0.5, 1), opacity 160ms ease-out, margin 180ms cubic-bezier(0.25, 1, 0.5, 1)';
 
+const DROP_GAP_EASE = 'margin 200ms cubic-bezier(0.25, 1, 0.5, 1)';
 const SORT_TRANSITION = {
   duration: 240,
   easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
 };
 
+const DROP_ANIMATION_MS = 240;
 const DROP_ANIMATION: DropAnimation = {
-  duration: 240,
+  duration: DROP_ANIMATION_MS,
   easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
   sideEffects: (params) => {
     params.dragOverlay.node
@@ -1330,11 +1338,18 @@ const SortableTaskItem = React.memo(React.forwardRef<
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;
   }, [ref, setNodeRef]);
+  const leaving = useDayDragValue(
+    (s) => s.leaving && s.session?.source === 'today' && s.session.task.id === task.id,
+  );
+  const leftRef = useRef(false);
+  if (leaving) leftRef.current = true;
   const [present, safeToRemove] = usePresence();
   useEffect(() => {
     if (present || !safeToRemove) return;
     const row = rowRef.current;
-    if (isExitingLater || !row?.animate || prefersReducedMotion()) {
+    if (
+      isExitingLater || leftRef.current || !row?.animate || row.closest('[inert]') || prefersReducedMotion()
+    ) {
       safeToRemove();
       return;
     }
@@ -1385,13 +1400,13 @@ const SortableTaskItem = React.memo(React.forwardRef<
           ? prefersReducedMotion() ? 'none' : LIFT_COLLAPSE
           : selectMode ? 'none'
           : draggingFromDay
-          ? 'margin 200ms cubic-bezier(0.25, 1, 0.5, 1)'
+          ? DROP_GAP_EASE
           : previewShift !== undefined
             ? SORT_TRANSITION_CSS
             : transition,
         marginTop: dropGap > 0 ? dropGap : undefined,
         marginBottom: dropGap < 0 ? -dropGap : undefined,
-        visibility: hidePreviewHole ? 'hidden' : undefined,
+        visibility: hidePreviewHole || leaving || (!present && leftRef.current) ? 'hidden' : undefined,
         display: 'grid',
         gridTemplateRows: lifted ? '0fr' : '1fr',
         paddingBottom: lifted ? 0 : undefined,
@@ -1491,6 +1506,7 @@ function SortableSectionHeader({
   count,
   doneCount,
   isDropTarget = false,
+  dropGapOff = false,
   slotDroppable = true,
   previewShift,
   slotHoleHeight,
@@ -1501,6 +1517,7 @@ function SortableSectionHeader({
   count: number;
   doneCount: number;
   isDropTarget?: boolean;
+  dropGapOff?: boolean;
   slotDroppable?: boolean;
   previewShift?: number;
   slotHoleHeight?: number;
@@ -1525,8 +1542,10 @@ function SortableSectionHeader({
   });
   const present = useIsPresent();
   const selecting = useSelectModeActive();
-  const gap = useTodayDropGap(sectionSortableId(section.id));
+  const rawGap = useTodayDropGap(sectionSortableId(section.id));
+  const gap = dropGapOff ? 0 : rawGap;
   const draggingGroup = useDayDragValue((s) => !!s.session?.onReorderToday);
+  const draggingFromDay = useDraggingFromDay() && !dropGapOff;
 
   return (
     <div
@@ -1539,6 +1558,7 @@ function SortableSectionHeader({
         transition: draggingGroup && !prefersReducedMotion()
           ? LIFT_COLLAPSE
           : selecting ? 'none'
+          : draggingFromDay ? DROP_GAP_EASE
           : previewShift !== undefined ? SORT_TRANSITION_CSS : transition,
         zIndex: isDragging ? 30 : 1,
       }}
@@ -1957,7 +1977,12 @@ export default function TaskList({
       },
     );
   };
-  const [rowCollision] = useState(() => reuseCollisions(pointerMidpointCollision));
+  const dayDrag = useDayDrag();
+  const [rowCollision] = useState(() =>
+    reuseCollisions((args) =>
+      dayDrag?.overStrip() ? activeCollision(args) : pointerMidpointCollision(args),
+    ),
+  );
   const [isAnyDragging, setIsAnyDragging] = useState(false);
   useRivePause(isAnyDragging);
   const [dragActiveId, setDragActiveId] = useState<string | null>(null);
@@ -2026,12 +2051,10 @@ export default function TaskList({
       ...options,
     };
     reveal.forEach((id) => revealingRowIds.add(id));
-    flipOwnsLayout = true;
     if (flipReleaseRef.current !== null)
       window.clearTimeout(flipReleaseRef.current);
     flipReleaseRef.current = window.setTimeout(() => {
       flipReleaseRef.current = null;
-      flipOwnsLayout = false;
       pendingFlipRef.current = null;
       revealingRowIds.clear();
     }, 1000);
@@ -2130,7 +2153,6 @@ export default function TaskList({
     }),
     [],
   );
-  const dayDrag = useDayDrag();
   const reorderGroupRef = useRef<(anchor: string, ids: Set<string>) => void>(() => {});
   const todayGroupGrab = useMemo<TodayGroupGrab | null>(() => {
     if (!dayDrag || !selection?.active) return null;
@@ -2609,7 +2631,6 @@ export default function TaskList({
       revealRows(revealed);
     }
     pending.reveal.forEach((id) => revealingRowIds.delete(id));
-    flipOwnsLayout = false;
     if (flipReleaseRef.current !== null) {
       window.clearTimeout(flipReleaseRef.current);
       flipReleaseRef.current = null;
@@ -2713,6 +2734,14 @@ export default function TaskList({
     persistRowOrder(rest);
   };
 
+  const flipPlaces: ListPlace[] = [
+    ...rows.map((row) =>
+      row.kind === 'task'
+        ? { id: row.task.id, sectionId: row.task.sectionId, look: String(!!row.task.tags?.length) }
+        : { id: sectionSortableId(row.section.id) },
+    ),
+    ...completedTasks.map((t) => ({ id: t.id, sectionId: t.sectionId })),
+  ];
   const doneTodayCount = tasks.filter(isTaskSettledCompleted).length;
   const showListFooter = !hideAddControls && !selection?.active;
   const slotPreview = (() => {
@@ -2890,6 +2919,7 @@ export default function TaskList({
     activeAreaLimitsRef.current = null;
   };
 
+  const sortDroppedRef = useRef<{ id: string } | null>(null);
   const lastDragOverIdRef = useRef<string | number | null>(null);
   const handleDragOver = (event: DragOverEvent) => {
     const overId = event.over?.id;
@@ -2951,6 +2981,10 @@ export default function TaskList({
     setCollapsedForDrag(false);
     activeAreaLimitsRef.current = null;
     if (dayDrag?.release()) {
+      leavingForDay = true;
+      window.setTimeout(() => {
+        leavingForDay = false;
+      }, DROP_ANIMATION_MS);
       setCrossDayLanding(!!dayDrag.landing());
       clearDraggingSection();
       return;
@@ -3030,6 +3064,11 @@ export default function TaskList({
     // landed — every task belongs to the header above it (none = unsectioned).
     const movedRows = arrayMove(rows, oldIndex, newIndex);
     if (slotSectionId) flipNext([], { exclude: String(active.id) });
+    const dropped = { id: String(active.id) };
+    sortDroppedRef.current = dropped;
+    window.setTimeout(() => {
+      if (sortDroppedRef.current === dropped) sortDroppedRef.current = null;
+    }, DROP_ANIMATION_MS);
     persistRowOrder(movedRows);
   };
 
@@ -3259,6 +3298,7 @@ export default function TaskList({
                             count={row.count}
                             doneCount={row.doneCount}
                             isDropTarget={dropSectionId === s.id}
+                            dropGapOff={dropLanded}
                             slotDroppable={draggingSectionId === null}
                             previewShift={slotPreview?.shifts.get(
                               sectionSortableId(s.id),
@@ -3342,6 +3382,12 @@ export default function TaskList({
                     })}
                   </AnimatePresence>
                 </SortableContext>
+                <ListFlip
+                  root={listRootRef}
+                  places={flipPlaces}
+                  paused={() => isAnyDragging || !!pendingFlipRef.current}
+                  dropped={() => dayDrag?.dropped() ?? sortDroppedRef.current}
+                />
               </div>
               {typeof document !== 'undefined' &&
                 createPortal(

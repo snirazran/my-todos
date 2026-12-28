@@ -461,6 +461,87 @@ export function playListFlip(
   }
 }
 
+const MOVE_CURVE: Curve = { duration: 340, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' };
+const DROP_CURVE: Curve = { duration: 240, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' };
+const REHOME_CURVE: Curve = { duration: 620, easing: 'cubic-bezier(0.45, 0.05, 0.15, 1)' };
+const MAX_LIFTED = 3;
+
+function carryCard(row: HTMLElement, duration: number) {
+  const timing = { duration, easing: 'ease-in-out' };
+  row.animate([{ zIndex: 30 }, { zIndex: 30 }], { duration });
+  const card = row.querySelector<HTMLElement>('[data-task-card]');
+  if (!card) return;
+  card.animate(
+    [
+      { transform: 'scale(1)' },
+      { transform: 'scale(1.03)', offset: 0.3 },
+      { transform: 'scale(1.03)', offset: 0.6 },
+      { transform: 'scale(1)' },
+    ],
+    { ...timing, composite: 'add' },
+  );
+  const base = getComputedStyle(card).boxShadow;
+  const over = (shadow: string) => (base && base !== 'none' ? `${base}, ${shadow}` : shadow);
+  card.animate(
+    [
+      { boxShadow: over(SETTLED_SHADOW) },
+      { boxShadow: over(LIFT_SHADOW), offset: 0.3 },
+      { boxShadow: over(LIFT_SHADOW), offset: 0.6 },
+      { boxShadow: over(SETTLED_SHADOW) },
+    ],
+    timing,
+  );
+}
+
+export function playListMove(
+  root: HTMLElement,
+  snap: FlipSnapshot,
+  rehomed: ReadonlySet<string>,
+  dropped: { id: string; top?: number } | null,
+) {
+  if (prefersReducedMotion()) return;
+  if (dropped) {
+    root.querySelectorAll<HTMLElement>('[data-task-id]').forEach((row) => {
+      if (row.dataset.taskId !== dropped.id) return;
+      if (dropped.top === undefined) snap.delete(row);
+      else snap.set(row, dropped.top);
+    });
+  }
+  const lifts = !dropped && rehomed.size > 0 && rehomed.size <= MAX_LIFTED;
+  const curve = dropped ? DROP_CURVE : lifts ? REHOME_CURVE : MOVE_CURVE;
+  const moves: { el: HTMLElement; delta: number; lifted: boolean }[] = [];
+  snap.forEach((before, el) => {
+    if (!el.isConnected || !isInFlow(el)) return;
+    const { top, height } = el.getBoundingClientRect();
+    const delta = before - top;
+    if (Math.abs(delta) < 0.5) return;
+    const reach = window.innerHeight;
+    if (Math.min(before, top) > reach * 2 || Math.max(before, top) + height < -reach) return;
+    const id = el.dataset.taskId;
+    moves.push({ el, delta, lifted: !!id && (id === dropped?.id || (lifts && rehomed.has(id))) });
+  });
+  const headers = Array.from(
+    root.querySelectorAll<HTMLElement>('[data-section-header], [data-peek-section]'),
+  ).filter((el) => !snap.has(el));
+  for (const { el, delta, lifted } of moves) {
+    el.animate(
+      [
+        { transform: `translate3d(0, ${delta}px, 0)` },
+        { transform: 'translate3d(0, 0, 0)' },
+      ],
+      { ...curve, composite: 'add' },
+    );
+    if (!lifted) continue;
+    if (dropped) el.animate([{ zIndex: 30 }, { zIndex: 30 }], { duration: curve.duration });
+    else carryCard(el, curve.duration);
+  }
+  for (const el of headers) {
+    el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: curve.duration * 0.6, delay: curve.duration * 0.3, easing: 'ease-out', fill: 'backwards',
+    });
+  }
+}
+
 export function revealRows(rows: HTMLElement[], curve: Curve = SMOOTH_SPRING) {
   if (prefersReducedMotion()) return;
   rows.forEach((el, i) => {

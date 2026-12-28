@@ -12,7 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useSWRConfig } from 'swr';
 import {
   addDays,
@@ -26,10 +26,11 @@ import { blockKey, blockOf, type RangeResponse } from '@/components/home/dayRang
 import { sectionAfterDrop, slotIn, useDayCollapse, type DayPlace } from '@/components/home/daySections';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import type { TaskMetaTag } from '@/components/ui/TaskMeta';
-import { todayTasksKey } from '@/hooks/useTaskData';
+import { todayTasksKey, type TaskSection } from '@/hooks/useTaskData';
 import { useBuddyState } from '@/hooks/useBuddyState';
 import { useRivePause } from '@/hooks/useRivePause';
 import { hapticImpact, hapticTick } from '@/lib/haptics';
+import { beginMove } from '@/lib/pendingMoves';
 import { captureListFlip, playListFlip } from '@/lib/taskEntrance';
 import {
   describeRepeatMove,
@@ -57,6 +58,7 @@ export type DayDragState = {
   session: DayDragSession | null;
   hover: string | null;
   target: Target | null;
+  leaving: boolean;
 };
 
 type GrabArgs = {
@@ -86,14 +88,24 @@ type Api = {
   cancel: () => void;
   setStrip: (el: HTMLDivElement | null) => void;
   setGhost: (el: HTMLDivElement | null) => void;
+  setEdge: (el: HTMLDivElement | null) => void;
   landing: () => { left: number; top: number; tile?: boolean } | null;
+  dropped: () => DroppedRow | null;
+  overStrip: () => boolean;
 };
 
-const EMPTY: DayDragState = { session: null, hover: null, target: null };
-const SPRING_MS = 480;
-const EDGE_PX = 34;
-const EDGE_MS = 520;
-const SETTLE_MS = 190;
+export type DroppedRow = { id: string; top: number };
+
+const EMPTY: DayDragState = { session: null, hover: null, target: null, leaving: false };
+const SPRING_MS = 420;
+const EDGE_PX = 40;
+const EDGE_OUTSIDE_PX = 56;
+const EDGE_MS = 420;
+const EDGE_REPEAT_MS = 800;
+const EDGE_BACK_PX = 24;
+const SETTLE_MS = 230;
+const SETTLE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const DAY_ROW_GAP = 10;
 const STRIP_SPEED = 420;
 const SCROLL_SPEED = 1100;
 const SCROLL_TOP_PX = 90;
@@ -121,6 +133,7 @@ function createStore(): Store {
       if (
         merged.session === state.session &&
         merged.hover === state.hover &&
+        merged.leaving === state.leaving &&
         merged.target === state.target
       )
         return;
@@ -158,30 +171,46 @@ export function useDayDragValue<T>(select: (s: DayDragState) => T): T {
   );
 }
 
-function todayPlacement(list: Task[], task: Task, anchor: string | undefined) {
-  const rest = list
-    .filter((t) => t.id !== task.id)
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  let pos = 0;
-  if (anchor) {
-    const after = anchor.indexOf('after:') === 0;
-    const id = after ? anchor.slice(6) : anchor;
-    const i = rest.findIndex((t) => t.id === id);
-    pos = i === -1 ? 0 : after ? i + 1 : i;
-  }
-  const prev = rest[pos - 1]?.order;
-  const next = rest[pos]?.order;
-  const order =
-    prev === undefined ? (next ?? 0) - 1 : next === undefined ? prev + 1 : (prev + next) / 2;
-  return { pos, list: [...rest.slice(0, pos), { ...task, order }, ...rest.slice(pos)] };
-}
-
 function insertInto(list: Task[], tasks: Task[], place: DayPlace | undefined) {
   const ids = new Set(tasks.map((t) => t.id));
   const rest = list.filter((t) => !ids.has(t.id));
   const pos = slotIn(rest, place);
   const placed = tasks.map((t) => ({ ...t, sectionId: sectionAfterDrop(t, place) }));
   return { pos, list: [...rest.slice(0, pos), ...placed, ...rest.slice(pos)] };
+}
+
+function insertToday(list: Task[], tasks: Task[], place: DayPlace | undefined) {
+  const ids = new Set(tasks.map((t) => t.id));
+  const rest = list
+    .filter((t) => !ids.has(t.id))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const pos = place ? slotIn(rest, place) : 0;
+  const prev = rest[pos - 1]?.order;
+  const next = rest[pos]?.order;
+  const lo = prev ?? (next ?? 0) - tasks.length - 1;
+  const hi = next ?? lo + tasks.length + 1;
+  const step = (hi - lo) / (tasks.length + 1);
+  const placed = tasks.map((t, i) => ({
+    ...t,
+    order: lo + step * (i + 1),
+    sectionId: sectionAfterDrop(t, place),
+  }));
+  return { pos, list: [...rest.slice(0, pos), ...placed, ...rest.slice(pos)] };
+}
+
+function liftOf(node: HTMLElement | null) {
+  return node?.querySelector<HTMLElement>('[data-drag-lift]') ?? null;
+}
+
+function settleLift(node: HTMLElement | null) {
+  const lift = liftOf(node);
+  lift?.removeAttribute('data-over-strip');
+  lift?.setAttribute('data-dropping', 'true');
+}
+
+function pagesOffset(row: Element | null) {
+  const track = row?.closest('[data-board-day]')?.parentElement;
+  return track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : 0;
 }
 
 export function DayDragProvider({
@@ -233,6 +262,12 @@ export function DayDragProvider({
     hoverSince: 0,
     edgeDir: 0,
     edgeSince: 0,
+    edgeWait: EDGE_MS,
+    edgeReach: 0,
+    edge: null as HTMLDivElement | null,
+    spring: null as string | null,
+    lift: null as HTMLElement | null,
+    dropped: null as DroppedRow | null,
     raf: 0,
     lastTick: 0,
     scrollSince: 0,
@@ -378,9 +413,35 @@ export function DayDragProvider({
     [tz],
   );
 
-  const openSection = useCallback((date: string, place: DayPlace | undefined) => {
-    if (place?.sectionId) useDayCollapse.getState().setCollapsed(date, place.sectionId, false);
-  }, []);
+  const openSection = useCallback(
+    (date: string, place: DayPlace | undefined) => {
+      const sectionId = place?.sectionId;
+      if (!sectionId) return;
+      const today = todayYmd();
+      if (date !== today) {
+        useDayCollapse.getState().setCollapsed(date, sectionId, false);
+        return;
+      }
+      const key = todayTasksKey(today, tz);
+      const entry = cache.get(key) as { data?: { sections?: TaskSection[] } } | undefined;
+      if (!entry?.data?.sections?.some((s) => s.id === sectionId && s.collapsed)) return;
+      void mutate(
+        key,
+        (cur?: { sections?: TaskSection[] }) =>
+          cur && {
+            ...cur,
+            sections: cur.sections?.map((s) => (s.id === sectionId ? { ...s, collapsed: false } : s)),
+          },
+        { revalidate: false },
+      );
+      void fetch('/api/sections', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sectionId, collapsed: false, timezone: tz }),
+      }).catch(() => {});
+    },
+    [cache, mutate, tz],
+  );
 
   const alreadyHas = useCallback(
     (task: Task, to: string) => {
@@ -391,8 +452,8 @@ export function DayDragProvider({
   );
 
   const commitGroup = useCallback(
-    (session: DayDragSession, to: string, index: number | null, anchor?: string, place?: DayPlace) => {
-      const { task, from } = session;
+    (session: DayDragSession, to: string, index: number | null, place?: DayPlace) => {
+      const { from, task } = session;
       const today = todayYmd();
       if (to === from || cmpYmd(to, today) < 0) return;
       const target = listFor(to);
@@ -416,25 +477,18 @@ export function DayDragProvider({
       const ids = movable.map((t) => t.id);
       const intoToday = to === today;
       const atIndex = intoToday
-        ? todayPlacement(target, task, anchor).pos
+        ? insertToday(target, movable, place).pos
         : index === null ? null : insertInto(target, movable, place).pos;
+      const change = (date: string, list: Task[]) =>
+        date === from
+          ? list.filter((t) => ids.indexOf(t.id) === -1)
+          : date === to
+            ? (intoToday ? insertToday : insertInto)(list, movable, place).list
+            : list;
+      const pending = beginMove(change);
       openSection(to, place);
-      patchDay(from, (l) => l.filter((t) => ids.indexOf(t.id) === -1));
-      patchDay(to, (l) => {
-        const rest = l.filter((t) => ids.indexOf(t.id) === -1);
-        if (intoToday) {
-          const sorted = rest.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-          const pos = Math.min(atIndex ?? 0, sorted.length);
-          const prev = sorted[pos - 1]?.order;
-          const next = sorted[pos]?.order;
-          const lo = prev ?? (next ?? 0) - movable.length - 1;
-          const hi = next ?? lo + movable.length + 1;
-          const step = (hi - lo) / (movable.length + 1);
-          const placed = movable.map((t, k) => ({ ...t, order: lo + step * (k + 1) }));
-          return [...sorted.slice(0, pos), ...placed, ...sorted.slice(pos)];
-        }
-        return insertInto(l, movable, place).list;
-      });
+      patchDay(from, (l) => change(from, l));
+      patchDay(to, (l) => change(to, l));
       session.onDrop?.();
       void (async () => {
         let moved = 0;
@@ -460,6 +514,8 @@ export function DayDragProvider({
         } catch {
           ok = false;
         }
+        if (ok && moved === movable.length) pending.saved();
+        else pending.drop();
         window.dispatchEvent(new Event('board-refresh'));
         if (!ok) {
           showNotification('Couldn’t move those tasks. Try again.');
@@ -482,11 +538,10 @@ export function DayDragProvider({
       to: string,
       index: number | null,
       viaTile: boolean,
-      anchor?: string,
       place?: DayPlace,
     ) => {
       if (session.group) {
-        commitGroup(session, to, index, anchor, place);
+        commitGroup(session, to, index, place);
         return;
       }
       const { task, from } = session;
@@ -538,21 +593,34 @@ export function DayDragProvider({
       }
 
       const intoToday = to === today;
-      const placed = intoToday ? todayPlacement(listFor(today), task, anchor) : null;
-      const atIndex = placed
-        ? placed.pos
+      const atIndex = intoToday
+        ? insertToday(listFor(today), [task], place).pos
         : index === null ? null : insertInto(listFor(to), [task], place).pos;
-      const fromPos = Math.max(0, listFor(from).findIndex((t) => t.id === task.id));
-      if (from !== to) patchDay(from, (l) => l.filter((t) => t.id !== task.id));
-      patchDay(to, (l) =>
-        intoToday ? todayPlacement(l, task, anchor).list : insertInto(l, [task], place).list,
+      const fromList = listFor(from);
+      const fromPos = Math.max(
+        0,
+        (from === today
+          ? fromList.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          : fromList
+        ).findIndex((t) => t.id === task.id),
       );
+      const change = (date: string, list: Task[]) =>
+        date === from
+          ? list.filter((t) => t.id !== task.id)
+          : date === to
+            ? (intoToday ? insertToday : insertInto)(list, [task], place).list
+            : list;
+      const pending = beginMove(change);
+      patchDay(from, (l) => change(from, l));
+      patchDay(to, (l) => change(to, l));
       openSection(to, place);
 
       const run = async (scope: RepeatMoveScope, futureTitle?: string) => {
         await sendSection([task], from, place);
         if (scope === 'future') {
           const ok = await sendFutureMove(task.id, from, to, (atIndex ?? 0) + 1);
+          if (ok) pending.saved();
+          else pending.drop();
           window.dispatchEvent(new Event('board-refresh'));
           if (!ok) showNotification('Couldn’t move that repeat. Try again.');
           else if (futureTitle)
@@ -562,19 +630,32 @@ export function DayDragProvider({
           return;
         }
         const res = await sendMove(task.id, from, to, atIndex);
+        if (res.ok) pending.saved();
+        else pending.drop();
         window.dispatchEvent(new Event('board-refresh'));
         if (!res.ok) {
           if (res.blocked) alreadyHas(task, to);
           else showNotification('Couldn’t move that task. Try again.');
           return;
         }
-        if (!viaTile || from === to) return;
+        if (!viaTile) return;
         const canUndo = !repeating && cmpYmd(from, today) >= 0;
         showNotification(
           `Moved to ${relativeDayLabel(to)}`,
           canUndo
             ? async () => {
-                await sendMove(task.id, to, from, from === today ? 0 : fromPos);
+                const back = (date: string, list: Task[]) => {
+                  if (date !== from && date !== to) return list;
+                  const rest = list.filter((t) => t.id !== task.id);
+                  if (date === from) rest.splice(fromPos, 0, task);
+                  return rest;
+                };
+                const undoing = beginMove(back);
+                patchDay(to, (l) => back(to, l));
+                patchDay(from, (l) => back(from, l));
+                const undone = await sendMove(task.id, to, from, fromPos);
+                if (undone.ok) undoing.saved();
+                else undoing.drop();
                 window.dispatchEvent(new Event('board-refresh'));
               }
             : undefined,
@@ -582,7 +663,7 @@ export function DayDragProvider({
       };
 
       const plan =
-        repeating && from !== to && cmpYmd(from, today) >= 0 && !buddyRef.current[task.id]
+        repeating && cmpYmd(from, today) >= 0 && !buddyRef.current[task.id]
           ? planRuleMove(task, from, to, today, groupDaysOf(task))
           : null;
       if (!plan) {
@@ -606,6 +687,7 @@ export function DayDragProvider({
         },
         cancel: () => {
           setMovePrompt(null);
+          pending.drop();
           window.dispatchEvent(new Event('board-refresh'));
         },
       });
@@ -622,6 +704,7 @@ export function DayDragProvider({
     r.cleanup?.();
     r.cleanup = null;
     if (r.strip) r.strip.style.scrollSnapType = '';
+    if (r.edge) r.edge.style.opacity = '0';
     document.body.style.userSelect = '';
     document.body.style.touchAction = '';
   }, []);
@@ -640,7 +723,11 @@ export function DayDragProvider({
     if (s.source === 'peek' && r.ghost) {
       r.ghost.style.transform = `translate3d(${px - r.dx}px, ${py - r.dy}px, 0)`;
     } else if (s.source === 'today' && !releasing) {
-      if (!r.overlay?.isConnected) r.overlay = findSortOverlay();
+      if (!r.overlay?.isConnected) {
+        r.overlay = findSortOverlay();
+        r.lift = liftOf(r.overlay);
+        if (r.lift) r.lift.style.transformOrigin = `${r.dx}px ${r.dy}px`;
+      }
       const box = r.overlay?.style;
       if (box) {
         box.transform = `translate3d(${px - r.dx - parseFloat(box.left)}px, ${py - r.dy - parseFloat(box.top)}px, 0)`;
@@ -650,12 +737,17 @@ export function DayDragProvider({
     if (!r.armedY && Math.abs(py - r.gy) > 12) r.armedY = true;
 
     let hover: string | null = null;
+    let spring: string | null = null;
+    let columnLeft = EDGE_PX;
+    let columnRight = window.innerWidth - EDGE_PX;
     let inStrip = false;
     let stripV = 0;
     let slot: typeof r.slot = null;
     const strip = r.strip;
     if (strip) {
       const sr = strip.getBoundingClientRect();
+      columnLeft = Math.max(columnLeft, sr.left - EDGE_OUTSIDE_PX);
+      columnRight = Math.min(columnRight, sr.right + EDGE_OUTSIDE_PX);
       if (py >= sr.top - 12 && py <= sr.bottom + 12 && px >= sr.left && px <= sr.right) {
         inStrip = true;
         const tiles = strip.querySelectorAll<HTMLElement>('[data-date]');
@@ -663,9 +755,11 @@ export function DayDragProvider({
           const tr = tiles[i].getBoundingClientRect();
           if (px >= tr.left - 3 && px <= tr.right + 3) {
             const d = tiles[i].dataset.date ?? '';
-            if (d && cmpYmd(d, today) >= 0 && d !== s.from) {
-              hover = d;
-              slot = { left: tr.left + tr.width / 2, top: tr.top + tr.height / 2, tile: true };
+            if (d === s.from || (d && cmpYmd(d, today) >= 0)) {
+              spring = d;
+              if (d !== s.from) hover = d;
+              if (hover || view !== d)
+                slot = { left: tr.left + tr.width / 2, top: tr.top + tr.height / 2, tile: true };
             }
             break;
           }
@@ -675,30 +769,57 @@ export function DayDragProvider({
       }
     }
 
-    if (hover !== st.hover) {
+    if (spring !== r.spring) {
+      r.spring = spring;
       r.hoverSince = now;
-      if (hover) hapticTick();
-    } else if (!releasing && hover && hover !== view && now - r.hoverSince > SPRING_MS) {
+      if (spring && (hover || spring !== view)) hapticTick();
+    } else if (!releasing && spring && spring !== view && now - r.hoverSince > SPRING_MS) {
       r.hoverSince = Infinity;
-      onViewRef.current(hover);
+      onViewRef.current(spring);
+    }
+    if (strip && inStrip !== r.inStrip) {
+      const lift = r.lift;
+      lift?.style.setProperty('--strip-drop', `${strip.offsetHeight / 2 + 16 + r.dy * 0.5}px`);
+      lift?.toggleAttribute('data-over-strip', inStrip);
     }
 
     let edge = 0;
+    let edgeNext = view;
     if (!inStrip && r.armedX) {
-      if (px < EDGE_PX) edge = -1;
-      else if (px > window.innerWidth - EDGE_PX) edge = 1;
+      if (px < columnLeft) edge = -1;
+      else if (px > columnRight) edge = 1;
+    }
+    if (edge) {
+      const step = addDays(view, edge);
+      edgeNext = edge > 0 && cmpYmd(step, today) < 0 ? today : step;
+      if (cmpYmd(edgeNext, today) < 0) {
+        edge = 0;
+        edgeNext = view;
+      }
     }
     if (edge !== r.edgeDir) {
       r.edgeDir = edge;
       r.edgeSince = now;
-    } else if (!releasing && edge && now - r.edgeSince > EDGE_MS) {
-      const step = addDays(view, edge);
-      const next = edge > 0 && cmpYmd(step, today) < 0 ? today : step;
-      if (cmpYmd(next, today) >= 0 && next !== view) {
-        onViewRef.current(next);
-        hapticTick();
-      }
+      r.edgeWait = EDGE_MS;
+    } else if (!releasing && edge && now - r.edgeSince > r.edgeWait) {
+      onViewRef.current(edgeNext);
+      hapticTick();
       r.edgeSince = now;
+      r.edgeWait = EDGE_REPEAT_MS;
+    }
+    const reach = px * edge;
+    if (reach > r.edgeReach || edge !== r.edgeDir) r.edgeReach = reach;
+    else if (r.edgeReach - reach > EDGE_BACK_PX) {
+      r.edgeReach = reach;
+      r.edgeSince = now;
+    }
+    if (r.edge) {
+      const held = edge && !releasing ? Math.min(1, (now - r.edgeSince) / r.edgeWait) : 0;
+      r.edge.style.opacity = String(held);
+      if (edge) {
+        const x = edge > 0 ? columnRight + EDGE_PX : columnLeft - EDGE_PX;
+        r.edge.style.transform = `translate3d(${x}px, ${py}px, 0) translate(-50%, -50%) scale(${0.6 + held * 0.4})`;
+      }
     }
 
     let target: Target | null = null;
@@ -710,9 +831,8 @@ export function DayDragProvider({
           // Include the lifted rows in measurement until their collapse ends.
           // Skipping them in the selector leaves their height in every row below.
           const rows = root
-            ? root.querySelectorAll<HTMLElement>(local
-                ? '[data-row][data-task-id][data-is-active="true"], [data-section-header]'
-                : '[data-row][data-task-id][data-is-active="true"]')
+            ? root.querySelectorAll<HTMLElement>(
+                '[data-row][data-task-id][data-is-active="true"], [data-section-header]')
             : null;
           // The measurements below remove the live gap. Compare the stack's
           // top against those midpoints so the gap centers under the stack.
@@ -721,6 +841,10 @@ export function DayDragProvider({
           let index = 0;
           let anchor: string | undefined;
           let last: { id: string; bottom: number; left: number } | null = null;
+          const place: DayPlace = {
+            sectionId: null,
+            shownSections: Array.from(rows ?? []).flatMap((row) => row.dataset.sectionHeader ?? []),
+          };
           if (rows) {
             for (let i = 0; i < rows.length; i++) {
               const row = rows[i];
@@ -738,10 +862,13 @@ export function DayDragProvider({
               const id = row.dataset.taskId ?? `section:${row.dataset.sectionHeader}`;
               if (!anchor && probe <= top + rr.height / 2) {
                 anchor = id;
+                place.before = row.dataset.taskId;
                 slot = { left: rr.left, top };
                 break;
               }
               index++;
+              place.sectionId = row.dataset.sectionHeader ?? place.sectionId;
+              place.after = row.dataset.taskId;
               last = { id, bottom: top + rr.height, left: rr.left };
             }
           }
@@ -749,7 +876,7 @@ export function DayDragProvider({
             anchor = `after:${last.id}`;
             slot = { left: last.left, top: last.bottom };
           }
-          if (!local || anchor) target = { date: today, index, anchor };
+          if (!local || anchor) target = { date: today, index, anchor, place };
           if (st.target && st.target.date === today && st.target.anchor !== anchor) hapticTick();
         }
       } else if (view === s.from ? !s.group : cmpYmd(view, today) >= 0) {
@@ -852,6 +979,11 @@ export function DayDragProvider({
         args.group?.forEach((task) => r.liftedIds.add(task.id));
       }
       r.edgeDir = 0;
+      r.spring = null;
+      r.inStrip = false;
+      r.lift = null;
+      r.dropped = null;
+      r.landing = null;
       r.hoverSince = 0;
       r.lastTick = 0;
       r.overlay = null;
@@ -873,6 +1005,7 @@ export function DayDragProvider({
         },
         hover: null,
         target: null,
+        leaving: false,
       });
 
       const peek = source === 'peek';
@@ -970,30 +1103,51 @@ export function DayDragProvider({
         : null;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (r.slot && !r.slot.tile) {
+      const page = document.querySelector('[data-board-day]:not([inert])');
+      r.slot = { ...r.slot, left: r.slot.left - pagesOffset(page) };
+    }
+    const early = !!dest?.tile && !s.group;
+    const land = () => {
+      if (dest && !dest.tile && r.slot) r.dropped = { id: s.task.id, top: r.slot.top };
+      if (dest && !early) commit(s, dest.date, dest.index, dest.tile, dest.place);
+      if (dest?.tile && !reduced)
+        r.strip
+          ?.querySelector<HTMLElement>(`[data-date="${dest.date}"]`)
+          ?.firstElementChild?.animate(
+            [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.35 }, { transform: 'scale(1)' }],
+            { duration: 320, easing: 'ease-out' },
+          );
+    };
     if (s.source === 'today') {
       const handled = !!st.hover || viewRef.current !== today;
-      if (!handled || !dest) {
+      if (!handled) {
         store.set(EMPTY);
-        return handled;
+        return false;
       }
+      store.set({ leaving: !!dest });
+      if (dest && early) commit(s, dest.date, dest.index, dest.tile, dest.place);
       if (reduced || !r.slot) {
-        commit(s, dest.date, dest.index, dest.tile, dest.anchor, dest.place);
+        land();
+        r.dropped = null;
         store.set(EMPTY);
         return true;
       }
       r.landing = r.slot;
       r.settling = true;
       window.setTimeout(() => {
-        commit(s, dest.date, dest.index, dest.tile, dest.anchor, dest.place);
+        land();
         window.requestAnimationFrame(() => {
           r.settling = false;
           r.landing = null;
+          r.dropped = null;
           store.set(EMPTY);
         });
       }, SETTLE_MS - 30);
       return true;
     }
 
+    if (dest && early) commit(s, dest.date, dest.index, dest.tile, dest.place);
     const ghost = r.ghost;
     const slot = r.slot;
     const finish = () => {
@@ -1025,9 +1179,10 @@ export function DayDragProvider({
         }
         return;
       }
-      if (dest) commit(s, dest.date, dest.index, dest.tile, dest.anchor, dest.place);
+      land();
       window.requestAnimationFrame(() => {
         r.settling = false;
+        r.dropped = null;
         store.set(EMPTY);
       });
     };
@@ -1037,9 +1192,9 @@ export function DayDragProvider({
       return true;
     }
     r.settling = true;
-    ghost.style.transition = `transform ${SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${SETTLE_MS}ms ease-out`;
-    ghost.querySelector<HTMLElement>('[data-drag-lift]')?.setAttribute('data-dropping', 'true');
-    if (dest && slot?.tile) {
+    ghost.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}, opacity ${SETTLE_MS}ms ease-out`;
+    settleLift(ghost);
+    if (slot?.tile) {
       ghost.style.transform = `translate3d(${slot.left - s.width / 2}px, ${slot.top - s.height / 2}px, 0) scale(0.2)`;
       ghost.style.opacity = '0';
     } else if (dest && slot) {
@@ -1061,11 +1216,17 @@ export function DayDragProvider({
       setStrip: (el) => {
         rt.current.strip = el;
       },
+      setEdge: (el) => {
+        rt.current.edge = el;
+      },
       landing: () => rt.current.landing,
+      dropped: () => rt.current.dropped,
+      overStrip: () => rt.current.inStrip,
       setGhost: (el) => {
         const r = rt.current;
         r.ghost = el;
         if (!el) return;
+        r.lift = liftOf(el);
         const session = store.get().session;
         // An expanded checklist can be much taller than the floating card.
         // Keep the grab point and the space in the list relative to the card.
@@ -1076,6 +1237,7 @@ export function DayDragProvider({
             store.set({ session: { ...session, height } });
           }
         }
+        if (r.lift) r.lift.style.transformOrigin = `${r.dx}px ${r.dy}px`;
         el.style.transform = `translate3d(${r.px - r.dx}px, ${r.py - r.dy}px, 0)`;
       },
     }),
@@ -1089,6 +1251,7 @@ export function DayDragProvider({
   return (
     <DayDragContext.Provider value={api}>
       {children}
+      {dragging && <DayEdgeHint attach={api.setEdge} />}
       <MoveRepeatSheet
         prompt={movePrompt?.prompt ?? null}
         onChoose={(scope) => movePrompt?.choose(scope)}
@@ -1098,11 +1261,22 @@ export function DayDragProvider({
   );
 }
 
+function DayEdgeHint({ attach }: { attach: (el: HTMLDivElement | null) => void }) {
+  return createPortal(
+    <div
+      ref={attach}
+      aria-hidden
+      className="pointer-events-none fixed left-0 top-0 z-[65] h-[420px] w-40 bg-[radial-gradient(closest-side,hsl(var(--primary)/0.6),transparent)] opacity-0"
+    />,
+    document.body,
+  );
+}
+
 export function useTodayDropGap(taskId: string) {
   return useDayDragValue((s) => {
     if (!s.session || s.session.source !== 'peek' || s.target?.date !== todayYmd()) return 0;
     const anchor = s.target.anchor;
-    const gap = s.session.height + (s.session.onReorderToday ? 10 : 0);
+    const gap = s.session.height + (s.session.onReorderToday ? DAY_ROW_GAP : 0);
     if (anchor === taskId) return gap;
     if (anchor === `after:${taskId}`) return -gap;
     return 0;
@@ -1117,6 +1291,7 @@ export function landOverlay(
   node: HTMLElement,
   slot: { left: number; top: number; tile?: boolean },
 ): Promise<void> {
+  settleLift(node);
   const cur = node.getBoundingClientRect();
   const computed = getComputedStyle(node).transform;
   const base = computed && computed !== 'none' ? computed : '';
@@ -1128,7 +1303,7 @@ export function landOverlay(
       { transform: base || 'none', opacity: 1 },
       { transform: `${shift} ${base}${slot.tile ? ' scale(0.2)' : ''}`, opacity: slot.tile ? 0 : 1 },
     ],
-    { duration: SETTLE_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+    { duration: SETTLE_MS, easing: SETTLE_EASE, fill: 'forwards' },
   );
   return anim.finished.then(
     () => undefined,

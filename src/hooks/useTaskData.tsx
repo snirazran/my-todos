@@ -24,6 +24,7 @@ import {
   withCompletion,
   withPendingToggles,
 } from '@/lib/pendingToggles';
+import { withPendingMoves } from '@/lib/pendingMoves';
 import { syncLeapHop } from '@/components/leap/syncLeapHop';
 import {
   applyAdventureResponse,
@@ -138,12 +139,18 @@ type UseTaskDataOptions = {
 const fetcher = (url: string) =>
   fetch(url, { cache: 'no-store' }).then((res) => res.json());
 
-export const fetchTodayTasks = async (url: string) =>
-  Promise.resolve((await takeEarly<any>(url)) ?? fetcher(url)).then((data) => {
-    syncCandy(data?.flyStatus, data?.candies);
-    takeAwayBonuses(data?.bonuses, data?.flyStatus?.balance);
-    return withPendingToggles(data);
-  });
+export const fetchTodayTasks = async (url: string) => {
+  const requestedAt = performance.now();
+  const data = (await takeEarly<any>(url)) ?? (await fetcher(url));
+  syncCandy(data?.flyStatus, data?.candies);
+  takeAwayBonuses(data?.bonuses, data?.flyStatus?.balance);
+  const date = new URLSearchParams(url.split('?')[1]).get('date');
+  return withPendingToggles(
+    date && Array.isArray(data?.tasks)
+      ? { ...data, tasks: withPendingMoves(date, data.tasks, requestedAt) }
+      : data,
+  );
+};
 
 /** SWR key for today's list. Shared so cache readers can't drift from it. */
 export function todayTasksKey(dateStr: string, tz: string) {

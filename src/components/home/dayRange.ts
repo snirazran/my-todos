@@ -1,15 +1,27 @@
 import { addDays, parseYmd, type Task } from '@/components/board/helpers';
+import { withPendingMoves } from '@/lib/pendingMoves';
 
 export const HALF_WEEK = 3;
 export const RANGE_PREFIX = '/api/tasks?view=dateRange&';
 
 export type RangeResponse = { byDate?: Record<string, Task[]>; payableDays?: number };
 
-export const fetchRange = (url: string) =>
-  fetch(url).then((res) => {
-    if (!res.ok) throw new Error(`status ${res.status}`);
-    return res.json() as Promise<RangeResponse>;
-  });
+export const fetchRange = async (url: string): Promise<RangeResponse> => {
+  const requestedAt = performance.now();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`status ${res.status}`);
+  const data = (await res.json()) as RangeResponse;
+  if (!data.byDate) return data;
+  return {
+    ...data,
+    byDate: Object.fromEntries(
+      Object.entries(data.byDate).map(([date, list]) => [
+        date,
+        withPendingMoves(date, list, requestedAt),
+      ]),
+    ),
+  };
+};
 
 export function daysBetween(from: string, to: string) {
   return Math.round((parseYmd(to).getTime() - parseYmd(from).getTime()) / 864e5);
