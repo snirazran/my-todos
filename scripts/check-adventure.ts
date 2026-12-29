@@ -4,6 +4,7 @@ import {
   adventureCard,
   ticketSlots,
   ADVENTURE_REWARD_FLIES,
+  ADVENTURE_SENDOFF_FLIES,
   ADVENTURE_TASK_BOOST_MS,
   ADVENTURE_TRIP_MS,
   adventureBoostMinutes,
@@ -12,6 +13,7 @@ import {
   formatTripLeft,
   phaseAt,
   reconcileTaskAdventure,
+  returnPayoutFlies,
   tripCoversDay,
   withPendingEnergy,
   type AdventureRecord,
@@ -161,4 +163,12 @@ assert.equal(ticketSlots(5), 4);
 const unpaid = buildAdventureStatus({ ...base, record: { ...trip, payOnReturn: true } });
 assert.equal(unpaid.reward, 3);
 assert.equal(buildAdventureStatus({ ...base, record: trip }).reward, 0);
+const sending = { ...trip, day: today, startedAt: start, startSeen: false, payOnReturn: true, sendoff: ADVENTURE_SENDOFF_FLIES };
+assert.equal(buildAdventureStatus({ ...base, record: sending }).sendoff, ADVENTURE_SENDOFF_FLIES);
+assert.equal(buildAdventureStatus({ ...base, record: { ...sending, startSeen: true, sendoffPaid: true } }).sendoff, 0);
+assert.equal(buildAdventureStatus({ ...base, record: trip }).sendoff, 0);
+assert.equal(buildAdventureStatus({ ...base, record: null }).sendoff, 0);
+assert.equal(returnPayoutFlies(sending), 3 + ADVENTURE_SENDOFF_FLIES);
+assert.equal(returnPayoutFlies({ ...sending, sendoffPaid: true }), 3);
+assert.equal(returnPayoutFlies(trip), 0);
 console.log('Adventure flow, ticket card and 60 stories passed.');

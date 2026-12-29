@@ -1,0 +1,66 @@
+.wipe {
+  --steam: #ffffff;
+  --steam-shade: #a6cfec;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+}
+
+:global(.dark) .wipe {
+  --steam: #c3d0de;
+  --steam-shade: #8fa3b8;
+}
+
+.puff {
+  position: absolute;
+  width: max(66cqw, 38cqh);
+  height: max(66cqw, 38cqh);
+  margin: calc(max(66cqw, 38cqh) / -2) 0 0 calc(max(66cqw, 38cqh) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 48% 40%, var(--steam) 48%, var(--steam-shade) 112%);
+  transform: scale(0);
+  animation-name: puff-in, puff-out;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.4, 0, 0.7, 0.5);
+  animation-fill-mode: forwards;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--steam);
+  opacity: 0;
+  animation: fill linear both;
+}
+
+@keyframes puff-in {
+  from {
+    transform: translateX(-26%) scale(0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes puff-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(26%) scale(0);
+  }
+}
+
+@keyframes fill {
+  0%,
+  29% {
+    opacity: 0;
+  }
+  39%,
+  47% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}

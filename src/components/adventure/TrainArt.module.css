@@ -1,0 +1,12 @@
+.wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: roll 0.55s linear infinite;
+  animation-play-state: var(--wheels, paused);
+}
+
+@keyframes roll {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -57,7 +57,7 @@ async function postAction(action: string, extra?: Record<string, unknown>) {
   const next = (await res.json()) as AdventureResponse;
   // The acknowledgement is already optimistic. Its response may predate
   // a boost (or even a return) that landed while the request was in flight.
-  if (action !== 'start-seen') void mutate(adventureKey(), next, { revalidate: false });
+  if (action !== 'send-off') void mutate(adventureKey(), next, { revalidate: false });
   return next;
 }
 
@@ -65,7 +65,7 @@ export function useAdventure(enabled: boolean): {
   status: AdventureStatus | null;
   phase: AdventurePhase | null;
   now: number;
-  markStartSeen: () => void;
+  sendOff: () => Promise<AdventurePayout | null>;
   markReturnSeen: () => void;
 } {
   const { data } = useSWR<AdventureResponse>(
@@ -115,17 +115,16 @@ export function useAdventure(enabled: boolean): {
   }, [status]);
 
   const startedAt = status?.startedAt;
-  const markStartSeen = useCallback(() => {
-    if (startedAt == null) return;
+  const sendOff = useCallback(async () => {
+    if (startedAt == null) return null;
     void mutate(
       adventureKey(),
       (curr: AdventureResponse | undefined) =>
-        curr?.enabled && curr.startedAt === startedAt ? { ...curr, startSeen: true } : curr,
+        curr?.enabled && curr.startedAt === startedAt ? { ...curr, startSeen: true, sendoff: 0 } : curr,
       { revalidate: false },
     );
-    void postAction('start-seen', { startedAt }).catch(() => {
-      // SWR revalidates on reconnect or focus. Don't loop on a failed POST.
-    });
+    const next = await postAction('send-off', { startedAt });
+    return next.enabled ? next.payout ?? null : null;
   }, [startedAt]);
 
   const markReturnSeen = useCallback(() => {
@@ -147,7 +146,7 @@ export function useAdventure(enabled: boolean): {
     status,
     phase: status ? phaseAt(status, now) : null,
     now,
-    markStartSeen,
+    sendOff,
     markReturnSeen,
   };
 }

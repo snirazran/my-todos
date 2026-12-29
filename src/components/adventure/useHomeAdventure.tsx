@@ -12,21 +12,27 @@ import { answerAdventureTalk, refreshAdventure, useAdventure } from '@/hooks/use
 import { ticketSlots } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import { useScreenBusy, whenScreenIsFree } from '@/lib/popupGate';
-import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { hapticSelect } from '@/lib/haptics';
 import type { RoomMetrics } from '@/lib/room/geometry';
+import { cn } from '@/lib/utils';
 import { captureHomeFrame, type HomeFrame } from './homeFrame';
 import { TalkBubble } from './TalkBubble';
 import { deferred } from '@/lib/deferred';
 import { usePushGreeting } from '@/lib/notifications/pushGreeting';
 import { FrogEnergyDeck } from './FrogEnergyDeck';
-import { JourneyScene, warmTrainJourney, type JourneyMode } from './JourneyScene';
-import { playStoryOpen, playTrainDepart, playTrainReturn } from '@/lib/catchSounds';
+import { JourneyScene, warmTrainJourney } from './JourneyScene';
+import { SteamWipe } from './SteamWipe';
+import { warmSendoffArt } from './sendoffArt';
+import { playStoryOpen, playTrainReturn } from '@/lib/catchSounds';
 
+const TrainSendoff = deferred(() => import('./TrainSendoff').then((m) => m.TrainSendoff), { priority: 2 });
 const AdventureTalk = deferred(() => import('./AdventureTalk').then((m) => m.AdventureTalk));
 
+const SENDOFF_DELAY_MS = 700;
 const ARRIVE_DELAY_MS = 1400;
 const GIFT_COVER_MS = 400;
 
+type SendoffSnapshot = { trip: number; flies: number; balance: number; endsAt: number; home: HomeFrame | null };
 type TalkSnapshot = { episode: string; card: number; startedAt: number | null; home: HomeFrame | null };
 
 export function useHomeAdventure({
@@ -35,14 +41,16 @@ export function useHomeAdventure({
   active,
   indices,
   frogRef,
+  flyBalance,
 }: {
   enabled: boolean;
   room: RoomMetrics;
   active: boolean;
   indices?: Partial<Record<WardrobeSlot, number>>;
   frogRef: React.RefObject<FrogHandle | null>;
+  flyBalance: number;
 }) {
-  const { status, phase, now, markStartSeen, markReturnSeen } = useAdventure(enabled);
+  const { status, phase, now, sendOff, markReturnSeen } = useAdventure(enabled);
   const { data: profile } = useSWR<{ frogName?: string | null }>(
     enabled ? '/api/user' : null,
     bootstrapFetcher,
@@ -51,8 +59,9 @@ export function useHomeAdventure({
   const rawName = profile?.frogName?.trim();
   const frogName = rawName && rawName.length <= 14 ? rawName : null;
 
-  const [transition, setTransition] = useState<{ trip: number; mode: JourneyMode } | null>(null);
-  const [carriage, setCarriage] = useState(false);
+  const [sendoff, setSendoff] = useState<SendoffSnapshot | null>(null);
+  const [platformGone, setPlatformGone] = useState(false);
+  const [homecoming, setHomecoming] = useState<number | null>(null);
   const [shownTrip, setShownTrip] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
   const [departure, setDeparture] = useState<number | null>(null);
@@ -64,7 +73,11 @@ export function useHomeAdventure({
   const [openingGift, setOpeningGift] = useState<string | null>(null);
   const screenBusy = useScreenBusy();
   const statusRef = useRef(status);
-  React.useLayoutEffect(() => { statusRef.current = status; }, [status]);
+  const balanceRef = useRef(flyBalance);
+  React.useLayoutEffect(() => {
+    statusRef.current = status;
+    balanceRef.current = flyBalance;
+  }, [status, flyBalance]);
 
   const away = enabled && phase === 'away';
   const returning = enabled && phase === 'returning';
@@ -75,70 +88,66 @@ export function useHomeAdventure({
   const ready = active && !screenBusy;
   const leaving = away && !status?.startSeen;
   const journeyShown = startedAt !== null && shownTrip === startedAt;
-  const mode = !away && !returning ? null
-    : transition?.trip === startedAt ? transition.mode
-    : leaving ? null : 'ride';
+  const riding = (away && !leaving) || returning;
+  const veiled = !!sendoff && !platformGone;
 
   useEffect(() => {
-    if (away || returning || (phase === 'charging' && energy === 2)) warmTrainJourney();
+    if (away || returning || (phase === 'charging' && energy === 2)) {
+      warmTrainJourney();
+      warmSendoffArt();
+    }
   }, [away, returning, phase, energy]);
 
   // The server starts the clock. Only the visual handoff waits for the
   // foreground, and it never claims the screen or holds up another sheet.
   useEffect(() => {
-    if (!leaving || !ready || startedAt === null) return;
-    let frame = 0;
-    const depart = () => {
+    if (!leaving || !ready || startedAt === null || lastDeparture.current === startedAt) return;
+    return whenScreenIsFree(() => {
       const current = statusRef.current;
       if (!current || current.startedAt !== startedAt || (current.endsAt ?? 0) <= Date.now()) return;
-      markStartSeen();
-      if (lastDeparture.current === startedAt) return;
       lastDeparture.current = startedAt;
-      setDeparture(startedAt);
-      setTransition({ trip: startedAt, mode: reduceMotion ? 'ride' : 'depart' });
-      if (!reduceMotion) frogRef.current?.fireEmote('hop');
-      hapticSuccess();
-      playTrainDepart();
-    };
-    const cancel = whenScreenIsFree(() => {
-      const main = document.getElementById('main-scroll');
-      if (!main || main.scrollTop <= 0) return depart();
-      if (reduceMotion) {
-        main.scrollTop = 0;
-        return depart();
-      }
-      // Finish framing the room before the train animation starts, even
-      // when the third task was far down the list.
-      const from = main.scrollTop;
-      const start = performance.now();
-      const scrollHome = (now: number) => {
-        const progress = Math.min(1, Math.max(0, (now - start) / 340));
-        main.scrollTop = from * (1 - progress) ** 3;
-        if (progress < 1) frame = requestAnimationFrame(scrollHome);
-        else depart();
-      };
-      frame = requestAnimationFrame(scrollHome);
-    }, { initialDelayMs: 0 });
-    return () => {
-      cancel();
-      cancelAnimationFrame(frame);
-    };
-  }, [leaving, ready, startedAt, reduceMotion, frogRef, markStartSeen]);
+      setPlatformGone(false);
+      setSendoff({
+        trip: startedAt,
+        flies: current.sendoff,
+        balance: balanceRef.current,
+        endsAt: current.endsAt ?? 0,
+        home: captureHomeFrame(),
+      });
+    }, { initialDelayMs: SENDOFF_DELAY_MS });
+  }, [leaving, ready, startedAt]);
+
+  const board = useCallback(() => {
+    const flies = sendoff?.flies ?? 0;
+    if (flies > 0) markFliesFlown(flies);
+    const main = document.getElementById('main-scroll');
+    if (main) main.scrollTop = 0;
+    sendOff().then((payout) => {
+      if (!payout) return;
+      patchInventoryFlies(payout.balance);
+      mutateInventoryCaches();
+    }, refreshAdventure);
+  }, [sendoff, sendOff]);
+
+  const sentOff = useCallback(() => {
+    setDeparture(sendoff?.trip ?? null);
+    setSendoff(null);
+  }, [sendoff]);
 
   useEffect(() => {
     if (departure === null || !away || departure !== startedAt) return;
     const sendoff = window.setTimeout(() => {
       setSpeechCue({
-        text: "You did it! I'll bring you back a story!",
+        text: "Window seat! I'll bring you a story!",
         at: Date.now(),
       });
-    }, reduceMotion ? 100 : 1050);
+    }, 250);
     const clear = window.setTimeout(() => setDeparture(null), 6000);
     return () => {
       window.clearTimeout(sendoff);
       window.clearTimeout(clear);
     };
-  }, [departure, away, startedAt, reduceMotion]);
+  }, [departure, away, startedAt]);
 
   useEffect(() => {
     if (!ready || !day || status?.talk) return;
@@ -162,9 +171,7 @@ export function useHomeAdventure({
   const arrived = useCallback(() => {
     if (!returning || startedAt === null || statusRef.current?.startedAt !== startedAt) return;
     markReturnSeen();
-    setTransition(null);
     setDeparture(null);
-    setCarriage(false);
     if (lastReturn.current === startedAt) return;
     lastReturn.current = startedAt;
     playTrainReturn();
@@ -177,15 +184,12 @@ export function useHomeAdventure({
       const frame = requestAnimationFrame(arrived);
       return () => cancelAnimationFrame(frame);
     }
-    // A missing train file must not strand a finished trip.
-    const timer = mode === 'arrive'
-      ? window.setTimeout(arrived, 3500)
-      : window.setTimeout(() => setTransition({ trip: startedAt, mode: 'arrive' }), ARRIVE_DELAY_MS);
+    const timer = window.setTimeout(() => setHomecoming(startedAt), ARRIVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [returning, ready, mode, reduceMotion, startedAt, arrived]);
+  }, [returning, ready, reduceMotion, startedAt, arrived]);
 
   const talkWaiting =
-    enabled && !!status?.talk && status.returnSeen && phase !== 'away' && mode === null;
+    enabled && !!status?.talk && status.returnSeen && phase !== 'away' && !riding;
 
   const openTalk = useCallback(() => {
     const current = statusRef.current;
@@ -257,33 +261,56 @@ export function useHomeAdventure({
     ) : null;
 
   const scene =
-    enabled && mode !== null ? (
+    riding ? (
       <JourneyScene
         key={startedAt}
         metrics={room}
-        mode={mode}
         active={active}
-        onCarriageChange={setCarriage}
-        onArrived={arrived}
         onShown={() => setShownTrip(startedAt)}
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10"
+        className={cn('pointer-events-none absolute inset-x-0 top-0 -z-10', veiled && 'invisible')}
         style={{ height: room.sheetTop + 40 }}
+      />
+    ) : null;
+
+  const steam =
+    homecoming !== null ? (
+      <SteamWipe
+        key={`steam-${homecoming}`}
+        className="absolute inset-x-0 top-0 z-[45] [mask-image:linear-gradient(#000_calc(100%-26px),transparent)]"
+        style={{ height: room.sheetTop + 10 }}
+        onCovered={arrived}
+        onDone={() => setHomecoming(null)}
       />
     ) : null;
 
   const deck = (
     <FrogEnergyDeck
       status={status}
-      phase={phase}
+      phase={leaving ? 'charging' : phase}
       frogName={frogName}
       now={now}
-      covered={!active || !!talkOpen || !!openingGift}
+      covered={!active || !!sendoff || !!talkOpen || !!openingGift}
       onTalk={talkWaiting ? openTalk : undefined}
     />
   );
 
   const popup = (
     <>
+    {sendoff && (
+      <TrainSendoff
+        key={sendoff.trip}
+        frogName={frogName}
+        trip={sendoff.trip}
+        flies={sendoff.flies}
+        balance={sendoff.balance}
+        endsAt={sendoff.endsAt}
+        home={sendoff.home}
+        indices={indices}
+        onBoard={board}
+        onCovered={() => setPlatformGone(true)}
+        onDone={sentOff}
+      />
+    )}
     <AnimatePresence>
       {talkOpen && (
         <AdventureTalk
@@ -307,13 +334,14 @@ export function useHomeAdventure({
 
   return {
     scene,
+    steam,
     deck,
     popup,
     talkBubble,
-    settledIn: ready && away && !leaving && departure === null,
+    settledIn: ready && away && !leaving && !sendoff && departure === null,
     onFrogTap: talkWaiting && !talkOpen ? tapFrog : undefined,
     speechCue,
-    carriageVisible: mode !== null && journeyShown && carriage,
+    carriageVisible: riding && journeyShown && !veiled,
     opensOnTrain,
     heroReady,
   };
