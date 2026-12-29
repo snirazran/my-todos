@@ -5,6 +5,7 @@ export const ADVENTURE_ENERGY_MAX = 3;
 export const ADVENTURE_TRIP_MS = 4 * 60 * 60 * 1000;
 export const ADVENTURE_TASK_BOOST_MS = 30 * 60 * 1000;
 export const ADVENTURE_REWARD_FLIES = 3;
+export const ADVENTURE_SENDOFF_FLIES = 3;
 export const TICKETS_PER_GIFT = 5;
 export const TICKET_GIFT_ID = 'gift_box_1';
 
@@ -22,6 +23,8 @@ export type AdventureRecord = {
   fuelTaskIds?: string[];
   talk?: { episode: string; choice: StoryChoiceId; at: string | Date };
   payOnReturn?: boolean;
+  sendoff?: number;
+  sendoffPaid?: boolean;
   skipped?: boolean;
   test?: boolean;
   payout?: { flies: number; giftId: string | null };
@@ -56,6 +59,7 @@ export type AdventureStatus = {
   endsAt: number | null;
   boosts: number;
   reward: number;
+  sendoff: number;
   startSeen: boolean;
   returnSeen: boolean;
   talk: AdventureTalk | null;
@@ -124,6 +128,14 @@ export function adventureEndsAt(record: AdventureRecord) {
   const start = adventureStartedAt(record);
   const boosts = record.boostTaskIds?.length ?? 0;
   return Math.max(start, start + ADVENTURE_TRIP_MS - boosts * ADVENTURE_TASK_BOOST_MS);
+}
+
+export function sendoffOwed(record: AdventureRecord | null | undefined) {
+  return !record || record.sendoffPaid ? 0 : Math.max(0, record.sendoff ?? 0);
+}
+
+export function returnPayoutFlies(record: AdventureRecord) {
+  return (record.payOnReturn ? record.reward : 0) + sendoffOwed(record);
 }
 
 export function adventureBoostMinutes(record: AdventureRecord) {
@@ -219,6 +231,7 @@ export function buildAdventureStatus(args: {
     endsAt: record ? adventureEndsAt(record) : null,
     boosts: record?.boostTaskIds?.length ?? 0,
     reward: !record || record.payOnReturn ? record?.reward ?? ADVENTURE_REWARD_FLIES : 0,
+    sendoff: record?.startSeen ? 0 : sendoffOwed(record),
     startSeen: record ? !!record.startSeen : true,
     returnSeen: record ? !!record.returnSeen : true,
     talk: args.talk ?? null,

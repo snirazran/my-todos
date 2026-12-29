@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { ticketSlots, type AdventurePayout } from '@/lib/adventure/adventure';
 import { findStoryEpisode, type StoryChoice } from '@/lib/adventure/story';
 import type { HomeFrame } from './homeFrame';
+import { Still } from './Still';
 import { TrainMarker } from '@/components/ui/PondMeter';
 import { TicketCard } from './TicketCard';
 import { TicketTrade } from './TicketTrade';
@@ -47,14 +48,6 @@ const HOLD_REASON = 'adventure-talk';
 const FROG_FALLBACK_MS = 1200;
 
 type FrogLook = Partial<Record<WardrobeSlot, number>>;
-
-function Still({ canvas }: { canvas: HTMLCanvasElement }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  useLayoutEffect(() => {
-    ref.current?.replaceChildren(canvas);
-  }, [canvas]);
-  return <span ref={ref} aria-hidden className="absolute inset-0 block" />;
-}
 
 type Glide = { element: HTMLElement; away: string };
 
