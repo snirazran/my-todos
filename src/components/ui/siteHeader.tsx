@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { Icon } from '@/components/ui/Icon';
+import { showHomeToday } from '@/lib/homeToday';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { CloseButton } from './CloseButton';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
@@ -226,6 +227,7 @@ export default function SiteHeader() {
                 aria-expanded={place ? isPicking : undefined}
                 onClick={(event) => {
                   if (picker.ask(event, place)) return;
+                  if (href === '/' && pathname === '/') showHomeToday();
                   if (href === item.href && pathname !== item.href) {
                     setPendingHref(item.href);
                   }

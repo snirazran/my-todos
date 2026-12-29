@@ -13,6 +13,7 @@ import { useWardrobeBadges } from '@/hooks/useWardrobeBadges';
 import { useFriendPondBadge } from '@/hooks/useFriendPondBadge';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { hapticTick } from '@/lib/haptics';
+import { showHomeToday } from '@/lib/homeToday';
 import { cn } from '@/lib/utils';
 import { useSettled } from '@/lib/settled';
 import { useSheetStore } from '@/lib/sheetStore';
@@ -216,6 +217,7 @@ export default function MobileNav() {
                   hapticTick();
                   if (picker.ask(event, place)) return;
                   if (pathname !== target) watchNavigation(target);
+                  else if (target === '/') showHomeToday();
                   if (target === item.href && pathname !== item.href) {
                     setPendingHref(item.href);
                   }

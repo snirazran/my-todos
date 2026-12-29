@@ -111,6 +111,7 @@ import {
   useDayTasks,
 } from '@/components/home/WeekPeek';
 import { DayDragProvider } from '@/components/home/DayDrag';
+import { HOME_TODAY_EVENT } from '@/lib/homeToday';
 import { HomeBulkProvider, SelectTasksButton, useSelectModeActive } from '@/components/home/HomeBulk';
 import { todayYmd } from '@/components/board/helpers';
 import { TryOnPill } from '@/components/ui/TryOnPill';
@@ -838,6 +839,10 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     void catchPeekFly(key, taskId, persist);
   });
   const backToToday = useCallback(() => setPeekDate(null), []);
+  useEffect(() => {
+    window.addEventListener(HOME_TODAY_EVENT, backToToday);
+    return () => window.removeEventListener(HOME_TODAY_EVENT, backToToday);
+  }, [backToToday]);
   const openFilters = useCallback(() => setFilterSheetOpen(true), []);
   const addOnDay = useCallback((day: string, sectionId?: string) => {
     setQuickText('');
