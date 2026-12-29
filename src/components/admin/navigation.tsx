@@ -10,6 +10,7 @@ import {
   MessageCircleQuestionMark,
   MessageSquare,
   Paintbrush,
+  Puzzle,
   Trophy,
   Wrench,
 } from 'lucide-react';
@@ -61,6 +62,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/quests?tab=asks', label: 'Frog asks', icon: <MessageCircleQuestionMark />, keywords: 'questions journal checkin polls prompts שאלות יומן סקר' },
       { href: '/admin/quests?tab=milestones', label: 'Milestones', icon: <Medal />, keywords: 'lifetime goals achievements הישגים' },
       { href: '/admin/quests?tab=season', label: 'Season pass', icon: <Trophy />, keywords: 'monthly tiers rewards עונה פרסים' },
+      { href: '/admin/quests?tab=puzzle', label: 'Puzzle event', icon: <Puzzle />, keywords: 'gala countdown pieces limited event prizes פאזל אירוע איבנט פרסים' },
     ],
   },
   {

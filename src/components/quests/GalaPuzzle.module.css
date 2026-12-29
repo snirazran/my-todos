@@ -124,7 +124,7 @@
 .notice strong { display: block; color: #1f3a22; font-size: 13px; font-weight: 850; }
 .thumb {
   display: block;
-  background: #12402f url('/gala/scene.webp?v=2') center / cover;
+  background: #12402f center / cover;
   aspect-ratio: 1;
   width: 56px;
   border-radius: 14px;

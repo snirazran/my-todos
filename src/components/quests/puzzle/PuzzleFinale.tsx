@@ -1,21 +1,31 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from 'framer-motion';
 import Frog from '@/components/ui/frog';
-import { ITEM_ART } from '@/lib/skins/itemArt.generated';
+import { FurnitureArt } from '@/components/room/FurnitureArt';
+import { FlyMark } from '@/components/ui/FlyAmount';
+import { PackArt } from '@/components/ui/packs/PackArt';
+import { ItemArt } from '@/components/ui/skins/ItemArt';
+import { packTierForColor } from '@/lib/packs/tiers';
 import { hapticSuccess } from '@/lib/haptics';
 import { playSuccess } from '@/lib/catchSounds';
-import { GALA } from '@/lib/quests/puzzle';
+import { prizeName, puzzleLook, type PuzzlePrizeView } from '@/lib/quests/puzzleEvent';
+import { FrogStill } from './GalaSky';
+import { usePuzzleEvent } from './PuzzleEventContext';
 import styles from './Puzzle.module.css';
 
-const items = [
-  { name: 'Top hat', art: ITEM_ART[`hat:${GALA.look.hat}`] },
-  { name: 'Tuxedo', art: ITEM_ART[`body:${GALA.look.body}`] },
-  { name: 'Sparkler', art: ITEM_ART[`hand_item:${GALA.look.hand_item}`] },
-];
+function PrizeArt({ prize, small }: { prize: PuzzlePrizeView; small: boolean }) {
+  if (prize.kind === 'flies') return <FlyMark size={small ? 30 : 44} />;
+  if (prize.kind === 'furniture') return <FurnitureArt item={prize} />;
+  if (prize.slot === 'container') return <PackArt tier={packTierForColor(prize.riveIndex)} style={{ width: '58%' }} />;
+  return <ItemArt item={prize} />;
+}
 
 export function PuzzleFinale({ title, children }: { title: string; children: ReactNode }) {
   const reduced = useReducedMotion();
+  const { prizes, title: event } = usePuzzleEvent();
+  const many = prizes.length > 3;
+  const look = useMemo(() => puzzleLook(prizes), [prizes]);
 
   useEffect(() => {
     if (reduced) return;
@@ -32,19 +42,21 @@ export function PuzzleFinale({ title, children }: { title: string; children: Rea
   }, [reduced]);
 
   return (
-    <div className={styles.finale}>
+    <div className={styles.finale} data-many={many}>
       <div className={styles.finaleFrog}>
         <span aria-hidden className={styles.rays} />
         <div>
-          <Frog width="100%" height="100%" visualOffsetY={0} indices={GALA.look} arrive="rise" greet="flip"
-            placeholder={<span aria-hidden className={styles.finaleStill} style={{ backgroundImage: `url(${GALA.frog})` }} />} />
+          <Frog width="100%" height="100%" visualOffsetY={0} indices={look} arrive="rise" greet="flip"
+            placeholder={<FrogStill className={styles.finaleStill} />} />
         </div>
       </div>
       <h2>{title}</h2>
       <ul className={styles.items}>
-        {items.map(({ name, art }) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <li key={name}><img src={art} alt="" />{name}</li>
+        {prizes.map((prize) => (
+          <li key={prize.kind === 'flies' ? prize.kind : prize.id}>
+            <span className={styles.itemArt}><PrizeArt prize={prize} small={many} /></span>
+            {prizeName(prize, event)}
+          </li>
         ))}
       </ul>
       <div className={styles.finaleText}>{children}</div>

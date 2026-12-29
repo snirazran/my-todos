@@ -12,6 +12,7 @@ import { roomButton, RoomMenuIcon, RoomJournalIcon } from '@/components/room/Roo
 import { puzzleOrigin, type PuzzleOrigin } from '@/components/quests/PuzzleFlight';
 import { PondMeter } from '@/components/ui/PondMeter';
 import { GalaPuzzle } from '@/components/quests/GalaPuzzle';
+import { GALA_VIEW } from '@/lib/quests/puzzleEvent';
 import { advancePuzzle, emptyPuzzle, puzzleView, type PuzzleAction, type PuzzleState } from '@/lib/quests/puzzle';
 
 const today = '2026-12-26';
@@ -38,11 +39,11 @@ function usePreview(initial: PuzzleState) {
   const [balance, setBalance] = useState(startingBalance(initial));
   const [target, setTarget] = useState<{ name: string; price: number } | null>(null);
   const play = async (action: PuzzleAction) => {
-    const result = advancePuzzle(state, { today, now: today, balance, action, outfitReady: false });
+    const result = advancePuzzle(state, { today, now: today, balance, action, prizesReady: false, event: GALA_VIEW });
     if (!result) throw new Error('Invalid preview action');
     setState(result.state);
     setBalance(balance + result.delta);
-    return { puzzle: puzzleView(result.state, today, balance + result.delta) };
+    return { puzzle: puzzleView(result.state, today, balance + result.delta, GALA_VIEW) };
   };
   const reset = (sample: PuzzleState) => { setState(sample); setBalance(startingBalance(sample)); setTarget(null); };
   const closeShop = () => setTarget(null);
@@ -90,7 +91,7 @@ function FirstTaskDemo() {
     if (state.taskDay !== today) setOrigin(puzzleOrigin(row.lastElementChild, state.pending.length, slow.current));
     setDone(current => [...current, task]);
     setState(previous => advancePuzzle(previous, {
-      today, now: today, balance, taskDone: true, outfitReady: false,
+      today, now: today, balance, taskDone: true, prizesReady: false, event: GALA_VIEW,
     }, () => 0.5)?.state ?? previous);
     frog.current?.fireEmote('hop');
     showNotification(<TaskDoneToast frogEnabled={false} moment={{
@@ -113,7 +114,7 @@ function FirstTaskDemo() {
         {light === 'dark' && <div className="absolute inset-0 bg-[#15244e]/45" />}
         <span aria-hidden className={`absolute left-3 top-2 ${roomButton}`}><RoomMenuIcon /></span>
         <div className="absolute right-3 top-2 z-20 flex flex-col-reverse gap-2">
-          <GalaPuzzle key={round} shortcut={{ paused: false, origin }} puzzle={puzzleView(state, today, balance)} preview={preview} />
+          <GalaPuzzle key={round} shortcut={{ paused: false, origin }} puzzle={puzzleView(state, today, balance, GALA_VIEW)} preview={preview} />
           <span aria-hidden className={roomButton}><RoomJournalIcon /></span>
         </div>
       </div>
@@ -186,7 +187,7 @@ function PreviewContent() {
         ))}
       </div>
       <div ref={board}>
-        <GalaPuzzle puzzle={puzzleView(state, today, balance)} preview={preview} />
+        <GalaPuzzle puzzle={puzzleView(state, today, balance, GALA_VIEW)} preview={preview} />
       </div>
     </main>
   );

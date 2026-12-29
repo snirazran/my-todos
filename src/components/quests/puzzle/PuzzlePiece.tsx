@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { PIECE_PATHS, PIECE_VIEWBOX } from '@/lib/quests/puzzleShape';
+import { usePuzzleEvent } from './PuzzleEventContext';
 import styles from './Puzzle.module.css';
 
 const BACKS = [
@@ -8,10 +9,6 @@ const BACKS = [
 ];
 
 const SEAM = '#1f621c';
-
-export function pieceImage(tile: number) {
-  return `/gala/piece-${tile}.webp?v=2`;
-}
 
 function FrogMark({ fill, eyes }: { fill: string; eyes: string }) {
   return (
@@ -60,11 +57,12 @@ export function PieceBase() {
 }
 
 export function PieceFront({ tile, raised = false }: { tile: number; raised?: boolean }) {
+  const { url } = usePuzzleEvent();
   return (
     <>
       {raised && <PieceShape tile={tile} dy={6} className={styles.edge} />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={pieceImage(tile)} alt="" draggable={false} decoding="async" />
+      <img src={url(`piece-${tile}`)} alt="" draggable={false} decoding="async" />
     </>
   );
 }
