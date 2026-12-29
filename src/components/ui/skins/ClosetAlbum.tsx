@@ -19,7 +19,7 @@ import {
 } from '@/lib/skins/catalog';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
-import { isSeasonLocked } from '@/lib/skins/availability';
+import { isPuzzleLocked, isSeasonLocked } from '@/lib/skins/availability';
 import { FilterBar } from './FilterBar';
 import { SlideSwap } from './SlideSwap';
 import {
@@ -79,16 +79,18 @@ const EMPTY_NOUN: Record<ClosetSlot, string> = {
   background: 'background',
 };
 
-type Source = { label: string; icon: 'store' | 'closetPacks' | 'trade' };
+type Source = { label: string; icon: 'store' | 'closetPacks' | 'trade' | 'puzzle' };
 
 const SHOP_SOURCE: Source = { label: 'Shop', icon: 'store' };
 const SPECIAL_SOURCE: Source = { label: 'Special collection', icon: 'store' };
 const GIFT_SOURCE: Source = { label: 'Packs', icon: 'closetPacks' };
 const SEASON_SOURCE: Source = { label: 'Season', icon: 'closetPacks' };
+const PUZZLE_SOURCE: Source = { label: 'Puzzle', icon: 'puzzle' };
 const TRADE_SOURCE: Source = { label: 'Trade Up', icon: 'trade' };
 
 function entrySources(entry: ClosetEntry, everydayIds?: ReadonlySet<string>): Source[] {
   if (entry.kind === 'item' && isSeasonLocked(entry.item)) return [SEASON_SOURCE];
+  if (entry.kind === 'item' && isPuzzleLocked(entry.item)) return [PUZZLE_SOURCE];
   if (isTradeOnlyRarity(entryRarity(entry))) return [TRADE_SOURCE, GIFT_SOURCE];
   if (entry.price > 0) {
     const special = entry.kind === 'item' && !!everydayIds?.size && !everydayIds.has(entry.item.id);
@@ -608,7 +610,7 @@ export function ClosetAlbum({
                     )}
                     {selectedWorn ? 'Wearing' : 'Wear'}
                   </button>
-                ) : selected.kind === 'item' && isSeasonLocked(selected.item) ? null
+                ) : selected.kind === 'item' && (isSeasonLocked(selected.item) || isPuzzleLocked(selected.item)) ? null
                   : isTradeOnlyRarity(selectedRarity) ? (
                   <button
                     type="button"

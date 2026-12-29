@@ -20,6 +20,7 @@ function toItemDef(doc: Pick<
   | 'priceFlies'
   | 'availableFrom'
   | 'seasonMonth'
+  | 'puzzleUntil'
   | 'availableUntil'
   | 'variantGroup'
   | 'color'
@@ -37,6 +38,7 @@ function toItemDef(doc: Pick<
     ...(doc.variantGroup ? { variantGroup: doc.variantGroup } : {}),
     ...(doc.color ? { color: doc.color } : {}),
     ...(doc.seasonMonth ? { seasonMonth: doc.seasonMonth } : {}),
+    ...(doc.puzzleUntil ? { puzzleUntil: iso(doc.puzzleUntil) } : {}),
   };
 }
 

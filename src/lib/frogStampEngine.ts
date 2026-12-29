@@ -51,6 +51,7 @@ interface Job {
   indices: FrogStampIndices;
   canvas: HTMLCanvasElement;
   onStamped?: () => void;
+  maxDim: number;
   cancelled: boolean;
 }
 
@@ -106,7 +107,7 @@ export function warmFrogStamps(list: FrogStampIndices[], size: number): () => vo
 }
 
 function cacheFrame(job: Job) {
-  if (job.cancelled || !masterCanvas) return;
+  if (job.cancelled || !masterCanvas || job.maxDim > MAX_MASTER_DIM) return;
   const key = frameKey(job.indices);
   const previous = frameCache.get(key);
   if (previous && previous.width * previous.height >= masterCanvas.width * masterCanvas.height) return;
@@ -197,11 +198,11 @@ function render(job: Job) {
   // rescaling, so every preview is as sharp as a live canvas.
   masterCanvas.width = Math.max(
     1,
-    Math.min(job.canvas.width, MAX_MASTER_DIM),
+    Math.min(job.canvas.width, job.maxDim),
   );
   masterCanvas.height = Math.max(
     1,
-    Math.min(job.canvas.height, MAX_MASTER_DIM),
+    Math.min(job.canvas.height, job.maxDim),
   );
   const indices = job.indices;
   let framesLeft = SETTLE_FRAMES;
@@ -269,8 +270,9 @@ export function requestFrogStamp(
   canvas: HTMLCanvasElement,
   indices: FrogStampIndices,
   onStamped?: () => void,
+  maxDim = MAX_MASTER_DIM,
 ): () => void {
-  const job: Job = { canvas, indices, onStamped, cancelled: false };
+  const job: Job = { canvas, indices, onStamped, maxDim, cancelled: false };
   queue.push(job);
   ensureEngine();
   processNext();
