@@ -341,6 +341,7 @@ export function SeasonPopup({
   onClaim,
   onUpgrade,
   paused = false,
+  covered = false,
   previewIn = null,
 }: {
   season: QuestSeasonView | null;
@@ -353,6 +354,7 @@ export function SeasonPopup({
   onUpgrade: (focus: PlusFocus) => void;
   plusOpen: boolean;
   paused?: boolean;
+  covered?: boolean;
   previewIn?: HTMLElement | null;
 }) {
   const timeLeft = useSeasonCountdown(
@@ -495,6 +497,7 @@ export function SeasonPopup({
         'fixed inset-0 z-[1200] flex flex-col overflow-hidden bg-[var(--board)]',
         '[--board:color-mix(in_srgb,var(--season-fill)_46%,white)] [--board-line:color-mix(in_srgb,var(--season-fill)_88%,white)] [--board-edge:color-mix(in_srgb,var(--season-accent)_58%,white)] [--board-lip:color-mix(in_srgb,var(--season-accent)_82%,white)]',
         'dark:[--board:color-mix(in_srgb,var(--season-accent)_14%,#0f1512)] dark:[--board-line:color-mix(in_srgb,var(--season-accent)_30%,#0f1512)]',
+        covered && 'invisible',
       )}
       style={seasonPaletteVars(palette)}
     >

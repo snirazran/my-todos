@@ -11,7 +11,7 @@ import { playBoxShake, playPop, playPurchaseFanfare } from '@/lib/catchSounds';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import type { Prize } from '@/lib/plus/rewards';
 import { rarityRank, type Rarity } from '@/lib/skins/catalog';
-import { STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
+import { FRAMED_QUERY, STAGE_BACKDROP, STAGE_WINDOW } from '@/components/ui/stageWindow';
 import { cn } from '@/lib/utils';
 
 export type HaulPrize = {
@@ -78,8 +78,10 @@ function HaulTile({ entry }: { entry: HaulPrize }) {
 export function RewardHaul({
   haul,
   onClose,
+  onCovered,
 }: {
   haul: Haul;
+  onCovered?: () => void;
   onClose: (openGifts: boolean, flySource: DOMRect | null) => void;
 }) {
   const reduceMotion = useReducedMotion();
@@ -171,6 +173,9 @@ export function RewardHaul({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
+      onAnimationComplete={() => {
+        if (!window.matchMedia(FRAMED_QUERY).matches) onCovered?.();
+      }}
       onClick={() => { if (act !== 'done') setAct('done'); }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;

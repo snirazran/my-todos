@@ -28,6 +28,7 @@ import {
   enqueueQuestRewardReveal,
   presentRewardHaul,
   useQuestRevealActive,
+  useQuestRevealCovered,
   type FlySource,
   type QuestRewardSummary,
   type RevealCatalog,
@@ -162,6 +163,7 @@ export function QuestsPanel({
   };
 
   const revealActive = useQuestRevealActive();
+  const revealCovered = useQuestRevealCovered();
   const { showNotification } = useNotification();
   const queueRewardReveal = (
     summary?: QuestRewardSummary,
@@ -534,6 +536,7 @@ export function QuestsPanel({
                 onUpgrade={openPlus}
                 plusOpen={plusOpen}
                 paused={revealActive}
+                covered={revealCovered}
               />
               <PlusUpgradeModal
                 open={plusOpen}
