@@ -224,7 +224,7 @@
 }
 .tradeNew { grid-column: 3; grid-row: 2; }
 .trade[data-busy=true] { opacity: .6; }
-.expiredFrog { width: min(68%, 30dvh); filter: grayscale(.7); opacity: .8; }
+.expiredFrog { width: min(68%, calc(var(--stage-h, 100dvh) * .30)); filter: grayscale(.7); opacity: .8; }
 .actions { display: grid; justify-items: center; gap: 8px; }
 .after { color: hsl(var(--primary)); font-size: 13px; font-weight: 750; }
 .link, .gold {
@@ -246,7 +246,7 @@
 .offer { padding-top: 24px; gap: 16px; }
 .offer .actions { margin-top: auto; }
 .offer .badge { align-self: center; margin: 0; }
-.offer .offerFrog { width: min(78%, 34dvh); margin: auto auto 0; }
+.offer .offerFrog { width: min(78%, calc(var(--stage-h, 100dvh) * .34)); margin: auto auto 0; }
 .offer h2 { font-size: 22px; font-weight: 900; line-height: 1.2; }
 .offer p { margin: 6px auto 0; max-width: 320px; text-wrap: balance; color: hsl(var(--muted-foreground)); }
 .offer .wallet { width: 100%; }
@@ -277,7 +277,7 @@
 .pack[data-count='5'] > :nth-child(3) { position: relative; }
 .packs .flies { color: var(--leaf); font-size: 16px; margin-top: 2px; }
 .screen [role=alert] { color: hsl(var(--destructive)); }
-@media (max-height: 735px) {
+@media (max-height: 735px), (min-width: 768px) and (max-height: 767px) {
   .screen { gap: 14px; padding-bottom: 20px; }
   .stage, .shop { gap: 10px; }
   .packs button { padding: 29px 5px 10px; }
