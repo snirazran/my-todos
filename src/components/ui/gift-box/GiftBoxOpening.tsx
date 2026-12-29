@@ -62,6 +62,8 @@ export type GiftFlyBundle = {
 export default function GiftBoxOpening({
   onClose,
   onDismiss,
+  onCovered,
+  onLeave,
   onWin,
   giftBoxId = 'gift_box_1',
   paused = false,
@@ -70,6 +72,8 @@ export default function GiftBoxOpening({
 }: {
   onClose: () => void;
   onDismiss?: () => void;
+  onCovered?: () => void;
+  onLeave?: () => void;
   onWin?: (item: ItemDef) => void;
   giftBoxId?: string;
   paused?: boolean;
@@ -163,6 +167,13 @@ export default function GiftBoxOpening({
     }
   };
 
+  const leave = (done: () => void) => {
+    if (leaving) return;
+    setLeaving(true);
+    onLeave?.();
+    window.setTimeout(done, LEAVE_MS);
+  };
+
   const handleClaim = () => {
     if (!user) {
       setShowGuestPrompt(true);
@@ -175,8 +186,7 @@ export default function GiftBoxOpening({
       return;
     }
     queueFirstGiftPaywall();
-    setLeaving(true);
-    window.setTimeout(onClose, LEAVE_MS);
+    leave(onClose);
   };
 
   const flies = bundle && !bundleUsed ? bundle : null;
@@ -272,6 +282,7 @@ export default function GiftBoxOpening({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={arrive ? { duration: 0.6, ease: 'easeInOut' } : undefined}
+        onAnimationComplete={() => onCovered?.()}
         className="absolute inset-0 bg-[linear-gradient(180deg,#151c2e_0%,#0f1524_52%,#0a0f1a_100%)]"
       />
 
@@ -379,7 +390,7 @@ export default function GiftBoxOpening({
       {!ripped && user && (
         <button
           type="button"
-          onClick={round.waiting ? onClose : (onDismiss ?? onClose)}
+          onClick={() => leave(round.waiting ? onClose : (onDismiss ?? onClose))}
           aria-label="Close"
           className="absolute z-50 rounded-full bg-white/15 p-3 text-white ring-1 ring-white/20 transition-colors hover:bg-white/25 right-[calc(env(safe-area-inset-right)+0.75rem)] top-[calc(env(safe-area-inset-top)+0.75rem)] md:right-8 md:top-8"
         >

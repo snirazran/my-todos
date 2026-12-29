@@ -7,6 +7,7 @@ import { recordNotificationAction } from '@/lib/notifications/actions';
 import {
   ADVENTURE_ENERGY_MAX,
   ADVENTURE_REWARD_FLIES,
+  ADVENTURE_SENDOFF_FLIES,
   ADVENTURE_TRIP_MS,
   TICKET_GIFT_ID,
   addTicketToCard,
@@ -16,6 +17,8 @@ import {
   countedTaskIds,
   energyFromCounted,
   isAdventureActive,
+  returnPayoutFlies,
+  sendoffOwed,
   tripCoversDay,
   type AdventureBook,
   type AdventureCharge,
@@ -82,16 +85,21 @@ function respond(
   });
 }
 
-async function payTripFlies(userId: string, record: AdventureRecord, today: string) {
-  if (!record.payOnReturn) return;
+async function grantFlies(
+  userId: string,
+  record: AdventureRecord,
+  today: string,
+  kind: 'adventure' | 'adventure-sendoff',
+  flies: number,
+) {
   const settlement = await settleFlyGrant({
     userId,
     source: record.test ? 'admin' : 'adventure',
     occurrenceKey: record.test
-      ? `adventure-test:${new Date(record.startedAt).getTime()}`
-      : `adventure:${record.day}`,
+      ? `${kind}-test:${new Date(record.startedAt).getTime()}`
+      : `${kind}:${record.day}`,
     dayKey: today,
-    targetAmount: record.reward,
+    targetAmount: flies,
     skipBreaker: true,
     meta: { adventure: record.journey },
   });
@@ -101,6 +109,15 @@ async function payTripFlies(userId: string, record: AdventureRecord, today: stri
       { $inc: { 'wardrobe.flies': settlement.delta } },
     );
   }
+}
+
+async function paySendoffFlies(userId: string, record: AdventureRecord, today: string) {
+  if (record.sendoff) await grantFlies(userId, record, today, 'adventure-sendoff', record.sendoff);
+}
+
+async function payTripFlies(userId: string, record: AdventureRecord, today: string) {
+  if (record.payOnReturn) await grantFlies(userId, record, today, 'adventure', record.reward);
+  await paySendoffFlies(userId, record, today);
 }
 
 const unsettled = (userId: string, record: AdventureRecord) => ({
@@ -142,6 +159,7 @@ async function startAdventure(
     returnSeen: false,
     fuelTaskIds: opts.fuelTaskIds ?? [],
     payOnReturn: true,
+    sendoff: ADVENTURE_SENDOFF_FLIES,
     ...(opts.test ? { test: true } : {}),
   };
   const filter: Record<string, unknown> = { _id: userId };
@@ -216,6 +234,7 @@ export async function settleAdventureForTask(args: {
 
 export type AdventureAction =
   | 'start-seen'
+  | 'send-off'
   | 'return-seen'
   | 'talk-answer'
   | 'debug-start'
@@ -245,6 +264,21 @@ export async function applyAdventureAction(args: {
       { _id: userId, 'adventure.startedAt': user.adventure.startedAt },
       { $set: { 'adventure.startSeen': true } },
     );
+  } else if (action === 'send-off' && user.adventure) {
+    const record = user.adventure;
+    const flies = sendoffOwed(record);
+    const sent = await UserModel.updateOne(
+      { ...unsettled(userId, record), 'adventure.sendoffPaid': { $ne: true } },
+      { $set: { 'adventure.startSeen': true, 'adventure.sendoffPaid': true } },
+    );
+    if (sent.modifiedCount || record.sendoffPaid) await paySendoffFlies(userId, record, today);
+    const paid = await loadUser(userId);
+    if (!paid) return { enabled: false };
+    return respond(paid, timezone, {
+      flies: sent.modifiedCount ? flies : 0,
+      balance: paid.wardrobe?.flies ?? 0,
+      giftId: null,
+    });
   } else if (action === 'return-seen' && user.adventure) {
     const record = user.adventure;
     if (!isAdventureActive(record, Date.now())) {
@@ -261,10 +295,14 @@ export async function applyAdventureAction(args: {
     if (picked && !record.talk && !record.skipped && tripIsOver(record, Date.now())) {
       const { card, gift } = addTicketToCard(adventureCard(user.adventureBook), true);
       const giftId = gift ? TICKET_GIFT_ID : null;
-      const answer = await UserModel.updateOne(unsettled(userId, record), {
+      const answer = await UserModel.updateOne({
+        ...unsettled(userId, record),
+        ...(sendoffOwed(record) ? { 'adventure.sendoffPaid': { $ne: true } } : {}),
+      }, {
         $set: {
           'adventure.talk': { episode: episode.id, choice: picked.id, at: new Date() },
-          'adventure.payout': { flies: record.payOnReturn ? record.reward : 0, giftId },
+          'adventure.payout': { flies: returnPayoutFlies(record), giftId },
+          'adventure.sendoffPaid': true,
           'adventure.returnSeen': true,
           'adventure.startSeen': true,
           'adventureBook.card': card,

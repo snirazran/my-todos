@@ -135,6 +135,7 @@ test('isolated MongoDB: trips pay on return, once, and the fifth ticket becomes 
   await User.updateOne({ _id: 'skipper' }, { $set: { 'adventure.startedAt': home } });
   const late = await answer('skipper', home.getTime());
   assert.equal(late.payout.giftId, 'gift_box_1');
-  assert.equal(late.payout.balance, 16);
+  assert.equal(late.payout.flies, 6);
+  assert.equal(late.payout.balance, 19);
   assert.equal(late.card, 1);
 });

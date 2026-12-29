@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 const ACTIONS: AdventureAction[] = [
   'start-seen',
+  'send-off',
   'return-seen',
   'talk-answer',
   'debug-start',

@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react';
-import { GALA } from '@/lib/quests/puzzle';
+import type { CSSProperties, ReactNode } from 'react';
+import { PUZZLE_FROG_BLEED } from '@/lib/quests/puzzleEvent';
+import { usePuzzleEvent } from './PuzzleEventContext';
 import styles from './Puzzle.module.css';
 
 const STARS = [
@@ -46,13 +47,27 @@ export function GalaSky({ party = false }: { party?: boolean }) {
   );
 }
 
-export function GalaFrog({ className = '' }: { className?: string }) {
+export function FrogStill({ children, className }: { children?: ReactNode; className?: string }) {
+  const { picture, url } = usePuzzleEvent();
   return (
-    <div className={`${styles.frog} ${className}`} role="img" aria-label="Your frog’s reward outfit with a top hat, tuxedo and sparkler">
-      <span className={styles.frogArt} style={{ backgroundImage: `url(${GALA.frog})` }}>
-        <i className={styles.sparkler} />
-        <i className={styles.hatStar} />
-      </span>
+    <span className={className} style={{ '--bleed': picture ? PUZZLE_FROG_BLEED : 0 } as CSSProperties}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url('frog')} alt="" draggable={false} className={styles.still} />
+      {children}
+    </span>
+  );
+}
+
+export function GalaFrog({ className = '' }: { className?: string }) {
+  const { picture } = usePuzzleEvent();
+  return (
+    <div className={`${styles.frog} ${className}`} role="img" aria-label="Your frog wearing the prize">
+      <FrogStill className={styles.frogArt}>
+        {!picture && <>
+          <i className={styles.sparkler} />
+          <i className={styles.hatStar} />
+        </>}
+      </FrogStill>
     </div>
   );
 }

@@ -14,6 +14,7 @@ export type ItemDef = {
   variantGroup?: string | null;
   color?: string | null;
   seasonMonth?: string | null;
+  puzzleUntil?: string | null;
 };
 
 export const RARITY_ORDER = [

@@ -4,12 +4,14 @@ import { FlyMark } from '@/components/ui/FlyAmount';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { playCelebrate, playPop, playThwip } from '@/lib/catchSounds';
-import { GALA } from '@/lib/quests/puzzle';
+import { PUZZLE, type PuzzleView } from '@/lib/quests/puzzle';
+import { prizeList, prizeWords } from '@/lib/quests/puzzleEvent';
 import { Fireworks } from './GalaSky';
+import { usePuzzleEvent } from './PuzzleEventContext';
 import { PieceBack, PieceBase, PieceFront, PuzzlePiece } from './PuzzlePiece';
 import styles from './Puzzle.module.css';
 
-const tiles = Array.from({ length: GALA.tiles }, (_, i) => i);
+const tiles = Array.from({ length: PUZZLE.tiles }, (_, i) => i);
 const PEEKS = 3;
 
 type Phase = 'mystery' | 'cascade' | 'shown' | 'how';
@@ -17,7 +19,9 @@ type Phase = 'mystery' | 'cascade' | 'shown' | 'how';
 const distance = (a: number, b: number) =>
   Math.hypot(a % 3 - b % 3, Math.floor(a / 3) - Math.floor(b / 3));
 
-export function PuzzleIntro({ action, onDone }: { action: string; onDone: () => void }) {
+export function PuzzleIntro({ total, action, onDone }: { total: PuzzleView['total']; action: string; onDone: () => void }) {
+  const event = usePuzzleEvent();
+  const { noun, is } = prizeWords(event.prizes);
   const [flipped, setFlipped] = useState<number[]>([]);
   const [phase, setPhase] = useState<Phase>('mystery');
 
@@ -60,11 +64,11 @@ export function PuzzleIntro({ action, onDone }: { action: string; onDone: () => 
       {phase === 'shown' && <Fireworks />}
       <div className={styles.introTitle} key={phase === 'cascade' ? 'mystery' : phase} aria-live="polite">
         {phase === 'shown' ? <>
-          <h2>{GALA.title} outfit</h2>
-          <p>Top hat, tuxedo and a sparkler!</p>
+          <h2>{event.title}{noun === 'outfit' && ' outfit'}</h2>
+          <p>{prizeList(event)}!</p>
         </> : how ? <>
-          <h2>Collect all {GALA.tiles} pieces</h2>
-          <p>Finish the puzzle and the outfit is yours.</p>
+          <h2>Collect all {PUZZLE.tiles} pieces</h2>
+          <p>Finish the puzzle and the {noun} {is} yours.</p>
         </> : <>
           <h2>What’s hiding here?</h2>
           <p>Flip a few pieces and take a peek.</p>
@@ -90,13 +94,13 @@ export function PuzzleIntro({ action, onDone }: { action: string; onDone: () => 
               </button>
             );
           })}
-          <span aria-hidden className={styles.picture} style={{ backgroundImage: `url(${GALA.image})` }}><i /></span>
+          <span aria-hidden className={styles.picture} style={{ backgroundImage: `url(${event.url('scene')})` }}><i /></span>
         </div>
       </div>
       {how && <ul className={styles.rules}>
         <li><span><FlyMark size={32} alwaysPlay /></span><div><strong>First task of the day</strong>Earns you a piece</div><PuzzlePiece tile={8} back raised={false} /></li>
         <li><span><ListChecks size={23} strokeWidth={2.6} /></span><div><strong>All daily quests</strong>Earn a bonus piece</div><PuzzlePiece tile={7} back raised={false} /></li>
-        <li><span><Timer size={23} strokeWidth={2.6} /></span><div><strong>{GALA.days} days to finish</strong>Starts with your first task</div></li>
+        <li><span><Timer size={23} strokeWidth={2.6} /></span><div><strong>{total} days to finish</strong>{total < event.days ? 'The event is ending soon' : 'Starts with your first task'}</div></li>
       </ul>}
       <div className={styles.introAction}>
         {phase === 'shown' && <button type="button" className={PRIMARY_BUTTON} onClick={explain}>How do I get it?</button>}

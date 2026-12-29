@@ -24,8 +24,6 @@ const STATE_MACHINE = 'Journey';
 const VIEW_MODEL = 'Journey';
 const INSTANCE = 'Train';
 const FROG_CENTER_X = 1200.5;
-const TRANSITION_MS = 2400;
-const FLASH_PEAK_MS = 950;
 const IDLE_MS = 8000;
 const IDLE_FALLBACK_MS = 700;
 
@@ -39,8 +37,6 @@ type Frame = {
   planeTop: number;
   unit: number;
 };
-
-export type JourneyMode = 'depart' | 'ride' | 'arrive';
 
 function useTrainJourneyFile(): RiveFile | null {
   const [file, setFile] = useState<RiveFile | null>(getTrainJourneyFile);
@@ -63,10 +59,7 @@ export function warmTrainJourney() {
 
 type JourneySceneProps = {
   metrics: Pick<RoomMetrics, 'scale' | 'top'>;
-  mode: JourneyMode;
   active?: boolean;
-  onCarriageChange?: (visible: boolean) => void;
-  onArrived?: () => void;
   onShown?: () => void;
   className?: string;
   style?: React.CSSProperties;
@@ -74,10 +67,7 @@ type JourneySceneProps = {
 
 export function JourneyScene({
   metrics,
-  mode,
   active = true,
-  onCarriageChange,
-  onArrived,
   onShown,
   className,
   style,
@@ -91,15 +81,9 @@ export function JourneyScene({
   const pauseTimerRef = useRef(0);
   const busyUntilRef = useRef(0);
   const idleTimerRef = useRef(0);
-  const transitionUntilRef = useRef(0);
   const idleLoopRef = useRef<() => void>(() => {});
-  const firedRef = useRef<JourneyMode | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
-  const onArrivedRef = useRef(onArrived);
-  onArrivedRef.current = onArrived;
-  const onCarriageRef = useRef(onCarriageChange);
-  onCarriageRef.current = onCarriageChange;
   const onShownRef = useRef(onShown);
   onShownRef.current = onShown;
 
@@ -111,12 +95,7 @@ export function JourneyScene({
 
   const [bound, setBound] = useState(false);
   const [shown, setShown] = useState(false);
-  const [carriage, setCarriage] = useState(mode === 'ride');
   const [sideCount, setSideCount] = useState(0);
-
-  useEffect(() => {
-    onCarriageRef.current?.(carriage);
-  }, [carriage]);
 
   useEffect(() => {
     if (shown) onShownRef.current?.();
@@ -314,7 +293,6 @@ export function JourneyScene({
       window.clearTimeout(idleTimerRef.current);
       riveRef.current = null;
       instanceRef.current = null;
-      firedRef.current = null;
       busyUntilRef.current = 0;
       setBound(false);
       setShown(false);
@@ -351,48 +329,18 @@ export function JourneyScene({
   }, [bound, place, run, metrics.scale, metrics.top]);
 
   useEffect(() => {
-    if (!bound || firedRef.current === mode) return;
-    firedRef.current = mode;
-    const timers: number[] = [];
-
-    if (mode === 'depart') {
-      transitionUntilRef.current = performance.now() + TRANSITION_MS;
-      fire('departure', TRANSITION_MS);
-      timers.push(window.setTimeout(() => setCarriage(true), FLASH_PEAK_MS));
-    } else if (mode === 'ride') {
-      setCarriage(true);
-      run(200);
-    } else if (mode === 'arrive') {
-      transitionUntilRef.current = performance.now() + TRANSITION_MS;
-      if (!fire('arrive', TRANSITION_MS)) {
-        onArrivedRef.current?.();
-        return;
-      }
-      timers.push(window.setTimeout(() => setCarriage(false), FLASH_PEAK_MS));
-      timers.push(
-        window.setTimeout(() => onArrivedRef.current?.(), TRANSITION_MS + 80),
-      );
-    }
-
+    if (!bound) return;
+    run(200);
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => setShown(true));
     });
-    return () => {
-      cancelAnimationFrame(frame);
-      timers.forEach((timer) => window.clearTimeout(timer));
-      firedRef.current = null;
-    };
-  }, [bound, mode, fire, run]);
+    return () => cancelAnimationFrame(frame);
+  }, [bound, run]);
 
   useEffect(() => {
-    if (!bound || mode === 'arrive') return;
+    if (!bound) return;
     const loop = () => {
       window.clearTimeout(idleTimerRef.current);
-      const wait = transitionUntilRef.current - performance.now();
-      if (wait > 0) {
-        idleTimerRef.current = window.setTimeout(loop, wait + 20);
-        return;
-      }
       if (!activeRef.current || document.hidden) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       if (fire('playIdle', IDLE_MS)) {
@@ -410,7 +358,7 @@ export function JourneyScene({
       window.clearTimeout(idleTimerRef.current);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [bound, mode, active, fire]);
+  }, [bound, active, fire]);
 
   const { scale } = metrics;
   const planeLeft = `calc(50% - ${FROG_CENTER_X * scale}px)`;

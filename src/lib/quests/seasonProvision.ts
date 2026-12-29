@@ -2,7 +2,7 @@ import { v4 as uuid } from 'uuid';
 import QuestSeasonModel, { type QuestSeasonDoc } from '@/lib/models/QuestSeason';
 import { getCachedCatalog } from '@/lib/skins/getCatalog';
 import { rarityRank, type ItemDef, type WardrobeSlot } from '@/lib/skins/catalog';
-import { isAvailableAt, isSeasonLocked } from '@/lib/skins/availability';
+import { isAvailableAt, isPuzzleLocked, isSeasonLocked } from '@/lib/skins/availability';
 import {
   buildSeasonPassLadder,
   normalizeSeasonPassConfig,
@@ -69,6 +69,7 @@ function isEligible(item: ItemDef, template: SeasonTemplateView, monthKey: strin
   return (
     template.skinPool.includes(item.slot) &&
     isAvailableAt(item, seasonMonthWindow(monthKey).startsAt) &&
+    !isPuzzleLocked(item, seasonMonthWindow(monthKey).startsAt) &&
     (item.seasonMonth === monthKey || !isSeasonLocked(item, seasonMonthWindow(monthKey).startsAt))
   );
 }

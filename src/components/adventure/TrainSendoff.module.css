@@ -1,0 +1,244 @@
+.scene {
+  --u: min(100cqw / 460, 100cqh / 420);
+  --rail: calc(3.6rem + 14px);
+  container-type: size;
+  background: #62c5ff;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  background: 51% 0 / auto 142cqh no-repeat;
+}
+
+.cloud {
+  position: absolute;
+  left: 58%;
+  top: 9%;
+  width: 26cqh;
+  max-width: 36cqw;
+  animation: drift 34s linear infinite alternate;
+}
+
+.cloud[data-far] {
+  left: 14%;
+  top: 22%;
+  width: 16cqh;
+  animation-duration: 46s;
+  animation-direction: alternate-reverse;
+}
+
+.track,
+.bank {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.track {
+  bottom: 0;
+  height: calc(var(--rail) + 6px);
+  background:
+    linear-gradient(#1f2b1c 0 3px, #b9c4cc 3px 8px, #7d8a94 8px 10px, #1f2b1c 10px 13px, transparent 13px),
+    repeating-linear-gradient(90deg, transparent 0 15px, #1f2b1c 15px 18px, #a8703d 18px 38px, #1f2b1c 38px 41px) 0 13px / 100% 13px no-repeat,
+    linear-gradient(transparent 13px, #cdb894 13px 34px, #8a7350 34px);
+}
+
+.bank {
+  bottom: 0;
+  height: calc(var(--rail) - 26px);
+  border-top: 3px solid #3f7a2b;
+  background: linear-gradient(#a6dd55 0 6px, #7cc043 6px);
+}
+
+.ride {
+  position: absolute;
+  left: 50%;
+  bottom: var(--rail);
+  width: 0;
+  height: 0;
+}
+
+.train {
+  --wheels: running;
+  position: absolute;
+  bottom: calc(-12 * var(--u));
+  left: calc(-150 * var(--u));
+  width: calc(580 * var(--u));
+  height: calc(300 * var(--u));
+}
+
+.seat {
+  position: absolute;
+  bottom: calc(67.5 * var(--u));
+  left: calc(-89 * var(--u));
+  width: calc(178 * var(--u));
+  height: calc(200.25 * var(--u));
+}
+
+.hop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 81.8%;
+}
+
+.chimney {
+  position: absolute;
+  left: calc(475 * var(--u));
+  top: calc(34 * var(--u));
+}
+
+.puff {
+  position: absolute;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  margin: calc(-23 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 38%, #fff 58%, #dcebf7 100%);
+  opacity: 0;
+}
+
+.scene[data-phase='wait'] .train {
+  --wheels: paused;
+}
+
+.scene[data-phase='wave'] .train {
+  --wheels: paused;
+}
+
+.words {
+  transition: opacity 0.14s ease-out;
+}
+
+.words[data-gone] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.bye {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-wrap: balance;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: hsl(var(--foreground));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bye[data-shown] {
+  opacity: 1;
+}
+
+.bolt {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 9px;
+  color: #7a4a05;
+  background: linear-gradient(#ffe891, #ffb923);
+  box-shadow: inset 0 -2px 0 #dd9422;
+}
+
+.reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 4px 18px 4px 10px;
+  border-radius: 999px;
+  color: #5a3303;
+  background: #fff3cf;
+  box-shadow: inset 0 0 0 2px #f6cf74;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .train,
+  .seatRides {
+    animation: roll-in 1.15s 0.08s cubic-bezier(0.16, 0.74, 0.3, 1) both;
+  }
+
+  .scene[data-phase='leave'] .ride {
+    animation: pull-out 1.25s cubic-bezier(0.62, 0, 0.9, 0.62) forwards;
+  }
+
+  .rock {
+    animation: rock 0.5s ease-in-out infinite alternate;
+  }
+
+  .puff {
+    animation: puff 1.6s calc(var(--i) * 0.4s) ease-out infinite;
+  }
+
+  .bye {
+    transform: translateY(14px) scale(0.94);
+    transition:
+      opacity 0.2s 0.16s ease-out,
+      transform 0.45s 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .bye[data-shown] {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud {
+    animation: none;
+  }
+}
+
+@keyframes roll-in {
+  from {
+    transform: translateX(calc(-50cqw - 440 * var(--u)));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pull-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(calc(50cqw + 170 * var(--u)));
+  }
+}
+
+@keyframes rock {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(calc(-2 * var(--u)));
+  }
+}
+
+@keyframes puff {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-62 * var(--u)), calc(-74 * var(--u))) scale(1.25);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-12px);
+  }
+  to {
+    transform: translateX(34px);
+  }
+}

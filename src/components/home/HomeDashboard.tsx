@@ -915,6 +915,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     active: !isAnyPanelOpen,
     indices: frogIndices,
     frogRef,
+    flyBalance,
   });
   const roomDocked = roomConcept && !!user;
   const frogRoom = useMemo(
@@ -1100,6 +1101,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             style={{ height: room.sheetTop + 40 }}
           />
           {adventure.scene}
+          {adventure.steam}
           {!adventure.carriageVisible && <RoomLampButton metrics={room} className="z-40" />}
           <div
             aria-hidden

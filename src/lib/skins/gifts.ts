@@ -77,6 +77,7 @@ function itemToDef(item: {
   availableFrom?: Date | string | null;
   availableUntil?: Date | string | null;
   seasonMonth?: string | null;
+  puzzleUntil?: Date | string | null;
 }): ItemDef {
   const iso = (value: Date | string | null | undefined) => {
     if (!value) return null;
@@ -94,6 +95,7 @@ function itemToDef(item: {
     availableFrom: iso(item.availableFrom),
     availableUntil: iso(item.availableUntil),
     ...(item.seasonMonth ? { seasonMonth: item.seasonMonth } : {}),
+    ...(item.puzzleUntil ? { puzzleUntil: iso(item.puzzleUntil) } : {}),
   };
 }
 

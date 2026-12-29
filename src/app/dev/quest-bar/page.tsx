@@ -17,6 +17,7 @@ const BASE: AdventureStatus = {
   endsAt: null,
   boosts: 0,
   reward: 3,
+  sendoff: 0,
   startSeen: true,
   returnSeen: false,
   talk: null,

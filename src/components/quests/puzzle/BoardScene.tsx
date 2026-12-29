@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { hapticCelebrate } from '@/lib/haptics';
 import { playCelebrate } from '@/lib/catchSounds';
-import { GALA, type Drop } from '@/lib/quests/puzzle';
+import { PUZZLE, type Drop } from '@/lib/quests/puzzle';
 import { PieceDrop, type DropPhase } from './PieceDrop';
 import { PuzzleBoard, PuzzleProgress, RAIN_GAP_MS, slotOf } from './PuzzleBoard';
 import { PuzzlePiece } from './PuzzlePiece';
 import styles from './Puzzle.module.css';
 
-const traySlots = Array.from({ length: GALA.trade }, (_, i) => i);
+const traySlots = Array.from({ length: PUZZLE.trade }, (_, i) => i);
 
 export type BoardState = { pieces: number[]; duplicates: number[] };
 
@@ -32,7 +32,7 @@ export function BoardScene({ board, held, landed, rain, more, onLand, onFinished
     if (held) setPhase('wrapped');
   }
   const opening = !!held && phase !== 'place' && phase !== 'landing';
-  const finished = !held && !more && board.pieces.length === GALA.tiles && (!!landed || !!rain.length);
+  const finished = !held && !more && board.pieces.length === PUZZLE.tiles && (!!landed || !!rain.length);
   const [fused, setFused] = useState(false);
   const duplicate = !!held?.duplicate;
 
@@ -60,11 +60,11 @@ export function BoardScene({ board, held, landed, rain, more, onLand, onFinished
           landed={!held && landed && !landed.duplicate ? landed.tile : undefined} />
         <PuzzleProgress count={board.pieces.length} />
         {(board.duplicates.length > 0 || duplicate) && !fused && (
-          <div className={styles.tray} data-ready={board.duplicates.length >= GALA.trade}>
-            <span>Doubles <b>{board.duplicates.length}/{GALA.trade}</b></span>
+          <div className={styles.tray} data-ready={board.duplicates.length >= PUZZLE.trade}>
+            <span>Doubles <b>{board.duplicates.length}/{PUZZLE.trade}</b></span>
             <div ref={tray}>
               {traySlots.map(i => (
-                <span key={i} data-next={(duplicate && i === Math.min(board.duplicates.length, GALA.trade - 1)) || undefined}
+                <span key={i} data-next={(duplicate && i === Math.min(board.duplicates.length, PUZZLE.trade - 1)) || undefined}
                   data-landed={(!held && landed?.duplicate && i === board.duplicates.length - 1) || undefined}>
                   {board.duplicates[i] !== undefined && <PuzzlePiece tile={board.duplicates[i]} raised={false} />}
                 </span>
