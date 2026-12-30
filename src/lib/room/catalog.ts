@@ -114,11 +114,22 @@ export function isDefaultRoomLook(look: RoomLook) {
   );
 }
 
+const RIVE_ROOM_THEMES: ReadonlySet<string> = new Set([
+  'rainy-day',
+  'seashell-cove',
+  'wizard-school',
+  'stargazer',
+  'neonpunk',
+]);
+
 export function roomBaseTheme(look: RoomLook) {
   const counts: Record<string, number> = {};
-  let best = look.wallpaper.theme;
+  let best = RIVE_ROOM_THEMES.has(look.wallpaper.theme)
+    ? look.wallpaper.theme
+    : ROOM_DEFAULT_THEME;
   ROOM_SPOTS.forEach((spot) => {
     const theme = look[spot].theme;
+    if (!RIVE_ROOM_THEMES.has(theme)) return;
     counts[theme] = (counts[theme] ?? 0) + 1;
     if (counts[theme] > (counts[best] ?? 0)) best = theme;
   });
