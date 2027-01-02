@@ -16,12 +16,17 @@ export type BuddyTaskState = {
   pendingRepeatChange: { requestedByMe: boolean } | null;
 };
 
-const fetcher = bootstrapFetcher;
-
 type BuddyStateResponse = {
   byTaskId: Record<string, BuddyTaskState>;
   bonusFlies?: number;
+  error?: string;
 };
+
+async function fetcher(url: string) {
+  const data = await bootstrapFetcher<BuddyStateResponse>(url);
+  if (data?.error && data.error !== 'Unauthorized') throw new Error(data.error);
+  return data;
+}
 
 const FALLBACK_BONUS_FLIES = 5;
 
@@ -29,7 +34,7 @@ export function useBuddyState(active = true) {
   const { data } = useSWR<BuddyStateResponse>(
     active ? '/api/buddy/state' : null,
     fetcher,
-    { revalidateOnFocus: false },
+    { revalidateOnFocus: true },
   );
   return data?.byTaskId ?? {};
 }
