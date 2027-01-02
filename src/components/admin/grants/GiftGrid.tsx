@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useDraggable, type DraggableAttributes, type DraggableSyntheticListeners } from '@dnd-kit/core';
 import { Check, Search, X } from 'lucide-react';
 import { Chip } from '@/components/admin/kit';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
@@ -9,6 +10,8 @@ import { cn } from '@/lib/utils';
 import { GiftArt } from './GiftArt';
 import { SHELVES, ownedCount, shelfOf, type GiftItem, type Player } from './grants';
 
+export type GiftMark = { text: string; blocked?: boolean };
+
 type Props = {
   kind: GiftItem['kind'];
   items: GiftItem[];
@@ -16,17 +19,29 @@ type Props = {
   picked: ReadonlySet<string>;
   player: Player | null;
   onToggle: (item: GiftItem) => void;
+  markOf?: (item: GiftItem) => GiftMark | null;
+  freshOnly?: { label: string; used: (item: GiftItem) => boolean };
+  draggable?: boolean;
+  compact?: boolean;
   className?: string;
 };
 
 const NOUN = { item: 'cosmetics', furniture: 'furniture' };
 
-export function GiftGrid({ kind, items, loaded, picked, player, onToggle, className }: Props) {
+export function GiftGrid({ kind, items, loaded, picked, player, onToggle, markOf, freshOnly, draggable = false, compact = false, className }: Props) {
   const [query, setQuery] = useState('');
   const [slot, setSlot] = useState('all');
   const [rarity, setRarity] = useState<Rarity | 'all'>('all');
   const [hideOwned, setHideOwned] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const fresh = freshOnly ?? (player?.inventory ? { label: 'Not owned', used: (item: GiftItem) => ownedCount(player, item) > 0 } : null);
+  const ownedMark = (item: GiftItem): GiftMark | null => {
+    const owned = ownedCount(player, item);
+    return owned > 0 ? { text: `Has ${owned > 1 ? owned : 'it'}` } : null;
+  };
+  const grid = compact ? COMPACT_GRID : GRID;
+  const order = compact ? [...SHELVES[kind].slice(1), SHELVES[kind][0]] : SHELVES[kind];
+  const GridTile = draggable ? DragTile : Tile;
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -36,15 +51,16 @@ export function GiftGrid({ kind, items, loaded, picked, player, onToggle, classN
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter((item) => {
       if (rarity !== 'all' && item.rarity !== rarity) return false;
-      if (hideOwned && ownedCount(player, item)) return false;
+      if (hideOwned && fresh?.used(item)) return false;
       const text = `${item.name} ${item.id} ${item.rarity} ${SHELVES[kind].find((shelf) => shelf.key === shelfOf(item))?.label}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [items, kind, query, rarity, hideOwned, player]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, kind, query, rarity, hideOwned, player, freshOnly]);
 
   const shelves = useMemo(
     () =>
-      SHELVES[kind].map((shelf) => ({
+      order.map((shelf) => ({
         ...shelf,
         items: matching
           .filter((item) => shelfOf(item) === shelf.key)
@@ -56,7 +72,8 @@ export function GiftGrid({ kind, items, loaded, picked, player, onToggle, classN
               : a.name.localeCompare(b.name),
           ),
       })),
-    [matching, kind],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [matching, kind, compact],
   );
   const shown = shelves.filter((shelf) => shelf.items.length > 0 && (slot === 'all' || shelf.key === slot));
   const filtered = query !== '' || slot !== 'all' || rarity !== 'all' || hideOwned;
@@ -97,15 +114,15 @@ export function GiftGrid({ kind, items, loaded, picked, player, onToggle, classN
             {shelf.label} <Count value={shelf.items.length} />
           </Chip>
         ))}
-        {player?.inventory && (
+        {fresh && (
           <Chip active={hideOwned} onClick={() => setHideOwned((on) => !on)}>
-            {hideOwned && <Check className="size-3.5" strokeWidth={3.5} />} Not owned
+            {hideOwned && <Check className="size-3.5" strokeWidth={3.5} />} {fresh.label}
           </Chip>
         )}
       </div>
       <div ref={scroller} className="-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 lg:-mx-2 lg:px-2">
         {!loaded && (
-          <div className={GRID}>
+          <div className={grid}>
             {Array.from({ length: 12 }, (_, index) => <span key={index} className="aspect-square animate-pulse rounded-2xl bg-muted/60" />)}
           </div>
         )}
@@ -126,10 +143,11 @@ export function GiftGrid({ kind, items, loaded, picked, player, onToggle, classN
         {shown.map((shelf) => (
           <section key={shelf.key} className="pb-4">
             <h3 className="pb-2 pt-1 text-[13px] font-black text-foreground">{shelf.label}</h3>
-            <div className={GRID}>
-              {shelf.items.map((item) => (
-                <Tile key={item.id} item={item} on={picked.has(item.id)} owned={ownedCount(player, item)} onToggle={onToggle} />
-              ))}
+            <div className={grid}>
+              {shelf.items.map((item) => {
+                const mark = (markOf ?? ownedMark)(item);
+                return <GridTile key={item.id} item={item} on={picked.has(item.id)} mark={mark?.text} blocked={mark?.blocked} onToggle={onToggle} />;
+              })}
             </div>
           </section>
         ))}
@@ -139,19 +157,46 @@ export function GiftGrid({ kind, items, loaded, picked, player, onToggle, classN
 }
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(98px,1fr))] gap-x-2 gap-y-3 lg:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]';
+const COMPACT_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(78px,1fr))] gap-x-2 gap-y-3';
 
 function Count({ value }: { value: number }) {
   return <span className="tabular-nums opacity-60">{value}</span>;
 }
 
-function Tile({ item, on, owned, onToggle }: { item: GiftItem; on: boolean; owned: number; onToggle: (item: GiftItem) => void }) {
+type TileProps = { item: GiftItem; on: boolean; mark?: string; blocked?: boolean; onToggle: (item: GiftItem) => void };
+type TileDrag = {
+  innerRef?: (node: HTMLElement | null) => void;
+  listeners?: DraggableSyntheticListeners;
+  attributes?: DraggableAttributes;
+  lifted?: boolean;
+};
+
+const MemoTile = memo(Tile);
+
+function DragTile(props: TileProps) {
+  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
+    id: `item:${props.item.id}`,
+    data: { item: props.item },
+    disabled: props.blocked,
+  });
+  return <MemoTile {...props} innerRef={setNodeRef} listeners={listeners} attributes={attributes} lifted={isDragging} />;
+}
+
+function Tile({ item, on, mark, blocked = false, onToggle, innerRef, listeners, attributes, lifted = false }: TileProps & TileDrag) {
   return (
     <button
       type="button"
+      ref={innerRef}
+      {...attributes}
+      {...listeners}
       aria-pressed={on}
+      disabled={blocked}
       onClick={() => onToggle(item)}
       title={`${item.name} · ${item.id}`}
-      className="group flex min-w-0 flex-col text-center outline-none [-webkit-tap-highlight-color:transparent]"
+      className={cn(
+        'group flex min-w-0 select-none flex-col text-center outline-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] disabled:opacity-45',
+        lifted && 'opacity-40',
+      )}
     >
       <span className="relative block w-full transition-transform duration-150 group-active:scale-95">
         <GiftArt
@@ -169,9 +214,9 @@ function Tile({ item, on, owned, onToggle }: { item: GiftItem; on: boolean; owne
             </span>
           </>
         )}
-        {owned > 0 && (
-          <span className="absolute left-1.5 top-1.5 rounded-full bg-card/95 px-1.5 py-0.5 text-[11px] font-black leading-tight text-primary shadow-sm">
-            Has {owned > 1 ? owned : 'it'}
+        {mark && (
+          <span className="absolute left-1.5 top-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-full bg-card/95 px-1.5 py-0.5 text-[11px] font-black leading-tight text-primary shadow-sm">
+            {mark}
           </span>
         )}
       </span>

@@ -2,6 +2,7 @@ import mongoose, { Schema, type Model } from 'mongoose';
 import type { SeasonPalette } from '@/lib/seasonPaletteCore';
 import type {
   QuestSeasonTierReward,
+  SeasonPlusTiers,
   SeasonSet,
   SeasonSkinIds,
 } from '@/lib/quests/seasonLadder';
@@ -40,6 +41,7 @@ export interface QuestSeasonDoc {
   name: string;
   skinIds?: SeasonSkinIds;
   seasonSet?: SeasonSet | null;
+  plusTiers?: SeasonPlusTiers | null;
   ladderVersion?: number;
   images: QuestSeasonImages;
   imageFiles?: QuestSeasonImageFiles;
@@ -68,6 +70,7 @@ const QuestSeasonSchema = new Schema<QuestSeasonDoc>(
     monthKey: { type: String, index: { unique: true, sparse: true } },
     name: { type: String, required: true },
     skinIds: { type: Schema.Types.Mixed, default: undefined },
+    plusTiers: { type: Schema.Types.Mixed, default: undefined },
     images: {
       mobile: { type: String, default: '' },
       tablet: { type: String, default: '' },

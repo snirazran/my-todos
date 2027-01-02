@@ -7,10 +7,17 @@ import {
   SEASON_SKIN_POOL_SLOTS,
   SEASON_SKIN_SLOTS,
 } from '@/lib/quests/seasonLadder';
-import { RARITY_ORDER, type Rarity } from '@/lib/skins/catalog';
+import { RARITY_ORDER, type Rarity, type WardrobeSlot } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
 import type { AdminTemplate } from './season';
-import { SLOT_LABELS } from './SeasonItems';
+
+const SLOT_LABELS: Record<WardrobeSlot, string> = {
+  skin: 'Frog skins',
+  hat: 'Hats',
+  body: 'Outfits',
+  hand_item: 'Hand items',
+  container: 'Gifts',
+};
 
 const NUMBERS: Array<[keyof typeof SEASON_PASS_LIMITS, string, string]> = [
   ['tierCount', 'Tiers', 'How many prize steps a season has.'],

@@ -2,18 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, CheckCircle2, ChevronDown, Loader2 } from 'lucide-react';
-import { AdminCard, inputClass, Notice, PondButton } from '@/components/admin/kit';
+import { AdminCard, inputClass, Notice, PondButton, SaveBar } from '@/components/admin/kit';
 import {
   coverOf,
   countdown,
   dateRange,
   missingParts,
+  planOf,
   previewSeason,
+  samePlan,
   seasonItemIds,
   seasonStatus,
+  withPlan,
   type AdminSeason,
   type AdminTemplate,
   type CalendarPayload,
+  type PlusPlan,
   type RewardCatalog,
   type SeasonFocus,
   type SizeKey,
@@ -33,7 +37,7 @@ import {
   seasonMonthWindow,
   shiftSeasonMonth,
 } from '@/lib/quests/seasonCalendar';
-import type { SeasonSkinSlot } from '@/lib/quests/seasonLadder';
+import { SEASON_MIN_ITEMS, seasonPlusItemIds } from '@/lib/quests/seasonLadder';
 import { paletteFromHex } from '@/lib/seasonSeeds';
 import { cn } from '@/lib/utils';
 
@@ -85,6 +89,7 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
   const [name, setName] = useState('');
   const [focusDraft, setFocusDraft] = useState<SeasonFocus | null>(null);
   const [seedDraft, setSeedDraft] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, PlusPlan[]>>({});
   const sent = useRef(0);
   const applied = useRef(0);
   const colorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -128,6 +133,14 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const hasDrafts = Object.keys(drafts).length > 0;
+  useEffect(() => {
+    if (!hasDrafts) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasDrafts]);
 
   const now = data ? new Date(data.now).getTime() : 0;
   const currentKey = seasonMonthKey(new Date(now));
@@ -274,6 +287,31 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
   const status = selected ? seasonStatus(selected, now) : null;
   const locked = status === 'ended';
   const live = status === 'live';
+  const savedPlan = (season: AdminSeason) => planOf(season, data.itemMonths ?? {}, seasonStatus(season, now) === 'live');
+  const steps = (selected && drafts[selected.id]) ?? [];
+  const prizes = steps[steps.length - 1] ?? (selected && savedPlan(selected));
+  const planned = selected && prizes && steps.length > 0 ? withPlan(selected, prizes) : selected;
+  const setSteps = (season: AdminSeason, next: PlusPlan[]) => {
+    setResult(null);
+    setDrafts(({ [season.id]: _, ...rest }) => {
+      const last = next[next.length - 1];
+      return last && !samePlan(last, savedPlan(season)) ? { ...rest, [season.id]: next } : rest;
+    });
+  };
+  const draftSeasons = seasons.filter((season) => drafts[season.id]);
+  const saveDrafts = () =>
+    run('items', async () => {
+      const short = draftSeasons.find((season) => {
+        const last = drafts[season.id][drafts[season.id].length - 1];
+        return seasonPlusItemIds(last.tiers, season.tierCount).length < SEASON_MIN_ITEMS;
+      });
+      if (short) throw new Error(`Pick at least ${SEASON_MIN_ITEMS} items for ${short.name}`);
+      for (const season of draftSeasons) {
+        const last = drafts[season.id][drafts[season.id].length - 1];
+        await post({ action: 'setPlus', id: season.id, ...last });
+        setDrafts(({ [season.id]: _, ...rest }) => rest);
+      }
+    });
   const uploading = !!uploads[activeKey];
   const local = selected ? localArt[selected.id] : undefined;
   const images = selected && (local ? { mobile: local, tablet: local, web: local, webLarge: local } : selected.images);
@@ -398,22 +436,23 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
               </p>
             </AdminCard>
 
-            <AdminCard title="Items">
+            <AdminCard title="Plus prizes">
               <SeasonItems
                 key={selected.id}
                 season={selected}
+                plan={prizes!}
+                edited={steps.length > 0}
                 locked={locked}
                 live={live}
-                busy={busy}
+                saving={busy === 'items'}
+                template={data.template}
                 itemMonths={data.itemMonths ?? {}}
+                itemWindows={data.itemWindows ?? {}}
                 currentMonth={currentKey}
                 recentUse={recentUse}
                 rewardItems={rewardItems}
-                rewardCatalog={rewardCatalog}
-                onSetItems={(itemIds) => void run('items', () => post({ action: 'setItems', id, itemIds }))}
-                onSetHero={(itemId) => void run('hero', () => post({ action: 'setHero', id, itemId }))}
-                onReroll={(slot?: SeasonSkinSlot) => void run(slot ? `reroll:${slot}` : 'reroll', () => post({ action: 'reroll', id, slot }))}
-                onSwap={(slot, itemId) => void run(`reroll:${slot}`, () => post({ action: 'setSkin', id, slot, itemId }))}
+                onChange={(next) => setSteps(selected, [...steps, next])}
+                onUndo={steps.length > 0 ? () => setSteps(selected, steps.slice(0, -1)) : undefined}
               />
             </AdminCard>
 
@@ -432,10 +471,10 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
             <Fold
               key={selected.id}
               title="All prizes, tier by tier"
-              note={!locked && ladderOutdated(selected) ? 'This season uses an older prize recipe.' : `${selected.tierCount} tiers, filled in by itself.`}
+              note={!locked && ladderOutdated(planned!) ? 'This season uses an older prize recipe.' : `${selected.tierCount} tiers, free and Plus.`}
             >
               <SeasonLadder
-                season={selected}
+                season={planned!}
                 rewardCatalog={rewardCatalog}
                 live={live}
                 locked={locked}
@@ -447,7 +486,7 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
 
           <div className="lg:sticky lg:top-6">
             <SeasonPreview
-              season={previewSeason(selected, { name: name.trim() || selected.name, images: images!, focus, palette })}
+              season={previewSeason(planned!, { name: name.trim() || selected.name, images: images!, focus, palette })}
               rewardCatalog={rewardCatalog}
             />
           </div>
@@ -497,6 +536,18 @@ export function AdminSeasonManager({ rewardItems, rewardCatalog }: {
           </ul>
         </Fold>
       )}
+      <SaveBar
+        dirty={draftSeasons.length > 0}
+        saving={busy === 'items'}
+        onSave={() => void saveDrafts()}
+        onDiscard={() => setDrafts({})}
+        label={
+          result?.type === 'error'
+            ? result.message
+            : `Unsaved prizes for ${draftSeasons.map((season) => (season.monthKey ? monthName(season.monthKey) : season.name)).join(', ')}`
+        }
+        saveLabel={draftSeasons.some((season) => seasonStatus(season, now) === 'live') ? 'Save for players' : 'Save prizes'}
+      />
     </div>
   );
 }

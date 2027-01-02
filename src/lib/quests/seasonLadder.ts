@@ -178,7 +178,11 @@ export const SEASON_GIFT_ID = 'season_gift';
 export const SEASON_GIFT_NAME = 'Season Gift';
 export const SEASON_LADDER_VERSION = 2;
 
-export const SEASON_ITEM_LIMITS = { min: 2, max: 14 };
+export const SEASON_ITEM_TIERS = 16;
+export const SEASON_MIN_ITEMS = 2;
+export const SEASON_PACK_IDS = [SIMPLE_GIFT_ID, FANCY_GIFT_ID, AMAZING_GIFT_ID];
+
+export type SeasonPlusTiers = Record<string, string>;
 
 export type SeasonSet = { ids: string[]; heroId: string | null };
 
@@ -206,6 +210,35 @@ export function seasonSetFromSkinIds(skinIds: SeasonSkinIds | undefined): Season
   if (picked.length === 0) return null;
   const [hero, ...rest] = picked;
   return { ids: [...rest.reverse(), hero], heroId: hero };
+}
+
+export function normalizeSeasonPlusTiers(input: unknown): SeasonPlusTiers | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const out: SeasonPlusTiers = {};
+  for (const [key, value] of Object.entries(input)) {
+    const tier = Number(key);
+    if (!Number.isInteger(tier) || tier < 1 || tier > SEASON_PASS_LIMITS.tierCount.max) continue;
+    if (typeof value === 'string' && value) out[String(tier)] = value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export function seasonPlusItemIds(tiers: SeasonPlusTiers, tierCount = Infinity): string[] {
+  const ids = Object.keys(tiers)
+    .map(Number)
+    .filter((tier) => tier <= tierCount)
+    .sort((a, b) => a - b)
+    .map((tier) => tiers[tier])
+    .filter((id) => !SEASON_PACK_IDS.includes(id));
+  return Array.from(new Set(ids));
+}
+
+export function seasonSetFromPlusTiers(
+  tiers: SeasonPlusTiers,
+  tierCount: number,
+  heroId?: string | null,
+): SeasonSet | null {
+  return normalizeSeasonSet({ ids: seasonPlusItemIds(tiers, tierCount), heroId });
 }
 
 export function isSeasonGift(reward: QuestReward): boolean {
@@ -247,9 +280,10 @@ export function buildSeasonPassLadder(
   tierCount: number,
   skinIds: SeasonSkinIds = {},
   set?: SeasonSet | null,
+  plusTiers?: SeasonPlusTiers | null,
 ): QuestSeasonTierReward[] {
   const count = Math.max(1, Math.floor(tierCount));
-  const resolved = set ?? seasonSetFromSkinIds(skinIds);
+  const resolved = plusTiers ? null : set ?? seasonSetFromSkinIds(skinIds);
   const heroId = resolved?.heroId ?? null;
   const pieces = (resolved?.ids ?? []).filter((id) => id !== heroId);
   const plusOrder =
@@ -291,8 +325,11 @@ export function buildSeasonPassLadder(
     }
 
     const tierPieces = plusPieces.get(tier) ?? [];
+    const picked = plusTiers?.[tier];
     let premiumRewards: QuestRewards;
-    if (tier === plusHeroTier && heroId) {
+    if (picked) {
+      premiumRewards = [SEASON_PACK_IDS.includes(picked) ? gift(picked) : piece(picked)];
+    } else if (tier === plusHeroTier && heroId) {
       premiumRewards = [piece(heroId), ...tierPieces.slice(0, 1).map(piece)];
     } else if (tierPieces.length > 0) {
       premiumRewards = tierPieces.slice(0, 2).map(piece);

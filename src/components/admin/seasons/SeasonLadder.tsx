@@ -25,7 +25,7 @@ function stripLadder(tiers: QuestSeasonTierReward[]) {
 }
 
 export function ladderOutdated(season: AdminSeason) {
-  return stripLadder(buildSeasonPassLadder(season.tierCount, season.skinIds, season.set)) !== stripLadder(season.tierRewards);
+  return stripLadder(buildSeasonPassLadder(season.tierCount, season.skinIds, season.set, season.plusTiers)) !== stripLadder(season.tierRewards);
 }
 
 function describe(tiers: QuestSeasonTierReward[], lane: (typeof LANES)[number], catalog: RewardCatalog) {
