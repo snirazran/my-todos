@@ -77,6 +77,7 @@ export function LakeBackdrop({ paused, className }: { paused?: boolean; classNam
 export function Lotuses({ at = LOTUSES, paused }: { at?: Flower[]; paused?: boolean }) {
   return at.map(({ x, y, w }, i) => (
     <span key={i} aria-hidden className={cn(styles.lotus, paused && styles.still)} style={{ left: x + '%', top: y + '%', width: w + '%' }}>
+      <span className={styles.shade} />
       <img src={LOTUS_SRC} alt="" draggable={false} style={{ animationDelay: i * -0.8 + 's' }} />
     </span>
   ));
@@ -119,7 +120,8 @@ export function PadSeat({ pad, gold, paused, className, children }: { pad: Pad; 
       <span aria-hidden className={styles.ring} style={{ ...delay, width: 'var(--leaf)', height: 'calc(var(--leaf) * .356)' }} />
       <div className={styles.bob} style={delay}>
         <span aria-hidden className={styles.pad} style={{ width: 'var(--leaf)' }}>
-          <img src={gold ? PAD_GOLD_SRC : PAD_SRC} alt="" draggable={false} className="block w-full max-w-none" />
+          {gold && <span className={styles.rim} />}
+          <img src={gold ? PAD_GOLD_SRC : PAD_SRC} alt="" draggable={false} className="relative block w-full max-w-none" />
           {gold && <GoldStars />}
         </span>
         {children}
