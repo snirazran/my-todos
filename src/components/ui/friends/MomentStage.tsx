@@ -13,7 +13,7 @@ import type { FrogEmote } from '@/lib/frogEmotes';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { cn } from '@/lib/utils';
 import { dialogKeys } from './GiftKit';
-import { FrogShade, LakeBackdrop, LakePads, Lotuses } from './Lake';
+import { LakeBackdrop, LakePads, Lotuses } from './Lake';
 import styles from './Moment.module.css';
 import { PondNeighbors } from './PondNeighbors';
 
@@ -101,7 +101,6 @@ export function MomentStage({ label, zoom = 1, frogSize = 1, frogAt = 'center', 
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(130%_62%_at_50%_52%,rgba(6,70,104,.12)_0%,rgba(6,52,88,.55)_62%,rgba(5,38,70,.78)_100%)]" />
           <div aria-hidden className={cn('absolute left-1/2 z-[16] aspect-[8/9] ease-[cubic-bezier(.3,.7,.3,1)] motion-safe:transition-[opacity,transform]', spot === 'away' ? 'pointer-events-none duration-200' : 'duration-500')}
             style={{ ...FROG_SPOT[spot], height: 'var(--frog)', top: 'calc(var(--pad) - var(--frog) * .79)', marginLeft: 'calc(var(--frog) * -.4444)' }}>
-            <FrogShade />
             <Frog ref={frog} width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} paused={spot === 'away' || leaving}
               placeholder={<div className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={resolvedIndices} visualOffsetY={0} /></div>} />
           </div>

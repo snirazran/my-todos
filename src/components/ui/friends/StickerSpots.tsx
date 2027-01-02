@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { POP } from './MailFx';
 import styles from './Moment.module.css';
 import { useMomentStage } from './MomentStage';
-import { FrogShade, LakeArt, LAKE_SRC, PAD_SRC } from './Lake';
+import { LakeArt, LAKE_SRC, PAD_SRC } from './Lake';
 import { MY_PAD, SIGN_SRC } from './pondPads';
 import { PondNeighbors } from './PondNeighbors';
 import { PondSticker } from './PondSticker';
@@ -46,10 +46,7 @@ function PondArt({ children }: { children: ReactNode }) {
     <span className="absolute -left-[5%] -top-[41%] block aspect-[1170/2089] w-[110%]">
       <LakeArt paused />
       <PondNeighbors />
-      <span className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: MY_PAD.x + '%', top: MY_PAD.y + '%', width: MY_PAD.w * 100 + '%' }}>
-        <FrogShade />
-        {children}
-      </span>
+      <span className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: MY_PAD.x + '%', top: MY_PAD.y + '%', width: MY_PAD.w * 100 + '%' }}>{children}</span>
     </span>
   );
 }

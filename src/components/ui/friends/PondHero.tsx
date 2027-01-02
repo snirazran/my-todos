@@ -5,7 +5,7 @@ import { PondRace, PondRaceButton } from '@/components/fly-game/PondRace';
 import { MobileMenuCluster } from '@/components/ui/siteHeader';
 import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui/MobileHeaderActions';
 import { PinnedSticker } from './PondSticker';
-import { FrogShade, PadSeat } from './Lake';
+import { PadSeat } from './Lake';
 import { PondPlank, PondPost } from './PondPlank';
 import { PlusFirefly } from './PlusFirefly';
 import { FocusBubble, useFocusLeft } from './FocusBubble';
@@ -108,7 +108,6 @@ function FriendOnPad({ friend, pad, scene, paused, onOpen }: {
         style={{ ...seatStyle(pad, scene.unit, width, height), transformOrigin: '50% 90%' }}
         className="pointer-events-none absolute"
       >
-        <FrogShade />
         {pad.far && <PondPost bottom={height * 0.3} height={height * 0.32 + 14} />}
         <span className="absolute inset-0 [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
           {reduceMotion ? (
@@ -232,8 +231,7 @@ export function PondScene({ indices, premium, paused = false, friends, stickerPi
             ))}
             <PadSeat pad={MY_PAD} gold={premium} paused={paused} className={POND_SEAT}>
               <div data-fly-hero className="absolute" style={seatStyle(MY_PAD, scene.unit, myWidth, myHeight)}>
-                <FrogShade />
-                <div data-fly-hero-frog className="relative h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
+                <div data-fly-hero-frog className="h-full w-full [&_*]:pointer-events-none [&_canvas]:!h-full [&_canvas]:!w-full">
                   <Frog ref={frogRef} width={myWidth} height={myHeight} indices={indices} visualOffsetY={0} paused={paused || !!reduceMotion} stage fidget />
                 </div>
                 {premium && (
