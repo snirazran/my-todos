@@ -6,11 +6,14 @@ import { isAvailableAt, isPuzzleLocked, isSeasonLocked } from '@/lib/skins/avail
 import {
   buildSeasonPassLadder,
   normalizeSeasonPassConfig,
+  normalizeSeasonPlusTiers,
   normalizeSeasonSkinIds,
   normalizeSeasonSet,
+  seasonSetFromPlusTiers,
   seasonSetFromSkinIds,
   SEASON_LADDER_VERSION,
   SEASON_SKIN_SLOTS,
+  type SeasonPlusTiers,
   type SeasonSet,
   type SeasonSkinIds,
   type SeasonSkinSlot,
@@ -33,8 +36,8 @@ function randomOf<T>(list: T[]): T | undefined {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-function seasonItemIds(season: Pick<QuestSeasonDoc, 'tierRewards' | 'skinIds'>) {
-  const ids = new Set<string>(Object.values(normalizeSeasonSkinIds(season.skinIds)));
+function seasonItemIds(season: Pick<QuestSeasonDoc, 'tierRewards' | 'skinIds' | 'plusTiers'>) {
+  const ids = new Set<string>(season.plusTiers ? [] : Object.values(normalizeSeasonSkinIds(season.skinIds)));
   for (const entry of season.tierRewards ?? []) {
     for (const reward of [...(entry.freeRewards ?? []), ...(entry.premiumRewards ?? [])]) {
       if (reward.type === 'ITEM' && reward.itemId) ids.add(reward.itemId);
@@ -56,7 +59,7 @@ async function recentSeasonItemIds(monthKey: string, excludeSeasonId?: string) {
       endsAt: { $gt: startsAt },
       startsAt: { $lt: endsAt },
     },
-    { tierRewards: 1, skinIds: 1 },
+    { tierRewards: 1, skinIds: 1, plusTiers: 1 },
   ).lean<QuestSeasonDoc[]>();
   const ids = new Set<string>();
   for (const season of seasons) {
@@ -200,7 +203,10 @@ export async function refreshUpcomingSeasonSets(now = new Date()) {
   const template = await loadSeasonTemplate();
   for (const season of upcoming) {
     const skinIds = normalizeSeasonSkinIds(season.skinIds);
-    const set = await resolveSeasonSet(season.monthKey, skinIds, season.heroItemId);
+    const plusTiers = normalizeSeasonPlusTiers(season.plusTiers);
+    const set = plusTiers
+      ? seasonSetFromPlusTiers(plusTiers, season.tierCount, season.heroItemId)
+      : await resolveSeasonSet(season.monthKey, skinIds, season.heroItemId);
     const outdated = (season.ladderVersion ?? 1) < SEASON_LADDER_VERSION;
     const changed =
       JSON.stringify(normalizeSeasonSet(season.seasonSet)) !== JSON.stringify(set);
@@ -228,6 +234,7 @@ export async function restampUpcomingSeason(
   input: {
     skinIds?: SeasonSkinIds;
     heroItemId?: string | null;
+    plusTiers?: SeasonPlusTiers;
     template?: SeasonTemplateView;
     allowLive?: boolean;
   },
@@ -247,14 +254,18 @@ export async function restampUpcomingSeason(
       : normalizeSeasonPassConfig(season);
   const skinIds = input.skinIds ?? normalizeSeasonSkinIds(season.skinIds);
   const heroItemId = input.heroItemId !== undefined ? input.heroItemId : season.heroItemId;
-  const set = await resolveSeasonSet(season.monthKey, skinIds, heroItemId);
+  const plusTiers = input.plusTiers ?? normalizeSeasonPlusTiers(season.plusTiers);
+  const set = plusTiers
+    ? seasonSetFromPlusTiers(plusTiers, config.tierCount, heroItemId)
+    : await resolveSeasonSet(season.monthKey, skinIds, heroItemId);
   season.set({
     ...config,
     skinIds,
+    ...(plusTiers ? { plusTiers } : {}),
     heroItemId: heroItemId && set?.ids.includes(heroItemId) ? heroItemId : null,
     seasonSet: set,
     ladderVersion: SEASON_LADDER_VERSION,
-    tierRewards: buildSeasonPassLadder(config.tierCount, skinIds, set),
+    tierRewards: buildSeasonPassLadder(config.tierCount, skinIds, set, plusTiers),
   });
   await season.save();
   return season.toObject() as QuestSeasonDoc;

@@ -3,7 +3,7 @@ import { requireAdminUserId as requireUserId } from '@/lib/adminAuth';
 import connectMongo from '@/lib/mongoose';
 import QuestSeasonModel from '@/lib/models/QuestSeason';
 import CatalogItemModel from '@/lib/models/CatalogItem';
-import { loadSeasonTemplate, normalizeSeasonFocus, seasonToAdminView } from '@/lib/quests/seasons';
+import { loadSeasonTemplate, normalizeSeasonFocus, readSeasonSet, seasonToAdminView } from '@/lib/quests/seasons';
 import { paletteFromSeedHex, readSeasonSeed } from '@/lib/quests/seasonPaletteServer';
 import { SEASON_PALETTE_VERSION } from '@/lib/seasonPaletteCore';
 import {
@@ -13,11 +13,13 @@ import {
   restampUpcomingSeason,
 } from '@/lib/quests/seasonProvision';
 import {
+  normalizeSeasonPlusTiers,
   normalizeSeasonSkinIds,
-  SEASON_ITEM_LIMITS,
+  SEASON_MIN_ITEMS,
+  SEASON_PACK_IDS,
   SEASON_SKIN_POOL_SLOTS,
   SEASON_SKIN_SLOTS,
-  type SeasonSkinSlot,
+  seasonPlusItemIds,
 } from '@/lib/quests/seasonLadder';
 import {
   isSeasonMonthKey,
@@ -35,8 +37,6 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Cache-Control': 'no-store' },
   });
 
-const SLOT_KEYS = new Set<string>(SEASON_SKIN_SLOTS.map((slot) => slot.key));
-
 async function calendarPayload() {
   const [seasons, template, catalog] = await Promise.all([
     QuestSeasonModel.find({}).sort({ startsAt: -1 }).lean(),
@@ -48,6 +48,11 @@ async function calendarPayload() {
     template,
     itemMonths: Object.fromEntries(
       catalog.flatMap((item) => (item.seasonMonth ? [[item.id, item.seasonMonth]] : [])),
+    ),
+    itemWindows: Object.fromEntries(
+      catalog.flatMap(({ id, availableFrom, availableUntil, puzzleUntil }) =>
+        availableFrom || availableUntil || puzzleUntil ? [[id, { availableFrom, availableUntil, puzzleUntil }]] : [],
+      ),
     ),
     now: new Date().toISOString(),
   };
@@ -124,62 +129,47 @@ export async function POST(req: NextRequest) {
       return json(await calendarPayload());
     }
 
-    if (action === 'setHero') {
-      const itemId = typeof body?.itemId === 'string' ? body.itemId : '';
-      if (!itemId) return json({ error: 'Pick an item' }, 400);
-      await restampUpcomingSeason(season.seasonId, { heroItemId: itemId, allowLive: true });
-      return json(await calendarPayload());
-    }
-
-    if (action === 'setItems') {
-      const monthKey = season.monthKey;
-      if (!monthKey) return json({ error: 'Only monthly seasons have their own items' }, 400);
+    if (action === 'setPlus') {
       if (season.endsAt.getTime() <= Date.now()) {
         return json({ error: 'This season has ended. Its prizes are locked.' }, 400);
       }
-      const itemIds: string[] = Array.isArray(body?.itemIds)
-        ? Array.from(new Set(body.itemIds.filter((id: unknown): id is string => typeof id === 'string')))
-        : [];
-      const { min, max } = SEASON_ITEM_LIMITS;
-      if (itemIds.length > 0 && (itemIds.length < min || itemIds.length > max)) {
-        return json({ error: `Pick between ${min} and ${max} items` }, 400);
+      const monthKey = season.monthKey;
+      const plusTiers = normalizeSeasonPlusTiers(body?.tiers) ?? {};
+      const itemIds = seasonPlusItemIds(plusTiers);
+      if (seasonPlusItemIds(plusTiers, season.tierCount).length < SEASON_MIN_ITEMS) {
+        return json({ error: `Pick at least ${SEASON_MIN_ITEMS} items` }, 400);
+      }
+      if (Object.values(plusTiers).filter((id) => !SEASON_PACK_IDS.includes(id)).length > itemIds.length) {
+        return json({ error: 'Each item can only sit on one tier' }, 400);
       }
       const byId = new Map((await getCachedCatalog()).map((item) => [item.id, item]));
+      const already = readSeasonSet(season)?.ids ?? [];
+      const reserved: string[] = [];
       for (const id of itemIds) {
         const item = byId.get(id);
         if (!item || !SEASON_SKIN_POOL_SLOTS.includes(item.slot)) {
+          if (already.includes(id)) continue;
           return json({ error: 'One of the items is not in the catalog' }, 400);
         }
         if (item.seasonMonth && item.seasonMonth !== monthKey && item.seasonMonth >= seasonMonthKey(new Date())) {
-          return json({ error: `${item.name} already belongs to another season` }, 409);
+          if (!already.includes(id)) return json({ error: `${item.name} already belongs to another season` }, 409);
+          reserved.push(id);
         }
       }
-      await CatalogItemModel.updateMany(
-        { seasonMonth: monthKey, id: { $nin: itemIds }, hidden: { $ne: true } },
-        { $set: { seasonMonth: null } },
-      );
-      await CatalogItemModel.updateMany({ id: { $in: itemIds } }, { $set: { seasonMonth: monthKey } });
-      invalidateCatalogCache();
-      await restampUpcomingSeason(season.seasonId, { allowLive: true });
-      return json(await calendarPayload());
-    }
-
-    if (action === 'reroll') {
-      if (!season.monthKey) {
-        return json({ error: 'Only monthly seasons roll their skins' }, 400);
+      if (monthKey) {
+        const only = body?.exclusive === true ? itemIds.filter((id) => !reserved.includes(id)) : [];
+        await CatalogItemModel.updateMany(
+          { seasonMonth: monthKey, id: { $nin: only }, hidden: { $ne: true } },
+          { $set: { seasonMonth: null } },
+        );
+        await CatalogItemModel.updateMany({ id: { $in: only } }, { $set: { seasonMonth: monthKey } });
+        invalidateCatalogCache();
       }
-      const slot = body?.slot;
-      if (slot !== undefined && !SLOT_KEYS.has(slot)) {
-        return json({ error: 'Unknown skin rung' }, 400);
-      }
-      const skinIds = await pickSeasonSkins({
-        monthKey: season.monthKey,
-        template: await loadSeasonTemplate(),
-        keep: normalizeSeasonSkinIds(season.skinIds),
-        slots: slot ? [slot as SeasonSkinSlot] : undefined,
-        excludeSeasonId: season.seasonId,
+      await restampUpcomingSeason(season.seasonId, {
+        plusTiers,
+        heroItemId: typeof body?.heroId === 'string' ? body.heroId : null,
+        allowLive: true,
       });
-      await restampUpcomingSeason(season.seasonId, { skinIds, allowLive: true });
       return json(await calendarPayload());
     }
 
@@ -196,21 +186,6 @@ export async function POST(req: NextRequest) {
               excludeSeasonId: season.seasonId,
             })
           : current;
-      await restampUpcomingSeason(season.seasonId, { skinIds, allowLive: true });
-      return json(await calendarPayload());
-    }
-
-    if (action === 'setSkin') {
-      const slot = body?.slot;
-      const itemId = typeof body?.itemId === 'string' ? body.itemId : '';
-      if (!SLOT_KEYS.has(slot)) return json({ error: 'Unknown skin rung' }, 400);
-      const template = await loadSeasonTemplate();
-      const item = (await getCachedCatalog()).find((entry) => entry.id === itemId);
-      if (!item) return json({ error: 'That item is not in the catalog' }, 400);
-      const skinIds = {
-        ...normalizeSeasonSkinIds(season.skinIds),
-        [slot]: itemId,
-      };
       await restampUpcomingSeason(season.seasonId, { skinIds, allowLive: true });
       return json(await calendarPayload());
     }
