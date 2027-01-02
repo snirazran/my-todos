@@ -8,7 +8,9 @@ import type { FrogHandle } from '@/components/ui/frog';
 import type { FrogEmote } from '@/lib/frogEmotes';
 import { useCompanion } from '@/hooks/useCompanion';
 import { playPop } from '@/lib/catchSounds';
-import { CompanionFlight, type CompanionMood, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
+import { CompanionFlight, type CompanionMood, type CompanionProp as PropName, type CompanionSpark, type Point, type Stage, type StuntName } from '@/lib/companion/flight';
+import { useCompanionMeeting } from '@/lib/companion/meeting';
+import { nextOpening } from '@/lib/companion/openings';
 import { hasArrived, lastSeen, markArrived, markGreeted, owesHello, perchOf, rememberPerch, watchAbsence } from '@/lib/companion/presence';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { hapticImpact, hapticSelect } from '@/lib/haptics';
@@ -18,6 +20,7 @@ import { useRiveIdlePause } from '@/lib/riveIdlePause';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
 import { ROOM_DARK_ATTRIBUTE } from '@/lib/room/concept';
 import { WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
+import { CompanionProp } from './CompanionProp';
 import { CompanionSparkle } from './CompanionSparkle';
 import { Firefly } from './Firefly';
 import { LightTrail } from './LightTrail';
@@ -46,8 +49,11 @@ const ROUTINE: Array<{ shape: ShapeName } | { stunt: StuntName }> = [
 ];
 const ROUTINE_KEY = 'frogress.companion-act';
 const MISSED_AFTER_MS = 2 * 86_400_000;
-const HELLO_DELAY_MS = 1500;
+const HELLO_DELAY_MS = 900;
+const HELLO_CHECK_MS = 250;
+const HELLO_ROOM_MS = 30_000;
 const SETTLE_BY_MS = 6000;
+const MOVING_SURFACE_MS = 300;
 const SPOOK_DAY_KEY = 'frogress.companion-spook';
 const SPOOK_CHECK_MS = 1500;
 const BUSY_TARGETS =
@@ -77,11 +83,19 @@ export type CompanionHome = {
   goals?: () => HTMLElement[];
 };
 
-type Spark = { key: number; kind: CompanionSpark; x: number; y: number };
+type Spark = { key: number; kind: CompanionSpark; x: number; y: number; scale: number; flip: boolean };
 type Trail = { shape: Shape; key: number; left: number; top: number; scale: number };
 
 function zoomOf(el: HTMLElement | null) {
   return (el?.offsetWidth && el.getBoundingClientRect().width / el.offsetWidth) || 1;
+}
+
+function coarse(value: number) {
+  return Math.round(value * 20) / 20;
+}
+
+function pageMoving() {
+  return useRiveInteractionPause.getState().count > 0;
 }
 
 function readNumber(key: string) {
@@ -120,18 +134,37 @@ export function GoldenCompanion({ frogRef, show, home, who = 'me', alwaysPlay = 
   const active = show ?? mine.active;
   const [stage, setStage] = useState<'meet' | 'rename' | null>(null);
   const [rename, setRename] = useState(false);
+  const [straight, setStraight] = useState(false);
   const meet = active && !!home?.meet;
   const thanksFirst = usePlusWelcomeQueue((s) => s.pending);
   const waiting = meet && !!home?.ready && !home.catching && !thanksFirst;
   const homeRef = useRef(home);
   useEffect(() => { homeRef.current = home; });
+  const owed = !!home?.meet;
+  const hosting = !!home;
+  const free = waiting && stage === null;
+  const asked = useCompanionMeeting((s) => s.asked);
+  const later = useCompanionMeeting((s) => s.later);
   useEffect(() => {
-    if (!waiting) return;
+    if (!hosting) return;
+    useCompanionMeeting.setState({ owed, ready: free });
+    return () => useCompanionMeeting.setState({ owed: false, ready: false });
+  }, [hosting, owed, free]);
+  useEffect(() => {
+    if (!hosting || !asked) return;
+    useCompanionMeeting.setState({ asked: false });
+    setRename(false);
+    setStraight(true);
+    setStage('meet');
+  }, [hosting, asked]);
+  useEffect(() => {
+    if (!free || later) return;
     return whenScreenIsFree(() => {
       setRename(false);
+      setStraight(false);
       setStage('meet');
     }, { initialDelayMs: MEET_DELAY_MS });
-  }, [waiting]);
+  }, [free, later]);
   if (!active) return null;
   return (
     <>
@@ -142,7 +175,7 @@ export function GoldenCompanion({ frogRef, show, home, who = 'me', alwaysPlay = 
           onRename={() => { setRename(true); setStage('rename'); }} />
       )}
       {home && (
-        <MeetCompanion open={stage !== null} rename={rename} onNotice={() => frogRef.current?.fireEmote('question')} onClose={() => {
+        <MeetCompanion open={stage !== null} rename={rename} straight={straight} onNotice={() => frogRef.current?.fireEmote('question')} onClose={() => {
           if (stage === 'meet') {
             markGreeted();
             homeRef.current?.onMet();
@@ -168,6 +201,10 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   const body = useRef<HTMLSpanElement>(null);
   const turn = useRef<HTMLSpanElement>(null);
   const dusk = useRef<HTMLSpanElement>(null);
+  const glow = useRef<HTMLSpanElement>(null);
+  const sparkNo = useRef(0);
+  const helloDue = useRef(false);
+  const helloAt = useRef(-HELLO_ROOM_MS);
   const flight = useRef<CompanionFlight | null>(null);
   const homeRef = useRef(home);
   const liveRef = useRef(false);
@@ -181,14 +218,16 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
   const [pill, setPill] = useState<{ key: number; pick: boolean; bottom: number } | null>(null);
   const [errand, setErrand] = useState(false);
   const [waving, setWaving] = useState(false);
+  const [prop, setProp] = useState<PropName | null>(null);
+  const [flipped, setFlipped] = useState(false);
   const [lights, setLights] = useState(false);
   const [glowing, setGlowing] = useState(false);
   const [sparks, setSparks] = useState<Spark[]>([]);
   const [onScreen, setOnScreen] = useState(true);
   const reduceMotion = !!useReducedMotion();
-  const sheetPause = useRiveInteractionPause((s) => s.count > 0);
+  const covered = useRiveInteractionPause((s) => s.covers > 0);
   const idle = useRiveIdlePause((s) => s.idle);
-  const live = placed && !reduceMotion && !idle && (!sheetPause || alwaysPlay) && (onScreen || errand);
+  const live = placed && !reduceMotion && !idle && (!covered || alwaysPlay) && (onScreen || errand);
 
   useEffect(() => {
     homeRef.current = home;
@@ -244,11 +283,18 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     fly.current.style.transform = `translate3d(${pos.x - drawn / 2}px, ${pos.y - drawn * BODY_Y}px, 0) scale(${depth / DETAIL})`;
     body.current.style.transform = `scale(${1 + squash * 0.14}, ${1 - squash * 0.2})`;
     turn.current.style.transform = `rotate(${tilt * now.turn + now.lean + now.roll}deg)`;
-    turn.current.style.setProperty('--look', String(-now.turn));
-    turn.current.style.setProperty('--look-y', String(now.lookUp));
+    turn.current.style.setProperty('--look', String(coarse(-now.turn)));
+    turn.current.style.setProperty('--look-y', String(coarse(now.lookUp)));
     setFlapping(now.flapping);
     setMood(now.mood);
     setWaving(now.waving);
+    setProp(now.prop);
+    setFlipped(now.flipped);
+    fly.current.style.opacity = now.veil < 1 ? String(now.veil) : '';
+    if (glow.current) {
+      glow.current.style.opacity = now.bright ? String(now.bright) : '';
+      glow.current.toggleAttribute('data-bright', now.bright > 0);
+    }
   }, [size]);
 
   const coverRoom = useCallback(() => {
@@ -263,14 +309,18 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
 
   useEffect(() => {
     if (!size) return;
+    let known = { x: NaN, at: 0, y: null as number | null };
     const world = {
       size,
       stage,
       surface: (x: number) => {
+        const now = performance.now();
+        if (pageMoving() && Math.abs(known.x - x) < 1 && now - known.at < MOVING_SURFACE_MS) return known.y;
         const rect = host.current?.getBoundingClientRect();
         const zoom = zoomOf(host.current);
         const top = rect && frogRef.current?.topAt(rect.left + x * zoom);
-        return rect && typeof top === 'number' ? (top - rect.top) / zoom : null;
+        known = { x, at: now, y: rect && typeof top === 'number' ? (top - rect.top) / zoom : null };
+        return known.y;
       },
       calm: () =>
         document.documentElement.hasAttribute(ROOM_DARK_ATTRIBUTE) ||
@@ -280,12 +330,20 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
       free: () => !isScreenBusy() && !useFrogodoroStore.getState().timerActive,
       gaze: () => (gaze.current && performance.now() - gaze.current.at < GAZE_MS ? gaze.current : null),
       emote: (name: FrogEmote) => { frogRef.current?.fireEmote(name); },
-      spark: (kind: CompanionSpark, at: Point) => setSparks((list) => [...list.slice(-3), { key: performance.now(), kind, ...at }]),
+      spark: (kind: CompanionSpark, at: Point) => {
+        const spark = { key: ++sparkNo.current, kind, ...at, scale: flight.current?.depth ?? 1, flip: !!flight.current?.flipped };
+        setSparks((list) => [...list.slice(-3), spark]);
+      },
       lights: (on: boolean) => {
         if (on) coverRoom();
         setLights(on);
         setGlowing(false);
       },
+      dim: (on: boolean) => {
+        if (on) coverRoom();
+        setGlowing(on);
+      },
+      expected: () => helloDue.current,
     };
     const mine = new CompanionFlight(world);
     flight.current = mine;
@@ -409,7 +467,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     flight.current?.startle(catching);
     if (catching || !cleared || clearedBefore.current || reduceMotion) return;
     const timer = window.setInterval(() => {
-      if (!liveRef.current || host.current?.parentElement?.querySelector('.frog-bubble')) return;
+      if (!liveRef.current || pageMoving() || host.current?.parentElement?.querySelector('.frog-bubble')) return;
       window.clearInterval(timer);
       perform(shapes.star);
     }, 900);
@@ -438,6 +496,7 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
         markGreeted();
         return;
       }
+      helloDue.current = true;
       const seen = lastSeen();
       stop();
       stop = whenScreenIsFree(() => {
@@ -445,18 +504,22 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
         poll = window.setInterval(() => {
           const now = flight.current;
           const act = homeRef.current;
-          if (!now || !act || act.catching || !liveRef.current || isScreenBusy()) return;
+          if (!now || !act || act.catching || !liveRef.current || pageMoving() || isScreenBusy()) return;
           if (useFrogodoroStore.getState().timerActive) return;
           if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
           window.clearInterval(poll);
           markGreeted();
+          helloDue.current = false;
+          helloAt.current = performance.now();
           const newDay = new Date(seen).toDateString() !== new Date().toDateString();
           const missed = !!seen && Date.now() - seen > MISSED_AFTER_MS;
-          now.play(now.hello(newDay ? draw(hi) : null, () => {
+          const name = missed ? 'visit' : nextOpening({ away: Date.now() - seen, newDay });
+          const drawn = name === 'hi' ? draw(hi) : null;
+          now.play(now.open(drawn ?? (name as Exclude<typeof name, 'hi'>), () => {
             if (missed) homeRef.current?.onSay(`${nameRef.current} missed you.\nMe too!`);
           }));
-          setGlowing(newDay);
-        }, 700);
+          setGlowing(!!drawn);
+        }, HELLO_CHECK_MS);
       }, { initialDelayMs: HELLO_DELAY_MS });
     };
     const seenChange = () => {
@@ -496,7 +559,8 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
     const timer = window.setInterval(() => {
       const now = flight.current;
       const act = homeRef.current;
-      if (!now || !act || Date.now() - since < patience || act.catching || isScreenBusy()) return;
+      if (!now || !act || Date.now() - since < patience || helloDue.current ||
+        performance.now() - helloAt.current < HELLO_ROOM_MS || act.catching || pageMoving() || isScreenBusy()) return;
       if (host.current?.parentElement?.querySelector('.frog-bubble')) return;
       if (useFrogodoroStore.getState().timerActive) return;
       window.clearInterval(timer);
@@ -617,17 +681,19 @@ function Companion({ frogRef, home, who, alwaysPlay, name, named, onRename }: {
           onGone={() => setTrail((shown) => (shown?.key === trail.key ? null : shown))} />
       )}
       <div ref={fly} className={styles.fly} data-placed={placed || undefined} data-lights={lights || undefined} style={{ width: size * DETAIL, height: size * DETAIL }}>
-        <span aria-hidden className={styles.glow} />
+        <span ref={glow} aria-hidden className={styles.glow} />
         <span aria-hidden className={styles.beams} />
         <span ref={body} className={styles.body}>
           <span ref={turn} className={styles.turn}>
-            {size > 0 && <Firefly size={size * DETAIL} mood={mood} waving={waving} flapping={flapping && !reduceMotion} paused={!live} />}
+            {prop === 'puff' && <CompanionProp name="puff" flip={false} />}
+            {size > 0 && <Firefly size={size * DETAIL} mood={mood} waving={waving} holding={prop === 'puff'} flapping={flapping && !reduceMotion} paused={!live} />}
+            {prop === 'plane' && <CompanionProp name="plane" flip={flipped} />}
           </span>
         </span>
         <button type="button" className={styles.touch} onClick={greet} aria-label={`${name}, your firefly. Ask for a trick`} />
       </div>
       {sparks.map((spark) => (
-        <CompanionSparkle key={spark.key} kind={spark.kind} x={spark.x} y={spark.y} unit={size}
+        <CompanionSparkle key={spark.key} kind={spark.kind} x={spark.x} y={spark.y} unit={size} scale={spark.scale} flip={spark.flip}
           onDone={() => setSparks((list) => list.filter((one) => one.key !== spark.key))} />
       ))}
       <AnimatePresence>

@@ -14,6 +14,7 @@ export type StoryChoice = {
 export type StoryEpisode = {
   id: string;
   hint: string;
+  recall?: string;
   teaser: string;
   story: string;
   question: string;
@@ -26,8 +27,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-01',
     hint: "That's a very long beak.",
-    teaser: "I met my match.",
-    story: "A heron stole my window seat. We stared for a whole field of cows.",
+    teaser: "A heron stole my seat.",
+    story: "She sat by my window and stared. I stared back for a whole field of cows.",
     question: "Next time I should…",
     choices: [
       {
@@ -47,15 +48,15 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-02',
     hint: "Our conductor leaves a trail.",
-    teaser: "I timed a snail.",
-    story: "A snail checked my ticket. The beetle behind me sighed eleven times.",
+    teaser: "Our conductor is a snail.",
+    story: "He spent an hour on my ticket. The beetle behind me sighed eleven times.",
     question: "How do I wait nicely?",
     choices: [
       {
         id: 'a',
         label: "Be kind",
         trait: 'compassion',
-        reaction: "He did punch a tiny heart in mine.",
+        reaction: "He punched a tiny heart in mine.",
       },
       {
         id: 'b',
@@ -68,8 +69,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-03',
     hint: "Is that luggage humming?",
-    teaser: "My seat hummed.",
-    story: "A suitcase hummed under my seat. I hummed back, and it changed key.",
+    teaser: "My train seat was humming.",
+    story: "It was a suitcase underneath. I hummed back, and it changed key.",
     question: "What do I do?",
     choices: [
       {
@@ -80,7 +81,7 @@ export const TRAIN_STORY: StoryEpisode[] = [
       },
       {
         id: 'b',
-        label: "Tell the snail",
+        label: "Tell the conductor",
         trait: 'security',
         reaction: "I'd want my bag safe too. It has my good socks.",
       },
@@ -89,8 +90,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-04',
     hint: "It's getting dark up ahead.",
-    teaser: "I froze in the tunnel.",
-    story: "The lights went out and a tadpole cried. I wanted to help.",
+    teaser: "The train lights went out.",
+    story: "We were in a tunnel. A tadpole cried, and I froze. I wanted to help.",
     question: "Next time I should…",
     choices: [
       {
@@ -110,8 +111,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-05',
     hint: "These seats are very soft…",
-    teaser: "I missed my stop.",
-    story: "I woke up in Buttercup, three stops late, with a leaf on my cheek.",
+    teaser: "I slept past my stop.",
+    story: "I woke up in Buttercup town, three stops late, with a leaf on my cheek.",
     question: "Now what?",
     choices: [
       {
@@ -131,8 +132,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-06',
     hint: "I smell cricket cookies.",
-    teaser: "One cookie. Two friends.",
-    story: "The heron and I both reached for the last cookie. The cart rolled away.",
+    teaser: "One cricket cookie. Two of us.",
+    story: "A heron and I both grabbed the last one on the train. No one let go.",
     question: "How do we settle it?",
     choices: [
       {
@@ -152,8 +153,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-07',
     hint: "I think it's raining inside.",
-    teaser: "I had my own raincloud.",
-    story: "One drop on my head every six seconds. Only my head.",
+    teaser: "It rained inside the train.",
+    story: "One drop every six seconds. Only on my head.",
     question: "What would you do?",
     choices: [
       {
@@ -173,8 +174,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-08',
     hint: "Where did the shore go?",
-    teaser: "I wish you'd seen it.",
-    story: "A lake so wide, the sky began under the train. Everyone else slept.",
+    teaser: "You should've seen this lake.",
+    story: "So wide, the sky started under the train. Everyone else slept.",
     question: "Next time I should…",
     choices: [
       {
@@ -194,8 +195,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-09',
     hint: "One light's moving on its own.",
-    teaser: "I lost a tiny light.",
-    story: "A firefly slipped out while the moth napped. I checked both my shoes.",
+    teaser: "We lost a firefly on the train.",
+    story: "The moth minding her fell asleep. I've looked in both my shoes.",
     question: "What should I do?",
     choices: [
       {
@@ -214,10 +215,10 @@ export const TRAIN_STORY: StoryEpisode[] = [
   },
   {
     id: 'train-10',
-    hint: "There's a dot past the last stop.",
-    teaser: "I found a mystery.",
-    story: "The map ends in a blue dot. It's the only stop with no name.",
-    question: "Where do I start?",
+    hint: "One stop on this map has no name.",
+    teaser: "There's a secret train stop.",
+    story: "Our map ends in a blue dot. It's the only stop with no name.",
+    question: "How do I find out more?",
     choices: [
       {
         id: 'a',
@@ -236,8 +237,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-11',
     hint: "Someone's clutching a ticket.",
-    teaser: "I know that look.",
-    story: "A new toad had my seat, squeezing his ticket with both hands.",
+    teaser: "Someone's scared of trains.",
+    story: "A new toad sat in my seat, squeezing his ticket with both hands.",
     question: "What would help him?",
     choices: [
       {
@@ -257,8 +258,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-12',
     hint: "Quite a pile of leaves out there.",
-    teaser: "We had two hours to spare.",
-    story: "Leaves on the track. One bench, one locked door, many busy ants.",
+    teaser: "Our train got stuck.",
+    story: "Leaves on the track, so we waited two hours. The ants outside looked very busy.",
     question: "What should we do?",
     choices: [
       {
@@ -277,14 +278,14 @@ export const TRAIN_STORY: StoryEpisode[] = [
   },
   {
     id: 'train-13',
-    hint: "The snail's looking for a helper.",
-    teaser: "I got to wear the hat!",
-    story: "The snail let me punch a ticket. I punched his hat.",
-    question: "Ready for my next shift?",
+    hint: "Our conductor needs a helper.",
+    teaser: "I got to be the conductor!",
+    story: "The snail let me punch one ticket. I punched his hat.",
+    question: "Ready for another go?",
     choices: [
       {
         id: 'a',
-        label: "Give me all forty!",
+        label: "Give me every ticket!",
         trait: 'confidence',
         reaction: "He trusts me. His hat doesn't.",
       },
@@ -299,8 +300,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-14',
     hint: "We're slowing down by the reeds.",
-    teaser: "We found the blue dot.",
-    story: "One still pond. One warm rock. It still needs a name.",
+    recall: "one stop on our map has no name.",
+    teaser: "We found the secret stop!",
+    story: "It's a quiet pond with one warm rock. It still needs a name.",
     question: "What do we call it?",
     choices: [
       {
@@ -320,7 +322,7 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-15',
     hint: "What's that pencil tied to?",
-    teaser: "There's a talent show!",
+    teaser: "There's a train talent show!",
     story: "I held the sign-up pencil so long, I left a green dent in it.",
     question: "Do I join?",
     choices: [
@@ -334,16 +336,17 @@ export const TRAIN_STORY: StoryEpisode[] = [
         id: 'b',
         label: "See who's in",
         trait: 'logic',
-        reaction: "The toad's in. My tummy feels better.",
+        reaction: "A shy toad's in. My tummy feels better.",
       },
     ],
   },
   {
     id: 'train-16',
     hint: "Can you juggle on a train?",
-    teaser: "My teacup survived.",
-    story: "I juggled two pebbles and a teacup. The tea is in my pockets now.",
-    question: "What's my act?",
+    recall: "I joined our train talent show.",
+    teaser: "I tried juggling.",
+    story: "Two pebbles and a full teacup. The tea is in my pockets now.",
+    question: "What should my act be?",
     choices: [
       {
         id: 'a',
@@ -362,9 +365,10 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-17',
     hint: "Is that whistle coming from a nose?",
-    teaser: "My friend has a gift.",
-    story: "The shy toad whistled a whole waltz. Through one nostril.",
-    question: "How do I help him?",
+    recall: "our train has a talent show.",
+    teaser: "My friend whistles with his nose.",
+    story: "The shy toad did a whole waltz. Through one nostril.",
+    question: "He's shy. How do I help?",
     choices: [
       {
         id: 'a',
@@ -383,8 +387,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-18',
     hint: "Rehearsal sounds loud today.",
-    teaser: "I forgot the whole act.",
-    story: "I bowed to an empty chair, then walked into the curtain.",
+    recall: "I'm in our train talent show.",
+    teaser: "I forgot my whole act.",
+    story: "At rehearsal I bowed to an empty chair, then walked into the curtain.",
     question: "What now?",
     choices: [
       {
@@ -404,8 +409,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-19',
     hint: "Twelve pages for one song?",
+    recall: "our talent show needs music.",
     teaser: "I met the band.",
-    story: "The crickets played so fast, their music flew away.",
+    story: "Six crickets. They played so fast, their sheet music flew away.",
     question: "How can I help?",
     choices: [
       {
@@ -425,9 +431,10 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-20',
     hint: "My nose is glowing.",
-    teaser: "Trouble picked me.",
-    story: "A firefly keeps landing on my nose. Her name is Trouble.",
-    question: "Is she in the act?",
+    recall: "I'm in our train talent show.",
+    teaser: "A firefly likes my nose.",
+    story: "She lands on it every time I practise. Her name is Trouble.",
+    question: "Is she in my act?",
     choices: [
       {
         id: 'a',
@@ -446,9 +453,10 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-21',
     hint: "Something gold in the prize box…",
-    teaser: "I got a bit competitive.",
-    story: "First prize is a golden ticket punch. I practised my speech.",
-    question: "What do I want more?",
+    recall: "our talent show is coming up.",
+    teaser: "I want to win. A lot.",
+    story: "First prize is a golden ticket punch. I've already practised my speech.",
+    question: "What matters more?",
     choices: [
       {
         id: 'a',
@@ -467,8 +475,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-22',
     hint: "That's a lot of tiny print.",
-    teaser: "I tried so hard to stay awake.",
-    story: "The beetle read a train timetable. All of it. On stage.",
+    recall: "our talent show is coming up.",
+    teaser: "The beetle's act is… long.",
+    story: "At rehearsal he read out a train timetable. All of it.",
     question: "He wants my review.",
     choices: [
       {
@@ -488,8 +497,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-23',
     hint: "My knees are doing a dance.",
-    teaser: "Even my toes got nervous.",
-    story: "My legs went stiff before the show. My toes tried to leave.",
+    recall: "it's talent show night.",
+    teaser: "I got stage fright.",
+    story: "My legs went stiff. My toes tried to leave without me.",
     question: "What helps?",
     choices: [
       {
@@ -502,14 +512,15 @@ export const TRAIN_STORY: StoryEpisode[] = [
         id: 'b',
         label: "Tell a friend",
         trait: 'security',
-        reaction: "The toad's nose shakes too!",
+        reaction: "My friend the toad is shaking too!",
       },
     ],
   },
   {
     id: 'train-24',
     hint: "The tea cart never stops.",
-    teaser: "Someone might miss the show.",
+    recall: "it's talent show night.",
+    teaser: "The tea lady might miss the show.",
     story: "The ladybird's tea cart won't fit through the stage door.",
     question: "How will she see it?",
     choices: [
@@ -530,9 +541,10 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-25',
     hint: "I can hear the audience!",
-    teaser: "They called my name.",
-    story: "They clapped! I made it through! I remember none of it.",
-    question: "How do I do an encore?",
+    recall: "it's my turn at our talent show.",
+    teaser: "I did it! I performed!",
+    story: "Everyone clapped! I remember none of it.",
+    question: "They want an encore!",
     choices: [
       {
         id: 'a',
@@ -551,8 +563,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-26',
     hint: "The judges have an envelope.",
-    teaser: "My prize came in a bag.",
-    story: "I came second! I won a paper bag of cake crumbs.",
+    recall: "the talent show is over.",
+    teaser: "I came second!",
+    story: "My prize is a paper bag of cake crumbs.",
     question: "What do I do with it?",
     choices: [
       {
@@ -572,15 +585,15 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-27',
     hint: "Is that snow on the glass?",
-    teaser: "The heater gave up.",
-    story: "First snow! The heater clicked once and gave up.",
+    teaser: "The train heater broke.",
+    story: "It's snowing outside. The heater clicked once and gave up.",
     question: "I'm freezing. Now what?",
     choices: [
       {
         id: 'a',
         label: "Dance",
         trait: 'resilience',
-        reaction: "My toes remember talent night.",
+        reaction: "I can feel my toes again!",
       },
       {
         id: 'b',
@@ -593,8 +606,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-28',
     hint: "There's wool rolling down the aisle.",
-    teaser: "We're all getting one scarf.",
-    story: "The moth is knitting one scarf for forty seats. She's at seat three.",
+    teaser: "The moth is knitting us a scarf.",
+    story: "One scarf for all forty seats on the train. She's at seat three.",
     question: "How can I help?",
     choices: [
       {
@@ -614,8 +627,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-29',
     hint: "The platform's all sparkly.",
-    teaser: "The snail took a tumble.",
-    story: "The snail slid on the ice and landed in his own hat.",
+    teaser: "Our conductor slipped on the ice.",
+    story: "The snail slid across the platform and landed in his own hat.",
     question: "How do I help him?",
     choices: [
       {
@@ -635,9 +648,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-30',
     hint: "The window's a drawing board.",
-    teaser: "I met a royal frog.",
-    story: "I drew a frog on the foggy window. The tadpole's had a crown.",
-    question: "How do I reply?",
+    teaser: "I'm in a drawing contest.",
+    story: "I drew a frog on the foggy train window. A tadpole drew one with a crown.",
+    question: "What do I draw next?",
     choices: [
       {
         id: 'a',
@@ -656,8 +669,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-31',
     hint: "I can't see past that snowbank.",
-    teaser: "We ran out of tea.",
-    story: "Stuck in a snowdrift, with only hot water left. Fancy hot water.",
+    teaser: "Our train is stuck in the snow.",
+    story: "We're out of tea, too. Only hot water left. Fancy hot water.",
     question: "What do we need?",
     choices: [
       {
@@ -677,8 +690,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-32',
     hint: "That ball of wool looks tiny.",
-    teaser: "We ran out halfway.",
-    story: "The scarf reached seat twenty. The wool did not.",
+    recall: "a moth is knitting us a scarf.",
+    teaser: "We ran out of wool.",
+    story: "The scarf has to reach forty seats. It stopped at seat twenty.",
     question: "What now?",
     choices: [
       {
@@ -691,15 +705,15 @@ export const TRAIN_STORY: StoryEpisode[] = [
         id: 'b',
         label: "Untangle my knots",
         trait: 'resilience',
-        reaction: "All that wool was in my lap.",
+        reaction: "So that's where all the wool went.",
       },
     ],
   },
   {
     id: 'train-33',
     hint: "A very prickly shadow just got on.",
-    teaser: "I met a chilly traveller.",
-    story: "A hedgehog hid behind a newspaper. Her spikes came through.",
+    teaser: "A freezing hedgehog got on.",
+    story: "She hid behind a newspaper. Her spikes came through.",
     question: "She has no ticket.",
     choices: [
       {
@@ -710,7 +724,7 @@ export const TRAIN_STORY: StoryEpisode[] = [
       },
       {
         id: 'b',
-        label: "Talk to the snail",
+        label: "Ask the conductor",
         trait: 'confidence',
         reaction: "He found a spare! He's a softie.",
       },
@@ -719,8 +733,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-34',
     hint: "Is that a fin in the frost?",
-    teaser: "We saw two different things.",
-    story: "Ice on the window. The toad saw a fish. The beetle saw a map.",
+    teaser: "The ice drew us a picture.",
+    story: "It's on the train window. The toad sees a fish. The beetle sees a map.",
     question: "Who's right?",
     choices: [
       {
@@ -740,8 +754,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-35',
     hint: "I feel a sneeze coming on…",
-    teaser: "My ticket took a swim.",
-    story: "I sneezed. It landed in the heron's tea. I said \"sowwy.\"",
+    teaser: "I sneezed my ticket away.",
+    story: "It landed in the heron's tea. I said \"sowwy.\"",
     question: "What should I do?",
     choices: [
       {
@@ -761,8 +775,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-36',
     hint: "Why is the snow melting so fast?",
-    teaser: "My snack turned into soup.",
-    story: "They fixed the heater too well. My chocolate bar is a drink.",
+    teaser: "It's boiling on the train.",
+    story: "They fixed the heater too well. My chocolate bar is a drink now.",
     question: "What now?",
     choices: [
       {
@@ -781,9 +795,10 @@ export const TRAIN_STORY: StoryEpisode[] = [
   },
   {
     id: 'train-37',
-    hint: "One more seat to go!",
-    teaser: "She handed me the needles.",
-    story: "The scarf reached seat thirty-nine. She wants me to finish it!",
+    hint: "That long scarf is nearly done.",
+    recall: "our moth's scarf is nearly done.",
+    teaser: "The moth handed me the needles.",
+    story: "There's one seat left to cover, and she wants me to finish it!",
     question: "How do I do it?",
     choices: [
       {
@@ -803,8 +818,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-38',
     hint: "We're all tucked in.",
-    teaser: "Forty seats. One scarf.",
-    story: "All of us under one scarf. One sneeze shakes the whole train.",
+    recall: "a moth is knitting us a scarf.",
+    teaser: "The giant scarf is done!",
+    story: "All forty of us fit under it. One sneeze shakes the whole train.",
     question: "What do we tell the moth?",
     choices: [
       {
@@ -824,8 +840,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-39',
     hint: "That was quite a stop.",
-    teaser: "My lunch went flying.",
-    story: "Fen, our new driver, brakes hard. I'm wearing my sandwich.",
+    teaser: "My sandwich went flying.",
+    story: "Fen, our new train driver, brakes very hard. I'm wearing my lunch.",
     question: "How do we settle in?",
     choices: [
       {
@@ -845,15 +861,15 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-40',
     hint: "Wasn't that our station?",
-    teaser: "We sailed right past.",
-    story: "Fen missed a stop. A whole platform waved at us.",
+    teaser: "We missed a whole station.",
+    story: "Fen, our new driver, forgot to stop. Everyone on the platform waved.",
     question: "How do I cheer Fen up?",
     choices: [
       {
         id: 'a',
         label: "\"I've done it too\"",
         trait: 'compassion',
-        reaction: "Three stops, I told them. Asleep.",
+        reaction: "I told them I once slept past three stops.",
       },
       {
         id: 'b',
@@ -866,8 +882,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-41',
     hint: "Forty years in one little book…",
-    teaser: "We found a secret language.",
-    story: "The old driver left notes. We can read one word. Maybe \"onion.\"",
+    teaser: "We found a secret notebook.",
+    story: "Our old driver wrote it in code. We can read one word. Maybe \"onion.\"",
     question: "How do we read it?",
     choices: [
       {
@@ -888,7 +904,7 @@ export const TRAIN_STORY: StoryEpisode[] = [
     id: 'train-42',
     hint: "The view's gone missing.",
     teaser: "We drove into a cloud.",
-    story: "Fog everywhere. All I can see is me.",
+    story: "Fen, our new driver, can't see a thing. I can only see me.",
     question: "How can I help Fen?",
     choices: [
       {
@@ -907,9 +923,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   },
   {
     id: 'train-43',
-    hint: "The beetle's on page seven.",
-    teaser: "I didn't sign it.",
-    story: "The beetle wrote seven pages about Fen's braking. With drawings.",
+    hint: "The beetle's writing a very long letter.",
+    teaser: "Someone complained about Fen.",
+    story: "The beetle wrote seven pages on our new driver. With drawings.",
     question: "What do I tell Fen?",
     choices: [
       {
@@ -929,7 +945,7 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-44',
     hint: "I can count forty-one buttons.",
-    teaser: "I sat up front!",
+    teaser: "I sat up front with the driver!",
     story: "Fen's cab has forty-one buttons. One looks like a strawberry.",
     question: "What do I do?",
     choices: [
@@ -950,8 +966,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-45',
     hint: "That's a very steep hill.",
-    teaser: "We went backwards.",
-    story: "We slid down a hill a bit. Fen's voice went up a lot.",
+    teaser: "The train rolled backwards!",
+    story: "We slid down a steep hill. Fen, our new driver, went very squeaky.",
     question: "What does Fen need?",
     choices: [
       {
@@ -971,8 +987,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-46',
     hint: "The speaker's crackling…",
-    teaser: "I knew the missing word.",
-    story: "\"Next stop…\" said Fen. Then nothing. I know that feeling.",
+    teaser: "Our driver forgot the words.",
+    story: "Fen said \"Next stop…\" on the speaker. Then nothing.",
     question: "How do I help?",
     choices: [
       {
@@ -992,8 +1008,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-47',
     hint: "A speckled dot on the rails…",
-    teaser: "Fen spotted an egg.",
-    story: "Fen stopped for a tiny egg on the track.",
+    teaser: "Our train stopped for an egg.",
+    story: "It was on the track. Fen, our driver, spotted it just in time.",
     question: "What do we do?",
     choices: [
       {
@@ -1013,8 +1029,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-48',
     hint: "There's a clipboard in the cab.",
-    teaser: "Even I felt tested.",
-    story: "An inspector came to test Fen. I sat up straight too.",
+    teaser: "Our driver had a big test.",
+    story: "An inspector came to watch Fen drive. I sat up straight too.",
     question: "How do we help Fen?",
     choices: [
       {
@@ -1027,15 +1043,16 @@ export const TRAIN_STORY: StoryEpisode[] = [
         id: 'b',
         label: "Praise Fen",
         trait: 'confidence',
-        reaction: "I told her about the egg. Twice.",
+        reaction: "I said Fen stops for eggs. Twice.",
       },
     ],
   },
   {
     id: 'train-49',
     hint: "Fen's opening a letter.",
-    teaser: "I got to read the verdict.",
-    story: "Fen passed! The report says: \"Passengers are loud.\"",
+    recall: "our new driver had a big test.",
+    teaser: "Our new driver passed the test!",
+    story: "Fen's report says: \"Good driver. Loud passengers.\"",
     question: "How do we celebrate?",
     choices: [
       {
@@ -1055,13 +1072,13 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-50',
     hint: "Our old driver's on board.",
-    teaser: "He listened with his eyes shut.",
-    story: "The old driver rode along. He smiled before every bend.",
+    teaser: "Our old driver came to visit.",
+    story: "He rode along while Fen drove. He smiled before every bend.",
     question: "What do I do?",
     choices: [
       {
         id: 'a',
-        label: "Ask about Fen",
+        label: "Ask how Fen's doing",
         trait: 'curiosity',
         reaction: "\"Good stops,\" he said. \"Tidy.\"",
       },
@@ -1076,8 +1093,8 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-51',
     hint: "Something's missing from the cart.",
-    teaser: "Three things vanished.",
-    story: "A spoon, a badge and a button are missing. I checked my pockets.",
+    teaser: "There's a thief on the train!",
+    story: "A spoon, a badge and a button are gone. I checked my own pockets.",
     question: "Where do I start?",
     choices: [
       {
@@ -1097,8 +1114,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-52',
     hint: "I've got the perfect hiding spot.",
-    teaser: "I slept through a heist.",
-    story: "I set a trap with a shiny pebble. Then I fell asleep on duty.",
+    recall: "a thief is loose on our train.",
+    teaser: "I slept through a robbery.",
+    story: "I left out a shiny pebble as a trap. I dozed off. The pebble's gone.",
     question: "Try again?",
     choices: [
       {
@@ -1118,19 +1136,20 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-53',
     hint: "Someone's following my footprints.",
-    teaser: "I've got a partner.",
-    story: "The heron caught me under a seat. \"Detective work,\" I whispered.",
-    question: "She wants in!",
+    recall: "the train thief took my pebble.",
+    teaser: "I've got a detective partner.",
+    story: "The heron found me under a seat, hunting for clues. She wants in!",
+    question: "What's her job?",
     choices: [
       {
         id: 'a',
-        label: "She keeps watch",
+        label: "Keeping watch",
         trait: 'security',
         reaction: "She can see three carriages away.",
       },
       {
         id: 'b',
-        label: "She has theories",
+        label: "Having theories",
         trait: 'curiosity',
         reaction: "From up there, she suspects the hats.",
       },
@@ -1139,15 +1158,16 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-54',
     hint: "Something rattled above me.",
-    teaser: "I finally looked up.",
-    story: "Something clinked above me. I can see exactly one twig.",
+    recall: "we're after a train thief.",
+    teaser: "I heard a clink above my seat.",
+    story: "Something's up in the luggage rack. All I can see is one twig.",
     question: "What now?",
     choices: [
       {
         id: 'a',
         label: "Climb up now",
         trait: 'curiosity',
-        reaction: "My deputy is very tall. Hop!",
+        reaction: "The heron gave me a lift. Hop!",
       },
       {
         id: 'b',
@@ -1160,8 +1180,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-55',
     hint: "There's a tiny snore up there.",
-    teaser: "I found the thief. Sort of.",
-    story: "A magpie chick, asleep on our treasure. My pebble is its pillow.",
+    recall: "we've been after a train thief.",
+    teaser: "I found our thief. It's a baby.",
+    story: "A magpie chick, asleep on all our treasure. My pebble is its pillow.",
     question: "What do we do?",
     choices: [
       {
@@ -1181,8 +1202,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-56',
     hint: "The whole carriage has opinions.",
-    teaser: "I got stuck in the middle.",
-    story: "The beetle wants his badge. The ladybird says let it sleep.",
+    recall: "a magpie chick is our thief.",
+    teaser: "I got stuck in an argument.",
+    story: "The beetle wants his badge back. The ladybird says let the chick sleep.",
     question: "They both looked at me.",
     choices: [
       {
@@ -1202,8 +1224,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-57',
     hint: "I'm practising my bird noises.",
-    teaser: "I got a very firm no.",
-    story: "I asked the magpie for the badge. It said \"KAA\" and sat on it.",
+    recall: "a magpie chick has our things.",
+    teaser: "The tiny thief said no.",
+    story: "I asked it for the beetle's badge. It said \"KAA\" and sat on it.",
     question: "How do I try again?",
     choices: [
       {
@@ -1223,15 +1246,16 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-58',
     hint: "Light's dancing on the ceiling.",
-    teaser: "I finally get the spoon.",
-    story: "The spoon caught the sun. Dots danced all over the ceiling!",
-    question: "So that's why!",
+    recall: "a magpie chick stole our spoon.",
+    teaser: "I know why the chick took a spoon.",
+    story: "It catches the sun! Dots of light danced all over the ceiling.",
+    question: "So what do we do?",
     choices: [
       {
         id: 'a',
-        label: "Watch it play",
+        label: "Watch them dance",
         trait: 'curiosity',
-        reaction: "It chased every single dot.",
+        reaction: "The chick chased every single dot.",
       },
       {
         id: 'b',
@@ -1244,8 +1268,9 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-59',
     hint: "I hear wings flapping overhead.",
-    teaser: "The chick tried to fly.",
-    story: "It jumped off the rack and landed in the coats, beak first.",
+    recall: "a magpie chick moved in with us.",
+    teaser: "The magpie chick tried to fly.",
+    story: "It jumped off our luggage rack and landed in the coats, beak first.",
     question: "What do I say?",
     choices: [
       {
@@ -1265,15 +1290,15 @@ export const TRAIN_STORY: StoryEpisode[] = [
   {
     id: 'train-60',
     hint: "There's a ticket smaller than mine.",
-    teaser: "Someone chose my seat.",
-    story: "The magpie can fly anywhere now. It moved in above my seat.",
-    question: "Why do I keep riding?",
+    teaser: "I have a magpie neighbour now.",
+    story: "It can fly anywhere, and it moved in right above my train seat.",
+    question: "What's the best bit?",
     choices: [
       {
         id: 'a',
-        label: "New mysteries",
+        label: "The mysteries",
         trait: 'curiosity',
-        reaction: "My sandwich just vanished. Deputy?",
+        reaction: "My sandwich just vanished. Perfect!",
       },
       {
         id: 'b',

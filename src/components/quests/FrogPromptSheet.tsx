@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useSWR from 'swr';
 import { shareLink } from '@/lib/share';
+import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { questionMessage, questionUrl } from '@/lib/shareMessages';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookHeart, Check, HeartPulse, Lock, X } from 'lucide-react';
@@ -151,9 +152,13 @@ export function FrogPromptSheet({
   const kind = block?.promptKind ?? 'journal';
   const options = block?.promptOptions ?? [];
   const answered = !!block?.promptAnswered;
-  const { data: friend } = useSWR<{ code?: string }>(
-    open && results && isCommunity(kind) ? '/api/friends/code' : null,
-    (url: string) => fetch(url).then(res => res.ok ? res.json() : {}),
+  const { data: vote, isLoading: preparingShare } = useSWR<{ code?: string }>(
+    open && results && isCommunity(kind) && block?.promptId ? ['/api/quests/prompt/share', block.promptId] : null,
+    ([url, promptId]: [string, string]) => fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ promptId }),
+    }).then(res => res.ok ? res.json() : {}),
     { revalidateOnFocus: false },
   );
   const { inset } = useKeyboardInset(open && kind === 'journal' && typing && !isDesktop);
@@ -251,11 +256,14 @@ export function FrogPromptSheet({
     if (!block?.promptQuestion) return;
     setError(null);
     const result = await shareLink({
-      ...questionMessage(block.promptQuestion, options, invitation?.reply),
-      url: questionUrl(friend?.code, block.promptId),
+      ...questionMessage(block.promptQuestion, options, invitation?.reply, !!vote?.code),
+      url: questionUrl(vote?.code, block.promptId),
       dialogTitle: 'Invite a friend',
     });
     setShared(result === 'copied');
+    if (result === 'shared' || result === 'copied') {
+      trackAnalyticsEvent('question_shared', { method: result, prompt_id: block.promptId });
+    }
     if (result === 'failed') setError('Couldn’t share the invite. Please try again.');
   };
 
@@ -432,7 +440,7 @@ export function FrogPromptSheet({
                 <CommunityQuestion question={question} options={options} look={lookReady ? look : undefined}
                   loading={answered && !results} invitation={invitation}
                   picked={picked} onPick={pick} results={results} disabled={answered || saving}
-                  shared={shared} onShare={() => void share()} close={roundClose}
+                  shared={shared} preparingShare={preparingShare} onShare={() => void share()} close={roundClose}
                   action={results || answered ? doneButton : submitButton} error={errorLine} />
               ) : privatePrompt}
             </SheetEnteredContext.Provider>

@@ -689,6 +689,7 @@ export function useFrogTongue({
     let startAt = grab.startAt;
     timeOffsetRef.current = 0;
     lastTickRef.current = 0;
+    const scored = !grab.golden && (grab.completed || !!grab.progress);
 
     const tick = () => {
       frame++;
@@ -910,8 +911,13 @@ export function useFrogTongue({
           tipGroupEl.current.style.visibility = 'visible';
         }
         if (!grab.silent) {
-          hapticImpact();
-          playCatch(grab.combo);
+          if (scored) {
+            hapticSuccess();
+            playTaskDone(grab.progress?.(), grab.combo);
+          } else {
+            hapticImpact();
+            playCatch(grab.combo);
+          }
           if (!grab.reduced) {
             spawnFx(tipDocX, tipDocY, 'ring', grab.golden);
             const bits = 5 + Math.min(grab.combo, 4);
@@ -1030,12 +1036,8 @@ export function useFrogTongue({
             react();
           }
           if (grab.golden) playGolden();
-          else if (grab.completed || grab.progress) playTaskDone(grab.progress?.(), grab.combo);
-          else if (grab.combo > 0) playComboChime(grab.combo);
-          if (grab.completed) {
-            if (grab.golden) hapticCelebrate();
-            else hapticSuccess();
-          }
+          else if (!scored && grab.combo > 0) playComboChime(grab.combo);
+          if (grab.completed && grab.golden) hapticCelebrate();
           if (grab.combo > 0) {
             const mouth = frogRef.current?.getMouthPoint();
             if (mouth) showComboLabel(mouth.x, mouth.y, grab.combo, grab.reduced);
@@ -1138,7 +1140,8 @@ function dressTip(
   flyEl: HTMLElement | null | undefined,
 ) {
   const image = tip?.querySelector('image');
-  const canvas = flyEl?.querySelector('canvas');
+  const candy = flyEl?.querySelector<HTMLImageElement>('img[data-candy]');
+  const canvas = candy ?? flyEl?.querySelector('canvas');
   if (!image || !flyEl || !canvas?.width || !canvas.offsetWidth) return;
   try {
     const slot = flyEl.getBoundingClientRect();
@@ -1147,7 +1150,7 @@ function dressTip(
     const h = canvas.offsetHeight;
     const dx = box.left + box.width / 2 - slot.left - slot.width / 2;
     const dy = box.top + box.height / 2 - slot.top - slot.height / 2;
-    image.setAttribute('href', canvas.toDataURL());
+    image.setAttribute('href', canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : canvas.src);
     image.setAttribute('x', `${dx - w / 2}`);
     image.setAttribute('y', `${dy - h / 2}`);
     image.setAttribute('width', `${w}`);

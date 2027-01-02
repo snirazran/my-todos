@@ -22,9 +22,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { hapticImpact } from '@/lib/haptics';
+import { hapticSuccess } from '@/lib/haptics';
 import {
-  playCatch,
+  playTaskDone,
   playTongue,
   primeCatchSounds,
 } from '@/lib/catchSounds';
@@ -249,8 +249,8 @@ export function LeftTongueProvider({ children }: { children: React.ReactNode }) 
       // tongue's fly so it rides back out with the retracting tip.
       if (!hitDone && t >= timing.hitAt) {
         hitDone = true;
-        hapticImpact();
-        playCatch();
+        hapticSuccess();
+        playTaskDone();
         setHidden((prev) => new Set(prev).add(grab.key));
         if (tipEl.current) tipEl.current.style.visibility = 'visible';
       }

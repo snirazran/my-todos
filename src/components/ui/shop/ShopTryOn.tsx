@@ -88,7 +88,7 @@ export function ShopTryOn({ look, onView, deals, inventory, isPremium, isGuest, 
       className="grid min-h-[160px] grid-cols-[44%_1fr] items-center gap-3 narrow:gap-2 short:min-h-[136px] md:grid-cols-[1fr_1fr] md:gap-6 lg:grid-cols-1 lg:gap-4">
       <div ref={stageRef} className="relative flex h-full min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#cbe6c6] lg:h-[244px]">
         {/* Keep the shop window behind the frog while the shelves scroll. */}
-        <div aria-hidden className="absolute inset-0 bg-[url('/shop/shop-interior.webp?v=3')] bg-cover bg-[center_80%] dark:brightness-75" />
+        <div aria-hidden className="absolute inset-0 bg-[url('/shop/shop-bg.webp')] bg-cover bg-[center_62%] dark:brightness-75" />
         <span aria-hidden className="absolute bottom-[9%] h-[10%] w-3/4 max-w-32 rounded-[50%] bg-[#683d19]/40 blur-[2px]" />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center short:scale-[0.8] [@media(max-width:350px)]:scale-[0.78] lg:scale-[1.48]">
           <Frog ref={frogRef} indices={indices} visualOffsetY={5} width={180} height={203} oversample={1.5} className="shrink-0" />

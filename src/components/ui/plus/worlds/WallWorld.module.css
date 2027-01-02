@@ -1,0 +1,9 @@
+.tile { position: absolute; left: 0; top: 0; z-index: 3; will-change: transform; }
+.side { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 24%; }
+.shut { border: 4px solid #0a3b36; background: linear-gradient(#2a7a68, #14514a); box-shadow: 0 5px 0 #052a28, inset 0 3px 0 rgb(255 255 255 / 16%); color: #a9e0cd; }
+.open { overflow: hidden; border: 4px solid #ffc43a; background: radial-gradient(circle at 50% 40%, #fffbe8, #ffe39a); box-shadow: 0 5px 0 #8a4b04; }
+.tile[data-own] .open { border-color: #fff; background: radial-gradient(circle at 50% 40%, #fff, #d9f3e4); box-shadow: 0 5px 0 #0a3b36; }
+.open img { width: 92%; height: 92%; object-fit: contain; }
+.tag { border: 3px solid #fff; background: var(--tag); box-shadow: 0 4px 0 rgb(0 0 0 / 34%), inset 0 -4px 0 rgb(0 0 0 / 12%); }
+.tag::after { content: ''; width: 30%; height: 30%; border-radius: 50%; background: #fff; }
+.count { z-index: 6; font-size: 118px; }

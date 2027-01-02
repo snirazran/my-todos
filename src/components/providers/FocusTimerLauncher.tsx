@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { mutate } from 'swr';
 import { format } from 'date-fns';
-import FrogodoroSheet from '@/components/ui/FrogodoroSheet';
+import { FrogodoroSheet } from '@/components/ui/deferredSheets';
 import {
   openFocusContainer,
   type TimerTask,

@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import { mutate } from 'swr';
 import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
-import type { KeepsakeId, PondData } from './social';
+import { patchProfileStory } from '@/lib/profile/cache';
+import type { KeepsakeId, KeepsakeKind, PondData } from './social';
 
-export const useMemoryAlbum = create<{ requested: boolean }>(() => ({ requested: false }));
+export type MemoryAction = KeepsakeKind | 'together';
+
+export const useMemoryAlbum = create<{ open: boolean; action: MemoryAction | null }>(() => ({ open: false, action: null }));
 
 export async function wearMemory(id: KeepsakeId | null) {
   const response = await fetch('/api/friends/pond', {
@@ -18,6 +21,7 @@ export async function wearMemory(id: KeepsakeId | null) {
     (current) => (current ? { ...current, pinnedKeepsakeId: id } : current),
     { revalidate: false },
   );
+  await patchProfileStory({ memoryId: id });
   mutateFriendsCaches();
 }
 

@@ -33,7 +33,14 @@ export function packTierForRarity(rarity: Rarity | null | undefined): PackTier {
   return rarity === 'rare' ? 'fancy' : 'simple';
 }
 
-export const packSrc = (tier: PackTier) => `/packs/pack-${tier}.webp`;
+export const packSrc = (tier: PackTier) => `/packs/pack-${tier}-holo.webp`;
+export const packLargeSrc = (tier: PackTier) => `/packs/pack-${tier}-large.webp`;
+
+export const PACK_REST: Record<PackTier, { shine: number; strength: number; glare: number }> = {
+  simple: { shine: -0.6, strength: 1.12, glare: 0.3 },
+  fancy: { shine: -0.6, strength: 0.84, glare: 0.3 },
+  amazing: { shine: -0.6, strength: 0.55, glare: 0.3 },
+};
 
 export const PACK_PALETTE: Record<PackTier, string[]> = {
   simple: ['#FFFFFF', '#E9EDF5', '#F6D9EA', '#D5EEF2'],

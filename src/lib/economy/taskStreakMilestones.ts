@@ -8,6 +8,8 @@ import {
   readShieldState,
 } from '@/lib/shields/engine';
 import { milestonesUpTo, type StreakMilestone } from '@/lib/flyValue';
+import { rememberBonus } from '@/lib/bonus/inbox';
+import type { Bonus, StreakBonusAhead, StreakStop } from '@/lib/bonus/types';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { loadFlyEconomyConfig, type FlyEconomyConfig } from './config';
 import { fliesGrantedOnDay, settleFlyGrant } from './ledger';
@@ -22,19 +24,10 @@ export type QueuedMilestone = {
   queuedAt: Date | string;
 };
 
-export type MilestonePayout = {
-  taskId: string;
-  taskText: string;
-  day: number;
-  flies: number;
-  giftItemId?: string;
-  shields: number;
-};
-
 export type MilestoneResult = {
-  paid: MilestonePayout | null;
+  paid: Bonus | null;
   /** Milestones that landed while the day's payout was already spent. */
-  queued: number;
+  queued: StreakMilestone[];
 };
 
 /** Sibling docs of one repeat share a streak, so they share its milestones. */
@@ -56,6 +49,61 @@ function repeatOf(config: FlyEconomyConfig) {
     giftItemId: config.taskStreak.repeatGiftItemId,
     shields: config.taskStreak.repeatShields,
   };
+}
+
+const STOPS_SHOWN = 4;
+
+export function streakStops(day: number, config: FlyEconomyConfig): StreakStop[] {
+  const repeat = repeatOf(config);
+  const reach = day + Math.max(0, repeat.everyDays) * STOPS_SHOWN;
+  const longest = Math.max(
+    reach,
+    ...config.taskStreak.milestones.map((milestone) => milestone.atDays),
+  );
+  const stops = milestonesUpTo(longest, config.taskStreak.milestones, repeat);
+  const at = Math.max(0, stops.findIndex((stop) => stop.atDays >= day));
+  const from = Math.max(0, Math.min(at - 2, stops.length - STOPS_SHOWN));
+  return stops.slice(from, from + STOPS_SHOWN).map((stop) => ({
+    day: stop.atDays,
+    flies: stop.flies,
+    gift: !!stop.giftItemId,
+  }));
+}
+
+export async function streakBonusesAhead(args: {
+  userId: string;
+  dayKey: string;
+  queue: QueuedMilestone[];
+  rows: { taskId: string; groupKey: string; streak: number }[];
+}): Promise<Map<string, StreakBonusAhead>> {
+  const ahead = new Map<string, StreakBonusAhead>();
+  const config = await loadFlyEconomyConfig();
+  const candidates = args.rows.flatMap((row) => {
+    const reached = milestonesUpTo(row.streak, config.taskStreak.milestones, repeatOf(config));
+    const last = reached[reached.length - 1];
+    return last?.atDays === row.streak ? [{ ...row, reached, last }] : [];
+  });
+  if (!candidates.length) return ahead;
+
+  const queued = new Set(args.queue.map(({ key }) => key));
+  if (queued.size) return ahead;
+  const [paid, paidToday] = await Promise.all([
+    paidMilestoneKeys(
+      args.userId,
+      candidates.flatMap(({ groupKey, reached }) =>
+        reached.map(({ atDays }) => milestoneKey(groupKey, atDays)),
+      ),
+    ),
+    milestonesPaidToday(args.userId, args.dayKey),
+  ]);
+  if (paidToday >= config.taskStreak.milestonesPerDay) return ahead;
+
+  for (const { taskId, groupKey, reached, last } of candidates) {
+    const next = reached.find(({ atDays }) => !paid.has(milestoneKey(groupKey, atDays)));
+    if (next !== last) continue;
+    ahead.set(taskId, { day: last.atDays, flies: last.flies, gift: !!last.giftItemId });
+  }
+  return ahead;
 }
 
 async function paidMilestoneKeys(
@@ -93,8 +141,9 @@ async function payMilestone(args: {
   taskText: string;
   milestone: StreakMilestone;
   dayKey: string;
-}): Promise<MilestonePayout | null> {
-  const { userId, groupKey, taskId, taskText, milestone, dayKey } = args;
+  config: FlyEconomyConfig;
+}): Promise<Bonus | null> {
+  const { userId, groupKey, taskId, taskText, milestone, dayKey, config } = args;
 
   const settlement = await settleFlyGrant({
     userId,
@@ -156,14 +205,17 @@ async function payMilestone(args: {
     },
   }).catch(() => {});
 
-  return {
+  return rememberBonus(userId, {
+    id: `streak:${milestoneKey(groupKey, milestone.atDays)}`,
+    kind: 'streak',
     taskId,
     taskText,
     day: milestone.atDays,
     flies: settlement.delta,
     giftItemId: milestone.giftItemId,
     shields,
-  };
+    stops: streakStops(milestone.atDays, config),
+  });
 }
 
 async function readQueue(userId: string): Promise<QueuedMilestone[]> {
@@ -183,7 +235,7 @@ export async function drainTaskStreakQueue(args: {
   userId: string;
   dayKey: string;
   queue?: QueuedMilestone[];
-}): Promise<MilestonePayout | null> {
+}): Promise<Bonus | null> {
   const config = await loadFlyEconomyConfig();
   const queue = args.queue ?? (await readQueue(args.userId));
   if (queue.length === 0) return null;
@@ -220,6 +272,7 @@ export async function drainTaskStreakQueue(args: {
     taskText: next.taskText,
     milestone,
     dayKey: args.dayKey,
+    config,
   });
 }
 
@@ -243,7 +296,7 @@ export async function creditTaskStreakMilestones(args: {
     repeatOf(config),
   );
   if (reached.length === 0) {
-    return { paid: await drainTaskStreakQueue(args), queued: 0 };
+    return { paid: await drainTaskStreakQueue(args), queued: [] };
   }
 
   const queue = await readQueue(args.userId);
@@ -259,7 +312,7 @@ export async function creditTaskStreakMilestones(args: {
   });
 
   if (outstanding.length === 0) {
-    return { paid: await drainTaskStreakQueue({ ...args, queue }), queued: 0 };
+    return { paid: await drainTaskStreakQueue({ ...args, queue }), queued: [] };
   }
 
   const alreadyPaidToday = await milestonesPaidToday(args.userId, args.dayKey);
@@ -268,8 +321,9 @@ export async function creditTaskStreakMilestones(args: {
     config.taskStreak.milestonesPerDay - alreadyPaidToday,
   );
 
-  let paid: MilestonePayout | null = null;
+  let paid: Bonus | null = null;
   const toQueue: QueuedMilestone[] = [];
+  const queued: StreakMilestone[] = [];
 
   for (const milestone of outstanding) {
     if (payoutsLeft > 0) {
@@ -280,10 +334,12 @@ export async function creditTaskStreakMilestones(args: {
         taskText: args.taskText,
         milestone,
         dayKey: args.dayKey,
+        config,
       });
       if (paid) payoutsLeft -= 1;
       continue;
     }
+    queued.push(milestone);
     toQueue.push({
       key: milestoneKey(args.groupKey, milestone.atDays),
       groupKey: args.groupKey,
@@ -301,5 +357,5 @@ export async function creditTaskStreakMilestones(args: {
     );
   }
 
-  return { paid, queued: toQueue.length };
+  return { paid, queued };
 }

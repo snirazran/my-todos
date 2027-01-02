@@ -1,743 +1,512 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { CheckCircle2, Crown, Gift, Minus, Plus, Shirt, Sofa, X, XCircle } from 'lucide-react';
+import { AdminCard, AdminPage, Chip, PondButton, inputClass } from '@/components/admin/kit';
+import { GiftArt } from '@/components/admin/grants/GiftArt';
+import { GiftGrid } from '@/components/admin/grants/GiftGrid';
+import { GiftSheet } from '@/components/admin/grants/GiftSheet';
+import { FrogPreview, RoomGiftPreview } from '@/components/admin/grants/GiftPreview';
+import { GrantHistory } from '@/components/admin/grants/GrantHistory';
+import { PlayerPicker, type RecentPlayer } from '@/components/admin/grants/PlayerPicker';
 import {
-  AlertTriangle,
-  ChevronLeft,
-  Crown,
-  Gift,
-  ImageIcon,
-  Loader2,
-  Search,
-  Shirt,
-  Undo2,
-  Wind,
-  X,
-} from 'lucide-react';
+  AMOUNT_LIMITS,
+  MAX_ITEM_AMOUNT,
+  REASON_MAX,
+  REASON_MIN,
+  fetchPlayer,
+  flyCount,
+  plusDays,
+  ownedCount,
+  type GiftItem,
+  type GiftKind,
+  type GiftLine,
+  type GrantRow,
+  type Player,
+} from '@/components/admin/grants/grants';
+import { FlyMark } from '@/components/ui/FlyAmount';
+import { PLAIN_TONE } from '@/components/ui/skins/DressingRoom';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 
-type GrantKind = 'flies' | 'premium' | 'item' | 'background';
-
-type Player = {
-  id: string;
-  name: string;
-  email: string | null;
-  friendCode: string | null;
-  isGuest: boolean;
-  createdAt: string | null;
-  premiumUntil: string | null;
-  isPremium: boolean;
-  flies: number;
-};
-
-type CatalogEntry = {
-  id: string;
-  name: string;
-  kind: 'item' | 'background';
-  rarity: string;
-  slot?: string;
-  priceFlies?: number;
-};
-
-type GrantRow = {
-  _id: string;
-  adminEmail: string;
-  userId: string;
-  userName?: string;
-  userEmail?: string;
-  kind: GrantKind;
-  amount: number;
-  itemId?: string;
-  itemName?: string;
-  reason: string;
-  status: 'applied' | 'failed' | 'reverted';
-  error?: string;
-  revertedByEmail?: string;
-  revertResult?: { shortfall?: number };
-  createdAt: string;
-};
-
-const KINDS: {
-  kind: GrantKind;
-  label: string;
-  unit: string;
-  icon: React.ReactNode;
-  accent: string;
-  presets: number[];
-  hint: string;
-}[] = [
-  {
-    kind: 'flies',
-    label: 'Flies',
-    unit: 'flies',
-    icon: <Wind className="h-4 w-4" />,
-    accent: 'text-emerald-600 dark:text-emerald-400',
-    presets: [100, 500, 1000, 5000],
-    hint: 'Lands in the balance and in the fly ledger under the "admin" source, so the economy report still adds up.',
-  },
-  {
-    kind: 'premium',
-    label: 'Plus days',
-    unit: 'days',
-    icon: <Crown className="h-4 w-4" />,
-    accent: 'text-indigo-600 dark:text-indigo-400',
-    presets: [7, 30, 90, 365],
-    hint: 'Stacks onto whatever is left, so a gift to a current member extends rather than truncates.',
-  },
-  {
-    kind: 'item',
-    label: 'Cosmetic',
-    unit: '×',
-    icon: <Shirt className="h-4 w-4" />,
-    accent: 'text-violet-600 dark:text-violet-400',
-    presets: [1, 2, 3],
-    hint: 'Arrives marked unseen, so the wardrobe shows the new-item dot on their next visit.',
-  },
-  {
-    kind: 'background',
-    label: 'Background',
-    unit: '×',
-    icon: <ImageIcon className="h-4 w-4" />,
-    accent: 'text-sky-600 dark:text-sky-400',
-    presets: [1, 2, 3],
-    hint: 'Added to their background inventory; they still choose when to equip it.',
-  },
+const KINDS: { kind: GiftKind; label: string; icon: React.ReactNode }[] = [
+  { kind: 'item', label: 'Cosmetics', icon: <Shirt className="size-4" /> },
+  { kind: 'furniture', label: 'Furniture', icon: <Sofa className="size-4" /> },
+  { kind: 'flies', label: 'Flies', icon: <FlyMark size={20} /> },
+  { kind: 'premium', label: 'Plus days', icon: <Crown className="size-4" /> },
 ];
 
-const RARITY_COLORS: Record<string, string> = {
-  common: 'text-muted-foreground',
-  uncommon: 'text-emerald-500',
-  rare: 'text-sky-500',
-  epic: 'text-violet-500',
-  legendary: 'text-amber-500',
-};
+const PRESETS = { flies: [100, 500, 1000, 5000], premium: [7, 30, 90, 365] };
+const REASONS = ['Thank you', 'Bug compensation', 'Contest prize', 'Testing'];
+const MESSAGE_MS = 9000;
 
-const inputClass =
-  'h-10 w-full rounded-xl border border-border/60 bg-background px-3 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary';
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
-const REASON_MAX = 200;
-
-const kindMeta = (kind: GrantKind) => KINDS.find((k) => k.kind === kind)!;
-
-function describe(row: GrantRow) {
-  const meta = kindMeta(row.kind);
-  if (row.kind === 'flies') return `${row.amount.toLocaleString()} flies`;
-  if (row.kind === 'premium') return `${row.amount} Plus ${row.amount === 1 ? 'day' : 'days'}`;
-  return `${row.itemName ?? row.itemId} ×${row.amount} · ${meta.label}`;
-}
-
-function timeAgo(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const minutes = Math.round(diff / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return new Date(iso).toLocaleDateString();
-}
+type Message = { type: 'success' | 'error'; text: string; undo?: string[] };
+type Part = { kind: GiftKind; amount: number; itemId?: string };
 
 export function AdminGrantsManager() {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Player[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [target, setTarget] = useState<Player | null>(null);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const still = useReducedMotion();
 
-  const [kind, setKind] = useState<GrantKind>('flies');
-  const [amount, setAmount] = useState<number>(100);
-  const [itemId, setItemId] = useState<string>('');
-  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
-  const [catalogQuery, setCatalogQuery] = useState('');
+  const [player, setPlayer] = useState<Player | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [recent, setRecent] = useState<RecentPlayer[]>([]);
+
+  const [kind, setKind] = useState<GiftKind>('item');
+  const [lines, setLines] = useState<GiftLine[]>([]);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [amounts, setAmounts] = useState({ flies: 100, premium: 7 });
   const [reason, setReason] = useState('');
+  const [choosing, setChoosing] = useState(false);
 
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [cosmetics, setCosmetics] = useState<GiftItem[] | null>(null);
+  const [furniture, setFurniture] = useState<GiftItem[] | null>(null);
+  const [rows, setRows] = useState<GrantRow[] | null>(null);
+  const [sending, setSending] = useState(false);
   const [reverting, setReverting] = useState<string | null>(null);
-  const [grants, setGrants] = useState<GrantRow[]>([]);
-  const [message, setMessage] = useState<{
-    type: 'success' | 'error';
-    text: string;
-  } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
 
-  const meta = kindMeta(kind);
-  const needsItem = kind === 'item' || kind === 'background';
+  const requestIds = useRef(new Map<string, string>());
+  const playerId = useRef<string | null>(null);
+  const whoRef = useRef<HTMLDivElement>(null);
+  const reasonRef = useRef<HTMLInputElement>(null);
 
-  const flash = (type: 'success' | 'error', text: string) => {
-    setMessage({ type, text });
-    window.setTimeout(() => setMessage(null), 4000);
-  };
+  const byId = useMemo(
+    () => Object.fromEntries([...(cosmetics ?? []), ...(furniture ?? [])].map((item) => [item.id, item])) as Record<string, GiftItem>,
+    [cosmetics, furniture],
+  );
+  const picked = useMemo(() => new Set(lines.map((line) => line.item.id)), [lines]);
+  const focus = (focusId && lines.find((line) => line.item.id === focusId)?.item) || lines[lines.length - 1]?.item || null;
 
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setSearching(true);
-      try {
-        const res = await fetch(
-          `/api/admin/grants/users?q=${encodeURIComponent(query.trim())}`,
-          { credentials: 'include', signal: controller.signal },
-        );
-        const data = await res.json();
-        setResults(data.users ?? []);
-      } catch {
-        /* aborted or offline */
-      } finally {
-        setSearching(false);
-      }
-    }, 300);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [query]);
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), MESSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   useEffect(() => {
     fetch('/api/admin/campaigns/reward-catalog', { credentials: 'include' })
       .then((res) => res.json())
-      .then((data) => setCatalog(data.entries ?? []))
-      .catch(() => setCatalog([]));
+      .then((data) => setCosmetics((data.entries ?? []).filter((entry: { kind: string }) => entry.kind === 'item')))
+      .catch(() => setCosmetics([]));
+    fetch('/api/admin/grants/furniture', { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => setFurniture((data.items ?? []).map((item: GiftItem) => ({ ...item, kind: 'furniture' }))))
+      .catch(() => setFurniture([]));
   }, []);
 
-  const loadHistory = useCallback(async (userId?: string) => {
-    const url = userId
-      ? `/api/admin/grants?userId=${encodeURIComponent(userId)}&limit=30`
-      : '/api/admin/grants?limit=30';
+  const loadHistory = useCallback(async (userId: string | null) => {
+    let grants: GrantRow[] = [];
     try {
-      const res = await fetch(url, { credentials: 'include' });
-      const data = await res.json();
-      setGrants(data.grants ?? []);
+      const res = await fetch(`/api/admin/grants?limit=30${userId ? `&userId=${encodeURIComponent(userId)}` : ''}`, {
+        credentials: 'include',
+      });
+      grants = (await res.json()).grants ?? [];
     } catch {
-      setGrants([]);
+      grants = [];
+    }
+    if (playerId.current !== userId) return;
+    setRows(grants);
+    if (!userId) {
+      const people = new Map(grants.map((row) => [row.userId, row.userName ?? row.userId]));
+      setRecent([...people].slice(0, 6).map(([id, name]) => ({ id, name })));
     }
   }, []);
 
   useEffect(() => {
-    loadHistory(target?.id);
-  }, [target?.id, loadHistory]);
+    playerId.current = player?.id ?? null;
+    setRows(null);
+    void loadHistory(player?.id ?? null);
+  }, [player?.id, loadHistory]);
 
-  useEffect(() => {
-    setAmount(meta.presets[0]);
-    setItemId('');
-    setPendingId(null);
-  }, [kind, meta.presets]);
+  const pickPlayer = async (next: { id: string; name: string } | Player) => {
+    if ('flies' in next) setPlayer(next);
+    setOpening(next.id);
+    try {
+      const full = await fetchPlayer(next.id);
+      if (full) {
+        if ('flies' in next) setPlayer((now) => (now?.id === full.id ? full : now));
+        else setPlayer(full);
+      } else if (!('flies' in next)) {
+        setMessage({ type: 'error', text: `${isolate(next.name)} could not be opened. The account may be gone.` });
+      }
+    } catch {
+      if (!('flies' in next)) setMessage({ type: 'error', text: 'Network error. Try again.' });
+    } finally {
+      setOpening(null);
+    }
+  };
 
-  const pickable = useMemo(() => {
-    const wanted = kind === 'background' ? 'background' : 'item';
-    const needle = catalogQuery.trim().toLowerCase();
-    return catalog
-      .filter((entry) => entry.kind === wanted)
-      .filter(
-        (entry) =>
-          !needle ||
-          entry.name.toLowerCase().includes(needle) ||
-          entry.id.toLowerCase().includes(needle),
-      );
-  }, [catalog, catalogQuery, kind]);
+  const toggle = (item: GiftItem) => {
+    setLines((list) =>
+      list.some((line) => line.item.id === item.id)
+        ? list.filter((line) => line.item.id !== item.id)
+        : [...list, { item, amount: 1 }],
+    );
+    setFocusId(item.id);
+  };
 
-  const selectedEntry = catalog.find(
-    (entry) => entry.id === itemId && entry.kind === (kind === 'background' ? 'background' : 'item'),
-  );
+  const setLineAmount = (id: string, amount: number) =>
+    setLines((list) =>
+      amount < 1
+        ? list.filter((line) => line.item.id !== id)
+        : list.map((line) => (line.item.id === id ? { ...line, amount: Math.min(MAX_ITEM_AMOUNT, amount) } : line)),
+    );
 
-  const invalid = (() => {
-    if (!target) return 'Pick a player first';
-    if (!Number.isFinite(amount) || amount < 1) return 'Enter an amount';
-    if (needsItem && !itemId) return 'Pick something to give';
-    if (reason.trim().length < 3) return 'Write a reason';
-    return null;
-  })();
+  const pickKind = kind === 'item' || kind === 'furniture' ? kind : null;
+  const shelfItems = kind === 'furniture' ? furniture : cosmetics;
+  const inRoom = focus ? focus.kind === 'furniture' : kind === 'furniture';
+  const Preview = inRoom ? RoomGiftPreview : FrogPreview;
+  const amount = kind === 'flies' || kind === 'premium' ? amounts[kind] : 0;
+  const missing: { text: string; go: () => void } | null = !player
+    ? {
+        text: 'Choose a player',
+        go: () => {
+          whoRef.current?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+          document.getElementById('grant-player')?.focus({ preventScroll: true });
+        },
+      }
+    : pickKind && lines.length === 0
+      ? { text: 'Choose a gift', go: () => { if (!isDesktop) setChoosing(true); } }
+      : !pickKind && amount < 1
+        ? { text: 'Enter an amount', go: () => document.getElementById('grant-amount')?.focus() }
+        : reason.trim().length < REASON_MIN
+          ? { text: 'Add a reason', go: () => reasonRef.current?.focus() }
+          : null;
 
-  const summary = target
-    ? `${
-        kind === 'flies'
-          ? `${amount.toLocaleString()} flies`
-          : kind === 'premium'
-            ? `${amount} Plus ${amount === 1 ? 'day' : 'days'}`
-            : `${selectedEntry?.name ?? itemId} ×${amount}`
-      } → ${target.name}`
-    : '';
-
-  const arm = () => {
-    if (invalid) {
-      flash('error', invalid);
+  const send = async () => {
+    if (missing) {
+      missing.go();
       return;
     }
-    setPendingId(crypto.randomUUID());
-  };
-
-  const submit = async () => {
-    if (!pendingId || !target) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/admin/grants', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          requestId: pendingId,
-          userId: target.id,
-          kind,
-          amount,
-          itemId: needsItem ? itemId : undefined,
-          reason: reason.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        flash('error', data.error ?? 'Grant failed');
-        return;
+    if (!player || sending) return;
+    const parts: Part[] = pickKind
+      ? lines.map((line) => ({ kind: line.item.kind, amount: line.amount, itemId: line.item.id }))
+      : [{ kind, amount }];
+    const sent: string[] = [];
+    const sentItems = new Set<string>();
+    let problem: string | null = null;
+    setSending(true);
+    setMessage(null);
+    for (const part of parts) {
+      const key = [player.id, part.kind, part.itemId ?? '', part.amount].join('|');
+      const requestId = requestIds.current.get(key) ?? crypto.randomUUID();
+      requestIds.current.set(key, requestId);
+      try {
+        const res = await fetch('/api/admin/grants', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ requestId, userId: player.id, ...part, reason: reason.trim() }),
+        });
+        const data = await res.json();
+        requestIds.current.delete(key);
+        if (!res.ok || data.grant?.status === 'failed') {
+          problem = data.error ?? data.grant?.error ?? 'The gift did not go through.';
+          break;
+        }
+        sent.push(data.grant._id);
+        if (part.itemId) sentItems.add(part.itemId);
+      } catch {
+        problem = 'Network error. Press the button again, nothing will be given twice.';
+        break;
       }
-      flash(
-        'success',
-        data.duplicate
-          ? 'Already applied — this submission was counted once.'
-          : `Sent ${summary}`,
-      );
-      setPendingId(null);
+    }
+    if (problem) {
+      setLines((list) => list.filter((line) => !sentItems.has(line.item.id)));
+      setMessage({
+        type: 'error',
+        text: sent.length ? `${sent.length} of ${parts.length} given. ${problem}` : problem,
+        undo: sent.length ? sent : undefined,
+      });
+    } else {
+      setMessage({ type: 'success', text: `Gave ${giftText} to ${isolate(player.name)}`, undo: sent });
+      setLines([]);
+      setFocusId(null);
       setReason('');
-      await loadHistory(target.id);
-      const refreshed = await fetch(
-        `/api/admin/grants/users?q=${encodeURIComponent(target.id)}`,
-        { credentials: 'include' },
-      )
-        .then((r) => r.json())
-        .catch(() => null);
-      if (refreshed?.users?.[0]) setTarget(refreshed.users[0]);
-    } catch {
-      flash('error', 'Network error');
-    } finally {
-      setSubmitting(false);
     }
+    setSending(false);
+    await refresh();
   };
 
-  const revert = async (grantId: string) => {
-    setReverting(grantId);
-    try {
-      const res = await fetch('/api/admin/grants/revert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ grantId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        flash('error', data.error ?? 'Revert failed');
-        return;
-      }
-      const shortfall = data.grant?.revertResult?.shortfall ?? 0;
-      flash(
-        'success',
-        shortfall > 0
-          ? `Reverted — ${shortfall.toLocaleString()} already spent, so that much could not be taken back.`
-          : 'Reverted.',
-      );
-      await loadHistory(target?.id);
-    } catch {
-      flash('error', 'Network error');
-    } finally {
-      setReverting(null);
-    }
+  const refresh = async () => {
+    const id = playerId.current;
+    const [, fresh] = await Promise.all([loadHistory(id), id ? fetchPlayer(id).catch(() => null) : null]);
+    if (fresh) setPlayer((now) => (now?.id === fresh.id ? fresh : now));
   };
+
+  const revert = async (ids: string[]) => {
+    setReverting(ids[0]);
+    setMessage(null);
+    let shortfall = 0;
+    let problem: string | null = null;
+    for (const grantId of ids) {
+      try {
+        const res = await fetch('/api/admin/grants/revert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ grantId }),
+        });
+        const data = await res.json();
+        if (!res.ok) problem = data.error ?? 'It could not be taken back.';
+        shortfall += data.grant?.revertResult?.shortfall ?? 0;
+      } catch {
+        problem = 'Network error. Check the list below before trying again.';
+      }
+    }
+    setMessage(
+      problem
+        ? { type: 'error', text: problem }
+        : { type: 'success', text: shortfall > 0 ? `Taken back, except ${shortfall.toLocaleString()} already used.` : 'Taken back.' },
+    );
+    setReverting(null);
+    await refresh();
+  };
+
+  const giftText = kind === 'flies'
+    ? flyCount(amount)
+    : kind === 'premium'
+      ? plusDays(amount)
+      : lines.length === 1
+        ? `${lines[0].item.name}${lines[0].amount > 1 ? ` ×${lines[0].amount}` : ''}`
+        : `${lines.length} items`;
+  const plusBase = player?.premiumUntil ? Math.max(Date.now(), new Date(player.premiumUntil).getTime()) : Date.now();
+  const sendLabel = missing ? missing.text : `Give to ${player!.name}`;
 
   return (
-    <div className="px-4 pb-32 pt-5 md:px-8 md:pb-20 md:pt-8">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary shadow-[0_3px_0_0_hsl(var(--primary)/0.22)]">
-            <Gift className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-[26px] font-black leading-tight tracking-tight md:text-[30px]">
-              Give rewards
-            </h1>
-            <p className="text-sm font-medium text-muted-foreground">
-              Hand a player flies, Plus, a cosmetic or a background — every grant
-              logged, every grant reversible.
-            </p>
-          </div>
-        </div>
-
-        {message && (
-          <div
-            className={cn(
-              'rounded-xl px-4 py-3 text-sm font-bold',
-              message.type === 'success'
-                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                : 'bg-red-500/10 text-red-600 dark:text-red-400',
-            )}
-          >
-            {message.text}
-          </div>
-        )}
-
-        <Group step="1" title="Who" subtitle="Search by name, email, friend code or user id.">
-          {target ? (
-            <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-black text-primary">
-                {target.name.slice(0, 1).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-black">{target.name}</span>
-                  {target.isPremium && (
-                    <span className="rounded-md bg-indigo-500 px-1.5 py-0.5 text-[10px] font-black text-white">
-                      PLUS
-                    </span>
-                  )}
-                  {target.isGuest && (
-                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-black text-muted-foreground">
-                      GUEST
-                    </span>
-                  )}
-                </div>
-                <p className="truncate text-xs font-medium text-muted-foreground">
-                  {target.email ?? 'no email'} · {target.flies.toLocaleString()} flies
-                  {target.premiumUntil
-                    ? ` · Plus until ${new Date(target.premiumUntil).toLocaleDateString()}`
-                    : ''}
-                </p>
-                <p className="truncate font-mono text-[10px] text-muted-foreground/70">
-                  {target.id}
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setTarget(null);
-                  setPendingId(null);
-                  setQuery('');
-                }}
-                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                aria-label="Change player"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Name, email, friend code or user id"
-                  className={cn(inputClass, 'pl-9')}
-                />
-                {searching && (
-                  <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-                )}
-              </div>
-              {results.length > 0 && (
-                <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl bg-muted/40 p-1.5">
-                  {results.map((player) => (
-                    <button
-                      key={player.id}
-                      onClick={() => setTarget(player)}
-                      className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-background"
-                    >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-black text-primary">
-                        {player.name.slice(0, 1).toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-black">
-                          {player.name}
-                          {player.isPremium && (
-                            <span className="ml-1.5 text-[10px] font-black text-indigo-500">
-                              PLUS
-                            </span>
-                          )}
-                        </span>
-                        <span className="block truncate text-[11px] font-medium text-muted-foreground">
-                          {player.email ?? player.id}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-[11px] font-black text-muted-foreground">
-                        {player.flies.toLocaleString()} flies
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {query.trim().length >= 2 && !searching && results.length === 0 && (
-                <p className="px-1 text-xs font-medium text-muted-foreground">
-                  Nobody matches “{query.trim()}”.
-                </p>
-              )}
-            </div>
-          )}
-        </Group>
-
-        <Group step="2" title="What" subtitle={meta.hint}>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {KINDS.map((entry) => (
-              <button
-                key={entry.kind}
-                onClick={() => setKind(entry.kind)}
-                className={cn(
-                  'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-black transition-colors',
-                  kind === entry.kind
-                    ? 'border-primary/50 bg-primary/10 text-foreground'
-                    : 'border-border/60 bg-muted/30 text-muted-foreground hover:bg-muted/60',
-                )}
-              >
-                <span className={kind === entry.kind ? entry.accent : ''}>
-                  {entry.icon}
-                </span>
-                {entry.label}
-              </button>
-            ))}
-          </div>
-
-          {needsItem && (
-            <div className="space-y-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={catalogQuery}
-                  onChange={(event) => setCatalogQuery(event.target.value)}
-                  placeholder={`Search ${kind === 'background' ? 'backgrounds' : 'cosmetics'}`}
-                  className={cn(inputClass, 'pl-9')}
-                />
-              </div>
-              <div className="max-h-60 space-y-1 overflow-y-auto rounded-xl bg-muted/40 p-1.5">
-                {pickable.length === 0 && (
-                  <p className="px-2 py-3 text-xs font-medium text-muted-foreground">
-                    Nothing matches.
-                  </p>
-                )}
-                {pickable.map((entry) => (
-                  <button
-                    key={entry.id}
-                    onClick={() => {
-                      setItemId(entry.id);
-                      setPendingId(null);
-                    }}
-                    className={cn(
-                      'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors',
-                      itemId === entry.id ? 'bg-background ring-1 ring-primary/40' : 'hover:bg-background',
-                    )}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-black">
-                        {entry.name}
-                      </span>
-                      <span
-                        className={cn(
-                          'block truncate text-[10px] font-bold',
-                          RARITY_COLORS[entry.rarity] ?? 'text-muted-foreground',
-                        )}
-                      >
-                        {entry.rarity}
-                        {entry.slot ? ` · ${entry.slot}` : ''} · {entry.id}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                value={Number.isFinite(amount) ? amount : ''}
-                min={1}
-                onChange={(event) => {
-                  setAmount(Math.floor(Number(event.target.value)));
-                  setPendingId(null);
-                }}
-                className={cn(inputClass, 'w-32')}
+    <AdminPage wide title="Give rewards" subtitle="Everything you give is logged and can be taken back." icon={<Gift />}>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
+          <div ref={whoRef}>
+            <AdminCard title="Who gets it?">
+              <PlayerPicker
+                player={player}
+                recent={recent}
+                opening={opening}
+                onPick={pickPlayer}
+                onClear={() => setPlayer(null)}
               />
-              <span className="text-xs font-black text-muted-foreground">
-                {meta.unit}
-              </span>
-            </div>
-            {meta.presets.map((preset) => (
-              <button
-                key={preset}
-                onClick={() => {
-                  setAmount(preset);
-                  setPendingId(null);
-                }}
-                className={cn(
-                  'rounded-lg px-2.5 py-1.5 text-xs font-black transition-colors',
-                  amount === preset
-                    ? 'bg-primary/10 text-primary'
-                    : 'bg-muted/60 text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {preset.toLocaleString()}
-              </button>
-            ))}
+            </AdminCard>
           </div>
-        </Group>
 
-        <Group
-          step="3"
-          title="Why"
-          subtitle="The reason is stored with the grant. Write what a teammate reading this log in three months would need."
-        >
-          <input
-            value={reason}
-            maxLength={REASON_MAX}
-            onChange={(event) => {
-              setReason(event.target.value);
-              setPendingId(null);
-            }}
-            placeholder="Compensation for the 12 Aug sync bug (ticket #204)"
-            className={inputClass}
-          />
-
-          {pendingId ? (
-            <div className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
-              <div className="flex items-start gap-2 text-sm">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                <div>
-                  <p className="font-black text-foreground">{summary}</p>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    This lands on a real account right away.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2">
+          <AdminCard title="What do they get?">
+            <div role="group" aria-label="Type of gift" className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-muted/70 p-1">
+              {KINDS.map((entry) => (
                 <button
-                  onClick={submit}
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-black text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                >
-                  {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Gift className="h-4 w-4" />
-                  )}
-                  Confirm grant
-                </button>
-                <button
-                  onClick={() => setPendingId(null)}
-                  disabled={submitting}
-                  className="rounded-xl bg-muted px-4 py-2 text-sm font-black text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              onClick={arm}
-              disabled={!!invalid}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-black text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
-            >
-              <Gift className="h-4 w-4" />
-              {invalid ?? 'Review grant'}
-            </button>
-          )}
-        </Group>
-
-        <Group
-          title={target ? `Grants to ${target.name}` : 'Recent grants'}
-          subtitle="Who gave what, to whom, and why. Reverting writes the inverse — it never erases the row."
-        >
-          {grants.length === 0 ? (
-            <p className="text-xs font-medium text-muted-foreground">
-              Nothing here yet.
-            </p>
-          ) : (
-            <div className="space-y-1.5">
-              {grants.map((row) => (
-                <div
-                  key={row._id}
+                  key={entry.kind}
+                  type="button"
+                  aria-pressed={kind === entry.kind}
+                  onClick={() => setKind(entry.kind)}
                   className={cn(
-                    'flex items-center gap-3 rounded-xl bg-muted/40 px-3 py-2.5',
-                    row.status === 'reverted' && 'opacity-60',
-                    row.status === 'failed' && 'ring-1 ring-red-500/40',
+                    'flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[12.5px] sm:min-h-11 sm:flex-row sm:gap-1.5 sm:text-[13px] font-black transition-colors',
+                    kind === entry.kind ? 'bg-card text-foreground shadow-[0_2px_0_0_hsl(var(--border))]' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  <span className={cn('shrink-0', kindMeta(row.kind).accent)}>
-                    {kindMeta(row.kind).icon}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-black">
-                      {describe(row)}
-                      {!target && (
-                        <span className="font-bold text-muted-foreground">
-                          {' '}
-                          → {row.userName ?? row.userId}
-                        </span>
-                      )}
-                      {row.status === 'reverted' && (
-                        <span className="ml-1.5 text-[10px] font-black uppercase text-muted-foreground">
-                          reverted
-                        </span>
-                      )}
-                      {row.status === 'failed' && (
-                        <span className="ml-1.5 text-[10px] font-black uppercase text-red-500">
-                          failed
-                        </span>
-                      )}
-                    </p>
-                    <p className="truncate text-[11px] font-medium text-muted-foreground">
-                      {row.reason} · {row.adminEmail} · {timeAgo(row.createdAt)}
-                      {row.revertedByEmail ? ` · undone by ${row.revertedByEmail}` : ''}
-                      {row.error ? ` · ${row.error}` : ''}
-                    </p>
-                  </div>
-                  {row.status === 'applied' && (
-                    <button
-                      onClick={() => revert(row._id)}
-                      disabled={reverting === row._id}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-black text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50"
-                    >
-                      {reverting === row._id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Undo2 className="h-3.5 w-3.5" />
-                      )}
-                      Revert
-                    </button>
-                  )}
-                </div>
+                  <span className="grid h-5 place-items-center">{entry.icon}</span>
+                  {entry.label}
+                </button>
               ))}
             </div>
+            {pickKind ? (
+              isDesktop ? (
+                <GiftGrid
+                  key={pickKind}
+                  kind={pickKind}
+                  items={shelfItems ?? []}
+                  loaded={shelfItems !== null}
+                  picked={picked}
+                  player={player}
+                  onToggle={toggle}
+                  className="h-[max(440px,calc(100dvh-400px))]"
+                />
+              ) : (
+                <PondButton variant="secondary" onClick={() => setChoosing(true)} className="w-full">
+                  <Plus className="size-4" strokeWidth={3} />
+                  {`${lines.length ? 'Add' : 'Choose'} ${kind === 'furniture' ? 'furniture' : 'cosmetics'}`}
+                </PondButton>
+              )
+            ) : (kind === 'flies' || kind === 'premium') && (
+              <div className="grid gap-3 sm:grid-cols-[180px_1fr] sm:items-center">
+                <input
+                  id="grant-amount"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={AMOUNT_LIMITS[kind]}
+                  value={amount || ''}
+                  aria-label={kind === 'flies' ? 'Number of flies' : 'Number of Plus days'}
+                  onChange={(event) => {
+                    const next = Math.floor(Number(event.target.value));
+                    setAmounts((now) => ({ ...now, [kind]: Math.min(AMOUNT_LIMITS[kind], Math.max(0, next || 0)) }));
+                  }}
+                  className={cn(inputClass, 'h-12 text-lg font-black tabular-nums lg:h-12')}
+                />
+                <div className="flex flex-wrap gap-1.5 [&>button]:min-h-10 [&>button]:px-4">
+                  {PRESETS[kind].map((preset) => (
+                    <Chip key={preset} active={amount === preset} onClick={() => setAmounts((now) => ({ ...now, [kind]: preset }))}>
+                      {preset.toLocaleString()}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+          </AdminCard>
+        </div>
+
+        <AdminCard className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-48px)] lg:overflow-y-auto">
+          {pickKind ? (
+            <>
+              <Preview player={player} byId={byId} lines={lines} focus={focus} size={190} className="w-full" />
+              {lines.length === 0 ? (
+                <p className="pt-3 text-center text-[13px] font-semibold text-muted-foreground">
+                  {`Pick ${kind === 'furniture' ? 'a piece to see it in' : 'an item to see it on'} ${player ? `${isolate(player.name)}'s` : 'the'} ${kind === 'furniture' ? 'room' : 'frog'}.`}
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-2 lg:max-h-[164px] lg:overflow-y-auto lg:overscroll-contain">
+                  {lines.map((line) => (
+                    <li key={line.item.id} className="flex items-center gap-2.5">
+                      <button type="button" onClick={() => setFocusId(line.item.id)} aria-label={`Show ${line.item.name}`} className="rounded-xl">
+                        <GiftArt item={line.item} className="size-12 rounded-xl" />
+                      </button>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 text-[13.5px] font-black leading-tight">{line.item.name}</span>
+                        {ownedCount(player, line.item) > 0 && (
+                          <span className="text-[12px] font-bold text-primary">Already has {ownedCount(player, line.item)}</span>
+                        )}
+                      </span>
+                      <Stepper amount={line.amount} name={line.item.name} onChange={(next) => setLineAmount(line.item.id, next)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <div className={cn('flex items-center gap-4 rounded-2xl p-4', PLAIN_TONE)}>
+              <span className="grid size-14 shrink-0 place-items-center text-primary">
+                {kind === 'flies' ? <FlyMark size={52} /> : <Crown className="size-10" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-lg font-black leading-tight">{giftText}</span>
+                {player && amount > 0 && (
+                  <span className="mt-1 block text-[13px] font-semibold text-muted-foreground">
+                    {kind === 'flies'
+                      ? `Balance becomes ${(player.flies + amount).toLocaleString()}`
+                      : `Plus until ${new Date(plusBase + amount * 86_400_000).toLocaleDateString()}`}
+                  </span>
+                )}
+              </span>
+            </div>
           )}
-        </Group>
+
+          <label className="mt-5 block text-[13px] font-black" htmlFor="grant-reason">Reason</label>
+          <input
+            id="grant-reason"
+            ref={reasonRef}
+            value={reason}
+            maxLength={REASON_MAX}
+            dir="auto"
+            autoComplete="off"
+            onChange={(event) => setReason(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) void send();
+            }}
+            placeholder="Only admins see this"
+            className={cn(inputClass, 'mt-1.5')}
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5 [&>button]:min-h-9">
+            {REASONS.map((entry) => (
+              <Chip key={entry} active={reason === entry} onClick={() => setReason(entry)}>{entry}</Chip>
+            ))}
+          </div>
+          <PondButton
+            onClick={send}
+            loading={sending}
+            variant={missing ? 'secondary' : 'primary'}
+            className="mt-5 hidden min-h-12 w-full text-[15px] lg:inline-flex lg:min-h-12"
+          >
+            {!missing && !sending && <Gift className="size-[18px] shrink-0" />}
+            <span className="truncate">{sendLabel}</span>
+          </PondButton>
+        </AdminCard>
       </div>
-    </div>
+
+      <div className="mt-5">
+        <GrantHistory rows={rows} player={player} byId={byId} reverting={reverting} onRevert={(id) => revert([id])} />
+      </div>
+
+      {!isDesktop && (
+        <div className="fixed inset-x-0 bottom-0 z-[60] flex items-center gap-3 border-t border-border bg-card px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
+          {pickKind && lines.length > 0 && (
+            <span className="flex shrink-0 -space-x-3">
+              {lines.slice(0, 3).map((line) => (
+                <GiftArt key={line.item.id} item={line.item} className="size-11 rounded-xl ring-2 ring-card" />
+              ))}
+            </span>
+          )}
+          <PondButton onClick={send} loading={sending} variant={missing ? 'secondary' : 'primary'} className="min-h-12 min-w-0 flex-1 text-[15px]">
+            {!missing && !sending && <Gift className="size-[18px] shrink-0" />}
+            <span className="truncate">{sendLabel}</span>
+          </PondButton>
+        </div>
+      )}
+
+      {!isDesktop && pickKind && (
+        <GiftSheet
+          kind={pickKind}
+          open={choosing}
+          onClose={() => setChoosing(false)}
+          items={shelfItems ?? []}
+          loaded={shelfItems !== null}
+          byId={byId}
+          lines={lines}
+          focus={focus}
+          player={player}
+          onToggle={toggle}
+        />
+      )}
+
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[70] flex justify-center px-4 lg:bottom-6 lg:pl-[var(--admin-sidebar-w,0px)]">
+        <AnimatePresence>
+          {message && (
+            <motion.div
+              initial={{ opacity: 0, y: still ? 0 : 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: still ? 0 : 16 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="pointer-events-auto flex w-full max-w-md items-center gap-2.5 rounded-2xl border border-border bg-card py-2 pl-4 pr-2 text-[13.5px] font-bold shadow-[0_6px_28px_rgba(0,0,0,0.22)]"
+            >
+              {message.type === 'success'
+                ? <CheckCircle2 className="size-5 shrink-0 text-primary" />
+                : <XCircle className="size-5 shrink-0 text-red-600 dark:text-red-400" />}
+              <span className="min-w-0 flex-1 py-1.5 leading-snug">{message.text}</span>
+              {message.undo && (
+                <PondButton variant="ghost" size="sm" className="shrink-0 text-primary" onClick={() => revert(message.undo!)}>Undo</PondButton>
+              )}
+              <button type="button" onClick={() => setMessage(null)} aria-label="Dismiss" className="grid size-10 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted">
+                <X className="size-4" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </AdminPage>
   );
 }
 
-function Group({
-  step,
-  title,
-  subtitle,
-  children,
-}: {
-  step?: string;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
+function Stepper({ amount, name, onChange }: { amount: number; name: string; onChange: (next: number) => void }) {
+  const button = 'grid size-10 place-items-center rounded-xl text-foreground transition-colors hover:bg-muted active:scale-95 lg:size-9';
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6">
-      <div className="flex items-start gap-2.5">
-        {step && (
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-black text-muted-foreground">
-            {step}
-          </span>
-        )}
-        <div>
-          <h2 className="text-sm font-black tracking-tight text-foreground">
-            {title}
-          </h2>
-          {subtitle && (
-            <p className="text-xs font-medium leading-snug text-muted-foreground">
-              {subtitle}
-            </p>
-          )}
-        </div>
-      </div>
-      {children}
-    </section>
+    <span className="flex shrink-0 items-center rounded-xl border border-border bg-background">
+      <button type="button" onClick={() => onChange(amount - 1)} aria-label={amount > 1 ? `One less ${name}` : `Remove ${name}`} className={button}>
+        {amount > 1 ? <Minus className="size-4" strokeWidth={3} /> : <X className="size-4 text-muted-foreground" strokeWidth={3} />}
+      </button>
+      <span className="min-w-6 text-center text-[14px] font-black tabular-nums">{amount}</span>
+      <button type="button" onClick={() => onChange(amount + 1)} aria-label={`One more ${name}`} className={button}>
+        <Plus className="size-4" strokeWidth={3} />
+      </button>
+    </span>
   );
 }

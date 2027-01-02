@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Check, ChevronRight, ChevronsRight, Clock3, MessageCircle, Zap } from 'lucide-react';
+import { Check, ChevronRight, ChevronsRight, Clock3, Zap } from 'lucide-react';
 import { PondMeter, TrainMarker } from '@/components/ui/PondMeter';
 import { cn } from '@/lib/utils';
 import {
@@ -84,7 +84,7 @@ export function FrogEnergyDeck({
         onClick={onTalk}
         className={cn(BAR, 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-safe:transition-transform motion-safe:active:scale-[0.98]', className)}
       >
-        <MessageCircle aria-hidden className="h-4 w-4 shrink-0 text-amber-300" />
+        <TrainMarker className="h-5 w-6 shrink-0" />
         <span className="min-w-0 truncate">{who} is back!</span>
         {phase === 'charging' && (
           <span className="ml-auto flex shrink-0 items-center gap-1 text-amber-300" aria-label={`${status.energy} of ${status.max} energy`}>

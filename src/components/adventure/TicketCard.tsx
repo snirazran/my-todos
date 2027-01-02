@@ -69,7 +69,7 @@ export function TicketCard({
           ))}
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/packs/pack-simple.webp" alt="" draggable={false} className="ticket-card-gift h-[66px] w-[48px] shrink-0 object-contain" />
+        <img src="/packs/pack-simple-holo.webp" alt="" draggable={false} className="ticket-card-gift h-[66px] w-[48px] shrink-0 object-contain" />
       </div>
     </div>
   );

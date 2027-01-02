@@ -7,14 +7,24 @@ import { create } from 'zustand';
  */
 interface RiveInteractionPauseStore {
   count: number;
+  covers: number;
   acquire: () => void;
   release: () => void;
+  cover: () => void;
+  uncover: () => void;
 }
 
 export const useRiveInteractionPause = create<RiveInteractionPauseStore>(
   (set) => ({
     count: 0,
+    covers: 0,
     acquire: () => set((s) => ({ count: s.count + 1 })),
     release: () => set((s) => ({ count: Math.max(0, s.count - 1) })),
+    cover: () => set((s) => ({ count: s.count + 1, covers: s.covers + 1 })),
+    uncover: () =>
+      set((s) => ({
+        count: Math.max(0, s.count - 1),
+        covers: Math.max(0, s.covers - 1),
+      })),
   }),
 );

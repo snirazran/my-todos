@@ -9,6 +9,7 @@ export async function sendPlusPush(
     body: string;
     type: 'plus_trial_reminder' | 'plus_trial_ending' | 'plus_preview_ending';
     path?: string;
+    ttl?: number;
   },
 ) {
   try {
@@ -17,7 +18,7 @@ export async function sendPlusPush(
     if (!prefs?.enabled) return false;
     return await sendNote(userId, prefs.fcmTokens ?? [],
       { title: opts.title, body: opts.body, template: opts.type },
-      { type: opts.type, path: opts.path ?? '/' }, 'account');
+      { type: opts.type, path: opts.path ?? '/' }, 'account', opts.ttl);
   } catch {
     return false;
   }

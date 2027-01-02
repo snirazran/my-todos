@@ -52,7 +52,7 @@ export function AddFriendsSheet({
                 fully legible. */}
             <div className="relative shrink-0">
               <img
-                src="/pond/better-together.webp"
+                src="/lake/better-together.webp"
                 alt="Two frogs on neighbouring lily pads waving as a fly passes between them"
                 className="h-[22dvh] max-h-[210px] w-full object-cover object-[center_68%] sm:h-[230px] sm:max-h-none"
               />

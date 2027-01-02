@@ -6,6 +6,7 @@ import connectMongo from '@/lib/mongoose';
 import UserModel from '@/lib/models/User';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { loadPreviewOutfits, readPlusEarned } from '@/lib/plus/earned';
+import { loadPlusStory } from '@/lib/plus/storyServer';
 import { loadPreviewSeason } from '@/lib/quests/seasonSets';
 import {
   PLUS_PREVIEW_DAYS,
@@ -19,6 +20,7 @@ const FIELDS =
   'createdAt onboardingCompleted premiumUntil plusSubscription plusPreview plusEarned wardrobe.inventory wardrobe.flyDaily quests.seasons';
 
 type LeanUser = {
+  _id: string;
   createdAt?: Date;
   onboardingCompleted?: boolean;
   premiumUntil?: Date | null;
@@ -39,14 +41,17 @@ async function load(userId: string) {
 async function respond(user: LeanUser | null, req: NextRequest) {
   const earned = readPlusEarned(user?.plusEarned);
   const preview = plusPreviewState(user);
-  const [season, outfits] = await Promise.all([
-    loadPreviewSeason(user, req.nextUrl.searchParams.get('timezone') || 'UTC'),
+  const timezone = req.nextUrl.searchParams.get('timezone') || 'UTC';
+  const [season, story, outfits] = await Promise.all([
+    loadPreviewSeason(user, timezone),
+    loadPlusStory(user, preview, timezone),
     preview.offer ? loadPreviewOutfits(earned, preview.startedAt, user?.wardrobe?.inventory) : [],
   ]);
   return NextResponse.json(
     {
       preview,
       earned: { flies: earned.flies, rareItems: earned.rareItems, outfits },
+      story,
       ...season,
     },
     { headers: { 'Cache-Control': 'no-store' } },
@@ -91,6 +96,7 @@ export async function POST(req: NextRequest) {
           premiumUntil: endsAt,
           plusEarned: {
             since: `preview:${startedAt.toISOString()}`,
+            tracked: true,
             flies: 0,
             rareItems: 0,
           },

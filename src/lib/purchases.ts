@@ -8,7 +8,8 @@ import { FLY_PACKS, getFlyPack, getFlyPackForProduct, type FlyPackId } from '@/l
 import { parseProductRef, type ProductRef } from '@/lib/campaigns/productRef';
 import type { PriceQuote } from '@/lib/campaigns/tokens';
 import { markNegativeMoment } from '@/lib/rateApp';
-import { formatTrialPeriod, parseTrialPeriod, type TrialPeriod } from '@/lib/plusPaywall';
+import { formatTrialPeriod, parseTrialPeriod } from '@/lib/plusPaywall';
+import type { TrialPeriod } from '@/lib/plus/trialDates';
 
 export type PlusPlan = 'yearly' | 'monthly';
 export type PurchaseOutcome = 'purchased' | 'cancelled';

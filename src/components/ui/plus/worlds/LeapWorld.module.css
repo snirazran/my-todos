@@ -1,0 +1,5 @@
+.prize { position: absolute; left: 0; top: 0; z-index: 3; display: grid; place-items: center; visibility: hidden; will-change: transform; }
+.art { width: 100%; height: 100%; }
+.pack { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.label { position: absolute; left: 0; top: 0; z-index: 7; visibility: hidden; will-change: transform; }
+.goal { position: absolute; left: 0; top: 0; z-index: 3; visibility: hidden; }

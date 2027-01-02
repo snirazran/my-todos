@@ -28,7 +28,7 @@ const CATEGORY_CONFIG: Record<
   { label: string; icon: React.ReactNode }
 > = {
   all: { label: 'All', icon: <Sparkles className="w-5 h-5" /> },
-  container: { label: 'Gifts', icon: <Gift className="w-5 h-5" /> },
+  container: { label: 'Packs', icon: <Gift className="w-5 h-5" /> },
   skin: { label: 'Skins', icon: <Paintbrush className="w-5 h-5" /> },
   hat: { label: 'Hats', icon: <Crown className="w-5 h-5" /> },
   body: { label: 'Body', icon: <Shirt className="w-5 h-5" /> },

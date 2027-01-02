@@ -1,5 +1,13 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
+import {
+  Auth,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -9,6 +17,23 @@ const firebaseConfig = {
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
+
+function createAuth(firebaseApp: FirebaseApp) {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) {
+    return getAuth(firebaseApp);
+  }
+  try {
+    return initializeAuth(firebaseApp, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        browserSessionPersistence,
+      ],
+    });
+  } catch {
+    return getAuth(firebaseApp);
+  }
+}
 
 let app: FirebaseApp | undefined;
 let authInstance: Auth | undefined;
@@ -20,7 +45,7 @@ try {
   ) {
     if (firebaseConfig.apiKey) {
       app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-      authInstance = getAuth(app);
+      authInstance = createAuth(app);
     } else {
       console.error(
         'Firebase not initialized: Missing NEXT_PUBLIC_FIREBASE_API_KEY. Check your .env.local or Vercel Environment Variables.',

@@ -142,7 +142,7 @@ export function CrossPlatformGiftBanner() {
             <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/20" />
             <div className="flex items-center gap-3 py-2.5 pl-3 pr-2">
               <motion.img
-                src="/packs/pack-simple.webp"
+                src="/packs/pack-simple-holo.webp"
                 alt=""
                 width={32}
                 height={48}

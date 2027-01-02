@@ -1,0 +1,30 @@
+.day {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 26%);
+  will-change: transform;
+}
+.disc {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 3px solid rgb(255 255 255 / 30%);
+  border-radius: 50%;
+  background: rgb(20 6 30 / 34%);
+  color: transparent;
+}
+.day[data-state="on"] .disc { border-color: #6b2b05; background: linear-gradient(#ffe27a, #ffab1f); box-shadow: inset 0 -4px 0 #e47a0c, 0 4px 0 rgb(40 8 10 / 50%); color: #fff; }
+.day[data-state="on"] .disc svg { filter: drop-shadow(0 2px 0 #a34e05); }
+.day[data-state="missed"] .disc { border: 3px dashed #ff8d8d; background: rgb(120 10 30 / 45%); color: #ff9d9d; }
+.day[data-state="saved"] .disc { border-color: #0f6e4e; background: radial-gradient(#e6fff4, #8ee7bd); box-shadow: 0 0 0 5px rgb(150 255 210 / 34%); }
+.pad { position: absolute; left: 0; top: 0; z-index: 7; width: 112px; height: 112px; visibility: hidden; cursor: grab; will-change: transform; }
+.pad svg { width: 100%; height: 100%; }

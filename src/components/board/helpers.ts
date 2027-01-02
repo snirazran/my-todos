@@ -11,6 +11,7 @@ export type Task = {
   type?: 'weekly' | 'regular' | 'backlog';
   completed?: boolean;
   tags?: string[];
+  sectionId?: string | null;
   notes?: string;
   checklist?: { id: string; text: string; done: boolean }[];
   repeatMode?:

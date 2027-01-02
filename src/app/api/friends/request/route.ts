@@ -8,6 +8,7 @@ import FriendRequestModel, { type FriendRequestSource } from '@/lib/models/Frien
 import { normalizeFriendCode, areFriends, createFriendship } from '@/lib/friends/code';
 import { notifyFriendUpdate, notifyFriendsChanged } from '@/lib/taskSync';
 import { sendBuddyPush } from '@/lib/buddy/push';
+import { requestResting } from '@/lib/friends/profileServer';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { getCachedCatalog, buildById } from '@/lib/skins/getCatalog';
 import { equippedToIndices } from '@/lib/friends/indices';
@@ -82,6 +83,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, autoAccepted: true });
     }
 
+    if (body.toUserId && (await requestResting(userId, targetId))) {
+      return NextResponse.json({ ok: true, pending: true });
+    }
+
     const source: FriendRequestSource = body.source ?? 'code';
     const result = await FriendRequestModel.updateOne(
       { fromUserId: userId, toUserId: targetId, status: 'pending' },
@@ -139,7 +144,7 @@ export async function GET() {
     const incoming = requests.map((r) => ({
       id: r._id,
       fromUserId: r.fromUserId,
-      name: senderById.get(r.fromUserId)?.name ?? '',
+      name: r.source === 'league' || r.source === 'game' ? '' : senderById.get(r.fromUserId)?.name ?? '',
       frogName: senderById.get(r.fromUserId)?.frogName ?? 'Frog',
       indices: equippedToIndices(senderById.get(r.fromUserId)?.wardrobe?.equipped, itemsById),
       createdAt: r.createdAt,

@@ -15,6 +15,7 @@ export type CatalogItemDoc = {
   variantGroup?: string | null;
   color?: string | null;
   seasonMonth?: string | null;
+  puzzleUntil?: Date | null;
 };
 
 const CatalogItemSchema = new Schema<CatalogItemDoc>(
@@ -32,6 +33,7 @@ const CatalogItemSchema = new Schema<CatalogItemDoc>(
     variantGroup: { type: String, default: null },
     color: { type: String, default: null },
     seasonMonth: { type: String, default: null },
+    puzzleUntil: { type: Date, default: null },
   },
   { collection: 'catalogItems' },
 );

@@ -1,0 +1,45 @@
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 232px;
+  height: 250px;
+  border: 8px solid #ffc43a;
+  border-radius: 40px;
+  background: radial-gradient(circle at 50% 42%, #fffdf2, #ffe6a4 62%, #ffcf63);
+  box-shadow: 0 9px 0 #8a4b04, 0 24px 44px rgb(0 0 0 / 34%);
+  will-change: transform;
+}
+.card > span { position: absolute; inset: -12px; }
+.item { position: absolute; left: 0; top: 0; z-index: 5; width: 240px; height: 240px; visibility: hidden; will-change: transform; }
+.frog { position: absolute; left: 0; top: 0; z-index: 3; width: 330px; height: 358px; visibility: hidden; will-change: transform; }
+.pad { position: absolute; left: 0; top: 0; z-index: 2; width: 300px; visibility: hidden; }
+.pad svg { display: block; width: 100%; overflow: visible; }
+.lock { position: absolute; left: 0; top: 0; z-index: 7; width: 98px; height: 117px; will-change: transform; }
+.lock svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.price { position: absolute; left: 0; top: 0; z-index: 7; display: flex; align-items: center; gap: 4px; visibility: hidden; will-change: transform; }
+.price > span { position: relative; width: 78px; height: 78px; }
+.price > b { font-size: 96px; }
+.off {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  width: 98px;
+  height: 98px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  background: #ff3f74;
+  box-shadow: 0 5px 0 #a3124a;
+  color: #fff;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -.03em;
+  line-height: .95;
+  visibility: hidden;
+}
+.off small { font-size: 18px; font-weight: 900; letter-spacing: 0; }

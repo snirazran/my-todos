@@ -6,6 +6,7 @@ import { Heart, Sparkle } from 'lucide-react';
 import Fly from '@/components/ui/fly';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
+import { LakeArt } from '@/components/ui/friends/Lake';
 import { GiftRive } from '@/components/ui/gift-box/GiftBox';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
@@ -43,7 +44,6 @@ const CONFETTI = Array.from({ length: 34 }, (_, i) => ({
 const MOTES = Array.from({ length: 9 }, (_, i) => ({ left: 8 + ((i * 37) % 86), top: 40 + ((i * 11) % 34), delay: i * 0.7, x: (i % 2 ? 1 : -1) * (12 + i * 2) }));
 
 export type InviteSceneHandle = {
-  giftSpot: (slot?: string) => DOMRect | null;
   cheer: (emote: FrogEmote) => void;
   friendCheer: (emote: FrogEmote) => void;
 };
@@ -66,7 +66,6 @@ function Actor({ side, indices, delay, label, value, live, children, frogRef }: 
         left: `${x}%`, top: `${PAD_Y}%`, width: `${FROG_W * 100}%`, aspectRatio: '128 / 144',
         transform: `translate(-50%, ${-FROG_FEET * 100}%)`,
       }}>
-        <span aria-hidden className="absolute inset-x-[16%] top-[76%] h-[8%] rounded-[50%] bg-[#173a12]/35 blur-[3px]" />
         {reduce || !live
           ? reduce && <FrogSnapshot width="100%" height="100%" indices={indices} visualOffsetY={0} />
           : <Frog ref={frogRef} width="100%" height="100%" indices={indices} visualOffsetY={0} arrive="drop" arriveDelay={delay} fidget />}
@@ -106,21 +105,19 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
   phase: InvitePhase;
   live: boolean;
   gift: GiftOption | null;
-  worn: InviteItem | null;
   reward: RewardTier | null;
   rewardLabel: string;
   myIndices?: FrogIndices;
   boxLanded: boolean;
   boxFalling: boolean;
-}>(function InviteScene({ width, shift, phase, live, gift, worn, reward, rewardLabel, myIndices, boxLanded, boxFalling }, ref) {
+}>(function InviteScene({ width, shift, phase, live, gift, reward, rewardLabel, myIndices, boxLanded, boxFalling }, ref) {
   const reduce = useReducedMotion();
   const me = useRef<FrogHandle | null>(null);
   const friend = useRef<FrogHandle | null>(null);
-  const friendSpot = useRef<HTMLSpanElement | null>(null);
   const flies = reward && !reward.item ? rewardFlies(reward) : 0;
   const myLook = useMemo(() => wear(myIndices, reward?.item), [myIndices, reward?.item]);
-  const friendLook = useMemo(() => wear(PLAIN_FROG, phase === 'pick' ? worn : null), [phase, worn]);
   const item = gift?.item ?? null;
+  const friendLook = useMemo(() => wear(PLAIN_FROG, phase === 'pick' ? item : null), [phase, item]);
   const height = width * SCENE_RATIO;
   const liftWidth = width * LIFT_W;
   const frogHeight = width * FROG_W * 1.125;
@@ -130,12 +127,6 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
   } as CSSProperties;
 
   useImperativeHandle(ref, () => ({
-    giftSpot: (slot = 'hat') => {
-      const rect = friendSpot.current?.getBoundingClientRect();
-      if (!rect) return null;
-      const size = rect.width * 0.62;
-      return new DOMRect(rect.left + (rect.width - size) / 2, rect.top + rect.height * (WORN_AT[slot] ?? 0.6) - size / 2, size, size);
-    },
     cheer: (emote) => void me.current?.fireEmote(emote),
     friendCheer: (emote) => void friend.current?.fireEmote(emote),
   }), []);
@@ -152,8 +143,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
   return (
     <div aria-hidden className={cn(styles.scene, shaking && styles.shake)}
       style={{ width, marginLeft: -width / 2, transform: `translateY(${shift}px)` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/pond/pond-scene.webp" alt="" draggable={false} className="absolute inset-0 size-full max-w-none select-none object-cover" />
+      <LakeArt paused={!live} />
       <Motes />
 
       <Actor side="me" frogRef={me} indices={myLook} delay={120} live={live}
@@ -163,8 +153,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
       </Actor>
       <Actor side="friend" frogRef={friend} indices={friendLook} delay={320} live={live}
         label="Your friend gets" value={phase === 'pick' && gift ? gift.name || gift.item?.name || '' : ''}>
-        <span ref={friendSpot} className="absolute inset-0" />
-        {phase === 'pick' && worn && isBox(worn) && <SmallBox item={worn} className="-left-[6%]" />}
+        {phase === 'pick' && item && isBox(item) && <SmallBox key={item.id} item={item} className={cn(styles.pop, '-left-[6%]')} />}
       </Actor>
 
       {phase === 'wrapping' && !boxLanded && item && !reduce && (
@@ -180,7 +169,7 @@ export const InviteScene = forwardRef<InviteSceneHandle, {
 
       {boxShown && (
         <>
-          <span className={cn(phase === 'sent' ? styles.shadowOut : styles.shadow, 'absolute z-[4] h-[3.4%] w-[35%] rounded-[50%] bg-[#173a12]/45 blur-[4px]')}
+          <span className={cn(phase === 'sent' ? styles.shadowOut : styles.shadow, 'absolute z-[4] h-[3.4%] w-[35%] rounded-[50%] bg-[#173a12]/25 blur-[4px]')}
             style={{ left: '32.5%', top: `${FRONT_PAD_Y - 1.9}%` }} />
           {boxLanded && !reduce && (
             <span className={cn(styles.ring, 'absolute z-[4] h-[13%] w-[74%] rounded-[50%] border-[5px] border-white/80')} style={{ left: '13%', top: `${FRONT_PAD_Y - 7}%` }} />

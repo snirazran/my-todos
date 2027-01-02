@@ -17,21 +17,32 @@ export function HomeReview({ uid }: { uid: string }) {
   const { data } = useReport(week.today === week.start ? uid : undefined, 7, week);
   const [open, setOpen] = useState(false);
   const [skipped, setSkipped] = useState('');
+  const [closed, setClosed] = useState('');
   const key = 'frogress.recap.' + uid;
+  const closedKey = 'frogress.recap.closed.' + uid;
   const ready = data && data.summary.activeDays > 0 && shiftYMD(data.range.to, 1) === week.today;
   const cover = ready ? weeklyArt(uid, data.range.from).cover : undefined;
   let compact = skipped === week.today;
+  let hidden = closed === week.today;
   if (ready) {
-    try { compact ||= localStorage.getItem(key) === week.today; } catch { /* session only */ }
+    try {
+      compact ||= localStorage.getItem(key) === week.today;
+      hidden ||= localStorage.getItem(closedKey) === week.today;
+    } catch { /* session only */ }
   }
+  const shown = ready && !hidden;
   function dismiss() {
     setSkipped(week.today);
     try { localStorage.setItem(key, week.today); } catch { /* session only */ }
   }
-  if (!plan && !ready) return null;
+  function close() {
+    setClosed(week.today);
+    try { localStorage.setItem(closedKey, week.today); } catch { /* session only */ }
+  }
+  if (!plan && !shown) return null;
   return (
     <div className={styles.home}>
-      {ready && <>
+      {shown && <>
         <div className={compact ? styles.replay : styles.invite} style={!compact && cover ? {
           background: 'linear-gradient(125deg,' + cover.top + ',' + cover.bottom + ')', color: cover.ink,
         } : undefined}>
@@ -44,11 +55,16 @@ export function HomeReview({ uid }: { uid: string }) {
             <Play size={15} fill="currentColor" />
             {compact ? 'Watch weekly recap' : 'Your week in review'}
           </button>
-          {!compact && <button type="button" aria-label="Skip weekly recap" onClick={() => {
+          <button type="button" aria-label={compact ? 'Hide weekly recap' : 'Skip weekly recap'} onClick={() => {
+            if (compact) {
+              close();
+              trackAnalyticsEvent('weekly_recap', { action: 'hide' });
+              return;
+            }
             dismiss();
             acknowledge(data.range.from);
             trackAnalyticsEvent('weekly_recap', { action: 'skip' });
-          }}><X size={18} /></button>}
+          }}><X size={18} /></button>
         </div>
         {open && <Recap uid={uid} data={data} onClose={() => setOpen(false)} />}
       </>}

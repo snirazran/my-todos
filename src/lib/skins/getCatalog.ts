@@ -1,5 +1,6 @@
 import { CATALOG, type ItemDef } from './catalog';
 import connectMongo from '@/lib/mongoose';
+import { packName } from '@/lib/packs/names';
 import CatalogItemModel, { type CatalogItemDoc } from '@/lib/models/CatalogItem';
 
 const iso = (value: Date | string | null | undefined): string | null => {
@@ -19,13 +20,14 @@ function toItemDef(doc: Pick<
   | 'priceFlies'
   | 'availableFrom'
   | 'seasonMonth'
+  | 'puzzleUntil'
   | 'availableUntil'
   | 'variantGroup'
   | 'color'
 >): ItemDef {
   return {
     id: doc.id,
-    name: doc.name,
+    name: packName(doc),
     slot: doc.slot as ItemDef['slot'],
     rarity: (doc.rarity as ItemDef['rarity']) || 'common',
     riveIndex: doc.riveIndex,
@@ -36,6 +38,7 @@ function toItemDef(doc: Pick<
     ...(doc.variantGroup ? { variantGroup: doc.variantGroup } : {}),
     ...(doc.color ? { color: doc.color } : {}),
     ...(doc.seasonMonth ? { seasonMonth: doc.seasonMonth } : {}),
+    ...(doc.puzzleUntil ? { puzzleUntil: iso(doc.puzzleUntil) } : {}),
   };
 }
 

@@ -5,7 +5,6 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react';
 import type { LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
-import { playTick } from '@/lib/catchSounds';
 import { leagueLocked, leagueName, leagueProgress, leagueTitle, nextLeagueName } from './leapCopy';
 import { GiftImage, MomentFrog } from './moments/pieces';
 import { LeapLock } from './world/LeapLock';
@@ -66,10 +65,7 @@ export function LeagueShowcase({ view, onOpen, onBrowse, expanded }: {
   const goTo = (target: number, speed = 0) => {
     const next = clamp(target);
     const remaining = next - position.get();
-    if (next !== index) {
-      onBrowse(next);
-      playTick();
-    }
+    if (next !== index) onBrowse(next);
     setIndex(next);
     position.stop();
     if (reduce || Math.abs(remaining) < 0.002) {

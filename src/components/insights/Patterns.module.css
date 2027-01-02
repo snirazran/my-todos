@@ -140,6 +140,8 @@
 .invite button:first-child { flex: 1; justify-content: start; padding: 3px 0 3px 8px; }
 .miniFrog { width: 64px; height: 47px; }
 .replay button { color: hsl(var(--primary)); }
+.replay button:first-child { padding-left: 13px; }
+.replay button:last-child { color: hsl(var(--muted-foreground)); }
 .saved { font-size: 13px; font-weight: 600; padding-left: 10px; margin-top: 6px; }
 .saved span { flex: 1; }
 .home button:last-child { padding: 9px 13px; }

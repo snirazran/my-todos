@@ -3,11 +3,12 @@
 import { Capacitor } from '@capacitor/core';
 import { InAppReview } from '@capacitor-community/in-app-review';
 import { useCampaignStore } from '@/lib/campaigns/orchestrator';
+import type { CampaignTrigger } from '@/lib/campaigns/types';
 import { isScreenBusy } from '@/lib/popupGate';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
 import { auth } from '@/lib/firebase';
 
-export type RatingMoment = 'quest_reward' | 'clean_sweep' | 'streak_goal';
+export type RatingMoment = 'quest_reward' | 'clean_sweep' | 'streak_goal' | CampaignTrigger;
 export type NegativeMoment = 'streak_broken' | 'ad_failed' | 'purchase_failed';
 
 const USAGE_DAYS_KEY = 'rate-app:usage-days';

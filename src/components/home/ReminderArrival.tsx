@@ -105,7 +105,7 @@ function ReminderList({ arrival, tasks, onDate, onDone, refresh }: Props & { arr
                   </button>}
                   <button type="button" disabled={!!busy} aria-label={`Mark ${name} done`} onClick={() => act(item.id, false)}
                     className="grid size-12 shrink-0 touch-manipulation place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <FlyPad size={47} paused value={taskFlyWorthNow({ checklist: current.checklist })} />
+                    <FlyPad taskId={current.id} size={47} paused value={taskFlyWorthNow({ checklist: current.checklist })} />
                   </button>
                 </div>}
             </li>

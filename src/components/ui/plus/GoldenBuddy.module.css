@@ -1,0 +1,29 @@
+.flight { bottom: 0; left: 0; z-index: 2; width: 100%; }
+.buddy {
+  position: absolute;
+  top: 23.53%;
+  left: 85%;
+  margin: -33px;
+  z-index: 4;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.flyArt, .sway, .bob { position: absolute; inset: 0; display: grid; place-content: center; }
+
+@keyframes sway {
+  from { transform: translateX(-1.7cqw) rotate(-3deg); }
+  to { transform: translateX(1.7cqw) rotate(4deg); }
+}
+@keyframes bob {
+  from { transform: translateY(1.5cqw); }
+  to { transform: translateY(-1.7cqw); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sway { animation: sway 1.9s ease-in-out infinite alternate; }
+  .bob { animation: bob 1.15s ease-in-out infinite alternate; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .buddy:hover { filter: brightness(1.06); }
+}

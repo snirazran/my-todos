@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     const cacheBuster = Date.now();
     const urls: Partial<Record<QuestSeasonSizeKey, string>> = {};
 
-    for (const size of targets) {
+    await Promise.all(targets.map(async (size) => {
       const optimized = await optimizeImage(rawBytes, contentType, { sizeKey: size, quality: 85 });
       const bytes = optimized.buffer;
       const storedContentType = optimized.contentType;
@@ -108,14 +108,16 @@ export async function POST(req: NextRequest) {
       });
       season.set(`images.${size}`, publicUrl);
       urls[size] = publicUrl;
-    }
+    }));
     if (targets.includes('mobile') || !season.get('palette')) {
       const palette = await paletteFromImageBytes(rawBytes).catch(() => null);
       if (palette) {
         season.set('palette', palette);
         season.set('paletteVersion', SEASON_PALETTE_VERSION);
+        season.set('paletteSeed', null);
       }
     }
+    if (sizeField === 'all') season.set('focus', null);
     await season.save();
 
     return json({ ok: true, images: urls });
@@ -155,6 +157,9 @@ export async function DELETE(req: NextRequest) {
       }
       season.set(`images.${size}`, '');
       season.set(`imageFiles.${size}`, null);
+    }
+    if (SIZES.every((size) => !season.images?.[size])) {
+      season.set({ palette: null, paletteSeed: null, focus: null });
     }
     await season.save();
 

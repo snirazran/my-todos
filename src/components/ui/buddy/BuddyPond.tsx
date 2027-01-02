@@ -4,14 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthContext';
 import Frog from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
-import { useBuddyBonusFlies, useBuddyState, type BuddyTaskState } from '@/hooks/useBuddyState';
+import { useBuddyState, type BuddyTaskState } from '@/hooks/useBuddyState';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { buddyProgress, type BuddyProgress } from '@/lib/buddy/progress';
-import { assignPondScenes, type PondScene } from '@/lib/buddy/scenes';
+import { assignPondTints, type PondTint } from '@/lib/buddy/tints';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { EMOTE_MS, type FrogEmote } from '@/lib/frogEmotes';
 import { cn } from '@/lib/utils';
-import { PadDetails, PondBackdrop } from './PondScenery';
 import styles from './BuddyPond.module.css';
 
 const GREET_LEAD_MS = 900;
@@ -47,12 +46,10 @@ function useBuddyCheer(progress: BuddyProgress): Cheer {
 function PondFrog({
   indices,
   cheer,
-  done,
   away = false,
 }: {
   indices?: Partial<FrogIndices>;
   cheer: FrogEmote | null;
-  done: boolean;
   away?: boolean;
 }) {
   const [dressed, setDressed] = useState(false);
@@ -84,108 +81,108 @@ function PondFrog({
           />
         </span>
       )}
-      {done && (
-        <svg className={styles.check} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10.6" fill="#4fa53a" stroke="#203b26" strokeWidth="2.4" />
-          <path d="M7.4 12.5 10.7 15.7 16.6 9.1" fill="none" stroke="#fff" strokeWidth="3" />
-        </svg>
-      )}
     </span>
   );
 }
 
-function words(state: BuddyTaskState, progress: BuddyProgress, bonusFlies: number) {
-  const name = <bdi>{state.partnerName?.trim().split(/\s+/)[0] || 'your buddy'}</bdi>;
-  const reward = `+${bonusFlies} ${bonusFlies === 1 ? 'fly' : 'flies'} each`;
-  switch (progress) {
-    case 'pending':
-      return [<>Waiting for {name}</>, 'Not joined yet'];
-    case 'friend':
-      return [<>{name} finished</>, 'Your turn'];
-    case 'mine':
-      return ['Your part is done', <>{name} is up next</>];
-    case 'both':
-      return ['You both did it!', reward];
-    default:
-      return [
-        <>You and {name}</>,
-        !state.oneTime && state.streak > 0 ? `${state.streak} in a row together` : reward,
-      ];
-  }
+function friendName(state: BuddyTaskState) {
+  return state.partnerName?.trim().split(/\s+/)[0] || 'your buddy';
+}
+
+function useBuddyCard(taskId: string, date: string | undefined, isDone: boolean) {
+  const states = useBuddyState();
+  const tints = useMemo(() => assignPondTints(states), [states]);
+  const state = states[taskId];
+  if (!state) return null;
+  return { state, tint: tints[taskId], progress: buddyProgress(state, date, isDone) };
 }
 
 function Pond({
   state,
-  scene,
+  tint,
   progress,
   className,
 }: {
   state: BuddyTaskState;
-  scene: PondScene;
+  tint: PondTint;
   progress: BuddyProgress;
   className?: string;
 }) {
   const { user } = useAuth();
   const { resolvedIndices } = useWardrobeIndices(!!user);
   const cheer = useBuddyCheer(progress);
-  const [title, detail] = words(state, progress, useBuddyBonusFlies());
+  const name = <bdi>{friendName(state)}</bdi>;
 
   return (
-    <span className={cn(styles.pond, className)} data-scene={scene}>
+    <span className={cn(styles.tint, styles.pond, className)} data-tint={tint}>
       <span aria-hidden className={styles.water}>
-        <PondBackdrop scene={scene} />
+        <svg viewBox="0 0 400 66" preserveAspectRatio="none">
+          <path d="M0 25C40 14 80 17 120 22S190 29 235 22S330 11 400 24V66H0Z" />
+        </svg>
+      </span>
+      <span className={styles.words}>
+        {progress === 'pending' ? (
+          <>Waiting for {name}</>
+        ) : progress === 'both' ? (
+          'You both did it!'
+        ) : (
+          <>You and {name}</>
+        )}
       </span>
       <span aria-hidden className={styles.pair}>
-        <svg className={styles.pad} viewBox="70 70 360 122" preserveAspectRatio="none" strokeLinecap="round" strokeLinejoin="round">
-          <g stroke="#203b26" strokeWidth="4.5">
-            <path fill="var(--pad-side)" d="M76 121H424V131C424 156 360 173 284 177L247 152L240 178C150 176 76 158 76 131Z" />
-            <path fill="var(--pad)" d="M240 168C150 166 76 148 76 121C76 89 167 75 250 75C338 75 424 93 424 121C424 146 360 163 284 167L247 142Z" />
-          </g>
-          <ellipse cx="250" cy="124" rx="142" ry="22" fill="var(--pad-shade)" opacity=".34" />
-          <path fill="none" stroke="var(--pad-glint)" strokeWidth="6" d="M90 118Q95 110 116 105M354 150Q381 145 396 136" />
+        <svg className={styles.pad} viewBox="76 75 348 103" preserveAspectRatio="none">
+          <path fill="var(--pad-side)" d="M76 121H424V131C424 156 360 173 284 177L247 152L240 178C150 176 76 158 76 131Z" />
+          <path fill="var(--pad)" d="M240 168C150 166 76 148 76 121C76 89 167 75 250 75C338 75 424 93 424 121C424 146 360 163 284 167L247 142Z" />
         </svg>
-        <PadDetails scene={scene} />
-        <PondFrog
-          indices={resolvedIndices}
-          cheer={cheer.mine}
-          done={progress === 'mine' || progress === 'both'}
-        />
         <PondFrog
           indices={state.partnerIndices}
           cheer={cheer.friend}
-          done={progress === 'friend' || progress === 'both'}
           away={progress === 'pending'}
         />
-      </span>
-      <span className={styles.words}>
-        <b>{title}</b>
-        <span>{detail}</span>
+        <PondFrog indices={resolvedIndices} cheer={cheer.mine} />
       </span>
     </span>
   );
 }
 
-export function BuddyPond({
-  taskId,
-  date,
-  isDone = false,
-  className,
-}: {
+type BuddyCardProps = {
   taskId: string;
   date?: string;
   isDone?: boolean;
   className?: string;
-}) {
-  const states = useBuddyState();
-  const scenes = useMemo(() => assignPondScenes(states), [states]);
-  const state = states[taskId];
-  if (!state) return null;
+};
+
+export function BuddyPond({ taskId, date, isDone = false, className }: BuddyCardProps) {
+  const card = useBuddyCard(taskId, date, isDone);
+  return card && <Pond {...card} className={className} />;
+}
+
+export function BuddyCheck({
+  taskId,
+  date,
+  isDone = false,
+  padSize = 56,
+  className,
+}: BuddyCardProps & { padSize?: number }) {
+  const card = useBuddyCard(taskId, date, isDone);
+  if (!card || card.progress === 'pending') return null;
+  const done = card.progress === 'friend' || card.progress === 'both';
+  const name = friendName(card.state);
+  const label = done ? `${name} finished` : `${name} hasn't finished yet`;
   return (
-    <Pond
-      state={state}
-      scene={scenes[taskId]}
-      progress={buddyProgress(state, date, isDone)}
-      className={className}
-    />
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-tint={card.tint}
+      data-done={done || undefined}
+      className={cn(styles.tint, styles.check, className)}
+      style={{ height: padSize }}
+    >
+      <svg viewBox="0 0 32 32" width={Math.round((padSize * 32) / 56)} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="16" cy="16" r="15.2" />
+        <path d="M9.8 16.6L14.2 20.8L22.4 12.2" />
+      </svg>
+    </span>
   );
 }

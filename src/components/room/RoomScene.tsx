@@ -14,6 +14,7 @@ import { useRoomLampOn, useRoomLook, useRoomNight, useSharedRoomFile } from '@/h
 import { useRoomSync } from '@/hooks/useFurniture';
 import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import {
+  ROOM_DEFAULT_THEME,
   roomBaseTheme,
   roomImageSources,
   roomInstanceName,
@@ -28,6 +29,7 @@ import {
   roomSafeTop,
   type RoomMetrics,
 } from '@/lib/room/geometry';
+import { ensureRoomTheme } from '@/lib/room/roomArt';
 import { onRoomSway, setRoomLampOn, swayRoom } from '@/lib/room/roomStore';
 import { hapticSelect } from '@/lib/haptics';
 import { RoomSides } from '@/components/room/RoomPoster';
@@ -157,9 +159,11 @@ export function RoomScene({
   const applyLook = useCallback(async () => {
     const instance = instanceRef.current;
     const baseTheme = baseThemeRef.current;
-    if (!instance || !baseTheme) return;
+    if (!instance) return;
     const token = ++applyTokenRef.current;
     const applied = appliedRef.current;
+    await ensureRoomTheme(baseTheme ?? ROOM_DEFAULT_THEME);
+    if (token !== applyTokenRef.current || !baseTheme) return;
     const pending = roomImageSources(lookRef.current, baseTheme).filter(
       (source) =>
         applied[source.property] !== source.url &&

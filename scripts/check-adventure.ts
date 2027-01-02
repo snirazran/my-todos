@@ -4,6 +4,7 @@ import {
   adventureCard,
   ticketSlots,
   ADVENTURE_REWARD_FLIES,
+  ADVENTURE_SENDOFF_FLIES,
   ADVENTURE_TASK_BOOST_MS,
   ADVENTURE_TRIP_MS,
   adventureBoostMinutes,
@@ -12,6 +13,7 @@ import {
   formatTripLeft,
   phaseAt,
   reconcileTaskAdventure,
+  returnPayoutFlies,
   tripCoversDay,
   withPendingEnergy,
   type AdventureRecord,
@@ -129,7 +131,8 @@ TRAIN_STORY.forEach((episode, i) => {
   assert.equal(storyEpisodeAt(i), episode);
   assert.equal(findStoryEpisode(episode.id), episode);
   assert.ok(episode.hint && episode.teaser && episode.story && episode.question);
-  assert.ok(episode.teaser.length <= 40);
+  assert.ok(episode.teaser.length <= 34, episode.teaser);
+  assert.ok(!episode.recall || episode.recall.length <= 32, episode.recall);
   assert.ok(episode.story.length <= 80, episode.story);
   assert.ok(episode.question.length <= 26, episode.question);
   assert.deepEqual(episode.choices.map(choice => choice.id), ['a', 'b']);
@@ -160,4 +163,12 @@ assert.equal(ticketSlots(5), 4);
 const unpaid = buildAdventureStatus({ ...base, record: { ...trip, payOnReturn: true } });
 assert.equal(unpaid.reward, 3);
 assert.equal(buildAdventureStatus({ ...base, record: trip }).reward, 0);
+const sending = { ...trip, day: today, startedAt: start, startSeen: false, payOnReturn: true, sendoff: ADVENTURE_SENDOFF_FLIES };
+assert.equal(buildAdventureStatus({ ...base, record: sending }).sendoff, ADVENTURE_SENDOFF_FLIES);
+assert.equal(buildAdventureStatus({ ...base, record: { ...sending, startSeen: true, sendoffPaid: true } }).sendoff, 0);
+assert.equal(buildAdventureStatus({ ...base, record: trip }).sendoff, 0);
+assert.equal(buildAdventureStatus({ ...base, record: null }).sendoff, 0);
+assert.equal(returnPayoutFlies(sending), 3 + ADVENTURE_SENDOFF_FLIES);
+assert.equal(returnPayoutFlies({ ...sending, sendoffPaid: true }), 3);
+assert.equal(returnPayoutFlies(trip), 0);
 console.log('Adventure flow, ticket card and 60 stories passed.');

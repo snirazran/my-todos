@@ -1,16 +1,22 @@
 import type { FriendSummary } from '@/lib/friends/indices';
 
-export const SIGN_SRC = '/pond/pond-sign.webp';
+export const SIGN_SRC = '/lake/sign.webp';
 
-export type Pad = { x: number; y: number; w: number; cy: number; far?: boolean; leaf: { x: number; y: number; w: number; h: number } };
-export const MY_PAD: Pad = { x: 49.6, y: 71.2, w: 0.52, cy: 64, leaf: { x: 19.83, y: 58.26, w: 59.66, h: 12.25 } };
+export type Pad = {
+  x: number; y: number; w: number; cy: number; far?: boolean;
+  leaf: { x: number; y: number; w: number };
+  spread: { x: number; y: number };
+  delay: number;
+};
+export const MY_PAD: Pad = { x: 49.79, y: 71.2, w: 0.52, cy: 64, leaf: { x: 49.79, y: 64.46, w: 59.57 }, spread: { x: 50, y: 89.3 }, delay: -2.6 };
 export const FRIEND_PADS: Pad[] = [
-  { x: 22.8, y: 54.4, w: 0.29, cy: 51.6, leaf: { x: 5.38, y: 47.10, w: 34.96, h: 7.08 } },
-  { x: 78, y: 54.4, w: 0.29, cy: 51.6, leaf: { x: 60.77, y: 47.10, w: 34.96, h: 7.08 } },
-  { x: 25, y: 43.4, w: 0.225, cy: 40.6, far: true, leaf: { x: 14.79, y: 39.01, w: 20.17, h: 3.97 } },
-  { x: 76, y: 43.4, w: 0.225, cy: 40.6, far: true, leaf: { x: 66.15, y: 39.01, w: 20.09, h: 3.97 } },
+  { x: 22.86, y: 54.4, w: 0.29, cy: 51.6, leaf: { x: 22.86, y: 50.67, w: 34.79 }, spread: { x: 15, y: 82 }, delay: -1.4 },
+  { x: 78.21, y: 54.4, w: 0.29, cy: 51.6, leaf: { x: 78.21, y: 50.67, w: 34.53 }, spread: { x: 85, y: 82 }, delay: -0.6 },
+  { x: 24.91, y: 43.4, w: 0.225, cy: 40.6, far: true, leaf: { x: 24.91, y: 40.98, w: 19.91 }, spread: { x: 29, y: 63 }, delay: 0 },
+  { x: 76.07, y: 43.4, w: 0.225, cy: 40.6, far: true, leaf: { x: 76.07, y: 40.98, w: 19.66 }, spread: { x: 71, y: 63 }, delay: -2.1 },
 ];
 export const FRONT_PADS = FRIEND_PADS.slice(0, 2);
+export const POND_PADS = [...FRIEND_PADS, MY_PAD];
 
 const SEEN_KEY = 'pond-seat-seen';
 const ACTIVE_SEATS = 2;

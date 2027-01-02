@@ -1,0 +1,15 @@
+.pond { position: absolute; left: 0; top: 0; z-index: 0; max-width: none; pointer-events: none; }
+.pond[data-small] {
+  -webkit-mask: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent), linear-gradient(transparent, #000 26%);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent), linear-gradient(transparent, #000 26%);
+  mask-composite: intersect;
+}
+.lotus { position: absolute; left: 0; top: 0; z-index: 1; }
+.lotus[data-near] { z-index: 3; }
+.lotus svg { display: block; width: 100%; height: auto; --bloom-time: 620ms; --bloom-ease: cubic-bezier(.3, 1.9, .5, 1); }
+.friend, .seat { position: absolute; left: 0; top: 0; z-index: 2; }
+.veil { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+.fly { position: absolute; left: 0; top: 0; z-index: 7; display: block; width: 184px; height: 184px; will-change: transform; pointer-events: none; }
+.body { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.turn { position: absolute; inset: 0; transform-origin: 50% 63%; }

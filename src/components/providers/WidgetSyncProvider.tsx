@@ -30,8 +30,10 @@ import {
   syncWidget,
   todayKey,
 } from '@/lib/widget/sync';
-import { WidgetPromptSheet } from '@/components/ui/WidgetPromptSheet';
 import { whenScreenIsFree } from '@/lib/popupGate';
+import { deferred } from '@/lib/deferred';
+
+const WidgetPromptSheet = deferred(() => import('@/components/ui/WidgetPromptSheet').then((m) => m.WidgetPromptSheet));
 
 type TasksResponse = {
   tasks?: { id: string; text: string; completed: boolean }[];

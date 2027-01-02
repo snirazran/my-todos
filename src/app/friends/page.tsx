@@ -1,16 +1,12 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { UserMinus, Loader2 } from 'lucide-react';
 import useSWR from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
-import { mutateFriendsCaches } from '@/hooks/useFriendsSync';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
-import { useRegisterOpenSheet, useSheetStore } from '@/lib/sheetStore';
+import { useSheetStore } from '@/lib/sheetStore';
 import {
   FriendsPageSkeleton,
 } from '@/components/ui/Skeleton';
@@ -25,24 +21,22 @@ import {
   useInventory,
 } from '@/hooks/useInventory';
 import { presentFlyReward } from '@/components/ui/questRewardReveal';
+import { takeBonuses } from '@/lib/bonus/store';
 import { FlyGainPopup } from '@/components/ui/FlyGainPopup';
 import { POND_OVERLAY_BOTTOM } from '@/components/ui/friends/PondStage';
 import { PondScene, PondHeader, PondBanner, PondFriendActions } from '@/components/ui/friends/PondHero';
+import { RemoveFriendDialog } from '@/components/ui/friends/RemoveFriendDialog';
 import { PondSheet, type PondView } from '@/components/ui/friends/PondSheet';
 import { useGiftInbox } from '@/components/ui/friends/GiftKit';
 import { TogetherSection } from '@/components/ui/friends/PondSocial';
-import { MemoryAlbum, type MemoryAction } from '@/components/ui/memories/MemoryAlbum';
-import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
-import { BadgePicker, useBadges } from '@/components/ui/badges/BadgePicker';
 import { FocusRoomSheet } from '@/components/ui/friends/PondSheets';
 import { usePond, pondFetcher } from '@/hooks/usePond';
 import { useTaskData } from '@/hooks/useTaskData';
 import { useMemoryAlbum } from '@/lib/friends/memoryAlbum';
-import type { Keepsake } from '@/lib/friends/social';
 
 const fetcher = pondFetcher;
 
-const FRIENDS_SHEET_ART = ['/pond/better-together.webp'] as const;
+const FRIENDS_SHEET_ART = ['/lake/better-together.webp'] as const;
 
 export default function FriendsPage() {
   const router = useRouter();
@@ -94,16 +88,6 @@ export default function FriendsPage() {
   const [detailTarget, setDetailTarget] = useState<FriendSummary | null>(null);
   const [buddyTarget, setBuddyTarget] = useState<FriendSummary | null>(null);
   const [buddyInviteOpen, setBuddyInviteOpen] = useState(false);
-  const [memory, setMemory] = useState<Keepsake | null>(null);
-  const [albumOpen, setAlbumOpen] = useState(false);
-  const [badgesOpen, setBadgesOpen] = useState(false);
-  const { badges } = useBadges(!!user);
-  const albumRequested = useMemoryAlbum((state) => state.requested);
-  React.useEffect(() => {
-    if (!albumRequested) return;
-    setAlbumOpen(true);
-    useMemoryAlbum.setState({ requested: false });
-  }, [albumRequested]);
   const [roomOpen, setRoomOpen] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [pondView, setPondView] = useState<PondView | null>(null);
@@ -115,7 +99,7 @@ export default function FriendsPage() {
     inviteOpen ||
     !!removeTarget ||
     !!detailTarget ||
-    !!buddyTarget || buddyInviteOpen || !!memory || albumOpen || badgesOpen || roomOpen || !!pondView;
+    !!buddyTarget || buddyInviteOpen || roomOpen || !!pondView;
 
   const claimable = friendsData?.claimable ?? 0;
   const gate = friendsData?.gate;
@@ -140,6 +124,7 @@ export default function FriendsPage() {
           amount: granted,
           balanceAfter,
         });
+        takeBonuses(data);
         void mutateFriends();
       } else {
         setClaimError(
@@ -184,15 +169,19 @@ export default function FriendsPage() {
   const startBuddy = () => setBuddyInviteOpen(true);
   const openRoom = (id?: string) => { pond.clearActionError(); setRoomId(id ?? null); setRoomOpen(true); };
 
-  const startMemory = (action: MemoryAction) => {
-    setMemory(null);
-    setAlbumOpen(false);
-    if (action === 'friends' || !friends.length) setAddOpen(true);
-    else if (action === 'focus') openRoom();
-    else if (action === 'together') setPondView('together');
-    else if (action === 'gifts' || action === 'stickers') setPondView('friends');
-    else startBuddy();
-  };
+  const memoryAction = useMemoryAlbum((state) => state.action);
+  const friendsReady = !!friendsData || !!friendsError;
+  React.useEffect(() => {
+    if (!memoryAction || !friendsReady) return;
+    useMemoryAlbum.setState({ action: null });
+    if (memoryAction === 'friends' || !friends.length) setAddOpen(true);
+    else if (memoryAction === 'focus') {
+      setRoomId(null);
+      setRoomOpen(true);
+    } else if (memoryAction === 'together') setPondView('together');
+    else if (memoryAction === 'gifts' || memoryAction === 'stickers') setPondView('friends');
+    else setBuddyInviteOpen(true);
+  }, [memoryAction, friendsReady, friends.length]);
 
   const gifts = useGiftInbox(user?.uid);
   const firstGift = gifts.data?.incoming[0];
@@ -244,15 +233,10 @@ export default function FriendsPage() {
       <PondScene
         indices={indices}
         premium={friendsData?.me?.premium}
-        badge={friendsData?.me?.badge}
-        onOpenBadges={badges === undefined || badges?.length ? () => setBadgesOpen(true) : undefined}
         paused={isAnyPanelOpen}
         friends={rows}
         stickerPin={gifts.data ? gifts.data.friendsPin : friendsData?.me?.stickerPin}
         onManageStickers={() => setPondView('stickers')}
-        pinnedKeepsakeId={pond.data ? pond.data.pinnedKeepsakeId : friendsData?.me?.pinnedKeepsakeId}
-        keepsakes={pond.data?.keepsakes}
-        onOpenMemories={() => setAlbumOpen(true)}
         onOpenFriend={openFriend}
         onInvite={() => setAddOpen(true)}
       >
@@ -298,14 +282,6 @@ export default function FriendsPage() {
       </PondSheet>
 
       <BuddyStartFlow open={buddyInviteOpen} onClose={() => setBuddyInviteOpen(false)} friends={friendsData?.friends} indices={resolvedIndices} source="friends_pond" />
-      <MemoryAlbum open={albumOpen} onClose={() => setAlbumOpen(false)} keepsakes={pond.data?.keepsakes}
-        pinnedId={pond.data?.pinnedKeepsakeId} friends={friends} onSelect={setMemory} onAction={startMemory} />
-      {memory && (
-        <MemoryMoment key={memory.id} memory={memory} worn={pond.data?.pinnedKeepsakeId === memory.id}
-          partner={friends.find((friend) => friend.userId === memory.partnerId)}
-          onWorn={() => setAlbumOpen(false)} onAction={startMemory} onClose={() => setMemory(null)} />
-      )}
-      {badgesOpen && <BadgePicker badges={badges} shownId={friendsData?.me?.badge?.trackId} onClose={() => setBadgesOpen(false)} />}
       <FocusRoomSheet open={roomOpen} roomId={roomId} room={pond.data?.rooms.find((room) => room.id === roomId)} serverNow={pond.data?.serverNow} busy={pond.busy} error={pond.actionError} onClose={() => setRoomOpen(false)} onAction={async (action, options) => { const id = await pond.roomAction(action, options); if (id && action !== 'leave') setRoomId(id); return id; }} />
 
       <AddFriendsSheet
@@ -350,90 +326,3 @@ export default function FriendsPage() {
     </main>
   );
 }
-
-function RemoveFriendDialog({
-  target,
-  onClose,
-}: {
-  target: FriendSummary | null;
-  onClose: () => void;
-}) {
-  const [removing, setRemoving] = useState(false);
-  useRegisterOpenSheet(!!target);
-
-  const handleRemove = async () => {
-    if (!target || removing) return;
-    setRemoving(true);
-    try {
-      const res = await fetch('/api/friends', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ friendId: target.userId }),
-      });
-      if (res.ok) {
-        mutateFriendsCaches();
-        onClose();
-      }
-    } finally {
-      setRemoving(false);
-    }
-  };
-
-  if (typeof document === 'undefined') return null;
-
-  return createPortal(
-    <AnimatePresence>
-      {target && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={removing ? undefined : onClose}
-            className="fixed inset-0 z-[1500] bg-black/70 backdrop-blur-sm"
-          />
-          <div className="pointer-events-none fixed inset-0 z-[1501] flex items-center justify-center p-5">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 12 }}
-              transition={{ type: 'spring', damping: 26, stiffness: 300 }}
-              className="pointer-events-auto relative max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-[28px] border border-border bg-popover px-6 pb-6 pt-7 text-center text-popover-foreground shadow-2xl"
-            >
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500">
-                <UserMinus className="h-7 w-7" />
-              </div>
-              <h2 className="text-xl font-black tracking-tight text-foreground">
-                Remove friend?
-              </h2>
-              <p className="mt-1.5 text-[15px] font-medium text-muted-foreground">
-                {target.name || target.frogName} will be removed from your
-                friends. You can add each other again anytime.
-              </p>
-
-              <div className="mt-6 flex flex-col gap-2.5">
-                <button
-                  onClick={handleRemove}
-                  disabled={removing}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 py-3.5 text-base font-black tracking-tight text-white shadow-[0_5px_0_#be123c] transition-[background-color,transform,box-shadow,opacity] hover:bg-rose-600 active:translate-y-0.5 disabled:opacity-60"
-                >
-                  {removing && <Loader2 className="h-5 w-5 animate-spin" />}
-                  {removing ? 'Removing…' : 'Remove friend'}
-                </button>
-                <button
-                  onClick={onClose}
-                  disabled={removing}
-                  className="w-full rounded-2xl bg-muted py-3.5 text-base font-black tracking-tight text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-60"
-                >
-                  Cancel
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>,
-    document.body,
-  );
-}
-

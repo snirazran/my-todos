@@ -87,7 +87,8 @@ function rowFor(doc: StoreProductDoc, catalog: RevenueCatCatalog): OfferProductR
     source: 'registered',
     kind: doc.kind,
     priceHint: doc.priceHint,
-    grants: storeProductGrants(doc),
+    contents: doc.contents ?? 'product',
+    grants: doc.contents === 'campaign' ? [] : storeProductGrants(doc),
     offeringId: doc.offeringId ?? '',
     packageId: doc.packageId ?? '',
     stores,
@@ -121,6 +122,7 @@ export async function GET(req: NextRequest) {
         source: 'shop',
         kind: 'consumable',
         priceHint: `$${pack.priceUsd}`,
+        contents: 'product',
         grants: [{ kind: 'flies', amount: pack.amount }],
         offeringId,
         packageId: pack.packageId,
@@ -221,7 +223,8 @@ export async function POST(req: NextRequest) {
         : 'consumable';
     }
 
-    if (kind !== 'subscription' && !grants.length) {
+    const contents = kind === 'consumable' && body.contents === 'campaign' ? 'campaign' : 'product';
+    if (kind !== 'subscription' && contents === 'product' && !grants.length) {
       return json(
         { error: 'Add what the buyer gets — a one-time purchase that delivers nothing takes money for nothing.' },
         400,
@@ -243,8 +246,9 @@ export async function POST(req: NextRequest) {
           kind,
           store: 'all',
           priceHint: str(body.priceHint, 24),
+          contents,
           flies: 0,
-          grants,
+          grants: contents === 'campaign' ? [] : grants,
           offeringId,
           packageId,
           storeIds,

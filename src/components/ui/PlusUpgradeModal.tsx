@@ -11,6 +11,7 @@ import { PondWordmark } from './PondWordmark';
 import { Icon } from '@/components/ui/Icon';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import { PlusComparison } from './plus/PlusComparison';
+import { TrialTimeline } from './plus/TrialTimeline';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
@@ -25,6 +26,7 @@ import {
   type PlusPriceInfo,
 } from '@/lib/purchases';
 import { trackAnalyticsEvent } from '@/lib/analytics/client';
+import { createWorldLog, type WorldLog, type WorldSource, type WorldWatch } from '@/lib/plus/worldLog';
 import { mutateInventoryCaches } from '@/hooks/useInventory';
 import { auth } from '@/lib/firebase';
 import {
@@ -32,11 +34,16 @@ import {
   getPlusContext,
   focusedOffer,
   trialDays,
-  type TrialPeriod,
 } from '@/lib/plusPaywall';
+import { onJourney, planJourney } from '@/lib/plus/journey';
+import type { TrialPeriod } from '@/lib/plus/trialDates';
 import type { PlusFocus } from '@/lib/plus/rewards';
-import { BuddyIcon } from './plus/PrizeArt';
-import { EMPTY_DEMO, PlanPond, PlusPlayground, waters } from './plus/PlusPlayground';
+import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
+import { planGift, planStory, type StoryMoment } from '@/lib/plus/story';
+import { useCompanion } from '@/hooks/useCompanion';
+import { askToMeet, meetLater, useCompanionMeeting } from '@/lib/companion/meeting';
+import { PlusStory } from './plus/story/PlusStory';
+import { BonusButton, EMPTY_DEMO, openBonuses, PlanPond, PlusPlayground, PlusPromise } from './plus/PlusPlayground';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { SheetEnteredContext } from '@/lib/sheetEntered';
@@ -61,6 +68,7 @@ import { cn } from '@/lib/utils';
 import { randomUUID } from '@/lib/uuid';
 import styles from './plus/UpgradeOffer.module.css';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 
 type View = 'offer' | 'compare';
 type Step = 'offer' | 'checkout';
@@ -76,9 +84,11 @@ type PaywallSession = {
   closeMethod: CloseMethod | null;
   outcome: 'purchased' | 'restored' | null;
   step: string;
+  closed: boolean;
+  worlds: WorldLog;
 };
 
-const PAYWALL_VARIANT = 'plus_playground_v3';
+const PAYWALL_VARIANT = 'plus_story_v1';
 
 export const APPLE_EULA_URL =
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -202,8 +212,22 @@ export function usePlusPaywall({
   const markStep = (next: string) => {
     if (!selling) return;
     if (sessionRef.current) sessionRef.current.step = next;
-    trackAnalyticsEvent('paywall_step_viewed', { ...paywallProps(), step: next });
+    if (next === 'checkout') sessionRef.current?.worlds.leave('plans');
+    trackAnalyticsEvent('paywall_step_viewed', { ...paywallProps(), ...sessionRef.current?.worlds.summary(), step: next });
   };
+  const firstWorld = React.useRef<[string, WorldSource] | null>(null);
+  const [worldWatch] = useState<WorldWatch>(() => {
+    const log = () => (sessionRef.current?.closed === false ? sessionRef.current.worlds : null);
+    return {
+      enter: (world, source) => {
+        const live = log();
+        if (live) live.enter(world, source);
+        else firstWorld.current = [world, source];
+      },
+      touch: () => log()?.touch(),
+      finish: () => log()?.finish(),
+    };
+  });
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const returnFocusRef = React.useRef<HTMLElement | null>(null);
   const [moreBelow, setMoreBelow] = useState(false);
@@ -277,10 +301,18 @@ export function usePlusPaywall({
       closeMethod: null,
       outcome: null,
       step: 'offer',
+      closed: false,
+      worlds: createWorldLog((name, properties) => trackAnalyticsEvent(name, {
+        placement, variant, paywall_session: session.id, ...properties,
+      })),
     };
     sessionRef.current = session;
     trackAnalyticsEvent('paywall_viewed', { placement, variant, paywall_session: session.id });
+    if (firstWorld.current) session.worlds.enter(...firstWorld.current);
+    firstWorld.current = null;
     return () => {
+      session.worlds.leave('closed');
+      session.closed = true;
       if (session.outcome) return;
       trackAnalyticsEvent('paywall_dismissed', {
         placement,
@@ -295,6 +327,7 @@ export function usePlusPaywall({
         cta_taps: session.ctaTaps,
         sheet_result: session.sheetResult,
         prices_loaded: pricesLoadedRef.current,
+        ...session.worlds.summary(),
       });
     };
   }, [selling, placement, variant]);
@@ -352,6 +385,7 @@ export function usePlusPaywall({
       plan,
       has_trial: !!pricing[plan]?.trialDuration,
       is_guest: isGuest,
+      ...session?.worlds.summary(),
     });
     if (isGuest) {
       trackAnalyticsEvent('paywall_account_required', { ...paywallProps(), plan });
@@ -442,7 +476,8 @@ export function usePlusPaywall({
     scrollRef.current?.scrollTo({ top: 0 });
     if (next !== 'compare') return;
     if (sessionRef.current) sessionRef.current.sawCompare = true;
-    trackAnalyticsEvent('paywall_compare_viewed', paywallProps());
+    sessionRef.current?.worlds.leave('compare');
+    trackAnalyticsEvent('paywall_compare_viewed', { ...paywallProps(), ...sessionRef.current?.worlds.summary() });
   };
   const steps: Step[] = ['offer', 'checkout'];
   const stepIndex = Math.max(0, steps.indexOf(step));
@@ -520,6 +555,7 @@ export function usePlusPaywall({
     ctaContent,
     caption,
     markStep,
+    worldWatch,
     freeWeek,
   };
 }
@@ -573,7 +609,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     selected,
     paywallContext: baseContext,
     changeView,
-    markStep,
+    worldWatch,
     goBack,
     goStep,
     onPlans,
@@ -596,7 +632,13 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
     fetchPlusPreview,
     { revalidateOnFocus: false },
   );
-  const [demo, setDemo] = useState(EMPTY_DEMO);
+  const [picked, setDemo] = useState(EMPTY_DEMO);
+  const companion = useCompanion();
+  const owed = useCompanionMeeting((s) => s.owed);
+  const [away, setAway] = useState(false);
+  const { showNotification } = useNotification();
+  const [storyStart, setStoryStart] = useState<'open' | 'bye'>(settings || placement === 'plus_preview_active' ? 'bye' : 'open');
+  const notifications = useNotificationStatus();
   const wideCheckout = useMediaQuery('(min-width: 820px) and (min-height: 620px)');
   const [entered, setEntered] = useState(false);
   const transition = { duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' } as const;
@@ -612,48 +654,76 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
   const freeFor = days ? `${days} ${days === 1 ? 'day' : 'days'}` : selected?.trialDuration;
   const cta = freeFor ? `Try ${freeFor} free` : 'Get Frogress Plus';
   const unavailable = pricingFailed && !pricingLoading;
-  const benefits = !unavailable && (
-    <ul className={styles.promise} aria-label="Included with either plan">
-      <li><BuddyIcon size={29} />Golden firefly buddy</li>
-      <li><Icon name="seasonPass" size={29} />Season rewards</li>
-      <li><Icon name="closetPacks" size={29} />2 prizes per gift</li>
-      <li><Icon name="quests" size={29} />2× quest flies</li>
-    </ul>
-  );
   const terms = !selected || pricingLoading ? null : (
     <>
+      <b>{freeFor && 'No payment now. '}Cancel anytime in Settings.</b>
       {freeFor && `${freeFor} free, then `}
       {selected.hasIntroPrice && (freeFor ? 'intro offer at checkout, then ' : 'Intro offer at checkout, then ')}
-      <span className="whitespace-nowrap">{selected.priceString}/{period}.</span>
-      <span className="block">Renews automatically. Cancel anytime.</span>
+      <span className="whitespace-nowrap">{selected.priceString} every {period}</span> until you cancel.
     </>
   );
   const yearly = pricing?.yearly;
   const discount = fromPreview && yearly?.regular && yearly.regular.amount > yearly.amount
     ? Math.round(100 * (1 - yearly.amount / yearly.regular.amount)) : 0;
   const yearlyDeal = discount > 0 && discount < 100;
+  const exploreCta = yearlyDeal
+    ? `${yearly?.trialDuration ? 'Try free' : 'See plans'} · ${discount}% off yearly`
+    : freeFor ? 'Try Plus free' : 'See Plus plans';
   const deadline = plan === 'yearly' && yearlyDeal && preview?.phase === 'offer' && preview.offerUntil
     ? `Welcome price until ${new Date(preview.offerUntil).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
     : null;
   const snapshot = previewData ?? props.previewSnapshot;
   const data = fromPreview && preview?.startedAt && snapshot?.preview.startedAt !== preview.startedAt
     ? undefined : snapshot;
+  const lapsed = placement === 'plus_trial_ended';
   const recap = fromPreview && !intro && data?.preview.offer && preview?.phase !== 'closed' ? data : undefined;
   const endsAt = intro ? props.introEndsAt : preview?.endsAt ?? recap?.preview.endsAt;
   const endDate = endsAt ? new Date(endsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
-  const reward = recap?.earned.outfits?.[demo.rewardIndex ?? 0];
+  const reward = recap?.earned.outfits?.[0];
   const { previewItem } = props;
   const offer = previewItem && previewItem.slot !== 'container' ? { ...previewItem, slot: previewItem.slot } : null;
   const planLook = reward && reward.slot !== 'container' ? { ...look, [reward.slot]: reward.riveIndex } : look;
   const focus = props.focus;
-  const planSticker = focus?.kind === 'stickers' ? focus.stickers[demo.stickerIndex ?? 0] : undefined;
+  const planSticker = focus?.kind === 'stickers' ? focus.stickers[0] : undefined;
   const paywallContext = focusedOffer(
     ended ? getPlusContext('plus_preview_ended', frogName) : baseContext,
     placement, focus, props.previewItem?.name, settings && showSeason ? data?.nextPrize : undefined,
   );
+  const seasonPrize = fromPreview ? undefined : data?.nextPrize;
+  const loadingSeason = !fromPreview && loadingPreview && !seasonPrize;
+  const journey = planJourney({
+    placement, context: paywallContext, focus, hasOffer: !!offer, story: fromPreview || lapsed,
+    hasSeason: !fromPreview && (loadingSeason || !!seasonPrize || (focus?.kind === 'season' && !!focus.prizes[0])),
+  });
+  const demo = picked.stop && !onJourney(journey, picked.stop) ? { ...picked, stop: null } : picked;
+  const inBonuses = exploring && !!demo.stop && !journey.main.includes(demo.stop);
+  const told = lapsed ? data?.story : recap?.story;
+  const moment: StoryMoment = lapsed ? 'trial' : ended ? 'ended' : 'active';
+  const telling = exploring && (demo.stop ?? journey.main[0]) === 'recap';
+  const chapters = intro ? planGift(!owed) : planStory(told, data?.nextPrize, moment);
+  const leaveBonuses = () => setDemo(demo.stop === 'bonus'
+    ? { ...demo, stop: demo.home ?? null, via: 'back' }
+    : openBonuses(demo, demo.home ?? journey.main[0], 'back'));
+  const startGift = () => {
+    if (away) return;
+    if (reduceMotion || !useCompanionMeeting.getState().ready) return onClose();
+    setAway(true);
+    window.setTimeout(askToMeet, 500);
+    window.setTimeout(onClose, 950);
+  };
+  const dismiss = () => {
+    if (away) return;
+    onClose();
+    if (!intro) return;
+    meetLater();
+    showNotification(`Your ${PLUS_PREVIEW_DAYS} days of Plus are on${endDate && ` until ${endDate}`}.`, undefined, { durationMs: 5000 });
+  };
+  const benefits = !unavailable && (
+    <PlusPromise journey={journey} className={styles.promise} disabled={purchasing} onMore={() => changeView('compare')} />
+  );
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) onClose(); }}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !purchasing && !linking) dismiss(); }}>
       <Dialog.Portal forceMount>
         <Dialog.Overlay forceMount asChild>
           <motion.div
@@ -675,9 +745,10 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
               event.preventDefault();
               if (!linking) dismissAccountPrompt();
             } else if (purchasing) event.preventDefault();
-            else if (!exploring) {
+            else if (!exploring || inBonuses) {
               event.preventDefault();
-              goBack();
+              if (inBonuses) leaveBonuses();
+              else goBack();
             } else markClose('escape');
           }}
           onPointerDownOutside={() => markClose('outside')}
@@ -685,7 +756,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
           <motion.div
             initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+            exit={away ? { opacity: 0, transition: { duration: 0.45 } } : { opacity: 0, y: reduceMotion ? 0 : 16 }}
             transition={transition}
             onAnimationComplete={() => { if (open) setEntered(true); }}
             className={cn(styles.dialog, !open && 'pointer-events-none')}
@@ -696,22 +767,46 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                 : 'Explore Plus with sample rewards. Review the price and trial details before subscribing.'}
             </Dialog.Description>
             <SheetEnteredContext.Provider value={entered}>
-              <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
-                {exploring && <div className={styles.sky} aria-hidden>{waters.map(water => <span key={water} data-layer={water} />)}</div>}
+              {telling ? (
+                <PlusStory key={placement} chapters={chapters} start={intro ? 'gift' : storyStart} story={told}
+                  days={told?.days ?? (lapsed ? 0 : PLUS_PREVIEW_DAYS)} moment={moment} look={look}
+                  frog={frogName?.trim() || 'your frog'} buddy={companion.name} endDate={endDate}
+                  loading={!intro && loadingPreview && !told} watch={worldWatch}
+                  close={(
+                    <Dialog.Close asChild>
+                      <button type="button" onClick={() => markClose('close_button')} aria-label="Close Plus" className={styles.close}>
+                        <X className="size-5" strokeWidth={2.75} aria-hidden />
+                      </button>
+                    </Dialog.Close>
+                  )}
+                  action={intro ? (
+                    <PlusGoldButton plusIcon onClick={startGift} className={styles.action}>Start my {PLUS_PREVIEW_DAYS} days</PlusGoldButton>
+                  ) : (
+                    <PlusGoldButton plusIcon onClick={() => { setStoryStart('bye'); showPlans(); }} className={styles.action}>
+                      <span key={exploreCta} className={styles.swap}>{exploreCta}</span> <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
+                    </PlusGoldButton>
+                  )}
+                  note={intro ? `Free${endDate && ` until ${endDate}`}. No card, nothing to cancel.` : undefined}
+                  away={away}
+                  onExplore={intro ? undefined : () => { setStoryStart('bye'); setDemo({ ...demo, stop: 'companion', via: 'next' }); }} />
+              ) : <div className={styles.layout} data-explore={exploring || undefined} data-checkout={(onPlans && view === 'offer') || undefined} inert={needsAccount || undefined}>
+                {exploring && <div className={styles.sky} aria-hidden />}
                 <header className={styles.toolbar}>
-                  {!exploring && (
+                  {(!exploring || inBonuses) && (
                     <button type="button" aria-label="Back" disabled={purchasing} className={styles.back}
-                      onClick={goBack}>
+                      onClick={inBonuses ? leaveBonuses : goBack}>
                       <ChevronLeft aria-hidden />
                     </button>
                   )}
                   <PondWordmark plus className={styles.brand} />
-                  <Dialog.Close asChild>
-                    <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
-                      aria-label="Close Plus" className={styles.close}>
-                      <X className="size-5" strokeWidth={2.75} aria-hidden />
-                    </button>
-                  </Dialog.Close>
+                  {(!onPlans || view === 'compare') && (
+                    <Dialog.Close asChild>
+                      <button type="button" disabled={purchasing} onClick={() => markClose('close_button')}
+                        aria-label="Close Plus" className={styles.close}>
+                        <X className="size-5" strokeWidth={2.75} aria-hidden />
+                      </button>
+                    </Dialog.Close>
+                  )}
                 </header>
                 {wideCheckout && onPlans && view === 'offer' && (
                   <div className={styles.planOverview}>
@@ -724,7 +819,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                   {view === 'compare' ? <PlusComparison frogName={frogName} /> : onPlans ? (
                     <section className={styles.checkout}>
                       {!wideCheckout && <PlanPond look={planLook} sticker={planSticker} />}
-                      <h2>{unavailable ? 'Plans unavailable' : fromPreview ? ended ? 'Bring Plus back' : 'Keep Plus going' : 'Choose your plan'}</h2>
+                      <h2>{unavailable ? 'Plans unavailable' : fromPreview || lapsed ? ended || lapsed ? 'Bring Plus back' : 'Keep Plus going' : 'More prizes, every day'}</h2>
                       {unavailable ? (
                         <div className="text-center">
                           <p role="status" className="mb-5 text-sm font-semibold">We couldn’t load your store’s prices.</p>
@@ -737,51 +832,31 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                           {!wideCheckout && benefits}
                           {deadline && <p className="mb-2 text-center text-[13px] font-bold text-primary">{deadline}</p>}
                           <OfferPlans discount={yearlyDeal ? discount : 0} plan={plan} onSelect={selectPlan} pricing={pricing} busy={purchasing || pricingLoading} />
-                          {selected && !pricingLoading && (
-                            <div aria-live="polite" className={styles.billing}>
-                              <div>
-                                <span>Today</span>
-                                <b>{freeFor ? `${freeFor} free` : selected.hasIntroPrice ? 'Intro price at checkout' : selected.priceString}</b>
-                              </div>
-                              <div>
-                                <span>{freeFor && !selected.hasIntroPrice ? 'After your trial' : 'Renews'}</span>
-                                <b>{freeFor || selected.hasIntroPrice ? `${selected.priceString}/${period}` : plan === 'yearly' ? 'Every year' : 'Every month'}</b>
-                              </div>
-                            </div>
+                          {selected?.trialPeriod && !pricingLoading && (
+                            <TrialTimeline trial={selected.trialPeriod} notifications={notifications}
+                              price={selected.hasIntroPrice ? 'Intro price' : `${selected.priceString}/${period}`} />
                           )}
                         </>
                       )}
-                      <button type="button" className={styles.compare} onClick={() => changeView('compare')} disabled={purchasing}>
-                        Compare Free and Plus <ChevronRight aria-hidden size={16} />
-                      </button>
                     </section>
                   ) : (
                     <PlusPlayground context={paywallContext} focus={focus} look={look} name={frogName}
-                      offer={offer}
-                      demo={demo} onChange={setDemo} onStep={markStep} seasonPrize={fromPreview ? undefined : data?.nextPrize}
-                      loadingSeason={showSeason && loadingPreview && !data?.nextPrize}
-                      recap={recap} fromPreview={fromPreview} ended={ended} placement={placement}
-                      endDate={endDate} loadingRecap={!intro && loadingPreview && !recap} />
+                      offer={offer} journey={journey}
+                      demo={demo} onChange={setDemo} watch={worldWatch} seasonPrize={seasonPrize} loadingSeason={loadingSeason}
+                    />
                   )}
                 </div>
-                <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined}>
-                  {intro ? (
-                    <>
-                      <PlusGoldButton plusIcon onClick={onClose} className={styles.action}>Let’s go</PlusGoldButton>
-                      <p className={styles.terms}>Free{endDate && ` until ${endDate}`}. No card, nothing to cancel.</p>
-                    </>
-                  ) : view === 'compare' || !onPlans ? (
+                <footer className={styles.dock} data-more={moreBelow || undefined} data-compare={view === 'compare' || undefined} data-bonus={inBonuses || undefined}>
+                  {view === 'compare' || !onPlans ? (
                     <>
                       <PlusGoldButton plusIcon onClick={showPlans} className={styles.action}>
-                        {onPlans ? 'Back to plans'
-                          : yearlyDeal ? `See plans · ${discount}% off yearly`
-                          : 'See Plus plans'} <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
+                        <span key={exploreCta} className={styles.swap}>{onPlans ? 'Back to plans' : exploreCta}</span> <ArrowRight aria-hidden size={20} strokeWidth={2.5} />
                       </PlusGoldButton>
-                      {view !== 'compare' && (
+                      {view !== 'compare' && (inBonuses ? (
                         <button type="button" className={styles.compare} onClick={() => changeView('compare')}>
                           Compare Free and Plus <ChevronRight aria-hidden size={16} />
                         </button>
-                      )}
+                      ) : <BonusButton extras={journey.extras} onClick={() => setDemo(openBonuses(demo, demo.stop ?? journey.main[0], 'button'))} />)}
                     </>
                   ) : (
                     <>
@@ -802,7 +877,7 @@ function PlusOfferDialog(props: PlusPaywallArgs) {
                     </>
                   )}
                 </footer>
-              </div>
+              </div>}
             </SheetEnteredContext.Provider>
 
             <PlusAccountPrompt
@@ -877,6 +952,7 @@ function OfferPlans({ plan, onSelect, pricing, busy, discount }: Omit<PlanSwitch
                     {discount > 0 ? `${discount}% off` : <>Save {savings}%<span className="sr-only"> compared with 12 monthly payments</span></>}
                   </span>
                 )}
+                {price?.trialDuration && <small>{price.trialDuration} free</small>}
               </span>
               {price ? (
                 <span className={styles.price}>

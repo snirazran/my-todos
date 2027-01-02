@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import ReferralModel from '@/lib/models/Referral';
+import UserModel from '@/lib/models/User';
+import { ensureInviteConfig } from '@/lib/inviteConfig/defaults';
+import { receivedInviteTiers } from '@/lib/inviteConfig/ladder';
 
 export async function GET() {
   try {
@@ -15,8 +18,19 @@ export async function GET() {
       inviterId: userId,
       claimedByUserId: null,
     });
-    return NextResponse.json({ claimedCount, pendingCount });
+    const [config, user] = await Promise.all([
+      ensureInviteConfig(),
+      UserModel.findById(userId)
+        .select('wardrobe.inventory')
+        .lean<{ wardrobe?: { inventory?: Record<string, number> } }>(),
+    ]);
+    const received = await receivedInviteTiers(
+      userId,
+      config.rewards,
+      user?.wardrobe?.inventory,
+    );
+    return NextResponse.json({ claimedCount, pendingCount, received });
   } catch {
-    return NextResponse.json({ claimedCount: 0, pendingCount: 0 });
+    return NextResponse.json({ claimedCount: 0, pendingCount: 0, received: [] });
   }
 }

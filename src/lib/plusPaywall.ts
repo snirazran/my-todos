@@ -5,6 +5,7 @@ import { FREE_TAG_LIMIT, PREMIUM_TAG_LIMIT } from '@/lib/tags/limits';
 import { DEFAULT_SHOP_SALES } from '@/lib/skins/shopSales';
 import { seasonStops, type PlusFocus, type PreviewPrize, type Prize } from '@/lib/plus/rewards';
 import { PLUS_PREVIEW_DAYS } from '@/lib/plus/preview';
+import type { TrialPeriod } from '@/lib/plus/trialDates';
 
 export type PlusBenefit = { icon: IconName; title: string; body: string; id?: PerkId };
 export type PlusPerk = { label: string; free: string; plus: string };
@@ -15,8 +16,6 @@ export type PaywallContext = {
   benefits: PlusBenefit[];
   perks: PlusPerk[];
 };
-
-export const TRIAL_REMINDER_LEAD_MS = 48 * 60 * 60 * 1000;
 
 export const ONBOARDING_PLUS_OFFERING = 'onboarding_welcome';
 
@@ -41,7 +40,7 @@ export const NOT_INCLUDED = '—';
 
 export const PLUS_PERKS = {
   flies: { label: 'Flies from quests', free: '1×', plus: '2×' },
-  gifts: { label: 'Prizes in every gift', free: '1', plus: '2' },
+  gifts: { label: 'Prizes in every pack', free: '1', plus: '2' },
   stickers: { label: 'Daily stickers', free: String(DAILY_PER_TIER), plus: String(2 * DAILY_PER_TIER) },
   special: {
     label: 'Special items a day',
@@ -81,7 +80,7 @@ const CORE: PerkId[] = ['flies', 'gifts', 'special', 'season'];
 
 const BENEFITS: Record<PerkId, PlusBenefit> = {
   flies: { icon: 'x2', title: 'Double flies on daily quests', body: 'Save up for outfits and furniture faster.' },
-  gifts: { icon: 'closetPacks', title: 'Two prizes in every gift', body: 'Open one gift and get two surprises.' },
+  gifts: { icon: 'closetPacks', title: 'Two prizes in every pack', body: 'Open one pack and get two surprises.' },
   stickers: { icon: 'buddyUp', title: 'Animated stickers', body: 'Send friends a new selection of animated stickers every day.' },
   special: { icon: 'store', title: `${SHOP_TOTAL} Special picks a day`, body: `Get ${DEFAULT_SHOP_SALES.saleDiscountPercent}% off one shop pick every day.` },
   season: { icon: 'wardrobe', title: 'Extra season rewards', body: 'Unlock the Plus track as you finish tasks.' },
@@ -125,7 +124,7 @@ export function getPlusContext(placement: string, frogName?: string): PaywallCon
     benefits: [
       { icon: 'wardrobe', title: 'Season rewards', body: `Finish tasks to unlock extra prizes for ${name} as you climb.` },
       { icon: 'x2', title: 'Double quest flies', body: 'Spend them on outfits and furniture in the shop.' },
-      { icon: 'closetPacks', title: 'Two prizes per gift', body: 'Hit your weekly Leap goal for an extra gift, too.' },
+      { icon: 'closetPacks', title: 'Two prizes per pack', body: 'Hit your weekly Leap goal for an extra gift, too.' },
     ],
   };
   if (placement === 'plus_preview_ended') return {
@@ -296,8 +295,6 @@ export function focusedOffer(
   return base;
 }
 
-export type TrialPeriod = { unit: 'D' | 'W' | 'M' | 'Y'; count: number };
-
 /** Store periods are calendar units; never turn a month into a made-up day count. */
 export function parseTrialPeriod(period: string | null | undefined, cycles = 1): TrialPeriod | null {
   const match = period?.match(/^P(\d+)([DWMY])$/);
@@ -318,13 +315,4 @@ export function trialDays(trial: TrialPeriod | null | undefined): number | null 
   if (trial.unit === 'D') return trial.count;
   if (trial.unit === 'W') return trial.count * 7;
   return null;
-}
-
-export function trialEndsAt(trial: TrialPeriod, from: Date): Date {
-  const end = new Date(from);
-  if (trial.unit === 'D') end.setDate(end.getDate() + trial.count);
-  else if (trial.unit === 'W') end.setDate(end.getDate() + trial.count * 7);
-  else if (trial.unit === 'M') end.setMonth(end.getMonth() + trial.count);
-  else end.setFullYear(end.getFullYear() + trial.count);
-  return end;
 }

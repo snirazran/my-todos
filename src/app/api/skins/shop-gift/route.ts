@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
       const withoutPlus = Math.floor(
         roll.base * (roll.lucky ? config.shopGift.luckyMultiplier : 1),
       );
-      await recordPlusEarned(userId, { flies: amount - withoutPlus });
+      await recordPlusEarned(userId, 'shop', { flies: amount - withoutPlus });
     }
 
     await logFlyGrant({

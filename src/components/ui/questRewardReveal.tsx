@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 import { FlyGlyph, PlusOfferButton, RewardCard } from './gift-box/RewardCard';
 import { afterAdPlacement } from '@/lib/plusPaywall';
 import { queuePlusPaywall } from '@/lib/plus/queuedPaywall';
-import GiftBoxOpening from './gift-box/GiftBoxOpening';
+import type { PackArrival } from './packs/PackOpening';
 import { RotatingRays } from './gift-box/RotatingRays';
 import { RARITY_CONFIG as GIFT_RARITY_CONFIG } from './gift-box/constants';
 import Fly from './fly';
@@ -40,10 +40,13 @@ import { playCelebrate } from '@/lib/catchSounds';
 import { maybeRequestAppRating, type RatingMoment } from '@/lib/rateApp';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
 import { emitCampaignTrigger, setCampaignBusy } from '@/lib/campaigns/orchestrator';
-import { useAutoPopupHold } from '@/lib/popupGate';
+import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
-import { PlusUpgradeModal } from './PlusUpgradeModal';
+import { useAuth } from '@/components/auth/AuthContext';
+import { GiftBoxOpening, PlusUpgradeModal } from '@/components/ui/deferredSheets';
+import { forgetGifts, rememberGifts, takeRememberedGifts } from '@/lib/giftResume';
+import { whenSettled } from '@/lib/settled';
 import { cn } from '@/lib/utils';
 import { RewardHaul, type Haul, type HaulPrize } from './RewardHaul';
 
@@ -99,6 +102,8 @@ type RevealHostState = {
     entry: QuestRewardRevealEntry;
     remaining: number;
     instance: number;
+    arrive?: PackArrival;
+    stage?: 'covered' | 'leaving';
   } | null;
   flyGainToast: FlyGainToast | null;
   interlude: boolean;
@@ -106,6 +111,8 @@ type RevealHostState = {
   flyOfferHeight: number;
   flying: number;
   haul: HaulState | null;
+  haulCovered: boolean;
+  cardCovered: boolean;
 };
 
 type HaulState = Haul & { onClosed: (openGifts: boolean, flySource: DOMRect | null) => void };
@@ -132,6 +139,8 @@ const revealStore = createStore<RevealHostState>(() => ({
   flyOfferHeight: 0,
   flying: 0,
   haul: null,
+  haulCovered: false,
+  cardCovered: false,
 }));
 
 type PressedSource = {
@@ -216,6 +225,8 @@ function launchRect(source?: Element | DOMRect | null): DOMRect {
   }
   return new DOMRect(window.innerWidth / 2 - 20, window.innerHeight * 0.55, 40, 40);
 }
+
+export const pressedRect = () => launchRect();
 
 let flyOfferCounter = 0;
 
@@ -361,6 +372,58 @@ export function useFlyOfferHeight() {
 
 export function useQuestRevealActive() {
   return useStore(revealStore, (state) => state.queue.length > 0 || !!state.giftOpening || !!state.haul);
+}
+
+function cardsOnScreen({ queue, giftOpening, haul }: RevealHostState) {
+  if (haul || giftOpening?.stage === 'covered') return [];
+  return giftOpening?.stage === 'leaving' && giftOpening.remaining <= 1 ? queue.slice(1) : queue;
+}
+
+export function useQuestRevealCovered() {
+  return useStore(revealStore, (state) => {
+    if (state.haul) return state.haulCovered;
+    if (state.giftOpening?.stage === 'covered') return true;
+    return cardsOnScreen(state).length > 0 && state.cardCovered && !state.interlude;
+  });
+}
+
+export function openWonPack(
+  giftId: string,
+  { catalog, isPremium, arrive, onDone }: {
+    catalog: RevealCatalog;
+    isPremium: boolean;
+    arrive: PackArrival;
+    onDone?: () => void;
+  },
+) {
+  const item = catalog[giftId];
+  const before = revealStore.getState();
+  if (!item || before.giftOpening || before.queue.length > 0) {
+    enqueueQuestRewardReveal({ grantedItemIds: [giftId] }, { catalog, isPremium });
+    arrive.onShown();
+  } else {
+    revealIdCounter += 1;
+    rememberGifts([{ item: item as ItemDef, isPremium }]);
+    revealStore.setState({
+      giftOpening: {
+        entry: {
+          key: `${giftId}-${revealIdCounter}`,
+          item: item as QuestRewardRevealEntry['item'],
+          isQuestReward: true,
+          grantPremium: isPremium,
+        },
+        remaining: 1,
+        instance: 0,
+        arrive,
+      },
+    });
+  }
+  if (!onDone) return;
+  const unsubscribe = revealStore.subscribe(({ queue, giftOpening }) => {
+    if (queue.length > 0 || giftOpening) return;
+    unsubscribe();
+    onDone();
+  });
 }
 
 export function enqueueQuestRewardReveal(
@@ -583,6 +646,7 @@ export function presentRewardHaul(
   const releaseCounter = flies > 0 ? holdFlyCounter() : undefined;
   revealWasDelightful = true;
   revealStore.setState({
+    haulCovered: false,
     haul: {
       id: ++revealIdCounter,
       title: options.title,
@@ -591,7 +655,8 @@ export function presentRewardHaul(
       plusTotal: Math.max(plusSummary?.rewardCount ?? 0, sum(prizes.filter(({ plus }) => plus))),
       gifts: giftIds.length,
       onClosed: (openGifts, flySource) => {
-        if (!revealStore.getState().haul) return;
+        const { haul, giftOpening } = revealStore.getState();
+        if (!haul || (openGifts && giftOpening)) return;
         const settle = (source: DOMRect | null) => {
           if (flies > 0) landFlies(flies, rewardSummary?.flyBalanceAfter, source);
           else mutateInventoryCaches();
@@ -602,9 +667,10 @@ export function presentRewardHaul(
           const first = revealStore.getState().queue[0];
           if (first) handleOpenGift(first);
         }
-        revealStore.setState({ haul: null });
         if (!openGifts) {
-          settle(flySource);
+          if (giftOpening) forgetGifts();
+          revealStore.setState({ haul: null, ...(giftOpening && { queue: [], giftOpening: null }) });
+          if (!giftOpening) settle(flySource);
           return;
         }
         const unsubscribe = revealStore.subscribe(({ queue, giftOpening }) => {
@@ -672,7 +738,9 @@ function handleClaim(entry?: QuestRewardRevealEntry) {
   ) {
     startInterlude();
   }
-  revealStore.setState((state) => ({ queue: state.queue.slice(1) }));
+  revealStore.setState((state) =>
+    entry && state.queue[0]?.key !== entry.key ? state : { queue: state.queue.slice(1) },
+  );
 }
 
 function handleOpenGift(entry: QuestRewardRevealEntry) {
@@ -684,6 +752,11 @@ function handleOpenGift(entry: QuestRewardRevealEntry) {
 
   // Launch the full "tap to unwrap" gift-box experience. Each box is
   // unwrapped (and its prize revealed) by GiftBoxOpening itself.
+  rememberGifts(
+    revealStore.getState().queue
+      .filter(({ item }) => item.slot === 'container')
+      .map(({ item, quantity, grantPremium }) => ({ item, quantity, isPremium: !!grantPremium })),
+  );
   revealStore.setState({
     giftOpening: {
       entry,
@@ -744,7 +817,7 @@ function handleGiftBoxClosed() {
   const remaining = current.remaining - 1;
   if (remaining > 0) {
     revealStore.setState({
-      giftOpening: { ...current, remaining, instance: current.instance + 1 },
+      giftOpening: { ...current, remaining, instance: current.instance + 1, stage: undefined },
     });
     return;
   }
@@ -755,6 +828,39 @@ function handleGiftBoxClosed() {
         ? state.queue.slice(1)
         : state.queue,
   }));
+}
+
+function handleGiftBoxCovered() {
+  forgetGifts();
+  revealStore.setState(({ giftOpening, haul }) =>
+    giftOpening && !giftOpening.stage
+      ? { giftOpening: { ...giftOpening, stage: 'covered' }, haul: null }
+      : { giftOpening, haul },
+  );
+}
+
+function handleGiftBoxLeaving() {
+  forgetGifts();
+  revealStore.setState(({ giftOpening }) => ({
+    haul: null,
+    giftOpening: giftOpening && { ...giftOpening, stage: 'leaving' },
+  }));
+}
+
+function resumeGifts() {
+  const gifts = takeRememberedGifts();
+  if (!gifts.length) return;
+  return whenScreenIsFree(() => {
+    const entries = gifts.map(({ item, quantity, isPremium }): QuestRewardRevealEntry => ({
+      key: `${item.id}-${++revealIdCounter}`,
+      item,
+      quantity,
+      isQuestReward: true,
+      grantPremium: isPremium,
+    }));
+    revealStore.setState((state) => ({ queue: [...state.queue, ...entries] }));
+    handleOpenGift(entries[0]);
+  }, { dropAfterMs: 30_000 });
 }
 
 function handleGiftBoxDismissed() {
@@ -963,7 +1069,8 @@ function FlyDoubleOffer() {
 }
 
 export function QuestRewardRevealHost() {
-  const { queue, giftOpening, flyGainToast, interlude, haul } = useStore(revealStore);
+  const reveal = useStore(revealStore);
+  const { queue, giftOpening, flyGainToast, interlude, haul } = reveal;
 
   // The reveal covers the page with a near-opaque backdrop, but it isn't a
   // sheet, so nothing paused the ambient Rives (home frog flies, card flies)
@@ -971,12 +1078,30 @@ export function QuestRewardRevealHost() {
   // reveal or gift-opening is on screen; the overlay's own Rives opt out via
   // alwaysPlay.
   const revealActive = queue.length > 0 || !!giftOpening || !!haul;
+  const signedIn = !!useAuth().user;
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    let cancel: (() => void) | undefined;
+    void whenSettled().then(() => {
+      if (live) cancel = resumeGifts();
+    });
+    return () => {
+      live = false;
+      cancel?.();
+    };
+  }, [signedIn]);
+  const cards = cardsOnScreen(reveal);
+  const cardShown = cards.length > 0;
+  useEffect(() => {
+    if (!cardShown) revealStore.setState({ cardCovered: false });
+  }, [cardShown]);
   useAutoPopupHold('quest-reveal', revealActive);
   useEffect(() => {
     if (!revealActive) return;
-    const { acquire, release } = useRiveInteractionPause.getState();
-    acquire();
-    return release;
+    const { cover, uncover } = useRiveInteractionPause.getState();
+    cover();
+    return uncover;
   }, [revealActive]);
 
   useEffect(() => {
@@ -1007,10 +1132,11 @@ export function QuestRewardRevealHost() {
   return (
     <>
       <AnimatePresence>
-        {haul && <RewardHaul key={haul.id} haul={haul} onClose={haul.onClosed} />}
+        {haul && <RewardHaul key={haul.id} haul={haul} onClose={haul.onClosed} onCovered={() => revealStore.setState({ haulCovered: true })} />}
       </AnimatePresence>
       <QuestRewardRevealOverlay
-        queue={queue}
+        queue={cards}
+        onCovered={() => revealStore.setState((state) => ({ cardCovered: cardsOnScreen(state).length > 0 }))}
         onClaim={handleClaim}
         onOpenGift={handleOpenGift}
         onWatchAd={handleWatchAdDouble}
@@ -1021,8 +1147,11 @@ export function QuestRewardRevealHost() {
         <GiftBoxOpening
           key={`${giftOpening.entry.key}-${giftOpening.instance}`}
           giftBoxId={giftOpening.entry.item.id}
+          arrive={giftOpening.instance === 0 ? giftOpening.arrive : undefined}
           onClose={handleGiftBoxClosed}
           onDismiss={handleGiftBoxDismissed}
+          onCovered={handleGiftBoxCovered}
+          onLeave={handleGiftBoxLeaving}
           bundle={
             giftOpening.instance === 0 && giftOpening.entry.flyBundle
               ? {
@@ -1049,6 +1178,7 @@ function QuestRewardRevealOverlay({
   onClaim,
   onOpenGift,
   onWatchAd,
+  onCovered,
   interlude = false,
   paused = false,
 }: {
@@ -1056,6 +1186,7 @@ function QuestRewardRevealOverlay({
   onClaim: (entry: QuestRewardRevealEntry) => void;
   onOpenGift: (entry: QuestRewardRevealEntry) => void;
   onWatchAd: (entry: QuestRewardRevealEntry) => void | Promise<void>;
+  onCovered: () => void;
   interlude?: boolean;
   paused?: boolean;
 }) {
@@ -1063,8 +1194,10 @@ function QuestRewardRevealOverlay({
   const isPremium = entry?.grantPremium ?? false;
 
   const entryKey = entry?.key ?? null;
+  const celebrated = useRef<string | null>(null);
   useEffect(() => {
-    if (entryKey != null) {
+    if (entryKey != null && celebrated.current !== entryKey) {
+      celebrated.current = entryKey;
       hapticCelebrate();
       playCelebrate();
     }
@@ -1083,6 +1216,7 @@ function QuestRewardRevealOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          onAnimationComplete={onCovered}
           className={cn(
             'fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden',
             interlude ? 'pointer-events-none' : 'pointer-events-auto',
@@ -1094,7 +1228,7 @@ function QuestRewardRevealOverlay({
             animate={{ opacity: interlude ? 0 : 1 }}
             transition={{ duration: interlude ? 0.22 : 0.3, ease: 'easeOut' }}
           >
-            <div className="absolute inset-0 bg-slate-950/90" />
+            <div className="absolute inset-0 bg-slate-950" />
             <div className="absolute inset-0 z-0 flex items-center justify-center">
               <RotatingRays
                 colorClass={GIFT_RARITY_CONFIG[entry.item.rarity].rays}

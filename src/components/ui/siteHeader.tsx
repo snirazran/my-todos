@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { Icon } from '@/components/ui/Icon';
+import { showHomeToday } from '@/lib/homeToday';
 import { PlusButton } from '@/components/ui/plus/PlusButton';
 import { CloseButton } from './CloseButton';
 import { HOME_CARD_SURFACE } from './taskSurfaces';
@@ -43,16 +44,17 @@ import { signOutNativeApple } from '@/lib/appleAuth';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { useInventory } from '@/hooks/useInventory';
 import { useFriendPondBadge } from '@/hooks/useFriendPondBadge';
-import IntegrationsPanel, {
-  useCalendarConnections,
-} from '@/components/ui/CalendarSyncSection';
-import { useAiConnections } from '@/components/ui/AiConnectionsSection';
+import { useCalendarConnections } from '@/hooks/useCalendarSync';
+import { useAiConnections } from '@/hooks/useAiConnections';
+import { deferred } from '@/lib/deferred';
 import {
   SkinRotationRow,
   StyleShuffleHeaderButton,
 } from '@/components/ui/SkinRotation';
 import { openStyleShuffle } from '@/lib/skins/styleShuffleClient';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlacePicker, PlusUpgradeModal } from '@/components/ui/deferredSheets';
+import { PLACE_BY_HREF, usePlacePicker } from '@/lib/places';
+import { useWardrobeBadges } from '@/hooks/useWardrobeBadges';
 import useSWR, { mutate as swrMutate } from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import {
@@ -70,11 +72,18 @@ import { HEADER_CONTROL_ICON_BUTTON, MobileHeaderActions } from '@/components/ui
 import { JournalComposer } from '@/components/journal/JournalComposer';
 import { JournalIcon } from '@/components/journal/JournalIcons';
 import { roomButton, RoomJournalIcon, RoomMenuIcon } from '@/components/room/RoomControls';
-import { JournalPanel } from '@/components/journal/JournalPanel';
 import { StreakChip } from '@/components/ui/streak/StreakChip';
-import { CurrencyShop } from './shop/CurrencyShop';
-import { HelpCenterPanel, ContactPanel } from '@/components/ui/HelpCenter';
 import { cn } from '@/lib/utils';
+
+const IntegrationsPanel = deferred(() => import('@/components/ui/CalendarSyncSection').then((m) => m.default));
+const CurrencyShop = deferred(() => import('./shop/CurrencyShop').then((m) => m.CurrencyShop), { host: true, priority: 3 });
+const JournalPanel = deferred(() => import('@/components/journal/JournalPanel').then((m) => m.JournalPanel));
+const CommunityPanel = deferred(() => import('@/components/ui/CommunityModal').then((m) => m.CommunityPanel));
+const HelpCenterPanel = deferred(() => import('@/components/ui/HelpCenter').then((m) => m.HelpCenterPanel));
+const ContactPanel = deferred(() => import('@/components/ui/HelpCenter').then((m) => m.ContactPanel));
+const InviteFriendsModal = deferred(() => import('@/components/ui/InviteFriendsModal').then((m) => m.InviteFriendsModal));
+const ProfilePanel = deferred(() => import('@/components/ui/ProfileModal').then((m) => m.ProfilePanel), { priority: 3 });
+const PlusMembershipSheet = deferred(() => import('@/components/ui/PlusMembershipSheet').then((m) => m.PlusMembershipSheet));
 
 export default function SiteHeader() {
   const { user, loading } = useAuth();
@@ -88,10 +97,10 @@ export default function SiteHeader() {
     wardrobeTab,
     openFlyShop,
   } = useUIStore();
-  const { unseenCount, unseenContainerCount, data: inventoryData } = useInventory(!!user, true);
+  const picker = usePlacePicker();
+  const { inventoryBadge, shopGiftReady } = useWardrobeBadges();
+  const { data: inventoryData } = useInventory(!!user, true);
   const flyBalance = inventoryData?.wardrobe?.flies;
-  const inventoryBadge = unseenCount + unseenContainerCount;
-  const shopGiftReady = !!inventoryData?.shopGift?.available;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const { data: questsData } = useSWR<{
@@ -160,7 +169,7 @@ export default function SiteHeader() {
   const isStagePage = pathname === '/wardrobe' || pathname === '/shop';
 
   // Desktop keeps a full header. Mobile only gets lightweight home-page controls.
-  if (pathname === '/onboarding' || pathname === '/welcome' || pathname === '/try' || pathname === '/fly-catch' || pathname === '/login' || pathname?.startsWith('/auth/') || pathname?.startsWith('/admin')) return null;
+  if (pathname === '/onboarding' || pathname === '/welcome' || pathname === '/try' || pathname === '/fly-catch' || pathname?.startsWith('/vote/') || pathname === '/login' || pathname?.startsWith('/auth/') || pathname?.startsWith('/admin')) return null;
 
   return (
     <>
@@ -193,7 +202,9 @@ export default function SiteHeader() {
         >
           {navItems.map((item) => {
             const href = item.protected && !user ? '/login' : item.href;
-            const isActive = pendingHref ? pendingHref === item.href : pathname === item.href;
+            const place = href === item.href ? PLACE_BY_HREF[item.href] : undefined;
+            const isPicking = !!place && picker.target?.place === place;
+            const isActive = picker.target ? isPicking : (pendingHref ?? pathname) === item.href;
             const badge: { count: number; tone: string; gift?: boolean } | null =
               item.href === '/wardrobe' && inventoryBadge > 0
                 ? { count: inventoryBadge, tone: 'bg-rose-500' }
@@ -212,7 +223,11 @@ export default function SiteHeader() {
                 key={item.label}
                 href={href}
                 prefetch={true}
-                onClick={() => {
+                aria-haspopup={place ? 'dialog' : undefined}
+                aria-expanded={place ? isPicking : undefined}
+                onClick={(event) => {
+                  if (picker.ask(event, place)) return;
+                  if (href === '/' && pathname === '/') showHomeToday();
                   if (href === item.href && pathname !== item.href) {
                     setPendingHref(item.href);
                   }
@@ -311,6 +326,17 @@ export default function SiteHeader() {
         `}</style>
       </div>
       </header>
+      <PlacePicker
+        open={!!picker.target}
+        target={picker.target}
+        onClose={picker.close}
+        onPick={(href) => {
+          picker.close();
+          const path = href.split('?')[0];
+          if (pathname !== path) setPendingHref(path);
+          router.push(href);
+        }}
+      />
     </>
   );
 }
@@ -346,10 +372,7 @@ import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
-import { InviteFriendsModal } from '@/components/ui/InviteFriendsModal';
-import { CommunityPanel } from '@/components/ui/CommunityModal';
-import { ProfilePanel, type ProfileData } from '@/components/ui/ProfileModal';
-import { PlusMembershipSheet } from '@/components/ui/PlusMembershipSheet';
+import type { ProfileData } from '@/components/ui/ProfileModal';
 import { fetchPlusPreview, previewCacheKey, usePlusPreview } from '@/hooks/usePlusPreview';
 import { previewDaysLeft } from '@/lib/plus/preview';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
@@ -748,9 +771,10 @@ function MobileSheet({
 
 
   const timerSheetOpen = useFrogodoroUiStore((state) => state.openSheets > 0);
+  const memoryAction = useMemoryAlbum((state) => state.action);
   useEffect(() => {
-    if (isOpen && timerSheetOpen) onClose();
-  }, [isOpen, timerSheetOpen, onClose]);
+    if (isOpen && (timerSheetOpen || memoryAction)) onClose();
+  }, [isOpen, timerSheetOpen, memoryAction, onClose]);
 
   useEffect(() => {
     if (!isOpen || isMobile) return;
@@ -943,9 +967,9 @@ function MobileSheet({
         onOpenPlus={() => setPlusOpen(true)}
         onOpenPlace={(place) => {
           router.push(place === 'closet' ? '/wardrobe' : '/friends');
-          if (place === 'memories') useMemoryAlbum.setState({ requested: true });
           onClose();
         }}
+        onLeave={onClose}
         onCreateAccount={() => {
           router.push('/login?upgrade=1');
           onClose();
@@ -1955,7 +1979,7 @@ function NotificationsView({
   const status = (
     <>
       <span aria-hidden className="relative size-14 shrink-0 narrow:size-12">
-        <span className="absolute inset-0 overflow-hidden rounded-2xl bg-[url('/pond/pond-scene.webp')] bg-cover bg-[center_25%]">
+        <span className="absolute inset-0 overflow-hidden rounded-2xl bg-[url('/lake/scene.webp')] bg-[length:150%_auto] bg-[55%_18%]">
           <span className="absolute -bottom-4 left-1/2 -translate-x-1/2">
             <FrogSnapshot indices={indices} width={78} height={88} visualOffsetY={0} />
           </span>

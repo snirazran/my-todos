@@ -13,7 +13,6 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
-import BacklogTray from '@/components/board/BacklogTray';
 import { ReminderArrival } from './ReminderArrival';
 import { HomeReview } from '@/components/insights/HomeReview';
 import { TASK_SAVED_EVENT } from '@/lib/hints/guides';
@@ -40,18 +39,19 @@ import {
 import Fly from '@/components/ui/fly';
 import TaskList from '@/components/ui/TaskList';
 import { GuestAccountBanner } from '@/components/ui/GuestAccountBanner';
-import QuickAddSheet from '@/components/ui/QuickAddSheet';
+import { FrogodoroSheet, QuickAddSheet } from '@/components/ui/deferredSheets';
+import { deferred } from '@/lib/deferred';
 import {
   QUICK_ADD_EVENT,
   clearQuickAdd,
   consumeQuickAdd,
 } from '@/lib/widget/quickAdd';
-import FrogodoroSheet from '@/components/ui/FrogodoroSheet';
 import { isContainerTaskId } from '@/lib/focusSubject';
 import { useFrogodoroUiStore } from '@/lib/frogodoroUiStore';
 import { Icon } from '@/components/ui/Icon';
-import { hapticSelect } from '@/lib/haptics';
-import { playDelete } from '@/lib/catchSounds';
+import { hapticImpact, hapticSelect } from '@/lib/haptics';
+import { playDelete, playTaskDone, primeCatchSounds, type DayProgress } from '@/lib/catchSounds';
+import { isCandyTime, refuseToss, tossCandy } from '@/lib/bonus/candy';
 import {
   QuickFilterSheet,
   FilterTriggerButton,
@@ -61,9 +61,10 @@ import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
 import { FrogDisplay } from '@/components/ui/FrogDisplay';
 import { FrogBellyDeck } from '@/components/ui/FrogBellyDeck';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { CandyJarCard } from '@/components/ui/candy/CandyJarCard';
 import { DayMeter } from '@/components/home/DayMeter';
 import { StatusDock } from '@/components/home/StatusDock';
-import { getQuestsUrl } from '@/components/ui/QuestsPanel';
+import { getQuestsUrl } from '@/lib/quests/questsUrl';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
 import { useFrogTongue, TONGUE_STROKE } from '@/hooks/useFrogTongue';
 import { useNotification } from '@/components/providers/NotificationProvider';
@@ -110,6 +111,7 @@ import {
   useDayTasks,
 } from '@/components/home/WeekPeek';
 import { DayDragProvider } from '@/components/home/DayDrag';
+import { HOME_TODAY_EVENT } from '@/lib/homeToday';
 import { HomeBulkProvider, SelectTasksButton, useSelectModeActive } from '@/components/home/HomeBulk';
 import { todayYmd } from '@/components/board/helpers';
 import { TryOnPill } from '@/components/ui/TryOnPill';
@@ -122,6 +124,11 @@ import type {
 } from '@/lib/quests/types';
 
 // Force re-compilation of this file to pick up useTaskData.tsx change
+
+const BacklogTray = deferred(
+  () => import('@/components/board/BacklogTray').then((m) => m.default),
+  { priority: 1 },
+);
 
 const FLY_PX = 40;
 type HomeTab = 'all' | 'today';
@@ -684,6 +691,19 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     });
   };
 
+  const hopCandy = async (key: string, taskId: string, persist: () => Promise<void>, progress?: DayProgress) => {
+    const spot = flyRefs.current[key];
+    primeCatchSounds();
+    hapticImpact();
+    playTaskDone(progress);
+    tossCandy(taskId, spot?.isConnected ? spot.getBoundingClientRect() : null);
+    try {
+      await persist();
+    } finally {
+      refuseToss(taskId);
+    }
+  };
+
   const handleToggle = async (taskId: string, explicitCompleted?: boolean, onComplete?: () => void) => {
     const task = data.find((t) => t.id === taskId);
     if (!task) return;
@@ -706,8 +726,6 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       }
       return;
     }
-
-    swayRoom();
 
     // If this task has an active timer (running or paused), flush any unsaved
     // elapsed time, then fully stop the timer so the pill disappears.
@@ -750,31 +768,31 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       await waitForSheetsClosed();
     }
 
+    const progress = () => ({
+      done: tasksRef.current.filter((item) => item.completed && item.id !== taskId).length + 1,
+      total: tasksRef.current.length,
+    });
     const puzzle = questsData?.puzzle;
     const launch = !task.isStarter && puzzle?.daysLeft && !puzzle.earnedToday && !puzzle.complete
       ? puzzleOrigin(flyRefs.current[taskId], puzzle.pending.length) : null;
-    await triggerTongue({
-      key: taskId,
-      completed,
-      allowGolden: true,
-      queueIfBusy: true,
-      progress: () => ({
-        done: tasksRef.current.filter((item) => item.completed && item.id !== taskId).length + 1,
-        total: tasksRef.current.length,
-      }),
-      onPersist: async () => {
-        onComplete?.();
-        if (user) {
-          if (launch) setPuzzleLaunch(current => current ?? launch);
-          await toggleTask(taskId, true);
-          await mutateQuests();
-          void swrMutate(getQuestsUrl(timezone));
-          void swrMutate(leapViewKey(timezone));
-        } else {
-          persistGuestTask(taskId, true);
-        }
-      },
-    });
+    const persist = async () => {
+      onComplete?.();
+      if (user) {
+        if (launch) setPuzzleLaunch(current => current ?? launch);
+        await toggleTask(taskId, true);
+        await mutateQuests();
+        void swrMutate(getQuestsUrl(timezone));
+        void swrMutate(leapViewKey(timezone));
+      } else {
+        persistGuestTask(taskId, true);
+      }
+    };
+    if (user && isCandyTime()) {
+      await hopCandy(taskId, taskId, persist, progress());
+      return;
+    }
+    swayRoom();
+    await triggerTongue({ key: taskId, completed, allowGolden: true, queueIfBusy: true, progress, onPersist: persist });
   };
 
   const lastPickRef = useRef<string | null>(null);
@@ -800,32 +818,35 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     else delete flyRefs.current[key];
   }, []);
 
-  const catchPeekFly = async (key: string, onPersist: () => Promise<void>) => {
+  const catchPeekFly = async (key: string, taskId: string, onPersist: () => Promise<void>) => {
+    const persist = async () => {
+      await onPersist();
+      await mutateQuests();
+      void swrMutate(getQuestsUrl(timezone));
+      void swrMutate(leapViewKey(timezone));
+    };
+    if (isCandyTime()) {
+      await hopCandy(key, taskId, persist);
+      return;
+    }
     swayRoom();
-    await triggerTongue({
-      key,
-      completed: true,
-      allowGolden: true,
-      queueIfBusy: true,
-      onPersist: async () => {
-        await onPersist();
-        await mutateQuests();
-        void swrMutate(getQuestsUrl(timezone));
-        void swrMutate(leapViewKey(timezone));
-      },
-    });
+    await triggerTongue({ key, completed: true, allowGolden: true, queueIfBusy: true, onPersist: persist });
   };
 
   const peekTasks = useDayTasks(user ? peekDate : null);
 
-  const catchFly = useLatestCallback((key: string, persist: () => Promise<void>) => {
-    void catchPeekFly(key, persist);
+  const catchFly = useLatestCallback((key: string, taskId: string, persist: () => Promise<void>) => {
+    void catchPeekFly(key, taskId, persist);
   });
   const backToToday = useCallback(() => setPeekDate(null), []);
+  useEffect(() => {
+    window.addEventListener(HOME_TODAY_EVENT, backToToday);
+    return () => window.removeEventListener(HOME_TODAY_EVENT, backToToday);
+  }, [backToToday]);
   const openFilters = useCallback(() => setFilterSheetOpen(true), []);
-  const addOnDay = useCallback((day: string) => {
+  const addOnDay = useCallback((day: string, sectionId?: string) => {
     setQuickText('');
-    setQuickSectionId(null);
+    setQuickSectionId(sectionId ?? null);
     setQuickDate(day);
     setShowQuickAdd(true);
   }, []);
@@ -836,6 +857,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
         date={d}
         onDuplicate={duplicateFromDay}
         tags={tags}
+        sections={sections}
         onBackToToday={backToToday}
         onAdd={addOnDay}
         filters={filters}
@@ -858,7 +880,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     ),
     [
       addOnDay, backToToday, catchFly, clearLensFilters, duplicateFromDay,
-      filterSheetOpen, filters, lensFilterCount, openFilters, registerPeekFly, tags,
+      filterSheetOpen, filters, lensFilterCount, openFilters, registerPeekFly, sections, tags,
     ],
   );
   const registerTodayFly = useCallback((id: string, el: HTMLElement | null) => {
@@ -869,6 +891,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
       const done = !!task.completed || isVisuallyDone;
       return (
         <FlyPad
+          taskId={task.id}
           done={done}
           paused={isPaused}
           flyRef={(el) => registerTodayFly(task.id, el)}
@@ -897,6 +920,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
     active: !isAnyPanelOpen,
     indices: frogIndices,
     frogRef,
+    flyBalance,
   });
   const roomDocked = roomConcept && !!user;
   const frogRoom = useMemo(
@@ -1082,6 +1106,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
             style={{ height: room.sheetTop + 40 }}
           />
           {adventure.scene}
+          {adventure.steam}
           {!adventure.carriageVisible && <RoomLampButton metrics={room} className="z-40" />}
           <div
             aria-hidden
@@ -1205,7 +1230,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                 selected={peekDate ?? todayYmd()}
                 todayCleared={isLoading ? undefined : dayCleared}
                 onSelect={(d) => setPeekDate(d === todayYmd() ? null : d)}
-                className="mt-2 px-1 md:mt-0 md:px-4"
+                className="mt-2 px-1 md:mt-3 md:px-4 md:first:mt-0"
               />
               <div>
                 {renderGuestPrompt()}
@@ -1233,6 +1258,7 @@ export default function HomeDashboard({ roomHint = false }: { roomHint?: boolean
                     <>
                       <div className="-mx-1.5 md:hidden">{renderListHeader(false)}</div>
                       <div className="hidden md:block">{renderListHeader(true)}</div>
+                      {user && <CandyJarCard />}
                     </>
                   }
                   toggle={handleToggle}

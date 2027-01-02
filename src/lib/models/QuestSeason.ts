@@ -15,6 +15,8 @@ export type QuestSeasonImages = {
   webLarge: string;
 };
 
+export type QuestSeasonFocus = { x: number; y: number };
+
 export type QuestSeasonImageFile = {
   storagePath: string;
   contentType: string;
@@ -41,7 +43,10 @@ export interface QuestSeasonDoc {
   ladderVersion?: number;
   images: QuestSeasonImages;
   imageFiles?: QuestSeasonImageFiles;
+  focus?: QuestSeasonFocus | null;
+  heroItemId?: string | null;
   palette?: SeasonPalette | null;
+  paletteSeed?: string | null;
   paletteVersion?: number;
   startsAt: Date;
   endsAt: Date;
@@ -73,7 +78,10 @@ const QuestSeasonSchema = new Schema<QuestSeasonDoc>(
       type: Schema.Types.Mixed,
       default: undefined,
     },
+    focus: { type: Schema.Types.Mixed, default: undefined },
+    heroItemId: { type: String, default: undefined },
     palette: { type: Schema.Types.Mixed, default: undefined },
+    paletteSeed: { type: String, default: undefined },
     paletteVersion: { type: Number, default: undefined },
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },

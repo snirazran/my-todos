@@ -6,7 +6,7 @@ import { BuddySheet } from '@/components/ui/buddy/BuddySheet';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/quick-add/kit';
 import type { FriendMail } from '@/hooks/useFriendMail';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { playSuccess, playTick } from '@/lib/catchSounds';
+import { playSuccess } from '@/lib/catchSounds';
 import type { IncomingGift } from '@/lib/friends/gifts';
 import { answerBuddyInvite, answerFriendRequest, type InviteAnswer } from '@/lib/friends/respond';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
@@ -36,7 +36,6 @@ export function PondMailSheet({ mail, open, onClose }: { mail: FriendMail[]; ope
   async function answer(item: FriendMail, action: InviteAnswer) {
     if (busy || item.kind === 'gift') return;
     hapticTick();
-    playTick();
     setBusy(item.key);
     setError('');
     try {
@@ -90,7 +89,6 @@ export function PondMailSheet({ mail, open, onClose }: { mail: FriendMail[]; ope
                 onAction={() => {
                   if (item.kind !== 'gift') return void answer(item, 'accept');
                   hapticTick();
-                  playTick();
                   setGift(item.gift);
                 }}
                 onDecline={item.kind === 'gift' ? undefined : () => void answer(item, 'decline')} />

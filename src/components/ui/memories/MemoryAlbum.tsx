@@ -7,6 +7,7 @@ import { BuddyFrogFace } from '@/components/ui/BuddyBadge';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { dialogKeys, primary } from '@/components/ui/friends/GiftKit';
 import type { FriendSummary } from '@/lib/friends/indices';
+import type { MemoryAction } from '@/lib/friends/memoryAlbum';
 import { nextKeepsake, type Keepsake, type KeepsakeId, type KeepsakeKind } from '@/lib/friends/social';
 import { cn } from '@/lib/utils';
 import { MemoryArt } from './MemoryArt';
@@ -24,13 +25,13 @@ const ACTION_LABEL: Record<KeepsakeKind, string | null> = {
   days: null,
 };
 
-export type MemoryAction = KeepsakeKind | 'together';
-
 export function memoryAction({ kind, progress }: Pick<Keepsake, 'kind' | 'progress'>): { to: MemoryAction; label: string } | null {
   if (progress > 0 && GOAL_KINDS.includes(kind)) return { to: 'together', label: 'See our goals' };
   const label = ACTION_LABEL[kind];
   return label ? { to: kind, label } : null;
 }
+
+const focusHeading = (heading: HTMLHeadingElement | null) => heading?.focus({ preventScroll: true });
 
 const TILTS = [-4, 3, -2, 5, -3, 2];
 
@@ -51,7 +52,7 @@ function Tile({ item, index, face, worn, onSelect }: {
   return (
     <li className="min-w-0">
       <button type="button" onClick={onSelect}
-        aria-label={`${item.name}, ${owned ? 'collected' + (item.partnerName ? ' with ' + item.partnerName : '') : line}${worn ? ', on your lily pad' : ''}`}
+        aria-label={`${item.name}, ${owned ? 'collected' + (item.partnerName ? ' with ' + item.partnerName : '') : line}${worn ? ', on your profile' : ''}`}
         className={cn(styles.tile, 'flex w-full touch-manipulation flex-col items-center px-1 pb-1.5 pt-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary')}>
         <span className="relative block w-full max-w-[104px]">
           {!owned && <span aria-hidden className={styles.slot} />}
@@ -118,14 +119,14 @@ export function MemoryAlbum({ open, onClose, keepsakes, pinnedId, friends, onSel
       face={item.earnedAt && item.partnerId ? faces.get(item.partnerId) : undefined} onSelect={() => onSelect(item)} />
   );
   return (
-    <BaseSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }} showClose={false}
+    <BaseSheet open={open} zIndex={1400} onOpenChange={(value) => { if (!value) onClose(); }} showClose={false}
       className={cn(styles.page, 'h-[92dvh] sm:h-[min(86dvh,760px)] sm:max-w-xl')}>
       {({ bindScroll }) => (
         <div role="dialog" aria-modal="true" aria-label="Memories" onKeyDown={(event) => dialogKeys(event, false, onClose)}
           className="flex min-h-0 flex-1 flex-col">
           <CloseButton ariaLabel="Close memories" onClick={onClose} className="size-11 bg-black/[0.07] text-inherit hover:bg-black/[0.12] hover:text-inherit" />
           <div className={cn(styles.head, 'shrink-0 px-5 pb-3 pr-16 sm:pt-5')}>
-            <h2 className="flex items-baseline gap-2 text-[24px] font-black leading-tight tracking-tight">
+            <h2 tabIndex={-1} ref={focusHeading} className="flex items-baseline gap-2 text-[24px] font-black leading-tight tracking-tight outline-none">
               Memories
               {items.length > 0 && <span className={cn(styles.soft, 'text-[15px] font-black tabular-nums')}>{earned.length} of {items.length}</span>}
             </h2>

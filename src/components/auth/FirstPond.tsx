@@ -53,7 +53,7 @@ function Dew({ x, y, small = false }: { x: number; y: number; small?: boolean })
   );
 }
 
-export function PondLilyPad() {
+export function PondLilyPad({ shaded = true }: { shaded?: boolean }) {
   return (
     <>
       <g stroke="#203b26" strokeWidth="4.5">
@@ -62,7 +62,7 @@ export function PondLilyPad() {
         <path fill="none" strokeWidth="3" d="M345 161v10m-36-6v10" />
       </g>
       <path fill="#87ca50" d="M250 118L117 144L123 147ZM250 118L179 160L190 162ZM250 118L383 148L393 144Z" />
-      <ellipse cx="250" cy="127" rx="121" ry="22" fill="#528a30" opacity=".32" />
+      {shaded && <ellipse cx="250" cy="127" rx="121" ry="22" fill="#528a30" fillOpacity=".32" />}
       <path fill="none" stroke="#efffa8" strokeWidth="6" d="M90 118Q95 110 116 105M97 129l-3-2M354 150Q381 145 396 136" />
       <Dew x={110} y={134} />
       <Dew x={124} y={141} small />

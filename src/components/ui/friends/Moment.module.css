@@ -11,6 +11,20 @@
   --foot: calc(env(safe-area-inset-bottom) + 132px);
 }
 
+.lake {
+  --shore: calc(var(--pad) - var(--scene) * 0.3284);
+}
+
+@container (min-aspect-ratio: 3/4) {
+  .lake {
+    --lake: url('/lake/wide.webp');
+    --line: 0.4807;
+    --ratio: 2.112;
+    --squeeze: 1;
+    --far: 2.6;
+  }
+}
+
 .scene {
   position: absolute;
   left: 50%;

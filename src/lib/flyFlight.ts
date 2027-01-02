@@ -320,3 +320,66 @@ export function flyFliesToCounter({
     flight.oncancel = () => land(flyer, false);
   });
 }
+
+const SPEND_MS = 450;
+const SPEND_STAGGER_MS = 40;
+
+export function flyFliesFromCounter({ to, count, onFirstLand }: {
+  to: DOMRect;
+  count: number;
+  onFirstLand: () => void;
+}): void {
+  const counter = findVisible('[data-fly-counter]');
+  if (!counter || prefersReducedMotion() || typeof document.body.animate !== 'function') {
+    onFirstLand();
+    return;
+  }
+  const start = landingSpot(counter);
+  const dx = to.left + to.width / 2 - start.x;
+  const dy = to.top + to.height / 2 - start.y;
+  const layer = createLayer();
+  const total = Math.max(1, Math.min(count, MAX_FLIES));
+  let landed = 0;
+  fliesInAir += total;
+
+  Array.from({ length: total }, (_, index) => {
+    const flyer = addFlyer(layer, start.x, start.y, FLY_SIZE);
+    const startScale = start.size / FLY_SIZE;
+    const bow = (index % 2 === 0 ? 1 : -1) * (24 + (index % 4) * 14);
+    const timing: KeyframeAnimationOptions = {
+      duration: SPEND_MS,
+      delay: index * SPEND_STAGGER_MS,
+      fill: 'both',
+    };
+    flyer.xLayer.animate(
+      [
+        { transform: 'translate3d(0,0,0)', easing: 'cubic-bezier(0.3,0,0.6,1)' },
+        { transform: `translate3d(${dx * 0.5 + bow}px,0,0)`, offset: 0.5, easing: 'cubic-bezier(0.4,0,0.7,1)' },
+        { transform: `translate3d(${dx}px,0,0)` },
+      ],
+      timing,
+    );
+    flyer.yLayer.animate(
+      [{ transform: 'translate3d(0,0,0)', easing: 'cubic-bezier(0.55,0,0.85,0.6)' }, { transform: `translate3d(0,${dy}px,0)` }],
+      timing,
+    );
+    const flight = flyer.sprite.node.animate(
+      [
+        { transform: `scale(${startScale})`, opacity: 0 },
+        { transform: 'scale(0.9) rotate(8deg)', opacity: 1, offset: 0.2 },
+        { transform: 'scale(0.75) rotate(0deg)', opacity: 1, offset: 0.85 },
+        { transform: 'scale(0.4)', opacity: 0 },
+      ],
+      timing,
+    );
+    const land = () => {
+      landed += 1;
+      removeFlyer(flyer);
+      if (landed === 1) onFirstLand();
+      flyDown();
+      if (landed === total) layer.remove();
+    };
+    flight.onfinish = land;
+    flight.oncancel = land;
+  });
+}

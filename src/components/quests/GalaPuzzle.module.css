@@ -47,10 +47,11 @@
   width: 100%;
   text-align: left;
   gap: 12px;
-  padding: 10px 14px 10px 10px;
-  border-radius: 21px;
-  background: hsl(var(--card));
-  box-shadow: 0 3px 0 #4591451f, 0 0 0 1px #45914515;
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--q-deep, #3d7a41);
+  color: white;
+  box-shadow: 0 3px 0 var(--q-deep-lip, #23502b);
 }
 .flight {
   position: absolute;
@@ -123,7 +124,7 @@
 .notice strong { display: block; color: #1f3a22; font-size: 13px; font-weight: 850; }
 .thumb {
   display: block;
-  background: #12402f url('/gala/scene.webp?v=2') center / cover;
+  background: #12402f center / cover;
   aspect-ratio: 1;
   width: 56px;
   border-radius: 14px;
@@ -137,10 +138,21 @@
   .notice strong { font-size: 12px; }
   .notice .thumb { display: none; }
 }
-.label { display: grid; flex: 1; font-size: 13px; font-weight: 600; gap: 2px; }
-.label strong { font-size: 16px; font-weight: 850; line-height: 1.25; }
-.label span { opacity: .75; }
-.entry[data-ready=true] .label span { color: var(--violet); opacity: 1; font-weight: 800; }
+.label { display: grid; flex: 1; min-width: 0; font-size: 14px; font-weight: 600; gap: 6px; }
+.label strong { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.view {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 15px;
+  background: white;
+  color: #24421f;
+  font-size: 15px;
+  font-weight: 850;
+  box-shadow: 0 4px 0 #0003;
+}
 .score, .badge {
   display: inline-flex;
   align-items: center;
@@ -212,7 +224,7 @@
 }
 .tradeNew { grid-column: 3; grid-row: 2; }
 .trade[data-busy=true] { opacity: .6; }
-.expiredFrog { width: min(68%, 30dvh); filter: grayscale(.7); opacity: .8; }
+.expiredFrog { width: min(68%, calc(var(--stage-h, 100dvh) * .30)); filter: grayscale(.7); opacity: .8; }
 .actions { display: grid; justify-items: center; gap: 8px; }
 .after { color: hsl(var(--primary)); font-size: 13px; font-weight: 750; }
 .link, .gold {
@@ -234,7 +246,7 @@
 .offer { padding-top: 24px; gap: 16px; }
 .offer .actions { margin-top: auto; }
 .offer .badge { align-self: center; margin: 0; }
-.offer .offerFrog { width: min(78%, 34dvh); margin: auto auto 0; }
+.offer .offerFrog { width: min(78%, calc(var(--stage-h, 100dvh) * .34)); margin: auto auto 0; }
 .offer h2 { font-size: 22px; font-weight: 900; line-height: 1.2; }
 .offer p { margin: 6px auto 0; max-width: 320px; text-wrap: balance; color: hsl(var(--muted-foreground)); }
 .offer .wallet { width: 100%; }
@@ -265,7 +277,7 @@
 .pack[data-count='5'] > :nth-child(3) { position: relative; }
 .packs .flies { color: var(--leaf); font-size: 16px; margin-top: 2px; }
 .screen [role=alert] { color: hsl(var(--destructive)); }
-@media (max-height: 735px) {
+@media (max-height: 735px), (min-width: 768px) and (max-height: 767px) {
   .screen { gap: 14px; padding-bottom: 20px; }
   .stage, .shop { gap: 10px; }
   .packs button { padding: 29px 5px 10px; }

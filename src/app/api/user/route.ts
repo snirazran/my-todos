@@ -8,6 +8,7 @@ import TaskModel from '@/lib/models/Task';
 import QuestModel from '@/lib/models/Quest';
 import JournalNoteModel from '@/lib/models/JournalNote';
 import PromptAnswerModel from '@/lib/models/PromptAnswer';
+import PromptVoteModel from '@/lib/models/PromptVote';
 import ReferralModel from '@/lib/models/Referral';
 import { getAdminAuth } from '@/lib/firebaseAdmin';
 import connectMongo from '@/lib/mongoose';
@@ -19,6 +20,7 @@ import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import AnalyticsEventModel from '@/lib/models/AnalyticsEvent';
 import { excludeUserFromStats, isStatsExcludedFrogName } from '@/lib/analytics/statsExclusion';
 import FlyPurchaseModel from '@/lib/models/FlyPurchase';
+import OfferCheckoutModel from '@/lib/models/OfferCheckout';
 import { loadFlyEconomyConfig } from '@/lib/economy/config';
 import { adOffersFrom } from '@/lib/adOffers';
 import { plusPreviewState } from '@/lib/plus/preview';
@@ -329,6 +331,7 @@ export async function DELETE(req: NextRequest) {
       QuestModel.deleteMany({ userId: uid }),
       JournalNoteModel.deleteMany({ userId: uid }),
       PromptAnswerModel.deleteMany({ userId: uid }),
+      PromptVoteModel.deleteMany({ $or: [{ voterId: uid }, { ownerId: uid }] }),
       ReferralModel.deleteMany({ inviterId: uid }),
       ReferralModel.updateMany({ claimedByUserId: uid }, { $set: { claimedByUserId: null } }),
       AnalyticsEventModel.deleteMany({
@@ -338,6 +341,7 @@ export async function DELETE(req: NextRequest) {
         ],
       }),
       FlyPurchaseModel.deleteMany({ userId: uid }),
+      OfferCheckoutModel.deleteMany({ userId: uid }),
     ]);
 
     await UserModel.deleteOne({ _id: uid });

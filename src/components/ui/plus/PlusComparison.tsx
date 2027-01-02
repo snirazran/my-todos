@@ -10,7 +10,7 @@ import styles from './PlusComparison.module.css';
 type Comparison = { label: string; icon: IconName; free: string; plus: string };
 
 const rows: Comparison[] = [
-  { label: 'Each gift', icon: 'closetPacks', free: `${perks.gifts.free} prize`, plus: `${perks.gifts.plus} prizes` },
+  { label: 'Each pack', icon: 'closetPacks', free: `${perks.gifts.free} prize`, plus: `${perks.gifts.plus} prizes` },
   { label: 'Daily quests', icon: 'quests', free: `${perks.flies.free} flies`, plus: `${perks.flies.plus} flies` },
   { label: 'Weekly Leap goal', icon: 'leap', free: `${perks.league.free} gift`, plus: `${perks.league.plus} gifts` },
   { label: 'Lily Pad storage', icon: 'dayOff', free: '2 pads', plus: '3 pads' },
@@ -43,8 +43,8 @@ export function PlusComparison({ frogName, leaving = false }: { frogName?: strin
         <div>
           <h3>Golden firefly companion</h3>
           <p>{leaving
-            ? `When Plus ends, the golden firefly will stop following ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`
-            : `Only with Plus, a golden firefly lives beside ${frogName?.trim() || 'your frog'} at home and in the wardrobe.`}</p>
+            ? `When Plus ends, the golden firefly will stop following ${frogName?.trim() || 'your frog'}.`
+            : `Only with Plus, a golden firefly follows ${frogName?.trim() || 'your frog'}. Your friends see it too.`}</p>
         </div>
       </div>
       <table className={styles.table}>

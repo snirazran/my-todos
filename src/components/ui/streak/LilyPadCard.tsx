@@ -19,6 +19,7 @@ export function LilyPadCard({ source }: { source: 'shop' | 'streak' }) {
   if (!shields.isActive) return null;
   const { count, cap, cooldowns, priceFlies } = shields;
   const full = count >= cap;
+  if (full && source === 'shop') return null;
   const detail = cooldowns.login
     ? `Next save ${lilyPadDate(cooldowns.login)}`
     : count ? 'Ready to save a missed day' : 'Save your daily streak';

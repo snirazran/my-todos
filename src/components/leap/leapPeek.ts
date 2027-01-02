@@ -19,25 +19,25 @@ export function leapPeek(view: LeapView, league: number, lane: Lane, rewards: Bo
   const landed = current && chest.landed;
   const goal = entry ? `Finish ${tasksWord(entry.taskGoal)} a week` : 'Reach your weekly goal';
   const progress = current && entry ? { have: hops, total: entry.taskGoal } : undefined;
-  const tag = lane === 'plus' ? 'Plus' : undefined;
+  const plus = lane === 'plus';
   return peekEntries(
     rewards,
     view.rewardCatalog as PeekCatalog,
     (_, word) => {
-      if (claimed) return { tag, status: 'won', how: 'You opened this week’s gift' };
-      if (lane === 'plus' && !view.isPremium) {
+      if (claimed) return { plus, status: 'won', how: 'You opened this week’s gift' };
+      if (plus && !view.isPremium) {
         const waiting = current && leapPlusChestWaiting(view);
         return {
-          tag,
+          plus,
           status: 'plus',
           how: waiting ? `You already reached the goal. ${word === 'it' ? 'It’s' : 'They’re'} waiting for you.` : `${goal} with Plus to win ${word}`,
           progress: waiting ? undefined : progress,
           upgrade: onUpgrade && { title: waiting ? 'Open it with Plus' : 'Get it with Plus', run: onUpgrade },
         };
       }
-      if (landed) return { tag, status: 'ready', how: 'You reached your weekly goal', action: onOpen && { label: 'Open your gift', run: onOpen } };
-      if (entry && leagueLocked(view, league)) return { tag, status: 'win', how: `Reach ${entry.label}, then finish ${tasksWord(entry.taskGoal)} a week` };
-      return { tag, status: 'win', how: `${goal} to win ${word}`, progress };
+      if (landed) return { plus, status: 'ready', how: 'You reached your weekly goal', action: onOpen && { label: 'Open your gift', run: onOpen } };
+      if (entry && leagueLocked(view, league)) return { plus, status: 'win', how: `Reach ${entry.label}, then finish ${tasksWord(entry.taskGoal)} a week` };
+      return { plus, status: 'win', how: `${goal} to win ${word}`, progress };
     },
     (reward) => rarityPool(view, reward),
   );

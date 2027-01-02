@@ -2,6 +2,8 @@ import {
   CTA_ACTION_NEEDS,
   ELEMENT_LABELS,
   PURCHASING_ACTIONS,
+  REVIEW_TRIGGERS,
+  TRIGGER_LABELS,
   isClickableElement,
   type CampaignCanvas,
   type CampaignCaps,
@@ -21,6 +23,7 @@ import {
   pricedTexts,
   usesCompareTokens,
 } from './tokens';
+import { purchaseButtons, type ProductContents } from './offerContents';
 import type { OfferProductKind, OfferStore } from './offerProducts';
 
 /**
@@ -64,6 +67,7 @@ export type ReviewProduct = {
   kind: OfferProductKind;
   stores: OfferStore[];
   missing: boolean;
+  contents?: ProductContents;
 };
 
 const STORE_NAMES: Partial<Record<OfferStore, string>> = {
@@ -126,8 +130,9 @@ export function reviewCampaign(
   }
 
   if (campaign.caps.nativeReview) {
-    if (campaign.triggers.length !== 1 || campaign.triggers[0].event !== 'streak_milestone') {
-      add('error', 'Choose only the streak milestone trigger for a native rating request.');
+    const unsuitable = campaign.triggers.find((rule) => !REVIEW_TRIGGERS.includes(rule.event));
+    if (unsuitable) {
+      add('error', `"${TRIGGER_LABELS[unsuitable.event]}" is not a moment to ask for a rating. Choose something the user just finished.`);
     }
     if (campaign.caps.perUser !== 1) add('error', 'Set Lifetime max to 1 for a native review request.');
     return notes;
@@ -354,6 +359,19 @@ export function reviewCampaign(
       'tip',
       'This charges money on every platform. Store rules and prices differ — consider splitting web and native.',
     );
+  }
+
+  if (!campaign.offer.layout) {
+    for (const button of purchaseButtons(campaign)) {
+      const product = context.products?.find((item) => item.ref === button.ref);
+      if (product?.contents === 'campaign' && !button.grants.length) {
+        add(
+          'error',
+          `Choose what "${button.label}" delivers. Its product only sets the price.`,
+          elements.find((element) => element.id === button.elementId)?.id,
+        );
+      }
+    }
   }
 
   reviewPrices(campaign, context.products, add);

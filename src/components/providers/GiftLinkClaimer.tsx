@@ -7,7 +7,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { useScreenBusy } from '@/lib/popupGate';
 import { GIFT_LINK_KEY, validGiftId } from '@/lib/friends/gifts';
 import { giftAction, GiftMoment, GiftPanel, primary } from '@/components/ui/friends/GiftKit';
-import { OpenGift } from '@/components/ui/friends/GiftInbox';
+import { OpenGift } from '@/components/ui/deferredSheets';
 
 export function GiftLinkClaimer() {
   const { user, loading } = useAuth();

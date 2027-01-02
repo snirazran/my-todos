@@ -4,14 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_SEASON_PALETTE,
   SEASON_PALETTE_SAMPLE_SIZE,
-  paletteFromPixels,
   type SeasonPalette,
-} from '@/lib/seasonPaletteCore';
+} from '@/lib/seasonPaletteBase';
 
 export type { SeasonPalette };
 export { DEFAULT_SEASON_PALETTE };
 
-const CACHE_PREFIX = 'season-palette:v6:';
+const CACHE_PREFIX = 'season-palette:v7:';
 
 function readCache(src: string): SeasonPalette | null {
   try {
@@ -44,9 +43,11 @@ export function useSeasonPalette(
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
-    img.onload = () => {
+    img.onload = async () => {
       if (cancelled) return;
       try {
+        const { paletteFromPixels } = await import('@/lib/seasonPaletteCore');
+        if (cancelled) return;
         const scale =
           SEASON_PALETTE_SAMPLE_SIZE / Math.max(img.naturalWidth, img.naturalHeight, 1);
         const canvas = document.createElement('canvas');

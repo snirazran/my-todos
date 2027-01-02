@@ -26,6 +26,7 @@ export type PeekEntry = {
   status: PeekStatus;
   how: string;
   tag?: string;
+  plus?: boolean;
   progress?: { have: number; total: number };
   action?: { label: string; run: () => void };
   upgrade?: { title: string; sub?: string; run: () => void };
@@ -44,6 +45,16 @@ type Store = {
   open: (request: PeekRequest) => void;
   close: () => void;
 };
+
+const tiles = new WeakMap<object, Element>();
+
+export const peekTile = (...sources: object[]) => (node: Element | null) => {
+  for (const source of sources) {
+    if (node) tiles.set(source, node);
+    else tiles.delete(source);
+  }
+};
+export const peekTileOf = (source: object | undefined) => (source ? tiles.get(source) ?? null : null);
 
 let opened = 0;
 

@@ -1,12 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
 import { hapticHeavy, hapticSelect, hapticTick } from '@/lib/haptics';
-import { playPop, playTick } from '@/lib/catchSounds';
-import { GALA } from '@/lib/quests/puzzle';
+import { playPop } from '@/lib/catchSounds';
+import { PUZZLE } from '@/lib/quests/puzzle';
 import { GalaFrog } from './GalaSky';
+import { usePuzzleEvent } from './PuzzleEventContext';
 import { PieceShape, PuzzlePiece } from './PuzzlePiece';
 import styles from './Puzzle.module.css';
 
-const tiles = Array.from({ length: GALA.tiles }, (_, i) => i);
+const tiles = Array.from({ length: PUZZLE.tiles }, (_, i) => i);
 const sparks = Array.from({ length: 10 }, (_, i) => i * 36);
 
 export const RAIN_GAP_MS = 230;
@@ -48,6 +49,7 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
   fused?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
+  const { url } = usePuzzleEvent();
 
   useEffect(() => {
     if (landed === undefined || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -74,7 +76,7 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
       <div ref={frame} className={styles.frame}>
         <Paw />
         <Paw />
-        <div ref={ref} className={styles.grid} role="img" aria-label={`${pieces.length} of ${GALA.tiles} pieces placed`}>
+        <div ref={ref} className={styles.grid} role="img" aria-label={`${pieces.length} of ${PUZZLE.tiles} pieces placed`}>
           {tiles.map(tile => {
             const placed = pieces.includes(tile);
             const drop = rain.indexOf(tile);
@@ -83,7 +85,7 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
                 onClick={event => {
                   if (tile === target || fused) return;
                   nudge(event.currentTarget, placed);
-                  if (placed) { hapticTick(); playPop(tile % 4); } else { hapticSelect(); playTick(); }
+                  if (placed) { hapticTick(); playPop(tile % 4); } else { hapticSelect(); }
                 }}>
                 {drop >= 0 && <span className={styles.slotPiece}><PuzzlePiece tile={tile} back raised={false} /></span>}
                 {tile === target ? <PieceShape tile={tile} className={styles.well} /> :
@@ -99,7 +101,7 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
               </div>
             );
           })}
-          <span aria-hidden className={styles.picture} style={{ backgroundImage: `url(${GALA.image})` }}><i /></span>
+          <span aria-hidden className={styles.picture} style={{ backgroundImage: `url(${url('scene')})` }}><i /></span>
         </div>
       </div>
     </div>
@@ -109,9 +111,9 @@ export function PuzzleBoard({ ref, pieces, target, landed, rain = [], fused = fa
 export function PuzzleProgress({ count }: { count: number }) {
   return (
     <div className={styles.progress}>
-      <span className={styles.fill} style={{ transform: `translateX(${100 * count / GALA.tiles - 100}%)` }} />
-      {tiles.slice(1).map(i => <i key={i} style={{ left: `${100 * i / GALA.tiles}%` }} />)}
-      <span className={styles.count}>{count} / {GALA.tiles}<span className="sr-only"> pieces</span></span>
+      <span className={styles.fill} style={{ transform: `translateX(${100 * count / PUZZLE.tiles - 100}%)` }} />
+      {tiles.slice(1).map(i => <i key={i} style={{ left: `${100 * i / PUZZLE.tiles}%` }} />)}
+      <span className={styles.count}>{count} / {PUZZLE.tiles}<span className="sr-only"> pieces</span></span>
     </div>
   );
 }

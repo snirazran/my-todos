@@ -36,9 +36,9 @@ import { useIntros } from '@/hooks/useIntros';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { GiftOddsButton } from './ItemCard';
 import { PurchaseSheet, type LookOffer, type LookPiece, type PurchaseNeighbor, type PurchaseTarget } from './PurchaseSheet';
-import { ShopWindow, type SellerOffer } from '@/components/ui/shop/ShopWindow';
+import type { SellerOffer } from '@/components/ui/shop/ShopStall';
+import { ShopWindow } from '@/components/ui/shop/ShopWindow';
 import { browseShelf, itemTileKey, planLook, plusRack, type FittingPick } from '@/lib/skins/fittingRoom';
 import { useFittingMetrics } from '@/components/ui/shop/purchase/useFittingMetrics';
 import { SlideSwap } from './SlideSwap';
@@ -53,7 +53,6 @@ import {
 import { BaseSheet } from '@/components/ui/BaseSheet';
 
 import { TradePanel } from './TradePanel';
-import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
 import { ShopGiftPopup } from '@/components/ui/shop/ShopGiftPopup';
 import { WishlistButton } from './WishlistButton';
 import { WishlistSheet } from './WishlistSheet';
@@ -61,7 +60,8 @@ import { SavedLooksButton } from './LooksRow';
 import { SaveOutfitButton, SavedOutfitsGrid, useOutfitSaver } from './SavedOutfits';
 import { StyleShuffleClosetButton } from '@/components/ui/SkinRotation';
 import { backgroundFadeMaskStyle } from '@/lib/backgrounds/fadeMask';
-import { PlusUpgradeModal, type PaywallPreviewItem } from '@/components/ui/PlusUpgradeModal';
+import { GiftBoxOpening, PlusUpgradeModal } from '@/components/ui/deferredSheets';
+import type { PaywallPreviewItem } from '@/components/ui/PlusUpgradeModal';
 import { TradePanelSkeleton, WardrobeGridSkeleton } from '@/components/ui/Skeleton';
 import { mutateBackgrounds, type BackgroundItem } from '@/hooks/useBackgrounds';
 import {
@@ -90,6 +90,7 @@ import {
   ClosetGrid,
   SetCompleteCard,
   TileArt,
+  TileCount,
   TryOnBar,
   YoursCard,
   summarizeCloset,
@@ -125,7 +126,7 @@ const SLOT_LABEL: Record<WardrobeSlot, string> = {
   hat: 'Hat',
   body: 'Body',
   hand_item: 'Held',
-  container: 'Gift',
+  container: 'Pack',
 };
 
 /* ---------------- Main Panel ---------------- */
@@ -136,6 +137,7 @@ const RETIRED_BG_INVENTORY: Record<string, number> = {};
 
 export type WardrobeDepartment = {
   switch: React.ReactNode;
+  header: React.ReactNode;
   shop?: React.ReactNode;
   offer?: SellerOffer;
   closet?: { filters: React.ReactNode; body: React.ReactNode } | null;
@@ -425,13 +427,18 @@ function WardrobeManagerContent({
 
   const serverUnseen = data?.wardrobe?.unseenItems;
   const [visitUnseen, setVisitUnseen] = useState<string[]>([]);
+  const viewingClothes = activeTab === 'inventory' && !isShop && !department?.closet;
+  const viewedClothesRef = React.useRef(false);
   useEffect(() => {
-    if (!open || activeTab !== 'inventory' || !serverUnseen?.length) return;
+    if (open && viewingClothes) viewedClothesRef.current = true;
+  }, [open, viewingClothes]);
+  useEffect(() => {
+    if (!open || !viewingClothes || !serverUnseen?.length) return;
     setVisitUnseen((prev) =>
       prev.concat(serverUnseen.filter((id) => prev.indexOf(id) === -1)),
     );
     void markAllSeen();
-  }, [open, activeTab, serverUnseen]);
+  }, [open, viewingClothes, serverUnseen]);
 
   const visibleUnseenIds = useMemo(() => {
     const server = serverUnseen ?? [];
@@ -468,6 +475,7 @@ function WardrobeManagerContent({
   useEffect(() => {
     if (isShop) return;
     return () => {
+      if (!viewedClothesRef.current) return;
       fetch('/api/skins/inventory', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -567,10 +575,11 @@ function WardrobeManagerContent({
       ?.scrollTo({ top: openingScroll(), behavior: 'smooth' });
   };
 
-  const scrolledTabRef = React.useRef(activeTab);
+  const placeKey = `${activeTab}:${!!(department?.closet || department?.shop)}`;
+  const scrolledTabRef = React.useRef(placeKey);
   React.useLayoutEffect(() => {
-    if (!embedded || scrolledTabRef.current === activeTab) return;
-    scrolledTabRef.current = activeTab;
+    if (!embedded || scrolledTabRef.current === placeKey) return;
+    scrolledTabRef.current = placeKey;
     const open = () =>
       document
         .getElementById('main-scroll')
@@ -578,7 +587,7 @@ function WardrobeManagerContent({
     open();
     const frame = requestAnimationFrame(open);
     return () => cancelAnimationFrame(frame);
-  }, [embedded, activeTab]);
+  }, [embedded, placeKey]);
 
   const listReady = !!data;
   React.useLayoutEffect(() => {
@@ -668,6 +677,7 @@ function WardrobeManagerContent({
               wardrobe: {
                 ...curr.wardrobe,
                 equipped: { ...curr.wardrobe.equipped, [slot]: itemId },
+                unseenItems: curr.wardrobe.unseenItems?.filter((id) => id !== itemId),
               },
             }
           : curr,
@@ -1381,39 +1391,28 @@ function WardrobeManagerContent({
     if (card.kind !== 'item') return null;
     const count = data?.wardrobe?.inventory?.[card.item.id] ?? 0;
     return (
-      <div key={card.item.id} className="relative">
-        <button
-          type="button"
-          onClick={() => handleItemAction(card.item)}
-          aria-label={`Open ${card.item.name}`}
-          className="group block w-full"
+      <button
+        key={card.item.id}
+        type="button"
+        onClick={() => handleItemAction(card.item)}
+        aria-label={`Open ${card.item.name}`}
+        className="group block w-full"
+      >
+        <TileArt
+          rarity={card.rarity}
+          tone="plain"
+          className="transition-transform duration-150 group-active:scale-95"
         >
-          <TileArt
-            rarity={card.rarity}
-            tone="plain"
-            className="transition-transform duration-150 group-active:scale-95"
-          >
-            <span className="absolute inset-0 flex items-center justify-center">
-              <PackArt
-                tier={packTierForColor(card.item.riveIndex)}
-                lively={!isDragging}
-                className="h-[88%]"
-              />
-            </span>
-            {count > 1 && (
-              <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-                ×{count}
-              </span>
-            )}
-          </TileArt>
-        </button>
-        <GiftOddsButton
-          giftId={card.item.id}
-          name={card.item.name}
-          color={card.item.riveIndex}
-          className="absolute -right-1.5 -top-1.5"
-        />
-      </div>
+          <span className="absolute inset-0 flex items-end justify-center pb-[5%]">
+            <PackArt
+              tier={packTierForColor(card.item.riveIndex)}
+              lively={!isDragging}
+              className="h-[73%] w-[49.4%]"
+            />
+          </span>
+          <TileCount count={count} />
+        </TileArt>
+      </button>
     );
   };
 
@@ -1467,7 +1466,7 @@ function WardrobeManagerContent({
           rerolling={rerolling}
           wishlistedIds={wishlistedItemIds}
           shopGift={data?.shopGift}
-          departmentSwitch={department?.switch}
+          departmentHeader={department?.header}
           furniture={department?.shop}
           furnitureOffer={department?.offer}
           look={{
@@ -1662,7 +1661,7 @@ function WardrobeManagerContent({
                 <div aria-hidden className="pointer-events-none absolute -bottom-px left-1/2 top-0 -z-10 hidden w-screen -translate-x-1/2 rounded-t-[32px] border-b border-border/60 bg-background shadow-[0_-10px_24px_-16px_rgba(15,23,42,0.4)] dark:shadow-[0_-10px_24px_-14px_rgba(0,0,0,0.8)] md:block" />
               )}
               {embedded && !isShop && (
-                <ClosetNavigation trading={false} department={department?.switch} count={tradeTabBadge}
+                <ClosetNavigation trading={false} department={department?.header} count={tradeTabBadge}
                   hint={tradeTabBadge > 0 ? tradeReadyTitle(readyTrades, tradeReadiness.byRarity) : undefined}
                   onSwitch={() => switchClosetView('trade')} />
               )}
@@ -1701,7 +1700,7 @@ function WardrobeManagerContent({
                             ? []
                             : [{ id: 'background', label: 'Backgrounds', icon: <AppIcon name="closetBackgrounds" /> }]),
                           ...(activeTab === 'inventory'
-                            ? [{ id: 'container', label: 'Gifts', icon: <AppIcon name="closetPacks" /> }]
+                            ? [{ id: 'container', label: 'Packs', icon: <AppIcon name="closetPacks" /> }]
                             : []),
                           ...(activeTab === 'inventory' && embedded
                             ? [{ id: 'album', label: 'Album', icon: <AppIcon name="closetAlbum" /> }]
@@ -1786,7 +1785,7 @@ function WardrobeManagerContent({
                     ownedGiftCards.length === 0 ? (
                       <ClosetEmptyPrompt
                         icon={<AppIcon name="closetPacks" className="h-12 w-12" />}
-                        line="Finish quests and keep your streak to earn gifts!"
+                        line="Finish quests and keep your streak to earn packs!"
                         action={{ label: 'See quests', onClick: () => router.push('/quests') }}
                       />
                     ) : (
@@ -1811,7 +1810,7 @@ function WardrobeManagerContent({
                         equipped={data.wardrobe?.equipped ?? {}}
                         equippedBgId={bg.equipped}
                         unseen={unseenInventorySet}
-                        trailing={
+                        leading={
                           activeFilter === 'all'
                             ? ownedGiftCards.map(renderGiftTile)
                             : undefined

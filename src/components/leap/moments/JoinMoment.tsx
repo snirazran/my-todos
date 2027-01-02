@@ -3,9 +3,8 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { FrogHandle } from '@/components/ui/frog';
-import { enqueueQuestRewardReveal, type RevealCatalog } from '@/components/ui/questRewardReveal';
 import { hapticCelebrate, hapticTick } from '@/lib/haptics';
-import { playFlyLand, playLeapLand, playPop, playTick } from '@/lib/catchSounds';
+import { playFlyLand, playLeapLand, playPop } from '@/lib/catchSounds';
 import type { LeapJoin, LeapView } from '@/lib/leap/types';
 import { cn } from '@/lib/utils';
 import { leapTarget } from '../leapCopy';
@@ -34,14 +33,6 @@ function hopDots(index: number) {
     y: from.y + (to.y - from.y) * t - 4 * t * (1 - t) * 9,
     size: (from.size + (to.size - from.size) * t) / 260 + 0.25,
   }));
-}
-
-export function openJoinGifts(giftIds: string[], view: LeapView) {
-  if (!giftIds.length) return;
-  enqueueQuestRewardReveal(
-    { fliesGranted: 0, grantedItemIds: giftIds },
-    { catalog: view.rewardCatalog as RevealCatalog, isPremium: view.isPremium, showFlyGainPill: false },
-  );
 }
 
 export function JoinMoment({ join, view, open, onClose }: {
@@ -164,7 +155,7 @@ export function JoinMoment({ join, view, open, onClose }: {
             {busy ? 'Opening…' : gift ? 'Open welcome gift' : 'Let’s hop'}
           </MomentButton>
         ) : (
-          <MomentButton onClick={() => { playTick(); setPage('rule'); }}>How does it work?</MomentButton>
+          <MomentButton onClick={() => setPage('rule')}>How does it work?</MomentButton>
         )}
       </MomentFooter>
     </LeapMoment>

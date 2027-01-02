@@ -6,6 +6,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { PlusPreviewState } from '@/lib/plus/preview';
 import type { EarnedOutfit, PreviewPrize } from '@/lib/plus/rewards';
+import type { PlusStory } from '@/lib/plus/story';
 
 const PLUS_PREVIEW_KEY = '/api/plus/preview';
 export const previewCacheKey = (uid: string, scope: 'active' | 'ended' | 'settings') =>
@@ -17,6 +18,7 @@ export type PlusPreviewPayload = {
   earned: { flies: number; rareItems: number; outfits?: EarnedOutfit[] };
   seasonSet?: { name: string; total: number; have: number } | null;
   nextPrize?: PreviewPrize;
+  story?: PlusStory | null;
 };
 
 export function usePlusPreview(): PlusPreviewState | null {

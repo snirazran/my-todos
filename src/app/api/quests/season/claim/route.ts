@@ -25,7 +25,7 @@ import {
   setShieldStateOn,
 } from '@/lib/shields/engine';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
-import { rareOutfitIds, recordPlusEarned } from '@/lib/plus/earned';
+import { recordPlusEarned } from '@/lib/plus/earned';
 import { getCachedCatalog } from '@/lib/skins/getCatalog';
 import type { QuestRewards, SeasonLane } from '@/lib/quests/types';
 
@@ -189,9 +189,9 @@ export async function POST(req: NextRequest) {
     await user.save();
     const plusShare = grantRewardsToUser({}, resolvedRewards.slice(freeRewards.length));
     if (plusRewards.length) {
-      await recordPlusEarned(userId, {
+      await recordPlusEarned(userId, 'season', {
         flies: plusShare.fliesGranted,
-        rareItemIds: await rareOutfitIds(plusShare.grantedItemIds),
+        itemIds: plusShare.grantedItemIds,
       });
     }
 

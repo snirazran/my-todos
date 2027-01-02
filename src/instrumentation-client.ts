@@ -1,21 +1,17 @@
-import * as Sentry from '@sentry/nextjs';
+import { captureRouterTransitionStart, init } from '@sentry/nextjs';
+import { loadSentryExtras } from '@/lib/sentryExtras';
+import { whenSettled } from '@/lib/settled';
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
-Sentry.init({
+init({
   dsn,
   enabled: !!dsn,
   tracesSampleRate: 0.1,
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
-  integrations: [
-    Sentry.replayIntegration(),
-    Sentry.feedbackIntegration({
-      autoInject: false,
-      showBranding: false,
-      colorScheme: 'system',
-    }),
-  ],
 });
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+if (dsn) void whenSettled().then(loadSentryExtras).catch(() => {});
+
+export const onRouterTransitionStart = captureRouterTransitionStart;

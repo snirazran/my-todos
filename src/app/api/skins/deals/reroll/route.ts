@@ -9,6 +9,7 @@ import { loadShopRotation } from '@/lib/skins/shopRotationServer';
 import { ensureShopSalesConfig } from '@/lib/models/ShopSalesConfig';
 import { rerollNeedsAd, rerollsAllowed } from '@/lib/skins/shopSales';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { recordPlusEarned } from '@/lib/plus/earned';
 
 const json = (body: unknown, init = 200) =>
   NextResponse.json(body, { status: init });
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
       rerollOverride: next,
     });
 
+    if (isPlus) await recordPlusEarned(userId, 'refresh', { used: true });
     await recordAnalyticsEvent({
       userId,
       name: 'daily_deals_rerolled',

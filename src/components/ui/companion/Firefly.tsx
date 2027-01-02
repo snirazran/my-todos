@@ -64,13 +64,14 @@ function Mouth({ mood }: { mood: CompanionMood }) {
   );
 }
 
-export function Firefly({ size, mood = 'happy', flapping = true, paused = false, halo = false, waving = false, className }: {
+export function Firefly({ size, mood = 'happy', flapping = true, paused = false, halo = false, waving = false, holding = false, className }: {
   size?: number;
   mood?: CompanionMood;
   flapping?: boolean;
   paused?: boolean;
   halo?: boolean;
   waving?: boolean;
+  holding?: boolean;
   className?: string;
 }) {
   const glow = useId();
@@ -91,7 +92,7 @@ export function Firefly({ size, mood = 'happy', flapping = true, paused = false,
       <g className={styles.upper}>
         <Wing side="left" />
         <Wing side="right" />
-        <path d={waving ? 'M68 128Q54 131 53 144' : 'M68 128Q54 131 53 144M132 128Q146 131 147 144'} strokeWidth="6" />
+        <path d={waving || holding ? 'M68 128Q54 131 53 144' : 'M68 128Q54 131 53 144M132 128Q146 131 147 144'} strokeWidth="6" />
       </g>
       <g className={styles.tail}>
         <ellipse cx="100" cy="138" rx="27" ry="20" fill="#ffc53d" strokeWidth="6" />
@@ -134,8 +135,8 @@ export function Firefly({ size, mood = 'happy', flapping = true, paused = false,
           </g>
         </g>
       </g>
-      {waving && (
-        <g className={styles.wave}>
+      {(waving || holding) && (
+        <g className={holding ? undefined : styles.wave}>
           <path d="M132 130Q162 130 172 92" strokeWidth="6" />
           <circle cx="173" cy="84" r="11" fill="#ffc53d" strokeWidth="5" />
         </g>

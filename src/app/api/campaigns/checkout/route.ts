@@ -4,10 +4,11 @@ import { requireAuth } from '@/lib/auth';
 import connectMongo from '@/lib/mongoose';
 import Campaign from '@/lib/models/Campaign';
 import State from '@/lib/models/CampaignUserState';
+import OfferCheckout from '@/lib/models/OfferCheckout';
 import { buildAudience } from '@/lib/campaigns/audience';
-import { bundleCatalog } from '@/lib/campaigns/bundleCatalog';
+import { resolveOffers } from '@/lib/campaigns/offerCatalog';
+import { CTA_ELEMENT_ID, grantsKey } from '@/lib/campaigns/offerContents';
 import { evaluateCampaign, personalDeadline } from '@/lib/campaigns/eligibility';
-import { campaignProductRefs } from '@/lib/campaigns/tokens';
 
 const conflict = (error: string) => NextResponse.json({ error }, { status: 409 });
 
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
         'checkout.paid': { $ne: true }, converted: { $ne: true } },
       { $unset: { checkout: 1 } },
     );
+    await OfferCheckout.updateOne(
+      { token: body.cancel, userId, eventId: { $exists: false } },
+      { $set: { status: 'cancelled' } },
+    );
     return NextResponse.json({ ok: true });
   }
   const [campaign, state, audience] = await Promise.all([
@@ -36,14 +41,14 @@ export async function POST(req: NextRequest) {
     State.findOne({ userId, campaignId }).lean(),
     buildAudience(userId, req.headers.get('x-frogress-platform')),
   ]);
-  if (!campaign || !state?.firstShownAt || !campaignProductRefs(campaign).charged.includes(ref)) {
+  const optionId = typeof body.elementId === 'string' && body.elementId ? body.elementId : CTA_ELEMENT_ID;
+  const offers = campaign ? (await resolveOffers([campaign]))[0] : [];
+  const offer = offers.find((entry) => entry.elementId === optionId);
+  if (!campaign || !state?.firstShownAt || !offer || !ref || offer.ref !== ref) {
     return conflict('This offer changed. Reopen the app to refresh it.');
   }
-  if (campaign.offer.layout) {
-    const bundle = (await bundleCatalog([ref]))[ref];
-    if (!bundle || bundle.itemId !== body.itemId || bundle.flies !== body.flies) {
-      return conflict('Bundle contents changed. Reopen the app to refresh them.');
-    }
+  if (offer.problem || body.contents !== grantsKey(offer.delivers)) {
+    return conflict('Bundle contents changed. Reopen the app to refresh them.');
   }
   const now = new Date();
   const end = personalDeadline(campaign, state);
@@ -58,5 +63,16 @@ export async function POST(req: NextRequest) {
     converted: { $ne: true }, checkout: { $exists: false },
   }, { $set: { checkout: { token, ref, startedAt: now } } });
   if (!result.modifiedCount) return conflict('This offer was purchased or checkout is already in progress.');
+  if (offer.reservable) {
+    try {
+      await OfferCheckout.create({
+        token, userId, campaignId, campaignName: campaign.name, optionId, optionLabel: offer.label,
+        ref, grants: offer.delivers, startedAt: now,
+      });
+    } catch (error) {
+      await State.updateOne({ _id: state._id, 'checkout.token': token }, { $unset: { checkout: 1 } });
+      throw error;
+    }
+  }
   return NextResponse.json({ token });
 }

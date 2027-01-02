@@ -12,18 +12,6 @@ import { packTierForRarity } from '@/lib/packs/tiers';
 import { cn } from '@/lib/utils';
 import type { ItemDef } from '@/lib/skins/catalog';
 
-export function fliesPrize(flies: number): ItemDef {
-  return {
-    id: 'flies-gift',
-    name: `${flies} Flies`,
-    rarity: 'uncommon',
-    priceFlies: 0,
-    slot: 'hand_item',
-    riveIndex: 0,
-    icon: '',
-  };
-}
-
 export function GiftRevealOverlay({
   eyebrow,
   headline,

@@ -1,19 +1,18 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { rarityRank, type Rarity } from '@/lib/skins/catalog';
 import { FlyAmount, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { Icon } from '@/components/ui/Icon';
 import { Studio } from '@/components/ui/shop/purchase/Studio';
+import { PICK_GRID } from '@/components/ui/shop/shopGrid';
 import studioStyles from '@/components/ui/shop/purchase/Studio.module.css';
 import { PlusLockTag } from '@/components/ui/PlusLock';
 import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { FilterBar, type FilterOption } from '@/components/ui/skins/FilterBar';
 import { PLAIN_TONE, ShelfHeader } from '@/components/ui/skins/DressingRoom';
-
-export const PICK_GRID = 'grid grid-cols-3 gap-2 gap-y-3 md:grid-cols-6 md:gap-2.5 md:gap-y-3.5';
 
 const RARITY_LABEL: Partial<Record<Rarity, string>> = {
   rare: 'text-sky-700 dark:text-sky-300',
@@ -125,8 +124,8 @@ export function ShopCard({
   return (
     <button type="button" onClick={onTap} aria-pressed={trying}
       aria-label={`${name}, ${RARITY_CONFIG[rarity].label}${colors && colors > 1 ? `, ${colors} colors` : ''}, ${status}`}
-      style={index == null ? undefined : { animationDelay: `${Math.min(index, 11) * 35}ms` }}
-      className={cn('group flex w-full min-w-0 flex-col text-left outline-none [-webkit-tap-highlight-color:transparent]', index != null && 'shop-tile-rise')}>
+      style={index == null ? undefined : { '--fill-delay': `${Math.min(index, 11) * 35}ms` } as CSSProperties}
+      className={cn('group flex w-full min-w-0 flex-col text-left outline-none [-webkit-tap-highlight-color:transparent]', index != null && 'shop-tile-fill')}>
       <span
         className={cn(PLAIN_TONE, 'closet-tile relative block w-full overflow-hidden rounded-2xl transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
           tall ? 'aspect-[4/5]' : 'aspect-[6/7]',

@@ -12,7 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 import { TaskMetaLine } from '@/components/ui/TaskMeta';
-import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
+import { BuddyCheck, BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import { BOARD_CARD_SURFACE } from '@/components/ui/taskSurfaces';
 import { StepsStrip } from '@/components/ui/TaskSteps';
 import { checklistPayout } from '@/lib/checklist';
@@ -536,6 +536,15 @@ export default function TaskCard({
       )}
 
       {showFly && (
+        <BuddyCheck
+          className="-mr-0.5 md:mr-0"
+          padSize={47}
+          taskId={task.id}
+          isDone={isDone}
+          date={occurrenceDate}
+        />
+      )}
+      {showFly && (
         <button
           type="button"
           onClick={(e) => {
@@ -544,12 +553,12 @@ export default function TaskCard({
               onToggleComplete();
           }}
           aria-label={isDone ? 'Mark not done' : 'Mark done'}
-          data-tap-sound={isDone ? 'undo' : 'off'}
           className={`relative shrink-0 rounded-full ${
             selectionMode ? 'pointer-events-none' : 'cursor-pointer'
           }`}
         >
           <FlyPad
+            taskId={task.id}
             size={47}
             done={isDone || grabbing}
             paused={flyPaused}
@@ -559,7 +568,7 @@ export default function TaskCard({
         </button>
       )}
       <BuddyPond
-        className={`-mb-3 -ml-3.5 -mr-2.5 flex-[1_0_calc(100%+1.5rem)] md:-mb-2.5 md:-ml-3 md:-mr-2 md:basis-[calc(100%+1.25rem)] ${showFly ? 'mt-1' : 'mt-4'} ${floating ? 'rounded-b-[14px]' : ''}`}
+        className={`[--pond-scale:0.84] [--seat:33.5px] md:[--seat:31.5px] -mb-3 -ml-3.5 -mr-2.5 flex-[1_0_calc(100%+1.5rem)] md:-mb-2.5 md:-ml-3 md:-mr-2 md:basis-[calc(100%+1.25rem)] ${showFly ? 'mt-1' : 'mt-4'} ${floating ? 'rounded-b-[14px]' : ''}`}
         taskId={task.id}
         isDone={isDone}
         date={occurrenceDate}

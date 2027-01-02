@@ -9,6 +9,7 @@ import {
   Medal,
   MessageCircleQuestionMark,
   Plus,
+  Puzzle,
   Trash2,
   Trophy,
   Monitor,
@@ -16,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/Icon';
 import { AdminLeapManager } from '@/components/ui/AdminLeapManager';
+import { AdminPuzzleManager } from '@/components/ui/AdminPuzzleManager';
 import { AdminSeasonManager } from '@/components/ui/AdminSeasonManager';
 import {
   AdminStarterPlanConfigCard,
@@ -95,7 +97,7 @@ type CategoryFormState = {
   starterTasks: StarterTaskTemplate[];
 };
 
-const QUEST_TABS = ['daily', 'asks', 'milestones', 'web', 'areas', 'season', 'leap', 'streaks'] as const;
+const QUEST_TABS = ['daily', 'asks', 'milestones', 'web', 'areas', 'season', 'puzzle', 'leap', 'streaks'] as const;
 type QuestTab = (typeof QUEST_TABS)[number];
 
 const TAB_COPY: Record<QuestTab, { title: string; subtitle: string; icon: React.ReactNode }> = {
@@ -128,6 +130,11 @@ const TAB_COPY: Record<QuestTab, { title: string; subtitle: string; icon: React.
     title: 'Season pass',
     subtitle: 'A new pass every month. Plan the name, art and prizes ahead.',
     icon: <Trophy />,
+  },
+  puzzle: {
+    title: 'Puzzle event',
+    subtitle: 'Players collect 9 pieces by finishing tasks. You choose what they win and when it runs.',
+    icon: <Puzzle />,
   },
   leap: {
     title: 'Leap',
@@ -783,7 +790,7 @@ export function AdminQuestManagerPage() {
   const copy = TAB_COPY[tab];
 
   return (
-    <AdminPage title={copy.title} subtitle={copy.subtitle} icon={copy.icon} wide={tab === 'season'}>
+    <AdminPage title={copy.title} subtitle={copy.subtitle} icon={copy.icon} wide={tab === 'season' || tab === 'puzzle'}>
         {result ? (
           <Notice type={result.type} className="mb-5">
             {result.message}
@@ -795,6 +802,7 @@ export function AdminQuestManagerPage() {
         {tab === 'milestones' && <MilestonesPage />}
         {tab === 'web' && renderWeb()}
         {tab === 'season' && <AdminSeasonManager rewardItems={rewardItems} rewardCatalog={rewardCatalog} />}
+        {tab === 'puzzle' && <AdminPuzzleManager />}
         {tab === 'areas' && renderAreas()}
         {tab === 'leap' && <AdminLeapManager />}
         {tab === 'streaks' && renderStreaks()}

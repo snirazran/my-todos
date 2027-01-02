@@ -16,13 +16,11 @@
   position: absolute;
   left: 50%;
   top: 47%;
-  width: 190vmax;
-  height: 190vmax;
-  margin: -95vmax 0 0 -95vmax;
-  background: repeating-conic-gradient(from 0deg, #ffcf4d 0deg 10deg, transparent 10deg 20deg);
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
+  max-width: none;
   opacity: 0.2;
-  -webkit-mask-image: radial-gradient(circle, #000 6%, transparent 62%);
-  mask-image: radial-gradient(circle, #000 6%, transparent 62%);
 }
 .warmth {
   position: absolute;

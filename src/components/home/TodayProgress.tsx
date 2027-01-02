@@ -369,7 +369,7 @@ export function TodayProgress({ quests, cleared = false }: { quests?: QuestSumma
             </header>
             <div className={cn('relative px-4 narrow:px-3', seasonPanel && season && '-mt-5 rounded-t-[22px] bg-card px-5 pt-5 short:pt-3')}>
               {seasonPanel && (season ? <SeasonProgress season={season} /> : (
-                <SheetHeading art="/packs/pack-simple.webp" title="Season pass" detail="Season ended" />
+                <SheetHeading art="/packs/pack-simple-holo.webp" title="Season pass" detail="Season ended" />
               ))}
               {confirmation && <p role="status" className="mb-3 text-center font-bold text-primary">{confirmation}</p>}
               {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
@@ -384,7 +384,7 @@ export function TodayProgress({ quests, cleared = false }: { quests?: QuestSumma
                     {item.kind === 'sweep' || (!item.reward && !item.rewards?.length) ? (
                       // A sweep shows a prize pool, not a guaranteed set of rewards.
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src="/packs/pack-simple.webp" alt="" className="h-11 w-11 shrink-0 object-contain" />
+                      <img src="/packs/pack-simple-holo.webp" alt="" className="h-11 w-11 shrink-0 object-contain" />
                     ) : (
                       <QuestPrize
                         reward={item.reward}

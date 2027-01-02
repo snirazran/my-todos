@@ -1,11 +1,13 @@
 'use client';
 
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
-import { PlusWelcomeHost } from '@/components/ui/PlusWelcome';
-import { PlusEndingHost } from '@/components/ui/PlusEndingSheet';
-import { GuestSaveHost } from '@/components/ui/GuestSaveSheet';
-import { PlusPreviewHost } from '@/components/ui/PlusPreview';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { useUIStore } from '@/lib/uiStore';
+import { deferred } from '@/lib/deferred';
+
+const PlusWelcomeHost = deferred(() => import('@/components/ui/PlusWelcome').then((m) => m.PlusWelcomeHost), { host: true, priority: 3 });
+const PlusEndingHost = deferred(() => import('@/components/ui/PlusEndingSheet').then((m) => m.PlusEndingHost), { host: true, priority: 3 });
+const PlusPreviewHost = deferred(() => import('@/components/ui/PlusPreview').then((m) => m.PlusPreviewHost), { host: true, priority: 3 });
+const GuestSaveHost = deferred(() => import('@/components/ui/GuestSaveSheet').then((m) => m.GuestSaveHost), { host: true, priority: 3 });
 
 /**
  * The one mount for the store-driven Plus paywall.

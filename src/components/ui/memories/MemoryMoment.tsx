@@ -12,11 +12,11 @@ import {
 } from '@/components/ui/friends/MomentStage';
 import { playCelebrate, playPop } from '@/lib/catchSounds';
 import type { FriendSummary } from '@/lib/friends/indices';
-import { wearMemory } from '@/lib/friends/memoryAlbum';
+import { wearMemory, type MemoryAction } from '@/lib/friends/memoryAlbum';
 import { keepsakeName, type Keepsake, type KeepsakeId } from '@/lib/friends/social';
 import { hapticSuccess, hapticTick } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
-import { memoryAction, type MemoryAction } from './MemoryAlbum';
+import { memoryAction } from './MemoryAlbum';
 import { MemoryArt } from './MemoryArt';
 import styles from './Memories.module.css';
 
@@ -118,7 +118,7 @@ function MemorySteps({ memory, partner, worn, fresh, more = 0, onAlbum, onWorn, 
         {owned ? <>
           <button type="button" disabled={saving} className={momentPrimary} onClick={() => void wear(worn ? null : memory.id)}>
             {saving && <Loader2 size={20} className="animate-spin" aria-hidden />}
-            {worn ? 'Take it off my lily pad' : 'Put it on my lily pad'}
+            {worn ? 'Take it off my profile' : 'Show it on my profile'}
           </button>
           <button type="button" disabled={saving} className={momentQuiet} onClick={() => { if (more) onAlbum?.(); close(); }}>
             {more ? `See all ${more + 1} new memories` : fresh ? 'Keep it in my album' : 'Done'}

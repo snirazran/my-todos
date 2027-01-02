@@ -6,9 +6,11 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { GoldenCompanion } from '@/components/ui/companion/GoldenCompanion';
 import { WardrobePageContent, type WardrobeSection } from '@/components/ui/skins/WardrobePanel';
 import { useInventory } from '@/hooks/useInventory';
+import { useWardrobeBadges } from '@/hooks/useWardrobeBadges';
 import { GiftModeProvider } from '@/components/ui/friends/GiftMode';
 import { useRoomConcept } from '@/hooks/useRoomConcept';
 import { DEFAULT_BACKGROUND_IMAGES, useBackgrounds } from '@/hooks/useBackgrounds';
+import { departmentFrom, placeHref, type Department } from '@/lib/places';
 import { useWardrobeTryOn, WARDROBE_EQUIPPED_EVENT } from '@/lib/wardrobeTryOnStore';
 import { pickEmote } from '@/lib/frogEmotes';
 import { byId as staticById, type WardrobeSlot } from '@/lib/skins/catalog';
@@ -18,17 +20,17 @@ import { SHEET_LINE, SHEET_LINE_STYLE } from '@/components/room/RoomPoster';
 import { cn } from '@/lib/utils';
 import { useRoomMetrics } from '@/hooks/useRoom';
 import { useAuth } from '@/components/auth/AuthContext';
-import { useFurniture } from '@/hooks/useFurniture';
+import { useFurniture, useFurnitureArrivals } from '@/hooks/useFurniture';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import type { FurnitureItem, FurnitureSpot } from '@/lib/room/furniture';
 import {
+  DepartmentHeader,
   DepartmentSwitch,
   FurnitureClosetFilters,
   FurnitureClosetGrid,
   FurniturePurchaseSheet,
   FurnitureShopShelves,
   furnitureSellerOffer,
-  type Department,
   type FurnitureFilter,
 } from '@/components/room/FurnitureDepartment';
 import {
@@ -120,14 +122,17 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
 
   const { user } = useAuth();
   const { showNotification } = useNotification();
-  const [department, setDepartment] = useState<Department>(() =>
-    searchParams.get('dept') === 'furniture' ? 'furniture' : 'clothes',
-  );
+  const [department, setDepartment] = useState<Department>(() => departmentFrom(searchParams));
   useEffect(() => {
-    setDepartment(searchParams.get('dept') === 'furniture' ? 'furniture' : 'clothes');
+    setDepartment(departmentFrom(searchParams));
   }, [searchParams]);
   const furnitureMode = roomConcept && department === 'furniture';
   const furniture = useFurniture(furnitureMode);
+  const arrivals = useFurnitureArrivals(
+    furniture,
+    furnitureMode && section === 'wardrobe' && requestedTab !== 'trade',
+  );
+  const { clothesBadge, furnitureBadge } = useWardrobeBadges();
   const [furnitureFilter, setFurnitureFilter] = useState<FurnitureFilter>('all');
   const [furnitureTarget, setFurnitureTarget] = useState<FurnitureItem | null>(null);
   const balance = data?.wardrobe?.flies;
@@ -147,6 +152,14 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
   const departmentSlots = {
     offer: section === 'shop' && furnitureMode ? furnitureSellerOffer(furniture, setFurnitureTarget) : undefined,
     switch: <DepartmentSwitch value={department} onChange={changeDepartment} />,
+    header: (
+      <DepartmentHeader
+        value={department}
+        place={section === 'shop' ? 'shop' : 'closet'}
+        waiting={section === 'shop' ? 0 : furnitureMode ? clothesBadge : furnitureBadge}
+        onChange={changeDepartment}
+      />
+    ),
     shop:
       section === 'shop' && furnitureMode ? (
         <FurnitureShopShelves
@@ -162,6 +175,7 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
             filters: (
               <FurnitureClosetFilters
                 furniture={furniture}
+                arrivals={arrivals}
                 active={furnitureFilter}
                 onChange={setFurnitureFilter}
               />
@@ -169,8 +183,9 @@ export function WardrobeStagePage({ section }: { section: WardrobeSection }) {
             body: (
               <FurnitureClosetGrid
                 furniture={furniture}
+                arrivals={arrivals}
                 filter={furnitureFilter}
-                onVisitShop={() => router.push('/shop?dept=furniture')}
+                onVisitShop={() => router.push(placeHref('shop', 'furniture'))}
                 onPlaced={(item) => {
                   if (HIGH_SPOTS.has(item.spot)) setShowingRoom((count) => count + 1);
                 }}

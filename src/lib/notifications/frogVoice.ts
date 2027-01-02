@@ -141,7 +141,7 @@ export function streakNote(name: string, { login, habit, covered, near }: Streak
 }
 
 export function trainNote(name: string, episode: StoryEpisode): Note {
-  return { title: frogTitle(name), template: episode.id, body: `${episode.story} ${episode.question}` };
+  return { title: frogTitle(name), template: episode.id, body: `${episode.teaser} ${episode.story}` };
 }
 
 const recapLines: Record<RecapArt['name'], string> = {

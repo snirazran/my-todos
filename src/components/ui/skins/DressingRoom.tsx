@@ -176,6 +176,22 @@ export function TileArt({
   );
 }
 
+export function TileCount({ count, onPicture = false }: { count: number; onPicture?: boolean }) {
+  if (count <= 1) return null;
+  return (
+    <span
+      className={cn(
+        'pointer-events-none absolute text-[13px] font-black tabular-nums text-primary',
+        onPicture
+          ? 'left-1 top-1 rounded-full bg-white/90 px-1.5 leading-[20px] shadow-[0_1px_3px_rgba(15,23,42,0.18)] dark:bg-black/75'
+          : 'left-2 top-1 leading-[20px]',
+      )}
+    >
+      ×{count}
+    </span>
+  );
+}
+
 export { ItemArt, TILE_TONE };
 
 export function BackgroundArt({ bg }: { bg: BackgroundItem }) {
@@ -308,9 +324,7 @@ function ClosetTile({
             <Lock className="h-3 w-3" strokeWidth={3} />
           </span>
         ) : owned && entry.owned > 1 ? (
-          <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-            ×{entry.owned}
-          </span>
+          <TileCount count={entry.owned} onPicture={entry.kind === 'bg'} />
         ) : null}
 
         {equipped ? (
@@ -861,9 +875,11 @@ function WornCheck() {
   );
 }
 
-function NewDot() {
+export function NewTag() {
   return (
-    <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card" />
+    <span className="pointer-events-none absolute right-1 top-1 rounded-full bg-rose-500 px-1.5 text-[11px] font-black leading-[18px] text-white shadow-sm dark:bg-rose-400 dark:text-rose-950">
+      New
+    </span>
   );
 }
 
@@ -886,7 +902,7 @@ function ClosetOwnedTile({
     <button
       type="button"
       onClick={onTap}
-      aria-label={`${entryName(entry)}, ${RARITY_CONFIG[rarity].label}${colors}${equipped ? ', wearing' : ''}`}
+      aria-label={`${entryName(entry)}, ${RARITY_CONFIG[rarity].label}${colors}${equipped ? ', wearing' : isNew ? ', new' : ''}`}
       aria-pressed={equipped}
       className="group block w-full"
     >
@@ -903,12 +919,8 @@ function ClosetOwnedTile({
         ) : (
           <BackgroundArt bg={entry.bg} />
         )}
-        {entry.owned > 1 && (
-          <span className="absolute left-1 top-1 rounded-md bg-black/55 px-1 text-[10px] font-black leading-[16px] text-white">
-            ×{entry.owned}
-          </span>
-        )}
-        {equipped ? <WornCheck /> : isNew ? <NewDot /> : null}
+        <TileCount count={entry.owned} onPicture={entry.kind === 'bg'} />
+        {equipped ? <WornCheck /> : isNew ? <NewTag /> : null}
         {variants && variants.length > 1 && <VariantDots items={variants} />}
       </TileArt>
     </button>
@@ -1056,7 +1068,7 @@ export function ClosetGrid({
   equipped,
   equippedBgId,
   unseen,
-  trailing,
+  leading,
   empty = null,
   onTapItem,
   onTapBackground,
@@ -1071,7 +1083,7 @@ export function ClosetGrid({
   equipped: Partial<Record<WardrobeSlot, string | null>>;
   equippedBgId: string | null;
   unseen: Set<string>;
-  trailing?: ReactNode[];
+  leading?: ReactNode[];
   empty?: ReactNode;
   onTapItem: (item: ItemDef) => void;
   onTapBackground: (bg: BackgroundItem) => void;
@@ -1124,7 +1136,7 @@ export function ClosetGrid({
     );
   });
 
-  const extras = trailing ?? [];
+  const extras = leading ?? [];
   if (!sorted.length && !extras.length) return <>{empty}</>;
 
   const tiles = slot === 'all' ? groupVariants(sorted) : sorted.map((entry) => [entry]);
@@ -1159,6 +1171,7 @@ export function ClosetGrid({
           </span>
         </button>
       )}
+      {extras}
       {tiles.map((group) => {
         const worn = group.find((entry) => isEntryEquipped(entry, equipped, equippedBgId));
         const entry = worn ?? group[0];
@@ -1184,7 +1197,6 @@ export function ClosetGrid({
           />
         );
       })}
-      {extras}
       {Array.from({ length: spare }, (_, index) => (
         <span
           key={`spare-${index}`}

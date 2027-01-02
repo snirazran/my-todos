@@ -12,6 +12,7 @@ import { roomConceptFor } from '@/lib/room/conceptServer';
 import { notifyFriendUpdate } from '@/lib/taskSync';
 import { sendBuddyPush } from '@/lib/buddy/push';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
+import { recordPlusEarned } from '@/lib/plus/earned';
 import { areFriends, ensureFriendCode } from './code';
 import { recordFriendMail } from './storyServer';
 import { equippedToIndices } from './indices';
@@ -157,6 +158,7 @@ export async function sendGift(userId: string, order: Order) {
     throw new GiftError(contents.kind === 'sticker' ? 'This sticker is already waiting in their pond.' :
       'Check your flies or choose a different gift. This one may already be waiting for them.');
   }
+  if (contents.kind === 'sticker' && contents.plus) await recordPlusEarned(userId, 'stickers', { used: true });
   if (to) {
     void notifyFriendUpdate(to);
     void sendBuddyPush(to, { path: '/', type: contents.kind === 'sticker' ? 'friend_sticker' : 'friend_gift',

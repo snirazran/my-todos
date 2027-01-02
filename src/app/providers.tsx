@@ -29,7 +29,8 @@ import { AdConsentBanner } from '@/components/ui/AdConsentBanner';
 import { HintCoach } from '@/components/ui/HintCoach';
 import { QuestRewardRevealHost } from '@/components/ui/questRewardReveal';
 import { RewardRollHost } from '@/components/ui/RewardRoll';
-import { PrizePeekHost } from '@/components/ui/win/PrizePeek';
+import { BonusHost } from '@/components/ui/bonus/BonusHost';
+import { deferred } from '@/lib/deferred';
 import { ButtonHaptics } from '@/components/providers/ButtonHaptics';
 import { FlyGameClaimer } from '@/components/providers/FlyGameClaimer';
 import { FocusTimerLauncher } from '@/components/providers/FocusTimerLauncher';
@@ -37,6 +38,11 @@ import { FocusReviewGate } from '@/components/providers/FocusReviewGate';
 import { ErrorReporter } from '@/components/providers/ErrorReporter';
 import { VersionWatcher } from '@/components/providers/VersionWatcher';
 import { WidgetSyncProvider } from '@/components/providers/WidgetSyncProvider';
+
+const PrizePeekHost = deferred(
+  () => import('@/components/ui/win/PrizePeek').then((m) => m.PrizePeekHost),
+  { host: true, priority: 3 },
+);
 
 export default function Providers({ children }: { children: ReactNode }) {
   return (
@@ -85,6 +91,7 @@ export default function Providers({ children }: { children: ReactNode }) {
             <HintCoach />
             <QuestRewardRevealHost />
             <RewardRollHost />
+            <BonusHost />
             <PrizePeekHost />
             <WidgetSyncProvider />
             {children}

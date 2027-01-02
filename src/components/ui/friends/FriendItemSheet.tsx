@@ -39,7 +39,7 @@ type FrogIndices = FriendSummary['indices'];
 type FurnitureState = ReturnType<typeof useFurniture>;
 
 const SLOT_LABEL: Record<WardrobeSlot, string> = {
-  skin: 'Skin', hat: 'Hat', body: 'Body', hand_item: 'Held', container: 'Gift',
+  skin: 'Skin', hat: 'Hat', body: 'Body', hand_item: 'Held', container: 'Pack',
 };
 
 export function useFriendItemStatus(enabled: boolean) {

@@ -1,5 +1,6 @@
 import connectMongo from '@/lib/mongoose';
 import FurnitureItemModel from '@/lib/models/FurnitureItem';
+import FurnitureReleaseModel from '@/lib/models/FurnitureRelease';
 import { DEFAULT_ROOM_LOOK, normalizeRoomLook, type RoomLook } from '@/lib/room/catalog';
 import { csvToFurniture } from '@/lib/room/furnitureCsv';
 import { DEFAULT_FURNITURE_CSV } from '@/lib/room/furnitureDefaults';
@@ -24,6 +25,7 @@ export type UserRoom = {
   owned?: string[];
   look?: RoomLook;
   history?: Record<string, string>;
+  unseen?: string[];
   reroll?: DealReroll | null;
   lampOn?: boolean;
 };
@@ -50,6 +52,44 @@ function toItem(doc: Partial<FurnitureItem>): FurnitureItem {
   };
 }
 
+const FURNITURE_RELEASES = [
+  {
+    id: 'six-themes-2026-12',
+    themes: [
+      'retro-arcade',
+      'mushroom-forest',
+      'pirate-ship',
+      'zen-garden',
+      'candy-bakery',
+      'potion-lab',
+    ],
+  },
+];
+
+async function deliverFurnitureReleases() {
+  const delivered = new Set(
+    (await FurnitureReleaseModel.find({}).select('releaseId').lean()).map((doc) => doc.releaseId),
+  );
+  const pending = FURNITURE_RELEASES.filter((release) => !delivered.has(release.id));
+  if (pending.length === 0) return false;
+  const defaults = csvToFurniture(DEFAULT_FURNITURE_CSV);
+  for (const release of pending) {
+    const items = defaults.filter((item) => release.themes.includes(item.theme));
+    await FurnitureItemModel.bulkWrite(
+      items.map((item) => ({
+        updateOne: { filter: { id: item.id }, update: { $setOnInsert: item }, upsert: true },
+      })),
+      { ordered: false },
+    );
+    await FurnitureReleaseModel.updateOne(
+      { releaseId: release.id },
+      { $setOnInsert: { releaseId: release.id, deliveredAt: new Date() } },
+      { upsert: true },
+    );
+  }
+  return true;
+}
+
 export async function getFurnitureCatalog(): Promise<FurnitureItem[]> {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.items;
   await connectMongo();
@@ -60,6 +100,11 @@ export async function getFurnitureCatalog(): Promise<FurnitureItem[]> {
     }).catch(() => undefined);
     docs = await FurnitureItemModel.find({}).lean();
   }
+  const added = await deliverFurnitureReleases().catch((error) => {
+    console.error('Furniture release failed:', error);
+    return false;
+  });
+  if (added) docs = await FurnitureItemModel.find({}).lean();
   const items = docs.map(toItem);
   cache = { at: Date.now(), items };
   return items;
@@ -106,6 +151,7 @@ export function furnitureGrant(
     inc[key] = (inc[key] ?? 0) + 1 + (inc[key] === undefined ? base : 0);
     if (!room?.history?.[id]) set[`room.history.${id}`] = now.toISOString();
   });
+  set['room.unseen'] = Array.from(new Set([...(room?.unseen ?? []), ...ids]));
   return { inc, set };
 }
 
@@ -123,7 +169,11 @@ export function applyFurnitureDelta(
   Object.keys(inventory).forEach((id) => {
     if (inventory[id] <= 0) delete inventory[id];
   });
-  const next: UserRoom = { ...(room ?? {}), inventory, history };
+  const gained = Object.keys(deltas).filter((id) => deltas[id] > 0);
+  const unseen = Array.from(new Set([...(room?.unseen ?? []), ...gained])).filter(
+    (id) => inventory[id] > 0,
+  );
+  const next: UserRoom = { ...(room ?? {}), inventory, history, unseen };
   delete next.owned;
   return next;
 }
@@ -183,6 +233,7 @@ export function buildRoomState({
     saleById,
     owned: Array.from(owned),
     counts,
+    unseen: (room?.unseen ?? []).filter((id) => owned.has(id)),
     look,
     lampOn: room?.lampOn !== false,
     specialFamilies: shelf.free,

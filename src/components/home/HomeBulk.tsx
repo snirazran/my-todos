@@ -17,10 +17,9 @@ import { BaseSheet } from '@/components/ui/BaseSheet';
 import { NotifyView } from '@/components/ui/quick-add/NotifyView';
 import { matchesTaskFilters, type TaskFilters } from '@/lib/taskFilters';
 import type { TaskSection } from '@/hooks/useTaskData';
-import BulkTagsSheet from '@/components/board/BulkTagsSheet';
+import { isCollapsedOn, useDayCollapse } from '@/components/home/daySections';
 import BulkConfirmDialog from '@/components/board/BulkConfirmDialog';
 import { EditScopeDialog } from '@/components/board/EditScopeDialog';
-import { TaskRepeatPopup } from '@/components/board/TaskRepeatPopup';
 import MonthCalendar from '@/components/board/MonthCalendar';
 import { addDays, parseYmd, relativeDayLabel, todayYmd } from '@/components/board/helpers';
 import { monthlyRepeatLabel } from '@/components/ui/quick-add/utils';
@@ -29,6 +28,10 @@ import { useNotification } from '@/components/providers/NotificationProvider';
 import { hapticSelect, hapticTick } from '@/lib/haptics';
 import { playDelete } from '@/lib/catchSounds';
 import { cn } from '@/lib/utils';
+import { deferred } from '@/lib/deferred';
+
+const BulkTagsSheet = deferred(() => import('@/components/board/BulkTagsSheet').then((m) => m.default));
+const TaskRepeatPopup = deferred(() => import('@/components/board/TaskRepeatPopup').then((m) => m.TaskRepeatPopup));
 
 type BulkTask = {
   id: string;
@@ -109,13 +112,14 @@ export function HomeBulkProvider({
   const saving = useRef(false);
   const today = todayYmd();
   const viewDay = day ?? today;
+  const dayCollapsed = useDayCollapse((s) => s.collapsed);
   const eligible = useMemo(() => {
-    const collapsed = new Set(sections.filter((s) => !day && s.collapsed).map((s) => s.id));
+    const collapsed = new Set(sections.filter((s) => day ? isCollapsedOn(dayCollapsed, day, s.id) : s.collapsed).map((s) => s.id));
     return tasks.filter((t) =>
       !t.completed && !t.isStarter && !(t.sectionId && collapsed.has(t.sectionId)) &&
       matchesTaskFilters(t, filters),
     );
-  }, [tasks, filters, sections, day]);
+  }, [tasks, filters, sections, day, dayCollapsed]);
   const pickedSet = useMemo(() => new Set(picked), [picked]);
   const selected = useMemo(() => eligible.filter((t) => pickedSet.has(t.id)), [eligible, pickedSet]);
   const count = selected.length;
@@ -310,7 +314,7 @@ export function HomeBulkProvider({
       <BulkOptionsSheet
         panel={panel === 'more' || panel === 'section' ? panel : null}
         count={count}
-        sections={day ? [] : sections}
+        sections={sections}
         savable={savable}
         currentSection={commonSection}
         onClose={close}

@@ -61,7 +61,7 @@ export function TalkBubble({
             </span>
             <Sparkle className="-right-2 -top-2.5 h-6 w-6" />
             <Sparkle className="-left-2 top-5 h-4 w-4 [animation-delay:-1.3s]" />
-            <span className="relative flex max-w-[min(13.75rem,72vw)] flex-col items-center gap-2.5 px-3 pb-3.5 pt-3">
+            <span className="relative flex max-w-[min(16rem,80vw)] flex-col items-center gap-2.5 px-3 pb-3.5 pt-3">
               <span className="text-balance px-1.5 text-center text-[17px] font-black leading-[1.2] tracking-[-0.01em] text-foreground">
                 {text}
               </span>
@@ -75,7 +75,7 @@ export function TalkBubble({
                   <TrainMarker className="ml-3.5 mr-2 h-6 w-[29px]" />
                   <span aria-hidden className="h-6 border-l-2 border-dashed border-[color:var(--ticket-rule)]" />
                   <span className="whitespace-nowrap pl-2.5 pr-[18px] text-[15px] font-black leading-none">
-                    {giftNext ? 'Get my gift' : 'Hear the story'}
+                    {giftNext ? 'Story + gift' : 'How was the ride?'}
                   </span>
                   <span aria-hidden className="talk-ticket-shine absolute inset-y-0 left-0 w-1/4" />
                 </span>

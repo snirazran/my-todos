@@ -28,6 +28,8 @@ export function flyStreak(days: string[], current: string) {
 }
 
 export type FlyPlayer = {
+  userId?: string;
+  friend?: boolean;
   name: string;
   score: number | null;
   rank: number | null;

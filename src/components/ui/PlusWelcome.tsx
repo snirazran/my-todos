@@ -25,6 +25,7 @@ import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import { hapticCelebrate, hapticSelect } from '@/lib/haptics';
 import { playPlusWelcome, playPop } from '@/lib/catchSounds';
 import { fetchSeasonOffer, type SeasonOffer } from '@/lib/plus/seasonOffer';
+import { trialReminderAt } from '@/lib/plus/trialDates';
 import { setPlusWelcomePending } from '@/lib/plus/welcomeQueue';
 import { PLUS_PERKS } from '@/lib/plusPaywall';
 import { useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
@@ -41,8 +42,6 @@ import { cn } from '@/lib/utils';
 import offer from './plus/UpgradeOffer.module.css';
 import styles from './plus/PlusThanks.module.css';
 
-const DAY_MS = 86_400_000;
-const REMINDER_LEAD_DAYS = 2;
 const HEART = 0;
 const FLIGHT_DELAY_MS = 650;
 const DAWN_MS = FLIGHT_DELAY_MS + tricks[HEART].seconds * 1000;
@@ -53,7 +52,7 @@ type Exit = 'season' | 'shop' | 'done' | 'later';
 
 const PERKS = [
   { value: PLUS_PERKS.flies.plus, label: 'quest flies', art: <Icon name="quests" size={40} /> },
-  { value: PLUS_PERKS.gifts.plus, label: 'prizes per gift', art: <Icon name="closetPacks" size={40} /> },
+  { value: PLUS_PERKS.gifts.plus, label: 'prizes per pack', art: <Icon name="closetPacks" size={40} /> },
   { value: PLUS_PERKS.special.plus, label: 'Special picks a day', art: <Icon name="store" size={40} /> },
   { value: PLUS_PERKS.lilyPad.plus, label: 'free Lily Pad a month', art: <Icon name="dayOff" size={40} /> },
 ];
@@ -101,11 +100,11 @@ export function PlusWelcomeHost() {
 function trialInfo(status: PlusStatus | null | undefined) {
   const sub = status?.subscription;
   if (plusPhase(status ?? undefined) !== 'trial' || !sub?.expiresAt) return null;
-  const end = new Date(sub.expiresAt).getTime();
+  const reminder = trialReminderAt(new Date(sub.expiresAt));
   return {
     endsOn: formatPlusDate(sub.expiresAt),
-    remindOn: formatPlusDate(new Date(end - REMINDER_LEAD_DAYS * DAY_MS).toISOString()),
-    canRemind: end - Date.now() > REMINDER_LEAD_DAYS * DAY_MS,
+    remindOn: formatPlusDate(reminder.toISOString()),
+    canRemind: reminder.getTime() > Date.now(),
   };
 }
 
@@ -238,7 +237,7 @@ function ThanksDialog({ status, season, onDone }: {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={fade}
-            className={cn('fixed inset-0 z-[10010] bg-black/50 md:backdrop-blur-sm', !open && 'pointer-events-none')}
+            className={cn('fixed inset-0 z-[10008] bg-black/50 md:backdrop-blur-sm', !open && 'pointer-events-none')}
           />
         </Dialog.Overlay>
         <Dialog.Content

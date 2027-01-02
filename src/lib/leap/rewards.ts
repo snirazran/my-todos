@@ -10,7 +10,7 @@ import {
 } from '@/lib/shields/engine';
 import { settleFlyGrant } from '@/lib/economy/ledger';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
-import { rareOutfitIds, plusFlyBonus, recordPlusEarned } from '@/lib/plus/earned';
+import { plusFlyBonus, recordPlusEarned } from '@/lib/plus/earned';
 import type {
   BonusRarity,
   BonusRewards,
@@ -158,7 +158,7 @@ export async function applyBonusRewards(args: {
   }
 
   user.markModified('wardrobe');
-  await recordPlusEarned(user._id, {
+  await recordPlusEarned(user._id, 'leap', {
     flies: plusFlyBonus(summary.fliesGranted, plusMultiplier),
   });
   return summary;
@@ -311,9 +311,9 @@ export async function grantLeapRewards(args: {
   }
 
   if (args.plusOnly) {
-    await recordPlusEarned(userId, {
+    await recordPlusEarned(userId, 'leap', {
       flies,
-      rareItemIds: await rareOutfitIds(summary.grantedItemIds),
+      itemIds: summary.grantedItemIds,
     });
   }
   return summary;

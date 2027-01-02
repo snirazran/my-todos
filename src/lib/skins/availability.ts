@@ -1,6 +1,6 @@
-import { GALA } from '@/lib/quests/puzzle';
+import { GALA_OUTFIT } from '@/lib/quests/puzzleEvent';
 
-const exclusiveItems = new Set<string>(Object.values(GALA.outfit));
+const exclusiveItems = new Set<string>(GALA_OUTFIT.map((item) => item.id));
 
 export type AvailabilityWindow = {
   id?: string;
@@ -62,11 +62,18 @@ export function isSeasonLocked(item: SeasonTagged, now: Date = new Date()): bool
   return !!end && now.getTime() < end.getTime();
 }
 
+export type PuzzleTagged = { puzzleUntil?: string | Date | null };
+
+export function isPuzzleLocked(item: PuzzleTagged, now: Date = new Date()): boolean {
+  const until = toDate(item.puzzleUntil);
+  return !!until && now.getTime() < until.getTime();
+}
+
 export function isObtainableAt(
-  item: AvailabilityWindow & SeasonTagged,
+  item: AvailabilityWindow & SeasonTagged & PuzzleTagged,
   now: Date = new Date(),
 ): boolean {
-  return isAvailableAt(item, now) && !isSeasonLocked(item, now);
+  return isAvailableAt(item, now) && !isSeasonLocked(item, now) && !isPuzzleLocked(item, now);
 }
 
 export function filterAvailable<T extends AvailabilityWindow>(

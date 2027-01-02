@@ -2,7 +2,7 @@
 .scene { position: absolute; inset: 0; }
 .scene > [aria-live] { z-index: 6; }
 .party { position: absolute; inset: 24% 0 8%; }
-.pad, .frogSpot, .bud, .lamp, .gloom, .belly, .heart, .spark, .orb, .firefly, .anywhere, .flash, .pips, .form { position: absolute; }
+.pad, .frogSpot, .bud, .lamp, .gloom, .belly, .heart, .spark, .orb, .firefly, .anywhere, .rays, .shine, .pips, .form { position: absolute; }
 .pad {
   z-index: 1;
   left: 50%;
@@ -100,13 +100,13 @@
   background: radial-gradient(closest-side, rgb(255 250 200 / .98), rgb(255 222 92 / .8) 46%, transparent);
   scale: .72;
   pointer-events: none;
-  animation: glow .9s ease-in-out infinite;
+  animation: glow 1.1s ease-in-out infinite;
   transition: scale .3s cubic-bezier(.3, 1.6, .5, 1);
 }
-.belly[data-rubs="1"] { scale: 1.05; animation-duration: .6s; }
-.belly[data-rubs="2"] { scale: 1.5; animation-duration: .36s; }
-.belly[data-rubs="3"] { scale: 2.6; animation-duration: .14s; }
-@keyframes glow { 50% { opacity: .62; } }
+.belly[data-rubs="1"] { scale: .82; }
+.belly[data-rubs="2"] { scale: .92; }
+.belly[data-rubs="3"] { scale: 1; animation: none; }
+@keyframes glow { 50% { opacity: .7; } }
 .anywhere {
   z-index: 5;
   inset: 0;
@@ -115,23 +115,9 @@
 }
 .anywhere:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
 
-.flash {
-  z-index: 3;
-  left: 50%;
-  top: calc(var(--pad) - var(--frog) * .3);
-  width: 60vmax;
-  height: 60vmax;
-  margin: -30vmax;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #fffdf0, #ffe98a 60%, rgb(255 224 110 / 0));
-  pointer-events: none;
-  animation: flash .8s cubic-bezier(.2, .7, .3, 1) both;
-}
-@keyframes flash {
-  from { transform: scale(.05); opacity: 1; }
-  30% { opacity: .9; }
-  to { transform: scale(4.6); opacity: 0; }
-}
+.rays, .shine { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rays { z-index: 0; }
+.shine { z-index: 4; mix-blend-mode: screen; }
 .firefly { z-index: 4; left: 0; top: 0; width: 0; height: 0; }
 .fly {
   position: absolute;

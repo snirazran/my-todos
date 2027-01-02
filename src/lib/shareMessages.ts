@@ -29,12 +29,9 @@ export function parcelUrl(code: string, id: string) {
   return `${friendUrl(code)}&gift=1#gift=${id}`;
 }
 
-export function questionUrl(code?: string, promptId?: string) {
-  const params = new URLSearchParams();
-  if (code) params.set('friend', code);
-  if (promptId) params.set('q', promptId);
-  const query = params.toString();
-  return query ? `${SITE_URL}/?${query}` : SITE_URL;
+export function questionUrl(voteCode?: string, promptId?: string) {
+  if (voteCode) return `${SITE_URL}/vote/${encodeURIComponent(voteCode)}`;
+  return promptId ? `${SITE_URL}/?q=${encodeURIComponent(promptId)}` : SITE_URL;
 }
 
 export function giftMessage(): ShareMessage {
@@ -69,6 +66,7 @@ export function questionMessage(
   question: string,
   options: QuestPromptOption[],
   reply = 'I’m not telling you mine until you tell me yours 👀',
+  canVote = false,
 ): ShareMessage {
   const asked = question.toLowerCase();
   const named = options.every((option) => asked.includes(option.label.toLowerCase()));
@@ -85,7 +83,7 @@ export function questionMessage(
       '',
       reply,
       '',
-      'Get a frog that asks you things too:',
+      canVote ? 'Vote, and you’ll see what I picked:' : 'Get a frog that asks you things too:',
     ].join('\n'),
   };
 }
@@ -101,7 +99,13 @@ export function gameMessage(score: number): ShareMessage {
 
 export function sharePreview(
   kind: ShareKind,
-  { name, goal, question, score }: { name?: string; goal?: string; question?: string; score?: number } = {},
+  { name, goal, question, canVote, score }: {
+    name?: string;
+    goal?: string;
+    question?: string;
+    canVote?: boolean;
+    score?: number;
+  } = {},
 ): SharePreview {
   const who = (name && clip(name, 24)) || 'A friend';
   switch (kind) {
@@ -136,7 +140,9 @@ export function sharePreview(
     case 'question':
       return {
         title: question ? clip(question, 110) : 'My frog has a question for you',
-        description: `${who} already picked. Your turn! Frogress is a to-do app with a pet frog that asks you fun questions like this one.`,
+        description: canVote
+          ? `${who} already picked. Vote to find out if you match. No account needed.`
+          : `${who} already picked. Your turn! Frogress is a to-do app with a pet frog that asks you fun questions like this one.`,
         image: '/share/question.jpg',
         alt: 'A frog holding up two cards with question marks',
       };

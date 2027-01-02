@@ -1,5 +1,6 @@
 import QuestSeasonModel, {
   type QuestSeasonDoc,
+  type QuestSeasonFocus,
   type QuestSeasonImages,
 } from '@/lib/models/QuestSeason';
 import UserModel from '@/lib/models/User';
@@ -31,6 +32,7 @@ import {
   type SeasonPassConfig,
   type SeasonSlotRarities,
 } from '@/lib/quests/seasonLadder';
+import { BACKGROUNDS_RETIRED } from '@/lib/backgrounds/constants';
 import type { WardrobeSlot } from '@/lib/skins/catalog';
 import type { QuestRewards, SeasonLane } from '@/lib/quests/types';
 
@@ -46,6 +48,17 @@ function normalizeSeasonImages(input: unknown): QuestSeasonImages {
   };
 }
 
+export function normalizeSeasonFocus(input: unknown): QuestSeasonFocus | null {
+  const { x, y } = (input ?? {}) as Partial<Record<keyof QuestSeasonFocus, unknown>>;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const clamp = (value: number) => Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
+  return { x: clamp(x), y: clamp(y) };
+}
+
+function currentPalette(season: { palette?: unknown; paletteVersion?: unknown }) {
+  return season.paletteVersion === SEASON_PALETTE_VERSION ? readSeasonPalette(season.palette) : null;
+}
+
 /** Reads the pass knobs off a season doc, filling defaults for pre-pass docs. */
 export function readSeasonPassConfig(doc: unknown): SeasonPassConfig {
   return normalizeSeasonPassConfig(doc);
@@ -55,6 +68,7 @@ export type QuestSeasonView = {
   id: string;
   name: string;
   images: QuestSeasonImages;
+  focus?: QuestSeasonFocus | null;
   palette: SeasonPalette | null;
   startsAt: string;
   endsAt: string;
@@ -105,6 +119,15 @@ function numberList(input: unknown, max: number): number[] {
   return Array.from(seen).sort((a, b) => a - b);
 }
 
+function withoutRetiredBackgrounds(rewards: QuestRewards): QuestRewards {
+  if (!BACKGROUNDS_RETIRED) return rewards;
+  return rewards.map((reward) =>
+    reward?.type === 'BACKGROUND'
+      ? { type: 'BOX', itemId: FANCY_GIFT_ID, amount: 1, amountMode: 'fixed' }
+      : reward,
+  );
+}
+
 export function normalizeSeasonTierRewards(
   rewards: unknown,
 ): QuestSeasonTierReward[] {
@@ -134,8 +157,8 @@ export function normalizeSeasonTierRewards(
 
       return {
         tier: Math.floor(tier),
-        freeRewards,
-        premiumRewards,
+        freeRewards: withoutRetiredBackgrounds(freeRewards),
+        premiumRewards: withoutRetiredBackgrounds(premiumRewards),
       };
     })
     .filter((entry): entry is QuestSeasonTierReward => !!entry)
@@ -191,6 +214,10 @@ export function seasonToAdminView(doc: QuestSeasonDoc) {
     monthKey: doc.monthKey ?? null,
     name: doc.name,
     images: normalizeSeasonImages(doc.images),
+    focus: normalizeSeasonFocus(doc.focus),
+    palette: currentPalette(doc),
+    paletteSeed: doc.paletteSeed ?? null,
+    heroItemId: doc.heroItemId ?? null,
     startsAt: doc.startsAt.toISOString(),
     endsAt: doc.endsAt.toISOString(),
     ...config,
@@ -363,10 +390,8 @@ export function buildSeasonView(args: {
     id: season.seasonId,
     name: season.name,
     images: normalizeSeasonImages(season.images),
-    palette:
-      (season as { paletteVersion?: unknown }).paletteVersion === SEASON_PALETTE_VERSION
-        ? readSeasonPalette((season as { palette?: unknown }).palette)
-        : null,
+    focus: normalizeSeasonFocus(season.focus),
+    palette: currentPalette(season),
     startsAt: season.startsAt.toISOString(),
     endsAt: season.endsAt.toISOString(),
     graceEndsAt: seasonGraceEndsAt(

@@ -13,6 +13,7 @@ import { notifyUserChanged } from '@/lib/taskSync';
 import { bumpQuestMetric } from '@/lib/quests/metrics';
 import type { UserWardrobe } from '@/lib/types/UserDoc';
 import { MAX_HUNGER_MS } from '@/lib/hungerLogic';
+import { furnitureCounts, type FurnitureOwnership } from '@/lib/room/furniture';
 import { getZonedToday } from '@/lib/utils';
 import { recordAnalyticsEvent } from '@/lib/analytics/server';
 import { loadFlyEconomyConfig } from '@/lib/economy/config';
@@ -174,8 +175,8 @@ export async function GET(req: NextRequest) {
     if (!wardrobe) return json({ error: 'User not found' }, 404);
     const fullCatalog = await getFullCatalog();
     const premiumUser = (await UserModel.findById(userId)
-      .select(`premiumUntil frogName ${ECONOMY_TIMEZONE_FIELDS}`)
-      .lean()) as ({ premiumUntil?: Date | null; frogName?: string } & EconomyTimezoneUser) | null;
+      .select(`premiumUntil frogName room.unseen room.inventory room.owned ${ECONOMY_TIMEZONE_FIELDS}`)
+      .lean()) as ({ premiumUntil?: Date | null; frogName?: string; room?: FurnitureOwnership & { unseen?: string[] } } & EconomyTimezoneUser) | null;
     const isPremium = isPremiumActive(premiumUser?.premiumUntil);
     const economy = await loadFlyEconomyConfig();
     const giftStatus = (salesConfig: ShopSalesConfig) =>
@@ -190,6 +191,7 @@ export async function GET(req: NextRequest) {
         premium: isPremium,
       });
     if (isSummary) {
+      const ownedFurniture = furnitureCounts(premiumUser?.room);
       const unseenIds = wardrobe.unseenItems ?? [];
       const containerIds = new Set(
         fullCatalog
@@ -254,6 +256,7 @@ export async function GET(req: NextRequest) {
         unseenCount: unseenIds.filter((id) => !containerIds.has(id)).length,
         unseenContainerCount: unseenIds.filter((id) => containerIds.has(id))
           .length,
+        unseenFurnitureCount: (premiumUser?.room?.unseen ?? []).filter((id) => ownedFurniture[id] > 0).length,
       });
     }
     const now = new Date();
@@ -376,6 +379,7 @@ export async function PUT(req: NextRequest) {
           [`wardrobe.equipped.${slot}`]: itemId,
           'styleShuffle.previous': null,
         },
+        $pull: { 'wardrobe.unseenItems': itemId },
         ...(/^[A-Za-z0-9_-]+$/.test(itemId)
           ? { $inc: { [`styleShuffle.equipCounts.${itemId}`]: 1 } }
           : {}),

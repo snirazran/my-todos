@@ -13,9 +13,10 @@ import { RARITY_CONFIG } from '@/components/ui/gift-box/constants';
 import { RotatingRays } from '@/components/ui/gift-box/RotatingRays';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { ItemArt } from '@/components/ui/skins/ItemArt';
+import { PACK_NAMES } from '@/lib/packs/names';
 import { hapticCelebrate, hapticImpact, hapticTick } from '@/lib/haptics';
 import { packTierForColor } from '@/lib/packs/tiers';
-import { playPurchaseFanfare, playTick } from '@/lib/catchSounds';
+import { playPurchaseFanfare, playNotch } from '@/lib/catchSounds';
 import { useAutoPopupHold } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import {
@@ -24,10 +25,12 @@ import {
   type FlySource,
   type RevealCatalog,
 } from '@/components/ui/questRewardReveal';
-import { LotusBonus } from '@/components/ui/lotus-bonus/LotusBonus';
 import { lotusSteps } from '@/components/ui/lotus-bonus/ladder';
 import { cn } from '@/lib/utils';
 import { PlusBonusTag } from '@/components/ui/plus/PlusBonusTag';
+import { deferred } from '@/lib/deferred';
+
+const LotusBonus = deferred(() => import('@/components/ui/lotus-bonus/LotusBonus').then((m) => m.LotusBonus));
 
 type RolledSummary = QuestRewardSummary & {
   rolled?: {
@@ -85,9 +88,9 @@ type RollTile = {
 };
 
 const GIFT_RARITY: Record<string, { rarity: Rarity; color: number; title: string }> = {
-  gift_box_1: { rarity: 'common', color: 0, title: 'Gift' },
-  gift_box_rare: { rarity: 'rare', color: 1, title: 'Rare Gift' },
-  gift_box_legendary: { rarity: 'legendary', color: 2, title: 'Legendary Gift' },
+  gift_box_1: { rarity: 'common', color: 0, title: PACK_NAMES.simple },
+  gift_box_rare: { rarity: 'rare', color: 1, title: PACK_NAMES.fancy },
+  gift_box_legendary: { rarity: 'legendary', color: 2, title: PACK_NAMES.amazing },
 };
 
 function rewardKey(reward: SweepReward): string {
@@ -113,7 +116,7 @@ function tileFor(reward: SweepReward, catalog: RevealCatalog): RollTile {
     const gift = GIFT_RARITY[r.itemId] ?? {
       rarity: (catalog[r.itemId]?.rarity as Rarity) ?? 'common',
       color: catalog[r.itemId]?.riveIndex ?? 0,
-      title: catalog[r.itemId]?.name ?? 'Gift',
+      title: catalog[r.itemId]?.name ?? 'Pack',
     };
     return { key, art: 'gift', rarity: gift.rarity, label: RARITY_CONFIG[gift.rarity].label, title: gift.title, giftColor: gift.color };
   }
@@ -179,7 +182,7 @@ function TileArtView({ tile, live }: { tile: RollTile; live?: boolean }) {
     return <img src="/widgets/Fly.svg" alt="" draggable={false} className="h-12 w-12" />;
   }
   if (tile.art === 'gift') {
-    return <PackArt tier={packTierForColor(tile.giftColor)} lively={live} className="h-[74px]" />;
+    return <PackArt tier={packTierForColor(tile.giftColor)} lively={live} className="h-[74px] w-[50px]" />;
   }
   if (tile.art === 'lily') {
     // eslint-disable-next-line @next/next/no-img-element
@@ -350,7 +353,7 @@ function RewardRollOverlay({
         if (now - lastTickAt > 42) {
           lastTickAt = now;
           hapticTick();
-          playTick();
+          playNotch();
           flapperRef.current?.animate(
             [{ transform: 'rotate(-18deg)' }, { transform: 'rotate(0deg)' }],
             { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },

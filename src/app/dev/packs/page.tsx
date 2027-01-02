@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { notFound } from 'next/navigation';
 import GiftBoxOpening from '@/components/ui/gift-box/GiftBoxOpening';
-import { GiftRevealOverlay, fliesPrize } from '@/components/ui/gift-box/GiftRevealOverlay';
+import { GiftRevealOverlay } from '@/components/ui/gift-box/GiftRevealOverlay';
+import { fliesPrize } from '@/lib/fliesPrize';
 import { RewardCard } from '@/components/ui/gift-box/RewardCard';
 import { PackArt } from '@/components/ui/packs/PackArt';
 import { PackOpening } from '@/components/ui/packs/PackOpening';
@@ -45,7 +46,7 @@ export default function PacksPreview() {
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center gap-4 p-6">
       {TIERS.map((tier, index) => (
         <div key={tier} className="flex items-center gap-4">
-          <PackArt tier={tier} lively delay={index * 400} className="h-28" />
+          <PackArt tier={tier} lively className="h-28" />
           <div className="flex flex-wrap gap-2">
             {PRIZES.map(({ id, name, rarity }) => (
               <button key={id} type="button" className="rounded-xl bg-primary px-3 py-2 text-sm font-black text-primary-foreground"

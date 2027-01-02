@@ -15,7 +15,7 @@ export const SEASON_DEFAULT_NAMES = [
   'Snowy Lilypad',
 ] as const;
 
-export const SEASON_PLAN_AHEAD_MONTHS = 3;
+export const SEASON_PLAN_AHEAD_MONTHS = 5;
 
 export function isSeasonMonthKey(value: unknown): value is string {
   if (typeof value !== 'string') return false;

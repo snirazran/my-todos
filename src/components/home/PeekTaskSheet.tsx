@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { useSWRConfig } from 'swr';
-import TaskDetailSheet from '@/components/board/TaskDetailSheet';
+import { TagsPopup, TaskDetailSheet } from '@/components/ui/deferredSheets';
 import { EditScopeDialog } from '@/components/board/EditScopeDialog';
 import { TimePopup } from '@/components/ui/TimePopup';
-import TagsPopup from '@/components/ui/TagsPopup';
 import type { Task } from '@/components/board/helpers';
 import type { TaskMetaTag } from '@/components/ui/TaskMeta';
 import type { ChecklistItem } from '@/hooks/useTaskData';
@@ -14,6 +13,7 @@ import { blockKey, blockOf, type RangeResponse } from '@/components/home/dayRang
 import { todayYmd } from '@/components/board/helpers';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { markFlyEarn } from '@/lib/flyEarn';
+import { takeBonuses } from '@/lib/bonus/store';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 
 type Popup = 'time' | 'tags' | null;
@@ -174,7 +174,7 @@ export function PeekTaskSheet({
                 void run(async () => {
                   const res = await send({ taskId: id, details, date });
                   const json = await res.clone().json().catch(() => null);
-                  const balance = json?.flyStatus?.balance;
+                  const balance = takeBonuses(json);
                   if (typeof balance === 'number') {
                     markFlyEarn();
                     const patchFlies = (cur: any) =>

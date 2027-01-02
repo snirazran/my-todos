@@ -6,12 +6,24 @@ import { fileURLToPath } from 'node:url';
 const ROOM_DIR = fileURLToPath(new URL('../public/room', import.meta.url));
 const OUT_DIR = join(ROOM_DIR, 'shop');
 const SHADOWED_SPOTS = ['window', 'wall-decor', 'door', 'dresser', 'lamp', 'floor-item', 'bed'];
+const FLOOR_SHADOWED_SPOTS = new Set(['dresser', 'bed']);
+const FLOOR_SHADOW_ALPHA = 57;
 const MAX_ART = 768;
 const ART_SHARE = 0.78;
 const SHADOW = { color: { r: 15, g: 23, b: 42 }, alpha: 0.18, offset: 0.031, blur: 0.031 };
 
-async function bake(path) {
-  const art = await sharp(join(ROOM_DIR, path))
+async function withoutFloorShadow(path) {
+  const gain = 255 / (255 - FLOOR_SHADOW_ALPHA);
+  return sharp(join(ROOM_DIR, path))
+    .ensureAlpha()
+    .linear([1, 1, 1, gain], [0, 0, 0, -FLOOR_SHADOW_ALPHA * gain])
+    .png()
+    .toBuffer();
+}
+
+async function bake(path, spot) {
+  const source = FLOOR_SHADOWED_SPOTS.has(spot) ? await withoutFloorShadow(path) : join(ROOM_DIR, path);
+  const art = await sharp(source)
     .resize({ width: MAX_ART, height: MAX_ART, fit: 'inside', withoutEnlargement: true })
     .ensureAlpha()
     .png()
@@ -53,16 +65,16 @@ async function bake(path) {
 }
 
 const { themes } = JSON.parse(await readFile(join(ROOM_DIR, 'catalog.json'), 'utf8'));
-const paths = new Set();
+const paths = new Map();
 for (const theme of themes) {
   for (const spot of SHADOWED_SPOTS) {
     const item = theme.items[spot];
     if (!item) continue;
-    paths.add(item.image);
-    for (const path of Object.values(item.colours ?? {})) paths.add(path);
+    paths.set(item.image, spot);
+    for (const path of Object.values(item.colours ?? {})) paths.set(path, spot);
   }
 }
 
 await rm(OUT_DIR, { recursive: true, force: true });
-await Promise.all([...paths].map(bake));
+await Promise.all([...paths].map(([path, spot]) => bake(path, spot)));
 console.log(`furniture shop art: ${paths.size} images`);

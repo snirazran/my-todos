@@ -34,7 +34,7 @@ import {
 import { PACK_RATIO, PACK_TEAR, PACK_TIERS, RARITY_LIGHT, type PackTier } from '@/lib/packs/tiers';
 import type { Rarity } from '@/lib/skins/catalog';
 import { cn } from '@/lib/utils';
-import { drawBeams, drawGuide, drawRays, drawTear, drawTwinkles, GUIDE_SECONDS, guideReach, PackParticles } from './packFx';
+import { drawBeams, drawGuide, drawRays, drawTear, drawTwinkles, flashProof, GUIDE_SECONDS, guideReach, PackParticles } from './packFx';
 import styles from './PackOpening.module.css';
 
 export type PackCard = {
@@ -44,9 +44,14 @@ export type PackCard = {
   ready: boolean;
 };
 
-type Act = 'loading' | 'drop' | 'idle' | 'tear' | 'back' | 'wait' | 'peek' | 'build' | 'launch' | 'reveal';
+export type PackArrival = { rect: DOMRect; onShown: () => void };
 
+type Act = 'loading' | 'glide' | 'drop' | 'idle' | 'tear' | 'back' | 'wait' | 'peek' | 'build' | 'launch' | 'reveal';
+
+const FADE = 0.12;
+const GLIDE = 0.5;
 const DROP_AT = 0.12;
+const PHONE_REACH = 0.62;
 const FALL = 0.45;
 const HINT_AT = 0.7;
 const COMMIT = 0.12;
@@ -72,6 +77,11 @@ const easeOut = (k: number) => 1 - (1 - clamp(k)) ** 3;
 const smooth = (k: number) => clamp(k) ** 2 * (3 - 2 * clamp(k));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
+function dropCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(width * dpr);
@@ -89,6 +99,7 @@ export function PackOpening({
   header,
   mascot,
   hold = 0,
+  arrive,
   packLabel = 'pack',
   className,
 }: {
@@ -101,6 +112,7 @@ export function PackOpening({
   header?: ReactNode;
   mascot?: (torn: boolean) => ReactNode;
   hold?: number;
+  arrive?: PackArrival;
   packLabel?: string;
   className?: string;
 }) {
@@ -123,8 +135,8 @@ export function PackOpening({
   const [ready, setReady] = useState(false);
 
   const tilt = usePackTilt(root, !torn && !still);
-  const latest = useRef({ rarity, failures, onRip, onRevealed });
-  latest.current = { rarity, failures, onRip, onRevealed };
+  const latest = useRef({ rarity, failures, onRip, onRevealed, arrive });
+  latest.current = { rarity, failures, onRip, onRevealed, arrive };
   const input = useRef({ down: false, id: -1, startX: 0, x: 0, moved: 0, aim: 0, auto: false, side: 1 as TearSide, taps: 0, poke: false, lastX: 0, lastAt: 0, speed: 0 });
   const box = useRef({ left: 0, right: 0 });
 
@@ -134,6 +146,8 @@ export function PackOpening({
     const [backEl, packEl, fxEl] = canvases as HTMLCanvasElement[];
     const back = backEl.getContext('2d');
     const fx = fxEl.getContext('2d');
+    if (back) flashProof(back);
+    if (fx) flashProof(fx);
     const config = PACK_TIERS[tier];
     const particles = new PackParticles();
     let painter: PackPainter | null = null;
@@ -147,6 +161,7 @@ export function PackOpening({
     let height = 0;
     let unit = 1;
     let lean = 0;
+    let nod = 0;
     let tear = 0;
     let side: TearSide = 1;
     let tries = 0;
@@ -167,6 +182,7 @@ export function PackOpening({
     let failuresSeen = 0;
     let hinted = false;
     let landedOnce = false;
+    let arrived = false;
     let readyOnce = false;
     let front = false;
     let shake = 0;
@@ -174,9 +190,11 @@ export function PackOpening({
     let launchFrom = { x: 0, y: 0, scale: 0.5, rotate: 0 };
     let home = { x: 0, y: 0, width: 1, height: 1 };
 
+    let t = 0;
     const enter = (next: Act) => {
       act = next;
       actAt = clock;
+      t = 0;
     };
 
     const measure = () => {
@@ -267,13 +285,21 @@ export function PackOpening({
       const dt = Math.min(0.05, previous ? Math.max(0, (now - previous) / 1000) : 0);
       previous = now;
       clock += dt;
-      const t = clock - actAt;
+      t = clock - actAt;
       const press = input.current;
       const middle = { x: width / 2, y: height * 0.47 };
       const packWidth = 235 * unit;
       const packHeight = packWidth * PACK_RATIO;
       const pose: PackPose = {
         x: middle.x, y: middle.y, width: packWidth, tilt: 0, rotate: 0, scaleX: 1, scaleY: 1, squeeze: 0, crumple: 0, alpha: 1,
+      };
+      const follow = (share: number, quick = false) => {
+        const held = tilt.current(clock);
+        const reach = held.phone ? share * PHONE_REACH : share;
+        const ease = 1 - Math.exp(-dt * (quick ? 22 : held.phone ? 14 : 8));
+        lean += (held.x * reach - lean) * ease;
+        nod += ((held.phone ? held.y * reach : 0) - nod) * ease;
+        pose.tilt = lean;
       };
       let strip: StripPose | null = { tear: 0, flying: null };
       let guiding = 0;
@@ -283,8 +309,27 @@ export function PackOpening({
       let heat = 0;
 
       if (act === 'loading') {
-        if (prepared && clock >= hold) enter('drop');
+        if (prepared && clock >= hold) enter(latest.current.arrive ? 'glide' : 'drop');
         return;
+      }
+
+      if (act === 'glide') {
+        const from = latest.current.arrive?.rect;
+        const k = still ? 1 : smooth((t - FADE) / GLIDE);
+        if (from) {
+          pose.x = lerp(from.left + from.width / 2, middle.x, k);
+          pose.y = lerp(from.top + from.height / 2, middle.y, k);
+          pose.width = lerp(from.width, packWidth, k);
+        }
+        const swell = still ? 0 : Math.sin(Math.PI * k) * 0.05;
+        pose.scaleX = 1 + swell;
+        pose.scaleY = 1 + swell;
+        pose.alpha = clamp(t / FADE);
+        if (t > FADE && !arrived) {
+          arrived = true;
+          latest.current.arrive?.onShown();
+        }
+        if (t > FADE + GLIDE) enter('idle');
       }
 
       if (act === 'drop') {
@@ -313,8 +358,7 @@ export function PackOpening({
             pose.rotate = -4 * RAD * wobble(since, 3.5, 9);
           }
           const settle = clamp(since / 0.7);
-          lean += (tilt.current(clock) * settle - lean) * (1 - Math.exp(-dt * 8));
-          pose.tilt = lean;
+          follow(settle);
           if (t > HINT_AT && !hinted) {
             hinted = true;
             setHint(true);
@@ -337,9 +381,7 @@ export function PackOpening({
           guideAt = clock + GUIDE_AFTER;
         }
         const active = act === 'tear';
-        const goal = active || still || press.id !== -1 ? 0 : tilt.current(clock);
-        lean += (goal - lean) * (1 - Math.exp(-dt * (active ? 22 : 8)));
-        pose.tilt = lean;
+        follow(active || still || press.id !== -1 ? 0 : 1, active);
         if (!still && !active) pose.y += 4 * unit * Math.sin(clock * Math.PI) * clamp(t / 0.6);
 
         if (act === 'idle') {
@@ -575,7 +617,7 @@ export function PackOpening({
         placeCard(
           lerp(width / 2, home.x, clamp(since / 0.3)),
           lerp(apex, home.y, drop) + 3 * unit * Math.sin((since - 0.9) * 2) * calm,
-          8 * wobble(since, 4.5, 10) + 1.2 * Math.sin((since - 0.9) * 1.45) * calm,
+          8 * (1 - spring(since, 4.5, 10)) + 1.2 * Math.sin((since - 0.9) * 1.45) * calm,
           grow * (1 + squash),
           grow * (1 - squash),
         );
@@ -591,7 +633,7 @@ export function PackOpening({
         flash.current.style.opacity = (peak * 0.82).toFixed(3);
       }
       if (glow.current) {
-        glow.current.style.opacity = (act === 'reveal' ? 1 - clamp(since / 0.3) : act === 'drop' ? clamp(t / 0.4) : 1).toFixed(3);
+        glow.current.style.opacity = (act === 'reveal' ? 1 - clamp(since / 0.3) : act === 'drop' || act === 'glide' ? clamp(t / 0.4) : 1).toFixed(3);
       }
       if (world.current) {
         const power = act === 'reveal' ? shake * (1 - clamp(since / 0.3)) : 0;
@@ -617,10 +659,11 @@ export function PackOpening({
         }
       }
       if (painter) {
-        painter.paint({ pack: packVisible ? pose : null, strip, holo: { shine: pose.tilt, strength: config.holo } });
+        painter.paint({ pack: packVisible ? pose : null, strip, holo: { shine: pose.tilt + nod * 0.5, strength: config.holo } });
         if (!packVisible && act === 'reveal') {
           painter.dispose();
           painter = null;
+          dropCanvas(packEl);
           packEl.style.display = 'none';
         }
       }
@@ -671,6 +714,7 @@ export function PackOpening({
       packEl.removeEventListener('webglcontextlost', lost);
       packEl.removeEventListener('webglcontextrestored', restored);
       painter?.dispose();
+      [backEl, packEl, fxEl].forEach(dropCanvas);
     };
   }, [tier, still, tilt, hold]);
 

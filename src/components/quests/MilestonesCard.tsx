@@ -1,15 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Lock, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MILESTONE_METRICS, type MilestoneMetric, type MilestoneRowView } from '@/lib/quests/milestones';
 import { useUIStore } from '@/lib/uiStore';
 import {
-  QUEST_CARD_CLASS,
   QUEST_CLAIM_STYLE,
   QUEST_CLAIM_MOTION,
-  QuestSectionHeader,
   RewardTile,
   rewardLabel,
   type QuestRewardCatalogItem,
@@ -18,6 +16,9 @@ import { AchievementBadge, badgeGrade } from './AchievementBadge';
 import { QuestDialog } from './QuestDialog';
 import { openPrizePeek, peekEntries } from '@/components/ui/win/prizePeek';
 import { ACHIEVEMENT_GRID, BADGE_SIZE } from './QuestLayout';
+import { QUEST_CARD, QUEST_CARD_READY, QUEST_CLAIM } from './page/kit';
+import { QuestHeading } from './page/QuestHeading';
+import { QuestMeter } from './page/QuestMeter';
 
 export const GUIDES: Record<MilestoneMetric, string> = {
   tasks_done: 'complete-task',
@@ -43,19 +44,9 @@ export function levelGoal(row: Pick<MilestoneRowView, 'targets' | 'repeatEvery' 
 
 function BadgeProgress({ row }: { row: MilestoneRowView }) {
   const { progress, target, metric } = row;
-  const unit = MILESTONE_METRICS[metric].unit;
-  const ratio = Math.min(1, progress / Math.max(1, target));
   return (
-    <span className="flex w-full flex-col gap-1.5">
-      <span className="text-xs font-bold tabular-nums text-muted-foreground">
-        {progress} / {target} {target === 1 ? unit.replace(/s$/, '') : unit}
-      </span>
-      <span className="h-2 overflow-hidden rounded-full bg-foreground/10">
-        <span
-          className="block h-full rounded-full bg-primary motion-safe:transition-transform duration-300"
-          style={{ transformOrigin: 'left', transform: `scaleX(${ratio})` }}
-        />
-      </span>
+    <span className="flex w-full">
+      <QuestMeter progress={progress} target={target} unit={metric === 'focus_minutes' ? 'min' : undefined} />
     </span>
   );
 }
@@ -181,12 +172,7 @@ export function MilestonesCard({ rows, ...props }: Props) {
   const count = rows.reduce((sum, row) => sum + row.claimedLevel, 0);
   return (
     <section id="achievements" aria-label="Achievements" className="scroll-mt-20 [container-type:inline-size]">
-      <QuestSectionHeader title="Achievements" right={
-        <span className="inline-flex items-center gap-1.5 text-xs font-black text-muted-foreground">
-          <Sparkles size={15} className="text-amber-600 dark:text-amber-300" />
-          {count} {count === 1 ? 'badge' : 'badges'}
-        </span>
-      } />
+      <QuestHeading title="Achievements" right={`${count} ${count === 1 ? 'badge' : 'badges'}`} />
       <div role="status" className="sr-only">
         {collected && `${collected.name} level ${collected.claimedLevel} badge collected`}
       </div>
@@ -198,8 +184,9 @@ export function MilestonesCard({ rows, ...props }: Props) {
           const justEarned = collected?.trackId === row.trackId;
           return (
             <div key={row.trackId}
-              className={cn(QUEST_CARD_CLASS, 'flex flex-col text-center', row.claimable && 'ring-2 ring-amber-400')}
-              style={{ backgroundImage: `radial-gradient(ellipse at 50% 0%, ${grade.face}${level ? '42' : '14'}, transparent 70%)` }}>
+              data-reward-waiting={row.claimable ? 1 : undefined}
+              className={cn(row.claimable ? QUEST_CARD_READY : QUEST_CARD, 'flex flex-col text-center')}
+              style={row.claimable ? undefined : { backgroundImage: `radial-gradient(ellipse at 50% 0%, ${grade.face}${level ? '42' : '14'}, transparent 70%)` }}>
               <button type="button" aria-haspopup="dialog" onClick={() => setActive(row.trackId)}
                 className="flex flex-1 flex-col items-center px-3 pb-3.5 pt-6 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
                 <span className={cn('relative', justEarned && 'motion-safe:animate-in motion-safe:zoom-in-75 duration-300')}>
@@ -207,8 +194,8 @@ export function MilestonesCard({ rows, ...props }: Props) {
                     className={cn(BADGE_SIZE, !level && 'opacity-60 grayscale')} />
                   {!level && <Lock className="absolute bottom-0 left-1/2 size-6 -translate-x-1/2 rounded-full bg-muted p-1 text-muted-foreground" />}
                 </span>
-                <span className="mt-1 text-[15px] font-black leading-tight">{row.name}</span>
-                <span className="mb-2.5 mt-0.5 text-xs font-extrabold text-muted-foreground">
+                <span className="mt-1 text-[16px] font-bold leading-tight">{row.name}</span>
+                <span className="mb-2.5 mt-0.5 text-[13px] font-semibold text-muted-foreground">
                   {justEarned ? <span className="text-primary">Badge collected!</span>
                     : level ? `${grade.name} · Lv. ${level}` : 'First badge'}
                 </span>
@@ -222,8 +209,7 @@ export function MilestonesCard({ rows, ...props }: Props) {
               </button>
               {row.claimable && (
                 <button type="button" disabled={props.claimingTrackId !== null}
-                  className={cn('mx-2 mb-3 min-h-11 rounded-xl px-2 text-sm font-black active:translate-y-0.5 disabled:opacity-60',
-                    QUEST_CLAIM_STYLE, props.claimingTrackId === null && QUEST_CLAIM_MOTION)}
+                  className={cn(QUEST_CLAIM, 'mx-3 mb-4', props.claimingTrackId === null && QUEST_CLAIM_MOTION)}
                   onClick={(event) => void collect(row.trackId, event.currentTarget.getBoundingClientRect())}>
                   {busy ? 'Collecting…' : row.readyLevels > 1 ? `Collect ${row.readyLevels}` : 'Collect badge'}
                 </button>

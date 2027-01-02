@@ -606,7 +606,7 @@ async function applyStreakRewardGrants(args: {
     ? grantShields(args.shieldState, shieldConfig, isPremium, payableShields)
     : args.shieldState;
 
-  await recordPlusEarned(user._id, {
+  await recordPlusEarned(user._id, 'streak', {
     flies: plusFlyBonus(summary.fliesGranted, multiplier),
   });
   await recordAnalyticsEvent({

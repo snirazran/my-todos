@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import useSWR, { useSWRConfig } from 'swr';
 import { Check, CalendarDays } from 'lucide-react';
 import { animate } from 'framer-motion';
@@ -33,9 +33,12 @@ import {
   type Task,
 } from '@/components/board/helpers';
 import { FlyPad } from '@/components/ui/FlyPad';
+import { useCandyTime } from '@/lib/bonus/candy';
+import { dropBonuses, takeBonuses } from '@/lib/bonus/store';
+import type { Bonus } from '@/lib/bonus/types';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
-import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
+import { BuddyCheck, BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import {
   HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
@@ -65,8 +68,13 @@ import {
   useDayDragValue,
   type GrabHandler,
 } from '@/components/home/DayDrag';
-import { hapticSelect, hapticSuccess } from '@/lib/haptics';
+import { hapticSelect, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { playDelete, playTaskDone } from '@/lib/catchSounds';
+import { groupDayRows, isCollapsedOn, useDayCollapse } from '@/components/home/daySections';
+import { ListFlip, type ListPlace } from '@/components/ui/ListFlip';
+import { SectionHeaderRow } from '@/components/ui/SectionHeaderRow';
+import type { TaskSection } from '@/hooks/useTaskData';
+import { captureListFlip, playListFlip, revealRows } from '@/lib/taskEntrance';
 import { useNotification } from '@/components/providers/NotificationProvider';
 import { INVENTORY_KEY, INVENTORY_SUMMARY_KEY } from '@/hooks/useInventory';
 import { AddTaskComposerRow } from '@/components/ui/AddTaskComposerRow';
@@ -89,6 +97,7 @@ function useBlock(today: string, block: number, enabled: boolean) {
 }
 
 const NO_TASKS: Task[] = [];
+const NO_SECTIONS: TaskSection[] = [];
 
 export function useDayTasks(date: string | null): Task[] {
   const today = todayYmd();
@@ -406,7 +415,8 @@ const DayTile = memo(function DayTile({
           : 'group-active:bg-primary/10 [@media(hover:hover)]:group-hover:bg-primary/10',
         !isSelected && isToday && 'bg-primary/10 font-bold text-primary ring-1 ring-inset ring-primary/35 dark:ring-primary',
         !isSelected && !isToday && (isPast ? 'text-muted-foreground' : 'text-foreground'),
-        hovered && 'scale-105 bg-primary/20 ring-2 ring-primary',
+        hovered && 'scale-105 ring-2 ring-primary',
+        hovered && !isSelected && 'bg-primary/20',
       )}>
         <span className={cn(
           'text-[10px] font-bold uppercase leading-none tracking-[0.05em]',
@@ -667,6 +677,7 @@ const PeekCardBody = memo(function PeekCardBody({
 }) {
   const done = !!task.completed;
   const selecting = useHomeSelection()?.active && !lift;
+  const candyTime = useCandyTime();
   return (
     <div
       data-task-card
@@ -705,6 +716,9 @@ const PeekCardBody = memo(function PeekCardBody({
           streak={done ? 0 : task.streak ?? 0}
         />
       </span>
+      {!groupCount && (
+        <BuddyCheck className="-mr-0.5 narrow:mr-0.5" taskId={task.id} date={date} isDone={done} />
+      )}
       {groupCount ? (
         <span className="grid size-12 shrink-0 place-items-center">
           <span className="grid h-7 min-w-7 place-items-center rounded-[10px] bg-primary px-1.5 text-[14px] font-bold tabular-nums text-primary-foreground">
@@ -714,7 +728,7 @@ const PeekCardBody = memo(function PeekCardBody({
       ) : fly && !done ? (
         <button
           type="button"
-          aria-label={`Catch the fly: mark “${task.text}” done`}
+          aria-label={candyTime ? `Mark “${task.text}” done` : `Catch the fly: mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
@@ -722,13 +736,12 @@ const PeekCardBody = memo(function PeekCardBody({
           }}
           className={PAD_BUTTON}
         >
-          <FlyPad flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
+          <FlyPad taskId={task.id} flyRef={fly.ref} value={taskFlyWorthNow({ checklist: task.checklist })} />
         </button>
       ) : onToggle ? (
         <button
           type="button"
           data-arrival-slot
-          data-tap-sound={done ? 'undo' : 'off'}
           aria-pressed={done}
           aria-label={done ? `Mark “${task.text}” not done` : `Mark “${task.text}” done`}
           onPointerDown={(e) => e.stopPropagation()}
@@ -746,12 +759,12 @@ const PeekCardBody = memo(function PeekCardBody({
         </span>
       ) : (
         <span aria-hidden data-arrival-slot className="pointer-events-none relative shrink-0 opacity-50 grayscale">
-          <FlyPad paused />
+          <FlyPad taskId={task.id} paused />
         </span>
       )}
       <BuddyPond
         className={cn(
-          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_calc(100%+1.5rem)] rounded-b-[18px] md:-ml-4 md:-mr-3 md:basis-[calc(100%+1.75rem)]',
+          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_calc(100%+1.5rem)] rounded-b-[18px] [--seat:38px] md:[--seat:40px] md:-ml-4 md:-mr-3 md:basis-[calc(100%+1.75rem)]',
           groupCount ? '-mb-3 md:-mb-3.5' : '-mb-[15px]',
         )}
         taskId={task.id}
@@ -831,7 +844,7 @@ function PeekTaskCard({
         transition: moving ? `${SHIFT_EASE}, ${COLLAPSE_EASE}` : undefined,
       }}
     >
-      <div className={cn('relative min-h-0 pb-3', collapsed && 'overflow-hidden')}>
+      <div className={cn('relative min-h-0 pb-2.5', collapsed && 'overflow-hidden')}>
       <PeekCardBody task={task} date={date} tags={tags} onToggle={onToggle && toggle} fly={onCatch && cardFly}
         onOpen={onOpen && open} />
       <SelectRowOverlay
@@ -874,12 +887,7 @@ export function DayDragGhost() {
       className="pointer-events-none fixed left-0 top-0 z-[70]"
       style={{ width: session.width }}
     >
-      <div className="relative pb-3">
-        {session.group?.length ? (
-          <div
-            className={cn('absolute inset-x-3 bottom-0.5 top-3', TASK_CARD_SURFACE)}
-          />
-        ) : null}
+      <div className="relative isolate pb-2.5">
         <PeekCardBody
           task={session.task}
           date={session.from}
@@ -887,6 +895,12 @@ export function DayDragGhost() {
           lift
           groupCount={session.group ? session.group.length + 1 : undefined}
         />
+        {session.group?.length ? (
+          <div
+            data-lift-back
+            className={cn('absolute inset-x-3 bottom-0.5 top-3 -z-10', TASK_CARD_SURFACE)}
+          />
+        ) : null}
       </div>
     </div>,
     document.body,
@@ -897,6 +911,7 @@ export function DayPeek({
   date,
   onDuplicate,
   tags,
+  sections = NO_SECTIONS,
   onBackToToday,
   onAdd,
   filters,
@@ -908,14 +923,15 @@ export function DayPeek({
 }: {
   date: string;
   tags?: TaskMetaTag[];
+  sections?: TaskSection[];
   onBackToToday: () => void;
   onDuplicate?: (id: string, when: 'today' | 'tomorrow') => Promise<void>;
-  onAdd?: (date: string) => void;
+  onAdd?: (date: string, sectionId?: string) => void;
   filters?: TaskFilters;
   onClearFilters?: () => void;
   actions?: React.ReactNode;
   registerFly?: (key: string, el: HTMLElement | null) => void;
-  catchFly?: (key: string, onPersist: () => Promise<void>) => void;
+  catchFly?: (key: string, taskId: string, onPersist: () => Promise<void>) => void;
   className?: string;
 }) {
   const today = todayYmd();
@@ -989,9 +1005,11 @@ export function DayPeek({
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         flyStatus?: { balance?: number };
+        bonuses?: Bonus[];
       };
       if (!res.ok || !json.ok) throw new Error('toggle failed');
-      const balance = json.flyStatus?.balance;
+      if (!next) dropBonuses(task.id);
+      const balance = takeBonuses(json);
       if (typeof balance === 'number') {
         if (next) markFlyEarn();
         const patchFlies = (cur: any) =>
@@ -1073,6 +1091,36 @@ export function DayPeek({
       : allItems;
     return [...shown].sort((a, b) => Number(!!a.completed) - Number(!!b.completed));
   }, [allItems, filters, tagOrder]);
+  const collapsed = useDayCollapse((s) => s.collapsed);
+  const setCollapsed = useDayCollapse((s) => s.setCollapsed);
+  const rows = useMemo(
+    () => groupDayRows(list, sections, (id) => isCollapsedOn(collapsed, date, id)),
+    [list, sections, collapsed, date],
+  );
+  const places = useMemo<ListPlace[]>(
+    () => rows.map((row) =>
+      row.kind === 'task'
+        ? { id: row.task.id, sectionId: row.task.sectionId, look: String(!!row.task.tags?.length) }
+        : { id: `section:${row.section.id}` },
+    ),
+    [rows],
+  );
+  const listRef = useRef<HTMLUListElement>(null);
+  const togglingRef = useRef(false);
+  const toggleSection = (sectionId: string, close: boolean) => {
+    hapticTick();
+    const snap = captureListFlip(listRef.current);
+    togglingRef.current = true;
+    flushSync(() => setCollapsed(date, sectionId, close));
+    togglingRef.current = false;
+    playListFlip(snap);
+    if (close) return;
+    const shown = new Set(list.filter((t) => t.sectionId === sectionId).map((t) => t.id));
+    revealRows(
+      Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-peek-row]') ?? [])
+        .filter((row) => shown.has(row.dataset.taskId ?? '')),
+    );
+  };
   const hiddenByFilters = allItems.length - list.length;
   const open = list.filter((t) => !t.completed).length;
   const tagById = useMemo(() => new Map((tags ?? []).map((t) => [t.id, t])), [tags]);
@@ -1098,14 +1146,14 @@ export function DayPeek({
   const landed =
     !!session &&
     (isSourceDay
-      ? list.filter((t) => !t.completed).findIndex((t) => t.id === session.task.id) !==
-        session.fromIndex
+      ? rows.findIndex((r) => r.kind === 'task' && r.task.id === session.task.id) !== session.fromIndex ||
+        (list.find((t) => t.id === session.task.id)?.sectionId ?? null) !== (session.task.sectionId ?? null)
       : list.some((t) => t.id === session.task.id));
   const gap = session?.height ?? 0;
-  const shiftFor = (i: number, task: Task) => {
+  const shiftFor = (i: number, task?: Task) => {
     if (!session || targetIndex === null || landed) return 0;
     if (!isSourceDay) return i >= targetIndex ? gap : 0;
-    if (task.id === session.task.id) return 0;
+    if (task?.id === session.task.id) return 0;
     const from = session.fromIndex;
     const j = i < from ? i : i - 1;
     if (i < from && j >= targetIndex) return gap;
@@ -1148,7 +1196,7 @@ export function DayPeek({
       {!loaded ? (
         <ul className="flex flex-col" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <li key={i} className="pb-3">
+            <li key={i} className="pb-2.5">
               <div className={cn('h-[74px] animate-pulse', TASK_CARD_SURFACE)} />
             </li>
           ))}
@@ -1157,8 +1205,8 @@ export function DayPeek({
         <FilteredEmptyState hidden={hiddenByFilters} onClearAll={onClearFilters} />
       ) : list.length === 0 ? (
         targetIndex !== null ? (
-          <div className="pb-3">
-            <div data-day-drop-slot={date} className={DROP_SLOT} style={{ height: gap - 12 }} />
+          <div className="pb-2.5">
+            <div data-day-drop-slot={date} className={DROP_SLOT} style={{ height: gap - 10 }} />
           </div>
         ) : (
           <div className={cn('px-5 py-6 text-center', HOME_CARD_SURFACE)}>
@@ -1172,11 +1220,43 @@ export function DayPeek({
         )
       ) : (
         <ul
+          ref={listRef}
           data-day-list={date}
           className="relative flex flex-col"
           style={{ paddingBottom: !isSourceDay && !landed && targetIndex !== null ? gap : undefined }}
         >
-          {list.map((task, i) => {
+          {rows.map((row, i) => {
+            if (row.kind === 'header') {
+              const { section } = row;
+              const shift = shiftFor(i);
+              return (
+                <li
+                  key={`section:${section.id}`}
+                  data-peek-section={section.id}
+                  className={cn('select-none', i > 0 && 'pt-1')}
+                  style={{
+                    transform: shift ? `translate3d(0, ${shift}px, 0)` : undefined,
+                    transition: session && !landed ? SHIFT_EASE : undefined,
+                  }}
+                >
+                  <SectionHeaderRow
+                    name={section.name}
+                    count={row.count}
+                    doneCount={row.doneCount}
+                    collapsed={row.collapsed}
+                    onToggleCollapsed={() => toggleSection(section.id, !row.collapsed)}
+                    onAddTask={onAdd && !isPast && !sel?.active
+                      ? () => {
+                          hapticSelect();
+                          onAdd(date, section.id);
+                        }
+                      : undefined}
+                    className="pb-1"
+                  />
+                </li>
+              );
+            }
+            const { task } = row;
             const cardTags = tagsByTask.get(task.id) ?? [];
             return (
               <PeekTaskCard
@@ -1224,7 +1304,7 @@ export function DayPeek({
                   paysFlies && !session && catchFly && registerFly
                     ? () => {
                         if (pendingRef.current.has(task.id)) return;
-                        catchFly(peekFlyKey(date, task.id), () => togglePast(task, true));
+                        catchFly(peekFlyKey(date, task.id), task.id, () => togglePast(task, true));
                       }
                     : undefined
                 }
@@ -1249,6 +1329,12 @@ export function DayPeek({
           })}
         </ul>
       )}
+      <ListFlip
+        root={listRef}
+        places={places}
+        paused={() => togglingRef.current}
+        dropped={dayDrag?.dropped}
+      />
 
       <PeekTaskSheet
         date={date}

@@ -5,6 +5,7 @@ import {
   Rive,
   RiveFile,
 } from '@rive-app/react-canvas-lite';
+import { ensureFrogArt } from './frogArt';
 import { preloadFrogFile } from './riveLoader';
 
 /**
@@ -49,6 +50,8 @@ const SLOTS = Object.keys(VM_NAMES) as (keyof FrogStampIndices)[];
 interface Job {
   indices: FrogStampIndices;
   canvas: HTMLCanvasElement;
+  onStamped?: () => void;
+  maxDim: number;
   cancelled: boolean;
 }
 
@@ -104,7 +107,7 @@ export function warmFrogStamps(list: FrogStampIndices[], size: number): () => vo
 }
 
 function cacheFrame(job: Job) {
-  if (job.cancelled || !masterCanvas) return;
+  if (job.cancelled || !masterCanvas || job.maxDim > MAX_MASTER_DIM) return;
   const key = frameKey(job.indices);
   const previous = frameCache.get(key);
   if (previous && previous.width * previous.height >= masterCanvas.width * masterCanvas.height) return;
@@ -157,6 +160,7 @@ function stamp(job: Job) {
   const ctx = target.getContext('2d');
   if (!ctx) return;
   paintFrame(ctx, masterCanvas, target);
+  job.onStamped?.();
 }
 
 function finishJob(stamper: Rive) {
@@ -184,16 +188,21 @@ function processNext() {
   } while (job?.cancelled);
   if (!job) return;
   current = job;
+  void ensureFrogArt(job.indices).then(() => render(job));
+}
+
+function render(job: Job) {
+  if (!riveFile || !masterCanvas) return;
   // Render the master at the target's exact backing size so the vector art
   // rasterizes at native display resolution and the stamp is a 1:1 copy — no
   // rescaling, so every preview is as sharp as a live canvas.
   masterCanvas.width = Math.max(
     1,
-    Math.min(job.canvas.width, MAX_MASTER_DIM),
+    Math.min(job.canvas.width, job.maxDim),
   );
   masterCanvas.height = Math.max(
     1,
-    Math.min(job.canvas.height, MAX_MASTER_DIM),
+    Math.min(job.canvas.height, job.maxDim),
   );
   const indices = job.indices;
   let framesLeft = SETTLE_FRAMES;
@@ -260,8 +269,10 @@ function ensureEngine() {
 export function requestFrogStamp(
   canvas: HTMLCanvasElement,
   indices: FrogStampIndices,
+  onStamped?: () => void,
+  maxDim = MAX_MASTER_DIM,
 ): () => void {
-  const job: Job = { canvas, indices, cancelled: false };
+  const job: Job = { canvas, indices, onStamped, maxDim, cancelled: false };
   queue.push(job);
   ensureEngine();
   processNext();

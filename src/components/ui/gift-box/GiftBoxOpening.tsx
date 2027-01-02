@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/auth/AuthContext';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
+import { GiftOddsSheet } from '@/components/ui/skins/GiftOddsSheet';
 import { ItemDef, byId, type Rarity } from '@/lib/skins/catalog';
 import {
   creditRewardedAd,
@@ -16,9 +17,9 @@ import {
 } from '@/lib/ads';
 import { useRewardedAdPreload } from '@/hooks/useRewardedAdPreload';
 import { usePlusInsteadOfAd } from '@/hooks/usePlusInsteadOfAd';
-import { PlusUpgradeModal } from '@/components/ui/PlusUpgradeModal';
+import { PlusUpgradeModal } from '@/components/ui/deferredSheets';
 import { PackArt } from '@/components/ui/packs/PackArt';
-import { PackOpening } from '@/components/ui/packs/PackOpening';
+import { PackOpening, type PackArrival } from '@/components/ui/packs/PackOpening';
 import { packTierForColor } from '@/lib/packs/tiers';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useRiveInteractionPause } from '@/lib/riveInteractionPause';
@@ -61,17 +62,23 @@ export type GiftFlyBundle = {
 export default function GiftBoxOpening({
   onClose,
   onDismiss,
+  onCovered,
+  onLeave,
   onWin,
   giftBoxId = 'gift_box_1',
   paused = false,
   bundle,
+  arrive,
 }: {
   onClose: () => void;
   onDismiss?: () => void;
+  onCovered?: () => void;
+  onLeave?: () => void;
   onWin?: (item: ItemDef) => void;
   giftBoxId?: string;
   paused?: boolean;
   bundle?: GiftFlyBundle;
+  arrive?: PackArrival;
 }) {
   const { user } = useAuth();
   useAutoPopupHold('gift-opening', true);
@@ -99,12 +106,13 @@ export default function GiftBoxOpening({
   };
   const [mounted, setMounted] = useState(false);
   const [showGuestPrompt, setShowGuestPrompt] = useState(false);
+  const [oddsOpen, setOddsOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    const { acquire, release } = useRiveInteractionPause.getState();
-    acquire();
-    return release;
+    const { cover, uncover } = useRiveInteractionPause.getState();
+    cover();
+    return uncover;
   }, []);
 
   const giftToPlus = usePlusInsteadOfAd('gift_double');
@@ -159,6 +167,13 @@ export default function GiftBoxOpening({
     }
   };
 
+  const leave = (done: () => void) => {
+    if (leaving) return;
+    setLeaving(true);
+    onLeave?.();
+    window.setTimeout(done, LEAVE_MS);
+  };
+
   const handleClaim = () => {
     if (!user) {
       setShowGuestPrompt(true);
@@ -171,8 +186,7 @@ export default function GiftBoxOpening({
       return;
     }
     queueFirstGiftPaywall();
-    setLeaving(true);
-    window.setTimeout(onClose, LEAVE_MS);
+    leave(onClose);
   };
 
   const flies = bundle && !bundleUsed ? bundle : null;
@@ -267,6 +281,8 @@ export default function GiftBoxOpening({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        transition={arrive ? { duration: 0.6, ease: 'easeInOut' } : undefined}
+        onAnimationComplete={() => onCovered?.()}
         className="absolute inset-0 bg-[linear-gradient(180deg,#151c2e_0%,#0f1524_52%,#0a0f1a_100%)]"
       />
 
@@ -280,6 +296,7 @@ export default function GiftBoxOpening({
           {plusRound && <PlusNight torn={!!prize} />}
           <PackOpening
             hold={plusRound ? PLUS_ENTRANCE_S : 0}
+            arrive={round.id === 0 ? arrive : undefined}
             mascot={plusRound ? (torn) => <PlusScout torn={torn} /> : undefined}
             tier={tier}
             rarity={prize?.rarity ?? null}
@@ -373,11 +390,22 @@ export default function GiftBoxOpening({
       {!ripped && user && (
         <button
           type="button"
-          onClick={round.waiting ? onClose : (onDismiss ?? onClose)}
+          onClick={() => leave(round.waiting ? onClose : (onDismiss ?? onClose))}
           aria-label="Close"
           className="absolute z-50 rounded-full bg-white/15 p-3 text-white ring-1 ring-white/20 transition-colors hover:bg-white/25 right-[calc(env(safe-area-inset-right)+0.75rem)] top-[calc(env(safe-area-inset-top)+0.75rem)] md:right-8 md:top-8"
         >
           <X className="h-6 w-6" />
+        </button>
+      )}
+
+      {!ripped && !round.waiting && (
+        <button
+          type="button"
+          onClick={() => setOddsOpen(true)}
+          aria-label="See what can be inside"
+          className="absolute left-[calc(env(safe-area-inset-left)+0.75rem)] top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 grid size-12 place-items-center rounded-full bg-white/15 text-[22px] font-black leading-none text-white ring-1 ring-white/20 transition-colors hover:bg-white/25 md:left-8 md:top-8"
+        >
+          ?
         </button>
       )}
 
@@ -389,6 +417,15 @@ export default function GiftBoxOpening({
           {openError}
         </p>
       )}
+
+      <GiftOddsSheet
+        open={oddsOpen}
+        onClose={() => setOddsOpen(false)}
+        giftId={giftBoxId}
+        name={giftDef?.name ?? 'Your pack'}
+        color={giftDef?.riveIndex ?? 0}
+        zIndex={10050}
+      />
 
       <PlusUpgradeModal
         open={showPlusOffer}

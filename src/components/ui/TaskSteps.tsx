@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
 import Fly from '@/components/ui/fly';
+import { useCandyTime } from '@/lib/bonus/candy';
 import { ChecklistCheckbox } from '@/components/board/ChecklistEditor';
 import { listSlide, slideFollowers } from '@/lib/taskEntrance';
 import type { ChecklistItem } from '@/lib/checklist';
@@ -100,6 +101,7 @@ export function StepsStrip({
   slideRows?: boolean;
   renderMeta: (chip: React.ReactNode) => React.ReactNode;
 }) {
+  const candyTime = useCandyTime();
   const reduceMotion = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const flipRef = useRef<Flip | null>(null);
@@ -213,7 +215,7 @@ export function StepsStrip({
                   >
                     {item.text || 'Untitled step'}
                   </span>
-                  {item.reward && (
+                  {item.reward && !candyTime && (
                     <span
                       aria-label="Pays a fly"
                       className={`shrink-0 transition-[opacity,filter] duration-300 ${

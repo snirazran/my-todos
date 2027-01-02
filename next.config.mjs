@@ -72,6 +72,25 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: '/:file*.mp3',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
+      {
+        source: '/:file*.:ext(riv|bin|webp|png|jpg|jpeg|svg|avif|mp3)',
+        has: [{ type: 'query', key: 'v' }],
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
     ];
   },
   async redirects() {

@@ -1,16 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import useSWR from 'swr';
 import { useAuth } from '@/components/auth/AuthContext';
-import { MemoryMoment } from '@/components/ui/memories/MemoryMoment';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { FriendSummary } from '@/lib/friends/indices';
 import { markMemoriesSeen, useMemoryAlbum } from '@/lib/friends/memoryAlbum';
 import type { EarnedKeepsake } from '@/lib/friends/social';
 import { useFrogodoroStore } from '@/lib/frogodoroStore';
 import { holdAutoPopups, useAutoPopupHold, whenScreenIsFree } from '@/lib/popupGate';
+import { deferred } from '@/lib/deferred';
+
+const MemoryBook = deferred(() => import('@/components/ui/memories/MemoryBook').then((m) => m.MemoryBook), { host: true });
+const MemoryMoment = deferred(() => import('@/components/ui/memories/MemoryMoment').then((m) => m.MemoryMoment), { priority: 4 });
 
 const MEMORY_HOLD = 'friend-memory';
 const SEEN_KEY = 'frogress:memories-seen:';
@@ -29,12 +32,14 @@ function readSeen(uid: string): string[] {
 export function MemoryHost() {
   const { user } = useAuth();
   const pathname = usePathname();
-  return user && (pathname === '/' || pathname === '/friends') ? <NewMemory key={user.uid} uid={user.uid} /> : null;
+  if (!user) return null;
+  return <>
+    <MemoryBook key={'book:' + user.uid} />
+    {(pathname === '/' || pathname === '/friends') && <NewMemory key={user.uid} uid={user.uid} />}
+  </>;
 }
 
 function NewMemory({ uid }: { uid: string }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { data } = useSWR<{ friends?: FriendSummary[]; freshMemories?: EarnedKeepsake[] }>(
     `/api/friends?tz=${encodeURIComponent(timezone)}`, bootstrapFetcher, { revalidateOnFocus: false },
@@ -83,10 +88,7 @@ function NewMemory({ uid }: { uid: string }) {
   const partner = data?.friends?.find((friend) => friend.userId === shown.item.partnerId);
   return (
     <MemoryMoment fresh memory={shown.item} more={shown.more} partner={partner}
-      onAlbum={() => {
-        useMemoryAlbum.setState({ requested: true });
-        if (pathname !== '/friends') router.push('/friends');
-      }}
+      onAlbum={() => useMemoryAlbum.setState({ open: true })}
       onClose={() => setShown(undefined)} />
   );
 }

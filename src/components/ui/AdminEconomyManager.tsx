@@ -141,7 +141,7 @@ export function AdminEconomyManager() {
                     onChange={(dailyCapPlus) => economy.patchGroup('taskIncome', { dailyCapPlus })}
                   />
                 </Field>
-                <Field label="Paying tasks a day" hint="Tasks after this fill the overflow jar instead.">
+                <Field label="Paying tasks a day" hint="Tasks after this drop candies in the jar instead.">
                   <NumberInput
                     value={config.taskIncome.payingCompletionsPerDay}
                     max={200}
@@ -163,8 +163,8 @@ export function AdminEconomyManager() {
             </AdminCard>
 
             <AdminCard
-              title="Overflow jar"
-              subtitle="Where a busy day's extra tasks go once the flies stop: pebbles that fill up into a gift."
+              title="Candy jar"
+              subtitle="Where a busy day's extra tasks go once the flies stop: candies that fill up into a gift."
               icon={<span className="text-[20px]">🫙</span>}
               tone="sky"
             >
@@ -177,7 +177,7 @@ export function AdminEconomyManager() {
                 />
                 <div className={cn('transition', !config.overflowJar.enabled && 'pointer-events-none opacity-40')}>
                   <FieldGrid cols={4}>
-                    <Field label="Pebbles per task">
+                    <Field label="Candies per task">
                       <NumberInput
                         value={config.overflowJar.pebblesPerCompletion}
                         max={20}
@@ -186,7 +186,7 @@ export function AdminEconomyManager() {
                         }
                       />
                     </Field>
-                    <Field label="Pebbles for a gift">
+                    <Field label="Candies for a gift">
                       <NumberInput
                         value={config.overflowJar.pebblesPerGift}
                         min={1}
@@ -194,7 +194,7 @@ export function AdminEconomyManager() {
                         onChange={(pebblesPerGift) => economy.patchGroup('overflowJar', { pebblesPerGift })}
                       />
                     </Field>
-                    <Field label="Gifts a week" hint="Extra pebbles carry over, never lost.">
+                    <Field label="Gifts a week" hint="Extra candies carry over, never lost.">
                       <NumberInput
                         value={config.overflowJar.giftsPerWeek}
                         max={20}

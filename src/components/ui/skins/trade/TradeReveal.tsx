@@ -13,9 +13,8 @@ import { canFlyToInventory, flyItemToInventory } from '@/lib/itemFlight';
 import { rarityEmote } from '@/lib/frogEmotes';
 import { requestFrogStamp } from '@/lib/frogStampEngine';
 import { useWardrobeIndices } from '@/hooks/useWardrobeIndices';
-import { CollectionMeter } from '@/components/ui/win/CollectionMeter';
 import { PrizeSticker } from '@/components/ui/win/PrizeSticker';
-import { useCollectionProgress } from '@/components/ui/win/useCollectionProgress';
+import { useSpareLine } from '@/components/ui/win/useSpareLine';
 import { WinPrimary, WinSecondary } from '@/components/ui/win/WinButtons';
 import { WinTitle } from '@/components/ui/win/WinTitle';
 import { throwWinConfetti } from '@/components/ui/win/winBurst';
@@ -149,7 +148,7 @@ export function TradeReveal({
   const count = session.slots.length;
   const rarity = prize?.rarity ?? session.to;
   const { ownedIndices } = useWardrobeIndices(true);
-  const progress = useCollectionProgress(shown, shown?.owned, true);
+  const spareLine = useSpareLine(shown?.rarity, shown?.owned, true);
 
   const later = useCallback((run: () => void, delay: number) => {
     const timer = window.setTimeout(run, delay);
@@ -326,6 +325,8 @@ export function TradeReveal({
   const offered = useRef({ worn, reroll });
   if (actionsOn) offered.current = { worn, reroll };
   const offer = offered.current;
+  const offersAds = useRef(false);
+  if (reroll?.mode === 'ad') offersAds.current = true;
   const busy = !!leaving || rolling || !!reroll?.busy;
   const shownFurniture = shown?.kind === 'furniture';
   const wearLabel = shownFurniture ? 'Place it' : shown?.kind === 'background' ? 'Use it' : 'Wear it';
@@ -345,6 +346,7 @@ export function TradeReveal({
       data-phase={phase}
       data-rarity={rarity}
       data-worn={leaving === 'wear' || undefined}
+      data-offer={offersAds.current || undefined}
       className={styles.reveal}
       initial={reduceMotion ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
@@ -455,7 +457,7 @@ export function TradeReveal({
         {blooming && shown && (
           <div key={shown.id} className={styles.rise}>
             <h2 className={styles.prizeName}>{shown.name}</h2>
-            {progress && <CollectionMeter progress={progress} shown={ready} tone="water" className="mt-3" />}
+            {spareLine && <p className={styles.spareLine}>{spareLine}</p>}
           </div>
         )}
       </div>

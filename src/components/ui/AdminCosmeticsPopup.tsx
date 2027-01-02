@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { availabilityStateAt } from '@/lib/skins/availability';
 import { EconomyUpdatePanel } from '@/components/admin/EconomyUpdatePanel';
 import type { Rarity } from '@/lib/skins/catalog';
+import { ROOM_CATALOG } from '@/lib/room/catalog';
 
 type CosmeticSlot = 'skin' | 'hat' | 'body' | 'hand_item';
 type StatusFilter = 'all' | 'shop' | 'hidden' | 'timed';
@@ -602,7 +603,7 @@ function FurnitureCsvImport() {
         <p className="text-[14px] font-black">Replace the furniture shop from a CSV</p>
         <p className="text-[12px] font-medium text-muted-foreground">
           Columns: id, name, spot (bed, wallpaper, window, wall-decor, door, dresser, lamp, floor-item, floor, doormat), theme
-          (rainy-day, seashell-cove, wizard-school, stargazer, neonpunk, or basics for floor and doormat), colour (blank for the
+          ({ROOM_CATALOG.themes.map((theme) => theme.id).join(', ')}, or basics for floor and doormat), colour (blank for the
           theme&apos;s own look), rarity, price (0 = everyone owns it), collection (everyday or special), and optional hidden and
           image (a .webp path inside public/room). Art must exist in public/room/catalog.json. This replaces every furniture piece.
         </p>

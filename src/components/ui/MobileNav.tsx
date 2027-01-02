@@ -1,8 +1,10 @@
 ﻿'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
+import { PlacePicker } from '@/components/ui/deferredSheets';
+import { PLACE_BY_HREF, usePlacePicker } from '@/lib/places';
 import { useAuth } from '@/components/auth/AuthContext';
 import useSWR from 'swr';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
@@ -11,7 +13,9 @@ import { useWardrobeBadges } from '@/hooks/useWardrobeBadges';
 import { useFriendPondBadge } from '@/hooks/useFriendPondBadge';
 import { TRADE_MIN_ITEM_COUNT } from '@/lib/skins/catalog';
 import { hapticTick } from '@/lib/haptics';
+import { showHomeToday } from '@/lib/homeToday';
 import { cn } from '@/lib/utils';
+import { useSettled } from '@/lib/settled';
 import { useSheetStore } from '@/lib/sheetStore';
 import { GiftBadge } from '@/components/ui/GiftBadge';
 import { useLeapView } from '@/components/leap/useLeapView';
@@ -24,10 +28,14 @@ const rewardBadge = `${badge} bg-amber-500 dark:bg-amber-300 dark:text-amber-950
 
 export default function MobileNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user } = useAuth();
+  const settled = useSettled();
   const { inventoryBadge, shopGiftReady } = useWardrobeBadges();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  const picker = usePlacePicker();
 
   const pathnameRef = useRef(pathname);
   const stuckTimerRef = useRef<number | null>(null);
@@ -93,6 +101,7 @@ export default function MobileNav() {
     pathname === '/welcome' ||
     pathname === '/try' ||
     pathname === '/fly-catch' ||
+    pathname?.startsWith('/vote/') ||
     pathname === '/login' ||
     pathname === '/register' ||
     pathname === '/onboarding' ||
@@ -149,7 +158,9 @@ export default function MobileNav() {
         <div className="grid grid-cols-6 h-[76px] py-2.5">
           {navItems.map((item) => {
             const target = item.protected && !user ? '/login' : item.href;
-            const isActive = (pendingHref ?? pathname) === item.href;
+            const place = target === item.href ? PLACE_BY_HREF[item.href] : undefined;
+            const isPicking = !!place && picker.target?.place === place;
+            const isActive = picker.target ? isPicking : (pendingHref ?? pathname) === item.href;
             const isPending = pendingHref === item.href && pathname !== item.href;
 
             const content = (
@@ -199,10 +210,14 @@ export default function MobileNav() {
               <Link
                 key={item.href}
                 href={target}
-                prefetch={true}
-                onClick={() => {
+                prefetch={settled}
+                aria-haspopup={place ? 'dialog' : undefined}
+                aria-expanded={place ? isPicking : undefined}
+                onClick={(event) => {
                   hapticTick();
+                  if (picker.ask(event, place)) return;
                   if (pathname !== target) watchNavigation(target);
+                  else if (target === '/') showHomeToday();
                   if (target === item.href && pathname !== item.href) {
                     setPendingHref(item.href);
                   }
@@ -219,6 +234,20 @@ export default function MobileNav() {
           })}
         </div>
       </nav>
+      <PlacePicker
+        open={!!picker.target}
+        target={picker.target}
+        onClose={picker.close}
+        onPick={(href) => {
+          picker.close();
+          const path = href.split('?')[0];
+          if (pathname !== path) {
+            watchNavigation(href);
+            setPendingHref(path);
+          }
+          router.push(href);
+        }}
+      />
     </>
   );
 }

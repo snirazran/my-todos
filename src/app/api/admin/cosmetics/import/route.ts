@@ -5,6 +5,7 @@ import CatalogItemModel from '@/lib/models/CatalogItem';
 import UserModel from '@/lib/models/User';
 import { CATALOG } from '@/lib/skins/catalog';
 import { invalidateCatalogCache } from '@/lib/skins/getCatalog';
+import { syncPuzzleLocks } from '@/lib/quests/puzzleEventServer';
 import { COSMETIC_SLOTS, csvToCatalogDocs } from '@/lib/skins/catalogCsv';
 
 const json = (body: unknown, init = 200) =>
@@ -106,6 +107,7 @@ export async function POST(req: NextRequest) {
     await ensureDefaultContainers();
     await removeDeletedCosmeticsFromUsers(removedIds);
     invalidateCatalogCache();
+    await syncPuzzleLocks();
 
     const now = new Date();
     const scheduled = docs.filter(

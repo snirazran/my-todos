@@ -9,7 +9,7 @@ import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { useBuddyBonusFlies } from '@/hooks/useBuddyState';
 import type { InviteMail } from '@/hooks/useFriendMail';
 import { answerBuddyInvite, answerFriendRequest, type InviteAnswer } from '@/lib/friends/respond';
-import { playCelebrate, playPop, playTick } from '@/lib/catchSounds';
+import { playCelebrate, playPop } from '@/lib/catchSounds';
 import { hapticImpact, hapticSuccess, hapticTick } from '@/lib/haptics';
 import { Burst, canCue, Glow, POP } from './MailFx';
 import styles from './Moment.module.css';
@@ -69,7 +69,6 @@ function InviteSteps({ mail }: { mail: InviteMail }) {
   async function answer(action: InviteAnswer) {
     if (busy) return;
     hapticTick();
-    playTick();
     setBusy(action);
     setError('');
     try {
@@ -115,7 +114,6 @@ function InviteSteps({ mail }: { mail: InviteMail }) {
       </MomentArt>
       <div aria-hidden className="buddy-flow-frog absolute left-1/2 z-[16] aspect-[8/9] -scale-x-100"
         style={{ height: 'var(--frog)', top: 'calc(var(--pad) - var(--frog) * .79)', marginLeft: 'calc(var(--frog) * (.36 - .4444))' }}>
-        {met && <span className={styles.enter + ' absolute inset-x-[17%] top-[74%] h-[9%] rounded-[50%] bg-[#173b15]/40 blur-[3px]'} />}
         <Frog ref={partner} width="100%" height="100%" indices={indices} visualOffsetY={0} paused={leaving} arrive="drop" greet="love" onArrived={meet}
           placeholder={<div className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={indices} visualOffsetY={0} /></div>} />
       </div>

@@ -176,6 +176,7 @@ export type UserDoc = {
     owned?: string[];
     look?: RoomLook;
     history?: Record<string, string>;
+    unseen?: string[];
     lampOn?: boolean;
   };
   adventure?: AdventureRecord;
@@ -252,6 +253,7 @@ export type UserDoc = {
     day: number;
     queuedAt: Date | string;
   }[];
+  bonusInbox?: import('@/lib/bonus/types').Bonus[];
   dailyQuestReroll?: {
     date: string;
     count: number;

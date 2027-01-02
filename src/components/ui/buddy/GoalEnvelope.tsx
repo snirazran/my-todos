@@ -17,7 +17,7 @@ export function GoalEnvelope({ layer, state, width }: { layer: 'back' | 'front';
   return (
     <>
       {layer === 'back' && (
-        <span className={cn(gone ? styles.shadowOut : styles.shadow, 'absolute rounded-[50%] bg-[#173a12]/45 blur-[4px]')}
+        <span className={cn(gone ? styles.shadowOut : styles.shadow, 'absolute rounded-[50%] bg-[#173a12]/25 blur-[4px]')}
           style={{ ...delay, width: width * 0.96, height: height * 0.24, left: -width * 0.48, top: -height * 0.08 }} />
       )}
       <span className={cn(gone ? styles.takeoff : styles.box, 'absolute block')} style={{ ...delay, width, height, left: -width / 2, top: -height * 0.92 }}>

@@ -1,7 +1,7 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronLeft, ChevronRight, Clock, Puzzle } from 'lucide-react';
+import { ChevronLeft, Clock } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/quick-add/kit';
 import { QuestDialogContent } from './QuestDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,18 +12,23 @@ import { mutateInventoryCaches, patchInventoryFlies, useInventory } from '@/hook
 import { hapticImpact, hapticSuccess } from '@/lib/haptics';
 import { playPurchaseFanfare } from '@/lib/catchSounds';
 import { syncQuestProgress } from '@/lib/questClaims';
-import { GALA, puzzleOffer, type Drop, type PuzzleAction, type PuzzleView } from '@/lib/quests/puzzle';
+import { emitCampaignTrigger } from '@/lib/campaigns/orchestrator';
+import { PUZZLE, puzzleOffer, type Drop, type PuzzleAction, type PuzzleView } from '@/lib/quests/puzzle';
+import { pictureUrl, prizeWords, type PuzzleEventView } from '@/lib/quests/puzzleEvent';
 import { whenScreenIsFree } from '@/lib/popupGate';
 import { useRegisterOpenSheet } from '@/lib/sheetStore';
 import { useUIStore } from '@/lib/uiStore';
 import { BoardScene, type BoardState } from './puzzle/BoardScene';
 import { GalaFrog, GalaSky } from './puzzle/GalaSky';
+import { PuzzleEventContext } from './puzzle/PuzzleEventContext';
 import { PuzzleFinale } from './puzzle/PuzzleFinale';
 import { PuzzleIntro } from './puzzle/PuzzleIntro';
-import { PuzzlePiece, pieceImage } from './puzzle/PuzzlePiece';
+import { PuzzlePiece } from './puzzle/PuzzlePiece';
 import { PuzzleProgress } from './puzzle/PuzzleBoard';
 import stage from './puzzle/Puzzle.module.css';
 import styles from './GalaPuzzle.module.css';
+import { QuestHeading, QuestTimer } from './page/QuestHeading';
+import { QuestMeter } from './page/QuestMeter';
 import { TopUpButton } from '@/components/ui/shop/purchase/TopUpButton';
 
 function Flies({ count, size = 15 }: { count: number; size?: number }) {
@@ -44,7 +49,7 @@ function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
   puzzle: PuzzleView; busy: boolean; error: string; buy: (action: PuzzleAction) => void; close: () => void;
 }) {
   const { balance, topUp, funded } = wallet;
-  const price = GALA.prices[count];
+  const price = PUZZLE.prices[count];
   const short = price - balance;
   return (
     <>
@@ -55,20 +60,20 @@ function PieceShop({ puzzle, busy, error, buy, close, wallet, count, select }: {
       <div className={styles.shop}>
         <div className={styles.wallet}>Your balance <Flies count={balance} /></div>
         <div className={styles.packs}>
-          {([1, 5] as const).map(n => GALA.tiles - puzzle.pieces.length >= n && (
+          {([1, 5] as const).map(n => PUZZLE.tiles - puzzle.pieces.length >= n && (
             <button key={n} aria-pressed={n === count} disabled={busy} onClick={() => select(n)}>
               {n === 5 && <small>1 piece free</small>}
               <span className={styles.pack} data-count={n}>
                 {(n === 1 ? [4] : [1, 7, 4]).map(tile => <PuzzlePiece key={tile} tile={tile} back />)}
               </span>
               {n} piece{n > 1 && 's'}
-              <Flies count={GALA.prices[n]} />
+              <Flies count={PUZZLE.prices[n]} />
             </button>
           ))}
         </div>
         <p>{puzzle.bonusToday ? (puzzle.daysLeft > 1 ? 'Earn another free piece tomorrow.' : 'You earned both free pieces today.') :
           puzzle.earnedToday ? 'Finish all daily quests for a free piece.' : 'Finish a task for a free piece.'}</p>
-        <small>Every piece is new. Finish in time to earn the outfit, delivered when ready.</small>
+        <small>Every piece is new. Finish in time to earn the {prizeWords(puzzle.event.prizes).noun}.</small>
       </div>
       <div className={styles.actions}>
         {error && <p role="alert">{error}</p>}
@@ -89,6 +94,7 @@ function LastChance({ puzzle, offer, wallet, busy, error, decline, confirm }: {
   const { balance, topUp, funded } = wallet;
   const [reviewed, setReviewed] = useState(false);
   const { missing, daily, trades, count, cost } = offer;
+  const { noun, is } = prizeWords(puzzle.event.prizes);
   const short = cost - balance;
   const review = short <= 0 && (funded || reviewed);
   const pieceLabel = count === 1 ? '1 piece' : `${count} pieces`;
@@ -98,11 +104,11 @@ function LastChance({ puzzle, offer, wallet, busy, error, decline, confirm }: {
       <GalaFrog className={styles.offerFrog} />
       <div aria-live="polite">
         <h2>{review ? `Buy ${pieceLabel}?` : `${missing} ${missing === 1 ? 'piece' : 'pieces'} to go`}</h2>
-        <p>{daily + trades === 0 ? 'Buy the remaining pieces to unlock the Gala outfit.' :
+        <p>{daily + trades === 0 ? `Buy the remaining pieces to unlock the ${noun}.` :
           daily === 1 && !trades ? `Buy ${count} and finish today’s quests for the last piece.` :
           `Buy ${count} and earn the other ${daily + trades} before the event ends.`}</p>
         {trades > 0 && <p>Trade doubles for {trades} of the free pieces.</p>}
-        {review && <p>The outfit will arrive in your closet when ready.</p>}
+        {review && <p>{daily + trades === 0 ? `The ${noun} will be yours right away.` : `Finish in time and the ${noun} ${is} yours.`}</p>}
       </div>
       <div className={styles.actions}>
         <div className={styles.wallet}>Your balance <Flies count={balance} /></div>
@@ -161,9 +167,10 @@ function PuzzleShortcut({ puzzle, paused, owner, origin }: Shortcut & { puzzle: 
     ? `drop-${puzzle.pieces.length}-${puzzle.duplicates.length}`
     : ending ? 'ending' : '';
   const seen = useRef('');
-  const key = owner && `frogress:${GALA.id}:notice:${owner}`;
-  const title = !puzzle.started ? 'Unlock a frog outfit' : first ? 'Your first piece!' :
-    pending ? (pending === 1 ? 'New puzzle piece!' : `${pending} pieces ready!`) : 'Gala ends soon';
+  const { id, title: eventTitle, picture, prizes } = puzzle.event;
+  const key = owner && `frogress:${id}:notice:${owner}`;
+  const title = !puzzle.started ? (prizeWords(prizes).noun === 'outfit' ? 'Unlock a frog outfit' : 'Unlock a prize') : first ? 'Your first piece!' :
+    pending ? (pending === 1 ? 'New puzzle piece!' : `${pending} pieces ready!`) : `${eventTitle} ends soon`;
   const detail = !puzzle.started ? 'Finish a task to start' : pending ? 'Tap to reveal' : 'Check your puzzle';
 
   useEffect(() => {
@@ -197,32 +204,36 @@ function PuzzleShortcut({ puzzle, paused, owner, origin }: Shortcut & { puzzle: 
   return (
     <Dialog.Trigger ref={button} type="button"
       className={`${roomButton} ${styles.shortcut}`}
-      aria-label={`${GALA.title} puzzle, ${pending ? `${pending} piece${pending === 1 ? '' : 's'} to reveal` : `${puzzle.pieces.length} of ${GALA.tiles} collected`}`}
+      aria-label={`${eventTitle} puzzle, ${pending ? `${pending} piece${pending === 1 ? '' : 's'} to reveal` : `${puzzle.pieces.length} of ${PUZZLE.tiles} collected`}`}
       onClick={() => { setNotice(''); if (flight) setLanded(flight); }}>
       <RoomPuzzleIcon arrived={show && !!pending} />
       {flight && !paused && <PuzzleFlight origin={flight} onLand={setLanded} />}
       {badge > 0 && <span className={styles.unread} aria-hidden>{badge}</span>}
       <span role="status" aria-live="polite" aria-atomic="true">
         {show && <span key={cue} className={styles.notice}>
-          <span className={styles.thumb} />
+          <span className={styles.thumb} style={thumb(picture)} />
           <span><strong>{title}</strong>{detail}</span>
         </span>}
       </span>
       {owner && !show && <span aria-hidden className={styles.desktopLabel}>
-        Gala outfit <b>{visiblePieces(puzzle).length}/{GALA.tiles}</b>
+        Puzzle <b>{visiblePieces(puzzle).length}/{PUZZLE.tiles}</b>
       </span>}
     </Dialog.Trigger>
   );
 }
 
+const thumb = (picture: PuzzleEventView['picture']) => ({ backgroundImage: `url(${pictureUrl(picture, 'scene')})` });
+
 export function GalaPuzzle({ puzzle, shortcut, preview }: {
   puzzle: PuzzleView; shortcut?: Shortcut; preview?: Preview;
 }) {
+  const { event } = puzzle;
+  const { noun, Noun } = prizeWords(event.prizes);
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState(false);
   const offered = useRef(false);
   const eligible = !!puzzleOffer(puzzle);
-  const promptKey = shortcut?.owner && `frogress:${GALA.id}:offer:${shortcut.owner}`;
+  const promptKey = shortcut?.owner && `frogress:${event.id}:offer:${shortcut.owner}`;
   const paused = shortcut?.paused || !!shortcut?.origin;
   const openOffer = useCallback(() => {
     if (!promptKey || !eligible || offered.current) return false;
@@ -253,8 +264,8 @@ export function GalaPuzzle({ puzzle, shortcut, preview }: {
   if (shortcut && !open && !pending && (!puzzle.daysLeft || puzzle.complete)) return null;
   const count = visiblePieces(puzzle).length;
   const caption = pending ? `${pending} piece${pending === 1 ? '' : 's'} to reveal`
-    : puzzle.complete ? (puzzle.granted ? 'Suit unlocked' : 'Suit earned · Coming soon')
-    : !puzzle.daysLeft ? 'Event ended' : puzzle.duplicates.length >= GALA.trade ? 'Trade doubles'
+    : puzzle.complete ? (puzzle.granted ? `${Noun} unlocked` : `${Noun} earned · Coming soon`)
+    : !puzzle.daysLeft ? 'Event ended' : puzzle.duplicates.length >= PUZZLE.trade ? 'Trade doubles'
     : !puzzle.started ? 'Finish a task to start' : `${puzzle.daysLeft} day${puzzle.daysLeft === 1 ? '' : 's'} left`;
   const close = () => {
     setOpen(false);
@@ -269,22 +280,29 @@ export function GalaPuzzle({ puzzle, shortcut, preview }: {
       {shortcut ? (
         <PuzzleShortcut puzzle={puzzle} {...shortcut} paused={shortcut.paused || open} />
       ) : (
-        <Dialog.Trigger className={styles.entry} data-ready={!!pending || ending}>
-          <span className={styles.thumb} />
-          <span className={styles.label}>
-            <strong>{GALA.title} outfit</strong>
-            <span>{caption}</span>
-          </span>
-          {!!puzzle.daysLeft && <span className={styles.score}><Puzzle size={15} fill="currentColor" />{count}/{GALA.tiles}</span>}
-          <ChevronRight size={19} strokeWidth={3} />
-        </Dialog.Trigger>
+        <section aria-label="Limited event">
+          <QuestHeading title="Limited event"
+            right={!!puzzle.daysLeft && <QuestTimer label={puzzle.daysLeft === 1 ? 'Last day' : `${puzzle.daysLeft} days`} />} />
+          <Dialog.Trigger className={styles.entry}>
+            <span className={styles.thumb} style={thumb(event.picture)} />
+            <span className={styles.label}>
+              <strong>{event.title}{noun === 'outfit' && ' outfit'}</strong>
+              {pending || ending || puzzle.complete || !puzzle.daysLeft || !puzzle.started
+                ? <span>{caption}</span>
+                : <QuestMeter tone="deep" progress={count} target={PUZZLE.tiles} unit="pieces" />}
+            </span>
+            <span className={styles.view}>{pending ? 'Reveal' : 'View'}</span>
+          </Dialog.Trigger>
+        </section>
       )}
-      {open && <PuzzleFlow initial={puzzle} preview={preview} close={close} prompt={prompt || !!preview} />}
+      {open && <PuzzleEventContext value={event}>
+        <PuzzleFlow initial={puzzle} preview={preview} close={close} prompt={prompt || !!preview} />
+      </PuzzleEventContext>}
     </Dialog.Root>
   );
 }
 
-const INTRO_KEY = `frogress:${GALA.id}:intro`;
+const introKey = (view: PuzzleView) => `frogress:${view.event.id}:intro`;
 
 type Step = 'intro' | 'claim' | 'board' | 'buy' | 'trade' | 'complete' | 'expired' | 'offer';
 
@@ -299,7 +317,7 @@ function firstStep(view: PuzzleView): Step {
 function openingStep(view: PuzzleView): Step {
   const step = firstStep(view);
   if (step !== 'claim' || visiblePieces(view).length) return step;
-  try { if (localStorage.getItem(INTRO_KEY)) return step; } catch { return step; }
+  try { if (localStorage.getItem(introKey(view))) return step; } catch { return step; }
   return 'intro';
 }
 
@@ -313,6 +331,9 @@ function boardOf(view: PuzzleView): BoardState {
 
 function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; preview?: Preview; close: () => void; prompt: boolean }) {
   const [view, setView] = useState(initial);
+  const { title, picture, prizes } = view.event;
+  const { noun, Noun, where } = prizeWords(prizes);
+  const wearable = prizes.some(prize => prize.kind === 'item' && prize.slot !== 'container');
   const [step, setStep] = useState<Step>(() => prompt && puzzleOffer(initial) ? 'offer' : openingStep(initial));
   const [board, setBoard] = useState(() => boardOf(initial));
   const [held, setHeld] = useState<Drop | null>(null);
@@ -333,7 +354,7 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
     balance,
     funded: fundingGoal !== null && balance >= fundingGoal,
     topUp(count, price) {
-      const target = { name: `${count} Gala puzzle piece${count === 1 ? '' : 's'}`, price };
+      const target = { name: `${count} puzzle piece${count === 1 ? '' : 's'}`, price };
       setError('');
       setFundingGoal(price);
       if (preview) preview.openShop(target);
@@ -351,13 +372,13 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
     return () => window.removeEventListener('keydown', escape, true);
   }, [shopping, closeShop]);
   useEffect(() => {
-    for (let tile = 0; tile < GALA.tiles; tile++) new Image().src = pieceImage(tile);
-  }, []);
+    for (let tile = 0; tile < PUZZLE.tiles; tile++) new Image().src = pictureUrl(picture, `piece-${tile}`);
+  }, [picture]);
   const inFlight = useRef(false);
   const next = view.pending[0];
-  const ready = view.duplicates.length >= GALA.trade;
+  const ready = view.duplicates.length >= PUZZLE.trade;
   const days = view.daysLeft;
-  const full = board.pieces.length === GALA.tiles;
+  const full = board.pieces.length === PUZZLE.tiles;
 
   function present(before: BoardState, puzzle: PuzzleView) {
     const added = puzzle.pieces.filter(tile => !before.pieces.includes(tile));
@@ -425,10 +446,15 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
     setLast(held);
     setHeld(null);
   }, [held]);
-  const finish = useCallback(() => setStep('complete'), []);
+  const finish = useCallback(() => {
+    setStep('complete');
+    if (!preview) emitCampaignTrigger('puzzle_completed');
+  }, [preview]);
 
   function leaveIntro() {
-    try { localStorage.setItem(INTRO_KEY, 'seen'); } catch {}
+    if (!preview) {
+      try { localStorage.setItem(introKey(view), 'seen'); } catch {}
+    }
     if (view.started) setStep(firstStep(view));
     else close();
   }
@@ -442,16 +468,16 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
   const buying = step === 'buy';
   const trading = step === 'trade';
   const fresh = !!last || rain.length > 0;
-  const left = GALA.tiles - board.pieces.length;
+  const left = PUZZLE.tiles - board.pieces.length;
   if (shopping) return null;
   if (step === 'offer' && offer) return (
-    <QuestDialogContent title="Gala puzzle ending" busy={busy} requireChoice backdrop={<GalaSky />}>
+    <QuestDialogContent title={`${title} ending`} busy={busy} requireChoice backdrop={<GalaSky />}>
       <LastChance puzzle={view} offer={offer} wallet={wallet} busy={busy} error={error}
         decline={close} confirm={() => act(`buyGap:${offer.count}`)} />
     </QuestDialogContent>
   );
   return (
-    <QuestDialogContent title={buying ? 'Get more pieces' : 'Gala puzzle'} busy={busy} onBack={buying || trading ? back : undefined}
+    <QuestDialogContent title={buying ? 'Get more pieces' : `${title} puzzle`} busy={busy} onBack={buying || trading ? back : undefined}
       backdrop={<GalaSky party={step === 'claim' || step === 'complete'} />}>
       <div className={`${styles.screen} ${stage.stage}`}>
         {buying ? <PieceShop puzzle={view} wallet={wallet} count={pack} select={setPack} busy={busy} error={error} buy={act} close={back} /> : <>
@@ -460,11 +486,11 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
             {trading ? <h2>Trade doubles</h2> :
               days > 0 && view.started && !view.complete && step === 'board' && <span className={styles.badge}><Clock size={14} />{days} day{days === 1 ? '' : 's'} left</span>}
           </header>
-          {step === 'intro' && <PuzzleIntro action={view.started ? 'Claim my first piece' : 'Back to tasks'} onDone={leaveIntro} />}
+          {step === 'intro' && <PuzzleIntro total={view.total} action={view.started ? 'Claim my first piece' : 'Back to tasks'} onDone={leaveIntro} />}
           {step === 'claim' && next && <>
             <div className={stage.claim} aria-live="polite">
-              <h2>{GALA.title}</h2>
-              {days > 0 && <span className={styles.badge}>Day {GALA.days - days + 1}</span>}
+              <h2>{title}</h2>
+              {days > 0 && <span className={styles.badge}>Day {view.total - days + 1}</span>}
               <GalaFrog />
               <PuzzleProgress count={board.pieces.length} />
               <strong>{next.source === 'quests' ? 'You earned a bonus piece!' : board.pieces.length ? 'You earned another puzzle piece!' : 'You earned your first puzzle piece!'}</strong>
@@ -481,7 +507,7 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
                 {fresh ? <>
                   <strong>{next ? 'Another piece is waiting!' : last?.duplicate ? (ready ? 'That’s five doubles!' : 'Saved with your doubles') :
                     rain.length ? `${rain.length} pieces added!` : left === 1 ? 'Just one piece to go!' : 'It fits!'}</strong>
-                  <p>{last?.duplicate ? `Trade ${GALA.trade} doubles for a new piece.` : 'Finish the puzzle to get the outfit.'}</p>
+                  <p>{last?.duplicate ? `Trade ${PUZZLE.trade} doubles for a new piece.` : `Finish the puzzle to get the ${noun}.`}</p>
                 </> : <>
                   <strong>{left === 1 ? 'Just one piece to go!' : `${left} pieces to go`}</strong>
                   <p>{!view.earnedToday ? 'Finish a task for today’s piece.' : !view.bonusToday ? 'Finish all daily quests for a bonus piece.' :
@@ -503,10 +529,10 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
           {trading && <>
             <div className={styles.stage} aria-live="polite">
               <div className={styles.trade} data-busy={busy}>
-                {view.duplicates.slice(0, GALA.trade).map((tile, i) => <PuzzlePiece key={i} tile={tile} />)}
+                {view.duplicates.slice(0, PUZZLE.trade).map((tile, i) => <PuzzlePiece key={i} tile={tile} />)}
                 <span className={styles.tradeNew}><PuzzlePiece tile={4} back /></span>
               </div>
-              <h2>{GALA.trade} doubles for 1 new piece</h2>
+              <h2>{PUZZLE.trade} doubles for 1 new piece</h2>
               <p>Always one you don’t have yet.</p>
             </div>
             <div className={styles.actions}>
@@ -515,13 +541,13 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
             </div>
           </>}
           {step === 'complete' && <>
-            <PuzzleFinale title={view.granted ? 'Outfit unlocked!' : 'Outfit earned!'}>
-              <p>{view.granted ? 'It’s waiting in your wardrobe.' : 'It’ll appear in your wardrobe as soon as it’s ready.'}</p>
+            <PuzzleFinale title={view.granted ? `${Noun} unlocked!` : `${Noun} earned!`}>
+              <p>{view.granted ? where : 'We’ll add it to your account as soon as it’s ready.'}</p>
               {!!view.refund && <p>Your leftover doubles turned into <Flies count={view.refund} />.</p>}
             </PuzzleFinale>
             <div className={styles.actions}>
               {error && <p role="alert">{error}</p>}
-              {view.granted ? <>
+              {view.granted && wearable ? <>
                 <button type="button" className={styles.link} disabled={busy} onClick={close}>Later</button>
                 {button('Wear it now', () => act('wear'))}
               </> : button('Got it', close)}
@@ -530,7 +556,7 @@ function PuzzleFlow({ initial, preview, close, prompt }: { initial: PuzzleView; 
           {step === 'expired' && <>
             <div className={styles.stage}>
               <GalaFrog className={styles.expiredFrog} />
-              <h2>The gala has ended</h2>
+              <h2>{title} has ended</h2>
               <p>Your unfinished puzzle has expired.</p>
               {!!view.refund && <p>Your leftover doubles turned into <Flies count={view.refund} />.</p>}
             </div>

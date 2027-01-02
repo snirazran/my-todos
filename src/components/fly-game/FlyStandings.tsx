@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, Crown, Globe2, Users } from 'lucide-react';
+import { Bell, BellRing, ChevronRight, Crown, Globe2, Users } from 'lucide-react';
 import { useNotificationStatus } from '@/hooks/useNotificationStatus';
 import type { FlyBoard, FlyPlayer } from '@/lib/flyChallenge';
+import type { FrogRef } from '@/lib/friends/profile';
 import { beatenShare, fieldSize, placeOf, raceCall, rankText } from '@/lib/flyRace';
 import { Face } from './Race';
 import { GameError, postGame, useFlyData } from './flyClient';
@@ -77,31 +78,41 @@ function gapText(score: number, mine: number | undefined) {
   return gap ? Math.abs(gap) + (gap > 0 ? ' ahead of you' : ' behind you') : 'Tied with you';
 }
 
-function PlayerRow({ player, mine }: { player: FlyPlayer; mine: number | undefined }) {
-  const { score, rank, me } = player;
+type Visit = (frog: FrogRef) => void;
+
+function PlayerRow({ player, mine, onVisit }: { player: FlyPlayer; mine: number | undefined; onVisit: Visit }) {
+  const { score, rank, me, userId, friend, name, indices } = player;
+  const Row = userId ? 'button' : 'div';
   const gap = me || score === null ? null : gapText(score, mine);
   return (
-    <li className={cn('flex min-h-[60px] items-center gap-3 rounded-2xl px-3', me && 'bg-primary/10 ring-2 ring-inset ring-primary/40', score === null && 'opacity-60')}>
-      <span className="grid w-9 shrink-0 place-items-center text-[13px] font-black tabular-nums text-muted-foreground">
-        {rank === 1 ? <Crown size={22} fill="#ffce47" color="#d99a1c" aria-label="First place" /> : rank?.toLocaleString('en-US')}
-      </span>
-      <Face indices={player.indices} size={42} />
-      <span className="min-w-0 flex-1">
-        <bdi className="block truncate text-[15px] font-bold">{me ? 'You' : player.name}</bdi>
-        {score === null ? <span className="block text-[13px] font-semibold text-muted-foreground">Hasn’t played yet</span>
-          : gap && <span className={cn('block text-[13px] font-semibold', score > mine! ? 'text-[#b4531a] dark:text-[#f2a56f]' : 'text-primary')}>{gap}</span>}
-      </span>
-      {score !== null && <strong className="font-display text-2xl font-normal tabular-nums">{score}</strong>}
+    <li>
+      <Row {...(userId && { type: 'button', onClick: () => onVisit({ userId, friend, name, indices }) })}
+        className={cn('flex min-h-[60px] w-full items-center gap-3 rounded-2xl px-3 text-left',
+          userId && 'touch-manipulation transition-colors [-webkit-tap-highlight-color:transparent] active:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [@media(hover:hover)]:hover:bg-primary/[0.06]',
+          me && 'bg-primary/10 ring-2 ring-inset ring-primary/40', score === null && 'opacity-60')}>
+        <span className="grid w-9 shrink-0 place-items-center text-[13px] font-black tabular-nums text-muted-foreground">
+          {rank === 1 ? <Crown size={22} fill="#ffce47" color="#d99a1c" aria-label="First place" /> : rank?.toLocaleString('en-US')}
+        </span>
+        <Face indices={player.indices} size={42} />
+        <span className="min-w-0 flex-1">
+          <bdi className="block truncate text-[15px] font-bold">{me ? 'You' : player.name}</bdi>
+          {score === null ? <span className="block text-[13px] font-semibold text-muted-foreground">Hasn’t played yet</span>
+            : gap && <span className={cn('block text-[13px] font-semibold', score > mine! ? 'text-[#b4531a] dark:text-[#f2a56f]' : 'text-primary')}>{gap}</span>}
+        </span>
+        {score !== null && <strong className="font-display text-2xl font-normal tabular-nums">{score}</strong>}
+        <ChevronRight aria-hidden strokeWidth={3} className={cn('-ml-1.5 -mr-1 size-4 shrink-0 text-muted-foreground/50', !userId && 'invisible')} />
+      </Row>
     </li>
   );
 }
 
-export function FlyStandings({ today, uid, best, indices, login }: {
+export function FlyStandings({ today, uid, best, indices, login, onVisit }: {
   today: Data;
   uid?: string;
   best: number;
   indices?: FlyPlayer['indices'];
   login: string;
+  onVisit: Visit;
 }) {
   const [past, setPast] = useState(false);
   const [choice, setChoice] = useState<'friends' | 'everyone' | null>(null);
@@ -148,7 +159,7 @@ export function FlyStandings({ today, uid, best, indices, login }: {
         : friends ? (
           <>
             <ol className="mt-3 space-y-1">
-              {data.friends!.map((player, i) => <PlayerRow key={i} player={self(player)} mine={mine} />)}
+              {data.friends!.map((player, i) => <PlayerRow key={i} player={self(player)} mine={mine} onVisit={onVisit} />)}
             </ol>
             {lonely && (
               <p className={info}>Racing friends is the best part. <Link className="font-black text-primary" href="/friends">Add a friend</Link></p>
@@ -157,11 +168,11 @@ export function FlyStandings({ today, uid, best, indices, login }: {
         ) : (
           <>
             <ol className="mt-3 space-y-1">
-              {data.leaders.map((player, i) => <PlayerRow key={i} player={self(player)} mine={mine} />)}
+              {data.leaders.map((player, i) => <PlayerRow key={i} player={self(player)} mine={mine} onVisit={onVisit} />)}
               {data.near.length > 0 && data.near[0].rank !== data.leaders.at(-1)!.rank! + 1 && (
                 <li className="py-1 text-center text-lg font-black leading-none tracking-[.3em] text-muted-foreground" aria-hidden>···</li>
               )}
-              {data.near.map((player, i) => <PlayerRow key={'near' + i} player={self(player)} mine={mine} />)}
+              {data.near.map((player, i) => <PlayerRow key={'near' + i} player={self(player)} mine={mine} onVisit={onVisit} />)}
             </ol>
             {!data.total && <p className={info}>{past ? 'No scores yesterday.' : 'First place is open.'}</p>}
           </>

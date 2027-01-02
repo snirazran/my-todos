@@ -1,0 +1,138 @@
+.back {
+  --h: max(var(--shore) / var(--line, 0.3126), var(--span, 100cqw) / var(--ratio, 0.5601));
+  position: absolute;
+  left: 50%;
+  top: calc(var(--shore) - var(--h) * var(--line, 0.3126));
+  width: calc(max(var(--span, 100cqw), var(--h) * var(--ratio, 0.5601) * var(--squeeze, 0.84)) + 2px);
+  height: var(--h);
+  transform: translateX(-50%);
+  background: var(--lake, url('/lake/scene.webp')) center / 100% 100% no-repeat;
+  mask-image: linear-gradient(black 92%, transparent);
+}
+
+.wide {
+  --lake: url('/lake/wide.webp');
+  --line: 0.4807;
+  --ratio: 2.112;
+  --squeeze: 1;
+  --far: 2.6;
+}
+
+.glints {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--shore);
+  height: calc(100cqh - var(--shore) + var(--below, 0px));
+}
+
+.glint {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.4;
+  animation: glint 4s ease-in-out infinite;
+}
+
+.sky {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--sky-top, 0px);
+  height: calc(var(--shore) - var(--sky-top, 0px));
+}
+
+.drift {
+  position: absolute;
+  inset-inline: 0;
+  transform: translateX(var(--at));
+  animation: drift calc(var(--time) * var(--far, 1)) linear calc(var(--time) * var(--far, 1) * var(--from) * -1) infinite;
+}
+
+.cloud {
+  width: var(--w);
+  max-width: var(--most);
+}
+
+.lotus {
+  position: absolute;
+  transform: translate(-50%, -100%);
+}
+
+.lotus img {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 80%;
+  animation: sway 3s ease-in-out infinite;
+}
+
+.pad {
+  position: absolute;
+  max-width: none;
+  transform: translate(-50%, -50%);
+}
+
+.ring {
+  position: absolute;
+  border: 1.5px solid rgb(255 255 255 / 50%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 3s ease-out infinite;
+}
+
+.bob {
+  position: absolute;
+  inset: 0;
+  animation: bob 3s ease-in-out infinite;
+}
+
+.star {
+  position: absolute;
+  color: #fffbe0;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px rgb(255 214 92 / 90%));
+  animation: twinkle ease-in-out infinite;
+}
+
+.still,
+.still * {
+  animation-play-state: paused;
+}
+
+@keyframes drift {
+  from { transform: translateX(calc(var(--w) * -1)); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes sway {
+  0%, 100% { transform: rotate(-4deg) translateY(2px); }
+  50% { transform: rotate(4deg) translateY(-2px); }
+}
+
+@keyframes ring {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 0.6; }
+  to { transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
+}
+
+@keyframes bob {
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes glint {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.55; }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift,
+  .lotus img,
+  .ring,
+  .bob,
+  .star,
+  .glint {
+    animation: none;
+  }
+}

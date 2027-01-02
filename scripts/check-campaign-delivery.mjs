@@ -11,7 +11,7 @@ const mocks = new Map([
   ['@/lib/firebaseAdmin', 'export const getAdminStorage = () => {}'],
   ['@/lib/mongoose', 'export default async function connectMongo() {}'],
   ['@/lib/analytics/server', 'export const recordAnalyticsEvent = () => {}'],
-  ['@/lib/campaigns/bundleCatalog', 'export const bundleCatalog = () => ({})'],
+  ['@/lib/campaigns/offerCatalog', 'export const resolveOffers = async (campaigns) => campaigns.map(() => [])'],
   ['@/lib/models/CampaignUserState', 'export default globalThis.campaignHistory'],
   ['@/lib/models/WeeklyInsight', 'export default { findOne: () => ({ lean: () => null }) }'],
   ['@/lib/insights/server', 'export const reportContext = () => ({isPlus:true, range:globalThis.range}), readReport = () => ({summary:{planned:3, activeDays:1}})'],

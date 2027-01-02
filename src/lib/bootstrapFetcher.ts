@@ -1,4 +1,5 @@
 import type { BootstrapSlice } from '@/app/api/bootstrap/route';
+import { takeEarly } from '@/lib/earlyData';
 
 type BootstrapResponse = Record<string, BootstrapSlice>;
 
@@ -45,9 +46,10 @@ export function resetBootstrapCache() {
 
 async function loadBootstrap(): Promise<BootstrapResponse | null> {
   try {
-    const res = await fetch(
-      `/api/bootstrap?timezone=${encodeURIComponent(clientTimezone())}`,
-    );
+    const url = `/api/bootstrap?timezone=${encodeURIComponent(clientTimezone())}`;
+    const early = await takeEarly<BootstrapResponse>(url);
+    if (early) return early;
+    const res = await fetch(url);
     if (!res.ok) return null;
     return (await res.json()) as BootstrapResponse;
   } catch {
@@ -75,6 +77,9 @@ export async function bootstrapFetcher<T = unknown>(url: string): Promise<T> {
     );
   };
   if (typeof window === 'undefined') return direct();
+
+  const early = await takeEarly<T>(url);
+  if (early) return early;
 
   const slice = sliceForUrl(url);
   if (!slice || servedSlices.has(slice)) return direct();

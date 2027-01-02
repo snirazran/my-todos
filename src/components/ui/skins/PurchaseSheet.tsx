@@ -13,6 +13,7 @@ import { FlyAmount, FlyBalance, FlyPriceChip } from '@/components/ui/FlyAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Icon } from '@/components/ui/Icon';
 import Frog, { type FrogHandle } from '@/components/ui/frog';
+import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { RoomPreview, roomFocusFor } from '@/components/room/RoomPreview';
 import { BAR_TONE, CLOSET_TONE } from '@/components/ui/skins/DressingRoom';
 import { useCountdown } from '@/components/ui/skins/DailyDealsShelf';
@@ -234,7 +235,9 @@ export function PurchaseSheet({
     const timer = window.setTimeout(() => void preloadFrogFile(), FROG_PRELOAD_MS);
     return () => window.clearTimeout(timer);
   }, [open]);
-  useEffect(() => setFrogIn(false), [open, inRoom]);
+  useEffect(() => {
+    if (!open) setFrogIn(false);
+  }, [open]);
 
   const countdown = useCountdown(open ? target?.leavesAt : undefined);
   const leaves = target?.leavesAt && phase === 'confirm' && !owned ? countdown.split(':') : [];
@@ -497,14 +500,15 @@ export function PurchaseSheet({
               itemView
                 ? <Studio rarity={target.rarity} plus={gilded}>{burst}<span className="relative block h-full w-full">{scene.art}</span></Studio>
                 : <RoomPreview look={furnished} spot={stageSpot} frogIndices={scene.frogIndices}
-                    frogRef={frogRef} fidget night={night} onNightChange={setNight} behindFrog={burst}
+                    frogRef={frogRef} fidget frogFirst night={night} onNightChange={setNight} behindFrog={burst}
                     nightButtonClassName="bottom-9 right-4 h-10 w-10 sm:bottom-4" />
             ) : scene && inRoom ? (
-              <RoomPreview look={roomLook} spot="frog" frogIndices={dressed} frogRef={frogRef} fidget night={night} behindFrog={behindFrog} onFrogReady={() => setFrogIn(true)} />
+              <RoomPreview look={roomLook} spot="frog" frogIndices={dressed} frogRef={frogRef} fidget frogFirst night={night} behindFrog={behindFrog} onFrogReady={() => setFrogIn(true)} />
             ) : scene ? (
               <Studio rarity={target.rarity} plus={gilded} pad>
                 {behindFrog}
-                {entered && <Frog onDressed={() => setFrogIn(true)} ref={frogRef} fidget indices={dressed} width="100%" height="100%" visualOffsetY={0} arrive="pop" />}
+                <Frog onDressed={() => setFrogIn(true)} ref={frogRef} fidget indices={dressed} width="100%" height="100%" visualOffsetY={0}
+                  placeholder={<div className="absolute inset-0"><FrogSnapshot indices={dressed} width="100%" height="100%" visualOffsetY={0} onPainted={() => setFrogIn(true)} /></div>} />
               </Studio>
             ) : previewWide ? (
               <div className="absolute inset-0">{entered && preview}</div>

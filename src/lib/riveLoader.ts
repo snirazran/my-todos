@@ -1,5 +1,9 @@
 import { EventType, RiveFile, RuntimeLoader } from '@rive-app/react-canvas-lite';
+import { beginFrogFile, frogAssetLoader, frogFileParsed, warmLastOutfit } from './frogArt';
 import { FROG_RIVE_ASSET_URL } from './frogRiveUrl';
+import { roomBaseTheme } from './room/catalog';
+import { beginRoomFile, ensureRoomTheme, roomAssetLoader } from './room/roomArt';
+import { hydrateRoomLook, useRoomStore } from './room/roomStore';
 import { RIVE_WASM_VERSION } from './riveWasmVersion';
 
 if (typeof window !== 'undefined') {
@@ -20,7 +24,7 @@ export const urlCache = new Map<string, string>();
 export const FLY_RIVE_ASSET_URL = '/fly_idle.riv?v=60715002';
 // One export holds every fly pack, as artboards Bundle4 … Bundle9. The lower
 // artboards are loose-fly art the shop does not use.
-export const STORE_BUNDLE_RIVE_URL = '/store_bundle.riv?v=60906001';
+export const STORE_BUNDLE_RIVE_URL = '/store_bundle.riv?v=61227001';
 const STORE_BUNDLE_ARTBOARD_OFFSET = 3;
 export const storeBundleArtboard = (bundle: number) =>
   `Bundle${bundle + STORE_BUNDLE_ARTBOARD_OFFSET}`;
@@ -94,11 +98,14 @@ let frogFileLoad: Promise<RiveFile | null> | null = null;
 export const preloadFrogFile = (): Promise<RiveFile | null> => {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (frogFile) return Promise.resolve(frogFile);
+  if (!frogFileLoad) warmLastOutfit();
   frogFileLoad ??= preloadRiveAsset(FROG_RIVE_ASSET_URL)
     .then((url) => {
-      const file = new RiveFile({ src: url });
+      beginFrogFile();
+      const file = new RiveFile({ src: url, assetLoader: frogAssetLoader });
       return file.init().then(() => {
         file.getInstance();
+        frogFileParsed();
         frogFile = file;
         return file;
       });
@@ -113,13 +120,15 @@ export const preloadFrogFile = (): Promise<RiveFile | null> => {
 
 export const getFrogFile = () => frogFile;
 
+export const GIFT_RIVE_ASSET_URL = '/idle_gift.riv?v=61227001';
+
 let giftFile: RiveFile | null = null;
 let giftFileLoad: Promise<RiveFile | null> | null = null;
 
 export const preloadGiftFile = (): Promise<RiveFile | null> => {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (giftFile) return Promise.resolve(giftFile);
-  giftFileLoad ??= preloadRiveAsset('/idle_gift.riv')
+  giftFileLoad ??= preloadRiveAsset(GIFT_RIVE_ASSET_URL)
     .then((url) => {
       const file = new RiveFile({ src: url });
       return file.init().then(() => {
@@ -138,7 +147,7 @@ export const preloadGiftFile = (): Promise<RiveFile | null> => {
 
 export const getGiftFile = () => giftFile;
 
-export const MERCHANT_RIVE_ASSET_URL = '/merchant_frog_idle.riv?v=61109001';
+export const MERCHANT_RIVE_ASSET_URL = '/merchant_frog_idle.riv?v=61225001';
 
 let merchantFile: RiveFile | null = null;
 let merchantFileLoad: Promise<RiveFile | null> | null = null;
@@ -165,7 +174,7 @@ export const preloadMerchantFile = (): Promise<RiveFile | null> => {
 
 export const getMerchantFile = () => merchantFile;
 
-export const ROOM_RIVE_ASSET_URL = '/room/frogress_room.riv?v=61214001';
+export const ROOM_RIVE_ASSET_URL = '/room/frogress_room.riv?v=70102001';
 
 let roomFile: RiveFile | null = null;
 let roomFileLoad: Promise<RiveFile | null> | null = null;
@@ -175,9 +184,12 @@ export const preloadRoomFile = (): Promise<RiveFile | null> => {
   if (roomFile) return Promise.resolve(roomFile);
   roomFileLoad ??= preloadRiveAsset(ROOM_RIVE_ASSET_URL)
     .then((url) => {
-      const file = new RiveFile({ src: url });
-      return file.init().then(() => {
+      beginRoomFile();
+      const file = new RiveFile({ src: url, assetLoader: roomAssetLoader });
+      return file.init().then(async () => {
         file.getInstance();
+        hydrateRoomLook();
+        await ensureRoomTheme(roomBaseTheme(useRoomStore.getState().look).id);
         roomFile = file;
         return file;
       });
