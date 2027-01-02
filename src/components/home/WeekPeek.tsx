@@ -38,7 +38,7 @@ import { dropBonuses, takeBonuses } from '@/lib/bonus/store';
 import type { Bonus } from '@/lib/bonus/types';
 import { TaskMetaLine, type TaskMetaTag } from '@/components/ui/TaskMeta';
 import { GoalArt } from '@/components/ui/buddy/GoalArt';
-import { BuddyPond } from '@/components/ui/buddy/BuddyPond';
+import { BuddyCheck, BuddyPond } from '@/components/ui/buddy/BuddyPond';
 import {
   HOME_CARD_SURFACE,
   OPEN_GOAL_SURFACE,
@@ -716,6 +716,9 @@ const PeekCardBody = memo(function PeekCardBody({
           streak={done ? 0 : task.streak ?? 0}
         />
       </span>
+      {!groupCount && (
+        <BuddyCheck className="-mr-0.5 narrow:mr-0.5" taskId={task.id} date={date} isDone={done} />
+      )}
       {groupCount ? (
         <span className="grid size-12 shrink-0 place-items-center">
           <span className="grid h-7 min-w-7 place-items-center rounded-[10px] bg-primary px-1.5 text-[14px] font-bold tabular-nums text-primary-foreground">
@@ -761,7 +764,7 @@ const PeekCardBody = memo(function PeekCardBody({
       )}
       <BuddyPond
         className={cn(
-          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_calc(100%+1.5rem)] rounded-b-[18px] md:-ml-4 md:-mr-3 md:basis-[calc(100%+1.75rem)]',
+          '-ml-3.5 -mr-2.5 mt-1 flex-[1_0_calc(100%+1.5rem)] rounded-b-[18px] [--seat:38px] md:[--seat:40px] md:-ml-4 md:-mr-3 md:basis-[calc(100%+1.75rem)]',
           groupCount ? '-mb-3 md:-mb-3.5' : '-mb-[15px]',
         )}
         taskId={task.id}
