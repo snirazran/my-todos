@@ -13,6 +13,7 @@
     "frog:map": "node scripts/map-frog-art.mjs && node scripts/generate-frog-art.mjs",
     "items:extract": "node scripts/extract-item-art.mjs",
     "furniture:art": "node scripts/generate-furniture-shop-art.mjs",
+    "room:riv": "node scripts/trim-room-riv.mjs",
     "android": "npx cap run android",
     "open:android": "npx cap open android",
     "ios": "npx cap run ios",
