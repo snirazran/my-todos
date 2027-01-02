@@ -84,9 +84,18 @@ export function Lotuses({ at = LOTUSES, paused }: { at?: Flower[]; paused?: bool
 
 export function LakePads({ pads = POND_PADS }: { pads?: Pad[] }) {
   return pads.map(({ leaf }) => (
-    <img key={leaf.x} src={PAD_SRC} alt="" aria-hidden draggable={false} className={styles.pad}
-      style={{ left: leaf.x + '%', top: leaf.y + '%', width: leaf.w + '%' }} />
+    <span key={leaf.x} aria-hidden className={styles.leaf} style={{ left: leaf.x + '%', top: leaf.y + '%', width: leaf.w + '%' }}>
+      <span className={styles.padShade} />
+      <img src={PAD_SRC} alt="" draggable={false} className="relative block w-full max-w-none" />
+    </span>
   ));
+}
+
+export function FrogShade({ landsAfter }: { landsAfter?: number }) {
+  return (
+    <span aria-hidden className={cn(styles.frogShade, landsAfter !== undefined && styles.landing)}
+      style={landsAfter === undefined ? undefined : { animationDelay: landsAfter + 'ms' }} />
+  );
 }
 
 export function LakeArt({ pads, paused }: { pads?: Pad[]; paused?: boolean }) {
@@ -112,11 +121,14 @@ function GoldStars() {
 export function PadSeat({ pad, gold, paused, className, children }: { pad: Pad; gold?: boolean; paused?: boolean; className?: string; children?: ReactNode }) {
   const delay = { animationDelay: pad.delay + 's' };
   return (
-    <div className={cn('pointer-events-none absolute', paused && styles.still, className)} style={{
+    <div className={cn('pointer-events-none absolute', gold && styles.gold, paused && styles.still, className)} style={{
       '--x': pad.leaf.x + '%', '--y': pad.leaf.y + '%', '--sx': pad.spread.x + '%', '--sy': pad.spread.y + '%',
       '--leaf': `calc(var(--unit) * ${pad.leaf.w / 100})`, zIndex: Math.round(pad.y),
     } as CSSProperties}>
       <span aria-hidden className={styles.ring} style={{ ...delay, width: 'var(--leaf)', height: 'calc(var(--leaf) * .356)' }} />
+      <span aria-hidden className={styles.leaf} style={{ width: 'var(--leaf)' }}>
+        <span className={styles.padShade} style={delay} />
+      </span>
       <div className={styles.bob} style={delay}>
         <span aria-hidden className={styles.pad} style={{ width: 'var(--leaf)' }}>
           <img src={gold ? PAD_GOLD_SRC : PAD_SRC} alt="" draggable={false} className="block w-full max-w-none" />

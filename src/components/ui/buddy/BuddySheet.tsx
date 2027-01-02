@@ -13,7 +13,7 @@ import { riveDevicePixelRatio } from '@/lib/riveLoader';
 import { STARTER_SKINS } from '@/lib/skins/starterSkins';
 import type { FrogIndices } from '@/lib/friends/indices';
 import { PondNeighbors } from '@/components/ui/friends/PondNeighbors';
-import { LakeBackdrop, LakePads, WIDE_LAKE } from '@/components/ui/friends/Lake';
+import { FrogShade, LakeBackdrop, LakePads, WIDE_LAKE } from '@/components/ui/friends/Lake';
 import { FRONT_PADS, MY_PAD } from '@/components/ui/friends/pondPads';
 import { MiniEnvelope } from '@/components/ui/friends/StickerEnvelope';
 
@@ -160,6 +160,7 @@ function Content({
           <PondNeighbors pads={FRONT_PADS} />
           {indices && (
             <div className="absolute left-1/2 top-[69%] aspect-[8/9] w-[44%] -translate-x-1/2 -translate-y-full">
+              <FrogShade />
               <PondBuddy key={[indices.skin, indices.hat, indices.body, indices.hand_item].join(':')} look={indices} paused={covered} cheers={cheers} />
             </div>
           )}

@@ -6,6 +6,7 @@ import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { useAuth } from '@/components/auth/AuthContext';
 import { bootstrapFetcher } from '@/lib/bootstrapFetcher';
 import type { FriendSummary } from '@/lib/friends/indices';
+import { FrogShade } from './Lake';
 import { FRIEND_PADS, pickSeats, readSeen, SIGN_SRC, type Pad } from './pondPads';
 
 export function PondNeighbors({ without, pads = FRIEND_PADS }: { without?: string; pads?: Pad[] }) {
@@ -33,6 +34,7 @@ export function PondNeighbors({ without, pads = FRIEND_PADS }: { without?: strin
     const friend = friends?.find(({ userId }) => userId === seats[i]);
     return friend ? (
       <span key={friend.userId} className="absolute block aspect-[8/9] -translate-x-1/2 -translate-y-full" style={{ left: pad.x + '%', top: pad.y + '%', width: pad.w * 100 + '%' }}>
+        <FrogShade />
         <span className="absolute inset-0"><FrogSnapshot width="100%" height="100%" indices={friend.indices} visualOffsetY={0} /></span>
       </span>
     ) : (

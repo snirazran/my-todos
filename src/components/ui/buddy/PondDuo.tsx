@@ -7,7 +7,7 @@ import Frog, { type FrogHandle } from '@/components/ui/frog';
 import { FrogSnapshot } from '@/components/ui/FrogSnapshot';
 import { POP } from '@/components/ui/friends/MailFx';
 import moment from '@/components/ui/friends/Moment.module.css';
-import { LakeArt } from '@/components/ui/friends/Lake';
+import { FrogShade, LakeArt } from '@/components/ui/friends/Lake';
 import { SIGN_SRC } from '@/components/ui/friends/pondPads';
 import { FRIEND_PAD, FROG_FEET, FROG_W, FRONT_PAD_Y, Motes, MY_PAD, PAD_Y, SCENE_RATIO } from '@/components/ui/invite/InviteScene';
 import styles from '@/components/ui/invite/Invite.module.css';
@@ -101,6 +101,7 @@ function PondFrog({ x, indices, delay, paused, reduce, mirrored = false, onArriv
   return (
     <div className={cn('buddy-flow-frog pointer-events-none absolute z-[2]', mirrored && '-scale-x-100')}
       style={{ left: `${x - FROG_W * 50}%`, top: `${PAD_Y - FROG_W * FROG_RATIO * FROG_FEET * 100 / SCENE_RATIO}%`, width: `${FROG_W * 100}%`, aspectRatio: '128 / 144' }}>
+      {indices && <FrogShade landsAfter={reduce ? undefined : delay} />}
       {!indices ? null : reduce ? <FrogSnapshot width="100%" height="100%" indices={indices} visualOffsetY={0} /> : (
         <Frog ref={frogRef} width="100%" height="100%" indices={indices} visualOffsetY={0} paused={paused} arrive="drop" arriveDelay={delay} fidget
           onArrived={() => arrived.current?.()} />
